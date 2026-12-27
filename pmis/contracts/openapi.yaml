@@ -4,6 +4,7 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999952 (2026-12-28, #3898): pgBackRest point-in-time backup and restic stored-files backup are prepared, activated and scheduled only from Settings > Backup (migration 999952): repository fields and sealed secrets on BackupActivation/Save/Test, provisioning through the root helper the installer places beside a path unit, the one API scheduler runs every enabled copy, and BackupSettings.base source is 'settings' with last-success source 'pitr' or 'settings'. No manual sub-installer, server file edit or backup timer. Additive.
     - 0.15.12434 (2026-12-20, #3898): Google Drive backup destination activated from the Backup screen (folder id, service account email, sealed private key, real connection test; migration 12434) and the live restore door POST /settings/backup/restore/live (admin, typed RESTORE LIVE confirmation, safety dump first). Additive.
     - 0.15.12433 (2026-12-19, #3898 carrier): storage driver change requests (migration 9637) and download-link/retention protection (migration 12243), integrated from #3899 without a second storage source: `GET /settings/storage-driver`, `GET`/`POST /settings/storage-driver/requests`, `POST /settings/storage-driver/requests/{id}/withdraw`, `POST /settings/storage-driver/requests/{id}/mark-applied`, `GET`/`PUT /settings/storage-protection`, `POST /files/{file_id}/download-link`, `GET /files/download`. Settings stays the only S3 source; at most one change request waits at a time; signed links are HMAC-bound, expiring and optionally one-time; retention auto-delete removes only unreferenced objects. Schemas `StorageDriverStatus`, `StorageDriverRequest`, `StorageDriverRequestInput`, `StorageDriverRequestCreated`, `StorageDriverRequestApplied`, `StorageProtection`, `StorageProtectionSave`, `DownloadLinkCreated`.
     - 0.15.12433 (2026-12-19): scheduled archiving outlet (migration 12433, mirror `db/sql/12433_archive_scheduled_run.sql`). Additive. `ArchivePolicy` and `ArchivePolicySave` gain `schedule_enabled` and `schedule_hour`; an enabled, scheduled policy runs once a day at or after its hour from the existing backup scheduler tick through the same archiving core, floors, legal hold and batches as the manual run, with the outcome in `last_run` and the system log. `ArchiveRunResult` gains `trigger` and `ok`. Migration reservations for 12322 and 12422 recorded.
@@ -22660,7 +22661,7 @@ paths:
       tags: [settings]
       operationId: getBackupSettings
       summary: Read the backup status
-      description: '0.15.12422. System Admin or an all-regions delegate of `admin.settings` (view). The base-backup schedule, retention and objectives are infra-only constants; `last_success` is the one unified source (`backup_last_success()`, migration 12422: the newest of the server scripts'' backup and a successful Settings activation backup, named by `source`), the same source the sales-readiness status and the `backup_missing` alert read. The Drive copy state and its server provisioning checklist name environment variables only, never values. ETag carries the version.'
+      description: '0.15.999952. System Admin or an all-regions delegate of `admin.settings` (view). Every backup copy (pg_dump destination, pgBackRest point-in-time, restic stored files) is prepared, activated and scheduled only in Settings > Backup and run by the one API scheduler; the schedule, retention and objectives read those screen settings. `last_success` is the one unified source (`backup_last_success()`: the newest of the screen-provisioned pgBackRest base backup and a successful Settings pg_dump backup, named by `source`), the same source the sales-readiness status and the `backup_missing` alert read. The Drive copy checklist names screen fields only, never values. ETag carries the version.'
       responses:
         '200':
           description: The backup status.
@@ -75214,7 +75215,7 @@ components:
     BackupSettings:
       type: object
       required: [version, drive, base, drive_copy, alerts]
-      description: 'Settings > Data > Backup status (0.15.12422). Read-only: infra schedule/retention/objectives, the unified last successful backup, the Drive copy state and provisioning checklist (environment variable names only), and the backup alert rules.'
+      description: 'Settings > Data > Backup status. Read-only: the screen schedule/retention/objectives, the unified last successful backup, the Drive copy state and its screen provisioning checklist, and the backup alert rules.'
       properties:
         version: { type: integer }
         drive:
@@ -75239,7 +75240,7 @@ components:
                   when: { type: string }
                   run: { type: string }
                   optional: { type: boolean }
-                  source: { type: string, enum: [infra] }
+                  source: { type: string, enum: [settings] }
             retention_full:
               type: object
               required: [daily, weekly, monthly, source]
@@ -75247,7 +75248,7 @@ components:
                 daily: { type: integer }
                 weekly: { type: integer }
                 monthly: { type: integer }
-                source: { type: string, enum: [infra] }
+                source: { type: string, enum: [settings] }
             objectives:
               type: object
               required: [rpo_minutes, rto_hours, wal_archive_minutes, source]
@@ -75255,17 +75256,17 @@ components:
                 rpo_minutes: { type: integer }
                 rto_hours: { type: integer }
                 wal_archive_minutes: { type: integer }
-                source: { type: string, enum: [infra] }
+                source: { type: string, enum: [settings] }
             last_success:
               type: [object, 'null']
               required: [at, mode, type, repos, source]
-              description: 'The one unified last-successful-backup source: `infra` is the server scripts'' base backup, `settings` is a successful Settings activation backup (mode `settings`, type `dump`, repos its destination).'
+              description: 'The one unified last-successful-backup source: `pitr` is the screen-provisioned pgBackRest base backup, `settings` is a successful Settings activation backup (mode `settings`, type `dump`, repos its destination).'
               properties:
                 at: { type: string, format: date-time }
                 mode: { type: string }
                 type: { type: string }
                 repos: { type: string }
-                source: { type: string, enum: [infra, settings] }
+                source: { type: string, enum: [pitr, settings] }
             last_job: { $ref: '#/components/schemas/BackupJobRun' }
             within_24h: { type: boolean }
         drive_copy:
@@ -75280,10 +75281,12 @@ components:
               type: array
               items:
                 type: object
-                required: [code, env]
+                required: [code, screen, label_en, label_ar]
                 properties:
                   code: { type: string }
-                  env: { type: string }
+                  screen: { type: string }
+                  label_en: { type: string }
+                  label_ar: { type: string }
         alerts:
           type: object
           required: [missing_window_hours, missing_rule, late_rule, check_every_hours]
@@ -75377,6 +75380,24 @@ components:
         last_restore: { type: [object, 'null'], additionalProperties: true }
         restore_drill_available: { type: boolean, description: 'Read-only probe merged into the read: whether the application database role may create the isolated scratch database a restore drill needs (PostgreSQL CREATEDB), so the screen shows it before any archive is uploaded. Never stored.' }
         restore_drill_detail: { type: string, description: 'The capability explanation, naming the remedy when CREATEDB is missing; the live database is never touched by the probe.' }
+        pitr_enabled: { type: boolean, description: 'Point-in-time backup (pgBackRest) enabled on this screen (999952).' }
+        pitr_repo1: { type: string }
+        pitr_repo2: { type: string }
+        pitr_weekly_repo: { type: string }
+        pitr_monthly_repo: { type: string }
+        pitr_s3_access_key: { type: string }
+        pitr_has_s3_secret: { type: boolean }
+        pitr_sftp_host_fingerprint: { type: string }
+        pitr_provisioned: { type: [object, 'null'], additionalProperties: true, description: 'Last provisioning outcome from the root helper, including SFTP public keys; never a secret.' }
+        last_pitr_run: { type: [object, 'null'], additionalProperties: true }
+        files_enabled: { type: boolean, description: 'Stored-files backup (restic) enabled on this screen (999952).' }
+        files_repository: { type: string }
+        files_s3_access_key: { type: string }
+        files_has_password: { type: boolean }
+        files_has_s3_secret: { type: boolean }
+        files_sftp_host_fingerprint: { type: string }
+        files_provisioned: { type: [object, 'null'], additionalProperties: true, description: 'Last stored-files preparation outcome, including the SFTP public key; never a secret.' }
+        last_files_run: { type: [object, 'null'], additionalProperties: true }
         backup_field_mapping: { type: object, additionalProperties: { type: string }, description: 'Field mapping local -> provider, custom fields first-class (999950).' }
         backup_conflict_policy: { type: string, enum: [manual, external_wins, local_wins], description: 'Inbound conflict policy (999950).' }
         test_proof: { type: [object, 'null'], additionalProperties: true, description: 'Fresh-test proof: configuration fingerprint + expiry, never the secret (999950).' }
@@ -75395,13 +75416,31 @@ components:
         access_key: { type: string, maxLength: 200 }
         secret_key: { type: string, maxLength: 500, writeOnly: true }
         clear_secret: { type: boolean }
+        pitr_enabled: { type: boolean, default: false }
+        pitr_repo1: { type: string, maxLength: 500 }
+        pitr_repo2: { type: string, maxLength: 500 }
+        pitr_weekly_repo: { type: string, maxLength: 500 }
+        pitr_monthly_repo: { type: string, maxLength: 500 }
+        pitr_s3_access_key: { type: string, maxLength: 200 }
+        pitr_s3_secret_key: { type: string, maxLength: 500, writeOnly: true }
+        pitr_clear_s3_secret: { type: boolean }
+        pitr_sftp_host_fingerprint: { type: string, maxLength: 100 }
+        files_enabled: { type: boolean, default: false }
+        files_repository: { type: string, maxLength: 500 }
+        files_password: { type: string, maxLength: 500, writeOnly: true }
+        files_clear_password: { type: boolean }
+        files_s3_access_key: { type: string, maxLength: 200 }
+        files_s3_secret_key: { type: string, maxLength: 500, writeOnly: true }
+        files_clear_s3_secret: { type: boolean }
+        files_sftp_host_fingerprint: { type: string, maxLength: 100 }
         backup_field_mapping: { type: object, additionalProperties: { type: string } }
         backup_conflict_policy: { type: string, enum: [manual, external_wins, local_wins], default: manual }
         reason: { type: string, minLength: 3, maxLength: 1000 }
     BackupActivationTest:
       type: object
-      description: 'Candidate backup destination to test; the stored sealed secret is used when `secret_key` is omitted and `clear_secret` is not set.'
+      description: 'Candidate screen backup values to test; the stored sealed secret is used when `secret_key` is omitted and `clear_secret` is not set. `enabled` says whether the pg_dump destination itself is being enabled (default true); with it false only the point-in-time / stored-files values are validated.'
       properties:
+        enabled: { type: boolean, default: true }
         destination: { type: string, enum: [local, s3, drive], default: local }
         schedule_hour: { type: integer, minimum: 0, maximum: 23 }
         retention_copies: { type: integer, minimum: 1, maximum: 365 }
@@ -75411,6 +75450,23 @@ components:
         access_key: { type: string, maxLength: 200 }
         secret_key: { type: string, maxLength: 500, writeOnly: true }
         clear_secret: { type: boolean }
+        pitr_enabled: { type: boolean, default: false }
+        pitr_repo1: { type: string, maxLength: 500 }
+        pitr_repo2: { type: string, maxLength: 500 }
+        pitr_weekly_repo: { type: string, maxLength: 500 }
+        pitr_monthly_repo: { type: string, maxLength: 500 }
+        pitr_s3_access_key: { type: string, maxLength: 200 }
+        pitr_s3_secret_key: { type: string, maxLength: 500, writeOnly: true }
+        pitr_clear_s3_secret: { type: boolean }
+        pitr_sftp_host_fingerprint: { type: string, maxLength: 100 }
+        files_enabled: { type: boolean, default: false }
+        files_repository: { type: string, maxLength: 500 }
+        files_password: { type: string, maxLength: 500, writeOnly: true }
+        files_clear_password: { type: boolean }
+        files_s3_access_key: { type: string, maxLength: 200 }
+        files_s3_secret_key: { type: string, maxLength: 500, writeOnly: true }
+        files_clear_s3_secret: { type: boolean }
+        files_sftp_host_fingerprint: { type: string, maxLength: 100 }
     ScratchDatabaseCapability:
       type: object
       required: [can_create, detail]

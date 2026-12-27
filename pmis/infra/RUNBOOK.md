@@ -1,7 +1,7 @@
 # Workspace: runbook
 
 This runbook covers the storage protection of uploaded files (owner answer Q134; ADR 0008, amendment 2026-11-02). Every command runs on the
-PMIS server as root unless it says otherwise. Secrets are read from `/etc/sham/sham.env` and `/etc/sham/backup.env`; never paste
+PMIS server as root unless it says otherwise. Secrets are read from `/etc/sham/sham.env`; backup secrets are sealed in Settings > Backup and never shown. Never paste
 them into a ticket or a chat.
 
 Sections: 1 what is protected and how, 2 enable ClamAV, 3 backup target, 4 re-encrypt existing files, 5 key rotation, 6 restore drill,
@@ -16,13 +16,13 @@ Sections: 1 what is protected and how, 2 enable ClamAV, 3 backup target, 4 re-en
 | Scanner down | `SCAN_FAILURE` | `fail_closed` (default): 503 `malware_scan_unavailable`, nothing stored. `fail_open`: stored, flagged `pending_rescan`, rescanned at 04:00. Both are logged. |
 | Legacy files | objects with no envelope row | read as they are (plain). Use section 4 to encrypt them. |
 | Zip expiry | `document_export_jobs.expires_at` | at 03:00 the stored object of an expired export is deleted, its envelope removed, and the row marked `purged_at`. The download answers 410 `export_expired`. |
-| Backup | local store or MinIO bucket | nightly restic snapshot at 02:30, retention 14 daily / 8 weekly / 12 monthly, one copy in another building. |
+| Backup | Settings > Backup | restic snapshot of the document store and log anchors at the screen hour, retention 14 daily / 8 weekly / 12 monthly, one copy in another building. |
 
 Why restic for the backup: it encrypts the repository, deduplicates, and applies the retention policy in one command. rsync would copy the
 files without encryption or history, and the retention would be a script of our own.
 
 **The master key is the one thing that cannot be restored from the backup.** `FILE_ENC_KEY` lives in `sham.env`. Keep a copy in the
-offline safe (sealed envelope, two people). The restic password (`/etc/sham/restic.password`) is kept there too. Without the master key
+offline safe (sealed envelope, two people). The restic repository password (entered sealed in Settings > Backup) is kept there too. Without the master key
 the backed-up stored files are unreadable, and the backups of the database alone do not help.
 
 Object keys are random and never change; the API is the only way in; MinIO's bucket is private (installer). Object lock and MinIO server-side
@@ -57,32 +57,26 @@ To run uploads without a scanner (only with the owner's decision, Q195): set `SC
 
 ## 3. Choose the backup target
 
-The backup is optional at install time (`install-file-backup.sh`). Choose a repository on **another building**:
+The stored-files backup is prepared, activated and scheduled only in
+Settings > Backup. Choose a repository in **another building** there:
 
 - another disk or share mounted on this server: an absolute path, for example `/mnt/backup-b/gsdn-files`;
-- another server by SFTP: `sftp:backup@other-building.example:/srv/gsdn-files` (the key for the SFTP user is set up by the network team; the
-  password file of restic stays on this server and offline).
+- another server by SFTP: `sftp:backup@other-building.example:/srv/gsdn-files`;
+- S3/MinIO: `s3:https://host:port/bucket` with its access and secret keys on the same screen.
 
-```bash
-sudo env FILES_BACKUP_REPO=/mnt/backup-b/gsdn-files bash pmis/tools/install/install-file-backup.sh
-sudo systemctl start sham-files-backup.service     # the first run now, instead of waiting for 02:30
-sudo journalctl -u sham-files-backup -n 30 --no-pager
-```
+Enter the repository password there too (sealed, never shown again; keep
+an offline copy in the safe the same day), test, enable, and use
+**Back up now** for the first run. The repository is created on the first
+run with that password. The one API scheduler then snapshots daily at the
+screen hour with retention 14 daily / 8 weekly / 12 monthly. There is no
+server file to edit and no timer.
 
-The installer writes `/etc/sham/backup.env` and creates `/etc/sham/restic.password` once (never printed). **Copy the password
-file to the offline safe the same day.** Check the repository:
-
-```bash
-sudo -u sham bash -c 'set -a; . /etc/sham/backup.env; export RESTIC_PASSWORD_FILE; restic snapshots --tag files'
-```
-
-Each run writes a `job_runs` row named `files_backup` (visible in Logs > Job runs).
-
-**The integrity anchors travel with the files (Q257).** The service reads `/etc/sham/sham.env`, so the backup also copies the directory
-`LOG_ANCHOR_DIR` (the installer writes `/var/lib/sham/log-anchors`) as a second path of the same snapshot. These files hold the chain head
-hash of every integrity check; with the copy off the server and the mail of each head hash to the System Admins, the anchor exists in places the
-database cannot rewrite. If `LOG_ANCHOR_DIR` is unset or missing, the backup is still taken and says so in the journal. The smoke test is
-`bash infra/backup/test-files-backup.sh`.
+**The integrity anchors travel with the files (Q257).** The same snapshot
+copies the document store and `LOG_ANCHOR_DIR` (the installer writes
+`/var/lib/sham/log-anchors`). These files hold the chain head hash of
+every integrity check; with the copy off the server and the mail of each
+head hash to the System Admins, the anchor exists in places the database
+cannot rewrite.
 
 ## 4. Re-encrypt the files that were stored before this release
 
@@ -126,16 +120,17 @@ makes those files unreadable (they fail loudly, they are not silently lost).
 Run it every quarter (owner-answers-2026-11-04.md: restore drill every quarter) on a second machine or a scratch directory, never on the live store. Write the
 result in `infra/restore-drill.md` (a dated entry with the snapshot id, the counts and the verify result).
 
-a. Restore the newest snapshot into an empty directory with the restore script of the repository (a checkout of the same version, root,
-   with the same `backup.env`):
+a. Restore the newest snapshot into an empty directory with the restore
+   script, naming the repository from Settings > Backup and giving its
+   password on standard input:
 
 ```bash
-sudo bash -c 'set -a; . /etc/sham/backup.env; set +a; RESTIC_PASSWORD_FILE=/etc/sham/restic.password \
-  bash /opt/sham/pmis/infra/backup/files-restore.sh latest /var/restore/gsdn-files'
+printf '%s\n' '<repository password>' | sudo bash /opt/sham/pmis/infra/backup/files-restore.sh \
+  /mnt/backup-b/gsdn-files latest /var/restore/gsdn-files
 ```
 
 The restored tree keeps the absolute path of the backed-up directory (restic stores paths), so the files are under
-`/var/restore/gsdn-files/<STORAGE_DIR path>` (or `<staging path>` for MinIO). Note the path that printed. The integrity anchors are in the same
+`/var/restore/gsdn-files/<STORAGE_DIR path>`. Note the path that printed. The integrity anchors are in the same
 tree under `<LOG_ANCHOR_DIR path>` (`anchor-audit.jsonl`, `anchor-security.jsonl`): the last line of each must carry the head hash that the System
 Admins received by mail for that check.
 
@@ -157,7 +152,7 @@ Time the drill. The RTO is 4 hours in working hours (owner-answers-2026-11-04.md
 |---|---|---|---|
 | Purge of expired zip exports | 03:00 | `storage_purge` | deletes the stored zip objects past `expires_at`, marks the rows purged |
 | Malware rescan | 04:00 | `malware_rescan` | scans the files stored while clamd was down |
-| Nightly backup (server time) | 02:30 | `files_backup` | restic snapshot and retention |
+| Backup copies (screen hour) | Settings > Backup | `db_basebackup`, screen last runs | pg_dump, pgBackRest and restic copies run by the one API scheduler |
 
 The API runs the first two when `JOBS_ENABLED` is on (the default outside tests). Their outcome is in Logs > Job runs; a failure is also in
 the System Log. A malware detection is in Logs > Security alerts (rule `malware_upload`). The log of a refused upload is in the System Log
@@ -167,60 +162,59 @@ Manual runs: `storage-cli.js purge-exports` and `storage-cli.js rescan` (same en
 
 ## 8. Database backup (pgBackRest)
 
-Owner answer Q196 (binding): base backups with continuous WAL (point-in-time recovery), pgBackRest as the extra logical copy, encrypted,
-off the server, one copy in another building, and a tested restore. Q198 covers the keys (8.4). The scripts are in `infra/backup/`
-(`db-backup.sh`, `db-backup-check.sh`, `db-dump.sh`, `db-restore.sh`, shared `db-common.sh`); the installer is
-`tools/install/install-db-backup.sh`. Commands run on Workspace server as root unless they say `postgres`.
+Owner answer Q196 (binding): base backups with continuous WAL (point-in-time recovery), encrypted,
+off the server, one copy in another building, and a tested restore. Q198 covers the keys (8.4).
+Preparation, activation and scheduling happen only in Settings > Backup.
+The installer places the dormant tools (the `pgbackrest`/`restic`
+packages, the root provisioning helper `infra/backup/backup-provision.py`
+with its systemd path unit, and the base-backup scripts in
+`/usr/local/lib/sham/`); saving the screen values prepares the server
+through that helper. There is no backup sub-installer, no server file an
+admin edits and no backup timer: the one API scheduler runs every enabled
+copy at the screen hour and asks for the late check every 15 minutes.
 
 ### 8.1 What is protected, and how
 
 | Item | Setting | Meaning |
 |---|---|---|
 | Data loss (RPO) | `archive_timeout = 5min`, `archive_command` = `pgbackrest archive-push` | WAL is archived at least every 5 minutes; the alert fires after 20 minutes without an archive. Data newer than the last archived segment is not recoverable. |
-| Base backup | full backup nightly at 02:00 to each daily repository (1 and 2) | A restore starts from the latest full backup before the target, then replays WAL. |
+| Base backup | full backup daily at the screen hour to each daily repository (1 and 2) | A restore starts from the latest full backup before the target, then replays WAL. |
 | Recovery time (RTO) | 4 hours in working hours | Timed in every drill (8.7). |
 | Retention, daily | 14 full backups per daily repository (`repo-retention-full=14`) | pgBackRest expires older backups and their WAL. |
-| Retention, weekly and monthly | 8 weekly and 12 monthly copies, **only when repositories 3 and 4 are configured** | Not in force until then (Q370). |
-| Encryption | `aes-256-cbc` on every repository, one key per repository | Keys in `/etc/pgbackrest/conf.d/secret.conf` (8.4). |
-| Logical copy | `pg_dump -Fc` nightly at 03:00 into a restic repository, retention 14/8/12 | An extra copy for single objects and a second route. Not the point-in-time base. |
-| Alert | `sham-db-check.timer`, every 15 minutes | System Log row, source `backup`, level error; repeated at most every 6 hours while it lasts; an info row when it clears. |
+| Retention, weekly and monthly | 8 weekly (Sunday) and 12 monthly (day 1) copies, when repositories 3 and 4 are entered on the screen | Not in force until then (Q370). |
+| Encryption | `aes-256-cbc` on every repository, one key per repository | Keys in `/etc/pgbackrest/conf.d/secret.conf`, created once by the helper and never shown (8.4). |
+| Logical copy | `pg_dump -Fc` daily at the screen hour to the screen destination (local, S3/MinIO or Drive), screen retention | An extra copy for single objects and a second route. Not the point-in-time base. |
+| Alert | the one API scheduler, every 15 minutes through the helper | System Log row, source `backup`, level error; repeated at most every 6 hours while it lasts; an info row when it clears. |
 
 Why pgBackRest and not WAL-G: one tool for posix, SFTP and S3/MinIO repositories; each repository is encrypted by the tool; retention is per
 repository; WAL goes to every repository and archiving continues when one is down; `check` and `info --output=json` serve monitoring.
 Ubuntu 24.04 package, pgbackrest 2.50 (the version tested).
 
-### 8.2 Install, or change the targets
+### 8.2 Prepare, or change the targets
 
-```bash
-sudo bash pmis/tools/install/install-db-backup.sh
-```
+In Settings > Backup, enable **Point-in-time backup** and enter
+repository 1 (an absolute path on another disk of this server),
+repository 2 (the copy in another building: `sftp:user@host:/path` or
+`s3:https://host:port/bucket` with its keys on the same screen), and the
+optional weekly and monthly copies. Test, then save with a reason.
 
-It asks for repository 1 (an absolute path on another disk of this server), repository 2 (the copy in another building:
-`sftp:user@host:/path` or `s3:https://host:port/bucket`), the optional weekly and monthly copies, and the optional restic copy of the
-pg_dump. It writes `/etc/pgbackrest/` and sets `wal_level`, `archive_mode`, `archive_timeout` and `archive_command` with `ALTER SYSTEM`.
-**archive_mode needs a restart of PostgreSQL**, which drops every connection for a few seconds. Without `DB_BACKUP_RESTART=yes` the installer
-stops after writing the configuration and prints the command; run it again afterwards. Then it runs `stanza-create` and `check`.
-
-Non-interactive: `sudo env DB_BACKUP_REPO1=/mnt/backup-b/pgbackrest DB_BACKUP_REPO2=sftp:backup@other-building.example:/srv/pgbackrest DB_BACKUP_RESTART=yes bash pmis/tools/install/install-db-backup.sh`
-
-Checks after the install:
-
-```bash
-sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=sham info
-sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=sham check
-sudo systemctl start sham-db-basebackup.service      # the first full backup now
-sudo journalctl -u sham-db-basebackup -n 30 --no-pager
-```
-
-For an sftp repository the PostgreSQL user needs a key and a known host on the other building (set up by the network team): the private key
-`/var/lib/postgresql/.ssh/pgbackrest_repo2` and `known_hosts` for user `postgres`. For S3/MinIO the installer asks once for the access key and
-the secret key and stores them only in `conf.d/secret.conf`.
+Saving prepares the server through the provisioning helper: it writes
+`/etc/pgbackrest/` (configuration and cipher keys, created once and never
+regenerated), sets `wal_level`, `archive_mode`, `archive_timeout` and
+`archive_command` with `ALTER SYSTEM`, restarts PostgreSQL only when
+`archive_mode` must change (connections drop for a few seconds), creates
+or upgrades the stanza and runs `check`. The outcome, including an SFTP
+repository's public key and host fingerprint, is shown back on the
+screen: install that public key for the SFTP user on the other building,
+then save again. Disabling the toggle, or deleting the connection, turns
+WAL archiving off again through the same helper.
 
 ### 8.3 Daily use
 
-- Logs > Job runs (`db_basebackup`, `db_dump`); Logs > System log, source `backup`, for alerts.
-- A manual full or differential backup: `sudo -u postgres /usr/local/lib/sham/db-backup.sh full` (or `diff`).
-- Backups and WAL ranges: `sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=sham info`.
+- Settings > Backup shows the schedule, the last runs and the preparation outcome.
+- Logs > Job runs (`db_basebackup`); Logs > System log, source `backup`, for alerts.
+- **Back up now** on the screen runs every enabled copy at once.
+- Backups and WAL ranges, read-only: `sudo -u postgres pgbackrest --config=/etc/pgbackrest/pgbackrest.conf --config-include-path=/etc/pgbackrest/conf.d --stanza=sham info`.
 
 ### 8.4 Key custody (Q198)
 
@@ -228,17 +222,17 @@ Keep an offline copy of each file, in a sealed envelope or a two-person safe. Ne
 
 | File | Protects | Note |
 |---|---|---|
-| `/etc/pgbackrest/conf.d/secret.conf` | the cipher keys of every pgBackRest repository, and any S3 keys | Without them the backups cannot be read. Created once and never regenerated. |
-| `/etc/pgbackrest/restic-db.password` | the pg_dump restic repository | Only when that copy is set up. |
+| `/etc/pgbackrest/conf.d/secret.conf` | the cipher keys of every pgBackRest repository, and any S3 keys | Without them the backups cannot be read. Created once by the helper and never regenerated. |
+| The restic repository password | the stored-files repository | Entered sealed in Settings > Backup; keep the offline copy from the day it is set. |
 
-Rules: a copy in the offline safe on the day the installer runs; two named people (custodian and alternate, pending Q196/Q198); every use
+Rules: a copy in the offline safe on the day the screen is first saved; two named people (custodian and alternate, pending Q196/Q198); every use
 written in the operations record; a vault or KMS for production later (owner decision pending). Test the offline copy in the drill (8.7).
 A pgBackRest cipher key is not rotated in place: add a new repository with a new key, or keep the old key until its backups have expired.
 
 ### 8.5 Point-in-time restore (into a scratch cluster, never the live one)
 
 `db-restore.sh` restores into a new directory, starts a scratch server on another port, runs an optional verification SQL file and stops
-the server. It refuses port 5432 and Workspace port, the live data directory, and any non-empty target.
+the server. It refuses port 5432 and the live port, the live data directory, and any non-empty target.
 
 ```bash
 sudo install -d -o postgres -g postgres /var/restore
@@ -252,7 +246,7 @@ sudo -u postgres /usr/lib/postgresql/16/bin/pg_ctl -D /var/restore/pmis-pgdata -
 
 Omit `--target-time` to recover to the end of the archived WAL. Pick the target from the operations record (the start of the incident, a
 few minutes earlier). Restoring over the live database is a separate decision with the owner and the Project Manager; this runbook does not
-do it. After any real cutover, take a fresh full backup at once (`db-backup.sh full`).
+do it. After any real cutover, take a fresh full backup at once (**Back up now** in Settings > Backup).
 
 Points found in the test (keep them): the scratch server's `max_connections` and `max_worker_processes` must not be lower than the primary's,
 or recovery refuses to start. The scratch configuration does not read the live `postgresql.conf` (its `external_pid_file` belongs to the live
@@ -260,25 +254,23 @@ server). The restored directory has no configuration files on Ubuntu, so the scr
 
 ### 8.6 Late-backup alert
 
-`db-backup-check.sh` runs every 15 minutes and writes a System Log row (source `backup`, level error) when: archive_mode is off; no WAL was
-archived for 20 minutes (`WAL_LATE_SECONDS`); the last archive attempt failed; a daily repository has no full backup for 26 hours
-(`BACKUP_LATE_HOURS`); the weekly copy is older than 8 days or the monthly copy older than 32 days; the pg_dump copy is older than 26 hours;
-or pgBackRest reports a stanza status other than 0. The row names the repository and the age. Response: read the PostgreSQL log
-(`/var/log/postgresql/postgresql-16-main.log`), then `pgbackrest info` and `journalctl -u sham-db-basebackup`, fix the cause, and run the
-backup by hand. From migration 0421 the same problem also raises the security alert `backup_late` (one per 6 hours): it appears in the bell of
-the System Admins and is mailed to them by the alert settings (`email_min_severity`; the severity of the rule is set in Settings > Security log
-> Alert rules). A failed background job raises `job_failed` the same way (one per job and day). `mail.notification_kinds` is not involved.
-To prove the mail path after install, run `sudo -u postgres psql -d <db> -c "SELECT backup_late_alert('test')"` and check the Mail outbox.
+The check runs every 15 minutes (the one API scheduler, through the helper) and writes a System Log row (source `backup`, level error) when:
+archive_mode is off; no WAL was archived for 20 minutes; the last archive attempt failed; a daily repository has no full backup for
+26 hours; the weekly copy is older than 8 days or the monthly copy older than 32 days; or pgBackRest reports a stanza status other
+than 0. The row names the repository and the age. Response: read the PostgreSQL log
+(`/var/log/postgresql/postgresql-16-main.log`), then `pgbackrest info`, fix the cause on the Backup screen, and **Back up now**.
+From migration 0421 the same problem also raises the security alert `backup_late` (one per 6 hours): it appears in the bell of
+the System Admins and is mailed to them by the alert settings. A failed background job raises `job_failed` the same way (one per job and day).
 
 ### 8.7 Restore drill (quarterly, and before go-live)
 
 1. Choose a recent target (for example two hours ago) and a scratch directory, preferably on another machine.
 2. Put the key files from the offline copy on the drill machine only, never back on the live server.
 3. Run 8.5 with a `--verify-sql` file that counts rows in two or three key tables and reads the latest audit row. Time the whole run.
-4. Restore the same day's pg_dump from the restic copy into a second scratch database and compare row counts
-   (`restic restore latest --tag db-dump --target <dir>`, then `pg_restore`).
+4. Restore the same day's pg_dump copy from the screen destination into a second scratch database and compare row counts.
 5. Record the drill in `infra/restore-drill.md` (section "Database"). A pass needs matching rows at the target and a time within the RTO.
-6. A quick check that the dump route round-trips, on a scratch database and with no repository needed: `infra/backup/drill-logical.sh <database>` (set `PG_BIN` to the PostgreSQL client directory of the server version). It is a supplement, not the drill above.
+6. The screen restore drill (Settings > Backup) verifies an uploaded pg_dump archive in a scratch database; it supplements, and
+   does not replace, this point-in-time drill.
 
 Before the first production run, the test harness runs on a throw-away cluster, never the live one. It needs root and PostgreSQL 16, uses
 cluster `pmisbk` on port 55440 and the scratch restore on port 55441:
@@ -287,31 +279,14 @@ cluster `pmisbk` on port 55440 and the scratch restore on port 55441:
 sudo bash pmis/infra/backup/test-db-backup.sh
 ```
 
-### 8.7b Optional encrypted copy in a private Drive folder (DRIVE-1)
+### 8.7b Optional copy in a private Drive folder
 
-Off by default. It adds one more copy of the database, kept outside the building, and never replaces 8.1 to 8.7.
-The copy is a pg_dump file encrypted with age (authenticated encryption; install it with `apt-get install age`), sent to one Drive folder by `infra/backup/db-drive-upload.sh`. It needs both:
-
-1. The setting. A System Admin turns on Settings > Data > System values > "Backup copy to Drive" > "Send the backup copy to Drive" (a reason is required, the change is audited).
-   "Copies kept in the folder" (1 to 60, default 7) is on the same card.
-2. The server. In `/etc/pgbackrest/db-backup.env` (paths only, no secret): `DB_DRIVE_FOLDER_ID`, `DB_DRIVE_SA_KEY_FILE` (service account key file) and
-   `DB_DRIVE_ENC_KEY_FILE` (an age identity file: `age-keygen -o FILE; chmod 600 FILE`). Both files are owned by postgres, mode 600; the script refuses anything wider. Share the folder with the
-   service account only (editor). The script refuses a folder that is shared with anyone, a whole domain, a group or any user other than the service account and the folder owner, or that is in the bin. The access token reaches curl through a private config file, never on a command line, and the work folder is made with `mktemp -d` and removed at the end.
-
-Run it after the nightly backup, for example with a timer unit that starts after `sham-db-dump.service`, as postgres: `sudo -u postgres bash infra/backup/db-drive-upload.sh`.
-With the setting off it prints "off" and does nothing. With it on, it stops at the first failed step and uploads nothing after it: the repository check, a successful
-backup in the System Log inside the window, the private-folder check, the encrypted file read back, then the upload with a size and checksum comparison.
-Older copies beyond the keep count are moved to the Drive bin (reversible, never deleted for good) only after a good upload, and only the script's own files (marked on upload). Empty the bin yourself when you want the space back.
-Each run writes one job row (Logs > Job runs, `db_drive_upload`) and one System Log row (source `backup_drive`). That row is not a backup row: the data reset still needs a real backup.
-
-Key custody: the identity file is needed to read a copy. Keep a sealed copy of it away from the server and from the Drive folder (8.4). A copy without its identity cannot be opened.
-Restore from a copy, into a scratch database only:
-
-```bash
-age -d -i <IDENTITY FILE> <DATABASE NAME>-<STAMP>.dump.age | pg_restore -d <SCRATCH DATABASE> --no-owner
-```
-
-Test with stand-ins (no database, no network): `bash infra/backup/test-db-drive-upload.sh`.
+Off by default. In Settings > Backup, choose the Drive destination and
+enter the folder id, the service account email and its sealed private
+key; test the real round trip, then enable. The one API scheduler sends
+the daily pg_dump copy there with the screen retention, verifying size
+and checksum after upload and pruning only this system's own files.
+Share the folder with the service account only.
 
 ### 8.8 Owner checklist (Q196, Q198)
 
@@ -320,19 +295,18 @@ Placeholders only. The owner fills them in before production; the repository doe
 - [ ] Database and operations owner in IT: `<OWNER NAME>`, `<OWNER CONTACT>`.
 - [ ] Alternate: `<ALTERNATE NAME>`, `<ALTERNATE CONTACT>`.
 - [ ] Repository 1 (another disk on this server): `<REPO 1 PATH>`.
-- [ ] Repository 2 in another building: `<REPO 2 DESTINATION>`, and who sets up its keys (network team).
+- [ ] Repository 2 in another building: `<REPO 2 DESTINATION>`, and who installs its public key there.
 - [ ] Weekly copy (8) and monthly copy (12): `<REPO 3 DESTINATION>`, `<REPO 4 DESTINATION>`, or drop them (Q370).
-- [ ] pg_dump copy (restic): `<RESTIC DESTINATION>`.
+- [ ] Stored-files repository: `<RESTIC DESTINATION>`.
 - [ ] Key custodian and alternate for the pgBackRest and restic keys: `<CUSTODIAN>`, `<ALTERNATE>`; custody medium; vault or KMS for production (Q198).
 - [ ] RTO 4 hours in working hours and RPO 15 minutes confirmed (the 5-minute archive timeout is the working value).
 - [ ] Date of the first full restore drill: `<DATE>`.
 
-Known limits: weekly and monthly copies are not enforced until repositories 3 and 4 exist; the alert is a System Log row only; the drill is
+Known limits: weekly and monthly copies are not in force until repositories 3 and 4 are entered on the screen; the drill is
 manual, not scheduled.
 
 ### 8.9 Other open items (files, from before)
 
-- The PostgreSQL dump (pg_dump, nightly) and the WAL archive are now covered by 8 above; the owner checklist is 8.8.
 - The objects are not written to a second building by the API; only the restic copy is. Q197 asks whether the MinIO bucket replication
   (ADR 0008 item 9) is set up by the network team.
 - Object lock (governance mode) on the MinIO buckets is set on the server, not by the installer (Q133).

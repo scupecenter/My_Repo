@@ -33,7 +33,7 @@ cleanup() {
 trap cleanup EXIT
 
 CFG="$WORK/pgbackrest.conf"
-ENVF="$WORK/db-backup.env"
+ENVF="$WORK/provisioned.conf"
 CHECK_STATE="$WORK/state/check.state"
 cat >"$CFG" <<EOF
 [global]
@@ -102,8 +102,8 @@ CREATE TABLE evidence (batch int, n int);
 INSERT INTO evidence SELECT 1, g FROM generate_series(1, 1000) g;
 SQL
 
-run_as_pg() { as_pg env DB_BACKUP_ENV="$ENVF" bash "$@"; }
-late_check() { as_pg env DB_BACKUP_ENV="$ENVF" BACKUP_LATE_HOURS=0 bash "$HERE/db-backup-check.sh"; }
+run_as_pg() { as_pg env DB_PROVISIONED_CONF="$ENVF" bash "$@"; }
+late_check() { as_pg env DB_PROVISIONED_CONF="$ENVF" BACKUP_LATE_HOURS=0 bash "$HERE/db-backup-check.sh"; }
 
 run_as_pg "$HERE/db-backup.sh" full >"$WORK/full.out" 2>&1 || { cat "$WORK/full.out"; die "full backup failed"; }
 [[ $(sqlt "SELECT count(*) FROM job_runs WHERE name='db_basebackup' AND outcome='ok'") == 1 ]] || die "job_runs row for the full backup missing"
@@ -144,7 +144,7 @@ ok "restore refuses port 5432 and the live data directory"
 VERIFY="$WORK/verify.sql"
 printf '%s\n' "SELECT count(*) AS rows, max(batch) AS last_batch FROM evidence;" "SELECT 'archive_mode=' || current_setting('archive_mode');" >"$VERIFY"
 chmod 644 "$VERIFY"
-as_pg bash -c "DB_BACKUP_ENV='$ENVF' bash '$HERE/db-restore.sh' --pgdata '$WORK/restore' --port $RESTORE_PORT --target-time '$TARGET' --verify-sql '$VERIFY'" \
+as_pg bash -c "DB_PROVISIONED_CONF='$ENVF' bash '$HERE/db-restore.sh' --pgdata '$WORK/restore' --port $RESTORE_PORT --target-time '$TARGET' --verify-sql '$VERIFY'" \
   >"$WORK/restore.out" 2>&1 || { cat "$WORK/restore.out"; die "point-in-time restore failed"; }
 grep -q '^1500|2$' "$WORK/restore.out" || { cat "$WORK/restore.out"; die "restored rows are not the 1500 rows before the target"; }
 ok "point-in-time restore to $TARGET returned 1500 rows (batches 1 and 2; batch 3 excluded)"

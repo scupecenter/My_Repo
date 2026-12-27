@@ -67,3 +67,43 @@ export function preservedBackupAttempts(lastRun: BackupLastRun | null | undefine
   return typeof lastRun?.attempts === 'number' && Number.isInteger(lastRun.attempts) && lastRun.attempts >= 0
     ? lastRun.attempts : 1;
 }
+
+/** Latest recorded run among the enabled screen copies, or null. */
+export function latestBackupRun(
+  runs: readonly (BackupLastRun | null | undefined)[],
+): BackupLastRun | null {
+  let latest: BackupLastRun | null = null;
+  let latestAt = -1;
+  for (const run of runs) {
+    const at = lastAtOf(run)?.getTime() ?? -1;
+    if (run && at >= latestAt) { latest = run; latestAt = at; }
+  }
+  return latest;
+}
+
+/**
+ * Due state for the screen copies together (pg_dump, pgBackRest, restic):
+ * due at/after the hour while any enabled copy has no success today, except
+ * that a failure today imposes the shared one-hour retry delay and the
+ * three-attempt daily budget, so enabling another copy after a failure does
+ * not hammer a broken destination every minute.
+ */
+export function screenBackupDue(input: {
+  scheduleHour: number;
+  now: Date;
+  runs: readonly (BackupLastRun | null | undefined)[];
+}): boolean {
+  if (!input.runs.length || input.now.getHours() < input.scheduleHour) return false;
+  const today = input.runs.map((run) => {
+    const at = lastAtOf(run);
+    return at && localDateKey(at) === localDateKey(input.now) ? run : null;
+  });
+  if (today.every((run) => run?.ok === true)) return false;
+  const failures = today.filter((run) => run && run.ok !== true);
+  if (!failures.length) return true;
+  const latestFailure = latestBackupRun(failures);
+  const failedAt = lastAtOf(latestFailure);
+  if (!latestFailure || !failedAt) return true;
+  if (attemptsOf(latestFailure) >= BACKUP_MAX_ATTEMPTS_PER_DAY) return false;
+  return input.now.getTime() - failedAt.getTime() >= BACKUP_RETRY_AFTER_MS;
+}

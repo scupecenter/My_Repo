@@ -31,7 +31,7 @@ ReadOnlyPaths=@@API_ROOT@@ @@CONF_DIR@@
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=-@@STORAGE_DIR@@ -@@ANCHOR_DIR@@
+ReadWritePaths=-@@STORAGE_DIR@@ -@@ANCHOR_DIR@@ -@@PROVISION_DIR@@
 
 [Install]
 WantedBy=multi-user.target

@@ -57,8 +57,9 @@ has ../../infra/templates/api.service.tpl 'NoNewPrivileges=true' "systemd NoNewP
 has ../../infra/templates/api.service.tpl 'CapabilityBoundingSet=' "systemd empty capability set"
 has ../../infra/templates/api.service.tpl 'ReadOnlyPaths=@@API_ROOT@@ @@CONF_DIR@@' "systemd code+config read-only"
 has update.sh 'sham_harden_secret_file "$SYSTEM_ENV_FILE" 640 root "$SYSTEM_USER"' "update re-applies secret modes"
-has install-file-backup.sh 'install -d -m 750 -o root -g "$SERVICE_USER" $SYSTEM_LIB_DIR' "backup code dir 750"
-has ../../infra/templates/files-backup.service.tpl 'ProtectSystem=strict' "backup unit hardened"
+has install-ubuntu.sh 'install -d -m 750 -o root -g "$SERVICE_USER" "$SYSTEM_LIB_DIR"' "backup code dir 750"
+has install-ubuntu.sh 'backup-provision.py" "$SYSTEM_LIB_DIR/backup-provision.py"' "provisioning helper root-owned"
+has ../../infra/templates/api.service.tpl 'ProtectSystem=strict' "api unit hardened"
 has check-secrets.sh 'check_file "$SYSTEM_OPT_DIR/api" 750 root "$SERVICE_USER"' "checker verifies code dir mode"
 
 if (( fails > 0 )); then echo; echo "$fails check(s) failed." >&2; exit 1; fi

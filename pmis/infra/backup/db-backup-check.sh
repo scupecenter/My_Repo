@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # PMO/PMIS: alert when a database backup or the WAL archive is late (owner answer Q196; RPO 15 minutes, owner-answers-2026-11-04.md).
-# Run every 15 minutes by $SYSTEM_DB_JOB_PREFIX-check.timer, as postgres. It checks:
+# Run every 15 minutes by the one API scheduler through the provisioning
+# helper, as postgres. It checks:
 #   1. WAL archiving: archive_mode is on, a WAL segment was archived within WAL_LATE_SECONDS (default 1200 = 20 minutes), and the last
 #      archive attempt did not fail after the last success.
 #   2. Each daily repository (DB_BACKUP_REPOS) has a full backup younger than BACKUP_LATE_HOURS (default 26), and pgBackRest reports the
 #      stanza healthy (status code 0).
 #   3. The weekly repository has a full backup younger than 8 days, the monthly one younger than 32 days (only when configured).
-#   4. The nightly pg_dump copy (only when DB_DUMP_RESTIC_REPOSITORY is set) is younger than BACKUP_LATE_HOURS.
 # A problem is written to the System Log (source backup, level error). The same problem is written again at most every
 # ALERT_REPEAT_SECONDS (default 21600). Since 0421 the same problem also raises the security alert `backup_late` (bell and mail to the
 # System Admins as the alert settings say). When the problems clear, an info row says so.
@@ -96,27 +96,6 @@ if [[ -n $DB_BACKUP_WEEKLY_REPO ]]; then
 fi
 if [[ -n $DB_BACKUP_MONTHLY_REPO ]]; then
   check_repo "$DB_BACKUP_MONTHLY_REPO" $((32 * 86400)) "monthly copy"
-fi
-
-# 4. The pg_dump copy in restic (optional).
-if [[ -n ${DB_DUMP_RESTIC_REPOSITORY:-} ]]; then
-  DUMP_AGE=$(RESTIC_REPOSITORY=$DB_DUMP_RESTIC_REPOSITORY RESTIC_PASSWORD_FILE=${DB_DUMP_RESTIC_PASSWORD_FILE:-} \
-    restic snapshots --tag db-dump --json 2>/dev/null | python3 -c '
-import datetime, json, re, sys
-snaps = json.load(sys.stdin)
-if not snaps:
-    print(-1)
-else:
-    newest = max(datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", s["time"])).timestamp() for s in snaps)
-    print(int(datetime.datetime.now().timestamp() - newest))
-' 2>/dev/null) || DUMP_AGE=''
-  if [[ -z $DUMP_AGE ]]; then
-    PROBLEMS+=("pg_dump copy: cannot read the restic snapshots")
-  elif [[ $DUMP_AGE == -1 ]]; then
-    PROBLEMS+=("pg_dump copy: no dump yet")
-  elif (( DUMP_AGE > BACKUP_LATE_HOURS * 3600 )); then
-    PROBLEMS+=("pg_dump copy: last dump $((DUMP_AGE / 3600)) h ago (limit $BACKUP_LATE_HOURS h)")
-  fi
 fi
 
 # Report, with at most one alert per problem set per ALERT_REPEAT_SECONDS.

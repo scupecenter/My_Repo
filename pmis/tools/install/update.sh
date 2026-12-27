@@ -228,8 +228,6 @@ if [[ -r "$REPO/pmis/tools/install/lib-permissions.sh" ]]; then
   sham_harden_dir "$SYSTEM_CONF_DIR" 750 root "$SYSTEM_USER"
   sham_harden_secret_file "$SYSTEM_ENV_FILE" 640 root "$SYSTEM_USER"
   sham_harden_secret_file "$SYSTEM_CONF_DIR/install.conf" 600 root root
-  sham_harden_secret_file "$SYSTEM_CONF_DIR/backup.env" 640 root "$SYSTEM_USER"
-  sham_harden_secret_file "$SYSTEM_CONF_DIR/restic.password" 640 root "$SYSTEM_USER"
   sham_harden_secret_file "$SYSTEM_CONF_DIR/minio.env" 640 root "$SYSTEM_MINIO_USER"
   echo "==> permissions: config/secrets re-applied (600/640); code and systemd verified by the installer below"
 fi

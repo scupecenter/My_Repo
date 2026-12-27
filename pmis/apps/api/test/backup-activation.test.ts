@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupConfigFingerprint, backupKeysToPrune, backupReverseMapping, driveJwt, localDateKey, parseScratchCapability, pgParts, pinnedDriveFetch, safeRestorePath, scratchCapabilityDetail } from '../src/settings/backup-activation.service';
+import { backupConfigFingerprint, backupKeysToPrune, backupReverseMapping, driveJwt, localDateKey, parseScratchCapability, parseSftpRepo, pgParts, pinnedDriveFetch, pitrModesFor, safeRestorePath, scratchCapabilityDetail, sshHostFingerprint, unsafeLocalRepoPath, validRepoSpec } from '../src/settings/backup-activation.service';
 import { s3Fingerprint } from '../src/documents/storage-runtime';
 
 /** Activation: pg_dump/pg_restore connection parts keep the password out of argv. */
@@ -89,7 +89,7 @@ describe('restore upload path guard', () => {
 import { BackupActivationService } from '../src/settings/backup-activation.service';
 import { BackupSettingsController } from '../src/settings/backup-settings.controller';
 import { RestoreDrillGuard } from '../src/settings/restore-drill.guard';
-import { backupDue, nextBackupAttempt, preservedBackupAttempts } from '../src/settings/backup-schedule';
+import { backupDue, latestBackupRun, nextBackupAttempt, preservedBackupAttempts, screenBackupDue } from '../src/settings/backup-schedule';
 
 describe('restore drill availability on the activation read', () => {
   const stored = {
@@ -225,5 +225,63 @@ describe('backup connector contract (999950)', () => {
   it('pinned Drive fetch refuses non-Google and non-https hosts', async () => {
     await expect(pinnedDriveFetch('https://evil.example.com/token')).rejects.toThrow(/refused/);
     await expect(pinnedDriveFetch('http://www.googleapis.com/drive/v3/files')).rejects.toThrow(/refused/);
+  });
+});
+
+
+describe('screen provisioning values (999952)', () => {
+  it('accepts only absolute, sftp and s3 repository shapes', () => {
+    expect(validRepoSpec('/mnt/backup/pgbackrest')).toBe(true);
+    expect(validRepoSpec('sftp:backup@other.example:/srv/pg')).toBe(true);
+    expect(validRepoSpec('s3:https://minio.example:9000/bucket-name')).toBe(true);
+    expect(validRepoSpec('relative/path')).toBe(false);
+    expect(validRepoSpec('/mnt/../etc')).toBe(false);
+    expect(validRepoSpec('/mnt/a; rm -rf /')).toBe(false);
+    expect(validRepoSpec('s3:ftp://minio.example/bucket-name')).toBe(false);
+  });
+
+  it('refuses system and live-data directories as local repositories', () => {
+    expect(unsafeLocalRepoPath('/etc/pgbackrest')).toBe(true);
+    expect(unsafeLocalRepoPath('/var/lib/postgresql/16/main')).toBe(true);
+    expect(unsafeLocalRepoPath('/')).toBe(true);
+    expect(unsafeLocalRepoPath('/srv/files/repo', ['/srv/files'])).toBe(true);
+    expect(unsafeLocalRepoPath('/mnt/backup/repo', ['/srv/files'])).toBe(false);
+    expect(unsafeLocalRepoPath('sftp:backup@other.example:/srv/pg')).toBe(false);
+  });
+
+  it('parses sftp repositories and fingerprints host keys', () => {
+    expect(parseSftpRepo('sftp:backup@other.example:/srv/pg'))
+      .toEqual({ user: 'backup', host: 'other.example', path: '/srv/pg' });
+    expect(parseSftpRepo('/mnt/backup')).toBeNull();
+    const blob = Buffer.from('host-key-material').toString('base64');
+    expect(sshHostFingerprint(`other.example ssh-ed25519 ${blob}`)).toMatch(/^SHA256:[A-Za-z0-9+/]+$/);
+    expect(sshHostFingerprint('not a key line')).toBe('');
+  });
+
+  it('takes the weekly copy on Sunday and the monthly copy on day 1 only', () => {
+    const cfg = { pitr_weekly_repo: '/mnt/weekly', pitr_monthly_repo: '/mnt/monthly' };
+    expect(pitrModesFor(cfg, new Date(2026, 11, 27))).toEqual(['full', 'weekly']); // Sunday
+    expect(pitrModesFor(cfg, new Date(2026, 11, 1))).toEqual(['full', 'monthly']);
+    expect(pitrModesFor(cfg, new Date(2026, 11, 28))).toEqual(['full']);
+    expect(pitrModesFor({ pitr_weekly_repo: '', pitr_monthly_repo: '' }, new Date(2026, 10, 1)))
+      .toEqual(['full']);
+  });
+
+  it('the one scheduler is due while any enabled copy lacks today success', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 27, h, m);
+    const ok = { at: at(2).toISOString(), ok: true, attempts: 1 };
+    const failed = { at: at(2).toISOString(), ok: false, attempts: 1 };
+    expect(screenBackupDue({ scheduleHour: 2, now: at(1), runs: [null] })).toBe(false);
+    expect(screenBackupDue({ scheduleHour: 2, now: at(2), runs: [null, null] })).toBe(true);
+    expect(screenBackupDue({ scheduleHour: 2, now: at(9), runs: [ok, ok] })).toBe(false);
+    // A copy enabled after another succeeded today is still due.
+    expect(screenBackupDue({ scheduleHour: 2, now: at(9), runs: [ok, null] })).toBe(true);
+    // A failure imposes the shared retry delay and budget on every copy.
+    expect(screenBackupDue({ scheduleHour: 2, now: at(2, 30), runs: [failed, null] })).toBe(false);
+    expect(screenBackupDue({ scheduleHour: 2, now: at(3), runs: [failed, null] })).toBe(true);
+    expect(screenBackupDue({ scheduleHour: 2, now: at(9),
+      runs: [{ ...failed, attempts: 3 }, null] })).toBe(false);
+    expect(latestBackupRun([ok, failed])).toBe(failed);
+    expect(latestBackupRun([null, undefined])).toBeNull();
   });
 });

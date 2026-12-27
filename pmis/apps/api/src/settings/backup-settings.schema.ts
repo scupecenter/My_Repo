@@ -9,14 +9,12 @@ const runSchema = z.object({
 }).strict();
 
 /**
- * GET /settings/backup response (settings-completeness audit P14, gap 12). Read-only status of the base backup and its
- * optional Drive copy. Backup activation and scheduling are edited in Settings > Backup (the activation door and the
- * API scheduler); no installer or environment value activates or schedules a backup. The base-backup schedule,
- * retention and objectives below are infra-only status values shown read-only beside the screen settings.
- * The Drive copy settings themselves (backup.drive_upload_enabled, backup.drive_keep_copies) are edited in
- * Settings > Data > System values; this endpoint only reports their current values. The provisioning checklist names
- * the server environment variables and the files the admin must create — it never carries a value for them, and no
- * key material of any kind is ever returned.
+ * GET /settings/backup response. Read-only status of the screen backups:
+ * the pg_dump destination, the pgBackRest point-in-time backup and the
+ * restic stored-files backup are prepared, activated and scheduled only in
+ * Settings > Backup and run by the one API scheduler. The schedule,
+ * retention and objectives below are read from those screen settings.
+ * No key material of any kind is ever returned.
  */
 export const backupSettingsResponseSchema = z
   .object({
@@ -36,20 +34,20 @@ export const backupSettingsResponseSchema = z
           when: z.string(),
           run: z.string(),
           optional: z.boolean(),
-          source: z.literal("infra"),
+          source: z.literal("settings"),
         }),
       ),
       retention_full: z.object({
         daily: z.number().int(),
         weekly: z.number().int(),
         monthly: z.number().int(),
-        source: z.literal("infra"),
+        source: z.literal("settings"),
       }),
       objectives: z.object({
         rpo_minutes: z.number().int(),
         rto_hours: z.number().int(),
         wal_archive_minutes: z.number().int(),
-        source: z.literal("infra"),
+        source: z.literal("settings"),
       }),
       last_success: z
         .object({
@@ -57,7 +55,7 @@ export const backupSettingsResponseSchema = z
           mode: z.string(),
           type: z.string(),
           repos: z.string(),
-          source: z.enum(["infra", "settings"]),
+          source: z.enum(["pitr", "settings"]),
         })
         .nullable(),
       last_job: runSchema.nullable(),

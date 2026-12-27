@@ -11,6 +11,24 @@ export interface BackupActivationStatus {
   retention_copies: number;
   has_secret: boolean;
   backup_conflict_policy?: 'manual' | 'external_wins' | 'local_wins';
+  pitr_enabled?: boolean;
+  pitr_repo1?: string;
+  pitr_repo2?: string;
+  pitr_weekly_repo?: string;
+  pitr_monthly_repo?: string;
+  pitr_s3_access_key?: string;
+  pitr_has_s3_secret?: boolean;
+  pitr_sftp_host_fingerprint?: string;
+  pitr_provisioned?: Record<string, unknown> | null;
+  last_pitr_run?: Record<string, unknown> | null;
+  files_enabled?: boolean;
+  files_repository?: string;
+  files_s3_access_key?: string;
+  files_has_password?: boolean;
+  files_has_s3_secret?: boolean;
+  files_sftp_host_fingerprint?: string;
+  files_provisioned?: Record<string, unknown> | null;
+  last_files_run?: Record<string, unknown> | null;
   last_run?: Record<string, unknown> | null;
   last_restore?: Record<string, unknown> | null;
 }

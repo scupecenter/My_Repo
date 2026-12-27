@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Settings > Data > Backup (audit P14, gap 12): read only, System Admin only. The mock has a recent successful base backup, the Drive copy off by default and never run. */
+/** Settings > Data > Backup: every copy is prepared, activated and scheduled here. The mock has a recent successful base backup and the Drive copy off by default. */
 const page = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/data/backup' });
 
 describe('Settings > Data > Backup', () => {
@@ -29,6 +29,17 @@ describe('Settings > Data > Backup', () => {
     expect(screen.getByTestId('backup-restore')).toBeInTheDocument();
     expect(screen.getByTestId('storage-wipe')).toBeInTheDocument();
     expect(screen.getByTestId('backup-act-run')).toBeInTheDocument();
+    // Point-in-time and stored-files copies live on the same screen.
+    expect(screen.getByTestId('backup-pitr')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-act-pitr_enabled')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-act-pitr_repo1')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-act-pitr_weekly_repo')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-act-pitr_monthly_repo')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-files')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-act-files_enabled')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-act-files_repository')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-act-files_password')).toBeInTheDocument();
+    expect(screen.getByTestId('backup-schedule-files-backup')).toHaveTextContent('Daily 02:00');
   });
 
   it('is listed under the Data tab for a System Admin', async () => {

@@ -13,12 +13,12 @@ import { BACKUP_CATALOGUE } from '../../../../connectmobile/src/backup';
 const OUTCOME_TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', failed: 'bg-dangerSoft text-dangerText', running: 'bg-warnSoft text-warnText', skipped: 'bg-card2 text-mute' };
 
 /**
- * Settings > Data > Backup (settings-completeness audit P14, gap 12). The base backup (pgBackRest) schedule,
- * retention and last run, the optional Drive copy and its server provisioning, and the backup alerts are status
- * only: the two Drive settings are edited in Settings > Data > System values, the schedule and the retention live
- * on the server, and the folder id and the two key files live on the server only — the page names them, it never
- * shows them. Below the status, the storage, backup activation, restore drill and archiving sections are the
- * direct-activation doors (enter, test, activate from Settings); each edit draft registers the unsaved guard.
+ * Settings > Data > Backup. Every backup copy is prepared, activated and
+ * scheduled here: the pg_dump destination, the pgBackRest point-in-time
+ * backup and the restic stored-files backup, all run by the one API
+ * scheduler at the screen hour. The status above reads those same screen
+ * settings; no server file or timer is edited by an admin. Each edit
+ * draft registers the unsaved guard.
  */
 export function BackupSettings() {
   const { t, i18n } = useTranslation();
@@ -54,7 +54,7 @@ export function BackupSettings() {
 
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="backup-base">
         <div>
-          <h3 className="font-semibold">{t('backupSettings.base_title')} <span className="chip bg-card2 text-mute">{t('backupSettings.infra_only')}</span></h3>
+          <h3 className="font-semibold">{t('backupSettings.base_title')} <span className="chip bg-card2 text-mute">{t('backupSettings.screen_only')}</span></h3>
           <p className="text-sm text-mute">{t('backupSettings.base_note')}</p>
         </div>
         <div>
@@ -243,7 +243,7 @@ function StorageSection() {
 }
 
 
-/** Activation: destination (local or S3/MinIO, sealed secret), daily hour, retention, test, enable/disable, wipe, run now. */
+/** Activation: pg_dump destination, pgBackRest point-in-time and restic stored-files copies (sealed secrets), daily hour, retention, test, enable/disable, wipe, run now. */
 function ActivationSection() {
   const { t } = useTranslation();
   const toast = useToast();
@@ -255,26 +255,47 @@ function ActivationSection() {
   const del = useDeleteBackupConnection();
   const [form, setForm] = useState<Record<string, string> | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [pitrOn, setPitrOn] = useState<boolean | null>(null);
+  const [filesOn, setFilesOn] = useState<boolean | null>(null);
   const [reason, setReason] = useState('');
   const [result, setResult] = useState<string | null>(null);
   if (!q.data) return null;
   const cur = q.data;
   const f = form ?? { destination: cur.destination, schedule_hour: String(cur.schedule_hour), retention_copies: String(cur.retention_copies),
-    endpoint: cur.endpoint, bucket: cur.bucket, region: cur.region, access_key: cur.access_key, secret_key: '' };
+    endpoint: cur.endpoint, bucket: cur.bucket, region: cur.region, access_key: cur.access_key, secret_key: '',
+    pitr_repo1: cur.pitr_repo1 ?? '', pitr_repo2: cur.pitr_repo2 ?? '',
+    pitr_weekly_repo: cur.pitr_weekly_repo ?? '', pitr_monthly_repo: cur.pitr_monthly_repo ?? '',
+    pitr_s3_access_key: cur.pitr_s3_access_key ?? '', pitr_s3_secret_key: '',
+    pitr_sftp_host_fingerprint: cur.pitr_sftp_host_fingerprint ?? '',
+    files_repository: cur.files_repository ?? '', files_password: '',
+    files_s3_access_key: cur.files_s3_access_key ?? '', files_s3_secret_key: '',
+    files_sftp_host_fingerprint: cur.files_sftp_host_fingerprint ?? '' };
   const on = enabled ?? cur.enabled;
+  const pitr = pitrOn ?? cur.pitr_enabled ?? false;
+  const files = filesOn ?? cur.files_enabled ?? false;
   const set = (k: string, v: string) => setForm({ ...f, [k]: v });
   const body = { destination: f.destination as 'local' | 's3' | 'drive', schedule_hour: Number(f.schedule_hour), retention_copies: Number(f.retention_copies),
-    endpoint: f.endpoint, bucket: f.bucket, region: f.region, access_key: f.access_key, secret_key: f.secret_key || undefined };
+    endpoint: f.endpoint, bucket: f.bucket, region: f.region, access_key: f.access_key, secret_key: f.secret_key || undefined,
+    pitr_enabled: pitr, pitr_repo1: f.pitr_repo1, pitr_repo2: f.pitr_repo2,
+    pitr_weekly_repo: f.pitr_weekly_repo, pitr_monthly_repo: f.pitr_monthly_repo,
+    pitr_s3_access_key: f.pitr_s3_access_key,
+    pitr_s3_secret_key: f.pitr_s3_secret_key || undefined,
+    pitr_sftp_host_fingerprint: f.pitr_sftp_host_fingerprint,
+    files_enabled: files, files_repository: f.files_repository,
+    files_password: f.files_password || undefined,
+    files_s3_access_key: f.files_s3_access_key,
+    files_s3_secret_key: f.files_s3_secret_key || undefined,
+    files_sftp_host_fingerprint: f.files_sftp_host_fingerprint };
   const field = (k: string, label: string, type = 'text') => (
     <label className="block text-sm">{t(label)}
       <input className="input mt-1 w-full font-mono" dir="ltr" type={type} data-testid={`backup-act-${k}`} value={f[k]}
         onChange={(e) => set(k, e.target.value)} autoComplete="off" />
     </label>
   );
-  const done = (msg: string) => { setReason(''); setForm(null); setEnabled(null); toast(t(msg)); };
+  const done = (msg: string) => { setReason(''); setForm(null); setEnabled(null); setPitrOn(null); setFilesOn(null); toast(t(msg)); };
   return (
     <div className="space-y-3 rounded-md border border-line p-3" data-testid="backup-activation">
-      <UnsavedGuard scope="settings" dirty={form !== null || enabled !== null} needsReason label={t('ui.guard_settings')}
+      <UnsavedGuard scope="settings" dirty={form !== null || enabled !== null || pitrOn !== null || filesOn !== null} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => save.mutate({ ...body, enabled: on, reason, version: cur.version }, {
           onSuccess: () => { done('backupSettings.act_saved'); res(true); },
           onError: (e) => { toast(e.problem.detail ?? e.problem.code); res(false); },
@@ -305,6 +326,42 @@ function ActivationSection() {
               onChange={(e) => set('secret_key', e.target.value)} autoComplete="off" /></label></>}
       </div>
       {cur.has_secret && <p className="text-xs text-mute" data-testid="backup-act-has-secret">{t('backupSettings.storage_has_secret')}</p>}
+      <div className="space-y-2 rounded-md bg-card2 p-3" data-testid="backup-pitr">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="backup-act-pitr_enabled" checked={pitr} onChange={(e) => setPitrOn(e.target.checked)} />
+          {t('backupSettings.pitr_enabled')}
+        </label>
+        <p className="text-xs text-mute">{t('backupSettings.pitr_note')}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {field('pitr_repo1', 'backupSettings.pitr_repo1')}
+          {field('pitr_repo2', 'backupSettings.pitr_repo2')}
+          {field('pitr_weekly_repo', 'backupSettings.pitr_weekly_repo')}
+          {field('pitr_monthly_repo', 'backupSettings.pitr_monthly_repo')}
+          {field('pitr_s3_access_key', 'backupSettings.pitr_s3_access_key')}
+          {field('pitr_s3_secret_key', 'backupSettings.pitr_s3_secret_key', 'password')}
+          {field('pitr_sftp_host_fingerprint', 'backupSettings.pitr_sftp_host_fingerprint')}
+        </div>
+        {cur.pitr_has_s3_secret && <p className="text-xs text-mute">{t('backupSettings.storage_has_secret')}</p>}
+        {cur.pitr_provisioned && <p className="text-xs" data-testid="backup-pitr-provisioned">{t('backupSettings.pitr_provisioned')}: {JSON.stringify(cur.pitr_provisioned)}</p>}
+        {cur.last_pitr_run && <p className="text-xs" data-testid="backup-pitr-last">{t('backupSettings.pitr_last')}: {JSON.stringify(cur.last_pitr_run)}</p>}
+      </div>
+      <div className="space-y-2 rounded-md bg-card2 p-3" data-testid="backup-files">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="backup-act-files_enabled" checked={files} onChange={(e) => setFilesOn(e.target.checked)} />
+          {t('backupSettings.files_enabled')}
+        </label>
+        <p className="text-xs text-mute">{t('backupSettings.files_note')}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {field('files_repository', 'backupSettings.files_repository')}
+          {field('files_password', 'backupSettings.files_password', 'password')}
+          {field('files_s3_access_key', 'backupSettings.files_s3_access_key')}
+          {field('files_s3_secret_key', 'backupSettings.files_s3_secret_key', 'password')}
+          {field('files_sftp_host_fingerprint', 'backupSettings.files_sftp_host_fingerprint')}
+        </div>
+        {cur.files_has_password && <p className="text-xs text-mute">{t('backupSettings.storage_has_secret')}</p>}
+        {cur.files_provisioned && <p className="text-xs" data-testid="backup-files-provisioned">{t('backupSettings.files_provisioned')}: {JSON.stringify(cur.files_provisioned)}</p>}
+        {cur.last_files_run && <p className="text-xs" data-testid="backup-files-last">{t('backupSettings.files_last')}: {JSON.stringify(cur.last_files_run)}</p>}
+      </div>
       <p className="text-sm" data-testid="backup-act-last">{t('backupSettings.act_last')}: {cur.last_run ? JSON.stringify(cur.last_run) : t('backupSettings.act_none')}</p>
       <label className="block text-sm">{t('backupSettings.act_reason')}
         <input className="input mt-1 w-full" data-testid="backup-act-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -312,7 +369,7 @@ function ActivationSection() {
       {result && <p className="text-sm" data-testid="backup-act-result">{result}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" data-testid="backup-act-test" disabled={test.isPending}
-          onClick={() => test.mutate(body, { onSuccess: (r) => setResult(`${r.detail} ${r.scratch_database.detail}`), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
+          onClick={() => test.mutate({ ...body, enabled: on }, { onSuccess: (r) => setResult(`${r.detail} ${r.scratch_database.detail}`), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
           {t('backupSettings.act_test')}</button>
         <button type="button" className="btn btn-accent" data-testid="backup-act-save" disabled={save.isPending || reason.trim().length < 3}
           onClick={() => save.mutate({ ...body, enabled: on, reason, version: cur.version },
@@ -328,7 +385,7 @@ function ActivationSection() {
           onClick={() => del.mutate({ reason }, { onSuccess: () => done('backupSettings.act_deleted'), onError: (e) => setResult(e.problem.detail ?? e.problem.code) })}>
           {t('backupSettings.act_delete')}</button>
         <button type="button" className="btn" data-testid="backup-act-wipe" disabled={save.isPending || reason.trim().length < 3}
-          onClick={() => save.mutate({ ...body, endpoint: '', bucket: '', access_key: '', clear_secret: true, enabled: false, reason, version: cur.version },
+          onClick={() => save.mutate({ ...body, endpoint: '', bucket: '', access_key: '', secret_key: undefined, clear_secret: true, enabled: false, pitr_enabled: false, pitr_repo1: '', pitr_repo2: '', pitr_weekly_repo: '', pitr_monthly_repo: '', pitr_s3_access_key: '', pitr_s3_secret_key: undefined, pitr_sftp_host_fingerprint: '', files_enabled: false, files_repository: '', files_password: undefined, files_s3_access_key: '', files_s3_secret_key: undefined, files_sftp_host_fingerprint: '', pitr_clear_s3_secret: true, files_clear_password: true, files_clear_s3_secret: true, reason, version: cur.version },
             { onError: (e) => toast(e.problem.detail ?? e.problem.code), onSuccess: () => done('backupSettings.act_wiped') })}>
           {t('backupSettings.act_wipe')}</button>
       </div>

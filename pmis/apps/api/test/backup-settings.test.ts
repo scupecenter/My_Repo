@@ -1,14 +1,15 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { backupSettingsResponseSchema } from '../src/settings/backup-settings.schema';
 
 /**
- * Settings > Data > Backup (audit P14, gap 12): GET /settings/backup is a read-only status door over what already
- * exists (system_values_json('backup') 8860, the System Log, log_job_runs_read). The activation routes beside it
- * (migration 12422) are the write side: destination/schedule/retention settings, a real pg_dump run and the
- * scratch-database restore drill, all gated on admin.settings edit in the activation service. Pure checks, no
- * database.
+ * Settings > Data > Backup: GET /settings/backup is a read-only status door over the screen
+ * configuration (system_values_json('backup') 8860, backup_activation_json(), the System Log,
+ * log_job_runs_read). The activation routes are the only write side: pg_dump destination,
+ * pgBackRest point-in-time repositories and the restic stored-files repository are prepared,
+ * activated and scheduled there (migration 999952), all gated on admin.settings edit. There is
+ * no backup sub-installer, no server file an admin edits and no backup timer. Pure checks.
  */
 const root = join(__dirname, '..', '..', '..');
 const src = (f: string) => readFileSync(join(root, 'apps', 'api', 'src', 'settings', f), 'utf8');
@@ -16,7 +17,8 @@ const svc = src('backup-settings.service.ts');
 const ctl = src('backup-settings.controller.ts');
 const activation = src('backup-activation.service.ts');
 const schema = src('backup-settings.schema.ts');
-const installer = readFileSync(join(root, 'tools', 'install', 'install-db-backup.sh'), 'utf8');
+const installer = readFileSync(join(root, 'tools', 'install', 'install-ubuntu.sh'), 'utf8');
+const helper = readFileSync(join(root, 'infra', 'backup', 'backup-provision.py'), 'utf8');
 const backupSh = readFileSync(join(root, 'infra', 'backup', 'db-backup.sh'), 'utf8');
 const checkSh = readFileSync(join(root, 'infra', 'backup', 'db-backup-check.sh'), 'utf8');
 const missing = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '0240_backup_missing_alert', 'migration.sql'), 'utf8');
@@ -27,15 +29,16 @@ const sample = {
   drive: { enabled: false, keep_copies: 7, updated_at: null, updated_by: null },
   base: {
     schedule: [
-      { name: 'db-basebackup', when: 'Daily 02:00', run: 'db-backup.sh full', optional: false, source: 'infra' },
-      { name: 'db-basebackup-weekly', when: 'Sunday 02:10', run: 'db-backup.sh weekly', optional: true, source: 'infra' },
-      { name: 'db-basebackup-monthly', when: 'Day 1 of the month 02:20', run: 'db-backup.sh monthly', optional: true, source: 'infra' },
-      { name: 'db-dump', when: 'Daily 03:00', run: 'db-dump.sh (restic)', optional: true, source: 'infra' },
-      { name: 'db-check', when: 'Every 15 minutes', run: 'db-backup-check.sh', optional: false, source: 'infra' },
+      { name: 'db-dump', when: 'Daily 02:00', run: 'pg_dump to the screen destination', optional: false, source: 'settings' },
+      { name: 'db-basebackup', when: 'Daily 02:00', run: 'pgBackRest full backup', optional: false, source: 'settings' },
+      { name: 'db-basebackup-weekly', when: 'Sunday 02:00', run: 'pgBackRest weekly copy', optional: true, source: 'settings' },
+      { name: 'db-basebackup-monthly', when: 'Day 1 of the month 02:00', run: 'pgBackRest monthly copy', optional: true, source: 'settings' },
+      { name: 'files-backup', when: 'Daily 02:00', run: 'restic stored-files snapshot', optional: false, source: 'settings' },
+      { name: 'db-check', when: 'Every 15 minutes', run: 'WAL archive and backup age check', optional: false, source: 'settings' },
     ],
-    retention_full: { daily: 14, weekly: 8, monthly: 12, source: 'infra' },
-    objectives: { rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5, source: 'infra' },
-    last_success: { at: '2026-10-25T00:05:00.000Z', mode: 'full', type: 'full', repos: '1', source: 'infra' },
+    retention_full: { daily: 14, weekly: 8, monthly: 12, source: 'settings' },
+    objectives: { rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5, source: 'settings' },
+    last_success: { at: '2026-10-25T00:05:00.000Z', mode: 'full', type: 'full', repos: '1', source: 'pitr' },
     last_job: { name: 'db_basebackup', started_at: '2026-10-25T00:00:00.000Z', finished_at: '2026-10-25T00:05:00.000Z', outcome: 'ok', error: null },
     within_24h: true,
   },
@@ -45,10 +48,9 @@ const sample = {
     ever_succeeded: false,
     provisioning: 'never_run',
     required: [
-      { code: 'folder', env: 'DB_DRIVE_FOLDER_ID' },
-      { code: 'sa_key', env: 'DB_DRIVE_SA_KEY_FILE' },
-      { code: 'enc_key', env: 'DB_DRIVE_ENC_KEY_FILE' },
-      { code: 'tmp', env: 'DB_DRIVE_TMP' },
+      { code: 'folder', screen: 'Settings > Backup > Activation: Drive folder id', label_en: 'Drive folder id (entered on screen)', label_ar: 'x' },
+      { code: 'sa_key', screen: 'Settings > Backup > Activation: service account email + sealed private key', label_en: 'Service account email and sealed private key (entered on screen)', label_ar: 'x' },
+      { code: 'schedule', screen: 'Settings > Backup > Activation: schedule hour, retention, enable/delete', label_en: 'Schedule, retention, activation and delete (on screen)', label_ar: 'x' },
     ],
   },
   alerts: { missing_window_hours: 24, missing_rule: 'backup_missing', late_rule: 'backup_late', check_every_hours: 6 },
@@ -72,10 +74,10 @@ describe('backup settings (GET /settings/backup)', () => {
     expect(activation).toContain(`requireAdmin('admin.settings', 'view')`);
   });
 
-  it('the activation run records last_run and never forges the server-scripts backup_ok row; the drill is scratch-only', () => {
-    // Source `backup` in the System Log is reserved to the server backup scripts
-    // (migration 0153 refuses it from the API role): the activation service must
-    // not write it, its own record is backup_activation_touch last_run/last_restore.
+  it('the activation run records last_run and never forges the base-backup backup_ok row; the drill is scratch-only', () => {
+    // Source `backup` in the System Log is reserved to the base-backup script
+    // run by the provisioning helper (migration 0153 refuses it from the API
+    // role): the activation service records its own outcomes instead.
     expect(activation).toContain('backup_activation_touch');
     expect(activation).not.toContain('log_system_write');
     expect(activation).not.toContain('backup_ok');
@@ -95,22 +97,24 @@ describe('backup settings (GET /settings/backup)', () => {
     expect(svc).toContain('"db_basebackup"');
     expect(svc).toContain('"db_drive_upload"');
     expect(svc).toContain('log_job_runs_read');
-    const activationMigration = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '12422_backup_activation', 'migration.sql'), 'utf8');
-    expect(activationMigration).toContain('CREATE OR REPLACE FUNCTION backup_last_success()');
-    expect(activationMigration).toContain('CREATE OR REPLACE FUNCTION backup_missing_check()');
-    expect(activationMigration).toContain('public.backup_last_success()');
-    expect(activationMigration).toContain(`s.value -> 'last_run' ->> 'ok' = 'true'`);
-    // Proof gate and tie-break: checksum + size above zero + destination, server source wins a tie.
-    expect(activationMigration).toContain(`'checksum' ~ '^[0-9a-f]{64}$'`);
-    expect(activationMigration).toContain(`'size_bytes' ~ '^[1-9][0-9]*$'`);
-    expect(activationMigration).toContain(`ORDER BY at DESC, (source = 'infra') DESC`);
+    expect(svc).toContain('backup_activation_json()');
+    const provisionMigration = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '999952_backup_screen_provisioning', 'migration.sql'), 'utf8');
+    expect(provisionMigration).toContain('CREATE OR REPLACE FUNCTION public.backup_last_success()');
+    expect(provisionMigration).toContain(`'pitr'::text AS source`);
+    expect(provisionMigration).toContain(`s.value -> 'last_run' ->> 'ok' = 'true'`);
+    // Proof gate and tie-break: checksum + size above zero + destination, pitr wins a tie.
+    expect(provisionMigration).toContain(`'checksum' ~ '^[0-9a-f]{64}$'`);
+    expect(provisionMigration).toContain(`'size_bytes' ~ '^[1-9][0-9]*$'`);
+    expect(provisionMigration).toContain(`ORDER BY at DESC, (source = 'pitr') DESC`);
+    expect(provisionMigration).toContain('backup_provision_config_save');
+    expect(provisionMigration).toContain('files_provisioned');
   });
 
-  it('the installer grants the drill its scratch-database permission and the service probes it read-only', () => {
-    const ubuntu = readFileSync(join(root, 'tools', 'install', 'install-ubuntu.sh'), 'utf8');
-    const docker = readFileSync(join(root, 'infra', 'docker', 'migrate.sh'), 'utf8');
-    expect(ubuntu).toContain('ALTER ROLE sham_app CREATEDB');
-    expect(docker).toContain('ALTER ROLE pmis_app CREATEDB');
+  it('the drill scratch-database permission comes from the migration/screen and the service probes it read-only', () => {
+    const grant = readFileSync(join(root, 'apps', 'api', 'prisma', 'migrations', '999951_backup_screen_activation', 'migration.sql'), 'utf8');
+    expect(grant).toContain('backup_drill_grant');
+    expect(grant).toContain('CREATEDB');
+    expect(activation).toContain('enableRestoreDrill');
     expect(activation).toContain('rolsuper OR rolcreatedb');
     expect(activation).toContain('scratchCapability');
     expect(activation).toContain('A restore drill is already running.');
@@ -135,25 +139,41 @@ describe('backup settings (GET /settings/backup)', () => {
     expect(svc).not.toMatch(/CREATE TABLE|ALTER TABLE|GRANT|REVOKE|CREATE FUNCTION/i);
   });
 
-  it('the infra-only schedule, retention and objectives match the installer and the scripts', () => {
-    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup '*-*-* 02:00:00'`);
-    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-weekly 'Sun *-*-* 02:10:00'`);
-    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-monthly '*-*-01 02:20:00'`);
-    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-dump '*-*-* 03:00:00'`);
-    expect(installer).toContain(`unit_timer $SYSTEM_DB_JOB_PREFIX-check '*:0/15'`);
-    expect(svc).toContain('Daily 02:00');
-    expect(svc).toContain('Sunday 02:10');
-    expect(svc).toContain('Day 1 of the month 02:20');
-    expect(svc).toContain('Daily 03:00');
+  it('the screen schedule, retention and objectives match the helper and the one scheduler', () => {
+    // No second door: the manual sub-installers and backup timers are gone.
+    for (const gone of [
+      join(root, 'tools', 'install', 'install-db-backup.sh'),
+      join(root, 'tools', 'install', 'install-file-backup.sh'),
+      join(root, 'infra', 'backup', 'db-dump.sh'),
+      join(root, 'infra', 'backup', 'files-backup.sh'),
+      join(root, 'infra', 'backup', 'db-drive-upload.sh'),
+      join(root, 'infra', 'templates', 'db-job.timer.tpl'),
+      join(root, 'infra', 'templates', 'files-backup.timer.tpl'),
+    ]) expect(existsSync(gone), gone).toBe(false);
+    // The installer only places dormant tools and the path unit.
+    expect(installer).toContain('pgbackrest restic');
+    expect(installer).toContain('backup-provision.py');
+    expect(installer).toContain('backup-provision.path');
+    expect(installer).not.toMatch(/stanza-create|archive_mode|restic init/);
+    // The status schedule is built from the screen hour and enabled copies.
+    expect(svc).toContain('pg_dump to the screen destination');
+    expect(svc).toContain('pgBackRest full backup');
+    expect(svc).toContain('pgBackRest weekly copy');
+    expect(svc).toContain('pgBackRest monthly copy');
+    expect(svc).toContain('restic stored-files snapshot');
     expect(svc).toContain('Every 15 minutes');
-    expect(installer).toContain('repo_block 1 "$DB_BACKUP_REPO1" 14');
-    expect(installer).toContain('repo_block 3 "$DB_BACKUP_WEEKLY_REPO" 8');
-    expect(installer).toContain('repo_block 4 "$DB_BACKUP_MONTHLY_REPO" 12');
-    expect(svc).toContain('daily: 14, weekly: 8, monthly: 12');
+    expect(svc).toContain('retention_full: { daily: a.retention_copies, weekly: 8, monthly: 12');
+    expect(svc).toContain('rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5');
+    // The helper validates requests, keeps retention and archives WAL.
+    expect(helper).toContain('validate_request');
+    expect(helper).toContain('RETENTION = {"1": 14, "2": 14, "3": 8, "4": 12}');
+    expect(helper).toContain("archive_timeout = '5min'");
+    expect(helper).toContain('stanza-create');
+    expect(activation).toContain('screenBackupDue');
+    expect(activation).toContain('provisionRequest');
+    expect(activation).toContain('runFilesBackup');
     expect(backupSh).toContain('RPO 15 minutes');
     expect(backupSh).toContain('RTO 4 hours');
-    expect(installer).toContain(`archive_timeout = '5min'`);
-    expect(svc).toContain('rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5');
     expect(checkSh).toContain('BACKUP_LATE_HOURS=${BACKUP_LATE_HOURS:-26}');
     expect(missing).toContain(`interval '24 hours'`);
     expect(jobs).toContain('BACKUP_CHECK_EVERY_MS = 6 * 60 * 60_000');
@@ -161,11 +181,11 @@ describe('backup settings (GET /settings/backup)', () => {
     expect(svc).toContain('check_every_hours: 6');
   });
 
-  it('the Drive copy is off by default and the checklist names env vars only, never a value or a key', () => {
+  it('the Drive copy is off by default and the checklist names screen fields only, never a value or a key', () => {
     expect(svc).toContain('enabled: value("backup.drive_upload_enabled") === true');
     expect(svc).toContain('keep_copies');
     expect(schema).toContain('provisioning: z.enum(["never_run", "configured", "last_run_failed"])');
-    expect(schema).toContain(`{ code: z.string(), env: z.string() }`);
+    expect(schema).toContain('code: z.string(), screen: z.string()');
     expect(schema).not.toMatch(/secret|private_key|key_material|password|token/i);
     expect(svc).not.toContain('process.env');
   });
@@ -176,7 +196,7 @@ describe('backup settings (GET /settings/backup)', () => {
     expect(
       backupSettingsResponseSchema.safeParse({
         ...sample,
-        drive_copy: { ...sample.drive_copy, required: [{ code: 'sa_key', env: 'DB_DRIVE_SA_KEY_FILE', value: '-----BEGIN PRIVATE KEY-----' }] },
+        drive_copy: { ...sample.drive_copy, required: [{ code: 'sa_key', screen: 'Settings > Backup', label_en: 'x', label_ar: 'x', value: '-----BEGIN PRIVATE KEY-----' }] },
       }).success,
     ).toBe(false);
     expect(

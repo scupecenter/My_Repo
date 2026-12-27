@@ -71,8 +71,6 @@ fi
 
 # Optional files, checked only when the feature was installed.
 if [[ -e $CONF_DIR/minio.env ]]; then check_file "$CONF_DIR/minio.env" 640 root $SYSTEM_MINIO_USER; fi
-if [[ -e $CONF_DIR/backup.env ]]; then check_file "$CONF_DIR/backup.env" 640 root "$SERVICE_USER"; fi
-if [[ -e $CONF_DIR/restic.password ]]; then check_file "$CONF_DIR/restic.password" 640 root "$SERVICE_USER"; fi
 if [[ -e $PG_SECRET ]]; then
   actual=$(stat -c '%a' "$PG_SECRET")
   if [[ $actual == 640 || $actual == 600 ]]; then ok "$PG_SECRET (mode $actual)"

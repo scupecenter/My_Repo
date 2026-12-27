@@ -18,7 +18,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { s3ConnectionFields, testS3Connection } from './storage-settings.service';
-import { backupDue, nextBackupAttempt, preservedBackupAttempts } from './backup-schedule';
+import { latestBackupRun, nextBackupAttempt, preservedBackupAttempts, screenBackupDue } from './backup-schedule';
 
 const saveSchema = z.object({
   enabled: z.boolean(),
@@ -36,8 +36,27 @@ const saveSchema = z.object({
       .refine((v) => !['__proto__', 'constructor', 'prototype'].includes(v)),
   ).refine((m) => Object.keys(m).length <= 100).optional(),
   backup_conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  // Screen provisioning (999952): pgBackRest point-in-time backup and the
+  // restic stored-files backup, prepared/activated/scheduled only here.
+  pitr_enabled: z.boolean().default(false),
+  pitr_repo1: z.string().max(500).default(''),
+  pitr_repo2: z.string().max(500).default(''),
+  pitr_weekly_repo: z.string().max(500).default(''),
+  pitr_monthly_repo: z.string().max(500).default(''),
+  pitr_s3_access_key: z.string().max(200).default(''),
+  pitr_s3_secret_key: z.string().max(500).optional(),
+  pitr_clear_s3_secret: z.boolean().optional(),
+  pitr_sftp_host_fingerprint: z.string().max(100).default(''),
+  files_enabled: z.boolean().default(false),
+  files_repository: z.string().max(500).default(''),
+  files_password: z.string().max(500).optional(),
+  files_clear_password: z.boolean().optional(),
+  files_s3_access_key: z.string().max(200).default(''),
+  files_s3_secret_key: z.string().max(500).optional(),
+  files_clear_s3_secret: z.boolean().optional(),
+  files_sftp_host_fingerprint: z.string().max(100).default(''),
 }).strict();
-const testSchema = saveSchema.omit({ enabled: true, reason: true });
+const testSchema = saveSchema.omit({ reason: true }).extend({ enabled: z.boolean().default(true) });
 const reasonSchema = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
 /** Archiving/retention (12430): one policy per domain, disabled by default. */
 export const ARCHIVE_DOMAINS = ['notifications', 'mail', 'audit'] as const;
@@ -139,8 +158,70 @@ interface ActivationJson {
   backup_field_mapping?: Record<string, string>;
   backup_conflict_policy?: 'manual' | 'external_wins' | 'local_wins';
   test_proof?: { fingerprint: string; expires_at: string; tested_at: string } | null;
+  pitr_enabled: boolean; pitr_repo1: string; pitr_repo2: string;
+  pitr_weekly_repo: string; pitr_monthly_repo: string;
+  pitr_s3_access_key: string; pitr_has_s3_secret: boolean;
+  pitr_sftp_host_fingerprint: string;
+  pitr_provisioned: Record<string, unknown> | null;
+  last_pitr_run: Record<string, unknown> | null;
+  files_enabled: boolean; files_repository: string;
+  files_s3_access_key: string; files_has_password: boolean; files_has_s3_secret: boolean;
+  files_sftp_host_fingerprint: string;
+  files_provisioned: Record<string, unknown> | null;
+  last_files_run: Record<string, unknown> | null;
 }
-interface RuntimeJson extends Omit<ActivationJson, 'has_secret' | 'version' | 'updated_at' | 'updated_by' | 'restore_drill_available' | 'restore_drill_detail'> { secret_enc: string }
+interface RuntimeJson extends Omit<ActivationJson, 'has_secret' | 'pitr_has_s3_secret' | 'files_has_password' | 'files_has_s3_secret' | 'version' | 'updated_at' | 'updated_by' | 'restore_drill_available' | 'restore_drill_detail'> {
+  secret_enc: string; pitr_s3_secret_enc: string;
+  files_password_enc: string; files_s3_secret_enc: string;
+}
+
+/** Repository specification entered on the screen: an absolute path, an
+ * sftp: target in another building, or an s3: endpoint/bucket. The root
+ * provisioning helper re-validates the same shapes before it acts. */
+export function validRepoSpec(spec: string): boolean {
+  if (!spec || spec.includes('..')) return false;
+  return /^\/[A-Za-z0-9._/-]+$/.test(spec)
+    || /^sftp:[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:\/[A-Za-z0-9._/-]+$/.test(spec)
+    || /^s3:https?:\/\/[A-Za-z0-9.-]+(:[0-9]+)?\/[a-z0-9][a-z0-9.-]{2,62}$/.test(spec);
+}
+
+/** Which pgBackRest copies the one scheduler takes today: the daily full
+ * backup always, the weekly copy on Sunday and the monthly copy on day 1,
+ * when those repositories were entered on the screen. */
+export function pitrModesFor(cfg: { pitr_weekly_repo: string; pitr_monthly_repo: string }, now: Date): string[] {
+  const modes = ['full'];
+  if (cfg.pitr_weekly_repo && now.getDay() === 0) modes.push('weekly');
+  if (cfg.pitr_monthly_repo && now.getDate() === 1) modes.push('monthly');
+  return modes;
+}
+
+const UNSAFE_REPO_ROOTS = ['/etc', '/usr', '/bin', '/sbin', '/lib', '/lib64', '/boot',
+  '/dev', '/proc', '/sys', '/run', '/root', '/var/lib/postgresql', '/etc/pgbackrest'];
+
+/** A local repository must never be a system directory or one of the live
+ * data directories it backs up: provisioning changes ownership there. */
+export function unsafeLocalRepoPath(spec: string, protectedPaths: string[] = []): boolean {
+  if (!spec.startsWith('/')) return false;
+  const path = resolve(spec);
+  if (path === '/') return true;
+  return [...UNSAFE_REPO_ROOTS, ...protectedPaths].some((root) => {
+    const r = resolve(root);
+    return path === r || path.startsWith(r + sep);
+  });
+}
+
+export function parseSftpRepo(spec: string): { user: string; host: string; path: string } | null {
+  const m = /^sftp:([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(\/[A-Za-z0-9._/-]+)$/.exec(spec);
+  return m ? { user: m[1]!, host: m[2]!, path: m[3]! } : null;
+}
+
+/** OpenSSH SHA256 fingerprint of one known_hosts/keyscan line. */
+export function sshHostFingerprint(line: string): string {
+  const blob = line.trim().split(/\s+/)[2] ?? '';
+  if (!blob) return '';
+  const digest = createHash('sha256').update(Buffer.from(blob, 'base64')).digest('base64');
+  return `SHA256:${digest.replace(/=+$/, '')}`;
+}
 
 function run(cmd: string, args: string[], env: NodeJS.ProcessEnv, timeoutMs = 30 * 60_000): Promise<{ code: number; out: string; err: string }> {
   return new Promise((resolve, reject) => {
@@ -347,7 +428,11 @@ export function backupReverseMapping(
  * Settings > Data > Backup activation (migration 12422, Drive destination 12434): the admin enters the destination
  * (local disk, S3/MinIO or Google Drive, sealed secret), the schedule hour and the retention, tests the
  * destination with a real round trip, enables or disables it, wipes the secret, and runs a real
- * pg_dump backup now; the scheduler runs it daily at the chosen hour. Restore is actual: an
+ * pg_dump backup now; the scheduler runs it daily at the chosen hour. The same screen also
+ * prepares, activates and schedules the pgBackRest point-in-time backup (through the root
+ * provisioning helper the installer places beside a path unit; the admin edits no server
+ * file and enables no timer) and the restic stored-files backup (run here, sealed password).
+ * Restore is actual: an
  * uploaded pg_dump custom-format archive is verified with pg_restore --list and restored into a
  * scratch database, counted, then dropped; the live restore (restore/live) is a separate confirmed door that first takes a
  * safety dump of the live database. No server-environment edit and no extra code after activation.
@@ -377,6 +462,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     // isolated, so a failure in one never stops the other.
     await this.tickBackup();
     await this.tickWeeklyRestoreTest();
+    await this.tickPitrCheck();
     await this.tickArchiving();
   }
 
@@ -386,7 +472,12 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       if (this.running) return;
       // Point 28: catch-up at/after the hour, once a day on success; a failed
       // run retries after an hour, at most three attempts a day (backup-schedule).
-      if (!backupDue({ enabled: cfg.enabled, scheduleHour: cfg.schedule_hour, lastRun: cfg.last_run, now: new Date() })) return;
+      const runs = [
+        ...(cfg.enabled ? [cfg.last_run] : []),
+        ...(cfg.pitr_enabled ? [cfg.last_pitr_run] : []),
+        ...(cfg.files_enabled ? [cfg.last_files_run] : []),
+      ];
+      if (!screenBackupDue({ scheduleHour: cfg.schedule_hour, runs, now: new Date() })) return;
       await this.executeBackup('scheduled daily backup', true);
     } catch (e) { this.log.warn(`scheduled backup check failed: ${(e as Error).message}`); }
   }
@@ -396,9 +487,8 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
    * on and the last restore record is at least 7 days old, download the newest
    * backup object from the destination and drill-restore it into a scratch
    * database. One at a time (the restoring claim); failure is recorded as
-   * last_restore, never silent. The #841 systemd timers cover the infra
-   * restic/pgBackRest copies; this covers the Settings destination, so the
-   * two schedulers never test the same copy.
+   * last_restore, never silent. This one scheduler also runs the screen
+   * pgBackRest and restic copies; there is no second scheduler.
    */
   private async tickWeeklyRestoreTest(): Promise<void> {
     try {
@@ -504,11 +594,17 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     const rows = await this.door.clientRows<{ j: RuntimeJson }[]>`SELECT backup_activation_runtime_json() AS j`;
     return rows[0]!.j;
   }
-  private secretOf(cfg: RuntimeJson): string {
-    if (!cfg.secret_enc) return '';
+  private secretOf(cfg: RuntimeJson): string { return this.unseal(cfg.secret_enc); }
+  private unseal(enc: string): string {
+    if (!enc) return '';
     const key = parseEncKey(this.config.totpEncKey);
     if (!key) throw problems.badRequest('The encryption key is not configured.');
-    return decryptSecret(key, AAD, cfg.secret_enc).toString('utf8');
+    return decryptSecret(key, AAD, enc).toString('utf8');
+  }
+  private seal(value: string): string {
+    const key = parseEncKey(this.config.totpEncKey);
+    if (!key) throw problems.badRequest('The encryption key is not configured.');
+    return encryptSecret(key, AAD, Buffer.from(value, 'utf8'));
   }
   private s3(cfg: RuntimeJson, secret: string): S3Client {
     return new S3Client({
@@ -522,6 +618,175 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
    * itself (local, S3 or Drive) is chosen and activated in Settings; no server-environment
    * value activates a provider or moves this folder. */
   private localDir(): string { return join(this.config.storage.localDir, 'backups'); }
+
+  /** The provisioning request folder beside the document store: the API
+   * writes one JSON request, the root helper (backup-provision.py, woken by
+   * its systemd path unit) validates and acts on it, and writes one JSON
+   * result. No server file is edited by an admin and no timer exists. */
+  private provisionDir(): string {
+    return this.config.backupProvisionDir
+      ?? join(dirname(resolve(this.config.storage.localDir)), 'backup-provision');
+  }
+  private provisionChain: Promise<unknown> = Promise.resolve();
+  private provisionRequest(body: Record<string, unknown>, timeoutMs = 10 * 60_000): Promise<Record<string, unknown>> {
+    const run = () => this.provisionRequestInner(body, timeoutMs);
+    const result = this.provisionChain.then(run, run);
+    this.provisionChain = result.catch(() => undefined);
+    return result;
+  }
+  private async provisionRequestInner(body: Record<string, unknown>, timeoutMs = 10 * 60_000): Promise<Record<string, unknown>> {
+    const dir = this.provisionDir();
+    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+    const requestId = randomUUID();
+    const tmp = join(dir, `request-${requestId}.tmp`);
+    await fs.writeFile(tmp, JSON.stringify({ ...body, request_id: requestId }), { mode: 0o600 });
+    await fs.rename(tmp, join(dir, 'request.json'));
+    const deadline = Date.now() + timeoutMs;
+    for (;;) {
+      const raw = await fs.readFile(join(dir, 'result.json'), 'utf8').catch(() => '');
+      if (raw) {
+        try {
+          const result = JSON.parse(raw) as Record<string, unknown>;
+          if (result.request_id === requestId) return result;
+        } catch { /* a half-written result is read again */ }
+      }
+      if (Date.now() > deadline) {
+        // Never leave a request (it can carry an S3 secret) waiting for a
+        // helper that may wake much later and act on stale values.
+        await fs.rm(join(dir, 'request.json'), { force: true }).catch(() => undefined);
+        throw problems.badRequest('The backup provisioning helper did not answer. '
+          + 'Check that the backup-provision path unit is running on the server, then save again.');
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  private pitrRepos(cfg: RuntimeJson): Record<string, string> {
+    const repos: Record<string, string> = {};
+    if (cfg.pitr_repo1) repos['1'] = cfg.pitr_repo1;
+    if (cfg.pitr_repo2) repos['2'] = cfg.pitr_repo2;
+    if (cfg.pitr_weekly_repo) repos['3'] = cfg.pitr_weekly_repo;
+    if (cfg.pitr_monthly_repo) repos['4'] = cfg.pitr_monthly_repo;
+    return repos;
+  }
+  /** Prepare/activate pgBackRest from the screen values, or turn WAL
+   * archiving off when the screen disabled it. The outcome is recorded. */
+  private async applyPitr(cfg: RuntimeJson): Promise<void> {
+    if (cfg.pitr_enabled) {
+      const result = await this.provisionRequest({
+        action: 'provision', repos: this.pitrRepos(cfg),
+        s3_access_key: cfg.pitr_s3_access_key,
+        s3_secret_key: this.unseal(cfg.pitr_s3_secret_enc),
+        sftp_host_fingerprint: cfg.pitr_sftp_host_fingerprint,
+      });
+      await this.touch('pitr_provisioned', { ...result, at: new Date().toISOString() }).catch(() => undefined);
+      if (result.ok !== true) {
+        throw problems.validation([{ path: '/pitr_repo1', code: 'provision_failed',
+          message: `Point-in-time backup was not prepared: ${String(result.detail ?? 'unknown error')}` }]);
+      }
+    } else if (cfg.pitr_provisioned && ((cfg.pitr_provisioned as { provisioned?: unknown }).provisioned === true
+      || (cfg.pitr_provisioned as { disable_required?: unknown }).disable_required === true)) {
+      const result = await this.provisionRequest({ action: 'disable' });
+      await this.touch('pitr_provisioned', { ...result, at: new Date().toISOString() }).catch(() => undefined);
+      if (result.ok !== true) {
+        throw problems.validation([{ path: '/pitr_enabled', code: 'provision_failed',
+          message: `Point-in-time backup was not disabled: ${String(result.detail ?? 'unknown error')}` }]);
+      }
+    }
+  }
+  private lastPitrCheck = 0;
+  /** Every 15 minutes the one scheduler asks the helper to check WAL
+   * archiving and backup age; the helper writes the late alert itself. */
+  private async tickPitrCheck(): Promise<void> {
+    try {
+      if (Date.now() - this.lastPitrCheck < 15 * 60_000) return;
+      const cfg = await this.runtime();
+      if (!cfg.pitr_enabled) return;
+      this.lastPitrCheck = Date.now();
+      const result = await this.provisionRequest({ action: 'check' }, 5 * 60_000);
+      if (result.healthy !== true) {
+        this.log.warn(`point-in-time backup check: ${String(result.detail ?? 'unhealthy')}`);
+      }
+    } catch (e) { this.log.warn(`point-in-time backup check failed: ${(e as Error).message}`); }
+  }
+  /** The stored-files backup: restic over the document store and the log
+   * anchors, repository and sealed password from the screen, retention
+   * 14 daily / 8 weekly / 12 monthly. The repository is created on the
+   * first run with the screen password. */
+  /** Prepare the SFTP identity for the stored-files repository from the
+   * screen values: a key pair created once under the provisioning folder
+   * and a known_hosts pinned to the screen fingerprint when one was
+   * entered. The public key is returned for the screen; installing it on
+   * the other building is the one step no screen can do for the admin. */
+  private async prepareFilesSftp(cfg: RuntimeJson): Promise<Record<string, unknown> | null> {
+    const sftp = parseSftpRepo(cfg.files_repository);
+    if (!sftp) return null;
+    const home = join(this.provisionDir(), 'files-home');
+    const sshDir = join(home, '.ssh');
+    await fs.mkdir(sshDir, { recursive: true, mode: 0o700 });
+    await fs.chmod(home, 0o700).catch(() => undefined);
+    await fs.chmod(sshDir, 0o700).catch(() => undefined);
+    const key = join(sshDir, 'id_ed25519');
+    const keyExists = await fs.stat(key).then(() => true).catch(() => false);
+    if (!keyExists) {
+      const gen = await run('ssh-keygen', ['-t', 'ed25519', '-N', '', '-f', key,
+        '-C', 'stored-files-backup'], {}, 60_000);
+      if (gen.code !== 0) throw new Error(`SSH key generation failed: ${(gen.err || gen.out).slice(-300)}`);
+    }
+    await fs.chmod(key, 0o600).catch(() => undefined);
+    const scan = await run('ssh-keyscan', ['-T', '10', sftp.host], {}, 30_000);
+    const lines = scan.out.split('\n').map((l) => l.trim()).filter(Boolean);
+    if (scan.code !== 0 || !lines.length) {
+      throw new Error(`could not read the SSH host key of ${sftp.host}`);
+    }
+    const fingerprints = lines.map(sshHostFingerprint).filter(Boolean);
+    const wanted = cfg.files_sftp_host_fingerprint;
+    if (wanted && !fingerprints.includes(wanted)) {
+      throw new Error('the SFTP host key fingerprint does not match the screen value');
+    }
+    const knownHosts = join(sshDir, 'known_hosts');
+    const kept = (await fs.readFile(knownHosts, 'utf8').catch(() => ''))
+      .split('\n').filter((l) => l && !l.startsWith(`${sftp.host} `));
+    await fs.writeFile(knownHosts, [...kept, ...lines].join('\n') + '\n', { mode: 0o600 });
+    const publicKey = (await fs.readFile(`${key}.pub`, 'utf8')).trim();
+    return { ok: true, provisioned: true, repository: cfg.files_repository,
+             public_key: publicKey,
+             host_fingerprint: wanted || fingerprints[0] || '' };
+  }
+
+  private async runFilesBackup(cfg: RuntimeJson): Promise<Record<string, unknown>> {
+    const password = this.unseal(cfg.files_password_enc);
+    if (!cfg.files_repository || !password) throw new Error('the stored-files repository and its password are needed');
+    const env: NodeJS.ProcessEnv = { RESTIC_REPOSITORY: cfg.files_repository, RESTIC_PASSWORD: password };
+    if (parseSftpRepo(cfg.files_repository)) {
+      await this.prepareFilesSftp(cfg);
+      env.HOME = join(this.provisionDir(), 'files-home');
+    }
+    if (cfg.files_repository.startsWith('s3:')) {
+      env.AWS_ACCESS_KEY_ID = cfg.files_s3_access_key;
+      env.AWS_SECRET_ACCESS_KEY = this.unseal(cfg.files_s3_secret_enc);
+    }
+    const sources = [this.config.storage.localDir];
+    if (this.config.anchorDir) sources.push(this.config.anchorDir);
+    const probe = await run('restic', ['cat', 'config'], env, 60_000)
+      .catch((e: Error) => ({ code: 1, out: '', err: e.message }));
+    if (probe.code !== 0) {
+      const init = await run('restic', ['init'], env, 120_000);
+      if (init.code !== 0) throw new Error(`restic repository could not be created: ${(init.err || init.out).slice(-300)}`);
+    }
+    const backup = await run('restic',
+      ['backup', '--tag', 'files', '--tag', 'daily', '--json', ...sources], env);
+    if (backup.code !== 0) throw new Error(`restic backup failed: ${(backup.err || backup.out).slice(-300)}`);
+    const forget = await run('restic',
+      ['forget', '--tag', 'files', '--keep-daily', '14', '--keep-weekly', '8',
+       '--keep-monthly', '12', '--prune'], env);
+    if (forget.code !== 0) throw new Error(`restic retention failed: ${(forget.err || forget.out).slice(-300)}`);
+    const summary = backup.out.trim().split('\n').pop() ?? '{}';
+    let files = 0;
+    try { files = Number((JSON.parse(summary) as { total_files_processed?: number }).total_files_processed ?? 0); }
+    catch { files = 0; }
+    return { ok: true, at: new Date().toISOString(), repository: cfg.files_repository,
+             files, retention: '14d/8w/12m', paths: sources.length };
+  }
 
   /** Read-only probe of the drill permission (CREATEDB) on the maintenance database; creates nothing. */
   async scratchCapability(): Promise<ScratchCapability> {
@@ -572,7 +837,73 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
   private async candidate(b: z.infer<typeof testSchema>): Promise<{ cfg: RuntimeJson; secret: string }> {
     const cur = await this.runtime();
     const secret = b.secret_key ? b.secret_key : (b.clear_secret ? '' : this.secretOf(cur));
-    return { cfg: { ...cur, ...b, secret_enc: cur.secret_enc }, secret };
+    const { secret_key: _sk, clear_secret: _cs, pitr_s3_secret_key: _ps,
+      pitr_clear_s3_secret: _pc, files_password: _fp, files_clear_password: _fc,
+      files_s3_secret_key: _fs, files_clear_s3_secret: _fcs, ...safe } = b;
+    void _sk; void _cs; void _ps; void _pc; void _fp; void _fc; void _fs; void _fcs;
+    return { cfg: { ...cur, ...safe, secret_enc: cur.secret_enc,
+      pitr_s3_secret_enc: cur.pitr_s3_secret_enc,
+      files_password_enc: cur.files_password_enc,
+      files_s3_secret_enc: cur.files_s3_secret_enc }, secret };
+  }
+
+  /** Screen provisioning validation shared by test and save: repository
+   * shapes, the sealed secrets an S3 repository needs, and the tools the
+   * installer placed on the server. Returns a refusal detail or null. */
+  private async provisionProblem(
+    b: z.infer<typeof testSchema>, cfg: RuntimeJson): Promise<string | null> {
+    if (b.pitr_enabled) {
+      const repos = [b.pitr_repo1, b.pitr_repo2, b.pitr_weekly_repo, b.pitr_monthly_repo];
+      if (!validRepoSpec(b.pitr_repo1)) {
+        return 'Point-in-time backup needs repository 1: an absolute path, sftp:user@host:/path or s3:https://host/bucket.';
+      }
+      for (const spec of repos.slice(1)) {
+        if (spec && !validRepoSpec(spec)) return `Invalid point-in-time repository: ${spec}`;
+      }
+      const protectedPaths = [this.config.storage.localDir, this.localDir(),
+        this.provisionDir(), ...(this.config.anchorDir ? [this.config.anchorDir] : [])];
+      if (repos.some((r) => unsafeLocalRepoPath(r, protectedPaths))) {
+        return 'A point-in-time repository cannot be a system directory or a live data directory.';
+      }
+      if (b.pitr_sftp_host_fingerprint
+        && !/^SHA256:[A-Za-z0-9+/=]{20,80}$/.test(b.pitr_sftp_host_fingerprint)) {
+        return 'The SFTP host key fingerprint must look like SHA256:...';
+      }
+      if (repos.some((r) => r.startsWith('s3:'))
+        && (!b.pitr_s3_access_key
+          || !(b.pitr_s3_secret_key || (!b.pitr_clear_s3_secret && this.unseal(cfg.pitr_s3_secret_enc))))) {
+        return 'An S3 point-in-time repository needs its access key and secret key on this screen.';
+      }
+      const tool = await run('pgbackrest', ['--version'], {}, 15_000)
+        .catch((e: Error) => ({ code: 1, out: '', err: e.message }));
+      if (tool.code !== 0) return 'pgBackRest is not available on the server, so point-in-time backup cannot be prepared.';
+    }
+    if (b.files_enabled) {
+      if (!validRepoSpec(b.files_repository)) {
+        return 'Stored-files backup needs a repository: an absolute path, sftp:user@host:/path or s3:https://host/bucket.';
+      }
+      if (unsafeLocalRepoPath(b.files_repository,
+        [this.config.storage.localDir, this.localDir(), this.provisionDir(),
+         ...(this.config.anchorDir ? [this.config.anchorDir] : [])])) {
+        return 'The stored-files repository cannot be a system directory or a live data directory.';
+      }
+      if (b.files_sftp_host_fingerprint
+        && !/^SHA256:[A-Za-z0-9+/=]{20,80}$/.test(b.files_sftp_host_fingerprint)) {
+        return 'The SFTP host key fingerprint must look like SHA256:...';
+      }
+      if (!(b.files_password || (!b.files_clear_password && this.unseal(cfg.files_password_enc)))) {
+        return 'Stored-files backup needs its repository password on this screen (sealed, never shown).';
+      }
+      if (b.files_repository.startsWith('s3:')
+        && (!b.files_s3_access_key
+          || !(b.files_s3_secret_key || (!b.files_clear_s3_secret && this.unseal(cfg.files_s3_secret_enc))))) {
+        return 'An S3 stored-files repository needs its access key and secret key on this screen.';
+      }
+      const tool = await run('restic', ['version'], {}, 15_000)
+        .catch((e: Error) => ({ code: 1, out: '', err: e.message }));
+      if (tool.code !== 0) return 'restic is not available on the server, so stored-files backup cannot run.';
+    }
+    return null;
   }
 
   /** POST /settings/backup/activation/test - a real destination round trip, the pg_dump tool check,
@@ -597,6 +928,15 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       return { ...r, fingerprint };
     };
     const scratch_database = await this.scratchCapability();
+    const provisionProblem = await this.provisionProblem(b, cfg);
+    if (provisionProblem) return { ok: false, detail: provisionProblem, scratch_database };
+    if (!b.enabled) {
+      if (!b.pitr_enabled && !b.files_enabled) {
+        return { ok: false, detail: 'Enable at least one backup copy on this screen first.', scratch_database };
+      }
+      return { ok: true, scratch_database,
+        detail: 'The screen point-in-time / stored-files values are valid and their tools are available; saving prepares the server from them.' };
+    }
     const tool = await run('pg_dump', ['--version'], {}, 15_000).catch((e: Error) => ({ code: 1, out: '', err: e.message }));
     if (tool.code !== 0) return { ok: false, detail: 'pg_dump is not available on the server, so a backup cannot run.', scratch_database };
     if (cfg.destination === 'drive') {
@@ -632,11 +972,11 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     await this.access.requireAdmin('admin.settings', 'edit');
     const version = parseIfMatch(ifMatch);
     const b = parse(saveSchema, raw);
-    if (b.enabled) {
-      // The test schema is strict and has no enabled/reason: pass only its own fields,
+    if (b.enabled || b.pitr_enabled || b.files_enabled) {
+      // The test schema is strict and has no reason: pass only its own fields,
       // or enabling always fails validation before the destination is ever tested.
-      const { enabled: _enabled, reason: _reason, ...testBody } = b;
-      void _enabled; void _reason;
+      const { reason: _reason, ...testBody } = b;
+      void _reason;
       const result = await this.test(testBody);
       if (!result.ok) throw problems.validation([{ path: '/destination', code: 'connection_failed', message: result.detail }],
         'Backup was not enabled: the destination test failed, so nothing was saved.');
@@ -651,15 +991,65 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       SELECT admin_save_backup_activation(${b.enabled}::boolean, ${b.destination}::text, ${b.schedule_hour}::int,
         ${b.retention_copies}::int, ${b.endpoint}::text, ${b.bucket}::text, ${b.region}::text,
         ${b.access_key}::text, ${enc}::text, ${b.clear_secret ?? false}::boolean, ${b.reason}::text, ${version}::int) AS j`);
-    const mapped = await this.door.queryRows<{ j: Omit<ActivationJson, 'restore_drill_available' | 'restore_drill_detail'> }[]>(Prisma.sql`
+    await this.door.queryRows(Prisma.sql`
       SELECT backup_connector_config_save(${JSON.stringify({
         field_mapping: b.backup_field_mapping ?? {},
         conflict_policy: b.backup_conflict_policy ?? 'manual',
       })}::jsonb, ${b.reason}::text) AS j`).catch(() => rows);
-    return this.withDrillCapability(mapped[0]!.j);
+    const saveProvision = async (pitrEnabled: boolean, filesEnabled: boolean) =>
+      this.door.queryRows<{ j: Omit<ActivationJson, 'restore_drill_available' | 'restore_drill_detail'> }[]>(Prisma.sql`
+      SELECT backup_provision_config_save(${JSON.stringify({
+        pitr_enabled: pitrEnabled, pitr_repo1: b.pitr_repo1, pitr_repo2: b.pitr_repo2,
+        pitr_weekly_repo: b.pitr_weekly_repo, pitr_monthly_repo: b.pitr_monthly_repo,
+        pitr_s3_access_key: b.pitr_s3_access_key,
+        pitr_s3_secret_enc: b.pitr_s3_secret_key ? this.seal(b.pitr_s3_secret_key) : '',
+        pitr_clear_s3_secret: b.pitr_clear_s3_secret ?? false,
+        pitr_sftp_host_fingerprint: b.pitr_sftp_host_fingerprint,
+        files_enabled: filesEnabled, files_repository: b.files_repository,
+        files_password_enc: b.files_password ? this.seal(b.files_password) : '',
+        files_clear_password: b.files_clear_password ?? false,
+        files_s3_access_key: b.files_s3_access_key,
+        files_s3_secret_enc: b.files_s3_secret_key ? this.seal(b.files_s3_secret_key) : '',
+        files_clear_s3_secret: b.files_clear_s3_secret ?? false,
+        files_sftp_host_fingerprint: b.files_sftp_host_fingerprint,
+      })}::jsonb, ${b.reason}::text) AS j`);
+    let pitrEnabled = b.pitr_enabled;
+    let filesEnabled = b.files_enabled;
+    const provisioned = await saveProvision(pitrEnabled, filesEnabled);
+    // Prepare/activate (or disable) pgBackRest and the stored-files SFTP
+    // identity from these screen values before answering. A copy that
+    // cannot be prepared is switched back off in the saved configuration
+    // (its values and sealed secrets stay for the next attempt) and the
+    // save is refused with the real detail, never silently half-on.
+    let failure: unknown;
+    try {
+      await this.applyPitr(await this.runtime());
+    } catch (e) {
+      pitrEnabled = false;
+      await saveProvision(pitrEnabled, filesEnabled).catch(() => undefined);
+      failure = e;
+    }
+    try {
+      const cfg = await this.runtime();
+      if (cfg.files_enabled) {
+        const prepared = await this.prepareFilesSftp(cfg);
+        if (prepared) {
+          await this.touch('files_provisioned',
+            { ...prepared, at: new Date().toISOString() }).catch(() => undefined);
+        }
+      }
+    } catch (e) {
+      filesEnabled = false;
+      await saveProvision(pitrEnabled, filesEnabled).catch(() => undefined);
+      failure ??= e;
+    }
+    if (failure) throw failure;
+    const fresh = await this.door.queryRows<{ j: Omit<ActivationJson, 'restore_drill_available' | 'restore_drill_detail'> }[]>`SELECT backup_activation_json() AS j`
+      .catch(() => provisioned);
+    return this.withDrillCapability(fresh[0]!.j);
   }
 
-  private async touch(kind: 'last_run' | 'last_restore', result: Record<string, unknown>): Promise<void> {
+  private async touch(kind: 'last_run' | 'last_restore' | 'last_pitr_run' | 'last_files_run' | 'pitr_provisioned' | 'files_provisioned', result: Record<string, unknown>): Promise<void> {
     await this.door.clientRows(Prisma.sql`SELECT backup_activation_touch(${kind}::text, ${JSON.stringify(result)}::jsonb) AS j`);
   }
 
@@ -670,9 +1060,19 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     // run-now request can never both pass the guard and dump at the same time.
     this.running = true;
     let cfg: RuntimeJson | undefined;
+    let attempts = 0;
     try {
       cfg = await this.runtime();
-      if (!cfg.enabled) throw problems.badRequest('Backup activation is off. Enable it in Settings first.');
+      if (!cfg.enabled && !cfg.pitr_enabled && !cfg.files_enabled) {
+        throw problems.badRequest('Backup activation is off. Enable it in Settings first.');
+      }
+      const latest = latestBackupRun([
+        ...(cfg.enabled ? [cfg.last_run] : []),
+        ...(cfg.pitr_enabled ? [cfg.last_pitr_run] : []),
+        ...(cfg.files_enabled ? [cfg.last_files_run] : []),
+      ]);
+      attempts = scheduled ? nextBackupAttempt(latest, new Date())
+        : preservedBackupAttempts(latest, new Date());
     } catch (e) {
       this.running = false;
       throw e;
@@ -681,86 +1081,114 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     const name = `backup-${stamp}.dump`;
     const tmp = join(tmpdir(), `sham-${randomUUID()}.dump`);
     try {
-      const pg = pgParts(this.config.databaseUrl);
-      const dump = await run('pg_dump', [...pg.args, '-Fc', '-f', tmp, pg.database], pg.env);
-      if (dump.code !== 0) throw new Error(`pg_dump failed: ${dump.err.slice(-500)}`);
-      const size = (await fs.stat(tmp)).size;
-      if (size === 0) throw new Error('pg_dump produced an empty file.');
-      const checksum = await sha256File(tmp);
-      let location: string;
-      if (cfg.destination === 'drive') {
-        if (!cfg.endpoint || !cfg.access_key || !this.secretOf(cfg)) {
-          throw problems.validation([{ path: '/', code: 'required', message: 'Drive folder id, service account email and private key are all needed to back up to Drive.' }]);
-        }
-        const token = await driveToken(cfg.access_key, this.secretOf(cfg));
-        const session = await driveApi(token, '/upload/drive/v3/files?uploadType=resumable&fields=id,size', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': 'application/octet-stream', 'x-upload-content-length': String(size) },
-          body: JSON.stringify({ name, parents: [cfg.endpoint] }),
-        });
-        const uploadUrl = session.headers.get('location');
-        if (!session.ok || !uploadUrl) throw new Error(`Drive refused the backup upload session (HTTP ${session.status}).`);
-        const up = await pinnedDriveFetch(uploadUrl, {
-          method: 'PUT', headers: { 'content-length': String(size) },
-          body: createReadStream(tmp),
-        });
-        const uj = (await up.json().catch(() => ({}))) as { id?: string; size?: string };
-        if (!up.ok || !uj.id) throw new Error(`Drive backup upload failed (HTTP ${up.status}).`);
-        if (uj.size !== undefined && Number(uj.size) !== size) throw new Error('Drive stored a different size than the dump that was sent.');
-        location = `drive://${cfg.endpoint}/${name}`;
-        // Retention: only this system's own backup files in the folder are pruned.
-        const files: { id: string; name: string }[] = [];
-        let pageToken: string | undefined;
-        do {
-          const q = encodeURIComponent(`'${cfg.endpoint}' in parents and trashed = false`);
-          const listed = await driveApi(token, `/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
-          const lj = (await listed.json().catch(() => ({}))) as { files?: { id: string; name: string }[]; nextPageToken?: string };
-          for (const f of lj.files ?? []) files.push(f);
-          pageToken = lj.nextPageToken;
-        } while (pageToken);
-        const own = files.filter((f) => f.name.startsWith('backup-') && f.name.endsWith('.dump')).sort((a, b) => a.name.localeCompare(b.name));
-        for (const old of own.slice(0, Math.max(0, own.length - cfg.retention_copies))) {
-          await driveApi(token, `/drive/v3/files/${encodeURIComponent(old.id)}`, { method: 'DELETE' }).catch(() => undefined);
-        }
-      } else if (cfg.destination === 's3') {
-        const client = this.s3(cfg, this.secretOf(cfg));
-        try {
-          await client.send(new PutObjectCommand({
-            Bucket: cfg.bucket, Key: `backups/${name}`,
-            Body: createReadStream(tmp), ContentLength: size,
-          }));
-          location = `s3://${cfg.bucket}/backups/${name}`;
-          // Every page of the listing, not just the first 1000 keys, and only this
-          // system's own backup objects are pruned (backupKeysToPrune).
-          const keys: string[] = [];
-          let token: string | undefined;
-          do {
-            const listed = await client.send(new ListObjectsV2Command({
-              Bucket: cfg.bucket, Prefix: 'backups/', ContinuationToken: token,
-            }));
-            for (const o of listed.Contents ?? []) if (o.Key) keys.push(o.Key);
-            token = listed.IsTruncated ? listed.NextContinuationToken : undefined;
-          } while (token);
-          for (const old of backupKeysToPrune(keys, cfg.retention_copies)) {
-            await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: old })).catch(() => undefined);
+      let location = ''; let size = 0; let checksum = '';
+      if (cfg.enabled) {
+        const pg = pgParts(this.config.databaseUrl);
+        const dump = await run('pg_dump', [...pg.args, '-Fc', '-f', tmp, pg.database], pg.env);
+        if (dump.code !== 0) throw new Error(`pg_dump failed: ${dump.err.slice(-500)}`);
+        size = (await fs.stat(tmp)).size;
+        if (size === 0) throw new Error('pg_dump produced an empty file.');
+        checksum = await sha256File(tmp);
+        
+        if (cfg.destination === 'drive') {
+          if (!cfg.endpoint || !cfg.access_key || !this.secretOf(cfg)) {
+            throw problems.validation([{ path: '/', code: 'required', message: 'Drive folder id, service account email and private key are all needed to back up to Drive.' }]);
           }
-        } finally { client.destroy(); }
-      } else {
-        await fs.mkdir(this.localDir(), { recursive: true, mode: 0o700 });
-        location = join(this.localDir(), name);
-        await fs.copyFile(tmp, location);
-        await fs.chmod(location, 0o600);
-        const files = (await fs.readdir(this.localDir())).filter((f) => f.startsWith('backup-') && f.endsWith('.dump')).sort();
-        for (const old of files.slice(0, Math.max(0, files.length - cfg.retention_copies))) {
-          await fs.rm(join(this.localDir(), old), { force: true });
+          const token = await driveToken(cfg.access_key, this.secretOf(cfg));
+          const session = await driveApi(token, '/upload/drive/v3/files?uploadType=resumable&fields=id,size', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': 'application/octet-stream', 'x-upload-content-length': String(size) },
+            body: JSON.stringify({ name, parents: [cfg.endpoint] }),
+          });
+          const uploadUrl = session.headers.get('location');
+          if (!session.ok || !uploadUrl) throw new Error(`Drive refused the backup upload session (HTTP ${session.status}).`);
+          const up = await pinnedDriveFetch(uploadUrl, {
+            method: 'PUT', headers: { 'content-length': String(size) },
+            body: createReadStream(tmp),
+          });
+          const uj = (await up.json().catch(() => ({}))) as { id?: string; size?: string };
+          if (!up.ok || !uj.id) throw new Error(`Drive backup upload failed (HTTP ${up.status}).`);
+          if (uj.size !== undefined && Number(uj.size) !== size) throw new Error('Drive stored a different size than the dump that was sent.');
+          location = `drive://${cfg.endpoint}/${name}`;
+          // Retention: only this system's own backup files in the folder are pruned.
+          const files: { id: string; name: string }[] = [];
+          let pageToken: string | undefined;
+          do {
+            const q = encodeURIComponent(`'${cfg.endpoint}' in parents and trashed = false`);
+            const listed = await driveApi(token, `/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
+            const lj = (await listed.json().catch(() => ({}))) as { files?: { id: string; name: string }[]; nextPageToken?: string };
+            for (const f of lj.files ?? []) files.push(f);
+            pageToken = lj.nextPageToken;
+          } while (pageToken);
+          const own = files.filter((f) => f.name.startsWith('backup-') && f.name.endsWith('.dump')).sort((a, b) => a.name.localeCompare(b.name));
+          for (const old of own.slice(0, Math.max(0, own.length - cfg.retention_copies))) {
+            await driveApi(token, `/drive/v3/files/${encodeURIComponent(old.id)}`, { method: 'DELETE' }).catch(() => undefined);
+          }
+        } else if (cfg.destination === 's3') {
+          const client = this.s3(cfg, this.secretOf(cfg));
+          try {
+            await client.send(new PutObjectCommand({
+              Bucket: cfg.bucket, Key: `backups/${name}`,
+              Body: createReadStream(tmp), ContentLength: size,
+            }));
+            location = `s3://${cfg.bucket}/backups/${name}`;
+            // Every page of the listing, not just the first 1000 keys, and only this
+            // system's own backup objects are pruned (backupKeysToPrune).
+            const keys: string[] = [];
+            let token: string | undefined;
+            do {
+              const listed = await client.send(new ListObjectsV2Command({
+                Bucket: cfg.bucket, Prefix: 'backups/', ContinuationToken: token,
+              }));
+              for (const o of listed.Contents ?? []) if (o.Key) keys.push(o.Key);
+              token = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+            } while (token);
+            for (const old of backupKeysToPrune(keys, cfg.retention_copies)) {
+              await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: old })).catch(() => undefined);
+            }
+          } finally { client.destroy(); }
+        } else {
+          await fs.mkdir(this.localDir(), { recursive: true, mode: 0o700 });
+          location = join(this.localDir(), name);
+          await fs.copyFile(tmp, location);
+          await fs.chmod(location, 0o600);
+          const files = (await fs.readdir(this.localDir())).filter((f) => f.startsWith('backup-') && f.endsWith('.dump')).sort();
+          for (const old of files.slice(0, Math.max(0, files.length - cfg.retention_copies))) {
+            await fs.rm(join(this.localDir(), old), { force: true });
+          }
         }
       }
-      const result = { ok: true, at: new Date().toISOString(), destination: cfg.destination, location, size_bytes: size, checksum, reason, attempts: scheduled ? nextBackupAttempt(cfg.last_run, new Date()) : preservedBackupAttempts(cfg.last_run, new Date()) };
-      await this.touch('last_run', result);
+      // The screen copies run in the same run, through the same scheduler:
+      // pgBackRest base backup (daily, plus weekly/monthly when due) via
+      // the provisioning helper, then the restic stored-files snapshot.
+      // A failure in any enabled copy fails the run and is recorded.
+      let pitr: Record<string, unknown> | null = null;
+      if (cfg.pitr_enabled) {
+        const modes = pitrModesFor(cfg, new Date());
+        const r = await this.provisionRequest({ action: 'backup', modes });
+        pitr = { ok: r.ok === true, at: new Date().toISOString(), modes, attempts,
+                 detail: String(r.detail ?? '') };
+        await this.touch('last_pitr_run', pitr).catch(() => undefined);
+        if (r.ok !== true) throw new Error(`point-in-time backup failed: ${String(r.detail ?? 'unknown error')}`);
+      }
+      let filesRun: Record<string, unknown> | null = null;
+      if (cfg.files_enabled) {
+        try {
+          filesRun = await this.runFilesBackup(cfg);
+        } catch (e) {
+          await this.touch('last_files_run',
+            { ok: false, at: new Date().toISOString(), attempts, error: (e as Error).message }).catch(() => undefined);
+          throw e;
+        }
+        filesRun = { ...filesRun, attempts };
+        await this.touch('last_files_run', filesRun).catch(() => undefined);
+      }
+      const result = { ok: true, at: new Date().toISOString(), destination: cfg.destination, location, size_bytes: size, checksum, reason, pitr, files: filesRun, attempts };
+      if (cfg.enabled) await this.touch('last_run', result);
       return result;
     } catch (e) {
-      const result = { ok: false, at: new Date().toISOString(), error: (e as Error).message, reason, attempts: scheduled ? nextBackupAttempt(cfg?.last_run, new Date()) : preservedBackupAttempts(cfg?.last_run, new Date()) };
-      await this.touch('last_run', result).catch(() => undefined);
+      const result = { ok: false, at: new Date().toISOString(), error: (e as Error).message, reason, attempts };
+      if (cfg?.enabled) await this.touch('last_run', result).catch(() => undefined);
       throw problems.badRequest(`Backup failed: ${(e as Error).message}`);
     } finally {
       this.running = false;
@@ -1003,10 +1431,21 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     return { destination: cfg.destination, ...counts, reason: b.reason };
   }
 
-  /** Complete delete of the connector (config, sealed secret, proof, mirror). */
+  /** Complete delete of the connector (config, sealed secret, proof, mirror).
+   * WAL archiving is turned off on the server first, so deleting the screen
+   * configuration never leaves archiving running with no owner. */
   async deleteConnection(raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(reasonSchema, raw ?? {});
+    const cfg = await this.runtime().catch(() => null);
+    if (cfg && (cfg.pitr_enabled
+      || (cfg.pitr_provisioned as { provisioned?: unknown } | null)?.provisioned === true
+      || (cfg.pitr_provisioned as { disable_required?: unknown } | null)?.disable_required === true)) {
+      const result = await this.provisionRequest({ action: 'disable' });
+      if (result.ok !== true) {
+        throw problems.badRequest(`Point-in-time backup was not disabled, so nothing was deleted: ${String(result.detail ?? 'unknown error')}`);
+      }
+    }
     const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT backup_connection_delete(${b.reason}::text) AS j`);
     return rows[0]!.j;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # lib-permissions.sh — narrower file permissions for a direct code install on the server
 # (protection item 3, Ahmed order 2026-12-12). Sourced by install-ubuntu.sh, update.sh and
-# install-file-backup.sh; exercised without root by test-permissions.sh.
+# exercised without root by test-permissions.sh.
 #
 # Policy (fixed, no setting weakens it — الإعداد ثابت ولا يوجد خيار يضعفه):
 #   - Installed code is owned by root (the vendor side) and is read+execute only for the

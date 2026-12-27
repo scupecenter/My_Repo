@@ -62,19 +62,32 @@ not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The 
 
 The document storage driver is decided in Settings, not in the server environment: Settings > Data > Storage holds the S3-compatible store (MinIO on-prem) with a sealed secret, a connection test and activation; while it is off, files stay on the local disk (`STORAGE_DIR`, which must live outside any web root). Settings > Documents > Storage shows the effective driver and records governed change requests: file the target there, make the switch in Settings, mirror the store (`mc mirror <dir> <alias>/<bucket>` or the reverse), and a System Admin other than the requester marks the request applied.
 
-## Database backup (pgBackRest, optional, Q196)
+## Backup (pg_dump, pgBackRest point-in-time, restic stored files)
 
-- Backup activation and scheduling live in Settings > Backup: `install-ubuntu.sh` reads no backup environment choice, runs no backup sub-installer and neither enables nor disables a backup timer. The pgBackRest infra below is separate root provisioning, never invoked by `install-ubuntu.sh`.
-- `install-db-backup.sh` (run on its own by root only): installs pgbackrest, writes `/etc/pgbackrest/`
-  (repositories, encrypted with one key per repository; the keys are created once and never regenerated), turns on WAL archiving
-  (`archive_timeout` 5 minutes) with a PostgreSQL restart, creates the stanza `sham`, and installs the timers: nightly full backup at 02:00,
-  a check every 15 minutes (System Log alert when a backup or the WAL archive is late), and, when configured, a pg_dump copy at 03:00,
-  a weekly copy and a monthly copy.
-- Repository 2 in another building is an answer to the installer (`sftp:` or `s3:`). The owner's names, destinations and key custody are a
-  checklist in `infra/RUNBOOK.md` section 8.8, not decided by the installer.
-- Each run writes job_runs rows (`db_basebackup`, `db_dump`). Restore: `infra/backup/db-restore.sh` (point in time, scratch cluster only).
+Every backup copy is prepared, activated and scheduled only in
+Settings > Backup: the pg_dump destination (local, S3/MinIO or Drive), the
+pgBackRest point-in-time repositories (Q196: WAL archiving every 5 minutes,
+RPO 15 minutes, encrypted repositories, weekly/monthly copies) and the
+restic stored-files repository (Q134: retention 14 daily, 8 weekly,
+12 monthly) are entered there with sealed secrets, tested there, and run
+by the one API scheduler at the chosen hour. There is no backup
+sub-installer, no server file an admin edits and no backup timer.
 
-    sudo bash pmis/tools/install/install-db-backup.sh
+`install-ubuntu.sh` only places the dormant tools: the `pgbackrest` and
+`restic` packages, the root provisioning helper
+`infra/backup/backup-provision.py` with its systemd path unit (woken by
+the API's request file, validating every request against an allow-list),
+and the base-backup scripts the helper runs as postgres. Saving the
+screen values prepares the server through that helper: repository
+configuration and cipher keys (created once, never regenerated, never
+shown), WAL archiving with a PostgreSQL restart only when `archive_mode`
+must change, stanza creation and check. An SFTP repository's public key
+and host fingerprint are shown back on the screen. Disabling or deleting
+the screen configuration turns WAL archiving off again.
+
+Restore stays a recovery operation: `infra/backup/db-restore.sh` (point in
+time, scratch cluster only) and `infra/backup/files-restore.sh`
+(repository from the screen, password on standard input, empty target).
 
 After the first sign-in, work through `docs/ops/first-run-checklist.md` (what a new installation starts with and where to change it).
 
@@ -141,15 +154,15 @@ is no setting that weakens it, and every install/update re-applies and then veri
 | `/usr/local/lib/sham` (backup script) | `root:sham` | 750 | root only |
 | `/usr/local/bin/minio`, `mc` | `root:sham-minio` | 750 | root only |
 | `/etc/sham` | `root:sham` | 750 | root only |
-| `/etc/sham/sham.env`, `backup.env`, `restic.password` | `root:sham` | 640 | root only |
+| `/etc/sham/sham.env` | `root:sham` | 640 | root only |
 | `/etc/sham/minio.env` | `root:sham-minio` | 640 | root only |
 | `/etc/sham/install.conf` | `root:root` | 600 | root only |
 | `/etc/ssl/sham` / `fullchain.pem` / `privkey.pem` | `root:root` | 750 / 640 / 600 | root only |
 | nginx site + `sham-limits.conf` | `root:root` | 640 | root only |
-| Document store (`STORAGE_DIR`), log anchors (`LOG_ANCHOR_DIR`), MinIO data, backup staging | service account | 700 | the service account — the only writable places, named in the units' `ReadWritePaths` |
+| Document store (`STORAGE_DIR`), log anchors (`LOG_ANCHOR_DIR`), MinIO data, backup provisioning requests | service account | 700 | the service account — the only writable places, named in the units' `ReadWritePaths` |
 
 الكود ملك root وحساب الخدمة قراءة وتنفيذ فقط، والأسرار 600/640، والكتابة فقط في مجلدات
-البيانات والسجلات والرفع. The systemd units (`sham-api`, `sham-minio`, `sham-files-backup`)
+البيانات والسجلات والرفع. The systemd units (`sham-api`, `sham-minio`)
 carry `UMask=0027`, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`,
 kernel/control-group/clock/hostname protection, `RestrictSUIDSGID`, an empty capability set
 and `ReadOnlyPaths` for code and config; only the data/log/upload directories are in
@@ -184,9 +197,10 @@ On a test server (or the isolated copy), after `sudo bash pmis/tools/install/upd
   Keep a copy offline: without it the stored files cannot be read.
 - **ClamAV virus scan** (on by default since owner answer Q195: installed without a question; `PMIS_VIRUS_SCAN=off` on the command line, or `MALWARE_SCAN=off` in `sham.env`, skips it; `install-clamav.sh` can also be run alone): installs `clamav-daemon` and
   `clamav-freshclam`, sets `MALWARE_SCAN=clamd` and `SCAN_FAILURE=fail_closed` in `sham.env`, and makes the API start after clamd.
-- **Backup of the stored files** (optional root provisioning; `install-file-backup.sh`, not run by `install-ubuntu.sh`): installs restic, asks for the repository (another building: an absolute
-  path on another disk, or `sftp:`), creates the repository password file once, and installs the nightly timer `sham-files-backup` at 02:30
-  (retention 14 daily, 8 weekly, 12 monthly).
+- **Backup of the stored files** lives in Settings > Backup (above): the
+  restic repository and its sealed password are entered there, the document
+  store and the log anchors are snapshotted daily at the screen hour, and
+  retention is 14 daily, 8 weekly, 12 monthly.
 
 The steps and the commands of the owner after an update are in `infra/RUNBOOK.md` (sections 2 to 6).
 
@@ -232,9 +246,9 @@ After filling them: `sudo systemctl restart sham-api`, then **Logs → Mail deli
 The files in `LOG_ANCHOR_DIR` are the reference that shows a rewrite of the whole Audit Log or security log chain by someone with database
 superuser rights (technical decision Q257, 2026-11-04). They are kept in two places the database cannot rewrite:
 
-- **The nightly file backup copies `LOG_ANCHOR_DIR`** in the same snapshot as the stored files (`infra/backup/files-backup.sh`, run by
-  `sham-files-backup.timer` after `install-file-backup.sh`). **Without the file backup nothing copies them off the server**: provision it
-  as root or copy the directory yourself every night.
+- **The stored-files backup copies `LOG_ANCHOR_DIR`** in the same restic
+  snapshot as the stored files, when it is enabled in Settings > Backup.
+  **Without it nothing copies them off the server**: enable it there.
 - **Every finished integrity check mails the chain head hash** to the System Admins (the P9 mail outbox, a mandatory system mail, outbox kind
   `integrity_head`; two mails a night per admin, one per chain). Keep these mails: the hash in the mail is the last line of the anchor file for
   that run.
@@ -283,7 +297,7 @@ to these kinds, so a person with many waiting items gets the first 30 mails in a
 - `test-nginx-headers.sh`: checks that the HTTPS server and every location of the generated nginx site carry the four security headers.
 
 ## Installation layout (S7)
-The installation uses: service user `sham`, services `sham-api` and `sham-minio`, timers `sham-db-*` and `sham-files-backup`, folders
+The installation uses: service user `sham`, services `sham-api` and `sham-minio`, the `sham-backup-provision` path unit, folders
 `/etc/sham`, `/var/lib/sham`, `/var/backups/sham`, `/usr/local/lib/sham`, `/opt/sham`, `/var/www/sham`, `/etc/ssl/sham`, settings file `/etc/sham/sham.env`,
 nginx site `sham`. The environment variables are `SHAM_DEMO`, `SHAM_SKIP_PRE_UPDATE_BACKUP`, `SHAM_UNATTENDED`, `SHAM_DB_PORT`, `SHAM_DB_NAME`.
 - `update.sh` and `install-ubuntu.sh` run `migrate-layout.sh` first. It stops the services, updates the users, relocates (does not copy) every folder to its current path, updates the settings file to `sham.env`, writes the units again, moves the nginx site and the certbot hook, and restarts what was running. A link is left at each relocated path for this release only. A second run changes nothing; a server with two real folders for the same location is refused before any change.

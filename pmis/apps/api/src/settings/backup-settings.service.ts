@@ -26,25 +26,24 @@ interface JobRow {
 
 interface SuccessJson {
   at: string;
-  source: "infra" | "settings";
+  source: "pitr" | "settings";
   mode: string;
   type: string;
   repos: string;
 }
 
 /**
- * Settings > Data > Backup (settings-completeness audit P14, gap 12): the read-only status of the base backup
- * (pgBackRest) and its optional Drive copy. It only reads what already exists:
+ * Settings > Data > Backup: the read-only status of the screen backups
+ * (pg_dump destination, pgBackRest point-in-time, restic stored files and
+ * the optional Drive copy). It only reads what the screen saved:
  * - the Drive settings from system_values_json('backup') (migration 8860; off by default, 7 copies kept);
- * - the last successful backup from backup_last_success() (migration 12422), the one source the page,
- *   the sales-readiness status and the backup_missing alert share: the newest of the server scripts'
- *   backup_ok System Log row and a successful Settings activation run, named by its source. (The
- *   data-reset precondition alone stays on the server row, which the API role cannot forge, 0153.)
- * - the last runs of db_basebackup and db_drive_upload from log_job_runs_read, and the last System Log row
- *   with source backup_drive.
- * It never runs a backup, never raises an alert and never reads or names the server environment:
- * destination, schedule, retention, sealed secret, activation and delete all live on the Backup
- * activation screen. Reads need admin.settings view.
+ * - the activation settings from backup_activation_json() (schedule hour,
+ *   which copies are enabled, retention), so the status can never disagree
+ *   with what the one API scheduler will run;
+ * - the last successful backup from backup_last_success(), the one source
+ *   the page, the sales-readiness status and the backup_missing alert share.
+ * It never runs a backup and never raises an alert. Reads need
+ * admin.settings view.
  */
 @Injectable()
 export class BackupSettingsService {
@@ -92,6 +91,13 @@ export class BackupSettingsService {
       updated_by: await this.updatedBy(g[0]!.j.updated_by),
     };
 
+    const act = await this.door.queryRows<{ j: {
+      enabled: boolean; schedule_hour: number; retention_copies: number;
+      pitr_enabled: boolean; pitr_weekly_repo: string; pitr_monthly_repo: string;
+      files_enabled: boolean;
+    } }[]>`SELECT backup_activation_json() AS j`;
+    const a = act[0]!.j;
+    const hour = `${String(a.schedule_hour).padStart(2, "0")}:00`;
     const ok = await this.door.queryRows<{ j: SuccessJson | null }[]>`SELECT backup_last_success() AS j`;
     const last = ok[0]?.j ?? null;
     const lastAt = last ? new Date(last.at) : null;
@@ -117,14 +123,15 @@ export class BackupSettingsService {
         drive,
         base: {
           schedule: [
-            { name: "db-basebackup", when: "Daily 02:00", run: "db-backup.sh full", optional: false, source: "infra" },
-            { name: "db-basebackup-weekly", when: "Sunday 02:10", run: "db-backup.sh weekly", optional: true, source: "infra" },
-            { name: "db-basebackup-monthly", when: "Day 1 of the month 02:20", run: "db-backup.sh monthly", optional: true, source: "infra" },
-            { name: "db-dump", when: "Daily 03:00", run: "db-dump.sh (restic)", optional: true, source: "infra" },
-            { name: "db-check", when: "Every 15 minutes", run: "db-backup-check.sh", optional: false, source: "infra" },
+            ...(a.enabled ? [{ name: "db-dump", when: `Daily ${hour}`, run: "pg_dump to the screen destination", optional: false, source: "settings" as const }] : []),
+            ...(a.pitr_enabled ? [{ name: "db-basebackup", when: `Daily ${hour}`, run: "pgBackRest full backup", optional: false, source: "settings" as const }] : []),
+            ...(a.pitr_enabled && a.pitr_weekly_repo ? [{ name: "db-basebackup-weekly", when: `Sunday ${hour}`, run: "pgBackRest weekly copy", optional: true, source: "settings" as const }] : []),
+            ...(a.pitr_enabled && a.pitr_monthly_repo ? [{ name: "db-basebackup-monthly", when: `Day 1 of the month ${hour}`, run: "pgBackRest monthly copy", optional: true, source: "settings" as const }] : []),
+            ...(a.files_enabled ? [{ name: "files-backup", when: `Daily ${hour}`, run: "restic stored-files snapshot", optional: false, source: "settings" as const }] : []),
+            ...(a.pitr_enabled ? [{ name: "db-check", when: "Every 15 minutes", run: "WAL archive and backup age check", optional: false, source: "settings" as const }] : []),
           ],
-          retention_full: { daily: 14, weekly: 8, monthly: 12, source: "infra" },
-          objectives: { rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5, source: "infra" },
+          retention_full: { daily: a.retention_copies, weekly: 8, monthly: 12, source: "settings" as const },
+          objectives: { rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5, source: "settings" as const },
           last_success: last && lastAt
             ? {
                 at: lastAt.toISOString(),

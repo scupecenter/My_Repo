@@ -463,7 +463,14 @@ let backupActState = { enabled: false, destination: 'local' as string, schedule_
   endpoint: '', bucket: '', region: 'us-east-1', access_key: '', has_secret: false, version: 0,
   updated_at: null as string | null, updated_by: null as string | null,
   last_run: null as Record<string, unknown> | null, last_restore: null as Record<string, unknown> | null,
-  restore_drill_available: true, restore_drill_detail: 'The application database role may create the isolated scratch database the restore drill needs.' };
+  restore_drill_available: true, restore_drill_detail: 'The application database role may create the isolated scratch database the restore drill needs.',
+  pitr_enabled: false, pitr_repo1: '', pitr_repo2: '', pitr_weekly_repo: '', pitr_monthly_repo: '',
+  pitr_s3_access_key: '', pitr_has_s3_secret: false, pitr_sftp_host_fingerprint: '',
+  pitr_provisioned: null as Record<string, unknown> | null, last_pitr_run: null as Record<string, unknown> | null,
+  files_enabled: false, files_repository: '', files_s3_access_key: '',
+  files_has_password: false, files_has_s3_secret: false, files_sftp_host_fingerprint: '',
+  files_provisioned: null as Record<string, unknown> | null,
+  last_files_run: null as Record<string, unknown> | null };
 const archiveState = [
   { domain: 'notifications', enabled: false, retention_days: 365, archive_before_delete: true, legal_hold: false, schedule_enabled: false, schedule_hour: 3, version: 1, updated_at: null as string | null, updated_by: null as string | null, last_run: null as Record<string, unknown> | null, archived_total: 0 },
   { domain: 'mail', enabled: false, retention_days: 90, archive_before_delete: true, legal_hold: false, schedule_enabled: false, schedule_hour: 3, version: 1, updated_at: null as string | null, updated_by: null as string | null, last_run: null as Record<string, unknown> | null, archived_total: 0 },
@@ -474,15 +481,15 @@ const backupView = () => ({
   drive: { enabled: false, keep_copies: 7, updated_at: null, updated_by: null },
   base: {
     schedule: [
-      { name: 'db-basebackup', when: 'Daily 02:00', run: 'db-backup.sh full', optional: false, source: 'infra' },
-      { name: 'db-basebackup-weekly', when: 'Sunday 02:10', run: 'db-backup.sh weekly', optional: true, source: 'infra' },
-      { name: 'db-basebackup-monthly', when: 'Day 1 of the month 02:20', run: 'db-backup.sh monthly', optional: true, source: 'infra' },
-      { name: 'db-dump', when: 'Daily 03:00', run: 'db-dump.sh (restic)', optional: true, source: 'infra' },
-      { name: 'db-check', when: 'Every 15 minutes', run: 'db-backup-check.sh', optional: false, source: 'infra' },
+      { name: 'db-basebackup', when: 'Daily 02:00', run: 'pgBackRest full backup', optional: false, source: 'settings' },
+      { name: 'db-basebackup-weekly', when: 'Sunday 02:00', run: 'pgBackRest weekly copy', optional: true, source: 'settings' },
+      { name: 'db-basebackup-monthly', when: 'Day 1 of the month 02:00', run: 'pgBackRest monthly copy', optional: true, source: 'settings' },
+      { name: 'files-backup', when: 'Daily 02:00', run: 'restic stored-files snapshot', optional: false, source: 'settings' },
+      { name: 'db-check', when: 'Every 15 minutes', run: 'WAL archive and backup age check', optional: false, source: 'settings' },
     ],
-    retention_full: { daily: 14, weekly: 8, monthly: 12, source: 'infra' },
-    objectives: { rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5, source: 'infra' },
-    last_success: { at: '2026-10-25T00:05:00.000Z', mode: 'full', type: 'full', repos: '1', source: 'infra' },
+    retention_full: { daily: 14, weekly: 8, monthly: 12, source: 'settings' },
+    objectives: { rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5, source: 'settings' },
+    last_success: { at: '2026-10-25T00:05:00.000Z', mode: 'full', type: 'full', repos: '1', source: 'pitr' },
     last_job: { name: 'db_basebackup', started_at: '2026-10-25T00:00:00.000Z', finished_at: '2026-10-25T00:05:00.000Z', outcome: 'ok', error: null },
     within_24h: true,
   },
@@ -492,10 +499,9 @@ const backupView = () => ({
     ever_succeeded: false,
     provisioning: 'never_run',
     required: [
-      { code: 'folder', env: 'DB_DRIVE_FOLDER_ID' },
-      { code: 'sa_key', env: 'DB_DRIVE_SA_KEY_FILE' },
-      { code: 'enc_key', env: 'DB_DRIVE_ENC_KEY_FILE' },
-      { code: 'tmp', env: 'DB_DRIVE_TMP' },
+      { code: 'folder', screen: 'Settings > Backup > Activation: Drive folder id', label_en: 'Drive folder id (entered on screen)', label_ar: 'معرّف مجلد Drive (يُدخل من الشاشة)' },
+      { code: 'sa_key', screen: 'Settings > Backup > Activation: service account email + sealed private key', label_en: 'Service account email and sealed private key (entered on screen)', label_ar: 'بريد حساب الخدمة والمفتاح الخاص المختوم (يُدخلان من الشاشة)' },
+      { code: 'schedule', screen: 'Settings > Backup > Activation: schedule hour, retention, enable/delete', label_en: 'Schedule, retention, activation and delete (on screen)', label_ar: 'الجدولة والاحتفاظ والتفعيل والحذف (من الشاشة)' },
     ],
   },
   alerts: { missing_window_hours: 24, missing_rule: 'backup_missing', late_rule: 'backup_late', check_every_hours: 6 },
@@ -6279,17 +6285,30 @@ const LINK_PROPOSALS: { id: string; status: 'open' | 'applied' | 'dismissed'; ta
   http.get(`${B}/settings/backup/activation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(backupActState, tag(backupActState.version)); }),
   http.put(`${B}/settings/backup/activation`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown>;
-    backupActState = { ...backupActState, enabled: b.enabled === true, destination: b.destination === 's3' ? 's3' : 'local',
+    backupActState = { ...backupActState, enabled: b.enabled === true, destination: b.destination === 's3' || b.destination === 'drive' ? String(b.destination) : 'local',
       schedule_hour: Number(b.schedule_hour ?? 2), retention_copies: Number(b.retention_copies ?? 14),
       endpoint: String(b.endpoint ?? ''), bucket: String(b.bucket ?? ''), region: String(b.region ?? 'us-east-1'),
       access_key: String(b.access_key ?? ''),
       has_secret: b.clear_secret === true ? false : Boolean(b.secret_key) || backupActState.has_secret,
+      pitr_enabled: b.pitr_enabled === true, pitr_repo1: String(b.pitr_repo1 ?? ''),
+      pitr_repo2: String(b.pitr_repo2 ?? ''), pitr_weekly_repo: String(b.pitr_weekly_repo ?? ''),
+      pitr_monthly_repo: String(b.pitr_monthly_repo ?? ''),
+      pitr_s3_access_key: String(b.pitr_s3_access_key ?? ''),
+      pitr_has_s3_secret: b.pitr_clear_s3_secret === true ? false : Boolean(b.pitr_s3_secret_key) || backupActState.pitr_has_s3_secret,
+      pitr_sftp_host_fingerprint: String(b.pitr_sftp_host_fingerprint ?? ''),
+      pitr_provisioned: b.pitr_enabled === true ? { ok: true, provisioned: true } : backupActState.pitr_provisioned,
+      files_enabled: b.files_enabled === true, files_repository: String(b.files_repository ?? ''),
+      files_s3_access_key: String(b.files_s3_access_key ?? ''),
+      files_sftp_host_fingerprint: String(b.files_sftp_host_fingerprint ?? ''),
+      files_provisioned: b.files_enabled === true ? { ok: true, provisioned: true } : backupActState.files_provisioned,
+      files_has_password: b.files_clear_password === true ? false : Boolean(b.files_password) || backupActState.files_has_password,
+      files_has_s3_secret: b.files_clear_s3_secret === true ? false : Boolean(b.files_s3_secret_key) || backupActState.files_has_s3_secret,
       version: backupActState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json(backupActState, tag(backupActState.version)); }),
   http.post(`${B}/settings/backup/activation/test`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ ok: true, detail: 'Connected: destination round trip passed and pg_dump is available.', scratch_database: { can_create: true, detail: 'The application database role may create the isolated scratch database the restore drill needs.' } }); }),
   http.post(`${B}/settings/backup/activation/run`, () => { const g = needAdmin(); if (g) return g;
-    backupActState = { ...backupActState, last_run: { ok: true, at: new Date().toISOString(), destination: backupActState.destination, location: 'backups/backup-mock.dump', size_bytes: 1024, checksum: 'a'.repeat(64), reason: 'mock run' } };
+    backupActState = { ...backupActState, last_run: { ok: true, at: new Date().toISOString(), destination: backupActState.destination, location: 'backups/backup-mock.dump', size_bytes: 1024, checksum: 'a'.repeat(64), reason: 'mock run' }, last_pitr_run: backupActState.pitr_enabled ? { ok: true, at: new Date().toISOString(), modes: ['full'] } : backupActState.last_pitr_run, last_files_run: backupActState.files_enabled ? { ok: true, at: new Date().toISOString(), files: 3 } : backupActState.last_files_run };
     return HttpResponse.json(backupActState.last_run); }),
   http.post(`${B}/settings/backup/restore/test`, () => { const g = needAdmin(); if (g) return g;
     return HttpResponse.json({ ok: true, detail: 'Readable pg_dump archive with 10 entries.', entries: 10, scratch_database: { can_create: true, detail: 'The application database role may create the isolated scratch database the restore drill needs.' } }); }),

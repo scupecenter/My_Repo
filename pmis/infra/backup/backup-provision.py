@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Screen-driven pgBackRest provisioning helper (Settings > Backup).
+
+The main installer places this file, root-owned, beside a systemd path unit
+that watches one request file. It is never run by hand and takes no
+configuration from the shell: the API writes a single JSON request (the
+values an admin entered and enabled on the Backup screen), this helper
+validates it against a strict allow-list, performs the privileged server
+linking pgBackRest needs (repository configuration and cipher keys,
+WAL archiving through ALTER SYSTEM, a PostgreSQL restart only when
+archive_mode/wal_level must change, stanza creation and check), and
+writes one JSON result the API reads back. Backup and late-check runs
+are requested the same way by the one API scheduler, so there is no
+timer, no second scheduler and no manual activation door.
+
+Secrets: repository cipher keys are generated here once, kept in
+conf.d/secret.conf (root:postgres 640) and never returned. An S3 key
+pair entered on the screen travels inside the request file (mode 600,
+owned by the service user, deleted here after reading) into that same
+secret file; it is never logged and never appears in the result.
+"""
+import argparse
+import base64
+import fcntl
+import hashlib
+import json
+import os
+import pwd
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import time
+
+POSIX_RE = re.compile(r"^/[A-Za-z0-9._/-]+$")
+SFTP_RE = re.compile(r"^sftp:([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(/[A-Za-z0-9._/-]+)$")
+S3_RE = re.compile(r"^s3:(https?://[A-Za-z0-9.-]+(?::[0-9]+)?)/([a-z0-9][a-z0-9.-]{2,62})$")
+RETENTION = {"1": 14, "2": 14, "3": 8, "4": 12}
+ACTIONS = {"provision", "backup", "check", "disable"}
+UNSAFE_REPO_ROOTS = ("/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot",
+                     "/dev", "/proc", "/sys", "/run", "/root",
+                     "/var/lib/postgresql", "/etc/pgbackrest")
+
+
+def unsafe_local_path(spec):
+    """A repository is never a system directory: provisioning changes the
+    ownership of the repository directory to postgres."""
+    path = os.path.normpath(spec)
+    return path == "/" or any(path == root or path.startswith(root + "/")
+                              for root in UNSAFE_REPO_ROOTS)
+
+
+def ssh_fingerprint(line):
+    parts = line.strip().split()
+    if len(parts) < 3:
+        return ""
+    try:
+        blob = base64.b64decode(parts[2])
+    except Exception:
+        return ""
+    digest = base64.b64encode(hashlib.sha256(blob).digest()).decode()
+    return "SHA256:" + digest.rstrip("=")
+
+
+def valid_spec(spec):
+    return bool(spec) and ".." not in spec and (
+        POSIX_RE.match(spec) or SFTP_RE.match(spec) or S3_RE.match(spec))
+
+
+def validate_request(req):
+    """Strict allow-list: anything else is refused, never interpreted."""
+    if not isinstance(req, dict):
+        raise ValueError("request is not an object")
+    action = req.get("action")
+    if action not in ACTIONS:
+        raise ValueError("unknown action")
+    allowed = {"action", "request_id"}
+    if action == "provision":
+        allowed |= {"repos", "s3_access_key", "s3_secret_key", "sftp_host_fingerprint"}
+        repos = req.get("repos")
+        if not isinstance(repos, dict) or not repos or set(repos) - set(RETENTION):
+            raise ValueError("repos must name repositories 1-4")
+        if "1" not in repos:
+            raise ValueError("repository 1 is required")
+        for spec in repos.values():
+            if not isinstance(spec, str) or not valid_spec(spec):
+                raise ValueError("invalid repository specification")
+            if POSIX_RE.match(spec) and unsafe_local_path(spec):
+                raise ValueError("a repository cannot be a system directory")
+        for key in ("s3_access_key", "s3_secret_key"):
+            value = req.get(key, "")
+            if not isinstance(value, str) or re.search(r"[\s\x00-\x1f]", value):
+                raise ValueError("invalid S3 key")
+        if any(S3_RE.match(s) for s in repos.values()) and not (
+                req.get("s3_access_key") and req.get("s3_secret_key")):
+            raise ValueError("an S3 repository needs its access and secret keys from the screen")
+        fingerprint = req.get("sftp_host_fingerprint", "")
+        if fingerprint and not re.fullmatch(r"SHA256:[A-Za-z0-9+/=]{20,80}", fingerprint):
+            raise ValueError("invalid SFTP host fingerprint")
+    if action == "backup":
+        allowed |= {"modes"}
+        modes = req.get("modes")
+        if not isinstance(modes, list) or not modes or set(modes) - {"full", "weekly", "monthly"}:
+            raise ValueError("invalid backup modes")
+    if set(req) - allowed:
+        raise ValueError("unknown request fields")
+    if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", str(req.get("request_id", ""))):
+        raise ValueError("invalid request id")
+    return req
+
+
+def repo_lines(number, spec):
+    """pgbackrest.conf lines for one repository (no secret here)."""
+    lines = []
+    sftp = SFTP_RE.match(spec)
+    s3 = S3_RE.match(spec)
+    if sftp:
+        lines += [f"repo{number}-type=sftp",
+                  f"repo{number}-sftp-host={sftp.group(2)}",
+                  f"repo{number}-sftp-host-user={sftp.group(1)}",
+                  f"repo{number}-path={sftp.group(3)}",
+                  f"repo{number}-sftp-private-key-file=/var/lib/postgresql/.ssh/pgbackrest_repo{number}"]
+    elif s3:
+        endpoint = re.sub(r"^https?://", "", s3.group(1))
+        lines += [f"repo{number}-type=s3",
+                  f"repo{number}-s3-endpoint={endpoint}",
+                  f"repo{number}-s3-bucket={s3.group(2)}",
+                  f"repo{number}-s3-region=us-east-1",
+                  f"repo{number}-s3-uri-style=path",
+                  f"repo{number}-path=/pgbackrest"]
+    else:
+        lines += [f"repo{number}-type=posix", f"repo{number}-path={spec}"]
+    lines += [f"repo{number}-retention-full-type=count",
+              f"repo{number}-retention-full={RETENTION[number]}",
+              f"repo{number}-cipher-type=aes-256-cbc"]
+    return lines
+
+
+def render_config(repos, stanza, db_port):
+    out = ["# Generated from Settings > Backup. Do not edit by hand: the next",
+           "# screen save regenerates this file. Keys live in conf.d/secret.conf.",
+           "[global]", "log-path=/var/log/pgbackrest", "process-max=2"]
+    for number in sorted(repos):
+        out += repo_lines(number, repos[number])
+    out += ["", f"[{stanza}]", "pg1-path=/var/lib/postgresql/16/main",
+            f"pg1-port={db_port}", ""]
+    return "\n".join(out)
+
+
+def redact(text):
+    return re.sub(r"((?:cipher-pass|s3-key|s3-key-secret)=)\S+", r"\1********", text or "")
+
+
+class Helper:
+    def __init__(self, args):
+        self.a = args
+        self.cfg_dir = "/etc/pgbackrest"
+        self.cfg = os.path.join(self.cfg_dir, "pgbackrest.conf")
+        self.include = os.path.join(self.cfg_dir, "conf.d")
+        self.secret = os.path.join(self.include, "secret.conf")
+        self.state_conf = os.path.join(self.cfg_dir, "provisioned.conf")
+        self.public_keys = {}
+        self.host_fingerprints = {}
+        self.disable_required = False
+
+    def run(self, argv, as_postgres=False, timeout=3600):
+        cmd = (["runuser", "-u", "postgres", "--"] + argv) if as_postgres else argv
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return done.returncode, redact(done.stdout + done.stderr)
+
+    def pgbr(self, *argv):
+        return self.run(["pgbackrest", f"--config={self.cfg}",
+                         f"--config-include-path={self.include}",
+                         f"--stanza={self.a.stanza}", "--log-level-console=warn", *argv],
+                        as_postgres=True)
+
+    def psql(self, sql):
+        return self.run(["psql", "-X", "-v", "ON_ERROR_STOP=1", "-qAt",
+                         "-p", str(self.a.db_port), "-d", "postgres", "-c", sql],
+                        as_postgres=True, timeout=120)
+
+    @staticmethod
+    def install_dir(path, mode, owner, group):
+        os.makedirs(path, exist_ok=True)
+        if os.path.islink(path):
+            raise ValueError(f"{path} is a symbolic link; refusing")
+        os.chown(path, pwd.getpwnam(owner).pw_uid, pwd.getpwnam(group).pw_uid)
+        os.chmod(path, mode)
+
+    @staticmethod
+    def write_file(path, content, mode, owner, group):
+        tmp = path + ".new"
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                     | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(content)
+        os.chown(tmp, pwd.getpwnam(owner).pw_uid, pwd.getpwnam(group).pw_uid)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+
+    def ensure_secret(self, repos, req):
+        self.install_dir(self.cfg_dir, 0o750, "root", "postgres")
+        self.install_dir(self.include, 0o750, "root", "postgres")
+        existing = ""
+        if os.path.exists(self.secret) and not os.path.islink(self.secret):
+            with open(self.secret) as fh:
+                existing = fh.read()
+        lines = [ln for ln in existing.splitlines() if ln.strip() and ln.strip() != "[global]"]
+        have = {ln.split("=", 1)[0] for ln in lines if "=" in ln}
+        for number in sorted(repos):
+            name = f"repo{number}-cipher-pass"
+            if name not in have:  # created once, never regenerated
+                lines.append(f"{name}={secrets.token_hex(32)}")
+            if S3_RE.match(repos[number]):
+                # The screen is the source: a key pair saved there replaces
+                # the stored one, so rotation needs no server edit.
+                lines = [ln for ln in lines
+                         if not ln.startswith((f"repo{number}-s3-key=", f"repo{number}-s3-key-secret="))]
+                lines.append(f"repo{number}-s3-key={req['s3_access_key']}")
+                lines.append(f"repo{number}-s3-key-secret={req['s3_secret_key']}")
+        self.write_file(self.secret, "[global]\n" + "\n".join(lines) + "\n",
+                        0o640, "root", "postgres")
+
+    def prepare_repos(self, repos, req):
+        public_keys, fingerprints = {}, {}
+        for number, spec in sorted(repos.items()):
+            sftp = SFTP_RE.match(spec)
+            if POSIX_RE.match(spec):
+                parent = os.path.dirname(spec) or "/"
+                canonical = os.path.join(os.path.realpath(parent),
+                                         os.path.basename(spec))
+                if unsafe_local_path(canonical):
+                    raise ValueError("a repository cannot be a system directory")
+                os.makedirs(parent, exist_ok=True)
+                if os.path.islink(spec):
+                    raise ValueError("a repository cannot be a symbolic link")
+                # Only the repository directory itself changes owner;
+                # pgBackRest creates everything below it as postgres.
+                self.install_dir(spec, 0o750, "postgres", "postgres")
+            elif sftp:
+                self.install_dir("/var/lib/postgresql/.ssh", 0o750, "postgres", "postgres")
+                key = f"/var/lib/postgresql/.ssh/pgbackrest_repo{number}"
+                if not os.path.exists(key):
+                    code, out = self.run(["ssh-keygen", "-t", "ed25519", "-N", "",
+                                          "-f", key, "-C", f"pgbackrest-repo{number}"])
+                    if code != 0:
+                        raise RuntimeError(f"SSH key generation failed: {out[-300:]}")
+                    for path in (key, key + ".pub"):
+                        os.chown(path, pwd.getpwnam("postgres").pw_uid,
+                                 pwd.getpwnam("postgres").pw_uid)
+                    os.chmod(key, 0o600)
+                with open(key + ".pub") as fh:
+                    public_keys[number] = fh.read().strip()
+                host = sftp.group(2)
+                code, out = self.run(["ssh-keyscan", "-T", "10", host], timeout=30)
+                if code != 0 or not out.strip():
+                    raise RuntimeError(f"could not read the SSH host key of {host}")
+                known = os.path.join("/var/lib/postgresql/.ssh", "known_hosts")
+                kept = []
+                if os.path.exists(known):
+                    with open(known) as fh:
+                        kept = [ln for ln in fh.read().splitlines()
+                                if ln and not ln.startswith(host + " ")]
+                self.write_file(known, "\n".join(kept + out.strip().splitlines()) + "\n",
+                                0o640, "postgres", "postgres")
+                scanned = [ln for ln in out.strip().splitlines() if ln.strip()]
+                found = [ssh_fingerprint(ln) for ln in scanned]
+                found = [fp for fp in found if fp]
+                wanted = req.get("sftp_host_fingerprint", "")
+                if wanted and wanted not in found:
+                    raise RuntimeError("the SFTP host key fingerprint does not match the screen value")
+                fingerprints[number] = wanted or (found[0] if found else "")
+        self.public_keys = public_keys
+        self.host_fingerprints = fingerprints
+        return public_keys, fingerprints
+
+    def provision(self, req):
+        repos = req["repos"]
+        for tool in ("pgbackrest", "psql"):
+            if not shutil.which(tool):
+                raise RuntimeError(f"{tool} is not installed on this server")
+        self.install_dir("/var/log/pgbackrest", 0o750, "postgres", "postgres")
+        state_parent = os.path.dirname(self.a.check_state)
+        os.makedirs(os.path.dirname(state_parent), exist_ok=True)
+        self.install_dir(state_parent, 0o750, "postgres", "postgres")
+        self.ensure_secret(repos, req)
+        public_keys, fingerprints = self.prepare_repos(repos, req)
+        self.write_file(self.cfg, render_config(repos, self.a.stanza, self.a.db_port),
+                        0o640, "root", "postgres")
+        daily = " ".join(n for n in ("1", "2") if n in repos)
+        self.write_file(self.state_conf, "\n".join([
+            "# Generated from Settings > Backup. Do not edit by hand.",
+            f"PGBACKREST_CONFIG={self.cfg}",
+            f"PGBACKREST_INCLUDE={self.include}",
+            f"DB_BACKUP_STANZA={self.a.stanza}",
+            f'DB_BACKUP_REPOS="{daily}"',
+            f"DB_BACKUP_WEEKLY_REPO={'3' if '3' in repos else ''}",
+            f"DB_BACKUP_MONTHLY_REPO={'4' if '4' in repos else ''}",
+            f"SHAM_DB_PORT={self.a.db_port}",
+            f"SHAM_DB_NAME={self.a.db_name}",
+            "DB_LIVE_PGDATA=/var/lib/postgresql/16/main",
+            f"DB_CHECK_STATE={self.a.check_state}", ""]) ,
+            0o640, "root", "postgres")
+        archive = (f"pgbackrest --config={self.cfg} --config-include-path={self.include} "
+                   f"--stanza={self.a.stanza} archive-push %p")
+        self.disable_required = True
+        for sql in ("ALTER SYSTEM SET wal_level = 'replica'",
+                    "ALTER SYSTEM SET archive_mode = 'on'",
+                    "ALTER SYSTEM SET archive_timeout = '5min'",
+                    f"ALTER SYSTEM SET archive_command = '{archive}'"):
+            code, out = self.psql(sql)
+            if code != 0:
+                raise RuntimeError(f"WAL archiving setup failed: {out[-300:]}")
+        self.psql("SELECT pg_reload_conf()")
+        code, out = self.psql(
+            "SELECT CASE WHEN current_setting('archive_mode') IN ('on','always') "
+            "AND current_setting('wal_level') IN ('replica','logical') THEN 0 ELSE 1 END")
+        if code != 0:
+            raise RuntimeError(f"could not read the archiving state: {out[-300:]}")
+        if out.strip().endswith("1"):
+            code, out = self.run(["systemctl", "restart", "postgresql@16-main"], timeout=300)
+            if code != 0:
+                raise RuntimeError(f"PostgreSQL restart for WAL archiving failed: {out[-300:]}")
+            for _ in range(60):
+                code, _ = self.run(["pg_isready", "-q", "-p", str(self.a.db_port)], timeout=10)
+                if code == 0:
+                    break
+                time.sleep(1)
+        code, out = self.pgbr("info")
+        verb = "stanza-upgrade" if code == 0 else "stanza-create"
+        code, out = self.pgbr(verb)
+        if code != 0:
+            raise RuntimeError(f"{verb} failed: {out[-500:]}")
+        code, out = self.pgbr("check")
+        if code != 0:
+            raise RuntimeError(f"pgBackRest check failed: {out[-500:]}")
+        return {"provisioned": True, "repos": sorted(repos),
+                "public_keys": public_keys, "host_fingerprints": fingerprints}
+
+    def backup(self, req):
+        results = {}
+        for mode in req["modes"]:
+            code, out = self.run(["/bin/bash", os.path.join(self.a.lib_dir, "db-backup.sh"), mode],
+                                 as_postgres=True)
+            results[mode] = {"ok": code == 0, "detail": out.strip()[-500:]}
+        if not all(r["ok"] for r in results.values()):
+            raise RuntimeError("pgBackRest backup failed: " +
+                               "; ".join(f"{m}: {r['detail']}" for m, r in results.items() if not r["ok"]))
+        return {"modes": results}
+
+    def check(self, _req):
+        code, out = self.run(["/bin/bash", os.path.join(self.a.lib_dir, "db-backup-check.sh")],
+                             as_postgres=True, timeout=600)
+        return {"healthy": code == 0, "detail": out.strip()[-500:]}
+
+    def disable(self, _req):
+        for sql in ("ALTER SYSTEM SET archive_mode = 'off'",
+                    "ALTER SYSTEM SET archive_command = ''"):
+            code, out = self.psql(sql)
+            if code != 0:
+                raise RuntimeError(f"disabling WAL archiving failed: {out[-300:]}")
+        code, out = self.run(["systemctl", "restart", "postgresql@16-main"], timeout=300)
+        if code != 0:
+            raise RuntimeError(f"PostgreSQL restart failed: {out[-300:]}")
+        return {"provisioned": False}
+
+    def handle(self, req):
+        validate_request(req)
+        return getattr(self, req["action"])(req)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--request-dir", required=True)
+    parser.add_argument("--lib-dir", required=True)
+    parser.add_argument("--check-state", required=True)
+    parser.add_argument("--stanza", required=True)
+    parser.add_argument("--db-port", type=int, required=True)
+    parser.add_argument("--db-name", required=True)
+    parser.add_argument("--service-user", required=True)
+    args = parser.parse_args(argv)
+    if not re.fullmatch(r"[A-Za-z0-9_]+", args.stanza) or not re.fullmatch(r"[A-Za-z0-9_]+", args.db_name):
+        print("invalid stanza or database name", file=sys.stderr)
+        return 2
+    request_path = os.path.join(args.request_dir, "request.json")
+    result_path = os.path.join(args.request_dir, "result.json")
+    lock_path = os.path.join(args.request_dir, ".lock")
+    os.makedirs(args.request_dir, exist_ok=True)
+    lock_fd = os.open(lock_path, os.O_RDWR | os.O_CREAT
+                      | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(lock_fd, "a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not os.path.exists(request_path):
+            return 0
+        result = {"ok": False, "detail": "request refused"}
+        request_id = ""
+        try:
+            fd = os.open(request_path, os.O_RDONLY
+                         | getattr(os, "O_NOFOLLOW", 0))
+            with os.fdopen(fd) as fh:
+                info = os.fstat(fh.fileno())
+                if info.st_size > 65536:
+                    raise ValueError("request file refused")
+                if info.st_uid != pwd.getpwnam(args.service_user).pw_uid:
+                    raise ValueError("request file owner refused")
+                req = json.load(fh)
+            request_id = str(req.get("request_id", ""))
+            helper = Helper(args)
+            outcome = helper.handle(req)
+            result = {"ok": True, "action": req["action"], **outcome}
+        except Exception as exc:  # the result file is the report; never crash silently
+            result = {"ok": False, "detail": redact(str(exc))[-1000:]}
+            helper = locals().get("helper")
+            if helper is not None:
+                # A failed SFTP provision still returns the public key and
+                # host fingerprint, so the screen can show what to install
+                # on the other building before saving again.
+                if helper.public_keys:
+                    result["public_keys"] = helper.public_keys
+                if helper.host_fingerprints:
+                    result["host_fingerprints"] = helper.host_fingerprints
+                if helper.disable_required:
+                    result["provisioned"] = False
+                    result["disable_required"] = True
+        finally:
+            try:
+                os.unlink(request_path)
+            except FileNotFoundError:
+                pass
+        result["request_id"] = request_id
+        result["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        tmp = result_path + ".new"
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                     | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "w") as fh:
+            json.dump(result, fh)
+        os.chown(tmp, pwd.getpwnam(args.service_user).pw_uid,
+                 pwd.getpwnam(args.service_user).pw_uid)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, result_path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

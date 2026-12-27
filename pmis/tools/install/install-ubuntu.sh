@@ -492,7 +492,7 @@ fi
 say "Installing base packages"
 export DEBIAN_FRONTEND=noninteractive
 apt_update
-apt_install curl ca-certificates gnupg lsb-release git python3 nginx openssl
+apt_install curl ca-certificates gnupg lsb-release git python3 nginx openssl pgbackrest restic
 
 if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 24 )); then
   if [[ -n $OFFLINE_BUNDLE ]]; then
@@ -818,6 +818,7 @@ $S3_LINES
 # Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart $SYSTEM_API_UNIT
 $MAIL_LINES
 LOG_ANCHOR_DIR=$ANCHOR_DIR
+BACKUP_PROVISION_DIR=$SYSTEM_STATE_DIR/backup-provision
 EOF
 cat > "$CONF_DIR/install.conf" <<EOF
 # Answers of the last run of install-ubuntu.sh (no secrets). They are the defaults of the next run.
@@ -838,14 +839,13 @@ umask 022
 # Config/secrets: 640 root:service-group where the service reads them, else 600 root:root.
 sham_harden_secret_file "$SYSTEM_ENV_FILE" 640 root "$SERVICE_USER"
 sham_harden_secret_file "$CONF_DIR/install.conf" 600 root root
-sham_harden_secret_file "$CONF_DIR/backup.env" 640 root "$SERVICE_USER"
-sham_harden_secret_file "$CONF_DIR/restic.password" 640 root "$SERVICE_USER"
 sham_harden_secret_file "$CONF_DIR/minio.env" 640 root "$SYSTEM_MINIO_USER"
 # Derived names for the scripts installed outside the checkout (backup scripts read this file).
 system_write_identifier_env "$CONF_DIR/system-identifier.env"; chmod 644 "$CONF_DIR/system-identifier.env"
 
+service_dir "$SYSTEM_STATE_DIR/backup-provision" 700
 render_template "$TEMPLATES/api.service.tpl" /etc/systemd/system/$SYSTEM_API_UNIT.service CONF_DIR="$CONF_DIR" SERVICE_USER="$SERVICE_USER" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_ENV_FILE_NAME="$SYSTEM_ENV_FILE_NAME" \
-  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" || die "Could not write the API service."
+  API_AFTER="$API_AFTER" API_ROOT="$API_ROOT" STORAGE_DIR="$STORAGE_DIR" ANCHOR_DIR="$ANCHOR_DIR" PROVISION_DIR="$SYSTEM_STATE_DIR/backup-provision" || die "Could not write the API service."
 systemctl daemon-reload
 systemctl enable -q $SYSTEM_API_UNIT
 systemctl restart $SYSTEM_API_UNIT
@@ -871,11 +871,36 @@ if (( NEED_ADMIN )); then
 fi
 
 # ---------------------------------------------------------------- optional: virus scan of uploads (owner answer Q134)
-# Backup is not activated or scheduled here and no environment variable
-# turns it on: destination, schedule hour, retention, test, run, delete
-# and the restore drill live in Settings > Backup, and the API scheduler
-# runs what an admin enabled there. An update neither enables nor
-# disables a backup timer an admin already has.
+# Backup is prepared, activated and scheduled only in Settings > Backup:
+# destination, schedule hour, retention, the pgBackRest repositories, the
+# restic stored-files repository, test, run, delete and the restore drill
+# live there, and the one API scheduler runs what an admin enabled. This
+# installer only places the dormant tools: the pgbackrest/restic packages
+# (base packages above), the root provisioning helper and its path unit,
+# and the base-backup scripts the helper runs as postgres. It writes no
+# repository, no key, no WAL setting and no timer, and reads no backup
+# choice: nothing backs up until an admin enables it on the screen.
+say "Placing the dormant backup tools (nothing is activated here)"
+install -d -m 750 -o root -g "$SERVICE_USER" "$SYSTEM_LIB_DIR"
+install -m 750 -o root -g root "$SYSTEM_DIR/infra/backup/backup-provision.py" "$SYSTEM_LIB_DIR/backup-provision.py"
+for f in db-common.sh db-backup.sh db-backup-check.sh db-restore.sh; do
+  install -m 750 -o root -g postgres "$SYSTEM_DIR/infra/backup/$f" "$SYSTEM_LIB_DIR/$f"
+done
+# An existing server keeps the pgBackRest stanza it already has; a new one
+# gets the derived stanza. The helper receives it from this unit, never
+# from the screen request.
+BACKUP_STANZA=$(sed -n 's/^DB_BACKUP_STANZA=//p' /etc/pgbackrest/provisioned.conf 2>/dev/null | head -n 1 | tr -d '"' || true)
+[[ -n $BACKUP_STANZA ]] || BACKUP_STANZA=$(awk '/^\[[^]]+\]/{name=substr($0,2,length($0)-2); if (name != "global") {print name; exit}}' /etc/pgbackrest/pgbackrest.conf 2>/dev/null || true)
+[[ $BACKUP_STANZA =~ ^[A-Za-z0-9_]+$ ]] || BACKUP_STANZA=$SYSTEM_STANZA_DEFAULT
+render_template "$TEMPLATES/backup-provision.service.tpl" /etc/systemd/system/$SYSTEM_SLUG-backup-provision.service \
+  SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR" \
+  SYSTEM_STANZA="$BACKUP_STANZA" DB_PORT="$DB_PORT" DB_NAME="$DB_NAME" SERVICE_USER="$SERVICE_USER" \
+  || die "Could not write the backup provisioning service."
+render_template "$TEMPLATES/backup-provision.path.tpl" /etc/systemd/system/$SYSTEM_SLUG-backup-provision.path \
+  SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR" SYSTEM_SLUG="$SYSTEM_SLUG" \
+  || die "Could not write the backup provisioning path unit."
+systemctl daemon-reload
+systemctl enable -q --now $SYSTEM_SLUG-backup-provision.path
 # Owner answer Q195 (2026-11-04): the virus scan is ON by default on a production install, without a question. It is skipped only when the owner
 # says so: SHAM_VIRUS_SCAN=off on the command line, or MALWARE_SCAN=off already in $SYSTEM_ENV_FILE_NAME (an earlier explicit choice, kept on every update).
 if grep -q '^MALWARE_SCAN=clamd' "$SYSTEM_ENV_FILE"; then CLAM_ON=1

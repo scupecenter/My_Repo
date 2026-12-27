@@ -50615,7 +50615,7 @@ export interface paths {
         };
         /**
          * Read the backup status
-         * @description 0.15.12422. System Admin or an all-regions delegate of `admin.settings` (view). The base-backup schedule, retention and objectives are infra-only constants; `last_success` is the one unified source (`backup_last_success()`, migration 12422: the newest of the server scripts' backup and a successful Settings activation backup, named by `source`), the same source the sales-readiness status and the `backup_missing` alert read. The Drive copy state and its server provisioning checklist name environment variables only, never values. ETag carries the version.
+         * @description 0.15.12422. System Admin or an all-regions delegate of `admin.settings` (view). The schedule, retention and objectives are the screen settings; `last_success` is the one unified source (`backup_last_success()`: the newest of the screen-provisioned pgBackRest backup and a successful Settings activation backup, named by `source`), the same source the sales-readiness status and the `backup_missing` alert read. The Drive copy state and its screen provisioning checklist never carry secret values. ETag carries the version.
          */
         get: operations["getBackupSettings"];
         put?: never;
@@ -87106,6 +87106,32 @@ export interface components {
             } | null;
             restore_drill_available: boolean;
             restore_drill_detail: string;
+            pitr_enabled?: boolean;
+            pitr_repo1?: string;
+            pitr_repo2?: string;
+            pitr_weekly_repo?: string;
+            pitr_monthly_repo?: string;
+            pitr_s3_access_key?: string;
+            pitr_has_s3_secret?: boolean;
+            pitr_sftp_host_fingerprint?: string;
+            pitr_provisioned?: {
+                [key: string]: unknown;
+            } | null;
+            last_pitr_run?: {
+                [key: string]: unknown;
+            } | null;
+            files_enabled?: boolean;
+            files_repository?: string;
+            files_s3_access_key?: string;
+            files_has_password?: boolean;
+            files_has_s3_secret?: boolean;
+            files_sftp_host_fingerprint?: string;
+            files_provisioned?: {
+                [key: string]: unknown;
+            } | null;
+            last_files_run?: {
+                [key: string]: unknown;
+            } | null;
         };
         BackupActivationSave: {
             enabled: boolean;
@@ -87124,9 +87150,28 @@ export interface components {
             access_key?: string;
             secret_key?: string;
             clear_secret?: boolean;
+            pitr_enabled?: boolean;
+            pitr_repo1?: string;
+            pitr_repo2?: string;
+            pitr_weekly_repo?: string;
+            pitr_monthly_repo?: string;
+            pitr_s3_access_key?: string;
+            pitr_s3_secret_key?: string;
+            pitr_clear_s3_secret?: boolean;
+            pitr_sftp_host_fingerprint?: string;
+            files_enabled?: boolean;
+            files_repository?: string;
+            files_password?: string;
+            files_clear_password?: boolean;
+            files_s3_access_key?: string;
+            files_s3_secret_key?: string;
+            files_clear_s3_secret?: boolean;
+            files_sftp_host_fingerprint?: string;
             reason: string;
         };
         BackupActivationTest: {
+            /** @default true */
+            enabled?: boolean;
             /**
              * @default local
              * @enum {string}
@@ -87140,6 +87185,23 @@ export interface components {
             access_key?: string;
             secret_key?: string;
             clear_secret?: boolean;
+            pitr_enabled?: boolean;
+            pitr_repo1?: string;
+            pitr_repo2?: string;
+            pitr_weekly_repo?: string;
+            pitr_monthly_repo?: string;
+            pitr_s3_access_key?: string;
+            pitr_s3_secret_key?: string;
+            pitr_clear_s3_secret?: boolean;
+            pitr_sftp_host_fingerprint?: string;
+            files_enabled?: boolean;
+            files_repository?: string;
+            files_password?: string;
+            files_clear_password?: boolean;
+            files_s3_access_key?: string;
+            files_s3_secret_key?: string;
+            files_clear_s3_secret?: boolean;
+            files_sftp_host_fingerprint?: string;
         };
         BackupConnectionTest: {
             ok: boolean;
@@ -87184,23 +87246,23 @@ export interface components {
                     run: string;
                     optional: boolean;
                     /** @enum {string} */
-                    source: "infra";
+                    source: "settings";
                 }[];
                 retention_full: {
                     daily: number;
                     weekly: number;
                     monthly: number;
                     /** @enum {string} */
-                    source: "infra";
+                    source: "settings";
                 };
                 objectives: {
                     rpo_minutes: number;
                     rto_hours: number;
                     wal_archive_minutes: number;
                     /** @enum {string} */
-                    source: "infra";
+                    source: "settings";
                 };
-                /** @description The one unified last-successful-backup source: `infra` is the server scripts' base backup, `settings` is a successful Settings activation backup (mode `settings`, type `dump`, repos its destination). */
+                /** @description The one unified last-successful-backup source: `pitr` is the screen-provisioned pgBackRest base backup, `settings` is a successful Settings activation backup (mode `settings`, type `dump`, repos its destination). */
                 last_success: {
                     /** Format: date-time */
                     at: string;
@@ -87208,7 +87270,7 @@ export interface components {
                     type: string;
                     repos: string;
                     /** @enum {string} */
-                    source: "infra" | "settings";
+                    source: "pitr" | "settings";
                 } | null;
                 last_job: components["schemas"]["BackupJobRun"];
                 within_24h: boolean;
@@ -87222,7 +87284,9 @@ export interface components {
                 provisioning: "never_run" | "configured" | "last_run_failed";
                 required: {
                     code: string;
-                    env: string;
+                    screen: string;
+                    label_en: string;
+                    label_ar: string;
                 }[];
             };
             alerts: {

@@ -35,10 +35,10 @@ export type BackupSettings = {
     updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   };
   base: {
-    schedule: { name: string; when: string; run: string; optional: boolean; source: "infra" }[];
-    retention_full: { daily: number; weekly: number; monthly: number; source: "infra" };
-    objectives: { rpo_minutes: number; rto_hours: number; wal_archive_minutes: number; source: "infra" };
-    last_success: { at: string; mode: string; type: string; repos: string; source: "infra" | "settings" } | null;
+    schedule: { name: string; when: string; run: string; optional: boolean; source: "settings" }[];
+    retention_full: { daily: number; weekly: number; monthly: number; source: "settings" };
+    objectives: { rpo_minutes: number; rto_hours: number; wal_archive_minutes: number; source: "settings" };
+    last_success: { at: string; mode: string; type: string; repos: string; source: "pitr" | "settings" } | null;
     last_job: BackupRun | null;
     within_24h: boolean;
   };

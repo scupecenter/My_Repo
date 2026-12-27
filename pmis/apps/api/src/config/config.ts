@@ -81,6 +81,11 @@ const schema = z.object({
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
   LOG_ANCHOR_DIR: z.string().optional(),
+  // Installer-generated folder of the backup provisioning request/result
+  // files (Settings > Backup drives the root helper through it). It is
+  // server linking written by the installer, never an activation choice:
+  // nothing backs up until an admin enables it on the screen.
+  BACKUP_PROVISION_DIR: z.string().optional(),
 });
 
 export interface ScanConfig {
@@ -168,6 +173,8 @@ export interface AppConfig {
   appBaseUrl?: string;
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
+  /** Installer-generated backup provisioning request folder. */
+  backupProvisionDir?: string;
 }
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -297,6 +304,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
+    backupProvisionDir: v.BACKUP_PROVISION_DIR && v.BACKUP_PROVISION_DIR.trim() !== '' ? v.BACKUP_PROVISION_DIR.trim() : undefined,
   };
 }
 
