@@ -230,9 +230,18 @@ export class MailboxService {
         .filter((m) => cutoff === null || !m.received_at || Number.isNaN(Date.parse(m.received_at)) || Date.parse(m.received_at) >= cutoff)
         .map((m) => applyMailFieldMapping(this.sanitizeMessage(m) as MappableMessage, mapping));
       const policy = mailConflictPolicyOf(acc.config?.conflict_policy);
-      return await this.call<J>(
+      const written = await this.call<J>(
         Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'sync', 'ok', ${`stored ${messages.length} in ${collected.pages} page(s)`}::text, ${JSON.stringify(messages)}::jsonb, ${collected.cursor}::text, NULL::text, ${policy}::text) AS j`,
       );
+      // Gmail watch/history (49): persist the history cursor + watch expiry
+      // and emit on the one automation_event_outbox (dedupe per historyId).
+      const historyId = typeof collected.cursor === 'string'
+        && /^gmail-history:\d+$/.test(collected.cursor)
+        ? collected.cursor.slice('gmail-history:'.length) : null;
+      if (acc.provider === 'gmail' && historyId) {
+        await this.call<J>(Prisma.sql`SELECT public.mail_watch_emit(${acc.id}::uuid, ${historyId}::text) AS j`);
+      }
+      return written;
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       const detail = scrubMailSecrets(e instanceof Error ? e.message : 'sync failed', [secret, smtpSecret, clientSecret]);

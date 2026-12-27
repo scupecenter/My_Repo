@@ -494,6 +494,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'mail_providers') base = await this.mailProvidersRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -587,6 +588,26 @@ export class ReportsService {
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
+  }
+
+
+  /** Mail providers usage/delivery (packages 17+49): rows from the one
+   * mail_provider_report_json door over mail_accounts/mail_delivery_log. */
+  private async mailProvidersRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const columns: Col[] = [
+      { code: 'provider', label_en: 'Provider', label_ar: 'المزود', kind: 'text' },
+      { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+      { code: 'accounts', label_en: 'Accounts', label_ar: 'الحسابات', kind: 'number' },
+      { code: 'dlq', label_en: 'Dead letter', label_ar: 'الرسائل الميتة', kind: 'number' },
+    ];
+    const out = await this.door.queryRows<{ r: { rows?: Item[]; dlq?: number } }[]>(
+      Prisma.sql`SELECT mail_provider_report_json() AS r`);
+    const dlq = Number(out[0]?.r.dlq ?? 0);
+    const rows = (out[0]?.r.rows ?? []).slice(0, MAX_ROWS).map((r) => ({
+      provider: r.provider ?? '', accounts: r.accounts ?? 0, dlq,
+      state: dlq > 0 ? 'dlq' : 'delivered',
+    }));
+    return this.finish(def, p, by, columns, rows, false);
   }
 
   /**
