@@ -8,13 +8,14 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  *  - Primavera P6 XER (the tab-delimited %T/%F/%R export) — read and write.
  *  - Primavera P6 XML (APIBusinessObjects) — read and write.
  *  - Microsoft Project XML (MSPDI, the Project XML schema) — read and write.
- *  - Microsoft Project MPP (OLE2 Compound File Binary container) — the
- *    container is parsed (header, DIFAT/FAT/miniFAT, directory, streams);
- *    an embedded MSPDI XML stream is extracted and parsed. A binary MPP14
- *    record stream without embedded XML is refused with a named error:
- *    writing or guessing at the undocumented binary record layout would
- *    fabricate schedule data, so the admin exports Project XML from
- *    MS Project instead (the same native tasks/dates/predecessors).
+ *  - Microsoft Project MPP14 (OLE2 Compound File Binary container) — the
+ *    container is parsed (header, DIFAT/FAT/miniFAT, directory, streams)
+ *    and the binary Project 2010+ record tables (114/TBkndTask + TBkndCons,
+ *    offsets from the file's own Props field map) are read directly;
+ *    MPP12 and older are refused by name. Binary MPP14 export patches an
+ *    admin-supplied template saved by licensed Microsoft Project (unknown
+ *    streams preserved byte-for-byte); without a template it is refused by
+ *    name and XML is never labelled as MPP.
  *
  * Every parser is bounded (input size, row count, field length), rejects
  * XML with a DOCTYPE/ENTITY (XXE), and never returns a secret: these are

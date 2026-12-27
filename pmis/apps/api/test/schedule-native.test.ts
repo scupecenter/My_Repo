@@ -51,7 +51,7 @@ describe('schedule native formats (9622)', () => {
     // (start 35 @64, finish 36 @68, outline 85 @40), TBkndTask prototype
     // records, TBkndCons, Props14 and CompObj naming MSProject.MPP14.
     const fieldMap = Buffer.alloc(28 * 3);
-    [[35, 64], [36, 68], [85, 40]].forEach(([id, off], i) => {
+    ([[35, 64], [36, 68], [85, 40]] as [number, number][]).forEach(([id, off], i) => {
       fieldMap.writeUInt16LE(off, i * 28 + 4);
       fieldMap.writeUInt32LE(0x0b400000 + id, i * 28 + 12);
     });
