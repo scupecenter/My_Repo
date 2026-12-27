@@ -204,7 +204,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
    * every address validated public, redirects never followed, body capped. */
   private async pinnedFetch(url: string, init: {
     method: string; headers: Record<string, string>; body?: string | Buffer;
-  }): Promise<{ status: number; ok: boolean; text: string; headers: Record<string, string> }> {
+  }): Promise<{ status: number; ok: boolean; text: string; body: Buffer; headers: Record<string, string> }> {
     const resolved = await resolveWebhookUrl(url);
     if ('error' in resolved) {
       throw new ProblemException(502, 'service_unavailable', { detail: 'The Microsoft endpoint was refused.' });
@@ -214,7 +214,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       timeoutMs: GRAPH_TIMEOUT_MS, maxResponseBytes: 16 * 1024 * 1024,
     });
     return { status: res.status, ok: res.status >= 200 && res.status < 300,
-      text: res.body.toString('utf8'), headers: res.headers };
+      text: res.body.toString('utf8'), body: res.body, headers: res.headers };
   }
 
   private async accessToken(kind: M365Kind, cfg: M365Config, secret: ReturnType<typeof parseM365Secret>): Promise<string> {
@@ -1037,7 +1037,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         throw new ProblemException(502, 'service_unavailable',
           { detail: `Microsoft Graph refused the probe download (http_${res.status}).` });
       }
-      const got = Buffer.from(res.text, 'utf8');
+      const got = res.body;
       downloadedBytes = got.length;
       downloadedSha = createHash('sha256').update(got).digest('hex');
     } finally {

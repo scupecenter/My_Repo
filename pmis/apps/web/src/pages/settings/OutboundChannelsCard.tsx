@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useAddCustomChannel, useOutboundChannels, useSaveOutboundChannel, useTestOutboundChannel, type ChannelKey, type CustomChannelDefinition, type OutboundChannel } from "@/api/outbound";
+import { useAddCustomChannel, useOutboundChannels, useSaveOutboundChannel, useTestOutboundChannel, useDeleteOutboundChannel, type ChannelKey, type CustomChannelDefinition, type OutboundChannel } from "@/api/outbound";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { Select } from '@/components/ui/Select';
@@ -30,7 +30,7 @@ export function OutboundChannelsCard() {
   const toast = useToast();
   const q = useOutboundChannels();
   const save = useSaveOutboundChannel();
-  const testConn = useTestOutboundChannel();
+  const testConn = useTestOutboundChannel(); const delCh = useDeleteOutboundChannel(); const [delChState, setDelChState] = useState<OutboundChannel | null>(null);
   // Test Connection strings (migration 999990): i18n keys with bilingual
   // defaults until the locale files carry them; a locale entry wins.
   const bi = (key: string, en: string, ar: string, opts?: Record<string, unknown>) =>
@@ -129,9 +129,25 @@ export function OutboundChannelsCard() {
                 {bi("outbound.channel_test_connection", "Test Connection", "اختبار الاتصال")}
               </button>
             )}
+            {c.channel !== "mock" && (
+              <button className="btn mt-1 ms-2" data-testid={`outbound-channel-delete-${c.channel}`}
+                aria-label={`${bi("outbound.channel_delete", "Delete channel", "حذف القناة")}: ${labelOf(c)}`}
+                onClick={() => setDelChState(c)}>
+                {bi("outbound.channel_delete", "Delete channel", "حذف القناة")}
+              </button>
+            )}
           </li>
         ))}
       </ul>
+      {delChState && (
+        <FormDialog open onClose={() => setDelChState(null)} testid="outbound-channel-delete-dialog"
+          title={bi("outbound.channel_delete_title", "Delete this channel completely?", "حذف هذه القناة بالكامل؟")}
+          busy={delCh.isPending} error={delCh.isError ? errText(delCh.error, t) : null}
+          submitLabel={bi("outbound.channel_delete", "Delete channel", "حذف القناة")}
+          onSubmit={(reason) => delCh.mutate({ key: delChState.channel, reason }, { onSuccess: () => { toast(t("settings.audited")); setDelChState(null); } })}>
+          <p className="text-sm text-mute">{bi("outbound.channel_delete_note", "Configuration and sealed key are removed, queued deliveries are cancelled and destinations archived. History stays.", "تُحذف الإعدادات والمفتاح المختوم، وتُلغى التسليمات المنتظرة وتُؤرشف الوجهات. يبقى السجل.")}</p>
+        </FormDialog>
+      )}
       {ch && (
         <FormDialog
           open

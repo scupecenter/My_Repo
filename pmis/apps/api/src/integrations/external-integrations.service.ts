@@ -1029,9 +1029,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         ? status.last_test as Json : null;
       const detail = last && typeof last.detail === 'object' && last.detail !== null
         ? last.detail as Json : null;
-      const fresh = last !== null && last.ok === true
-        && typeof last.tested_at === 'string'
-        && Date.now() - Date.parse(last.tested_at) < 24 * 60 * 60 * 1000;
+      const ageMs = last !== null && typeof last.tested_at === 'string' ? Date.now() - Date.parse(last.tested_at) : Number.NaN;
+      const fresh = last !== null && last.ok === true && ageMs >= 0 && ageMs < 24 * 60 * 60 * 1000
+        && !b.secret && !b.clear_secret;
       const fingerprint = m365ConfigFingerprint(kind, m365Config(b.config as Record<string, unknown>));
       if (!fresh || detail?.fingerprint !== fingerprint) {
         throw problems.validation([{ path: '/enabled', code: 'invalid',

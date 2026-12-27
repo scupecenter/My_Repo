@@ -4,13 +4,6 @@
 -- queued deliveries (dead-letter, never sent) and archives its destinations;
 -- historical deliveries and audit stay. Built-in channels are reset to the OFF
 -- empty row so they can be configured again; custom channels are removed.
-DO $$ BEGIN
-  IF to_regclass('public.outbound_channels') IS NULL THEN
-    RAISE NOTICE '12742: outbound_channels absent; late binding applies';
-    RETURN;
-  END IF;
-END $$;
-
 CREATE OR REPLACE FUNCTION public.admin_delete_outbound_channel(p_key text, p_reason text)
 RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -26,7 +19,7 @@ BEGIN
   END IF;
   UPDATE public.outbound_deliveries
      SET status = 'dead', last_error = 'channel deleted', held_since = NULL
-   WHERE channel = p_key AND status = 'queued';
+   WHERE channel = p_key AND status IN ('queued', 'held');
   GET DIAGNOSTICS cancelled = ROW_COUNT;
   UPDATE public.outbound_destinations
      SET archived_at = now()

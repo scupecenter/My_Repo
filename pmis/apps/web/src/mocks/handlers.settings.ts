@@ -980,6 +980,17 @@ export const settingsHandlers = [
     setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, test_fresh: configChanged ? false : c.test_fresh, version: c.version + 1 } : c)));
     return HttpResponse.json(chView());
   }),
+  http.delete(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const cur = settingsState.chState.find((c) => c.channel === params.key);
+    if (!cur) return problem(404, 'not_found', 'No such channel');
+    if (cur.channel === 'mock') return fields({ path: '/key', code: 'invalid' });
+    if (String(cur.channel).startsWith('custom_')) setChState(settingsState.chState.filter((c) => c.channel !== params.key));
+    else setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: false, sender: '', has_key: false, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30], last_test_status: null, last_test_at: null, last_test_detail: null, test_fresh: false, version: c.version + 1 } : c)));
+    return HttpResponse.json({ deleted: true, channel: params.key, ...chView() });
+  }),
   http.post(`${B}/settings/integrations/outbound/channels/:key/test-connection`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { to?: string; reason?: string };
