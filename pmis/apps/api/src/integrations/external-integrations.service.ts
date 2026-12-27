@@ -433,23 +433,37 @@ const jiraBaseUrl = (v: unknown): string => {
 };
 const jiraProjectKey = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
-function jiraProofMac(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number): string {
+function jiraProofMac(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number,
+  identity = ''): string {
   return createHmac('sha256', key)
-    .update(['jira-activation-proof-v1', jiraBaseUrl(baseUrl), jiraProjectKey(projectKey), secret, String(exp)].join('\n'))
+    .update(['jira-activation-proof-v2', jiraBaseUrl(baseUrl), jiraProjectKey(projectKey), secret,
+      identity, String(exp)].join('\n'))
     .digest('hex');
 }
 
-export function jiraActivationProof(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number): Json {
-  return { v: 1, exp, mac: jiraProofMac(key, baseUrl, projectKey, secret, exp) };
+/** The exact identity the connection test proved: the Basic-auth email (Jira Cloud),
+ *  and the webhook switch, callback URL and sealed webhook secret. Changing any of
+ *  them after a successful test invalidates the proof, so activation can never ride
+ *  on a test of a different identity or webhook registration. */
+export function jiraProofIdentity(config: Json, rawSecret: string | null): string {
+  const email = typeof config.auth_email === 'string' ? config.auth_email.trim().toLowerCase() : '';
+  const webhookUrl = typeof config.webhook_url === 'string' ? config.webhook_url.trim() : '';
+  return [email, config.webhook_enabled === true ? 'webhook-on' : 'webhook-off', webhookUrl,
+    jiraSecrets(rawSecret).webhookSecret].join('\n');
 }
 
-function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: string, projectKey: string,
-  secret: string, now: number = Date.now()): boolean {
+export function jiraActivationProof(key: Buffer, baseUrl: string, projectKey: string, secret: string,
+  exp: number, identity = ''): Json {
+  return { v: 2, exp, mac: jiraProofMac(key, baseUrl, projectKey, secret, exp, identity) };
+}
+
+export function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: string, projectKey: string,
+  secret: string, identity = '', now = Date.now()): boolean {
   if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
   const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
-  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  if (v !== 2 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
   if (exp <= now || exp - now > JIRA_ACTIVATION_PROOF_TTL_MS + 5 * 60 * 1000) return false;
-  const expected = Buffer.from(jiraProofMac(key, baseUrl, projectKey, secret, exp), 'hex');
+  const expected = Buffer.from(jiraProofMac(key, baseUrl, projectKey, secret, exp, identity), 'hex');
   const given = Buffer.from(mac, 'hex');
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
@@ -1157,15 +1171,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const proof = stored.config[JIRA_ACTIVATION_PROOF_KEY];
       const proofValid = effectiveSecret !== null && baseUrl !== '' && projectKey !== ''
         && jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey,
-          jiraSecrets(effectiveSecret).apiToken);
+          jiraSecrets(effectiveSecret).apiToken,
+          jiraProofIdentity(b.config as Json, effectiveSecret));
       if (b.enabled && effectiveSecret !== null) {
         const connectionChanged = baseUrl !== jiraBaseUrl(stored.config.base_url)
           || projectKey !== (jiraProjects(stored.config).map((pr) => pr.project_key).join(',')
             || jiraProjectKey(stored.config.project_key))
-          || jiraSecrets(effectiveSecret).apiToken !== jiraSecrets(stored.secret).apiToken;
+          || jiraSecrets(effectiveSecret).apiToken !== jiraSecrets(stored.secret).apiToken
+          || jiraProofIdentity(b.config as Json, effectiveSecret)
+            !== jiraProofIdentity(stored.config, stored.secret);
         if ((!stored.enabled || connectionChanged) && !proofValid) {
           throw problems.validation([{ path: '/enabled', code: 'invalid',
-            message: 'Test the Jira connection successfully before enabling it. The test must match the base URL, project key and secret being saved and be less than 10 minutes old.' }]);
+            message: 'Test the Jira connection successfully before enabling it. The test must match the base URL, project key, auth email, webhook settings and secret being saved and be less than 10 minutes old.' }]);
         }
       }
       if (b.enabled && b.config.webhook_enabled) {
@@ -3514,7 +3531,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const failed = checks.filter((c) => !c.ok);
     if (failed.length) {
-      await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
+      await this.jiraClearActivationProof(baseUrl, projectKey, secret, jiraProofIdentity(config, secret), b.reason);
       return { ok: false, project_key: projects[0]?.project_key, projects: projects.map((pr) => pr.project_key),
         checks, error: `Jira connection test failed: ${failed.map((c) => `${c.name} (${c.project_key}): ${c.detail}`).join('; ')}`,
         tested_at: testedAt };
@@ -3523,7 +3540,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     try {
       const fresh = await this.setting('jira');
       const freshConfig = { ...withoutJiraActivationProof(fresh.config),
-        [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, jiraSecrets(secret).apiToken, proofExpiresAt) };
+        [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, jiraSecrets(secret).apiToken, proofExpiresAt, jiraProofIdentity(config, secret)) };
       await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
         ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${b.reason}::text) AS r`);
     } catch {
@@ -3539,11 +3556,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** A failed test of the exact connection an earlier proof covers revokes that proof, so a
    *  stale success can never activate a connection that has just failed. Best effort: the
    *  failure result is returned either way and activation still fails closed without a proof. */
-  private async jiraClearActivationProof(baseUrl: string, projectKey: string, secret: string, reason: string): Promise<void> {
+  private async jiraClearActivationProof(baseUrl: string, projectKey: string, secret: string, identity: string, reason: string): Promise<void> {
     try {
       const fresh = await this.setting('jira');
       const proof = fresh.config[JIRA_ACTIVATION_PROOF_KEY];
-      if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, jiraSecrets(secret).apiToken)) return;
+      if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, jiraSecrets(secret).apiToken, identity)) return;
       await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
         ${JSON.stringify(withoutJiraActivationProof(fresh.config))}::jsonb, ${null}::text, false::boolean, ${reason}::text) AS r`);
     } catch { /* the failed test result stands; no proof is created here */ }
