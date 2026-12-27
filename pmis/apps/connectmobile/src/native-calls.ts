@@ -45,7 +45,7 @@ export type NativeCallAction =
   | 'audio_route';
 
 /** The IDs-only wake payload (PushKit on iOS, high-priority FCM data on Android). */
-export interface NativeCallWake {
+interface NativeCallWake {
   type: 'call_incoming';
   call_id: string;
   route_id: string;
@@ -84,7 +84,7 @@ export function nativeCallUuid(callId: string): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-export interface NativeCallDescriptor {
+interface NativeCallDescriptor {
   callId: string;
   uuid: string;
   surface: CallSurface;
@@ -111,7 +111,7 @@ export function describeNativeCall(input: {
   };
 }
 
-export type NativeCallTransition =
+type NativeCallTransition =
   | { ok: true; state: NativeCallState }
   | { ok: false; reason: 'illegal_transition' | 'already_ended' };
 

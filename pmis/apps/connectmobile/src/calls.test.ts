@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_CONNECT_MOBILE_SETTINGS, resolveConnectMobileSettings } from './settings.js';
 import {
-  CALL_TOKEN_MAX_ATTEMPTS, callRouteFor, callTokenRetryDelayMs,
+  callRouteFor, callTokenRetryDelayMs,
   callsSurfaceOn, mayJoinCall, recordingControlOn, screenShareOn, shouldRetryTokenFetch, tokenRules, videoCallsOn,
 } from './calls.js';
 import { idsOnlyPayload } from './push.js';
@@ -43,7 +43,6 @@ test('calls: the token lives in memory only and honours the server TTL', () => {
 });
 
 test('calls: token fetch retries transient failures only, with backoff', () => {
-  assert.equal(CALL_TOKEN_MAX_ATTEMPTS, 3);
   // network failure (no status), timeout, rate limit and server errors retry
   assert.equal(shouldRetryTokenFetch(1, null), true);
   assert.equal(shouldRetryTokenFetch(1, 408), true);

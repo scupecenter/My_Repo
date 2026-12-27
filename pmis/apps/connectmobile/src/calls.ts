@@ -42,7 +42,7 @@ export function recordingControlOn(settings: ConnectMobileSettings, serverRecord
   return callsSurfaceOn(settings) && serverRecording === true && mine === true;
 }
 
-export type JoinGate = { ok: true } | { ok: false; reason: 'disabled' | 'killed' | 'calls_off' | 'offline' };
+type JoinGate = { ok: true } | { ok: false; reason: 'disabled' | 'killed' | 'calls_off' | 'offline' };
 
 /**
  * Whether a call may be joined or started now. Online-only: the briefcase
@@ -62,7 +62,7 @@ export function callRouteFor(callId: string): string {
   return `connect/calls/${callId}`;
 }
 
-export interface CallTokenRules {
+interface CallTokenRules {
   /** Where the token lives on the device. Memory only: never the briefcase, never disk. */
   storage: 'memory';
   /** Seconds the server says the token is good for; a re-join mints a fresh one. */
@@ -84,7 +84,7 @@ export function tokenRules(videoAllowed: boolean): CallTokenRules {
  * configured) is never retried. At most CALL_TOKEN_MAX_ATTEMPTS tries in
  * total, waiting callTokenRetryDelayMs between them.
  */
-export const CALL_TOKEN_MAX_ATTEMPTS = 3;
+const CALL_TOKEN_MAX_ATTEMPTS = 3;
 
 export function shouldRetryTokenFetch(attempt: number, status: number | null): boolean {
   if (attempt >= CALL_TOKEN_MAX_ATTEMPTS) return false;

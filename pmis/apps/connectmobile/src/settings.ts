@@ -975,6 +975,3 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
     },
   };
 }
-
-/** A client may sign in and sync only when installed/enabled and the kill switch is off. */
-export const connectMobileAccessAllowed = (s: ConnectMobileSettings): boolean => s.enabled && !s.killSwitch;
