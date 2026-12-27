@@ -22,7 +22,10 @@ ALTER TABLE public.connect_calls_config
   ADD COLUMN IF NOT EXISTS turn_secret_enc text,
   ADD COLUMN IF NOT EXISTS secret_hash text,
   ADD COLUMN IF NOT EXISTS turn_secret_hash text,
-  ADD COLUMN IF NOT EXISTS last_test_fingerprint text;
+  ADD COLUMN IF NOT EXISTS last_test_fingerprint text,
+  ADD COLUMN IF NOT EXISTS webhook_field_mapping jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS webhook_conflict_policy text NOT NULL DEFAULT 'source_wins'
+    CHECK (webhook_conflict_policy IN ('source_wins', 'local_wins', 'reject'));
 
 -- Existing embedded rows carry no typed server: they become unconfigured
 -- cloud rows, calls are switched off, and the old test proof is dropped.
@@ -92,6 +95,8 @@ BEGIN
     'mode', 'cloud',
     'url', c.url, 'api_key', c.api_key, 'has_secret', c.secret_enc IS NOT NULL,
     'turn_url', c.turn_url, 'has_turn_secret', c.turn_secret_enc IS NOT NULL,
+    'webhook_field_mapping', c.webhook_field_mapping,
+    'webhook_conflict_policy', c.webhook_conflict_policy,
     'configured', c.url <> '' AND c.api_key <> '' AND c.secret_enc IS NOT NULL,
     'embedded_available', false,
     'turn_available', c.turn_url <> '' AND c.turn_secret_enc IS NOT NULL,
@@ -117,10 +122,13 @@ BEGIN
 END $$;
 
 DROP FUNCTION IF EXISTS public.calls_config_save(text, text, text, boolean, text, integer);
+DROP FUNCTION IF EXISTS public.calls_config_save(text, text, text, text, boolean, text, text, text, boolean, text, integer);
 CREATE OR REPLACE FUNCTION public.calls_config_save(
   p_url text, p_api_key text, p_secret_enc text, p_secret_hash text, p_clear_secret boolean,
   p_turn_url text, p_turn_secret_enc text, p_turn_secret_hash text, p_clear_turn_secret boolean,
-  p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+  p_reason text, p_version integer DEFAULT NULL,
+  p_webhook_field_mapping jsonb DEFAULT NULL, p_webhook_conflict_policy text DEFAULT NULL)
+RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur public.connect_calls_config%ROWTYPE; before jsonb; changed boolean;
 BEGIN
@@ -145,7 +153,9 @@ BEGIN
     OR (p_secret_enc IS NOT NULL AND p_secret_enc IS DISTINCT FROM cur.secret_enc)
     OR coalesce(p_turn_url, cur.turn_url) IS DISTINCT FROM cur.turn_url
     OR (p_clear_turn_secret AND cur.turn_secret_enc IS NOT NULL)
-    OR (p_turn_secret_enc IS NOT NULL AND p_turn_secret_enc IS DISTINCT FROM cur.turn_secret_enc);
+    OR (p_turn_secret_enc IS NOT NULL AND p_turn_secret_enc IS DISTINCT FROM cur.turn_secret_enc)
+    OR (p_webhook_field_mapping IS NOT NULL AND p_webhook_field_mapping IS DISTINCT FROM cur.webhook_field_mapping)
+    OR (p_webhook_conflict_policy IS NOT NULL AND p_webhook_conflict_policy IS DISTINCT FROM cur.webhook_conflict_policy);
   UPDATE public.connect_calls_config SET
     mode = 'cloud',
     url = coalesce(p_url, cur.url),
@@ -155,6 +165,8 @@ BEGIN
     turn_url = coalesce(p_turn_url, cur.turn_url),
     turn_secret_enc = CASE WHEN p_clear_turn_secret THEN NULL WHEN p_turn_secret_enc IS NOT NULL THEN p_turn_secret_enc ELSE cur.turn_secret_enc END,
     turn_secret_hash = CASE WHEN p_clear_turn_secret THEN NULL WHEN p_turn_secret_enc IS NOT NULL THEN p_turn_secret_hash ELSE cur.turn_secret_hash END,
+    webhook_field_mapping = coalesce(p_webhook_field_mapping, cur.webhook_field_mapping),
+    webhook_conflict_policy = coalesce(p_webhook_conflict_policy, cur.webhook_conflict_policy),
     last_test_at = CASE WHEN changed THEN NULL ELSE last_test_at END,
     last_test_ok = CASE WHEN changed THEN NULL ELSE last_test_ok END,
     last_test_detail = CASE WHEN changed THEN NULL ELSE last_test_detail END,
@@ -209,6 +221,7 @@ BEGIN
   UPDATE public.connect_calls_config
   SET mode = 'cloud', url = '', api_key = '', secret_enc = NULL, secret_hash = NULL,
       turn_url = '', turn_secret_enc = NULL, turn_secret_hash = NULL,
+      webhook_field_mapping = '{}'::jsonb, webhook_conflict_policy = 'source_wins',
       last_test_at = NULL, last_test_ok = NULL, last_test_detail = NULL,
       last_test_fingerprint = NULL,
       version = cur.version + 1, updated_by = public.app_actor(), updated_at = now()
@@ -249,7 +262,9 @@ BEGIN
   RETURN jsonb_build_object('mode', 'cloud', 'url', c.url, 'api_key', c.api_key,
     'secret_enc', c.secret_enc, 'secret_hash', c.secret_hash,
     'turn_url', c.turn_url, 'turn_secret_enc', c.turn_secret_enc,
-    'turn_secret_hash', c.turn_secret_hash);
+    'turn_secret_hash', c.turn_secret_hash,
+    'webhook_field_mapping', c.webhook_field_mapping,
+    'webhook_conflict_policy', c.webhook_conflict_policy);
 END $$;
 
 -- Activation gate at every write door, fingerprint-bound: enabling requires
@@ -344,13 +359,34 @@ BEGIN
   END IF;
 END $$;
 
+-- TURN live-probe dead-letter (package 42): after the probe retries are
+-- exhausted the failure travels the one automation_event_outbox, deduped
+-- per exact configuration fingerprint, IDs only (never a credential).
+CREATE OR REPLACE FUNCTION public.calls_turn_probe_dead_letter(p_fingerprint text, p_detail text)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (coalesce(public.app_actor_is_admin('admin.settings', 'edit'), false)
+          AND (public.app_actor_is_system_admin() OR public.app_actor_region_filter('admin.settings', 'edit') IS NULL)) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions delegate of admin.settings records a TURN probe failure.'));
+  END IF;
+  PERFORM public.calls_emit('calls_turn_probe_dead_letter',
+    jsonb_build_object('setting_key', 'calls.config',
+      'fingerprint', left(coalesce(p_fingerprint, ''), 64),
+      'detail', left(coalesce(p_detail, ''), 500)),
+    'calls-turn-probe-dead:' || left(coalesce(p_fingerprint, 'unknown'), 64));
+  RETURN jsonb_build_object('ok', true, 'dead_lettered', true);
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'calls_config_fingerprint(text,text,text,text,text)', 'calls_emit(text,jsonb,text)',
+    'calls_turn_probe_dead_letter(text,text)',
     'calls_config_json()', 'calls_mode_save(text,text,integer)',
-    'calls_config_save(text,text,text,text,boolean,text,text,text,boolean,text,integer)',
+    'calls_config_save(text,text,text,text,boolean,text,text,text,boolean,text,integer,jsonb,text)',
     'admin_record_calls_test(boolean,text,text)', 'admin_clear_calls_config(text,integer)',
     'calls_config_for_token()', 'call_start(text,uuid)', 'call_end(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);

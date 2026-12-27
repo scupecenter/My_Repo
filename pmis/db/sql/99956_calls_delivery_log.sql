@@ -91,7 +91,7 @@ BEGIN
     SELECT * FROM public.connect_call_deliveries
      WHERE status IN ('pending', 'retry') AND next_attempt_at <= now()
      ORDER BY next_attempt_at, created_at
-     LIMIT greatest(1, least(coalesce(p_limit, 50), 200))
+     LIMIT greatest(1, coalesce(p_limit, 50))
      FOR UPDATE SKIP LOCKED
   LOOP
     BEGIN
@@ -140,7 +140,7 @@ BEGIN
         FROM public.connect_call_deliveries d
        WHERE p_cursor IS NULL OR (d.created_at, d.id) < (split_part(p_cursor, '|', 1)::timestamptz, split_part(p_cursor, '|', 2)::uuid)
        ORDER BY d.created_at DESC, d.id DESC
-       LIMIT greatest(1, least(coalesce(p_limit, 50), 200)) + 1
+       LIMIT greatest(1, coalesce(p_limit, 50)) + 1
     )
     SELECT jsonb_build_object(
       'counts', coalesce((SELECT jsonb_object_agg(status, n) FROM (
@@ -153,10 +153,10 @@ BEGIN
                    'payload', d.payload, 'last_error', d.last_error,
                    'next_attempt_at', d.next_attempt_at, 'created_at', d.created_at, 'sent_at', d.sent_at) AS row,
                  d.created_at, d.id
-            FROM page d WHERE d.rn <= greatest(1, least(coalesce(p_limit, 50), 200))) r), '[]'::jsonb),
-      'next_cursor', CASE WHEN EXISTS (SELECT 1 FROM page WHERE rn > greatest(1, least(coalesce(p_limit, 50), 200)))
+            FROM page d WHERE d.rn <= greatest(1, coalesce(p_limit, 50))) r), '[]'::jsonb),
+      'next_cursor', CASE WHEN EXISTS (SELECT 1 FROM page WHERE rn > greatest(1, coalesce(p_limit, 50)))
         THEN (SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || id::text
-                FROM page WHERE rn = greatest(1, least(coalesce(p_limit, 50), 200)))
+                FROM page WHERE rn = greatest(1, coalesce(p_limit, 50)))
         ELSE NULL END)
   );
 END $$;

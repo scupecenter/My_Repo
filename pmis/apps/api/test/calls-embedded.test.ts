@@ -2,6 +2,12 @@ import { createHash, createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { CALL_ACTIVATION_TEST_TTL_MS, CALL_TEST_MAX_ATTEMPTS, CallsService, callsActivationError, callTestRetryDelayMs, cloudCallUrlError, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential, verifyLiveKitWebhook } from '../src/calls/calls.service';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
+import {
+  buildAllocateRequest, buildRefreshRequest, parseStunResponse, parseTurnUrl,
+  turnLongTermKey,
+} from '../src/calls/turn-probe';
+import { applyCallsWebhookMapping } from '../src/calls/calls.service';
+import { CONNECTOR_TEMPLATES, connectorTemplate } from '../src/integrations/framework/connector-templates';
 import { REPORTS, reportByKey, sourceKindOf } from '../src/reports/report-catalogue';
 
 const payloadOf = (jwt: string) => JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString('utf8'));
@@ -244,5 +250,51 @@ describe('Report Center calls surface (9995692, packages 35/42 point 9)', () => 
     expect(REPORTS.filter((r) => r.source === 'calls')).toHaveLength(2);
     expect(calls!.title_ar).not.toBe('');
     expect(turn!.title_ar).not.toBe('');
+  });
+});
+
+describe('TURN live allocation probe + catalog + webhook mapping (FINAL-AUDIT-60, 35/42)', () => {
+  it('catalog carries LiveKit and a separate TURN/coturn entry, OFF-shaped', () => {
+    const livekit = connectorTemplate('livekit');
+    expect(livekit?.required_config).toEqual(['url', 'api_key']);
+    expect(livekit?.secret_fields).toContain('turn_secret');
+    expect(livekit?.smoke_checks).toContain('turn_allocation');
+    const turn = connectorTemplate('turn_coturn');
+    expect(turn?.required_config).toEqual(['turn_url']);
+    expect(turn?.config_defaults.enabled).toBe(false);
+    expect(CONNECTOR_TEMPLATES.filter((t) => t.key === 'turn_coturn')).toHaveLength(1);
+  });
+  it('parses turn/turns targets with transport and default ports', () => {
+    expect(parseTurnUrl('turn:turn.example.com:3478?transport=udp'))
+      .toEqual({ scheme: 'turn', host: 'turn.example.com', port: 3478, transport: 'udp' });
+    expect(parseTurnUrl('turns:turn.example.com'))
+      .toEqual({ scheme: 'turns', host: 'turn.example.com', port: 5349, transport: 'tcp' });
+    expect(parseTurnUrl('https://turn.example.com')).toBeNull();
+  });
+  it('builds an authenticated Allocate whose MESSAGE-INTEGRITY verifies', () => {
+    const key = turnLongTermKey('9999999999:probe', 'example.com', 'credential');
+    const req = buildAllocateRequest(Buffer.alloc(12, 7), {
+      username: '9999999999:probe', realm: 'example.com', nonce: 'nonce-1', key,
+    });
+    expect(req.readUInt16BE(0)).toBe(0x0003);
+    expect(req.readUInt32BE(4)).toBe(0x2112a442);
+    const parsed = parseStunResponse(req, key);
+    expect(parsed?.integrityOk).toBe(true);
+    expect(parsed?.attrs.get(0x0019)?.[0]).toBe(17);
+    const refresh = buildRefreshRequest(Buffer.alloc(12, 9), {
+      username: '9999999999:probe', realm: 'example.com', nonce: 'nonce-1', key,
+    });
+    expect(refresh.readUInt16BE(0)).toBe(0x0004);
+    expect(parseStunResponse(refresh, key)?.integrityOk).toBe(true);
+  });
+  it('webhook field mapping honours source_wins/local_wins/reject', () => {
+    const standard = { id: 'EV_1', event: 'room_finished', room: 'call_abc', identity: null, egressId: null };
+    const body = { vendor: { room: 'vendor_room' } };
+    const mapping = { fields: { room: 'vendor.room' } };
+    expect(applyCallsWebhookMapping(standard, body, mapping)?.room).toBe('vendor_room');
+    expect(applyCallsWebhookMapping(standard, body,
+      { ...mapping, conflict_policy: 'local_wins' })?.room).toBe('call_abc');
+    expect(applyCallsWebhookMapping(standard, body,
+      { ...mapping, conflict_policy: 'reject' })).toBeNull();
   });
 });

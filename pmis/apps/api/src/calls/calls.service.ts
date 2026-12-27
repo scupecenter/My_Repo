@@ -15,6 +15,7 @@ import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl, isBlockedAddress, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { isIP } from 'node:net';
+import { probeTurnAllocation } from './turn-probe';
 
 // Calls (migration 8064, contract 0.15.8064): voice, video and group calls in Connect, over LiveKit, behind
 // calls.features (off by default). The database keeps the ledger and the configuration; this service mints the
@@ -38,6 +39,8 @@ const configBody = z.object({
   turn_url: z.string().trim().max(500).optional(),
   turn_secret: z.string().min(1).max(500).optional(),
   clear_turn_secret: z.boolean().optional(),
+  webhook_field_mapping: z.record(z.string(), z.string()).optional(),
+  webhook_conflict_policy: z.enum(['source_wins', 'local_wins', 'reject']).optional(),
 }).strict();
 const reasonBody = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 const testBody = z.object({
@@ -242,6 +245,44 @@ export function cloudCallUrlError(raw: string): string | null {
 const egressBody = z.object({ action: z.enum(['start', 'stop']) }).strict();
 
 export interface LiveKitWebhookEvent { id: string; event: string; room: string | null; identity: string | null; egressId: string | null }
+/** Admin field mapping for the inbound webhook (Settings): local field ->
+ * vendor source path, plus the conflict policy when a mapped value differs
+ * from the standard LiveKit field. Custom targets land nowhere else: the
+ * recorded event stays IDs-only. */
+export interface CallsWebhookMapping {
+  fields?: Record<string, string>;
+  conflict_policy?: 'source_wins' | 'local_wins' | 'reject';
+}
+const WEBHOOK_MAPPABLE = ['id', 'event', 'room', 'identity', 'egressId'] as const;
+function webhookPathGet(o: Record<string, unknown>, path: string): unknown {
+  let cur: unknown = o;
+  for (const part of path.split('.')) {
+    if (!cur || typeof cur !== 'object') return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+export function applyCallsWebhookMapping(
+  standard: LiveKitWebhookEvent, body: Record<string, unknown>,
+  mapping?: CallsWebhookMapping | null,
+): LiveKitWebhookEvent | null {
+  if (!mapping?.fields) return standard;
+  const policy = mapping.conflict_policy ?? 'source_wins';
+  const out: LiveKitWebhookEvent = { ...standard };
+  for (const target of WEBHOOK_MAPPABLE) {
+    const source = mapping.fields[target];
+    if (typeof source !== 'string' || !source) continue;
+    const v = webhookPathGet(body, source);
+    if (typeof v !== 'string' || !v) continue;
+    const mapped = v.slice(0, target === 'room' ? 128 : 200);
+    if (standard[target] !== null && standard[target] !== mapped) {
+      if (policy === 'reject') return null;
+      if (policy === 'local_wins') continue;
+    }
+    out[target] = mapped;
+  }
+  return out;
+}
 
 /**
  * Verify one LiveKit webhook delivery (9995691): HS256 JWT in the
@@ -253,6 +294,7 @@ export interface LiveKitWebhookEvent { id: string; event: string; room: string |
 export function verifyLiveKitWebhook(
   authHeader: string | undefined, rawBody: Buffer | undefined, apiKey: string, secret: string,
   nowSeconds: number = Math.floor(Date.now() / 1000),
+  mapping?: CallsWebhookMapping | null,
 ): LiveKitWebhookEvent | null {
   if (!authHeader || !rawBody || rawBody.length === 0 || rawBody.length > 262144) return null;
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
@@ -274,17 +316,20 @@ export function verifyLiveKitWebhook(
   let body: { id?: unknown; event?: unknown; room?: { name?: unknown }; participant?: { identity?: unknown }; egress_info?: { egress_id?: unknown } };
   try { body = JSON.parse(rawBody.toString('utf8')) as typeof body; } catch { return null; }
   if (typeof body.id !== 'string' || !body.id || typeof body.event !== 'string' || !body.event) return null;
-  return {
+  const standard: LiveKitWebhookEvent = {
     id: body.id.slice(0, 200), event: body.event.slice(0, 64),
     room: typeof body.room?.name === 'string' ? body.room.name.slice(0, 128) : null,
     identity: typeof body.participant?.identity === 'string' ? body.participant.identity.slice(0, 200) : null,
     egressId: typeof body.egress_info?.egress_id === 'string' ? body.egress_info.egress_id.slice(0, 200) : null,
   };
+  return applyCallsWebhookMapping(standard, body as Record<string, unknown>, mapping);
 }
 
 interface CallsStoredConfig {
   mode: string; url: string; api_key: string; secret_enc: string | null;
   turn_url?: string; turn_secret_enc?: string | null;
+  webhook_field_mapping?: Record<string, string> | null;
+  webhook_conflict_policy?: string | null;
 }
 
 @Injectable()
@@ -380,7 +425,9 @@ export class CallsService {
           ${b.secret ? secretHash(b.secret) : null}::text, ${b.clear_secret ?? false}::boolean,
           ${b.turn_url ?? null}::text, ${turnEnc}::text,
           ${b.turn_secret ? secretHash(b.turn_secret) : null}::text, ${b.clear_turn_secret ?? false}::boolean,
-          ${b.reason}::text, ${etag}::int) AS r`);
+          ${b.reason}::text, ${etag}::int,
+          ${b.webhook_field_mapping ? JSON.stringify(b.webhook_field_mapping) : null}::jsonb,
+          ${b.webhook_conflict_policy ?? null}::text) AS r`);
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
@@ -455,6 +502,37 @@ export class CallsService {
         await new Promise((resolve) => setTimeout(resolve, callTestRetryDelayMs(attempts)));
       }
       if (attempts > 1) detail += ` (${attempts} attempts)`;
+      if (ok && target.turnUrl) {
+        // Package 42: TURN is proved by a live Allocate, never syntax alone.
+        if (!target.turnSecret) {
+          ok = false;
+          detail += ' TURN is configured without a sealed TURN secret, so no allocation credential can be proved.';
+        } else {
+          const cred = turnCredential(target.turnSecret, 'calls-connection-test');
+          let turnDetail = '';
+          let turnOk = false;
+          for (let t = 1; t <= CALL_TEST_MAX_ATTEMPTS; t++) {
+            try {
+              const probe = await probeTurnAllocation(target.turnUrl, cred.username, cred.credential);
+              turnOk = probe.ok;
+              turnDetail = probe.detail;
+            } catch (e) {
+              turnDetail = e instanceof Error ? e.message : 'TURN probe failed';
+            }
+            if (turnOk || t === CALL_TEST_MAX_ATTEMPTS) break;
+            await new Promise((resolve) => setTimeout(resolve, callTestRetryDelayMs(t)));
+          }
+          detail += ` ${turnDetail}.`;
+          if (!turnOk) {
+            ok = false;
+            // Dead-letter through the one outbox (IDs only, deduped per
+            // exact configuration) so the failure is never silent.
+            await this.door.rawDoorR<unknown>(
+              Prisma.sql`SELECT calls_turn_probe_dead_letter(${fingerprint}::text, ${turnDetail}::text) AS r`)
+              .catch(() => undefined);
+          }
+        }
+      }
     } catch (e) {
       detail = e instanceof ProblemException ? String((e as { detail?: string }).detail ?? e.message)
         : `The LiveKit server could not be reached: ${e instanceof Error ? e.message : 'network error'}`;
@@ -493,7 +571,7 @@ export class CallsService {
 
   /** The call-invitation delivery log (99956): admin.settings only, IDs-only payloads, newest first. */
   async deliveryLog(limitRaw: string | undefined, cursorRaw?: string): Promise<Record<string, unknown>> {
-    const limit = Math.min(200, Math.max(1, Number(limitRaw ?? 50) || 50));
+    const limit = Math.max(1, Number(limitRaw ?? 50) || 50);
     const cursor = cursorRaw && /^\d{4}-\d{2}-\d{2}T[^|]{1,40}\|[0-9a-fA-F-]{36}$/.test(cursorRaw) ? cursorRaw : null;
     if (cursorRaw && !cursor) throw problems.validation([{ path: '/cursor', code: 'invalid', message: 'The delivery-log cursor is invalid.' }]);
     try {
@@ -579,7 +657,11 @@ export class CallsService {
       async (tx) => { await applyContext(tx, jobContext('calls_token')); },
       Prisma.sql`SELECT calls_config_for_token() AS r`);
     const server = this.resolveServer(cfg);
-    const event = verifyLiveKitWebhook(authHeader, rawBody, server.apiKey, server.secret);
+    const event = verifyLiveKitWebhook(authHeader, rawBody, server.apiKey, server.secret,
+      Math.floor(Date.now() / 1000), {
+        fields: cfg?.webhook_field_mapping ?? undefined,
+        conflict_policy: (cfg?.webhook_conflict_policy as CallsWebhookMapping['conflict_policy']) ?? undefined,
+      });
     if (!event) throw new ProblemException(401, 'unauthenticated', { detail: 'The webhook signature is not accepted.' });
     return this.door.ownTransactionDoorR<Record<string, unknown>>(
       async (tx) => { await applyContext(tx, jobContext('calls_webhook')); },
