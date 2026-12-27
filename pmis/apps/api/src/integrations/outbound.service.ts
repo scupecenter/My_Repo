@@ -411,9 +411,8 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       }).catch((e) => this.log.warn(`dead-letter sweep failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`));
       const a = await this.drain();
       const b = await this.drainChannels();
-      const c = await this.drainTeamsOutbox();
-      return { claimed: a.claimed + b.claimed + c.claimed,
-        sent: a.sent + b.sent + c.sent, failed: a.failed + b.failed + c.failed };
+      return { claimed: a.claimed + b.claimed,
+        sent: a.sent + b.sent, failed: a.failed + b.failed };
     })().finally(() => {
       this.busy = null;
     });
@@ -421,40 +420,6 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     return p;
   }
 
-
-  /** Teams chat deliveries live on the ONE automation_event_outbox
-   *  (9999891): claim, post through the pinned chat transport, mark
-   *  done/retry/dead on the same row. No parallel queue. */
-  private async drainTeamsOutbox(): Promise<{ claimed: number; sent: number; failed: number }> {
-    const out = { claimed: 0, sent: 0, failed: 0 };
-    type Claimed = { id: string; destination_id: string; secret_enc: string; payload: unknown; attempts: number };
-    let claimed: Claimed[];
-    try {
-      claimed = await this.db.client.$transaction(async (tx) => {
-        await applyContext(tx, jobContext("outbound_send"));
-        return tx.$queryRaw<Claimed[]>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, secret_enc, payload, attempts FROM connector_outbox_claim_teams(10::int)`);
-      });
-    } catch (e) {
-      this.log.warn(`teams outbox claim failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-      return out;
-    }
-    if (claimed.length === 0) return out;
-    out.claimed = claimed.length;
-    const run = await this.runs.start("outbound_send");
-    const drained = await this.drainClaimed(claimed, (d) => `outbound:${d.destination_id}`,
-      (d) => this.postChat(d), async (d, r) => {
-        await this.db.client.$transaction(async (tx) => {
-          await applyContext(tx, jobContext("outbound_send"));
-          await tx.$executeRaw(Prisma.sql`SELECT connector_outbox_mark(${d.id}::uuid, ${r.ok}::boolean, ${r.http}::int, ${r.error}::text)`);
-        });
-      }, "teams outbox mark failed", (d) => ({ channel: "chat", identity: d.destination_id }));
-    out.sent = drained.sent;
-    out.failed = drained.failed;
-    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed,
-      out.failed > 0 ? `${out.failed} Teams message(s) not delivered` : null,
-      { sent: out.sent, failed: out.failed, kind: "teams_outbox" });
-    return out;
-  }
 
   /** The messenger channels (N-063): claim, build the text from the template, call the adapter of the channel, mark the answer. Never throws. */
   private async drainChannels(): Promise<{ claimed: number; sent: number; failed: number }> {

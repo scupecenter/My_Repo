@@ -475,7 +475,7 @@ describe('the typed record context (0.15.4285, links and relations gap 27)', () 
     const row = (await db.query(
       `SELECT register_key, record_id, task_id FROM mail_outbox WHERE kind = 'outbound.event' ORDER BY created_at DESC LIMIT 1`)).rows[0];
     expect(row).toMatchObject({ register_key: 'issues', record_id: rec.rows[0].id, task_id: null });
-    await db.query('DELETE FROM outbound_deliveries WHERE destination_id = $1', [dest.rows[0].id]);
+    await db.query("DELETE FROM automation_event_outbox WHERE subject ? 'outbound_delivery' AND subject ->> 'destination_id' = $1", [dest.rows[0].id]);
     await db.query('DELETE FROM outbound_destinations WHERE id = $1', [dest.rows[0].id]);
     await setSetting('integrations.outbound_enabled', false);
   });

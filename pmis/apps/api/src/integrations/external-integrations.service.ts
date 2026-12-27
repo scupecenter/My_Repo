@@ -2704,12 +2704,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const bad = await checkWebhookUrl(webhookUrl);
     if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await this.pinnedFetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
       });
       return res.ok ? null : `provider answered ${res.status}`;
     } catch {
