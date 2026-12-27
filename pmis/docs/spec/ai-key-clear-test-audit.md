@@ -110,3 +110,17 @@ reason, `has_key` off and the saved-key state gone.
   the meeting-summary dedupe page through every row internally. The provider
   preset catalog lives once in `apps/web/src/api/ai.ts`
   (`AI_PROVIDER_PRESETS`); a custom endpoint is typed in the endpoint field.
+
+- Surfaces: OpenAPI (`/settings/ai/provider/delete`, paginated
+  `/settings/ai/calls` and `/connect/advanced/meetings/{id}/artifacts`,
+  fingerprinted `/settings/ai/test`) and the generated web schema carry the
+  same shapes; the web mock rejects an invalid `limit`/`offset` exactly as
+  the API does (no silent clamping), and `offset` is bounded to the SQL
+  `integer` range on both paginated doors. Connect Mobile exposes no
+  provider-admin or sealed-key door (its AI surface stays draft/proposal
+  with human approval, `officialBeforeHumanApproval: false`), the Report
+  Center catalogue gains no AI-provider report (provider state is an admin
+  setting, not a register read), and `docs/reference/relations-map.md`
+  already carries the `ai_calls` audit row and the
+  `connect_meeting_artifacts` relations this package pages through — no
+  new table, relation or outbox is added, so no relations-map row changes.

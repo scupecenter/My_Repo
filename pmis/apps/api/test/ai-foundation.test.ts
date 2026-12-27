@@ -215,7 +215,10 @@ describe('clear key and audited connection test (999712)', () => {
     expect(new Set(seen).size).toBe(seen.length);
     expect(seen.length).toBeGreaterThanOrEqual(3);
     expect((await admin.api.call('get', '/settings/ai/calls?limit=0')).status).toBe(422);
+    expect((await admin.api.call('get', '/settings/ai/calls?limit=1001')).status).toBe(422);
+    expect((await admin.api.call('get', '/settings/ai/calls?limit=abc')).status).toBe(422);
     expect((await admin.api.call('get', '/settings/ai/calls?offset=-1')).status).toBe(422);
+    expect((await admin.api.call('get', '/settings/ai/calls?offset=2147483648')).status).toBe(422);
     await db.query(`DELETE FROM ai_calls WHERE model = 'page-model'`);
     expect((await put(admin, { ...OFF, reason: REASON }, etag(await read(admin)))).status).toBe(200);
   });

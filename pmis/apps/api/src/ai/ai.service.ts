@@ -560,7 +560,7 @@ export class AiService {
     const limit = limitRaw === undefined ? 200 : Number(limitRaw);
     const offset = offsetRaw === undefined ? 0 : Number(offsetRaw);
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw problems.validation([{ path: "/limit", code: "invalid", message: "An integer 1..1000." }]);
-    if (!Number.isInteger(offset) || offset < 0) throw problems.validation([{ path: "/offset", code: "invalid", message: "An integer >= 0." }]);
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2147483647) throw problems.validation([{ path: "/offset", code: "invalid", message: "An integer 0..2147483647." }]);
     // One extra row proves a next page exists; next_offset walks the whole day
     // with no hard cap on how far a reader can page.
     const rows = await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date, ${limit + 1}::int, ${offset}::int) AS r`);

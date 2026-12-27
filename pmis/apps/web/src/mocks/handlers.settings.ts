@@ -1820,8 +1820,11 @@ export const settingsHandlers = [
   http.get(`${B}/settings/ai/calls`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url);
-    const limit = Math.min(1000, Math.max(1, Number(u.searchParams.get('limit') ?? 200) || 200));
-    const offset = Math.max(0, Number(u.searchParams.get('offset') ?? 0) || 0);
+    const limitRaw = u.searchParams.get('limit'); const offsetRaw = u.searchParams.get('offset');
+    const limit = limitRaw === null ? 200 : Number(limitRaw);
+    const offset = offsetRaw === null ? 0 : Number(offsetRaw);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) return fields({ path: '/limit', code: 'invalid' });
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2147483647) return fields({ path: '/offset', code: 'invalid' });
     const all = [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     return HttpResponse.json({ items: all.slice(offset, offset + limit), limit, offset,
       next_offset: offset + limit < all.length ? offset + limit : null });

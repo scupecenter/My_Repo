@@ -162,7 +162,7 @@ export class ConnectAdvancedService {
   artifacts(meetingId: string, limitRaw?: string, offsetRaw?: string): Promise<Record<string, unknown>> {
     const page = parse(z.object({
       limit: z.coerce.number().int().min(1).max(1000).default(200),
-      offset: z.coerce.number().int().min(0).default(0),
+      offset: z.coerce.number().int().min(0).max(2147483647).default(0),
     }).strict(), { limit: limitRaw, offset: offsetRaw });
     // One extra row proves a next page; next_offset walks every artifact with
     // no hard cap (the summary dedupe below pages through all of them).
