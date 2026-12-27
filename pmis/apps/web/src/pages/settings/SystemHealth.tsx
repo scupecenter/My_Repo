@@ -10,7 +10,10 @@ import { useExternalMonitorSettings, useHealthCheckSettings, useSaveExternalMoni
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
-import { mobileMonitoringSummary } from '../../../../connectmobile/src/monitoring';
+import {
+  mobileMonitoringSummary,
+  type MobileMonitoringProvider, type MobileMonitoringSummary,
+} from '../../../../connectmobile/src/monitoring';
 
 const TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', degraded: 'bg-warnSoft text-warnText', down: 'bg-dangerSoft text-dangerText' };
 const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' ? 'bg-card2 text-mute' : TONE.degraded);
@@ -167,7 +170,7 @@ function ExternalMonitorSlice() {
   useUnsavedGuard({ scope: 'inline', dirty: draft !== null || urls.heartbeat_url !== '' || urls.alert_url !== '', label: t('health.ext_title') });
   if (!q.data) return <div data-testid="ext-monitor"><QueryFallback queries={[q]} testid="ext-monitor-loading" /></div>;
   const row = draft ?? q.data;
-  const summary = mobileMonitoringSummary(q.data);
+  const summary: MobileMonitoringSummary = mobileMonitoringSummary(q.data);
   const set = (patch: Partial<ExternalMonitorSettings>) => setDraft({ ...row, ...patch });
   const providerNames = ['prometheus', 'grafana', 'datadog', 'sentry', 'pagerduty', 'opsgenie', 'zabbix'] as const;
   const providers = providerDraft ?? Object.fromEntries(providerNames.map((name) => {
@@ -195,6 +198,15 @@ function ExternalMonitorSlice() {
       <p className="text-sm text-mute" data-testid="ext-retry-note">{t('health.ext_retry_note')}</p>
       {summary.deadLetterCount > 0 && (
         <p className="text-sm text-lateInk" role="alert" data-testid="ext-dead-letter">{t('health.ext_dead_letter', { count: summary.deadLetterCount })}</p>
+      )}
+      {summary.providers.length > 0 && (
+        <ul className="space-y-0.5 text-xs text-mute" data-testid="ext-mobile-providers">
+          {summary.providers.map((prov: MobileMonitoringProvider) => (
+            <li key={prov.provider} dir="ltr">
+              {prov.provider} · {prov.enabled ? 'on' : 'off'} · {prov.secretConfigured ? 'secret set' : 'no secret'}
+            </li>
+          ))}
+        </ul>
       )}
       {summary.lastDeliveryState && (
         <p className="text-sm text-mute" data-testid="ext-last-delivery">{t(`health.ext_delivery_${summary.lastDeliveryState}`)}</p>
