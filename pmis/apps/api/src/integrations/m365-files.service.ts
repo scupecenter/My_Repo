@@ -20,6 +20,15 @@ import {
 } from './m365-files-graph';
 
 type Json = Record<string, unknown>;
+/** A non-JSON provider body (proxy HTML on a 502) is an empty object, never a
+ * SyntaxError whose message could carry a body snippet into a log or response. */
+function safeJson(text: string): Json {
+  if (!text) return {};
+  try {
+    const v: unknown = JSON.parse(text);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {};
+  } catch { return {}; }
+}
 const reason = z.string().trim().min(3).max(1000);
 const itemId = z.string().trim().min(1).max(512);
 const folderPath = z.string().trim().max(500).optional();
@@ -233,7 +242,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       if (e instanceof ProblemException) throw e;
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
     }
-    const data = (res.text ? JSON.parse(res.text) : {}) as Json;
+    const data = safeJson(res.text);
     if (!res.ok || typeof data.access_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {
@@ -287,7 +296,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         }
         throw lastError;
       }
-      const data = (res.text ? (JSON.parse(res.text) as Json) : {}) as Json;
+      const data = safeJson(res.text);
       if (res.ok) return { status: res.status, data, location: res.headers.location ?? null };
       const err = (data.error as Json | undefined) ?? {};
       const code = typeof err.code === 'string' ? err.code : `http_${res.status}`;
@@ -432,7 +441,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         if (e instanceof ProblemException && e.opts.detail?.includes('refused')) throw e;
         throw new ProblemException(502, 'service_unavailable', { detail: 'The upload to Microsoft Graph failed.' });
       }
-      last = res.text ? (JSON.parse(res.text) as Json) : {};
+      last = safeJson(res.text);
       if (!res.ok && res.status !== 202) {
         throw new ProblemException(502, 'service_unavailable', { detail: `Microsoft Graph refused an upload chunk (http_${res.status}).` });
       }
@@ -544,8 +553,10 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
   async listPermissions(rawKind: string, rawItemId: string): Promise<Json> {
     const ctx = await this.context(rawKind);
     const id = parse(itemId, rawItemId);
-    const { data } = await this.graph(ctx, 'GET', `${this.drive(ctx)}/items/${encodeURIComponent(id)}/permissions`);
-    return { kind: ctx.kind, items: Array.isArray(data.value) ? data.value : [] };
+    const collected = await m365CollectPages(
+      async (pagePath) => (await this.graph(ctx, 'GET', pagePath)).data,
+      `${this.drive(ctx)}/items/${encodeURIComponent(id)}/permissions?$top=200`);
+    return { kind: ctx.kind, items: collected.value, complete: collected.complete };
   }
 
   async invite(rawKind: string, rawItemId: string, raw: unknown): Promise<Json> {
@@ -721,7 +732,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       if (e instanceof ProblemException) throw e;
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
     }
-    const data = (res.text ? JSON.parse(res.text) : {}) as Json;
+    const data = safeJson(res.text);
     if (!res.ok || typeof data.refresh_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {
@@ -823,17 +834,21 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     };
   }
 
-  /** Bounded breadth-first scan of the sync folder; truncated scans never prove a deletion. */
+  /** Complete breadth-first scan of the sync folder, no item ceiling (package 15);
+   * only a provider nextLink loop marks the scan incomplete, and an incomplete
+   * scan never proves a deletion. */
   private async scanRemote(
     ctx: { kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> },
   ): Promise<{ items: M365SyncRemoteItem[]; complete: boolean; root: string }> {
     const root = m365JoinPath(ctx.cfg.sync_folder ?? ctx.cfg.root_folder, '').replace(/\/$/, '');
-    const max = ctx.cfg.sync_max_items ?? 200;
     const items: M365SyncRemoteItem[] = [];
     const queue: string[] = [root];
+    const visited = new Set<string>();
     let complete = true;
     while (queue.length > 0) {
       const folder = queue.shift() as string;
+      if (visited.has(folder)) { complete = false; continue; }
+      visited.add(folder);
       const collected = await m365CollectPages(
         async (pagePath) => (await this.graph(ctx, 'GET', pagePath)).data,
         `${this.drive(ctx)}${m365ItemPathRef(folder)}/children?$top=200&$select=id,name,size,webUrl,file,folder,eTag,lastModifiedDateTime,parentReference`);
@@ -852,11 +867,6 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
           etag: typeof raw.eTag === 'string' ? raw.eTag : null,
           web_url: item.web_url, drive_id: item.drive_id,
         });
-        if (items.length >= max) {
-          complete = false;
-          queue.length = 0;
-          break;
-        }
       }
     }
     return { items, complete, root };

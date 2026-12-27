@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { m365CollectPages, m365Config, m365ConfigFingerprint, m365RetryDelayMs, m365RetryableStatus, m365SyncLinkTarget } from '../src/integrations/m365-files-graph';
 import { CONNECTOR_TEMPLATES } from '../src/integrations/framework/connector-templates';
-import { channelDeliveryState } from '../src/integrations/channels';
+import { channelDeliveryState, createAdapters } from '../src/integrations/channels';
 
 describe('SharePoint/OneDrive + channels completeness (packages 15, 16)', () => {
   it('follows @odata.nextLink until exhausted, no 200-item ceiling', async () => {
@@ -18,10 +18,43 @@ describe('SharePoint/OneDrive + channels completeness (packages 15, 16)', () => 
     expect(out.complete).toBe(true);
     expect(seen).toHaveLength(3);
   });
-  it('a nextLink loop stops at the page cap and reports incomplete', async () => {
-    const out = await m365CollectPages(async () => ({ value: [{ id: 'x' }], '@odata.nextLink': 'loop' }), 'loop', 3);
+  it('a repeated nextLink is a provider loop: stops, reports incomplete, no page cap', async () => {
+    const out = await m365CollectPages(async () => ({ value: [{ id: 'x' }], '@odata.nextLink': 'loop' }), 'loop');
     expect(out.complete).toBe(false);
-    expect(out.value).toHaveLength(3);
+    expect(out.value).toHaveLength(1);
+    // 60 legitimate pages (past the old 50-page cap) are collected complete.
+    const many = await m365CollectPages(async (path) => {
+      const n = Number(path);
+      return n < 60 ? { value: [{ id: String(n) }], '@odata.nextLink': String(n + 1) } : { value: [{ id: '60' }] };
+    }, '0');
+    expect(many.complete).toBe(true);
+    expect(many.value).toHaveLength(61);
+  });
+  it('legacy sync_max_items is ignored: no sync ceiling in config or scan', () => {
+    const cfg = m365Config({ sync_max_items: 5 } as Record<string, unknown>);
+    expect(cfg).not.toHaveProperty('sync_max_items');
+    const root = join(__dirname, '..', '..', '..');
+    const svc = readFileSync(join(root, 'apps/api/src/integrations/m365-files.service.ts'), 'utf8');
+    expect(svc).not.toContain('sync_max_items');
+    expect(svc).toContain('m365CollectPages(');
+  });
+  it('dedupe: the delivery id rides to WhatsApp and Vonage, never the secret', async () => {
+    const bodies: string[] = [];
+    const fetchFn = async (_url: string, init: { body: string }) => {
+      bodies.push(init.body);
+      return { status: 200, json: async () => ({ messages: [{ id: 'w1', status: '0', 'message-id': 'v1' }] }),
+        headers: { get: () => null } };
+    };
+    const adapters = createAdapters(fetchFn as never);
+    const wa = await adapters.whatsapp.send({ to: '+218910000000', text: 'hi', key: 'delivery-1' },
+      { provider: 'default', sender: '123456789', templates: {}, max_attempts: 3, backoff_minutes: [1] }, 'token-token-token');
+    expect(wa.ok).toBe(true);
+    expect(JSON.parse(bodies[0]!).biz_opaque_callback_data).toBe('delivery-1');
+    const sms = await adapters.sms.send({ to: '+218910000000', text: 'hi', key: 'delivery-2' },
+      { provider: 'vonage', sender: '12345', templates: {}, max_attempts: 3, backoff_minutes: [1] }, 'key123:secret123');
+    expect(sms.ok).toBe(true);
+    expect(JSON.parse(bodies[1]!)['client-ref']).toBe('delivery-2');
+    expect(bodies.join(' ')).not.toContain('secret123');
   });
   it('retry only transient Graph statuses, backoff honours Retry-After with a cap', () => {
     expect([429, 500, 502, 503, 504].map(m365RetryableStatus)).toEqual([true, true, true, true, true]);
@@ -83,5 +116,28 @@ describe('SharePoint/OneDrive + channels completeness (packages 15, 16)', () => 
     const card = read('apps/web/src/pages/settings/OutboundChannelsCard.tsx');
     expect(card).toContain('outbound-sms-provider');
     expect(card).toContain('ch.channel === "sms" ? provider');
+    // 12742 mirror + reservation, delete/SMS-provider i18n in both locales.
+    const del = read('apps/api/prisma/migrations/12742_channel_delete/migration.sql');
+    expect(read('db/sql/12742_channel_delete.sql')).toBe(del);
+    expect(read('docs/reference/migration-reservations.md')).toContain('| 12742 | channel_delete |');
+    for (const loc of ['ar', 'en']) {
+      const json = read(`apps/web/src/i18n/${loc}.json`);
+      for (const k of ['channel_delete', 'channel_delete_title', 'channel_delete_note', 'sms_provider']) {
+        expect(json).toContain(`"${k}":`);
+      }
+    }
+  });
+  it('database test gate for SharePoint/OneDrive + uncapped link/sync doors (999990)', () => {
+    const root = join(__dirname, '..', '..', '..');
+    const read = (f: string) => readFileSync(join(root, f), 'utf8');
+    const gate = read('apps/api/prisma/migrations/999990_channel_test_connection_gate/migration.sql');
+    expect(read('db/sql/999990_channel_test_connection_gate.sql')).toBe(gate);
+    expect(gate).toContain('m365_settings_fingerprint');
+    expect(gate).toContain('db_fingerprint');
+    expect(gate).toContain('CREATE TRIGGER m365_settings_test_gate');
+    expect(gate).toContain("NEW.kind IN ('sharepoint', 'onedrive')");
+    const linksDoor = gate.slice(gate.indexOf('m365_file_links_json'));
+    expect(linksDoor).not.toContain('LIMIT 200');
+    expect(linksDoor).not.toContain('LIMIT 1000');
   });
 });

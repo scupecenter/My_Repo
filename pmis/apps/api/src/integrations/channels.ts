@@ -58,11 +58,14 @@ function whatsappAdapter(fetchFn: FetchLike): ProviderAdapter {
       const to = m.to.replace(/^\+/, "");
       const tplName = typeof cfg.templates?.approved_template_name === "string" ? cfg.templates.approved_template_name : "";
       const tplLang = typeof cfg.templates?.approved_template_language === "string" ? cfg.templates.approved_template_language : "";
+      // Dedupe/tracking (package 16): the delivery id rides as the opaque
+      // callback data, so a provider status can be matched to exactly one
+      // local delivery and a retry never looks like a new message.
       const body = tplName && tplLang
-        ? { messaging_product: "whatsapp", to, type: "template",
+        ? { messaging_product: "whatsapp", to, type: "template", biz_opaque_callback_data: m.key.slice(0, 512),
             template: { name: tplName, language: { code: tplLang },
               components: [{ type: "body", parameters: [{ type: "text", text: m.text.replace(/\s+/g, " ").slice(0, 1024) }] }] } }
-        : { messaging_product: "whatsapp", to, type: "text", text: { body: m.text } };
+        : { messaging_product: "whatsapp", to, type: "text", biz_opaque_callback_data: m.key.slice(0, 512), text: { body: m.text } };
       const r = await postJson(
         fetchFn,
         `https://graph.facebook.com/v20.0/${cfg.sender}/messages`,

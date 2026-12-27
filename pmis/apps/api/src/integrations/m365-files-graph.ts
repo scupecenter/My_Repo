@@ -194,7 +194,8 @@ export interface M365Config {
   sync_interval_minutes?: number;
   sync_delete_propagation?: boolean;
   sync_folder?: string;
-  sync_max_items?: number;
+  // No sync item ceiling (package 15): a legacy sync_max_items in saved config
+  // is accepted by the settings schema and ignored here; scans are complete.
   /** Custom inbound field mapping (package 15): local link fields from the remote item.
    * Keys: entity_type, relation, local_id_template, name_template; placeholders
    * {name} {path} {item_id} {drive_id}. Absent = document / path / synchronized. */
@@ -243,9 +244,6 @@ export function m365Config(raw: Record<string, unknown>): M365Config {
             && typeof v === 'string' && v.trim() && v.length <= 300)
           .map(([k, v]) => [k, (v as string).trim()]))
       : undefined),
-    sync_max_items: typeof raw.sync_max_items === 'number'
-      && raw.sync_max_items >= 1 && raw.sync_max_items <= 1000
-      ? Math.trunc(raw.sync_max_items) : 200,
     project_folder_template: str(raw.project_folder_template),
     record_folder_template: str(raw.record_folder_template),
     register_folder_template: str(raw.register_folder_template),
@@ -691,24 +689,27 @@ export function m365SyncPlan(input: {
   return actions;
 }
 
-/** Follow @odata.nextLink until exhausted (package 15): no 200-item ceiling.
- * A page cap guards a looping nextLink; incomplete is reported, never hidden. */
+/** Follow @odata.nextLink until exhausted (package 15): no item or page ceiling.
+ * A repeated nextLink is a provider loop: stop and report incomplete, never
+ * silently truncate a legitimate large library at an arbitrary cap. */
 export async function m365CollectPages(
   fetchPage: (path: string) => Promise<Record<string, unknown>>,
   firstPath: string,
-  maxPages = 50,
 ): Promise<{ value: unknown[]; complete: boolean; pages: number }> {
   const value: unknown[] = [];
+  const seen = new Set<string>();
   let path: string | null = firstPath;
   let pages = 0;
-  while (path !== null && pages < maxPages) {
+  while (path !== null) {
+    if (seen.has(path)) return { value, complete: false, pages };
+    seen.add(path);
     const data = await fetchPage(path);
     pages += 1;
     if (Array.isArray(data.value)) value.push(...data.value);
     const next = data['@odata.nextLink'];
     path = typeof next === 'string' && next ? next : null;
   }
-  return { value, complete: path === null, pages };
+  return { value, complete: true, pages };
 }
 
 /** Transient Graph statuses worth a bounded retry; auth/not-found/conflict never retry. */

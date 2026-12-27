@@ -53,7 +53,6 @@ const m365Fields = (target: FieldDef[]): FieldDef[] => [
   { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
   { key: 'sync_delete_propagation', label: 'extint.sync_delete_propagation', type: 'bool' },
   { key: 'sync_folder', label: 'extint.sync_folder', type: 'text' },
-  { key: 'sync_max_items', label: 'extint.sync_max_items', type: 'number' },
   { key: 'sync_field_map', label: 'extint.sync_field_map', type: 'map', options: ['entity_type', 'relation', 'local_id_template', 'name_template'].map((v) => ({ value: v, label: v })) },
   { key: 'project_folder_template', label: 'extint.project_folder_template', type: 'text' },
   { key: 'record_folder_template', label: 'extint.record_folder_template', type: 'text' },

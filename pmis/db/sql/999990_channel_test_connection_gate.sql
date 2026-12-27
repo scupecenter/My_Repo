@@ -226,3 +226,129 @@ BEGIN
       ON outbound_channels TO pmis_app;
   END IF;
 END $$;
+
+-- Package 15 (SharePoint/OneDrive), same carrier, same gate pattern, bound
+-- here because 999990 sorts after 99966_m365_files_sharepoint_onedrive in
+-- lexicographic order, so the m365 tables and doors it patches are final
+-- (12744 replays before 99966 and cannot replace its doors). The API service
+-- already refuses to enable without a fresh test whose fingerprint binds the
+-- sealed secret plaintext; this is the database enforcement of the same rule
+-- on every write path: the test record is stamped with a fingerprint of the
+-- saved connection-defining config subset plus the sealed secret ciphertext,
+-- and a trigger on ext_integration_settings refuses an INSERT or UPDATE that
+-- turns sharepoint/onedrive on, or changes that fingerprint while on, unless
+-- the latest test succeeded within 24 hours with the identical fingerprint.
+-- Re-entering the secret in the enabling save re-seals it, changes the
+-- ciphertext fingerprint and is refused: save off first, test, then enable
+-- without re-entering the secret (the safe direction, as for channels).
+-- Sync-only config changes keep the fingerprint and stay allowed while on.
+CREATE OR REPLACE FUNCTION public.m365_settings_fingerprint(
+  p_kind text, p_config jsonb, p_secret_enc text)
+RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT md5(jsonb_build_object(
+    'kind', p_kind,
+    'tenant_id', coalesce(p_config->>'tenant_id', ''),
+    'client_id', coalesce(p_config->>'client_id', ''),
+    'auth_mode', coalesce(nullif(p_config->>'auth_mode', ''), 'client_credentials'),
+    'cloud', coalesce(nullif(p_config->>'cloud', ''), 'global'),
+    'site_hostname', coalesce(p_config->>'site_hostname', ''),
+    'site_path', coalesce(p_config->>'site_path', ''),
+    'drive_id', coalesce(p_config->>'drive_id', ''),
+    'user_principal_name', coalesce(p_config->>'user_principal_name', ''),
+    'secret_enc', p_secret_enc)::text)
+$$;
+
+CREATE OR REPLACE FUNCTION public.m365_connection_test_record(p_kind text, p_ok boolean, p_detail jsonb, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE row public.m365_connection_tests%ROWTYPE; cfg jsonb; enc text;
+  detail jsonb := coalesce(p_detail, '{}'::jsonb);
+BEGIN
+  PERFORM public.m365_require_kind(p_kind);
+  PERFORM public.ext_require_write();
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT config, secret_enc INTO cfg, enc
+    FROM public.ext_integration_settings WHERE kind = p_kind;
+  detail := detail || jsonb_build_object('db_fingerprint',
+    public.m365_settings_fingerprint(p_kind, cfg, enc));
+  INSERT INTO public.m365_connection_tests (kind, ok, detail, tested_by)
+  VALUES (p_kind, p_ok, detail, public.app_actor())
+  RETURNING * INTO row;
+  PERFORM public.ext_audit('m365_connection_test', 'ext_integration_setting', p_kind, NULL,
+    jsonb_build_object('ok', p_ok, 'detail', row.detail), btrim(p_reason));
+  RETURN jsonb_build_object('kind', p_kind, 'ok', row.ok, 'detail', row.detail, 'tested_at', row.created_at);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.m365_settings_test_gate() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE fp text; last_ok boolean; last_at timestamptz; last_fp text;
+BEGIN
+  IF NOT NEW.enabled THEN RETURN NEW; END IF;
+  fp := public.m365_settings_fingerprint(NEW.kind, NEW.config, NEW.secret_enc);
+  IF TG_OP = 'UPDATE' AND OLD.enabled
+     AND public.m365_settings_fingerprint(OLD.kind, OLD.config, OLD.secret_enc) = fp THEN
+    RETURN NEW;
+  END IF;
+  SELECT ok, created_at, detail->>'db_fingerprint' INTO last_ok, last_at, last_fp
+    FROM public.m365_connection_tests
+   WHERE kind = NEW.kind ORDER BY created_at DESC LIMIT 1;
+  IF NOT coalesce(last_ok, false)
+     OR last_at IS NULL OR last_at <= now() - interval '24 hours'
+     OR coalesce(last_fp, '') <> fp THEN
+    RAISE EXCEPTION '%: save the configuration off, run Test Connection and let it pass before enabling; any connection or secret change needs a fresh test', NEW.kind
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS m365_settings_test_gate ON public.ext_integration_settings;
+CREATE TRIGGER m365_settings_test_gate
+  BEFORE INSERT OR UPDATE ON public.ext_integration_settings
+  FOR EACH ROW WHEN (NEW.kind IN ('sharepoint', 'onedrive'))
+  EXECUTE FUNCTION public.m365_settings_test_gate();
+
+-- Pagination without a ceiling (package 15): the link list and the sync
+-- state the two-way pass plans from are complete, never truncated at
+-- 200/1000 rows (a truncated state would invent conflicts and duplicates).
+CREATE OR REPLACE FUNCTION public.m365_file_links_json(p_kind text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.m365_require_kind(p_kind);
+  PERFORM public.ext_require_read();
+  RETURN jsonb_build_object('items', COALESCE((
+    SELECT jsonb_agg(public.m365_file_link_json(l) ORDER BY l.created_at DESC)
+    FROM public.m365_file_links l WHERE l.kind = p_kind),
+    '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.m365_sync_state_json(p_kind text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.m365_require_kind(p_kind);
+  PERFORM public.m365_require_write_or_job();
+  RETURN jsonb_build_object('items', COALESCE((
+    SELECT jsonb_agg(jsonb_build_object('item_id', x.item_id, 'drive_id', x.drive_id, 'name', x.name,
+      'path', x.path, 'size', x.size, 'etag', x.etag, 'modified_at', x.modified_at,
+      'synced_at', x.synced_at) ORDER BY x.path)
+    FROM public.m365_sync_state x WHERE x.kind = p_kind),
+    '[]'::jsonb));
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'm365_settings_fingerprint(text,jsonb,text)',
+    'm365_settings_test_gate()',
+    'm365_connection_test_record(text,boolean,jsonb,text)',
+    'm365_file_links_json(text)',
+    'm365_sync_state_json(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION m365_connection_test_record(text, boolean, jsonb, text),
+      m365_file_links_json(text), m365_sync_state_json(text) TO pmis_app;
+  END IF;
+END $$;

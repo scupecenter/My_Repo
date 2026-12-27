@@ -171,7 +171,8 @@ async function sendViaVonage(fetchFn: SmsFetchLike, m: SmsSendInput, cfg: SmsCha
     fetchFn,
     "https://rest.nexmo.com/sms/json",
     { "content-type": "application/json", authorization: basic(secret) },
-    JSON.stringify({ from: cfg.sender, to: m.to, text: m.text }),
+    // client-ref carries the delivery id: Vonage dedupe/status matching (package 16).
+    JSON.stringify({ from: cfg.sender, to: m.to, text: m.text, "client-ref": m.key.slice(0, 100) }),
   );
   if ("error" in r) return { ok: false, retry: true, error: r.error };
   const c = classifySms(r.http);

@@ -1,5 +1,6 @@
 -- 12742_channel_delete: complete channel delete from the screen (package 16).
--- Mirror: apps/api/prisma/migrations/12742_channel_delete/migration.sql (byte-identical).
+-- Mirrors: apps/api/prisma/migrations/12742_channel_delete/migration.sql and
+-- db/sql/12742_channel_delete.sql (byte-identical).
 -- Deleting a channel removes its configuration row and sealed secret, cancels its
 -- queued deliveries (dead-letter, never sent) and archives its destinations;
 -- historical deliveries and audit stay. Built-in channels are reset to the OFF

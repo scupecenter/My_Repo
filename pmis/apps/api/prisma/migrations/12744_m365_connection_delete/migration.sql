@@ -1,5 +1,6 @@
 -- 12744_m365_connection_delete: complete SharePoint/OneDrive delete from the
--- screen (package 15). Mirror: db/sql/12744_m365_connection_delete.sql
+-- screen (package 15). Mirrors: apps/api/prisma/migrations/
+-- 12744_m365_connection_delete/migration.sql and db/sql/12744_m365_connection_delete.sql
 -- (byte-identical). The settings save already wiped config and the sealed
 -- secret and switched the kind off; this door removes everything that could
 -- revive or leak the old connection: record links, sync state, OAuth states,

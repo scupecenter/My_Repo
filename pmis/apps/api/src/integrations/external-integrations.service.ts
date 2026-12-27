@@ -195,6 +195,7 @@ const configSchema = z.object({
   sync_enabled: z.boolean().optional(),
   sync_delete_propagation: z.boolean().optional(),
   sync_folder: z.string().trim().max(500).optional(),
+  // Legacy only: accepted so a saved config still saves, ignored (no sync ceiling, package 15).
   sync_max_items: z.number().int().min(1).max(1000).optional(),
   sync_field_map: z.record(z.enum(['entity_type', 'relation', 'local_id_template', 'name_template']),
     z.string().trim().min(1).max(300)).optional(),
