@@ -77,10 +77,7 @@ export interface BatchResult { alarms: OmAlarmEnvelope[]; rejected: { row: numbe
 export function parseJsonAlarms(rows: unknown, regionId: number, mapping?: FieldMapping | null): BatchResult {
   const list = Array.isArray(rows) ? rows : [rows];
   const alarms: OmAlarmEnvelope[] = []; const rejected: BatchResult["rejected"] = [];
-  if (list.length > 1000) {
-    rejected.push({ row: 1001, error: `batch of ${list.length} exceeds the 1000-row page; page the inbound feed and resend the remainder` });
-  }
-  list.slice(0, 1000).forEach((r, i) => {
+  list.forEach((r, i) => {
     const o = applyFieldMapping((r ?? {}) as Record<string, unknown>, mapping);
     if (o["@type"] === "Alarm" || o.alarmedObject) { alarms.push(parseTmf642Alarm(o, regionId)); return; }
     const ref = text(o.source_ref, 200); const started = iso(o.started_at);
@@ -102,7 +99,7 @@ export function parseCsvAlarms(csv: string, regionId: number, mapping?: FieldMap
   const lines = csv.split(/\r?\n/).filter((l) => l.trim());
   if (lines.length < 2) return { alarms: [], rejected: [{ row: 1, error: "header plus at least one row required" }] };
   const head = splitCsv(lines[0] ?? "");
-  const rows = lines.slice(1, 1001).map((line) => {
+  const rows = lines.slice(1).map((line) => {
     const cells = splitCsv(line);
     return Object.fromEntries(head.map((h, i) => [h.trim(), cells[i]?.trim()]));
   });
@@ -294,10 +291,7 @@ export function parseTelemetryReadings(
 ): { readings: TelemetryReading[]; rejected: { row: number; error: string }[] } {
   const list = Array.isArray(rows) ? rows : [rows];
   const readings: TelemetryReading[] = []; const rejected: { row: number; error: string }[] = [];
-  if (list.length > 1000) {
-    rejected.push({ row: 1001, error: `batch of ${list.length} exceeds the 1000-row page; page the inbound feed and resend the remainder` });
-  }
-  list.slice(0, 1000).forEach((r, i) => {
+  list.forEach((r, i) => {
     const o = applyFieldMapping((r ?? {}) as Record<string, unknown>, mapping);
     const metric = OM_METRICS_CATALOG.find((m) => m.code === o.metric_code);
     const value = typeof o.value === "number" ? o.value : Number(o.value);
@@ -379,10 +373,10 @@ export function mqttTransportVerdict(
   return { ok: true, tls, port, detail: tls ? "MQTT over TLS" : "MQTT plain TCP (no password)" };
 }
 
-/** OSS alarm polling pagination: offset/limit pages, bounded, explicit end. */
-export function ossNextOffset(offset: number, pageSize: number, returned: number, maxPages: number): number | null {
-  const page = Math.floor(offset / pageSize);
-  if (returned < pageSize || page + 1 >= maxPages) return null;
+/** OSS alarm polling pagination: offset/limit pages with no page cap;
+ * paging ends only on a short (final) page. */
+export function ossNextOffset(offset: number, pageSize: number, returned: number): number | null {
+  if (returned < pageSize) return null;
   return offset + pageSize;
 }
 

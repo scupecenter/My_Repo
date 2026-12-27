@@ -643,7 +643,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     });
   }
   /** Package 29 native polling: pinned-https GET of the screen base_url
-   * alarms endpoint, offset/limit pages (1000 x 10 max), field-mapped into
+   * alarms endpoint, offset/limit pages (1000 per page, no page cap), field-mapped into
    * om_noc_events; dedupe/conflict stay in om_oss_alarm_ingest. */
   private async pollOss(s: Cfg): Promise<void> {
     if (!this.runtimeOk("om.oss_ingestion", s) || s.poll_enabled !== true) return;
@@ -671,7 +671,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
         : Array.isArray(parsed.data) ? parsed.data : [];
       const { alarms } = parseJsonAlarms(rows, Number(s.region_id), this.mapping(s));
       for (const alarm of alarms) await this.ingest(alarm);
-      offset = ossNextOffset(offset, 1000, rows.length, 10);
+      offset = ossNextOffset(offset, 1000, rows.length);
     }
   }
   private pollState = new Map<string, boolean>();

@@ -155,16 +155,20 @@ describe("om connector ingest 29/44/56", () => {
     expect(() => decodeSnmpMessage(msg, { v3: { ...creds, authKey: "wrong" } })).toThrow(/authentication/);
   });
 
-  it("inbound page cap is explicit, never a silent drop (packages 29/56)", () => {
-    const rows = Array.from({ length: 1001 }, (_, i) => ({
+  it("pagination is unlimited: every inbound row is processed (packages 29/56)", () => {
+    const rows = Array.from({ length: 2501 }, (_, i) => ({
       source_ref: `a${i}`, severity: "low", started_at: "2026-12-27T10:00:00Z",
     }));
     const out = parseJsonAlarms(rows, 1);
-    expect(out.alarms).toHaveLength(1000);
-    expect(out.rejected).toEqual([{ row: 1001, error: expect.stringContaining("page the inbound feed") }]);
+    expect(out.alarms).toHaveLength(2501);
+    expect(out.rejected).toHaveLength(0);
     const tel = parseTelemetryReadings(
-      Array.from({ length: 1001 }, () => ({ metric_code: "battery_pct", value: 1, recorded_at: "2026-12-27T10:00:00Z" })), 1);
-    expect(tel.rejected[0]?.error).toContain("page the inbound feed");
+      Array.from({ length: 2501 }, (_, i) => ({ metric_code: "battery_pct", value: 1, recorded_at: "2026-12-27T10:00:00Z", source_ref: `s${i}` })), 1);
+    expect(tel.readings).toHaveLength(2501);
+    expect(tel.rejected).toHaveLength(0);
+    const csv = parseCsvAlarms(
+      "source_ref,severity,started_at\n" + rows.map((r) => `${r.source_ref},low,2026-12-27T10:00:00Z`).join("\n"), 1);
+    expect(csv.alarms).toHaveLength(2501);
   });
 
   it("fingerprint is nested-stable; MQTT CONNACK refusal is visible (packages 29/56)", () => {
@@ -193,10 +197,10 @@ describe("om connector ingest 29/44/56", () => {
     expect(mqttTransportVerdict({ mqtt_tls: true, mqtt_port: 8884 }, true).port).toBe(8884);
   });
 
-  it("OSS polling pagination is bounded and explicit (package 29)", () => {
-    expect(ossNextOffset(0, 1000, 1000, 10)).toBe(1000);
-    expect(ossNextOffset(0, 1000, 999, 10)).toBeNull();
-    expect(ossNextOffset(9000, 1000, 1000, 10)).toBeNull();
+  it("OSS polling pagination is unlimited until a short page (package 29)", () => {
+    expect(ossNextOffset(0, 1000, 1000)).toBe(1000);
+    expect(ossNextOffset(0, 1000, 999)).toBeNull();
+    expect(ossNextOffset(900000, 1000, 1000)).toBe(901000);
   });
 
   it("MQTT consumer framing: subscribe packet + publish parse (package 56)", () => {

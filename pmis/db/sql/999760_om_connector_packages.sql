@@ -67,7 +67,7 @@ BEGIN
       FROM public.om_noc_events
      WHERE mapping_state = 'unmapped' AND restored_at IS NULL
        AND (v IS NULL OR v = '*' OR region_id::text = ANY (string_to_array(v, ',')))
-     ORDER BY started_at LIMIT 500) x), '[]'::jsonb);
+     ORDER BY started_at) x), '[]'::jsonb);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.om_connector_unmapped_resolve(p jsonb) RETURNS jsonb
@@ -230,7 +230,7 @@ BEGIN
   WITH due AS (
     SELECT id FROM public.om_connector_deliveries
      WHERE status = 'pending' AND direction = 'publish' AND next_attempt_at <= now()
-     ORDER BY created_at LIMIT least(100, greatest(1, coalesce(p_limit, 20)))
+     ORDER BY created_at LIMIT greatest(1, coalesce(p_limit, 20))
      FOR UPDATE SKIP LOCKED),
   claimed AS (
     UPDATE public.om_connector_deliveries d
@@ -286,7 +286,7 @@ BEGIN
   RETURN coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC) FROM (
     SELECT id, dedupe_key, direction, protocol, topic, status, attempts, max_attempts,
            next_attempt_at, last_error, created_at, delivered_at
-      FROM public.om_connector_deliveries ORDER BY created_at DESC LIMIT 200) x), '[]'::jsonb);
+      FROM public.om_connector_deliveries ORDER BY created_at DESC) x), '[]'::jsonb);
 END $$;
 
 -- Dead-letter replay: a human requeues; attempts restart, history in audit.

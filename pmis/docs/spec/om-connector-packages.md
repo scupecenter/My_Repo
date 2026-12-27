@@ -65,7 +65,7 @@ external bridge and never parallels the outbox.
   port 8883) is required whenever a password is sealed — a password never
   travels plain TCP; publish, consumer and Test share the one socket door.
 - OSS native polling: `poll_enabled` + `base_url` polls the alarms endpoint
-  pinned-https with offset/limit pages (1000 x 10 max), optional sealed
+  pinned-https with offset/limit pages (1000 per page, no page cap), optional sealed
   `api_key`, field-mapped into `om_noc_events`. Wipe closes listeners and
-  the MQTT/Kafka consumer immediately, not only at the next reconcile. Inbound batches over the 1000-row page are rejected explicitly
-  (page the feed), never silently truncated. Unmapped resolve is on screen.
+  the MQTT/Kafka consumer immediately, not only at the next reconcile. Pagination is unlimited: inbound JSON/CSV/telemetry batches and the
+  unmapped/delivery lists process every row, never silently truncated. Unmapped resolve is on screen.
