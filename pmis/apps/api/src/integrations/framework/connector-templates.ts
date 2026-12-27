@@ -33,6 +33,10 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  tab?: string;
+  label_en?: string;
+  label_ar?: string;
+  default_enabled?: boolean;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -107,7 +111,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'oauth_token'],
   }),
   T({
-    key: 'jira', provider: 'jira', display_name: 'Jira', auth_type: 'api_key',
+    key: 'jira', provider: 'jira', display_name: 'Jira', auth_type: 'api_key', tab: 'integrations', label_en: 'Jira', label_ar: 'جيرا', default_enabled: false,
     deployment_modes: ['cloud', 'self_hosted'],
     config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15,
       retry_max_attempts: 5, retry_base_seconds: 60, dead_letter_enabled: false, delete_propagation: false },

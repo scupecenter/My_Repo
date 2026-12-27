@@ -22,6 +22,28 @@ export interface JiraProjectConfig {
 }
 
 const ok = (s: number): boolean => s >= 200 && s < 300;
+
+/**
+ * One Jira child list (comments/worklogs) paginated to the end: startAt
+ * advances by the page actually returned and the loop follows `total`, with
+ * no fixed cap — a 100-row first page never hides the rest from dedupe.
+ */
+export async function jiraPagedList(
+  call: JiraCall, path: string, key: string, pageSize = 100,
+): Promise<{ ok: boolean; status: number; items: unknown[] }> {
+  const items: unknown[] = [];
+  let startAt = 0;
+  for (;;) {
+    const sep = path.includes('?') ? '&' : '?';
+    const r = await call('GET', `${path}${sep}startAt=${startAt}&maxResults=${pageSize}`);
+    if (!ok(r.status)) return { ok: false, status: r.status, items };
+    const page = arr(r.json[key]);
+    items.push(...page);
+    const total = typeof r.json.total === 'number' ? r.json.total : items.length;
+    startAt += page.length;
+    if (!page.length || startAt >= total) return { ok: true, status: r.status, items };
+  }
+}
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 const obj = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {});
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -400,9 +422,9 @@ export async function executeJiraPush(
     // read once per kind and matched by content, never by position.
     const existingTexts = new Set<string>();
     if (arr(payload.comments).some((r) => !obj(r).external_id && !obj(r).id)) {
-      const got = await call('GET', `/rest/api/3/issue/${issueRef}/comment?maxResults=100`);
-      if (!ok(got.status)) return fail(`Jira comments answered ${got.status}`);
-      for (const c of arr(got.json.comments)) existingTexts.add(adfToText(obj(c).body).trim());
+      const got = await jiraPagedList(call, `/rest/api/3/issue/${issueRef}/comment`, 'comments');
+      if (!got.ok) return fail(`Jira comments answered ${got.status}`);
+      for (const c of got.items) existingTexts.add(adfToText(obj(c).body).trim());
     }
     for (const raw of arr(payload.comments)) {
       const comment = obj(raw);
@@ -417,9 +439,9 @@ export async function executeJiraPush(
     }
     const existingLogs = new Set<string>();
     if (arr(payload.worklogs).some((r) => !obj(r).external_id && !obj(r).id)) {
-      const got = await call('GET', `/rest/api/3/issue/${issueRef}/worklog?maxResults=100`);
-      if (!ok(got.status)) return fail(`Jira worklogs answered ${got.status}`);
-      for (const w of arr(got.json.worklogs)) {
+      const got = await jiraPagedList(call, `/rest/api/3/issue/${issueRef}/worklog`, 'worklogs');
+      if (!got.ok) return fail(`Jira worklogs answered ${got.status}`);
+      for (const w of got.items) {
         const log = obj(w);
         existingLogs.add(`${Math.round(Number(log.timeSpentSeconds) || 0)}|${str(log.started).slice(0, 16)}|${adfToText(log.comment).trim()}`);
       }

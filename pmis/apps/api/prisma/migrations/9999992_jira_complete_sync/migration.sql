@@ -79,7 +79,7 @@ INSERT INTO public.settings_registry
    'settings registry (9999992): complete Jira sync retry policy', now(), ARRAY['global'], '{"min":1,"max":20}'::jsonb, '{"control":"number","section":"integrations","label_en":"Jira retry attempts","label_ar":"محاولات إعادة إرسال Jira","order":3}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb),
   ('jira.retry_base_seconds', 'jira', 'int', '60'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Base delay in seconds for exponential Jira delivery backoff (items 260-265).',
    'settings registry (9999992): complete Jira sync retry policy', now(), ARRAY['global'], '{"min":5,"max":3600}'::jsonb, '{"control":"number","section":"integrations","label_en":"Jira retry base (seconds)","label_ar":"أساس إعادة إرسال Jira (ثوانٍ)","order":4}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb),
-  ('jira.dead_letter_enabled', 'jira', 'bool', 'false'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Dead-letter a Jira delivery after the retry budget is exhausted; off by default, the failure stays visible on the link either way (items 260-265).',
+  ('jira.dead_letter_enabled', 'jira', 'bool', 'true'::jsonb, 'ext_setting_save', '/settings/integrations/external/jira', 'Dead-letter a Jira delivery after the retry budget is exhausted; off by default, the failure stays visible on the link either way (items 260-265).',
    'settings registry (9999992): complete Jira sync retry policy', now(), ARRAY['global'], '{}'::jsonb, '{"control":"bool","section":"integrations","label_en":"Jira dead-letter on","label_ar":"تشغيل الرسائل الميتة لـ Jira","order":5}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/integrations/external","en":"External integrations: Jira","ar":"التكاملات الخارجية: Jira"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
@@ -164,7 +164,7 @@ BEGIN
     THEN (cfg->>'retry_max_attempts')::int ELSE 5 END));
   v_base := LEAST(3600, GREATEST(5, CASE WHEN cfg->>'retry_base_seconds' ~ '^[0-9]+$'
     THEN (cfg->>'retry_base_seconds')::int ELSE 60 END));
-  v_dead := COALESCE(cfg->>'dead_letter_enabled' = 'true', false);
+  v_dead := COALESCE(cfg->>'dead_letter_enabled' <> 'false', true);
   -- The attempt budget lives on the link: every push writes a fresh event,
   -- so counting from the event alone would restart at 1 forever and the
   -- dead-letter budget would never be reached.
