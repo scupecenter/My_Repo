@@ -61,6 +61,42 @@ export interface MailProvider {
   send(to: string, subject: string, bodyText: string, idempotencyKey?: string): Promise<string>;
 }
 
+
+/** IMAP BODYSTRUCTURE carries an attachment part (disposition attachment or a named non-text part). */
+export function imapHasAttachments(structure: string): boolean {
+  const t = structure.toLowerCase();
+  if (t.includes('"attachment"')) return true;
+  // multipart with a named part that is not text/plain|html
+  return t.includes('"mixed"') && /"(application|image|audio|video|message)"/.test(t) && t.includes('"name"');
+}
+
+/** Gmail history.list path (watch/history sync, package 49), page-token paginated. */
+export function gmailHistoryPath(startHistoryId: string, pageToken?: string | null): string {
+  const q = new URLSearchParams({ startHistoryId, historyTypes: 'messageAdded', maxResults: '100' });
+  if (pageToken) q.set('pageToken', pageToken);
+  return `/users/me/history?${q.toString()}`;
+}
+
+/** Message ids added by a Gmail history page, deduped in order. */
+export function parseGmailHistoryIds(payload: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const history = Array.isArray(payload.history) ? payload.history : [];
+  for (const h of history) {
+    const rec = (h ?? {}) as Record<string, unknown>;
+    const added = Array.isArray(rec.messagesAdded) ? rec.messagesAdded : [];
+    for (const a of added) {
+      const id = ((a as Record<string, unknown>)?.message as Record<string, unknown>)?.id;
+      if (typeof id === 'string' && id && !out.includes(id)) out.push(id);
+    }
+    const msgs = Array.isArray(rec.messages) ? rec.messages : [];
+    for (const m of msgs) {
+      const id = (m as Record<string, unknown>)?.id;
+      if (typeof id === 'string' && id && !out.includes(id)) out.push(id);
+    }
+  }
+  return out;
+}
+
 const UA = 'pmis-mailbox/1.0';
 
 const MAX_RESPONSE_BYTES = 10_000_000;
@@ -419,7 +455,7 @@ class ImapProvider implements MailProvider {
       const top = cursor !== null && /^imap:\d+$/.test(cursor) ? Math.min(total, Number(cursor.slice(5))) : total;
       if (top < 1) return { messages, cursor: null };
       const from = Math.max(1, top - n + 1);
-      const raw = await talk(`FETCH ${from}:${top} (UID FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
+      const raw = await talk(`FETCH ${from}:${top} (UID FLAGS ENVELOPE BODYSTRUCTURE BODY[TEXT]<0.20000>)`);
       const parts = raw.split(/\n\* \d+ FETCH /).filter((x) => x.trim() !== '');
       for (const p of parts) {
         const env = /ENVELOPE \(([^)]*)\)/i.exec(p)?.[1] ?? '';
@@ -442,7 +478,7 @@ class ImapProvider implements MailProvider {
           body_html: null,
           received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,
           is_read: flags.includes('\\Seen'),
-          has_attachments: false,
+          has_attachments: imapHasAttachments(p),
         });
       }
       return { messages, cursor: from > 1 ? `imap:${from - 1}` : null };
@@ -612,9 +648,46 @@ class GmailProvider implements MailProvider {
     if (email !== '' && email !== this.acc.email_address.trim().toLowerCase()) {
       throw new Error('gmail: the connected account is not this mailbox address');
     }
+    // Watch (package 49): when the admin configured a Pub/Sub topic, register/renew
+    // the Gmail watch so history sync is push-notified; expiry is ~7 days and every
+    // check renews it. Without a topic, history/list polling below still syncs.
+    const topic = typeof this.acc.config.pubsub_topic === 'string' ? this.acc.config.pubsub_topic.trim() : '';
+    if (topic) await this.watch(topic);
+  }
+
+  /** POST /users/me/watch — returns the historyId the next history sync starts from. */
+  async watch(topicName: string): Promise<string> {
+    const r = await this.api('/users/me/watch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topicName, labelIds: ['INBOX'], labelFilterBehavior: 'include' }),
+    });
+    return typeof r.historyId === 'string' ? r.historyId : '';
+  }
+
+  /** History sync: every message added since startHistoryId, page-token paginated to the end. */
+  async historyFetch(startHistoryId: string, limit: number): Promise<ProviderFetch> {
+    const messages: ProviderMessage[] = [];
+    let pageToken: string | null = null;
+    let lastHistoryId = startHistoryId;
+    do {
+      const page = await this.api(gmailHistoryPath(startHistoryId, pageToken));
+      if (typeof page.historyId === 'string' && page.historyId) lastHistoryId = page.historyId;
+      for (const id of parseGmailHistoryIds(page)) {
+        if (messages.length >= Math.max(limit, 1)) break;
+        const full = await this.api(`/users/me/messages/${encodeURIComponent(id)}?format=full`);
+        messages.push(parseGmailMessage(full) as ProviderMessage);
+      }
+      pageToken = typeof page.nextPageToken === 'string' && page.nextPageToken !== '' ? page.nextPageToken : null;
+    } while (pageToken && messages.length < Math.max(limit, 1));
+    return { messages, cursor: `gmail-history:${lastHistoryId}`, more: false };
   }
 
   async fetch(cursor: string | null, limit: number): Promise<ProviderFetch> {
+    // A history cursor (from watch/history sync) reads only what changed since it.
+    if (cursor !== null && /^gmail-history:\d+$/.test(cursor)) {
+      return this.historyFetch(cursor.slice('gmail-history:'.length), limit);
+    }
     const n = Math.min(Math.max(limit, 1), 100);
     const label = typeof this.acc.config.label_id === 'string' && /^[A-Za-z0-9_-]{1,60}$/.test(this.acc.config.label_id)
       ? this.acc.config.label_id : 'INBOX';

@@ -69401,6 +69401,22 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /mail/providers/report:
+    get:
+      tags: [mail]
+      operationId: mailProvidersReport
+      summary: Report Center rows for mail providers
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /mail/providers/mobile-summary:
+    get:
+      tags: [mail]
+      operationId: mailProvidersMobileSummary
+      summary: Connect Mobile mail provider summary
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /field-forms/{id}/photos/{key}:
     get:
       tags: [sites]
