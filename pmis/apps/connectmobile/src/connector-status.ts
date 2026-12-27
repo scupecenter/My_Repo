@@ -12,9 +12,6 @@ export const CONNECTOR_MOBILE_DEFAULTS: ConnectorMobileState[] = [
   { key: 'google_meet', labelAr: 'جوجل ميت', labelEn: 'Google Meet', enabled: false, tab: 2, reportKey: 'connector_google_meet' },
   { key: 'extra_messaging', labelAr: 'قنوات مراسلة إضافية', labelEn: 'Extra messaging channels', enabled: false, tab: 2, reportKey: 'connector_extra_messaging' },
 ];
-export const EXTRA_MESSAGING_MOBILE_PROVIDERS = [
-  'discord', 'mattermost', 'rocket_chat', 'webex', 'jitsi', 'viber', 'signal',
-] as const;
 export function connectorMobileStatus(
   states: Record<string, { enabled?: unknown }>, lang: 'ar' | 'en',
 ): { key: string; label: string; enabled: boolean; tab: 2; reportKey: string }[] {

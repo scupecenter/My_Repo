@@ -326,8 +326,6 @@ export function retryDecision(input: {
     ? Math.min(3600, Math.max(1, input.retryAfterSeconds)) : backoff;
   return { action: 'retry', delaySeconds: delay };
 }
-export const dedupeKey = (kind: string, raw: Buffer | string): string =>
-  createHash('sha256').update(kind).update('\n').update(raw).digest('hex');
 /** Log-safe copy: secret-bearing keys are dropped at every depth. */
 export function redactForLog(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(redactForLog);
@@ -339,20 +337,6 @@ export function redactForLog(v: unknown): unknown {
   }
   return out;
 }
-/** Literal SSRF screen before the pinned-address transport. */
-export function literalHostRefused(raw: string): string | null {
-  let u: URL; try { u = new URL(raw); } catch { return 'not a URL'; }
-  if (u.protocol !== 'https:') return 'https only';
-  if (u.username || u.password) return 'embedded credentials refused';
-  const h = u.hostname.toLowerCase();
-  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return 'internal host refused';
-  if (/^(10\.|127\.|192\.168\.|169\.254\.|0\.)/.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h)
-    || h === '::1' || h.startsWith('fe80:') || h.startsWith('fc') || h.startsWith('fd')) {
-    return 'private address refused';
-  }
-  return null;
-}
-
 /** Field Mapping + conflict policy (packages 2/3/4/51): the admin maps a
  *  local field to a provider dotted path (custom fields included, e.g.
  *  summary -> description, email -> user_email); unmapped fields keep the

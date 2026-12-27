@@ -11,8 +11,8 @@ import {
  * Packages 2/3/4/51 (migration 9999891): EVERY outbound delivery — Teams
  * and non-Teams (webhook, Slack chat, email record, mock channel and
  * recipient rows) — lives on the ONE automation_event_outbox. The legacy
- * outbound_deliveries table receives no row: enqueue doors write the
- * outbox and a direct legacy insert is redirected there.
+ * outbound_deliveries table is dropped (999990): enqueue doors write
+ * the outbox only.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -113,22 +113,9 @@ describe("one automation outbox for every outbound delivery (9999891)", () => {
       `SELECT subject FROM automation_event_outbox WHERE id = $1`,
       [recipientRow])).rows[0];
     expect(rr.subject).toMatchObject({ channel: "sms", recipient_id: recipient });
-    const legacy = await db.query(`SELECT count(*)::int AS n FROM outbound_deliveries`);
-    expect(legacy.rows[0].n).toBe(0);
-
-    // A direct legacy insert is redirected; no legacy row is written.
-    const directNotification = randomUUID();
-    await db.query(
-      `INSERT INTO outbound_deliveries (destination_id, event, notification_id, payload)
-       VALUES ($1, 'task_assigned', $2, '{"event":"task_assigned"}'::jsonb)`,
-      [webhook, directNotification]);
-    const afterDirect = await db.query(`SELECT count(*)::int AS n FROM outbound_deliveries`);
-    expect(afterDirect.rows[0].n).toBe(0);
-    const redirected = await db.query(
-      `SELECT id FROM automation_event_outbox
-        WHERE subject ? 'outbound_delivery'
-          AND subject ->> 'notification_id' = $1`, [directNotification]);
-    expect(redirected.rows.length).toBe(1);
+    const legacy = await db.query(
+      `SELECT to_regclass('public.outbound_deliveries') AS t`);
+    expect(legacy.rows[0].t).toBeNull();
 
     // The one worker claim takes webhook + Slack + Teams together, once.
     const claimed = (await db.query(`SELECT id::text AS id FROM outbound_claim(50)`)).rows
