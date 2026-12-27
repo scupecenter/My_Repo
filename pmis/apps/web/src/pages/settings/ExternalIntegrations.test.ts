@@ -6,7 +6,7 @@ describe('External integrations settings fields', () => {
   const keys = (kind: string) => KIND_FIELDS[kind].map((f) => f.key);
 
   it('covers every kind the server knows', () => {
-    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'extra_messaging', 'google_meet', 'jira', 'onedrive', 'release', 'scim', 'sharepoint', 'slack', 'teams', 'zoom']);
+    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'extra_discord', 'extra_jitsi', 'extra_mattermost', 'extra_messaging', 'extra_rocket_chat', 'extra_signal', 'extra_viber', 'extra_webex', 'google_meet', 'jira', 'onedrive', 'release', 'scim', 'sharepoint', 'slack', 'teams', 'zoom']);
   });
 
   it('exposes the fields the server requires to enable each kind', () => {

@@ -18,10 +18,11 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
     expect(connectorPackage('teams')!.pagination).toBe('nextLink');
     expect(connectorPackage('zoom')!.pagination).toBe('next_page_token');
     expect(connectorPackage('google_meet')!.pagination).toBe('nextPageToken');
-    expect(connectorPackage('extra_messaging')!.packageNo).toBe(51);
-    expect(connectorPackage('extra_messaging')!.nativeFeatures).toEqual(
-      ['discord', 'mattermost', 'rocket_chat', 'webex', 'jitsi', 'viber', 'signal']);
-    for (const k of ['teams', 'zoom', 'google_meet', 'extra_messaging']) {
+    expect(CONNECTOR_PACKAGES.filter((x) => x.packageNo === 51)).toHaveLength(7);
+    expect(connectorPackage('extra_jitsi')!.nativeFeatures).toContain('jwt_join');
+    expect(connectorPackage('extra_viber')!.nativeFeatures).toContain('broadcast_message');
+    expect(connectorPackage('extra_signal')!.nativeFeatures).toContain('receive_messages');
+    for (const k of CONNECTOR_PACKAGES.map((x) => x.key)) {
       expect(connectorPackage(k)!.defaultEnabled).toBe(false);
       expect(connectorPackage(k)!.labelAr.length).toBeGreaterThan(0);
     }
@@ -34,6 +35,13 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
       ? { items: [{ id: 'b' }], next: null }
       : { items: [{ id: 'a' }, { id: 'b' }], next: 'n2' }, (i) => i.id);
     expect(r.items.map((i) => i.id)).toEqual(['a', 'b']);
+    let page = 0;
+    const many = await collectPages(async () => {
+      page += 1;
+      return { items: [{ id: String(page) }], next: page < 600 ? String(page) : null };
+    }, (i) => i.id);
+    expect(many.items).toHaveLength(600);
+    expect(many.truncated).toBe(false);
   });
   it('test fingerprint proof binds exact config+secret; report/mobile carry no secret', () => {
     const cfg = { channel: '#general' };
@@ -48,27 +56,29 @@ describe('connector packages 2/3/4/51 (Teams/Zoom/Meet/extra messaging)', () => 
   });
   it('extra messaging native requests per provider; incomplete never sends', () => {
     const discord = extraMessagingSendRequest(
-      { messaging_provider: 'discord', channel_id: '123' }, { bot_token: 'b' }, 'Hi', 'there');
+      { messaging_provider: 'discord', channel_id: '123' },
+      { bot_token: 'b', webhook_secret: 'w' }, 'Hi', 'there');
     expect(discord!.url).toBe('https://discord.com/api/v10/channels/123/messages');
     expect(discord!.headers.Authorization).toBe('Bot b');
     expect(extraMessagingSendRequest({ messaging_provider: 'discord' }, {}, 'Hi', '')).toBeNull();
     expect(extraMessagingMissing({ messaging_provider: 'signal', server_url: 'https://signal.example.com' }, {}))
-      .toEqual(['sender', 'channel']);
+      .toEqual(['sender', 'channel', 'auth_token', 'webhook_secret']);
     const jitsi = extraMessagingSendRequest(
-      { messaging_provider: 'jitsi', server_url: 'https://meet.example.com/', room_id: 'room1' }, {}, '', '');
-    expect(jitsi!.url).toBe('https://meet.example.com/room1');
+      { messaging_provider: 'jitsi', server_url: 'https://meet.example.com/', room_id: 'room1', app_id: 'app' },
+      { jwt_secret: 's', webhook_secret: 'w' }, 'Ops', '');
+    expect(jitsi!.url).toContain('https://meet.example.com/room1?jwt=');
     const viber = extraMessagingTestRequest(
-      { messaging_provider: 'viber', channel: 'u1', sender: 'Ops' }, { auth_token: 'a' });
+      { messaging_provider: 'viber', channel: 'u1', sender: 'Ops' }, { auth_token: 'a', webhook_secret: 'w' });
     expect(viber!.url).toContain('get_account_info');
     expect(extraMessagingListRequest(
-      { messaging_provider: 'viber', channel: 'u1', sender: 'Ops' }, { auth_token: 'a' }, null)!.url)
+      { messaging_provider: 'viber', channel: 'u1', sender: 'Ops' }, { auth_token: 'a', webhook_secret: 'w' }, null)!.url)
       .toContain('get_online');
     expect(extraMessagingListRequest(
       { messaging_provider: 'signal', server_url: 'https://signal.example.com', sender: '+1', channel: 'g1' },
-      {}, null)!.url).toContain('/v1/groups/');
+      { auth_token: 'a', webhook_secret: 'w' }, null)!.url).toContain('/v1/receive/');
     expect(extraMessagingListRequest(
       { messaging_provider: 'jitsi', server_url: 'https://meet.example.com', room_id: 'r1' },
-      {}, null)).toBeNull(); // webhook inbound
+      { jwt_secret: 's', webhook_secret: 'w' }, null)).toBeNull(); // webhook inbound
     const page = extraMessagingPage('webex', { items: [{ id: '1' }] },
       '<https://webexapis.com/v1/messages?cursor=2>; rel="next"');
     expect(page.next).toContain('cursor=2');

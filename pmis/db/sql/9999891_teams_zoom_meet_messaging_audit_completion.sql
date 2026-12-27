@@ -123,7 +123,9 @@ CREATE OR REPLACE FUNCTION public.connector_outbox_record(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_seq bigint; v_status text;
 BEGIN
-  IF p_kind NOT IN ('teams', 'zoom', 'google_meet', 'extra_messaging') THEN
+  IF p_kind NOT IN ('teams', 'zoom', 'google_meet', 'extra_messaging',
+      'extra_discord', 'extra_mattermost', 'extra_rocket_chat', 'extra_webex',
+      'extra_jitsi', 'extra_viber', 'extra_signal') THEN
     PERFORM public.wf_err('validation_failed');
   END IF;
   v_status := CASE WHEN p_status IN ('pending', 'done', 'dead') THEN p_status ELSE 'pending' END;
@@ -164,7 +166,10 @@ BEGIN
         WHERE o.source = p.key AND o.status = 'done') AS done,
       (SELECT max(o.processed_at) FROM public.automation_event_outbox o
         WHERE o.source = p.key) AS last_processed_at
-    FROM (VALUES (2, 'teams'), (3, 'zoom'), (4, 'google_meet'), (51, 'extra_messaging'))
+    FROM (VALUES (2, 'teams'), (3, 'zoom'), (4, 'google_meet'), (51, 'extra_messaging'),
+      (51, 'extra_discord'), (51, 'extra_mattermost'), (51, 'extra_rocket_chat'),
+      (51, 'extra_webex'), (51, 'extra_jitsi'), (51, 'extra_viber'),
+      (51, 'extra_signal'))
       AS p(package_no, key)) r), '[]'::jsonb));
 END $$;
 
@@ -1081,16 +1086,16 @@ BEGIN
      'AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox l WHERE l.subject ? ''outbound_delivery'' AND l.subject ->> ''notification_id'' = x.id::text AND l.subject ->> ''destination_id'' IS NULL)'),
     ('public.automation_outbox_drain(integer)',
      'SELECT x.id, x.seq, x.source, x.event FROM public.automation_event_outbox x' || chr(10) || '      WHERE x.status = ''dead''',
-     'SELECT x.id, x.seq, x.source, x.event FROM public.automation_event_outbox x' || chr(10) || '      WHERE x.status = ''dead''' || chr(10) || '        AND NOT (x.subject ? ''outbound_delivery'')' || chr(10) || '        AND NOT (x.subject ? ''connector_delivery'')'),
+     'SELECT x.id, x.seq, x.source, x.event FROM public.automation_event_outbox x' || chr(10) || '      WHERE x.status = ''dead''' || chr(10) || '        AND NOT (x.subject ? ''outbound_delivery'')' || chr(10) || '        AND NOT (x.subject ? ''connector_delivery'') AND NOT (x.subject ? ''connector_retry'')'),
     ('public.automation_outbox_drain(integer)',
      'WHERE x.status = ''pending'' AND x.available_at <= now()' || chr(10) || '       AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e',
-     'WHERE x.status = ''pending'' AND x.available_at <= now()' || chr(10) || '       AND NOT (x.subject ? ''outbound_delivery'')' || chr(10) || '       AND NOT (x.subject ? ''connector_delivery'')' || chr(10) || '       AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e'),
+     'WHERE x.status = ''pending'' AND x.available_at <= now()' || chr(10) || '       AND NOT (x.subject ? ''outbound_delivery'')' || chr(10) || '       AND NOT (x.subject ? ''connector_delivery'') AND NOT (x.subject ? ''connector_retry'')' || chr(10) || '       AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e'),
     ('public.automation_outbox_drain(integer)',
      'SELECT count(*) INTO blocked_n FROM public.automation_event_outbox x' || chr(10) || '   WHERE x.status = ''pending'' AND x.available_at <= now()',
-     'SELECT count(*) INTO blocked_n FROM public.automation_event_outbox x' || chr(10) || '   WHERE x.status = ''pending'' AND x.available_at <= now()' || chr(10) || '     AND NOT (x.subject ? ''outbound_delivery'')' || chr(10) || '     AND NOT (x.subject ? ''connector_delivery'')'),
+     'SELECT count(*) INTO blocked_n FROM public.automation_event_outbox x' || chr(10) || '   WHERE x.status = ''pending'' AND x.available_at <= now()' || chr(10) || '     AND NOT (x.subject ? ''outbound_delivery'')' || chr(10) || '     AND NOT (x.subject ? ''connector_delivery'') AND NOT (x.subject ? ''connector_retry'')'),
     ('public.admin_automation_event_replay(bigint,text)',
      'IF o.status <> ''dead'' THEN',
-     'IF o.subject ? ''outbound_delivery'' OR o.subject ? ''connector_delivery'' THEN' || chr(10) || '    RETURN jsonb_build_object(''status'', ''not_automation_event'', ''seq'', p_seq);' || chr(10) || '  END IF;' || chr(10) || '  IF o.status <> ''dead'' THEN')
+     'IF o.subject ? ''outbound_delivery'' OR o.subject ? ''connector_delivery'' OR o.subject ? ''connector_retry'' THEN' || chr(10) || '    RETURN jsonb_build_object(''status'', ''not_automation_event'', ''seq'', p_seq);' || chr(10) || '  END IF;' || chr(10) || '  IF o.status <> ''dead'' THEN')
   ) AS t(sig, old, new)
   LOOP
     IF to_regprocedure(item.sig) IS NULL THEN CONTINUE; END IF;
@@ -1102,6 +1107,528 @@ BEGIN
     END IF;
     EXECUTE replace(def, item.old, item.new);
   END LOOP;
+END $$;
+
+
+-- ---------------------------------------------------------------------
+-- Independent-audit completion (packages 2/3/4/51).
+-- Package 51: seven independent connection kinds. The legacy
+-- extra_messaging row stays readable; each provider also has its own
+-- row, sealed envelope, proof, switch and delete lifecycle.
+DO $$
+DECLARE
+  old_def text;
+  kinds text[] := ARRAY['scim', 'esign', 'erp', 'jira', 'release'];
+  extra text[] := ARRAY['extra_discord', 'extra_mattermost', 'extra_rocket_chat',
+    'extra_webex', 'extra_jitsi', 'extra_viber', 'extra_signal'];
+  c record; m text[]; k text; d text; ord int := 25;
+BEGIN
+  SELECT pg_get_constraintdef(oid) INTO old_def FROM pg_constraint
+   WHERE conrelid = 'public.ext_integration_settings'::regclass AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%scim%' LIMIT 1;
+  IF old_def IS NOT NULL THEN
+    FOR m IN SELECT regexp_matches(old_def, '''([a-z_]+)''', 'g') LOOP
+      IF NOT (m[1] = ANY(kinds)) THEN kinds := kinds || m[1]; END IF;
+    END LOOP;
+    FOR c IN SELECT conname FROM pg_constraint
+     WHERE conrelid = 'public.ext_integration_settings'::regclass AND contype = 'c'
+       AND pg_get_constraintdef(oid) LIKE '%scim%' LOOP
+      EXECUTE format('ALTER TABLE public.ext_integration_settings DROP CONSTRAINT %I', c.conname);
+    END LOOP;
+  END IF;
+  FOREACH k IN ARRAY extra LOOP
+    IF NOT (k = ANY(kinds)) THEN kinds := array_append(kinds, k); END IF;
+  END LOOP;
+  EXECUTE format('ALTER TABLE public.ext_integration_settings ADD CONSTRAINT ext_integration_settings_kind_check CHECK (kind IN (%s))',
+    (SELECT string_agg(quote_literal(x), ', ') FROM unnest(kinds) AS x));
+  -- Settings list + save door learn the seven kinds (additive patch).
+  d := pg_get_functiondef('public.ext_settings_json()'::regprocedure);
+  FOREACH k IN ARRAY extra LOOP
+    IF position(quote_literal(k) IN d) = 0 THEN
+      IF position('(''extra_messaging'', 24)' IN d) > 0 THEN
+        d := replace(d, '(''extra_messaging'', 24)',
+          '(''extra_messaging'', 24), (' || quote_literal(k) || ', ' || ord || ')');
+      ELSIF position('(''release'', 5)' IN d) > 0 THEN
+        d := replace(d, '(''release'', 5)',
+          '(''release'', 5), (' || quote_literal(k) || ', ' || ord || ')');
+      ELSE
+        RAISE EXCEPTION 'ext_settings_json: no anchor to add %', k;
+      END IF;
+    END IF;
+    ord := ord + 1;
+  END LOOP;
+  EXECUTE d;
+  d := pg_get_functiondef('public.ext_setting_save(text,boolean,jsonb,text,boolean,text)'::regprocedure);
+  FOREACH k IN ARRAY extra LOOP
+    IF position(quote_literal(k) IN d) = 0 THEN
+      IF position('''extra_messaging''' IN d) > 0 THEN
+        d := replace(d, '''extra_messaging''', '''extra_messaging'', ' || quote_literal(k));
+      ELSIF position('''scim''' IN d) > 0 THEN
+        d := replace(d, '''scim''', quote_literal(k) || ', ''scim''');
+      ELSE
+        RAISE EXCEPTION 'ext_setting_save: no anchor to add %', k;
+      END IF;
+    END IF;
+  END LOOP;
+  EXECUTE d;
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    INSERT INTO public.settings_registry
+      (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers)
+    SELECT 'integrations.' || x.kind, 'integrations', 'object',
+      '{"enabled": false, "tab": 2}'::jsonb, 'ext_setting_save',
+      '/settings/integrations/external',
+      x.label || ' independent extra-messaging connection (package 51), catalogue tab 2. Off by default; sealed secret and webhook secret only.',
+      'teams/zoom/meet/messaging audit completion (9999891)', now(), ARRAY['global'],
+      '{"required_keys":["enabled","tab"]}'::jsonb,
+      jsonb_build_object('control', 'json', 'section', 'integrations/messaging', 'tab', 2,
+        'label_en', x.label, 'label_ar', x.label_ar, 'order', x.ord),
+      '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
+      jsonb_build_array(
+        jsonb_build_object('surface', 'web', 'route', '/admin/settings/integrations/external', 'en', x.label || ' settings', 'ar', 'إعدادات ' || x.label_ar),
+        jsonb_build_object('surface', 'report', 'route', '/reports', 'en', 'Connector report', 'ar', 'تقرير الموصلات'),
+        jsonb_build_object('surface', 'mobile', 'route', 'connector-status', 'en', x.label || ' status', 'ar', 'حالة ' || x.label_ar))
+    FROM (VALUES
+      ('extra_discord', 'Discord', 'ديسكورد', 205),
+      ('extra_mattermost', 'Mattermost', 'ماتيرموست', 206),
+      ('extra_rocket_chat', 'Rocket.Chat', 'روكيت تشات', 207),
+      ('extra_webex', 'Webex', 'ويبكس', 208),
+      ('extra_jitsi', 'Jitsi Meet', 'جيتسي ميت', 209),
+      ('extra_viber', 'Viber', 'فايبر', 210),
+      ('extra_signal', 'Signal', 'سيجنال', 211)
+    ) AS x(kind, label, label_ar, ord)
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;
+
+-- Full delete also removes the intfw mirror and every inbound source/key
+-- linked to the connection (never merely disables them).
+CREATE OR REPLACE FUNCTION public.connector_connection_delete(p_kind text, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE n int; total int := 0;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_kind NOT IN ('teams', 'zoom', 'google_meet', 'extra_messaging',
+      'extra_discord', 'extra_mattermost', 'extra_rocket_chat', 'extra_webex',
+      'extra_jitsi', 'extra_viber', 'extra_signal') THEN
+    PERFORM public.wf_err('validation_failed');
+  END IF;
+  IF to_regclass('public.inbound_keys') IS NOT NULL
+     AND to_regclass('public.inbound_sources') IS NOT NULL THEN
+    DELETE FROM public.inbound_keys k USING public.inbound_sources s
+     WHERE k.source_id = s.id AND s.connection_key = p_kind;
+    GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.inbound_sources WHERE connection_key = p_kind;
+    GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  END IF;
+  DELETE FROM public.intfw_webhook_subscriptions WHERE connection_key = p_kind;
+  GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  IF to_regclass('public.intfw_connections') IS NOT NULL THEN
+    DELETE FROM public.intfw_connections WHERE key = p_kind;
+    GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  END IF;
+  IF p_kind = 'teams' THEN
+    DELETE FROM public.teams_messages; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.teams_meeting_links; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.teams_connection_tests; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  ELSIF p_kind = 'zoom' THEN
+    DELETE FROM public.zoom_sync_queue; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.zoom_decision_links; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.zoom_attendance; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.zoom_artifacts; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.zoom_invites; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.zoom_events; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.zoom_meetings; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.zoom_oauth_tokens; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.zoom_oauth_states; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  ELSIF p_kind = 'google_meet' THEN
+    DELETE FROM public.google_meet_watch_channels; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.google_meet_imported_events; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.google_meet_meeting_links; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+    DELETE FROM public.google_meet_connection_tests; GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  END IF;
+  DELETE FROM public.automation_event_outbox
+   WHERE source = p_kind
+      OR (p_kind = 'extra_messaging' AND source LIKE 'extra\_%');
+  GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  DELETE FROM public.ext_integration_settings WHERE kind = p_kind;
+  GET DIAGNOSTICS n = ROW_COUNT; total := total + n;
+  PERFORM public.log_audit_write('connector_connection_delete', 'ext_integration_setting',
+    p_kind, jsonb_build_object('kind', p_kind),
+    jsonb_build_object('deleted', true, 'rows_deleted', total), btrim(p_reason));
+  RETURN jsonb_build_object('deleted', true, 'kind', p_kind, 'rows_deleted', total);
+END $$;
+
+-- Framework delete: inbound keys/sources are deleted with the connection.
+CREATE OR REPLACE FUNCTION public.intfw_connection_delete(p_key text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.intfw_connections%ROWTYPE; before jsonb;
+  inbound_keys_deleted integer := 0; inbound_sources_deleted integer := 0;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.intfw_connections WHERE key = p_key FOR UPDATE;
+  IF cur.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  before := public.intfw_connection_json(cur);
+  IF to_regclass('public.inbound_keys') IS NOT NULL
+     AND to_regclass('public.inbound_sources') IS NOT NULL THEN
+    DELETE FROM public.inbound_keys k USING public.inbound_sources s
+     WHERE k.source_id = s.id AND s.connection_key = cur.key;
+    GET DIAGNOSTICS inbound_keys_deleted = ROW_COUNT;
+    DELETE FROM public.inbound_sources WHERE connection_key = cur.key;
+    GET DIAGNOSTICS inbound_sources_deleted = ROW_COUNT;
+  END IF;
+  DELETE FROM public.intfw_connections WHERE id = cur.id;
+  PERFORM public.ext_audit('intfw_connection_deleted', 'intfw_connection', cur.key, before,
+    jsonb_build_object('key', cur.key, 'deleted', true,
+      'inbound_keys_deleted', inbound_keys_deleted,
+      'inbound_sources_deleted', inbound_sources_deleted), btrim(p_reason));
+  RETURN jsonb_build_object('key', cur.key, 'deleted', true,
+    'inbound_keys_deleted', inbound_keys_deleted,
+    'inbound_sources_deleted', inbound_sources_deleted);
+END $$;
+
+-- Zoom work queue on the ONE automation_event_outbox: existing
+-- zoom_sync_queue rows migrate with every field, triggers enqueue the
+-- outbox, claim/mark keep their contract, and a direct legacy insert is
+-- redirected. The legacy table stays empty (compatibility only).
+CREATE OR REPLACE FUNCTION public.zoom_queue_enqueue(
+  p_kind text, p_meeting uuid, p_decision uuid, p_payload jsonb, p_dedup text)
+RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v_id uuid;
+BEGIN
+  INSERT INTO public.automation_event_outbox
+    (dedupe_key, source, event, subject, subject_key, status, attempts, available_at)
+  VALUES ('zoom-queue:' || left(p_dedup, 180), 'zoom', 'queue_' || p_kind,
+    jsonb_build_object('connector_delivery', true, 'zoom_queue', true,
+      'kind', p_kind, 'connect_meeting_id', p_meeting, 'decision_id', p_decision,
+      'payload', coalesce(p_payload, '{}'::jsonb), 'dedup_key', p_dedup,
+      'queue_status', 'queued', 'note', NULL),
+    'zoom-queue:' || left(p_dedup, 180), 'pending', 0, now())
+  ON CONFLICT (dedupe_key) DO UPDATE
+    SET status = 'pending', attempts = 0, available_at = now(), last_error = NULL,
+        processed_at = NULL, updated_at = now(),
+        subject = EXCLUDED.subject
+    WHERE public.automation_event_outbox.status = 'dead'
+  RETURNING id INTO v_id;
+  IF v_id IS NULL THEN
+    SELECT id INTO v_id FROM public.automation_event_outbox
+     WHERE dedupe_key = 'zoom-queue:' || left(p_dedup, 180);
+  END IF;
+  RETURN v_id;
+END $$;
+DO $$
+BEGIN
+  IF to_regclass('public.zoom_sync_queue') IS NOT NULL THEN
+    INSERT INTO public.automation_event_outbox
+      (id, dedupe_key, source, event, subject, subject_key, status, attempts,
+       available_at, last_error, created_at, updated_at, processed_at)
+    SELECT q.id, 'zoom-queue:' || left(q.dedup_key, 180), 'zoom', 'queue_' || q.kind,
+      jsonb_build_object('connector_delivery', true, 'zoom_queue', true,
+        'kind', q.kind, 'connect_meeting_id', q.connect_meeting_id,
+        'decision_id', q.decision_id, 'payload', q.payload,
+        'dedup_key', q.dedup_key,
+        'queue_status', CASE q.status WHEN 'processing' THEN 'queued' ELSE q.status END,
+        'note', q.note, 'claimed_at', q.claimed_at),
+      'zoom-queue:' || left(q.dedup_key, 180),
+      CASE q.status WHEN 'processed' THEN 'done' WHEN 'failed' THEN 'dead' ELSE 'pending' END,
+      q.attempts, coalesce(q.next_attempt_at, now()), q.note,
+      q.created_at, now(), q.processed_at
+    FROM public.zoom_sync_queue q
+    ON CONFLICT (dedupe_key) DO NOTHING;
+    DELETE FROM public.zoom_sync_queue;
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.zoom_queue_redirect() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  PERFORM public.zoom_queue_enqueue(NEW.kind, NEW.connect_meeting_id,
+    NEW.decision_id, NEW.payload, NEW.dedup_key);
+  RETURN NULL;
+END $$;
+DO $$ BEGIN
+  IF to_regclass('public.zoom_sync_queue') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS zz_zoom_queue_redirect ON public.zoom_sync_queue;
+    CREATE TRIGGER zz_zoom_queue_redirect BEFORE INSERT ON public.zoom_sync_queue
+      FOR EACH ROW EXECUTE FUNCTION public.zoom_queue_redirect();
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.zoom_queue_claim(p_limit integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE items jsonb;
+BEGIN
+  PERFORM public.ext_require_enabled('zoom');
+  PERFORM public.zoom_require_write_or_job();
+  WITH picked AS (
+      SELECT id FROM public.automation_event_outbox
+       WHERE subject ? 'zoom_queue' AND status = 'pending' AND available_at <= now()
+       ORDER BY created_at
+       LIMIT greatest(1, least(coalesce(p_limit, 50), 200))
+       FOR UPDATE SKIP LOCKED),
+    claimed AS (
+      UPDATE public.automation_event_outbox o
+         SET available_at = now() + interval '15 minutes', updated_at = now(),
+             subject = o.subject || jsonb_build_object('queue_status', 'processing',
+               'claimed_at', now())
+        FROM picked WHERE o.id = picked.id
+      RETURNING o.*)
+    SELECT jsonb_agg(jsonb_build_object('id', c.id, 'kind', c.subject ->> 'kind',
+        'connect_meeting_id', c.subject ->> 'connect_meeting_id',
+        'decision_id', c.subject ->> 'decision_id',
+        'payload', c.subject -> 'payload', 'status', 'processing',
+        'dedup_key', c.subject ->> 'dedup_key',
+        'attempts', c.attempts, 'created_at', c.created_at)
+        ORDER BY c.created_at)
+      INTO items FROM claimed c;
+  RETURN jsonb_build_object('items', COALESCE(items, '[]'::jsonb));
+END $$;
+CREATE OR REPLACE FUNCTION public.zoom_queue_mark(p_id uuid, p_status text, p_note text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE row public.automation_event_outbox%ROWTYPE;
+BEGIN
+  PERFORM public.zoom_require_write_or_job();
+  IF p_status NOT IN ('processed', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
+  UPDATE public.automation_event_outbox SET
+    attempts = CASE WHEN p_status = 'failed' THEN attempts + 1 ELSE attempts END,
+    status = CASE WHEN p_status = 'processed' THEN 'done'
+                  WHEN attempts + 1 < 5 THEN 'pending' ELSE 'dead' END,
+    available_at = CASE WHEN p_status = 'failed' AND attempts + 1 < 5
+      THEN now() + (interval '30 seconds' * power(2, attempts)) ELSE now() END,
+    last_error = CASE WHEN p_status = 'failed' THEN left(p_note, 500) ELSE NULL END,
+    processed_at = CASE WHEN p_status = 'processed' OR attempts + 1 >= 5 THEN now() ELSE NULL END,
+    updated_at = now(),
+    subject = subject || jsonb_build_object(
+      'queue_status', CASE WHEN p_status = 'processed' THEN 'processed'
+                           WHEN attempts + 1 < 5 THEN 'queued' ELSE 'failed' END,
+      'note', p_note)
+   WHERE id = p_id AND subject ? 'zoom_queue' AND status = 'pending'
+  RETURNING * INTO row;
+  IF NOT FOUND THEN
+    SELECT * INTO row FROM public.automation_event_outbox
+     WHERE id = p_id AND subject ? 'zoom_queue';
+    IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+    RETURN jsonb_build_object('id', row.id, 'kind', row.subject ->> 'kind',
+      'status', row.subject ->> 'queue_status', 'note', row.subject ->> 'note',
+      'duplicate', true);
+  END IF;
+  PERFORM public.ext_audit('zoom_queue_mark', 'automation_event_outbox', row.id::text, NULL,
+    jsonb_build_object('kind', row.subject ->> 'kind',
+      'status', row.subject ->> 'queue_status', 'attempts', row.attempts),
+    'Zoom queue result.');
+  RETURN jsonb_build_object('id', row.id, 'kind', row.subject ->> 'kind',
+    'status', row.subject ->> 'queue_status', 'note', row.subject ->> 'note',
+    'attempts', row.attempts,
+    'next_attempt_at', CASE WHEN row.status = 'pending' THEN row.available_at END,
+    'retry_scheduled', row.status = 'pending' AND p_status = 'failed');
+END $$;
+-- Zoom enqueue triggers write the one outbox.
+CREATE OR REPLACE FUNCTION public.zoom_enqueue_meeting() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb;
+BEGIN
+  IF NEW.provider = 'zoom' AND NEW.status = 'scheduled' AND NEW.join_url IS NULL
+     AND public.ext_enabled('zoom') THEN
+    SELECT config INTO cfg FROM public.ext_integration_settings WHERE kind = 'zoom';
+    IF COALESCE((cfg->>'auto_create_on_meeting')::boolean, false) THEN
+      PERFORM public.zoom_queue_enqueue('create_meeting', NEW.id, NULL,
+        jsonb_build_object('topic', NEW.title, 'agenda', NEW.body,
+          'starts_at', NEW.starts_at, 'ends_at', NEW.ends_at),
+        'create:' || NEW.id::text);
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE FUNCTION public.zoom_enqueue_decision() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb; v_steering boolean := false;
+BEGIN
+  IF to_regclass('public.steering_meeting_links') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.steering_meeting_links '
+      || 'WHERE meeting_id = $1 AND status IN (''linked'', ''completed''))'
+      INTO v_steering USING NEW.meeting_id;
+    IF v_steering THEN RETURN NEW; END IF;
+  END IF;
+  IF public.ext_enabled('zoom') THEN
+    SELECT config INTO cfg FROM public.ext_integration_settings WHERE kind = 'zoom';
+    IF COALESCE((cfg->>'decision_notify')::boolean, false) THEN
+      PERFORM public.zoom_queue_enqueue('decision_link', NEW.meeting_id, NEW.id,
+        jsonb_build_object('decision', NEW.body, 'position', NEW.position),
+        'decision:' || NEW.id::text);
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE FUNCTION public.zoom_enqueue_existing() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE m record;
+BEGIN
+  IF NEW.kind = 'zoom' AND NEW.enabled
+     AND COALESCE((NEW.config->>'auto_create_on_meeting')::boolean, false) THEN
+    FOR m IN SELECT * FROM public.connect_meetings
+      WHERE provider = 'zoom' AND status = 'scheduled' AND join_url IS NULL
+        AND starts_at > now() - interval '1 day' LOOP
+      PERFORM public.zoom_queue_enqueue('create_meeting', m.id, NULL,
+        jsonb_build_object('topic', m.title, 'agenda', m.body,
+          'starts_at', m.starts_at, 'ends_at', m.ends_at),
+        'create:' || m.id::text);
+    END LOOP;
+  END IF;
+  RETURN NEW;
+END $$;
+-- zoom_meetings_json queue section reads the one outbox.
+DO $$
+DECLARE d text;
+BEGIN
+  IF to_regprocedure('public.zoom_meetings_json()') IS NOT NULL THEN
+    d := pg_get_functiondef('public.zoom_meetings_json()'::regprocedure);
+    IF position('zoom_queue' IN d) = 0 THEN
+      d := replace(d,
+        'FROM (SELECT * FROM public.zoom_sync_queue WHERE status = ''queued''',
+        'FROM (SELECT id, subject ->> ''kind'' AS kind,'
+        || ' (subject ->> ''connect_meeting_id'')::uuid AS connect_meeting_id,'
+        || ' (subject ->> ''decision_id'')::uuid AS decision_id,'
+        || ' subject -> ''payload'' AS payload,'
+        || ' subject ->> ''queue_status'' AS status, subject ->> ''note'' AS note,'
+        || ' created_at FROM public.automation_event_outbox'
+        || ' WHERE subject ? ''zoom_queue'' AND status = ''pending''');
+      EXECUTE d;
+    END IF;
+  END IF;
+END $$;
+
+-- Actual connector retry/DLQ worker doors (Meet + extra messaging):
+-- a failed provider call is a pending outbox row the retry worker claims
+-- and re-executes; after 5 attempts it is dead-lettered, never dropped.
+CREATE OR REPLACE FUNCTION public.connector_retry_record(
+  p_kind text, p_action text, p_subject jsonb, p_dedupe text,
+  p_attempt integer, p_delay_seconds integer, p_error text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v_id uuid; v_status text;
+BEGIN
+  v_status := CASE WHEN coalesce(p_attempt, 1) >= 5 THEN 'dead' ELSE 'pending' END;
+  INSERT INTO public.automation_event_outbox
+    (dedupe_key, source, event, subject, subject_key, status, attempts,
+     available_at, last_error, processed_at)
+  VALUES (left(p_dedupe, 200), p_kind, left(p_action, 60),
+    coalesce(p_subject, '{}'::jsonb)
+      || '{"connector_delivery": true, "connector_retry": true}'::jsonb,
+    left(p_dedupe, 200), v_status, greatest(coalesce(p_attempt, 1), 0),
+    now() + make_interval(secs => least(greatest(coalesce(p_delay_seconds, 0), 0), 3600)),
+    left(p_error, 500), CASE WHEN v_status = 'dead' THEN now() END)
+  ON CONFLICT (dedupe_key) DO UPDATE
+    SET status = EXCLUDED.status, attempts = EXCLUDED.attempts,
+        available_at = EXCLUDED.available_at, last_error = EXCLUDED.last_error,
+        subject = EXCLUDED.subject, processed_at = EXCLUDED.processed_at,
+        updated_at = now()
+    WHERE public.automation_event_outbox.status <> 'done'
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('id', v_id, 'status', v_status,
+    'retry_scheduled', v_status = 'pending');
+END $$;
+CREATE OR REPLACE FUNCTION public.connector_retry_claim(p_limit integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE items jsonb;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'connector_retry' THEN
+    RAISE EXCEPTION 'permission denied: connector retry runs only as its signed job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  WITH picked AS (
+      SELECT id FROM public.automation_event_outbox
+       WHERE subject ? 'connector_retry' AND status = 'pending'
+         AND available_at <= now()
+       ORDER BY available_at
+       LIMIT greatest(1, least(coalesce(p_limit, 50), 200))
+       FOR UPDATE SKIP LOCKED),
+    claimed AS (
+      UPDATE public.automation_event_outbox o
+         SET available_at = now() + interval '15 minutes', updated_at = now()
+        FROM picked WHERE o.id = picked.id
+      RETURNING o.*)
+    SELECT jsonb_agg(jsonb_build_object('id', c.id, 'source', c.source,
+        'event', c.event, 'subject', c.subject, 'attempts', c.attempts,
+        'dedupe_key', c.dedupe_key) ORDER BY c.available_at)
+      INTO items FROM claimed c;
+  RETURN jsonb_build_object('items', COALESCE(items, '[]'::jsonb));
+END $$;
+CREATE OR REPLACE FUNCTION public.connector_retry_done(p_id uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'connector_retry' THEN
+    RAISE EXCEPTION 'permission denied: connector retry runs only as its signed job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE public.automation_event_outbox
+     SET status = 'done', processed_at = now(), updated_at = now(), last_error = NULL
+   WHERE id = p_id AND subject ? 'connector_retry';
+  RETURN jsonb_build_object('done', FOUND);
+END $$;
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
+VALUES ('connector_retry', 'Connector retry / dead-letter worker',
+        'عامل إعادة محاولة الموصلات', 'minutes', true)
+ON CONFLICT (code) DO UPDATE SET is_active = true;
+
+-- Teams Graph inbound: clientState is stripped before storage and the
+-- mapped local fields are applied to the named register record (only
+-- active, non-derived fields; conflict policy honoured by the caller
+-- dedupe), so a Graph notification changes local data, not just a log.
+DO $$
+DECLARE d text;
+BEGIN
+  IF to_regprocedure('public.teams_event_inbound(jsonb)') IS NOT NULL THEN
+    d := pg_get_functiondef('public.teams_event_inbound(jsonb)'::regprocedure);
+    IF position('local_fields' IN d) = 0 THEN
+      d := replace(d, 'COALESCE(p_json->''payload'', ''{}''::jsonb))',
+        '(COALESCE(p_json->''payload'', ''{}''::jsonb) - ''clientState''))');
+      d := replace(d,
+        '  UPDATE public.teams_messages SET status = ''processed'', note = v_note, processed_at = now()',
+        '  IF v_entity = ''record'' AND v_local IS NOT NULL'
+        || ' AND jsonb_typeof(p_json->''local_fields'') = ''object'''
+        || ' AND p_json->''local_fields'' <> ''{}''::jsonb THEN'
+        || ' UPDATE public.register_records r SET'
+        || ' data = coalesce(r.data, ''{}''::jsonb) || ('
+        || '   SELECT coalesce(jsonb_object_agg(k, v), ''{}''::jsonb)'
+        || '   FROM jsonb_each(p_json->''local_fields'') AS f(k, v)'
+        || '   WHERE EXISTS (SELECT 1 FROM public.register_fields rf'
+        || '     WHERE rf.register_key = r.register_key AND rf.code = f.k'
+        || '       AND rf.is_active AND NOT rf.derived)),'
+        || ' version = r.version + 1, updated_at = now()'
+        || ' WHERE r.id::text = v_local AND r.voided_at IS NULL;'
+        || ' GET DIAGNOSTICS n = ROW_COUNT;'
+        || ' IF n > 0 THEN v_note := v_note || ''; local fields applied''; END IF;'
+        || ' END IF;'
+        || chr(10)
+        || '  UPDATE public.teams_messages SET status = ''processed'', note = v_note, processed_at = now()');
+      d := replace(d, 'DECLARE' || chr(10) || '  ev public.teams_messages%ROWTYPE;',
+        'DECLARE' || chr(10) || '  ev public.teams_messages%ROWTYPE;' || chr(10) || '  n int := 0;');
+      EXECUTE d;
+    END IF;
+  END IF;
+END $$;
+
+REVOKE ALL ON FUNCTION public.zoom_queue_enqueue(text,uuid,uuid,jsonb,text),
+  public.zoom_queue_redirect(), public.zoom_queue_claim(integer),
+  public.zoom_queue_mark(uuid,text,text),
+  public.connector_retry_record(text,text,jsonb,text,integer,integer,text),
+  public.connector_retry_claim(integer), public.connector_retry_done(uuid),
+  public.intfw_connection_delete(text,text) FROM PUBLIC;
+DO $$
+DECLARE f text; roles text;
+BEGIN
+  SELECT string_agg(quote_ident(rolname), ', ') INTO roles FROM pg_roles
+   WHERE rolname IN ('sham_app', 'pmis_app');
+  IF roles IS NOT NULL THEN
+    FOREACH f IN ARRAY ARRAY[
+      'zoom_queue_enqueue(text,uuid,uuid,jsonb,text)',
+      'zoom_queue_claim(integer)', 'zoom_queue_mark(uuid,text,text)',
+      'connector_retry_record(text,text,jsonb,text,integer,integer,text)',
+      'connector_retry_claim(integer)', 'connector_retry_done(uuid)',
+      'intfw_connection_delete(text,text)'] LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %s', f, roles);
+    END LOOP;
+  END IF;
 END $$;
 
 REVOKE ALL ON FUNCTION public.connector_outbox_record(text,text,jsonb,text,text,integer,integer,text),

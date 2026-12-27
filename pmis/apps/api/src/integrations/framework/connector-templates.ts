@@ -33,6 +33,22 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  /** Unified catalogue metadata (the ONE catalogue; package screens derive
+   *  their entries from here, never from a parallel list). */
+  package_no?: number;
+  tab?: number;
+  tab_key?: string;
+  label_ar?: string;
+  default_enabled?: false;
+  native_features?: string[];
+  pagination?: string;
+  hosts?: string[];
+  settings_key?: string;
+  report_key?: string;
+  outbox?: 'automation_event_outbox';
+  direction?: 'two_way';
+  conflict_policy?: 'manual';
+  field_mapping?: true;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -52,6 +68,12 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     webhook_events: ['channel_message_created', 'online_meeting_recording_ready', 'online_meeting_transcript_ready'],
     expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'oauth_token', 'scope:Calendars.ReadWrite', 'scope:OnlineMeetings.ReadWrite.All', 'scope:ChannelMessage.Send'],
+    package_no: 2, tab: 2, tab_key: 'messaging', label_ar: 'مايكروسوفت تيمز', default_enabled: false,
+    native_features: ['channel_message', 'online_meeting', 'recording', 'transcript', 'attendance', 'subscriptions'],
+    pagination: 'nextLink',
+    hosts: ['graph.microsoft.com', 'graph.microsoft.us', 'microsoftgraph.chinacloudapi.cn', 'login.microsoftonline.com', 'login.microsoftonline.us', 'login.partner.microsoftonline.cn'],
+    settings_key: 'integrations.teams', report_key: 'connector_teams',
+    outbox: 'automation_event_outbox', direction: 'two_way', conflict_policy: 'manual', field_mapping: true,
   }),
   T({
     key: 'zoom', provider: 'zoom', display_name: 'Zoom', auth_type: 'oauth2',
@@ -67,6 +89,11 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     webhook_events: ['meeting.started', 'meeting.ended', 'recording.completed', 'meeting.participant_joined', 'meeting.participant_left', 'app_deauthorized'],
     expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'oauth_token', 'account', 'webhook_secret'],
+    package_no: 3, tab: 2, tab_key: 'messaging', label_ar: 'زووم', default_enabled: false,
+    native_features: ['meeting_create', 'meeting_cancel', 'invites', 'recording', 'transcript', 'attendance', 'webhook'],
+    pagination: 'next_page_token', hosts: ['api.zoom.us', 'zoom.us'],
+    settings_key: 'integrations.zoom', report_key: 'connector_zoom',
+    outbox: 'automation_event_outbox', direction: 'two_way', conflict_policy: 'manual', field_mapping: true,
   }),
   T({
     key: 'google_meet', provider: 'google_meet', display_name: 'Google Meet', auth_type: 'oauth2',
@@ -80,6 +107,11 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     webhook_events: [],
     expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'oauth_token', 'calendar'],
+    package_no: 4, tab: 2, tab_key: 'messaging', label_ar: 'جوجل ميت', default_enabled: false,
+    native_features: ['conference_create', 'conference_update', 'conference_cancel', 'import', 'attendance', 'watch', 'push'],
+    pagination: 'nextPageToken', hosts: ['www.googleapis.com', 'oauth2.googleapis.com', 'meet.googleapis.com'],
+    settings_key: 'integrations.google_meet', report_key: 'connector_google_meet',
+    outbox: 'automation_event_outbox', direction: 'two_way', conflict_policy: 'manual', field_mapping: true,
   }),
   T({
     key: 'connect', provider: 'connect', display_name: 'Connect', auth_type: 'none',
@@ -239,6 +271,30 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
     smoke_checks: ['settings_complete'],
   }),
+  // Package 51: SEVEN independent connections (one kind, secret envelope,
+  // test proof, enable switch and delete lifecycle per provider), all in
+  // catalogue tab 2, OFF by default, sealed webhook secret included.
+  ...([
+    ['extra_discord', 'discord', 'Discord', 'ديسكورد', ['channel_id'], ['bot_token', 'webhook_secret'], 'before_cursor', ['discord.com'], ['channel_message', 'channel_read', 'interactions', 'webhook']],
+    ['extra_mattermost', 'mattermost', 'Mattermost', 'ماتيرموست', ['server_url', 'channel_id'], ['bot_token', 'webhook_secret'], 'page', ['admin_server_url'], ['channel_message', 'channel_read', 'outgoing_webhook']],
+    ['extra_rocket_chat', 'rocket_chat', 'Rocket.Chat', 'روكيت تشات', ['server_url', 'room_id', 'sender'], ['auth_token', 'webhook_secret'], 'offset', ['admin_server_url'], ['room_message', 'room_read', 'outgoing_webhook']],
+    ['extra_webex', 'webex', 'Webex', 'ويبكس', ['room_id'], ['bot_token', 'webhook_secret'], 'link_header', ['webexapis.com'], ['room_message', 'room_read', 'webhook']],
+    ['extra_jitsi', 'jitsi', 'Jitsi Meet', 'جيتسي ميت', ['server_url', 'room_id'], ['jwt_secret', 'webhook_secret'], 'webhook', ['admin_server_url'], ['meeting_room', 'jwt_join', 'recording_webhook', 'transcription_webhook']],
+    ['extra_viber', 'viber', 'Viber', 'فايبر', ['channel', 'sender'], ['auth_token', 'webhook_secret'], 'offset', ['chatapi.viber.com'], ['send_message', 'broadcast_message', 'set_webhook', 'get_online', 'delivery_events']],
+    ['extra_signal', 'signal', 'Signal', 'سيجنال', ['server_url', 'sender', 'channel'], ['auth_token', 'webhook_secret'], 'offset', ['admin_server_url'], ['send_message', 'receive_messages', 'groups', 'contacts']],
+  ] as const).map(([key, provider, display, labelAr, required, secrets, pagination, hosts, features]) => T({
+    key, provider, display_name: display, auth_type: 'api_key',
+    deployment_modes: provider === 'discord' || provider === 'webex' || provider === 'viber' ? ['cloud'] : ['cloud', 'self_hosted'],
+    config_defaults: { messaging_provider: provider, direction: 'two_way', conflict_policy: 'manual' },
+    required_config: [...required], secret_fields: [...secrets], scopes: [],
+    webhook_events: ['message_received'], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'provider_probe'],
+    package_no: 51, tab: 2, tab_key: 'messaging', label_ar: labelAr, default_enabled: false,
+    native_features: [...features], pagination, hosts: [...hosts],
+    settings_key: `integrations.${key}`, report_key: `connector_${key}`,
+    outbox: 'automation_event_outbox', direction: 'two_way', conflict_policy: 'manual', field_mapping: true,
+  })),
+
 ];
 
 export const connectorTemplate = (key: string): ConnectorTemplate | null =>

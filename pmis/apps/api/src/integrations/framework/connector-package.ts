@@ -1,20 +1,17 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { CONNECTOR_TEMPLATES } from './connector-templates';
 
 /**
- * Connector packages 2/3/4/51 (Teams Graph, Zoom, Google Meet, extra
- * messaging): the shared pure rules wired into the main external-integrations
- * service. One catalogue entry per package (ar/en, OFF by default), sealed
- * secret fields only (never env), a Test Connection fingerprint proof bound
- * to the exact tested config + secret envelope before activation, native
- * pagination followed inbound, and the native request builders for the extra
- * messaging providers. No secret material is ever returned: a proof is an
- * HMAC keyed with the sealing key, with a short expiry.
+ * Connector packages 2/3/4/51 pure rules. The catalogue itself lives ONLY
+ * in connector-templates.ts (the one central catalogue); every entry and
+ * package-51 spec below is derived from it, never a parallel list.
+ * Package 51 is seven independent connections. Sealed secrets only (never
+ * env), fingerprint proof before activation, native pagination followed
+ * to exhaustion, native request builders. No secret is ever returned.
  */
 export type PaginationStyle =
   | 'nextLink' | 'next_page_token' | 'nextPageToken'
   | 'before_cursor' | 'page' | 'offset' | 'link_header' | 'webhook' | 'none';
-/** Unified catalogue tab 2 (messaging & meetings) of the 9-tab framework:
- *  every package below lives in this one tab, OFF by default, ar/en. */
 export const CONNECTOR_CATALOG_TAB = {
   tab: 2, key: 'messaging', labelEn: 'Messaging & meetings',
   labelAr: 'المراسلة والاجتماعات', defaultEnabled: false,
@@ -27,58 +24,45 @@ export interface ConnectorPackageEntry {
   outbox: 'automation_event_outbox'; direction: 'two_way';
   conflictPolicy: 'manual'; fieldMapping: true;
 }
-export const CONNECTOR_PACKAGES: ConnectorPackageEntry[] = [
-  { key: 'teams', packageNo: 2, labelEn: 'Microsoft Teams', labelAr: 'مايكروسوفت تيمز', defaultEnabled: false,
-    secretFields: ['webhook_url', 'security_token', 'client_secret'],
-    nativeFeatures: ['channel_message', 'online_meeting', 'recording', 'transcript', 'attendance', 'subscriptions'],
-    pagination: 'nextLink',
-    hosts: ['graph.microsoft.com', 'graph.microsoft.us', 'microsoftgraph.chinacloudapi.cn', 'login.microsoftonline.com', 'login.microsoftonline.us', 'login.partner.microsoftonline.cn'],
-    tab: 2, tabKey: 'messaging', settingsKey: 'integrations.teams', reportKey: 'connector_teams', outbox: 'automation_event_outbox', direction: 'two_way', conflictPolicy: 'manual', fieldMapping: true },
-  { key: 'zoom', packageNo: 3, labelEn: 'Zoom', labelAr: 'زووم', defaultEnabled: false,
-    secretFields: ['client_secret', 'webhook_secret_token'],
-    nativeFeatures: ['meeting_create', 'meeting_cancel', 'invites', 'recording', 'transcript', 'attendance', 'webhook'],
-    pagination: 'next_page_token', hosts: ['api.zoom.us', 'zoom.us'],
-    tab: 2, tabKey: 'messaging', settingsKey: 'integrations.zoom', reportKey: 'connector_zoom', outbox: 'automation_event_outbox', direction: 'two_way', conflictPolicy: 'manual', fieldMapping: true },
-  { key: 'google_meet', packageNo: 4, labelEn: 'Google Meet', labelAr: 'جوجل ميت', defaultEnabled: false,
-    secretFields: ['client_secret', 'refresh_token'],
-    nativeFeatures: ['conference_create', 'conference_update', 'conference_cancel', 'import', 'attendance', 'watch', 'push'],
-    pagination: 'nextPageToken', hosts: ['www.googleapis.com', 'oauth2.googleapis.com', 'meet.googleapis.com'],
-    tab: 2, tabKey: 'messaging', settingsKey: 'integrations.google_meet', reportKey: 'connector_google_meet', outbox: 'automation_event_outbox', direction: 'two_way', conflictPolicy: 'manual', fieldMapping: true },
-  { key: 'extra_messaging', packageNo: 51, labelEn: 'Extra messaging channels', labelAr: 'قنوات مراسلة إضافية', defaultEnabled: false,
-    secretFields: ['bot_token', 'auth_token'],
-    nativeFeatures: ['discord', 'mattermost', 'rocket_chat', 'webex', 'jitsi', 'viber', 'signal'],
-    pagination: 'before_cursor', hosts: ['discord.com', 'webexapis.com', 'chatapi.viber.com'],
-    tab: 2, tabKey: 'messaging', settingsKey: 'integrations.extra_messaging', reportKey: 'connector_extra_messaging', outbox: 'automation_event_outbox', direction: 'two_way', conflictPolicy: 'manual', fieldMapping: true },
-];
+export const CONNECTOR_PACKAGES: ConnectorPackageEntry[] = CONNECTOR_TEMPLATES
+  .filter((t) => t.package_no !== undefined && [2, 3, 4, 51].includes(t.package_no))
+  .map((t) => ({
+    key: t.key, packageNo: t.package_no!, labelEn: t.display_name,
+    labelAr: t.label_ar ?? t.display_name, defaultEnabled: false as const,
+    secretFields: [...t.secret_fields], nativeFeatures: [...(t.native_features ?? [])],
+    pagination: (t.pagination ?? 'none') as PaginationStyle,
+    hosts: [...(t.hosts ?? [])], tab: 2 as const, tabKey: 'messaging' as const,
+    settingsKey: t.settings_key ?? `integrations.${t.key}`,
+    reportKey: t.report_key ?? `connector_${t.key}`,
+    outbox: 'automation_event_outbox' as const, direction: 'two_way' as const,
+    conflictPolicy: 'manual' as const, fieldMapping: true as const,
+  }));
 export const connectorPackage = (key: string): ConnectorPackageEntry | null =>
   CONNECTOR_PACKAGES.find((p) => p.key === key) ?? null;
 
-/** Package 51 providers: native send/test/list shapes, entered as data only. */
 export const EXTRA_MESSAGING_PROVIDERS = [
   'discord', 'mattermost', 'rocket_chat', 'webex', 'jitsi', 'viber', 'signal',
 ] as const;
 export type ExtraMessagingProvider = (typeof EXTRA_MESSAGING_PROVIDERS)[number];
+/** Independent connection kind per provider (own row/secret/proof/delete). */
+export const extraMessagingKind = (provider: ExtraMessagingProvider): string =>
+  `extra_${provider}`;
 export interface ExtraMessagingSpec {
-  provider: ExtraMessagingProvider; labelEn: string; labelAr: string;
+  provider: ExtraMessagingProvider; kind: string; labelEn: string; labelAr: string;
   configFields: string[]; secretFields: string[]; pagination: PaginationStyle;
-  host: string | null;
+  host: string | null; nativeFeatures: string[];
 }
-export const EXTRA_MESSAGING_SPECS: Record<ExtraMessagingProvider, ExtraMessagingSpec> = {
-  discord: { provider: 'discord', labelEn: 'Discord', labelAr: 'ديسكورد',
-    configFields: ['channel_id'], secretFields: ['bot_token'], pagination: 'before_cursor', host: 'discord.com' },
-  mattermost: { provider: 'mattermost', labelEn: 'Mattermost', labelAr: 'ماتيرموست',
-    configFields: ['server_url', 'channel_id'], secretFields: ['bot_token'], pagination: 'page', host: 'admin_server_url' },
-  rocket_chat: { provider: 'rocket_chat', labelEn: 'Rocket.Chat', labelAr: 'روكيت تشات',
-    configFields: ['server_url', 'room_id', 'sender'], secretFields: ['auth_token'], pagination: 'offset', host: 'admin_server_url' },
-  webex: { provider: 'webex', labelEn: 'Webex', labelAr: 'ويبكس',
-    configFields: ['room_id'], secretFields: ['bot_token'], pagination: 'link_header', host: 'webexapis.com' },
-  jitsi: { provider: 'jitsi', labelEn: 'Jitsi Meet', labelAr: 'جيتسي ميت',
-    configFields: ['server_url', 'room_id'], secretFields: [], pagination: 'webhook', host: 'admin_server_url' },
-  viber: { provider: 'viber', labelEn: 'Viber', labelAr: 'فايبر',
-    configFields: ['channel', 'sender'], secretFields: ['auth_token'], pagination: 'offset', host: 'chatapi.viber.com' },
-  signal: { provider: 'signal', labelEn: 'Signal', labelAr: 'سيجنال',
-    configFields: ['server_url', 'sender', 'channel'], secretFields: [], pagination: 'offset', host: 'admin_server_url' },
-};
+export const EXTRA_MESSAGING_SPECS = Object.fromEntries(
+  EXTRA_MESSAGING_PROVIDERS.map((provider) => {
+    const t = CONNECTOR_TEMPLATES.find((x) => x.key === extraMessagingKind(provider))!;
+    return [provider, {
+      provider, kind: t.key, labelEn: t.display_name, labelAr: t.label_ar ?? t.display_name,
+      configFields: [...t.required_config], secretFields: [...t.secret_fields],
+      pagination: (t.pagination ?? 'none') as PaginationStyle,
+      host: t.hosts?.[0] ?? null, nativeFeatures: [...(t.native_features ?? [])],
+    } satisfies ExtraMessagingSpec];
+  }),
+) as Record<ExtraMessagingProvider, ExtraMessagingSpec>;
 export const extraMessagingSpec = (v: unknown): ExtraMessagingSpec | null =>
   typeof v === 'string' && v in EXTRA_MESSAGING_SPECS
     ? EXTRA_MESSAGING_SPECS[v as ExtraMessagingProvider] : null;
@@ -127,12 +111,13 @@ export function extraMessagingSendRequest(
       url: 'https://webexapis.com/v1/messages',
       body: JSON.stringify({ roomId: str(config.room_id), text: message }) };
     case 'jitsi': return { method: 'GET', headers: {},
-      url: `${trimSlash(str(config.server_url))}/${encodeURIComponent(str(config.room_id))}` };
+      url: jitsiJoinUrl(config, env, title || str(config.sender) || 'Guest') };
     case 'viber': return { method: 'POST', headers: { ...json, 'X-Viber-Auth-Token': str(env.auth_token) },
       url: 'https://chatapi.viber.com/pa/send_message',
       body: JSON.stringify({ receiver: str(config.channel), type: 'text', text: message,
         sender: { name: str(config.sender).slice(0, 28) } }) };
-    case 'signal': return { method: 'POST', headers: json,
+    case 'signal': return { method: 'POST',
+      headers: { ...json, ...(str(env.auth_token) ? { Authorization: `Bearer ${str(env.auth_token)}` } : {}) },
       url: `${trimSlash(str(config.server_url))}/v2/send`,
       body: JSON.stringify({ message, number: str(config.sender), recipients: [str(config.channel)] }) };
   }
@@ -153,12 +138,14 @@ export function extraMessagingTestRequest(config: Json, env: Json): NativeReques
       url: `${trimSlash(str(config.server_url))}/api/v1/me` };
     case 'webex': return { method: 'GET', headers: { ...json, Authorization: `Bearer ${str(env.bot_token)}` },
       url: 'https://webexapis.com/v1/people/me' };
-    case 'jitsi': return extraMessagingSendRequest(config, env, '', '');
+    case 'jitsi': return { method: 'GET', headers: json,
+      url: `${trimSlash(str(config.server_url))}/config.js` };
     case 'viber': return { method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Viber-Auth-Token': str(env.auth_token) },
       url: 'https://chatapi.viber.com/pa/get_account_info', body: '{}' };
-    case 'signal': return { method: 'GET', headers: json,
-      url: `${trimSlash(str(config.server_url))}/v1/about` };
+    case 'signal': return { method: 'GET',
+      headers: { ...json, ...(str(env.auth_token) ? { Authorization: `Bearer ${str(env.auth_token)}` } : {}) },
+      url: `${trimSlash(str(config.server_url))}/v1/accounts` };
   }
 }
 /** One inbound list page request (native pagination); null when the provider
@@ -187,8 +174,9 @@ export function extraMessagingListRequest(
       headers: { 'Content-Type': 'application/json', 'X-Viber-Auth-Token': str(env.auth_token) },
       url: 'https://chatapi.viber.com/pa/get_online',
       body: JSON.stringify({ ids: [str(config.channel)] }) };
-    case 'signal': return { method: 'GET', headers: json,
-      url: `${trimSlash(str(config.server_url))}/v1/groups/${encodeURIComponent(str(config.sender))}` };
+    case 'signal': return { method: 'GET',
+      headers: { ...json, ...(str(env.auth_token) ? { Authorization: `Bearer ${str(env.auth_token)}` } : {}) },
+      url: `${trimSlash(str(config.server_url))}/v1/receive/${encodeURIComponent(str(config.sender))}` };
     case 'jitsi': return null; // inbound is the signed webhook door (pagination 'webhook')
   }
 }
@@ -225,7 +213,14 @@ export function extraMessagingPage(
     return { items, next: next && /^https:\/\/webexapis\.com\//.test(next) ? next : null };
   }
   if (provider === 'signal') {
-    const items = arr(body);
+    const raw = arr(body).length ? arr(body) : arr(b.messages);
+    const items = raw.map((m) => {
+      const env = (m.envelope && typeof m.envelope === 'object' ? m.envelope : {}) as Json;
+      const data = (env.dataMessage && typeof env.dataMessage === 'object' ? env.dataMessage : {}) as Json;
+      return { ...m, id: String(env.timestamp ?? m.timestamp ?? ''),
+        text: typeof data.message === 'string' ? data.message : null,
+        author: env.sourceNumber ?? env.source ?? null };
+    }).filter((m) => m.id);
     return { items, next: null };
   }
   if (provider === 'viber') {
@@ -292,7 +287,7 @@ export function withoutActivationProof(config: Json): Json {
  *  a repeated cursor stops instead of spinning. */
 export async function collectPages<T extends Json>(
   fetchPage: (cursor: string | null) => Promise<{ items: T[]; next: string | null }>,
-  idOf: (item: T) => string, maxPages = 50,
+  idOf: (item: T) => string, maxPages = Number.POSITIVE_INFINITY,
 ): Promise<{ items: T[]; pages: number; truncated: boolean }> {
   const seen = new Set<string>(); const items: T[] = []; const cursors = new Set<string>();
   let cursor: string | null = null; let pages = 0;
@@ -303,7 +298,7 @@ export async function collectPages<T extends Json>(
       if (!seen.has(id)) { seen.add(id); items.push(item); }
     }
     if (!page.next) return { items, pages, truncated: false };
-    if (cursors.has(page.next)) return { items, pages, truncated: true };
+    if (page.next === cursor || cursors.has(page.next)) return { items, pages, truncated: true };
     cursors.add(page.next); cursor = page.next;
   }
   return { items, pages, truncated: true };
@@ -422,4 +417,61 @@ export function connectorMobileStatus(
     key: p.key, label: lang === 'ar' ? p.labelAr : p.labelEn,
     enabled: states[p.key]?.enabled === true,
   }));
+}
+
+/** Jitsi signed join URL: HS256 JWT (app_id + sealed jwt_secret) when the
+ *  admin configured JWT auth; a plain room URL otherwise. The secret never
+ *  leaves the server except inside the signed token the guest presents. */
+export function jitsiJoinUrl(config: Json, env: Json, displayName: string): string {
+  const base = `${trimSlash(str(config.server_url))}/${encodeURIComponent(str(config.room_id))}`;
+  const appId = str(config.app_id); const secret = str(env.jwt_secret);
+  if (!appId || !secret) return base;
+  const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64({ alg: 'HS256', typ: 'JWT' });
+  const body = b64({
+    aud: appId, iss: appId, sub: new URL(str(config.server_url)).hostname,
+    room: str(config.room_id), iat: now, exp: now + 3600,
+    context: { user: { name: displayName.slice(0, 80),
+      moderator: config.moderator === true } },
+  });
+  const sig = createHmac('sha256', secret).update(`${head}.${body}`).digest('base64url');
+  return `${base}?jwt=${head}.${body}.${sig}`;
+}
+/** Native webhook registration request (Viber set_webhook with the sealed
+ *  webhook secret as its auth token header is not a thing: Viber signs
+ *  callbacks with the auth token; the admin callback URL is registered
+ *  here). Null for providers whose webhook is configured in their console. */
+export function extraMessagingWebhookRequest(
+  config: Json, env: Json, callbackUrl: string,
+): NativeRequest | null {
+  const spec = extraMessagingSpec(config.messaging_provider);
+  if (!spec || !/^https:\/\/[^/\s]+/.test(callbackUrl)) return null;
+  if (spec.provider === 'viber') return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Viber-Auth-Token': str(env.auth_token) },
+    url: 'https://chatapi.viber.com/pa/set_webhook',
+    body: JSON.stringify({ url: callbackUrl,
+      event_types: ['delivered', 'seen', 'failed', 'subscribed', 'unsubscribed', 'message'],
+      send_name: true, send_photo: false }),
+  };
+  if (spec.provider === 'signal') return {
+    method: 'GET',
+    headers: { Accept: 'application/json',
+      ...(str(env.auth_token) ? { Authorization: `Bearer ${str(env.auth_token)}` } : {}) },
+    url: `${trimSlash(str(config.server_url))}/v1/groups/${encodeURIComponent(str(config.sender))}`,
+  };
+  return null;
+}
+/** Viber broadcast to the configured receivers (native broadcast_message). */
+export function viberBroadcastRequest(
+  config: Json, env: Json, receivers: string[], text: string,
+): NativeRequest | null {
+  if (extraMessagingSpec(config.messaging_provider)?.provider !== 'viber'
+    || !receivers.length || receivers.length > 300) return null;
+  return { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Viber-Auth-Token': str(env.auth_token) },
+    url: 'https://chatapi.viber.com/pa/broadcast_message',
+    body: JSON.stringify({ broadcast_list: receivers, type: 'text',
+      text: text.slice(0, 7000), sender: { name: str(config.sender).slice(0, 28) } }) };
 }

@@ -29,8 +29,10 @@ export class ExtraMessagingSettingsController {
 
   @Delete('connection')
   @HttpCode(200)
-  deleteConnection(@Query('reason') reason: string | undefined) {
-    return this.svc.deleteConnection('extra_messaging', { reason });
+  deleteConnection(@Query('reason') reason: string | undefined,
+    @Query('provider') provider?: string) {
+    const kind = provider ? `extra_${provider}` : 'extra_messaging';
+    return this.svc.deleteConnection(kind, { reason });
   }
 
   @Get('report')

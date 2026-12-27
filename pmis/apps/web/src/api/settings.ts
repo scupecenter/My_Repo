@@ -1051,19 +1051,19 @@ export const useSaveExternalIntegration = () => {
 /** Teams Graph (99986): connection test, dispatch, meeting link create/update/cancel/sync. */
 type TeamsMeetingLink = { exists?: boolean; id?: string; meeting_id: string; status?: string; join_url?: string | null; recording_url?: string | null; transcript_url?: string | null; transcript_text?: string | null; attendance?: { email: string | null; role: string | null; total_seconds: number | null }[]; error?: string | null; synced_at?: string | null };
 type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; detail: string }[]; missing: string[] };
-export const useExtraMessagingTest = () => useMutation<{ ok: boolean; provider: string | null; missing: string[]; fingerprint: string | null; activation_proof_expires_at: string | null }, ApiError, { reason: string }>({
+export const useExtraMessagingTest = () => useMutation<{ ok: boolean; provider: string | null; missing: string[]; fingerprint: string | null; activation_proof_expires_at: string | null }, ApiError, { reason: string; provider?: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/extra-messaging/test-connection', { body }),
 });
-export const useExtraMessagingNotify = () => useMutation<{ ok: boolean; provider: string; external_id: string | null; join_url: string | null }, ApiError, { event_type: string; title: string; text: string; reason: string }>({
+export const useExtraMessagingNotify = () => useMutation<{ ok: boolean; provider: string; external_id: string | null; join_url: string | null }, ApiError, { event_type: string; title: string; text: string; provider?: string; reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/extra-messaging/notify', { body }),
 });
-export const useExtraMessagingMessages = () => useMutation<{ ok: boolean; provider: string; items: Record<string, unknown>[]; pages: number; truncated?: boolean; detail?: string }, ApiError, { reason: string }>({
+export const useExtraMessagingMessages = () => useMutation<{ ok: boolean; provider: string; items: Record<string, unknown>[]; pages: number; truncated?: boolean; detail?: string }, ApiError, { reason: string; provider?: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/extra-messaging/messages', { body }),
 });
 export const useDeleteExtraMessagingConnection = () => {
   const qc = useQueryClient();
-  return useMutation<{ deleted: boolean }, ApiError, { reason: string }>({
-    mutationFn: ({ reason }) => api.del('/settings/integrations/external/extra-messaging/connection', { query: { reason } }),
+  return useMutation<{ deleted: boolean }, ApiError, { reason: string; provider?: string }>({
+    mutationFn: ({ reason, provider }) => api.del('/settings/integrations/external/extra-messaging/connection', { query: { reason, provider } }),
     onSettled: () => refresh(qc, 'external-integrations'),
   });
 };
@@ -1078,7 +1078,7 @@ export const useDeleteConnectorConnection = () => {
     extra_messaging: '/settings/integrations/external/extra-messaging/connection',
   };
   return useMutation<{ deleted: boolean }, ApiError, { kind: string; reason: string }>({
-    mutationFn: ({ kind, reason }) => api.del(paths[kind]!, { query: { reason } }),
+    mutationFn: ({ kind, reason }) => api.del(paths[kind] ?? '/settings/integrations/external/extra-messaging/connection', { query: { reason, provider: kind.startsWith('extra_') && kind !== 'extra_messaging' ? kind.replace('extra_', '') : undefined } }),
     onSettled: () => refresh(qc, 'external-integrations'),
   });
 };

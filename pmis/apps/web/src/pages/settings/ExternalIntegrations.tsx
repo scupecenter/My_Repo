@@ -60,6 +60,20 @@ const m365Fields = (target: FieldDef[]): FieldDef[] => [
   { key: 'default_subfolders', label: 'extint.default_subfolders', type: 'text' },
 ];
 
+const extraFields = [
+  { key: 'server_url', label: 'extint.server_url', type: 'text' },
+  { key: 'channel_id', label: 'extint.channel_id', type: 'text' },
+  { key: 'room_id', label: 'extint.room_id', type: 'text' },
+  { key: 'channel', label: 'extint.channel', type: 'text' },
+  { key: 'sender', label: 'extint.sender', type: 'text' },
+  { key: 'app_id', label: 'extint.app_id', type: 'text' },
+  { key: 'moderator', label: 'extint.moderator', type: 'bool' },
+  { key: 'webhook_url', label: 'extint.webhook_url', type: 'text' },
+  { key: 'webhook_public_key', label: 'extint.webhook_public_key', type: 'text' },
+  { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
+  { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+  { key: 'field_mapping', label: 'extint.field_mapping', type: 'map' },
+] as const;
 /** Every kind's full config surface: the admin enters data here and activates, nothing else. */
 export const KIND_FIELDS: Record<string, FieldDef[]> = {
   scim: [
@@ -189,6 +203,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
     { key: 'field_mapping', label: 'extint.field_mapping', type: 'map' },
   ],
+  ...Object.fromEntries(['discord', 'mattermost', 'rocket_chat', 'webex', 'jitsi', 'viber', 'signal']
+    .map((provider) => [`extra_${provider}`, [...extraFields]])),
   slack: [
     { key: 'channel', label: 'extint.channel', type: 'text' },
     { key: 'workspace_name', label: 'extint.workspace_name', type: 'text' },
@@ -238,7 +254,14 @@ const SECRET_PARTS: Record<string, string[]> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
   google_meet: ['client_secret', 'refresh_token'],
-  extra_messaging: ['bot_token', 'auth_token'],
+  extra_messaging: ['bot_token', 'auth_token', 'jwt_secret', 'webhook_secret'],
+  extra_discord: ['bot_token', 'webhook_secret'],
+  extra_mattermost: ['bot_token', 'webhook_secret'],
+  extra_rocket_chat: ['auth_token', 'webhook_secret'],
+  extra_webex: ['bot_token', 'webhook_secret'],
+  extra_jitsi: ['jwt_secret', 'webhook_secret'],
+  extra_viber: ['auth_token', 'webhook_secret'],
+  extra_signal: ['auth_token', 'webhook_secret'],
 };
 
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */
@@ -456,7 +479,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
         <FormDialog open={deleteOpen && item.kind !== 'jira'} onClose={() => setDeleteOpen(false)} title={t('extint.delete_config')} testid={`extint-delete-${item.kind}`} onSubmit={async (reason) => {
           // Packages 2/3/4/51 delete through their dedicated door (config + sealed
           // secret wiped, Zoom OAuth state cleared); other kinds wipe via save.
-          if (['teams', 'zoom', 'google_meet', 'extra_messaging'].includes(item.kind)) {
+          if (['teams', 'zoom', 'google_meet', 'extra_messaging'].includes(item.kind) || item.kind.startsWith('extra_')) {
             await connectorDelete.mutateAsync({ kind: item.kind, reason });
           } else {
             await save.mutateAsync({ kind: item.kind, enabled: false, config: {}, clear_secret: true, reason });
@@ -1419,7 +1442,7 @@ function ErpActivity() {
 
 /** Package 51 activity: native Test Connection (fingerprint proof) and the
  *  inbound list with native pagination; OFF until activated in the card above. */
-function ExtraMessagingActivity() {
+function ExtraMessagingActivity({ provider }: { provider?: string }) {
   const { t } = useTranslation();
   const test = useExtraMessagingTest();
   const messages = useExtraMessagingMessages();
@@ -1433,23 +1456,23 @@ function ExtraMessagingActivity() {
       <p className="text-sm text-mute">{t('extint.desc_extra_messaging')}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" className="btn text-sm" data-testid="extint-extra-test" disabled={test.isPending}
-          onClick={() => test.mutate({ reason: 'Extra messaging connection test from settings.' }, {
+          onClick={() => test.mutate({ reason: 'Extra messaging connection test from settings.', provider }, {
             onSuccess: (r) => setResult(`${r.ok ? t('extint.test_ok') : t('extint.test_failed')}`
               + `${r.provider ? ` · ${r.provider}` : ''}${r.fingerprint ? ` · ${r.fingerprint}` : ''}`),
             onError: (e) => setResult(errText(e, t)),
           })}>{t('extint.test_connection')}</button>
         <button type="button" className="btn text-sm" data-testid="extint-extra-messages" disabled={messages.isPending}
-          onClick={() => messages.mutate({ reason: 'List extra messaging inbound messages from settings.' }, {
+          onClick={() => messages.mutate({ reason: 'List extra messaging inbound messages from settings.', provider }, {
             onSuccess: (r) => setResult(r.detail ?? `${r.provider}: ${r.items.length} · ${r.pages}`),
             onError: (e) => setResult(errText(e, t)),
           })}>{t('extint.messages')}</button>
         <button type="button" className="btn text-sm" data-testid="extint-extra-notify" disabled={notify.isPending}
-          onClick={() => notify.mutate({ event_type: 'task_created', title: 'Test', text: 'Extra messaging test from settings.', reason: 'Extra messaging notify from settings.' }, {
+          onClick={() => notify.mutate({ event_type: 'task_created', title: 'Test', text: 'Extra messaging test from settings.', provider, reason: 'Extra messaging notify from settings.' }, {
             onSuccess: (r) => setResult(`${r.provider}: ${r.external_id ?? r.join_url ?? 'ok'}`),
             onError: (e) => setResult(errText(e, t)),
           })}>{t('extint.notify')}</button>
         <button type="button" className="btn text-sm" data-testid="extint-extra-delete" disabled={deleteConnection.isPending}
-          onClick={() => deleteConnection.mutate({ reason: 'Delete extra messaging connection from settings.' }, {
+          onClick={() => deleteConnection.mutate({ reason: 'Delete extra messaging connection from settings.', provider }, {
             onSuccess: () => setResult(t('extint.deleted')),
             onError: (e) => setResult(errText(e, t)),
           })}>{t('extint.delete_config')}</button>
@@ -1465,7 +1488,7 @@ function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
   if (kind === 'slack') return <SlackActivity ar={ar} />;
   if (kind === 'zoom') return <ZoomActivity ar={ar} />;
   if (kind === 'google_meet') return <GoogleMeetActivity />;
-  if (kind === 'extra_messaging') return <ExtraMessagingActivity />;
+  if (kind === 'extra_messaging' || kind.startsWith('extra_')) return <ExtraMessagingActivity provider={kind === 'extra_messaging' ? undefined : kind.replace('extra_', '')} />;
   if (kind === 'jira') return <JiraActivity ar={ar} />;
   if (kind === 'erp') return <ErpActivity />;
   // __MORE_ACTIVITIES__

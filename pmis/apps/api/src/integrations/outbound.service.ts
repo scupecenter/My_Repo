@@ -21,7 +21,7 @@ import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } fro
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
 
-import { activationProof, activationProofValid, proofFingerprint, ACTIVATION_PROOF_TTL_MS, connectorPackage } from "./framework/connector-package";
+import { activationProof, activationProofValid, proofFingerprint, ACTIVATION_PROOF_TTL_MS, CONNECTOR_PACKAGES } from "./framework/connector-package";
 
 const EVERY_MS = 30_000;
 
@@ -219,8 +219,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
    *  native pagination style per provider: Graph nextLink, Zoom next_page_token,
    *  Meet nextPageToken). */
   connectorCatalogue() {
-    return [connectorPackage("teams"), connectorPackage("zoom"),
-      connectorPackage("google_meet"), connectorPackage("extra_messaging")];
+    return CONNECTOR_PACKAGES; // derived from the one central catalogue
   }
 
   /** GET /settings/integrations/outbound/channels */
