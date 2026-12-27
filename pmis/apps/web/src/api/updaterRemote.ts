@@ -1,12 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
-/** Package 34: updater feed (OFF default). Package 41 remote catalog is
- * read/saved/deleted only through its own MarketplaceService door below. */
-interface UpdaterRemoteConfig {
-  updater_feed: { enabled: boolean; host: string; feed_url: string; support_centre_url: string; fingerprint: string;
-    support_link: { url: string | null; usable: boolean; probed: boolean; ok: boolean; detail: string };
-    current_version: string; approved_version: string; signing_key_configured: boolean };
+/** Packages 34/41: updater feed + signed remote marketplace catalog (OFF default). */
+export interface UpdaterRemoteConfig {
+  updater_feed: { enabled: boolean; host: string; feed_url: string; support_centre_url: string; fingerprint: string };
+  remote_catalog: { enabled: boolean; host: string; catalog_url: string; vendor_key_configured: boolean; fingerprint: string };
 }
 export const useUpdaterRemoteConfig = () =>
   useQuery({ queryKey: ["updater-remote-config"], retry: false, queryFn: () => api.get<UpdaterRemoteConfig>("/settings/updater/config") });
@@ -24,36 +22,27 @@ export function useWipeUpdaterRemote() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ["updater-remote-config"] }),
   });
 }
-interface UpdaterFeedTestResult { ok: boolean; detail: string; fingerprint: string }
 export const useUpdaterFeedTest = () =>
-  useMutation({ mutationFn: (body: Record<string, unknown>) => api.post<UpdaterFeedTestResult>("/settings/updater/feed/test", { body }) });
-export const useUpdaterFeedCheck = () =>
-  useMutation({ mutationFn: () => api.post("/settings/updater/feed/check", { body: {} }) });
-export function useUpdaterFeedApply() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { reason: string; fingerprint: string }) => api.post("/settings/updater/feed/apply", { body: v }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["updater-remote-config"] }),
-  });
-}
-/** Package 41 door (MarketplaceService): sealed secret, presence only. */
-interface RemoteCatalogConfig { enabled: boolean; catalog_url: string; secret_configured: boolean; version: number; config_fingerprint: string }
-export const useRemoteCatalogConfig = () =>
-  useQuery({ queryKey: ["marketplace-remote-config"], retry: false, queryFn: () => api.get<RemoteCatalogConfig>("/settings/marketplace/remote") });
-export function useSaveRemoteCatalog() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: { enabled: boolean; catalog_url: string; secret?: string; reason: string }) =>
-      api.put<RemoteCatalogConfig>("/settings/marketplace/remote", { body }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["marketplace-remote-config"] }),
-  });
-}
-export function useDeleteRemoteCatalog() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { reason: string }) => api.del("/settings/marketplace/remote", { body: v }),
-    onSettled: () => void qc.invalidateQueries({ queryKey: ["marketplace-remote-config"] }),
-  });
-}
+  useMutation({ mutationFn: () => api.post("/settings/updater/feed/test", { body: {} }) });
 export const useRemoteCatalog = () =>
-  useMutation({ mutationFn: () => api.post("/settings/marketplace/remote/browse", { body: {} }) });
+  useMutation({ mutationFn: () => api.post("/settings/marketplace/remote-catalog", { body: {} }) });
+
+/** Package 34 point 9: Updater/Support Mobile + Report Center (read-only, no secrets/URLs). */
+export interface UpdaterMobileSummary {
+  surface: "mobile"; connector: "updater_support"; read_only: true;
+  enabled: boolean; host_configured: boolean; feed_configured: boolean; support_centre_configured: boolean;
+  cases_total: number; cases_open: number; cases_breached: number; cases_resolved: number;
+  last_case_at: string | null;
+}
+export interface UpdaterReportCenter {
+  surface: "report_center"; connector: "updater_support"; read_only: true;
+  enabled: boolean; host_configured: boolean; feed_configured: boolean; support_centre_configured: boolean;
+  totals: { cases: number; open: number; breached: number; resolved: number };
+  by_status: { key: string; count: number }[];
+  by_severity: { key: string; count: number }[];
+  recent: { id: string | null; status: string | null; severity: string | null; opened_at: string | null; resolved_at: string | null; breached: boolean }[];
+}
+export const useUpdaterMobileSummary = () =>
+  useQuery({ queryKey: ["updater-mobile-summary"], retry: false, queryFn: () => api.get<UpdaterMobileSummary>("/settings/updater/mobile-summary") });
+export const useUpdaterReportCenter = () =>
+  useQuery({ queryKey: ["updater-report-center"], retry: false, queryFn: () => api.get<UpdaterReportCenter>("/settings/updater/report-center") });

@@ -13,16 +13,16 @@ export class UpdaterMarketplaceRemoteController {
   saveConfig(@Body() body: never) { return this.svc.saveConfig(body); }
 
   @Post("updater/feed/test")
-  testFeed(@Body() body: never) { return this.svc.testFeed(body ?? {}); }
+  testFeed() { return this.svc.testFeed(); }
 
   @Post("updater/feed/check")
-  check(@Body() body: never) { return this.svc.checkUpdate(body ?? {}); }
+  check(@Body() body: never) { return this.svc.checkUpdate(body); }
 
-  @Post("updater/feed/apply")
-  apply(@Body() body: never) { return this.svc.applyUpdate(body ?? {}); }
+  @Get("updater/mobile-summary")
+  mobileSummary() { return this.svc.mobileSummary(); }
 
-  @Get("updater/support-link")
-  supportLink() { return this.svc.supportLink(); }
+  @Get("updater/report-center")
+  reportCenter() { return this.svc.reportCenter(); }
 
   @Post("updater/wipe")
   wipe(@Body() body: { key?: string; reason?: string }) { return this.svc.wipe(String(body?.key ?? "updater.feed"), String(body?.reason ?? "")); }
