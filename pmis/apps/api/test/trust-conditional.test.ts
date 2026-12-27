@@ -511,4 +511,20 @@ describe('package 39 completion (env/PKCS11/catalog/surfaces/RLS/outbox)', () =>
     expect(mig).toContain("'excel_signing','vendor_keys'");
     expect(read('../src/trust/trust-conditional.service.ts')).toContain('automation_event_outbox');
   });
+  it('central pagination/field-mapping/conflict/retry/DLQ/log config round-trips the strict save schema', () => {
+    const templates = read('../src/integrations/framework/connector-templates.ts');
+    for (const s of ["direction: 'outbound'", "conflict_policy: 'manual'", 'field_map:',
+      "pagination: { style: 'cursor', page_size: 100 }",
+      'retry: { max_attempts: 5, backoff_minutes: [1, 5, 15, 60] }',
+      "dead_letter: true, outbox: 'automation_event_outbox', delivery_log: 'intfw_events'"]) {
+      expect(templates, s).toContain(s);
+    }
+    const svc = read('../src/integrations/framework/integration-framework.service.ts');
+    for (const s of ["'newest_wins'", 'fk_entity:', 'pagination: z.object({', 'retry: z.object({',
+      'dead_letter: z.boolean()', "outbox: z.literal('automation_event_outbox')",
+      "delivery_log: z.literal('intfw_events')", 'imposed: z.boolean()', 'pkcs11_mode: z.enum(']) {
+      expect(svc, s).toContain(s);
+    }
+    expect(read('../src/trust/trust-conditional.service.ts')).toContain('dead_letter: true');
+  });
 });

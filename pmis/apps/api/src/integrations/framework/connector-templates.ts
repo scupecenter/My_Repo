@@ -242,7 +242,21 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     catalog_tab: 'security', default_enabled: false,
     label_ar: 'إدارة المفاتيح / وحدة أمن العتاد', label_en: 'KMS / HSM / PKCS#11',
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { imposed: false, provider: 'aws_kms', pkcs11_mode: 'network_https' },
+    config_defaults: {
+      imposed: false, provider: 'aws_kms', pkcs11_mode: 'network_https',
+      // Central connector contract (one engine, package 1): key-metadata
+      // sync mapping/conflict/pagination and delivery reliability ride the
+      // shared field_map, automation_event_outbox and intfw_events log.
+      direction: 'outbound', conflict_policy: 'manual', sync_interval_minutes: 15,
+      field_map: [
+        { source: 'key_id', target: 'kid', required: true, transform: 'trim' },
+        { source: 'provider', target: 'provider', transform: 'lower' },
+        { source: 'key_version', target: 'key_version', transform: 'number' },
+      ],
+      pagination: { style: 'cursor', page_size: 100 },
+      retry: { max_attempts: 5, backoff_minutes: [1, 5, 15, 60] },
+      dead_letter: true, outbox: 'automation_event_outbox', delivery_log: 'intfw_events',
+    },
     required_config: ['provider', 'key_id', 'endpoint'],
     secret_fields: ['key_provider_secret'],
     scopes: [{ name: 'sign', purpose: 'Sign inside the provider; the private key never enters this system.' }, { name: 'verify', purpose: 'Verify artefacts inside the provider through the rotation overlap.' }],

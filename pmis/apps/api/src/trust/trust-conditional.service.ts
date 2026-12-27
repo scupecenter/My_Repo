@@ -207,7 +207,9 @@ export class TrustConditionalService implements OnModuleInit {
   private async emitTrust(event: string, subject: Record<string, unknown>, dedupe: string): Promise<void> {
     await this.db.execute(Prisma.sql`
       INSERT INTO automation_event_outbox (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
-      VALUES ('trust', ${event}::text, ${JSON.stringify(subject)}::jsonb, 'trust:kms_hsm',
+      VALUES ('trust', ${event}::text,
+        ${JSON.stringify({ ...subject, retry_policy: { max_attempts: 5, backoff_minutes: [1, 5, 15, 60] },
+          dead_letter: true, delivery_log: 'intfw_events' })}::jsonb, 'trust:kms_hsm',
         ${dedupe}::text, 'pending', 0, now())
       ON CONFLICT (dedupe_key) DO NOTHING`).catch(() => undefined);
   }
