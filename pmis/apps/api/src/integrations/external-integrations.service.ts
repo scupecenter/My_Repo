@@ -17,6 +17,7 @@ import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
 import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
 import { scimFilterUserName } from '../common/scim-filter';
+import { scimCustomAttrs, scimPageSlice } from '../common/scim-mapping';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
 import { JobRunsService } from '../jobs/job-runs.service';
@@ -1199,14 +1200,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     await this.requireScim(auth, ip);
     const b = parse(scimBody, raw);
     const email = (b.emails?.find((e) => e.primary)?.value ?? b.emails?.[0]?.value ?? b.userName).trim().toLowerCase();
-    // Field mapping: SCIM core attributes land on the local user through the
-    // one scim_upsert door (inbound applied locally, deduped by external_id;
-    // a conflicting email/external_id pair is refused by the door, never merged).
-    const attrs: Json = {};
-    if (b.name?.givenName) attrs.given_name = b.name.givenName;
-    if (b.name?.familyName) attrs.family_name = b.name.familyName;
-    if (b.title) attrs.title = b.title;
-    if (b.department) attrs.department = b.department;
+    // Field mapping (common/scim-mapping): core + enterprise + custom scalar
+    // attributes land namespaced through the one scim_upsert door (inbound
+    // applied locally, deduped by external_id; local-owned fields can never
+    // be written by provisioning; a conflicting email/external_id pair is
+    // refused by the door, never merged).
+    const attrs: Json = { ...scimCustomAttrs(b as unknown as Record<string, unknown>) };
     const payload = {
       external_id: b.externalId ?? b.userName, user_name: b.userName, email,
       display_name: b.displayName ?? '', active: b.active, attrs,
@@ -1220,14 +1219,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound'));
   }
 
-  /** SCIM pagination (RFC 7644 §3.4.2): 1-based startIndex, count bounded 1..200, no 100 cap. */
+  /** SCIM pagination (RFC 7644 §3.4.2): 1-based startIndex, count unbounded
+   *  (absent count returns everything; no page-size cap anywhere). */
   private scimPage<T>(items: T[], startIndex?: string, count?: string): Json {
-    const start = Math.max(1, Number.parseInt(startIndex ?? '1', 10) || 1);
-    const size = Math.min(200, Math.max(1, Number.parseInt(count ?? '200', 10) || 200));
-    const page = items.slice(start - 1, start - 1 + size);
     return {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
-      totalResults: items.length, startIndex: start, itemsPerPage: page.length, Resources: page,
+      ...scimPageSlice(items, startIndex, count),
     };
   }
 

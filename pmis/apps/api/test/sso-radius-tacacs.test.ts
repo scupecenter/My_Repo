@@ -2,13 +2,16 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaDeletePlan, aaaFingerprint,
-  buildRadiusAccessRequest, buildTacacsAuthenStart, parseTacacsReply,
+  aaaRetryPlan, buildRadiusAccessRequest, buildRadiusAccountingRequest,
+  buildTacacsAccountingRequest, buildTacacsAuthenStart, buildTacacsAuthorRequest,
+  parseRadiusAttributes, parseTacacsReply,
   radiusHidePassword, tacacsObfuscate, verifyRadiusResponse,
 } from '../src/sso/radius-tacacs';
 import {
   ssoActivationVerdict, ssoCertificateDaysLeft, ssoConfigProblems, ssoDeletePlan, ssoFingerprint,
 } from '../src/sso/sso-activation-gate';
 import { AAA_CONNECTOR_REGISTRATION } from '../src/sso/radius-tacacs';
+import { scimCustomAttrs, scimPageSlice } from '../src/common/scim-mapping';
 import { SSO_CONNECTOR_REGISTRATION } from '../src/sso/sso-activation-gate';
 
 /** Packages 10/57: SSO gate and RADIUS/TACACS+ native packets (mock vectors). */
@@ -105,5 +108,44 @@ describe('sso and aaa packages', () => {
     expect(ssoActivationVerdict({ cfg, testedFingerprint: null, testOk: false }).allowed).toBe(false);
     expect(ssoActivationVerdict({ cfg, testedFingerprint: ssoFingerprint(cfg), testOk: true }).allowed).toBe(true);
     expect(ssoDeletePlan('passkeys')).toHaveLength(4);
+  });
+  it('fingerprints cover the whole non-secret configuration, not only the endpoint', () => {
+    const base = { protocol: 'ldap' as const, enabled: true, endpoint: 'ldaps://dc.example.com',
+      clientId: 'cn=svc', secretSealed: true, envFallback: false, certificateExpiresAt: null };
+    expect(ssoFingerprint({ ...base, configDigest: 'a'.repeat(64) }))
+      .not.toBe(ssoFingerprint({ ...base, configDigest: 'b'.repeat(64) }));
+    const aaa = { protocol: 'radius' as const, host: '10.0.0.10', port: 1812,
+      secretSealed: true, enabled: true, timeoutMs: 5000, allowlist: ['10.0.0.10'] };
+    expect(aaaFingerprint(aaa)).not.toBe(aaaFingerprint({ ...aaa, allowlist: ['10.0.0.10', '10.0.0.11'] }));
+    expect(aaaFingerprint(aaa)).not.toBe(aaaFingerprint({ ...aaa, timeoutMs: 9000 }));
+  });
+  it('retries AAA with bounded backoff and one dedupe identity per attempt set', () => {
+    const plan = aaaRetryPlan('radius', 'noc.ops', 'fp');
+    expect(plan.attempts).toBe(3);
+    expect(plan.backoffMs).toEqual([250, 750]);
+    expect(plan.dedupeKey).toHaveLength(64);
+    expect(aaaRetryPlan('radius', 'noc.ops', 'fp').dedupeKey).toBe(plan.dedupeKey);
+  });
+  it('builds RADIUS accounting and TACACS+ author/accounting natively, parses attributes', () => {
+    const acct = buildRadiusAccountingRequest({ username: 'noc.ops', secret: 'shared',
+      statusType: 1, sessionId: 'sess-1', identifier: 7 });
+    expect(acct.packet[0]).toBe(4);
+    expect(parseRadiusAttributes(acct.packet).map((a) => a.type)).toEqual(expect.arrayContaining([1, 40, 44, 80]));
+    const author = buildTacacsAuthorRequest({ username: 'noc.ops', secret: 'shared', sessionId: 99,
+      args: ['service=shell', 'cmd=show'] });
+    expect(author.packet[1]).toBe(2);
+    const tacAcct = buildTacacsAccountingRequest({ username: 'noc.ops', secret: 'shared', sessionId: 100,
+      flags: 2, args: ['task_id=1'] });
+    expect(tacAcct.packet[1]).toBe(3);
+    expect(tacAcct.packet.includes(Buffer.from('task_id=1'))).toBe(false);
+  });
+  it('SCIM pagination is unbounded and custom mapping never overrides local-owned fields', () => {
+    const items = Array.from({ length: 500 }, (_, i) => i);
+    expect(scimPageSlice(items, '401', '500').Resources).toHaveLength(100);
+    expect(scimPageSlice(items).Resources).toHaveLength(500);
+    const attrs = scimCustomAttrs({ title: 'Tech', employeeNumber: 'E-1', role: 'admin',
+      'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': { department: 'NOC', costCenter: 'CC1' } });
+    expect(attrs).toMatchObject({ title: 'Tech', custom_employee_number: 'E-1', department: 'NOC', custom_cost_center: 'CC1' });
+    expect(attrs.role).toBeUndefined();
   });
 });

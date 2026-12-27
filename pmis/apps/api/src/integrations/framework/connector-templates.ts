@@ -142,8 +142,8 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'sso', provider: 'sso', display_name: 'Single sign-on (OIDC/SAML/LDAP/Passkeys)', auth_type: 'oauth2',
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { oidc_enabled: false, saml_enabled: false, ldap_enabled: false, jit_provision: false },
-    required_config: ['tenant_id', 'oidc_client_id'],
+    config_defaults: { enabled: false, oidc_enabled: false, saml_enabled: false, ldap_enabled: false, scim_enabled: false, passkeys_enabled: false, jit_provision: false },
+    required_config: [],
     secret_fields: ['client_secret', 'saml_idp_cert', 'ldap_bind_password'],
     scopes: [{ name: 'openid', purpose: 'Prove the signed-in identity through the identity provider.' }],
     webhook_events: [],
@@ -153,7 +153,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'aaa', provider: 'aaa', display_name: 'RADIUS / TACACS+ (network AAA)', auth_type: 'api_key',
     deployment_modes: ['self_hosted'],
-    config_defaults: { radius_port: 1812, tacacs_port: 49 },
+    config_defaults: { enabled: false, radius_port: 1812, tacacs_port: 49 },
     required_config: ['host', 'allowlist'],
     secret_fields: ['secret'],
     scopes: [],

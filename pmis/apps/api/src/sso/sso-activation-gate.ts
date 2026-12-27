@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
  * certificate expiry/rotation refusal, and the complete-delete plan.
  * Pure functions; no secret material in any return value.
  */
-export type SsoProtocol = 'oidc' | 'saml' | 'ldap' | 'entra' | 'passkeys';
+export type SsoProtocol = 'oidc' | 'saml' | 'ldap' | 'entra' | 'passkeys' | 'scim';
 
 /** Catalog registration (package 10): one identity-owned SSO connector. */
 export const SSO_CONNECTOR_REGISTRATION = { kind: 'sso', category: 'identity', owner_engine: 'identity', capabilities: ['oidc', 'saml', 'ldap', 'scim', 'passkeys'] } as const;
@@ -24,6 +24,9 @@ export interface SsoGateConfig {
   secretSealed: boolean;
   /** SHA-256 of the sealed envelope (never the secret); rotation changes the fingerprint. */
   secretDigest?: string;
+  /** SHA-256 of every non-secret configuration field (mapping, domains, JIT,
+   *  group sync, URLs): changing any of them while enabled needs a fresh test. */
+  configDigest?: string;
   /** True when any value still comes from an env fallback (refused). */
   envFallback: boolean;
   /** Signing-certificate expiry (SAML/OIDC), ISO date or null. */
@@ -57,7 +60,7 @@ export function ssoConfigProblems(cfg: SsoGateConfig, now: Date = new Date()): s
 export function ssoFingerprint(cfg: SsoGateConfig): string {
   return createHash('sha256').update(JSON.stringify({
     p: cfg.protocol, e: cfg.endpoint.toLowerCase(), c: cfg.clientId,
-    s: cfg.secretSealed, d: cfg.secretDigest ?? '',
+    s: cfg.secretSealed, d: cfg.secretDigest ?? '', g: cfg.configDigest ?? '',
   })).digest('hex');
 }
 

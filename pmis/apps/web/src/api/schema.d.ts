@@ -95700,7 +95700,7 @@ export interface operations {
                 filter?: string;
                 /** @description RFC 7644 pagination, 1-based. */
                 startIndex?: number;
-                /** @description RFC 7644 page size, bounded 1..200. */
+                /** @description RFC 7644 page size, unbounded; absent count returns everything. */
                 count?: number;
             };
             header?: never;
@@ -95755,7 +95755,13 @@ export interface operations {
     };
     scimListGroups: {
         parameters: {
-            query?: never;
+            query?: {
+                filter?: string;
+                /** @description RFC 7644 pagination, 1-based. */
+                startIndex?: number;
+                /** @description RFC 7644 page size, unbounded; absent count returns everything. */
+                count?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

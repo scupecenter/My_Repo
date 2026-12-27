@@ -22,6 +22,8 @@ export interface AaaConfig {
   secretDigest?: string;
   enabled: boolean;
   timeoutMs: number;
+  /** Exact allowlist at test time; part of the fingerprint. */
+  allowlist?: string[];
 }
 
 export const AAA_DEFAULT_PORT = { radius: 1812, tacacs: 49 } as const;
@@ -43,6 +45,7 @@ export function aaaConfigProblems(cfg: AaaConfig, allowlist: string[]): string[]
 export function aaaFingerprint(cfg: AaaConfig): string {
   return createHash('sha256').update(JSON.stringify({
     p: cfg.protocol, h: cfg.host.toLowerCase(), port: cfg.port, s: cfg.secretSealed, d: cfg.secretDigest ?? '',
+    a: [...(cfg.allowlist ?? [])].map((h) => h.toLowerCase()).sort(), t: cfg.timeoutMs,
   })).digest('hex');
 }
 
@@ -216,8 +219,9 @@ export function buildTacacsAuthenStart(input: {
 export function parseTacacsReply(
   packet: Buffer, secret: string, sessionId: number,
 ): { status: number; serverMessage: string } | null {
-  if (packet.length < 12) return null;
+  if (packet.length < 12 || packet.length > 65536) return null;
   if ((packet[0]! & 0xf0) !== 0xc0 || packet[1] !== TACACS_AUTHEN) return null;
+  if (packet[2]! % 2 !== 0) return null; // replies carry an even sequence number
   if (packet.readUInt32BE(4) !== (sessionId >>> 0)) return null;
   const length = packet.readUInt32BE(8);
   if (packet.length !== 12 + length || length < 6) return null;
@@ -227,4 +231,114 @@ export function parseTacacsReply(
     status: body[0]!,
     serverMessage: body.subarray(6, 6 + msgLen).toString('utf8'),
   };
+}
+
+/**
+ * Bounded retry for the AAA probe/authentication exchange: 3 attempts with
+ * fixed backoff. RADIUS retransmits the identical packet (same identifier
+ * and authenticator, RFC 2865 duplicate detection); TACACS+ reconnects.
+ * One dedupe key per (protocol, username, fingerprint) set, so a repeated
+ * submission is recognised, never double-applied. Exhaustion is a recorded
+ * failed test/audit row (the dead-letter surface is the audit log + the
+ * recorded test result; no second queue is created).
+ */
+export function aaaRetryPlan(protocol: 'radius' | 'tacacs', username: string, fingerprint: string):
+  { attempts: number; backoffMs: number[]; dedupeKey: string } {
+  return {
+    attempts: 3,
+    backoffMs: [250, 750],
+    dedupeKey: createHash('sha256').update(`${protocol}:${username.toLowerCase()}:${fingerprint}`).digest('hex'),
+  };
+}
+
+/** Parse RADIUS attributes (type/value) from a packet body; malformed tails stop the parse. */
+export function parseRadiusAttributes(packet: Buffer): Array<{ type: number; value: Buffer }> {
+  const out: Array<{ type: number; value: Buffer }> = [];
+  let off = 20;
+  while (off + 2 <= packet.length) {
+    const len = packet[off + 1]!;
+    if (len < 2 || off + len > packet.length) break;
+    out.push({ type: packet[off]!, value: packet.subarray(off + 2, off + len) });
+    off += len;
+  }
+  return out;
+}
+
+const RADIUS_ACCOUNTING_REQUEST = 4;
+const ATTR_ACCT_STATUS_TYPE = 40;
+const ATTR_ACCT_SESSION_ID = 44;
+
+/** RADIUS Accounting-Request (RFC 2866): authenticator MD5(code+id+len+zero16+attrs+secret). */
+export function buildRadiusAccountingRequest(input: {
+  username: string; secret: string; statusType: 1 | 2 | 3; sessionId: string;
+  nasIdentifier?: string; identifier?: number;
+}): RadiusRequest {
+  const identifier = input.identifier ?? randomBytes(1)[0]!;
+  const status = Buffer.alloc(4); status.writeUInt32BE(input.statusType, 0);
+  const attrs = Buffer.concat([
+    attribute(ATTR_USER_NAME, Buffer.from(input.username, 'utf8')),
+    attribute(ATTR_ACCT_STATUS_TYPE, status),
+    attribute(ATTR_ACCT_SESSION_ID, Buffer.from(input.sessionId, 'utf8')),
+    ...(input.nasIdentifier ? [attribute(ATTR_NAS_IDENTIFIER, Buffer.from(input.nasIdentifier, 'utf8'))] : []),
+    attribute(ATTR_MESSAGE_AUTHENTICATOR, Buffer.alloc(16)),
+  ]);
+  const header = Buffer.alloc(20);
+  header[0] = RADIUS_ACCOUNTING_REQUEST; header[1] = identifier;
+  header.writeUInt16BE(20 + attrs.length, 2);
+  const packet = Buffer.concat([header, attrs]);
+  const authenticator = createHash('md5')
+    .update(Buffer.concat([packet, Buffer.from(input.secret, 'utf8')])).digest();
+  authenticator.copy(packet, 4);
+  const mac = createHmac('md5', input.secret).update(packet).digest();
+  mac.copy(packet, packet.length - 16);
+  return { packet, identifier, authenticator };
+}
+
+// ------------------------------------------------- TACACS+ author/accounting
+export const TACACS_AUTHOR = 2;
+export const TACACS_ACCT = 3;
+
+function tacacsPacket(type: number, body: Buffer, secret: string, sessionId: number): Buffer {
+  const header = Buffer.alloc(12);
+  header[0] = 0xc0; header[1] = type; header[2] = 1; header[3] = 0;
+  header.writeUInt32BE(sessionId >>> 0, 4);
+  header.writeUInt32BE(body.length, 8);
+  return Buffer.concat([header, tacacsObfuscate(body, sessionId, secret, 0xc0, 1)]);
+}
+
+/** TACACS+ authorization REQUEST (RFC 8907 §5): authen method/type/service, user, port,
+ *  rem-addr and argument strings, obfuscated like every TACACS+ body. */
+export function buildTacacsAuthorRequest(input: {
+  username: string; secret: string; sessionId?: number; port?: string;
+  remoteAddress?: string; args: string[]; privLvl?: number;
+}): { packet: Buffer; sessionId: number } {
+  const sessionId = input.sessionId ?? randomBytes(4).readUInt32BE(0);
+  const user = Buffer.from(input.username, 'utf8');
+  const port = Buffer.from(input.port ?? 'tty0', 'utf8');
+  const remote = Buffer.from(input.remoteAddress ?? '', 'utf8');
+  const args = input.args.map((a) => Buffer.from(a, 'utf8'));
+  const body = Buffer.concat([
+    Buffer.from([2, input.privLvl ?? 1, 2, 1, user.length, port.length, remote.length, args.length]),
+    Buffer.from(args.map((a) => a.length)), user, port, remote, ...args,
+  ]);
+  return { packet: tacacsPacket(TACACS_AUTHOR, body, input.secret, sessionId), sessionId };
+}
+
+/** TACACS+ accounting REQUEST (RFC 8907 §6): flags (start/stop/watchdog), authen fields,
+ *  user/port/rem-addr and argument strings, obfuscated. */
+export function buildTacacsAccountingRequest(input: {
+  username: string; secret: string; sessionId?: number; port?: string;
+  remoteAddress?: string; flags: number; args: string[]; privLvl?: number;
+}): { packet: Buffer; sessionId: number } {
+  const sessionId = input.sessionId ?? randomBytes(4).readUInt32BE(0);
+  const user = Buffer.from(input.username, 'utf8');
+  const port = Buffer.from(input.port ?? 'tty0', 'utf8');
+  const remote = Buffer.from(input.remoteAddress ?? '', 'utf8');
+  const args = input.args.map((a) => Buffer.from(a, 'utf8'));
+  const body = Buffer.concat([
+    Buffer.from([input.flags & 0xff, 2, input.privLvl ?? 1, 2, 1,
+      user.length, port.length, remote.length, args.length]),
+    Buffer.from(args.map((a) => a.length)), user, port, remote, ...args,
+  ]);
+  return { packet: tacacsPacket(TACACS_ACCT, body, input.secret, sessionId), sessionId };
 }

@@ -197,3 +197,32 @@ URL, IdP entity id, IdP certificate, or an expired client-secret date).
   (public state, OIDC login/callback, SAML login/metadata/ACS, LDAP
   login, settings, test-connection, AAA get/save/test/delete, complete
   deletes, SCIM Groups CRUD + pagination).
+
+- Completion hardening (same carrier): every Test Connection door records
+  its result, SCIM included, and each fingerprint covers the whole
+  non-secret configuration (attribute/group mapping, domains, JIT, URLs,
+  bind mode; AAA allowlist and timeout), so changing any of it while
+  enabled needs a fresh test. The AAA database gate compares the recorded
+  fingerprint itself, not only ok/fresh. Complete SSO delete also removes
+  every SAML IdP row (sealed certificates) and OIDC group links.
+- SCIM pagination is unbounded (`count` absent returns everything) and
+  field mapping carries core, enterprise-extension and custom scalar
+  attributes namespaced (`custom_*`); local-owned fields (role,
+  permissions, admin flags) can never be written by provisioning, core
+  mapping wins conflicts, and a conflicting email/external_id pair is
+  refused, never merged.
+- AAA native surface: RADIUS Access-Request, Accounting-Request and
+  attribute parsing; TACACS+ authentication, authorization and accounting
+  requests. The probe retries 3 attempts with backoff (RADIUS retransmits
+  the identical packet for server-side dedupe; replies from a source other
+  than the allowlisted host are ignored; TACACS+ replies must carry an
+  even sequence number). Exhaustion is the recorded failed test plus the
+  audit row; no second queue/outbox is created — identity events stay on
+  the audit log and the one automation outbox.
+- Surfaces: the public SSO state (`GET /settings/sso/public`) is the one
+  read the web and mobile sign-in screens render from (off carriers name
+  nothing); identity reporting reads the audit log through Report Center
+  governance, never a parallel identity report store. Relations:
+  `sso_identities`/`sso_auth_states`/`sso_signin_proofs` link users and
+  `saml_idps`; group links link `groups`; AAA/SCIM configuration lives in
+  settings with sealed secrets only.

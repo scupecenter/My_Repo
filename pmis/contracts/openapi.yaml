@@ -7541,7 +7541,7 @@ paths:
       parameters:
       - {name: filter, in: query, required: false, schema: {type: string}}
       - {name: startIndex, in: query, required: false, schema: {type: integer, minimum: 1}, description: 'RFC 7644 pagination, 1-based.'}
-      - {name: count, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200}, description: 'RFC 7644 page size, bounded 1..200.'}
+      - {name: count, in: query, required: false, schema: {type: integer, minimum: 1}, description: 'RFC 7644 page size, unbounded; absent count returns everything.'}
       responses:
         '200':
           description: The users.
@@ -7556,7 +7556,12 @@ paths:
       summary: SCIM 2.0 - the groups (bearer token, public)
       description: |
         0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+        RFC 7644 pagination: 1-based `startIndex`, unbounded `count` (absent returns everything).
       security: []
+      parameters:
+      - {name: filter, in: query, required: false, schema: {type: string}}
+      - {name: startIndex, in: query, required: false, schema: {type: integer, minimum: 1}, description: 'RFC 7644 pagination, 1-based.'}
+      - {name: count, in: query, required: false, schema: {type: integer, minimum: 1}, description: 'RFC 7644 page size, unbounded; absent count returns everything.'}
       responses:
         '200':
           description: The groups.
