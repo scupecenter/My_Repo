@@ -295,10 +295,10 @@ echo "==> Services (no timers: scheduling, activation and delete live in Setting
 # restore test) owns cadence; nothing is scheduled by the installer or env.
 unit_timer() { # unit_timer NAME ONCALENDAR DESCRIPTION EXEC_ARG (calendar kept for call-site compatibility, unused)
   local t="$SYSTEM_DIR/infra/templates"
-  render_template "$t/db-job.service.tpl" "/etc/systemd/system/$1.service" DESCRIPTION="$3" PG_VER="$PG_VER" PG_CLUSTER="$PG_CLUSTER" \
+  render_template "$t/db-job.service.tpl" "$SYSTEM_UNIT_DIR/$1.service" DESCRIPTION="$3" PG_VER="$PG_VER" PG_CLUSTER="$PG_CLUSTER" \
     ENV_FILE="$ENV_FILE" LIB="$LIB" EXEC="$4" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION"
   systemctl disable -q --now "$1.timer" 2>/dev/null || true
-  rm -f "/etc/systemd/system/$1.timer"
+  rm -f "$SYSTEM_UNIT_DIR/$1.timer"
 }
 unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup '*-*-* 02:00:00' "nightly full database backup (pgBackRest)" "db-backup.sh full"
 unit_timer $SYSTEM_DB_JOB_PREFIX-check '*:0/15' "database backup and WAL archive check (every 15 minutes)" "db-backup-check.sh"
@@ -307,22 +307,22 @@ unit_timer $SYSTEM_DB_JOB_PREFIX-restore-test 'Sun *-*-* 04:00:00' "weekly resto
 if [[ -n $DB_BACKUP_WEEKLY_REPO ]]; then
   unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-weekly 'Sun *-*-* 02:10:00' "weekly full copy of the database (pgBackRest)" "db-backup.sh weekly"
 else
-  rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-basebackup-weekly.{service,timer}
+  rm -f $SYSTEM_UNIT_DIR/$SYSTEM_DB_JOB_PREFIX-basebackup-weekly.{service,timer}
 fi
 if [[ -n $DB_BACKUP_MONTHLY_REPO ]]; then
   unit_timer $SYSTEM_DB_JOB_PREFIX-basebackup-monthly '*-*-01 02:20:00' "monthly full copy of the database (pgBackRest)" "db-backup.sh monthly"
 else
-  rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-basebackup-monthly.{service,timer}
+  rm -f $SYSTEM_UNIT_DIR/$SYSTEM_DB_JOB_PREFIX-basebackup-monthly.{service,timer}
 fi
 if [[ -n $DB_DUMP_RESTIC_REPOSITORY ]]; then
   unit_timer $SYSTEM_DB_JOB_PREFIX-dump '*-*-* 03:00:00' "nightly pg_dump copy of the database (restic)" "db-dump.sh"
 else
-  rm -f /etc/systemd/system/$SYSTEM_DB_JOB_PREFIX-dump.{service,timer}
+  rm -f $SYSTEM_UNIT_DIR/$SYSTEM_DB_JOB_PREFIX-dump.{service,timer}
 fi
 systemctl daemon-reload
 for t in $SYSTEM_DB_JOB_PREFIX-basebackup $SYSTEM_DB_JOB_PREFIX-check $SYSTEM_DB_JOB_PREFIX-restore-drill $SYSTEM_DB_JOB_PREFIX-restore-test $SYSTEM_DB_JOB_PREFIX-basebackup-weekly $SYSTEM_DB_JOB_PREFIX-basebackup-monthly $SYSTEM_DB_JOB_PREFIX-dump; do
   systemctl disable -q --now "$t.timer" 2>/dev/null || true
-  rm -f "/etc/systemd/system/$t.timer"
+  rm -f "$SYSTEM_UNIT_DIR/$t.timer"
 done
 systemctl daemon-reload
 

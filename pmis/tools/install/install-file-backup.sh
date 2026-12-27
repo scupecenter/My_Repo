@@ -89,14 +89,14 @@ install -d -m 750 -o root -g "$SERVICE_USER" $SYSTEM_LIB_DIR
 install -m 750 -o root -g "$SERVICE_USER" "$SCRIPT" $SYSTEM_LIB_DIR/files-backup.sh   # a copy, so the service does not depend on the checkout
 install -m 750 -o root -g "$SERVICE_USER" "$(dirname "$SCRIPT")/files-restore-test.sh" $SYSTEM_LIB_DIR/files-restore-test.sh
 . "$SYSTEM_DIR/tools/install/lib-render.sh"
-render_template "$SYSTEM_DIR/infra/templates/files-backup.service.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT.service \
+render_template "$SYSTEM_DIR/infra/templates/files-backup.service.tpl" $SYSTEM_UNIT_DIR/$SYSTEM_FILES_BACKUP_UNIT.service \
   SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_API_UNIT="$SYSTEM_API_UNIT" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR" SYSTEM_CONF_DIR="$SYSTEM_CONF_DIR" SYSTEM_STAGING_DIR="$SYSTEM_STAGING_DIR" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR"
 # Weekly restore test: newest snapshot is recent, the repository reads, a sample of files restores with the listed size.
-render_template "$SYSTEM_DIR/infra/templates/files-restore-test.service.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT-restore-test.service \
+render_template "$SYSTEM_DIR/infra/templates/files-restore-test.service.tpl" $SYSTEM_UNIT_DIR/$SYSTEM_FILES_BACKUP_UNIT-restore-test.service \
   SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR"
 for t in $SYSTEM_FILES_BACKUP_UNIT $SYSTEM_FILES_BACKUP_UNIT-restore-test; do
   systemctl disable -q --now "$t.timer" 2>/dev/null || true
-  rm -f "/etc/systemd/system/$t.timer"
+  rm -f "$SYSTEM_UNIT_DIR/$t.timer"
 done
 systemctl daemon-reload
 echo "File backup services are installed; schedule and activation live in Settings > Backup (no installer timers)."
