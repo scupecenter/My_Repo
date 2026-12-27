@@ -234,7 +234,7 @@ export function requestPinnedHttps(
 export function requestPinnedHttpsBody(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
-): Promise<{ status: number; body: Buffer }> {
+): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
   return pinnedHttps(target, opts, opts.maxResponseBytes);
 }
 
@@ -242,7 +242,7 @@ function pinnedHttps(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
   maxResponseBytes: number | null,
-): Promise<{ status: number; body: Buffer }> {
+): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
   const { url: u, host, addresses } = target;
   const body = opts.body ?? "";
   const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
@@ -275,9 +275,11 @@ function pinnedHttps(
       },
       (res) => {
         const status = res.statusCode ?? 0;
+        const respHeaders: Record<string, string> = {};
+        for (const [hk, hv] of Object.entries(res.headers)) if (typeof hv === 'string') respHeaders[hk.toLowerCase()] = hv;
         if (maxResponseBytes === null) {
           res.destroy();
-          done(() => resolve({ status, body: Buffer.alloc(0) }));
+          done(() => resolve({ status, body: Buffer.alloc(0), headers: respHeaders }));
           return;
         }
         const fail = (e: Error) => {
@@ -313,7 +315,7 @@ function pinnedHttps(
           chunks.push(chunk);
         });
         stream.on("error", (e: Error) => done(() => reject(e)));
-        stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total) })));
+        stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total), headers: respHeaders })));
       },
     );
     req.on("error", (e) => done(() => reject(e)));

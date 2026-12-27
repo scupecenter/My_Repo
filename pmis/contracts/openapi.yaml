@@ -18790,7 +18790,7 @@ paths:
     delete:
       tags: [notifications]
       operationId: deleteMailProvider
-      summary: Complete delete of one email API provider (webhook secret, recorded test, suppressions)
+      summary: Complete delete of one email API provider (transport config, sealed API key, channel off, webhook secret, recorded test, suppressions, field mapping)
       requestBody:
         required: true
         content:
@@ -18803,6 +18803,57 @@ paths:
                 reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
         '200': { description: Deleted., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /admin/mail/provider/field-mapping:
+    put:
+      tags: [notifications]
+      operationId: saveMailProviderFieldMapping
+      summary: Save the custom provider-event Field Mapping (admin.settings, audited; a hard signal can never be mapped away from suppression)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, mapping, reason]
+              properties:
+                provider: { type: string, enum: [resend, sendgrid, mailgun] }
+                mapping: { type: object, additionalProperties: { type: string } }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /admin/mail/provider/delivery-events:
+    get:
+      tags: [notifications]
+      operationId: listMailDeliveryEvents
+      summary: Inbound Resend/SendGrid/Mailgun delivery log, cursor-paginated, applied to the local mail row (FK mail_id)
+      parameters:
+        - { name: provider, in: query, schema: { type: string, enum: [resend, sendgrid, mailgun] } }
+        - { name: kind, in: query, schema: { type: string } }
+        - { name: recipient, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': { description: Events., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /admin/mail/provider/resources:
+    get:
+      tags: [notifications]
+      operationId: listMailProviderResources
+      summary: Native provider list, paginated (Resend domains, SendGrid bounces, Mailgun domains) through the allowlist+pinned door
+      parameters:
+        - { name: provider, in: query, required: true, schema: { type: string, enum: [resend, sendgrid, mailgun] } }
+        - $ref: '#/components/parameters/Limit'
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: One page with next_cursor., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }

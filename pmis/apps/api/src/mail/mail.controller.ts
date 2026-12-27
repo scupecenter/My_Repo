@@ -59,6 +59,21 @@ export class MailController {
   deleteProvider(@Body() body: unknown) {
     return this.mail.deleteProvider(body);
   }
+
+  @Put('provider/field-mapping')
+  saveFieldMapping(@Body() body: unknown) {
+    return this.mail.saveFieldMapping(body);
+  }
+
+  @Get('provider/delivery-events')
+  deliveryEvents(@Query() q: Record<string, unknown>) {
+    return this.mail.deliveryEvents(q);
+  }
+
+  @Get('provider/resources')
+  providerResources(@Query() q: Record<string, unknown>) {
+    return this.mail.providerResources(q);
+  }
 }
 
 /** Signed Resend/SendGrid/Mailgun delivery webhooks (package 7, no session). */

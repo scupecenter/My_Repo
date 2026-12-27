@@ -659,6 +659,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | job_runs | KEEP | Job runs (append-only). |
 | deployments | KEEP | Deployment log. |
 | mail_outbox | KEEP | Outgoing mail log with its own retention purge; see Open. |
+| mail_delivery_events | KEEP | Inbound provider delivery log (package 7), applied to mail_outbox by FK; append-only log like mail_outbox. |
+| mail_suppressions | KEEP | Provider-feedback suppression list (package 7); deleting it would re-mail hard-bounced/complained addresses. |
 | outbound_channels | KEEP | Settings of the messenger channels (WhatsApp, SMS, Telegram, mock): on or off, sender, templates, retry, and the encrypted key. Configuration, like `outbound_destinations`. |
 | status_transitions | KEEP | Approved state transitions (append-only by design, derived from step ledgers); see Open. |
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |

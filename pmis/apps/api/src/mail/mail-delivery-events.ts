@@ -12,7 +12,7 @@ import { createHash, createHmac, createVerify, timingSafeEqual } from 'node:cryp
  */
 export type MailDeliveryProvider = 'resend' | 'sendgrid' | 'mailgun';
 export type MailDeliveryKind =
-  | 'delivered' | 'hard_bounce' | 'soft_bounce' | 'complaint' | 'dropped'
+  | 'sent' | 'delivered' | 'hard_bounce' | 'soft_bounce' | 'complaint' | 'dropped'
   | 'deferred' | 'opened' | 'clicked' | 'unsubscribed' | 'unknown';
 
 export interface MailDeliveryEvent {
@@ -27,11 +27,16 @@ export interface MailDeliveryEvent {
   dedupeKey: string;
   /** Hard bounce, complaint and unsubscribe suppress future sends. */
   suppress: boolean;
+  /** Local outcome after field mapping (custom mapping may rename it). */
+  localOutcome: string;
+  /** True when a custom mapping tried to unsuppress a hard signal. */
+  conflict: boolean;
   /** Retryable provider feedback (deferred / soft bounce). */
   retryable: boolean;
 }
 
 const KIND: Record<string, MailDeliveryKind> = {
+  'email.sent': 'sent', accepted: 'sent', processed: 'sent',
   'email.delivered': 'delivered', delivered: 'delivered',
   'email.bounced': 'hard_bounce', bounce: 'hard_bounce', bounced: 'hard_bounce',
   'email.complained': 'complaint', spamreport: 'complaint', complained: 'complaint',
@@ -49,15 +54,40 @@ function num(v: unknown): number | null {
   const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
   return Number.isFinite(n) ? n : null;
 }
+const LOCAL_OUTCOME: Record<MailDeliveryKind, string> = {
+  sent: 'sent', delivered: 'delivered', hard_bounce: 'bounced', soft_bounce: 'deferred',
+  complaint: 'complained', dropped: 'bounced', deferred: 'deferred', opened: 'opened',
+  clicked: 'clicked', unsubscribed: 'unsubscribed', unknown: 'recorded',
+};
 function finish(provider: MailDeliveryProvider, kind: MailDeliveryKind,
-  messageId: string | null, recipient: string | null, at: number | null): MailDeliveryEvent {
+  messageId: string | null, recipient: string | null, at: number | null,
+  eventId: string | null = null): MailDeliveryEvent {
   const dedupeKey = createHash('sha256')
-    .update([provider, kind, messageId ?? '', recipient ?? '', at ?? ''].join('|')).digest('hex');
+    .update([provider, kind, eventId ?? messageId ?? '', recipient ?? '', at ?? ''].join('|')).digest('hex');
   return {
     provider, kind, messageId, recipient, at, dedupeKey,
     suppress: kind === 'hard_bounce' || kind === 'complaint' || kind === 'unsubscribed',
     retryable: kind === 'deferred' || kind === 'soft_bounce',
+    localOutcome: LOCAL_OUTCOME[kind], conflict: false,
   };
+}
+
+/**
+ * Custom Field Mapping (package 7 repair): an admin mapping renames the local
+ * outcome per provider kind, but a hard signal (hard bounce / complaint /
+ * unsubscribe) can never be mapped away from suppression: that attempt is a
+ * conflict, suppression stands, and the event is flagged for the admin list.
+ */
+export function applyMailFieldMapping(
+  events: MailDeliveryEvent[], custom: Record<string, string> | null | undefined,
+): MailDeliveryEvent[] {
+  if (!custom) return events;
+  return events.map((e) => {
+    const want = custom[e.kind];
+    if (!want || !/^[a-z][a-z0-9_]{1,40}$/.test(want)) return e;
+    if (e.suppress && want !== e.localOutcome) return { ...e, conflict: true };
+    return { ...e, localOutcome: want };
+  });
 }
 
 /** One provider payload (already signature-verified) to normalised events. */
@@ -68,7 +98,7 @@ export function parseMailDeliveryEvents(
     return payload.map((e) => {
       const o = (e ?? {}) as Record<string, unknown>;
       return finish(provider, KIND[String(o.event ?? '')] ?? 'unknown',
-        str(o.sg_message_id), str(o.email), num(o.timestamp));
+        str(o.sg_message_id), str(o.email), num(o.timestamp), str(o.sg_event_id));
     });
   }
   const o = (payload ?? {}) as Record<string, unknown>;
@@ -76,7 +106,7 @@ export function parseMailDeliveryEvents(
     const data = (o.data ?? {}) as Record<string, unknown>;
     const to = Array.isArray(data.to) ? str(data.to[0]) : str(data.to);
     return [finish(provider, KIND[String(o.type ?? '')] ?? 'unknown',
-      str(data.email_id), to, num(Date.parse(String(o.created_at ?? '')) / 1000))];
+      str(data.email_id), to, num(Date.parse(String(o.created_at ?? '')) / 1000), str(o.id) ?? str(data.id))];
   }
   const ev = (o['event-data'] ?? o) as Record<string, unknown>;
   const msg = (ev.message ?? {}) as Record<string, unknown>;
@@ -85,7 +115,7 @@ export function parseMailDeliveryEvents(
   let kind = KIND[String(ev.event ?? '')] ?? 'unknown';
   if (kind === 'hard_bounce' && String(delivery.severity ?? '') === 'temporary') kind = 'soft_bounce';
   return [finish(provider, kind, str(headers['message-id']),
-    str(ev.recipient), num(ev.timestamp))];
+    str(ev.recipient), num(ev.timestamp), str(ev.id))];
 }
 
 function safeEqualHex(a: string, b: string): boolean {
@@ -151,12 +181,18 @@ export function verifyMailDeliverySignature(
  * The fingerprint never contains the secret itself.
  */
 export function mailProviderFingerprint(cfg: {
-  provider: MailDeliveryProvider; fromAddress: string; domain?: string;
-  apiBase?: string; secretSealed: boolean;
+  provider: MailDeliveryProvider; fromAddress: string; fromName?: string; domain?: string;
+  apiBase?: string; secretSealed: boolean; secretHash?: string;
 }): string {
-  // Canonical form shared with mail_provider_fingerprint (999988).
+  // Canonical form shared with mail_provider_fingerprint (999989). The secret
+  // enters only as its sha256, so rotating the API key changes the
+  // fingerprint and re-locks activation until a fresh Test Connection.
   return createHash('sha256').update([cfg.provider, cfg.fromAddress.toLowerCase(),
-    cfg.domain ?? '', cfg.apiBase ?? '', cfg.secretSealed ? '1' : '0'].join('|')).digest('hex');
+    cfg.fromName ?? '', cfg.domain ?? '', cfg.apiBase ?? '',
+    cfg.secretSealed ? '1' : '0', cfg.secretHash ?? ''].join('|')).digest('hex');
+}
+export function mailSecretHash(secret: string | null | undefined): string {
+  return secret ? createHash('sha256').update(secret).digest('hex') : '';
 }
 
 export function mailActivationVerdict(input: {
@@ -173,7 +209,7 @@ export function mailActivationVerdict(input: {
 /** Complete delete (point 5): config, sealed secret, webhook and links go. */
 export function mailProviderDeletePlan(provider: MailDeliveryProvider): string[] {
   return [
-    `delete transport config for ${provider}`,
+    `delete transport config and sealed api key for ${provider} and switch the channel off`,
     `delete sealed api key and webhook secret for ${provider}`,
     `unregister ${provider} delivery webhook`,
     'keep historical delivery log read-only',

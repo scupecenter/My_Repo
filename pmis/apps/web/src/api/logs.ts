@@ -255,3 +255,17 @@ export function useDeleteMailProvider() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-status'] }),
   });
 }
+
+export function useMailDeliveryEvents(provider: MailApiProvider) {
+  return useQuery({
+    queryKey: ['mail-delivery-events', provider],
+    queryFn: () => api.get(`/admin/mail/provider/delivery-events?provider=${provider}&limit=50`),
+  });
+}
+export function useSaveMailFieldMapping() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { provider: MailApiProvider; mapping: Record<string, string>; reason: string }>({
+    mutationFn: (body) => api.put('/admin/mail/provider/field-mapping', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['mail-delivery-events'] }),
+  });
+}

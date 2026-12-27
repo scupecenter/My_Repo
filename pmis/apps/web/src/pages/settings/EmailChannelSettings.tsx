@@ -42,6 +42,7 @@ export function EmailChannelSettings() {
   const [provider, setProvider] = useState('smtp');
   const [fromName, setFromName] = useState('');
   const [apiDomain, setApiDomain] = useState('');
+  const [apiHost, setApiHost] = useState('api.mailgun.net');
   // Seed the form once from the stored values (or the live settings): adjusting state during
   // render is the React-recommended alternative to an effect for this.
   if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
@@ -49,7 +50,7 @@ export function EmailChannelSettings() {
     setSeeded(true);
     setHost(String(c.host ?? '')); setPort(c.port ? String(c.port) : ''); setTls(String(c.tls ?? 'starttls'));
     setFrom(String(c.from ?? '')); setUsername(String(c.username ?? '')); setVerifyCert(c.verify_certificate !== false);
-    setProvider(String(c.provider ?? 'smtp')); setFromName(String(c.from_name ?? '')); setApiDomain(String(c.api_domain ?? ''));
+    setProvider(String(c.provider ?? 'smtp')); setFromName(String(c.from_name ?? '')); setApiDomain(String(c.api_domain ?? '')); setApiHost(String(c.api_host ?? 'api.mailgun.net'));
     setEnabled(stored.data.enabled);
   } else if (!seeded && s) {
     setSeeded(true);
@@ -120,6 +121,14 @@ export function EmailChannelSettings() {
                 {errs.apiDomain && <span className="text-xs text-danger">{t(errs.apiDomain)}</span>}
               </label>
             )}
+            {provider === 'mailgun' && (
+              <label className="block text-sm">{t('emailchan.api_host')}
+                <select className="input mt-1 w-full" dir="ltr" data-testid="emailchan-api-host" value={apiHost} onChange={(e) => { setApiHost(e.target.value); setChecked(false); }}>
+                  <option value="api.mailgun.net">{t('emailchan.api_host_us')}</option>
+                  <option value="api.eu.mailgun.net">{t('emailchan.api_host_eu')}</option>
+                </select>
+              </label>
+            )}
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -174,7 +183,7 @@ export function EmailChannelSettings() {
               ...(password ? { secret: password } : {}),
               config: isApi
                 ? { provider, from: from.trim(), ...(fromName.trim() ? { from_name: fromName.trim() } : {}),
-                    ...(provider === 'mailgun' ? { api_domain: apiDomain.trim() } : {}) }
+                    ...(provider === 'mailgun' ? { api_domain: apiDomain.trim(), api_host: apiHost } : {}) }
                 : { provider: 'smtp', host: host.trim(), port: portN, tls, from: from.trim(), verify_certificate: verifyCert,
                     ...(username.trim() ? { username: username.trim() } : {}) } },
             { onSuccess: () => { setChecked(true); setPassword(''); toast(t('emailchan.saved')); },
@@ -225,6 +234,7 @@ export function EmailChannelSettings() {
               <li>{t('emailchan.map_unsubscribe')}</li>
             </ul>
             <p>{t('emailchan.suppressed_counts', { suppressed: counts.suppressed_24h ?? 0 })}</p>
+            <p>{t('emailchan.delivery_log')}</p>
           </div>
         </div>
       )}

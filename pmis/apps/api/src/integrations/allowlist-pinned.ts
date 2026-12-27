@@ -32,7 +32,7 @@ export function transportAllowlistProblem(
   return allowlist.includes(host) ? null : 'host_not_allowlisted';
 }
 
-export interface PinnedTransportResult { status: number; ok: boolean; text: string; host: string; pinnedAddresses: number }
+export interface PinnedTransportResult { status: number; ok: boolean; text: string; host: string; pinnedAddresses: number; headers: Record<string, string> }
 
 /** One allowlisted, DNS-pinned https request. Throws before any socket when
  * the host is not allowlisted; the proof fields name the pinned host/count. */
@@ -53,5 +53,6 @@ export async function allowlistPinnedFetch(
     status: res.status, ok: res.status >= 200 && res.status < 300,
     text: res.body.toString('utf8'), host: resolved.target.host,
     pinnedAddresses: resolved.target.addresses.length,
+    headers: res.headers ?? {},
   };
 }
