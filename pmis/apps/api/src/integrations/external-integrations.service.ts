@@ -194,7 +194,7 @@ const configSchema = z.object({
   sync_enabled: z.boolean().optional(),
   sync_delete_propagation: z.boolean().optional(),
   sync_folder: z.string().trim().max(500).optional(),
-  sync_max_items: z.number().int().min(1).max(1000).optional(),
+  sync_max_items: z.number().int().min(1).max(2500).optional(),
   project_folder_template: z.string().trim().min(1).max(300).optional(),
   record_folder_template: z.string().trim().min(1).max(300).optional(),
   register_folder_template: z.string().trim().min(1).max(300).optional(),
@@ -211,10 +211,8 @@ const configSchema = z.object({
   // client_secret/refresh_token live in the sealed envelope.
   account_email: z.string().trim().email().max(320).optional(),
   calendar_ids: z.array(z.string().trim().min(1).max(512)).max(50).optional(),
-  sync_enabled: z.boolean().optional(),
   sync_window_past_days: z.number().int().min(0).max(365).optional(),
   sync_window_future_days: z.number().int().min(1).max(730).optional(),
-  sync_max_events: z.number().int().min(1).max(2500).optional(),
   oauth_redirect_uri: httpsUrl.optional(),
 }).strict();
 const settingBody = z.object({
@@ -870,7 +868,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Scheduled-job access (migration 99966): the signed m365_files job reads the setting
    *  through its own database door; no person and no request transaction are involved. */
   async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
-    const r = await this.doorJob(Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
+    const r = await this.doorJob(job === 'calendar_sync'
+      ? Prisma.sql`SELECT cal_sync_job_setting(${kind}::text) AS r`
+      : Prisma.sql`SELECT m365_job_setting(${kind}::text) AS r`, job);
     const secret = this.decryptStoredSecret(kind, r);
     return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
   }
@@ -920,34 +920,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
       ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
     return { ...r, items };
-  }
-
-  /** Stored setting for a sibling integration service (calendar sync, 99990). */
-  integrationSetting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
-    return this.setting(kind);
-  }
-
-  integrationDoor(sql: Prisma.Sql): Promise<Json> {
-    return this.door(sql);
-  }
-
-  /** Scheduled-job access (migration 99990): the signed calendar_sync job reads the setting
-   *  through its own database door; no person and no request transaction are involved. */
-  async integrationSettingForJob(kind: ExtKind, job: string): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
-    const r = await this.doorJob(Prisma.sql`SELECT cal_sync_job_setting(${kind}::text) AS r`, job);
-    let secret: string | null = null;
-    if (typeof r.secret_enc === 'string' && r.secret_enc) {
-      try {
-        secret = makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc);
-      } catch {
-        throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
-      }
-    }
-    return { enabled: r.enabled === true, config: (r.config as Json) ?? {}, secret };
-  }
-
-  integrationDoorJob(sql: Prisma.Sql, job: string): Promise<Json> {
-    return this.doorJob(sql, job);
   }
 
   /**

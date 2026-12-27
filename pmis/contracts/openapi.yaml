@@ -5318,35 +5318,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/external/google-meet/meetings/{id}/create:
-    post:
-      tags: [settings]
-      operationId: googleMeetMeetingCreate
-      summary: Create a real Google Meet conference for a Connect meeting (reason, audited)
-      description: |
-        0.15.99989. The meeting organizer or a System Admin. Google Meet must be enabled (403 otherwise). Creates the Calendar event with conferenceData hangoutsMeet; success writes provider google_meet and the Meet join_url on the meeting, failure records failed with the reason and no link. `reason` 3 to 1000 characters.
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: {type: string, minLength: 3, maxLength: 1000}
-              additionalProperties: false
-      responses:
-        '200':
-          description: The Meet link (created or recorded failed).
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external/google-meet/meetings/{id}/update:
     post:
       tags: [settings]
@@ -9695,39 +9666,6 @@ paths:
               schema: {$ref: '#/components/schemas/AdminWebPush'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /admin/web-push/transport:
-    get:
-      tags: [notifications]
-      operationId: getWebPushTransportSetting
-      summary: the stored VAPID settings (sealed dormant store, migration 12225)
-      description: 0.15.12225. OFF by default; the secret is write-only (has_secret only) and effective_enabled stays false while the server-environment activation gate stands. Saving never activates SMTP, VAPID or JOBS.
-      responses:
-        '200':
-          description: The stored row.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [notifications]
-      operationId: saveWebPushTransportSetting
-      summary: Save the stored VAPID settings (admin.settings, reason, audited)
-      description: 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/NotificationTransportSettingInput'}
-      responses:
-        '200':
-          description: The stored row.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/NotificationTransportSetting'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/web-push/generate:
     post:
       tags: [notifications]
@@ -9767,20 +9705,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /admin/web-push/subscriptions:
-    get:
-      tags: [notifications]
-      operationId: listWebPushSubscriptions
-      summary: Every push subscription (System Admin)
-      description: '0.15.99980 (item 23). Masked endpoint host, owner and health; keys never returned.'
-      parameters:
-        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
-      responses:
-        '200':
-          description: The subscriptions.
-          content: { application/json: { schema: { type: object, additionalProperties: true } } }
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /admin/web-push/subscriptions/{id}:
     delete:
       tags: [notifications]
