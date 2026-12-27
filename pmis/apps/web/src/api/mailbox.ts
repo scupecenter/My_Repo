@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { components } from './schema';
+import { mobileMailRows, type MobileMailProvider, type MobileMailRow } from '../../../connectmobile/src/mail';
 
 /** M5 (migration 2200): the Mail section. Types come from contracts/openapi.yaml (npm run gen:api). */
 export type MailModuleState = components['schemas']['MailModule'];
@@ -19,6 +20,14 @@ export const useSetMailModule = () => {
     onSettled: () => qc.invalidateQueries({ queryKey: ['mailbox'] }),
   });
 };
+
+export const useMailProviderRows = (locale: string) =>
+  useQuery<MobileMailRow[]>({
+    queryKey: ['mailbox', 'provider-rows', locale],
+    queryFn: async () => mobileMailRows(
+      await api.get<{ providers?: MobileMailProvider[] }>('/mail/providers/mobile-summary'), locale),
+    retry: false,
+  });
 
 export const useMailAccount = () =>
   useQuery({ queryKey: ['mailbox', 'account'], queryFn: () => api.get<MailAccount | null>('/mailbox/account'), retry: false });

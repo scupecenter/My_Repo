@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import {
-  useConnectMail, useDisconnectMail, useMailAccount, useMailDeliveryLog, useMailModule, useMailPubsub, useMailShared, useMailSharedSave, useMailSyncLog, useMailTestConnection, useSaveMailPubsub, useSetMailModule,
+  useConnectMail, useDisconnectMail, useMailAccount, useMailDeliveryLog, useMailModule, useMailProviderRows, useMailPubsub, useMailShared, useMailSharedSave, useMailSyncLog, useMailTestConnection, useSaveMailPubsub, useSetMailModule,
 } from '@/api/mailbox';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -11,7 +11,8 @@ import { Select } from '@/components/ui/Select';
 /** M5 (migration 2200): Settings → Mail. The module switch (System Admin, reason + If-Match), the caller's own mailbox, and the shared inboxes (System Admin). */
 
 export function MailModuleSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const providerRows = useMailProviderRows(i18n.language);
   const toast = useToast();
   const q = useMailModule();
   const set = useSetMailModule();
@@ -30,6 +31,13 @@ export function MailModuleSettings() {
       <h2 className="font-bold">{t('mailbox.moduleTitle')}</h2>
       <p className="text-sm text-mute">{t('mailbox.moduleNote')}</p>
       <p className="text-sm" data-testid="mail-module-state">{t(cur.enabled ? 'mailbox.moduleOn' : 'mailbox.moduleOff')}</p>
+      {(providerRows.data ?? []).length > 0 && (
+        <ul className="space-y-1 text-sm" data-testid="mail-provider-rows">
+          {(providerRows.data ?? []).map((row) => (
+            <li key={row.key} data-testid={`mail-provider-${row.key}`}>{row.label} · {row.operations.join(', ')}</li>
+          ))}
+        </ul>
+      )}
       <label className="block text-sm">{t('mailbox.reason')}
         <input className="input mt-1 w-full" data-testid="mail-module-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
