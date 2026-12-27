@@ -1,0 +1,50 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "summarize.mjs",
+    "architecture/generate-diagrams.mjs"
+  ],
+  "project": [
+    "*.mjs",
+    "architecture/*.mjs"
+  ],
+  "workspaces": {
+    "../../apps/api": {
+      "entry": [
+        "src/main.ts",
+        "src/cli.ts",
+        "src/documents/storage-cli.ts",
+        "test/**/*.test.ts",
+        "vitest.config.mts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "test/**/*.ts"
+      ],
+      "ignoreBinaries": [
+        "openssl"
+      ]
+    },
+    "../../apps/web": {
+      "entry": [
+        "src/main.tsx",
+        "e2e/**/*.spec.ts",
+        "vite.config.ts",
+        "playwright.config.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "e2e/**/*.ts"
+      ],
+      "ignoreDependencies": [
+        "axe-core"
+      ]
+    }
+  },
+  "ignore": [
+    "**/dist/**",
+    "**/generated/**",
+    "**/node_modules/**",
+    "../../apps/web/src/api/schema.d.ts"
+  ]
+}

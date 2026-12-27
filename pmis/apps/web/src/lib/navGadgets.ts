@@ -8,7 +8,7 @@ import { loadPref, savePref } from './localPref';
  */
 export const NAV_GADGETS_KEY = 'sham.nav.gadgets';
 export const NAV_GADGET_KEYS = ['back_to_top', 'focus_mode', 'quick_bar', 'collapse_all'] as const;
-export type NavGadgetKey = (typeof NAV_GADGET_KEYS)[number];
+type NavGadgetKey = (typeof NAV_GADGET_KEYS)[number];
 export type NavGadgets = Record<NavGadgetKey, boolean>;
 export const NAV_GADGETS_DEFAULT: NavGadgets = { back_to_top: true, focus_mode: true, quick_bar: false, collapse_all: true };
 const EVENT = 'sham:nav-gadgets';

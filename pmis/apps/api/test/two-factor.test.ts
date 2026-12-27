@@ -6,7 +6,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { TwoFactorService } from '../src/auth/two-factor.service';
-import { base32Decode, hotp, stepOf, totpCode } from '../src/auth/totp';
+import { base32Decode, hotp, stepOf, totpCode } from '../src/common/totp';
 import { API, Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
 let app: NestExpressApplication;

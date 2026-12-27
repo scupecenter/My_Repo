@@ -48,10 +48,39 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
     const found: string[] = [];
     for (const p of PAGES) {
       await page.goto(p.path);
-      await expect(page.getByTestId(p.testid)).toBeVisible();
+      // The dev server compiles each screen on first visit; on a busy runner that takes far longer than
+      // Playwright's 5 s default (the dashboard is the first screen of this walk), so wait up to 30 s.
+      await expect(page.getByTestId(p.testid)).toBeVisible({ timeout: 30_000 });
       await page.waitForLoadState('networkidle');
       await scan(page, `${p.name} ${c.locale}/${c.theme}`, found);
     }
     expect(found, found.join('\n')).toEqual([]);
   });
 }
+
+// SKILLS-FIX-20261218-13 rendered check: on a phone viewport the bottom tab
+// bar is fully inside the viewport (not clipped by the home-indicator area)
+// and the document opts into viewport-fit=cover so safe-area insets apply.
+test('safe-area: bottom tab bar inside phone viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, 'pm');
+  // The phone tab bar is off by default (field_first.tab_bar); turn it on
+  // through the settings API so the rendered bar can be measured.
+  await page.evaluate(async () => {
+    const cur = await (await fetch('/api/v1/settings/ui-features', { credentials: 'include' })).json();
+    const put = await fetch('/api/v1/settings/ui-features', {
+      method: 'PUT', credentials: 'include',
+      headers: { 'content-type': 'application/json', 'if-match': `"${cur.version ?? 0}"` },
+      body: JSON.stringify({ sections: { field_first: { tab_bar: true, pull_refresh: false, one_hand: false } }, reason: 'Safe-area e2e' }),
+    });
+    if (!put.ok) throw new Error(`PUT /api/v1/settings/ui-features failed: ${put.status} ${await put.text()}`);
+  });
+  await page.goto('/dashboard');
+  const bar = page.getByTestId('tabbar');
+  await expect(bar).toBeVisible({ timeout: 30_000 });
+  const box = await bar.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844 + 1);
+  const meta = await page.locator('meta[name="viewport"]').getAttribute('content');
+  expect(meta).toContain('viewport-fit=cover');
+});

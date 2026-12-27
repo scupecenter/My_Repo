@@ -1,4 +1,4 @@
-## 2026-12-08: ترويسات الأمان على استجابات الويب (CSP وX-Frame-Options وnosniff)
-**أمان.** خادما التطوير والمعاينة يرسلان الترويسات الثلاث على كل استجابة، والنسخة المبنية تحمل سياسة CSP داخل index.html مطابقةً حرفيًّا لسياسة nginx في الإنتاج حتى لا يتقاطعان بتضييق يكسر الصفحات. لا هجرة ولا عقد ولا تغيير في السلوك المرئي.
+## 2026-12-08: Security headers on web responses (CSP, X-Frame-Options and nosniff)
+**Security.** The development and preview servers send the three headers on every response, and the built bundle carries a CSP policy inside index.html literally matching the production nginx policy so the two do not intersect into a narrowing that breaks pages. No migration, contract or visible behaviour change.
 
-- تشديد: حُذف blob: من worker-src في سياسة CSP (الميتا وسياسة nginx في المثبّت معاً) لعدم وجود أي web worker في التطبيق؛ بقي blob: في img-src وframe-src وmedia-src فقط لأن معاينة الصور وملفات PDF في إطار ومقاطع الفيديو المسجلة تعمل بعناوين blob (تدقيق 2026-12-08).
+- Tightening: blob: was removed from worker-src in the CSP policy (the meta and the installer nginx policy together) because there is no web worker in the application; blob: remained in img-src, frame-src and media-src only because image preview, PDF files in a frame and recorded video clips work with blob addresses (audit 2026-12-08).

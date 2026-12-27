@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BATCH_CONFIRM_ABOVE, countChanges, type BatchDraft } from '@/lib/batchDraft';
+import { BATCH_CONFIRM_ABOVE, countChanges, type BatchDraft, type BatchResult } from '@/lib/batchDraft';
 
-export type BatchResult = { id: string; label: string; status: 'saved' | 'conflict' | 'failed'; message?: string };
+export type { BatchResult };
 
 /**
  * The pending-changes bar of the batch edit: how many edits wait, Review (every edit, old and new value, the conflicts and refusals of the last save),
@@ -42,6 +42,7 @@ export function BatchEditBar({ draft, results, busy, fieldLabel, valueText, onSa
       )}
       {review && (
         <table className="w-full text-sm" data-testid="batch-review-list">
+          <caption className="sr-only">{t('batchedit.title')}</caption>
           <thead className="text-mute"><tr><th className="p-1 text-start">{t('batchedit.record')}</th><th className="p-1 text-start">{t('batchedit.field')}</th><th className="p-1 text-start">{t('batchedit.was')}</th><th className="p-1 text-start">{t('batchedit.now')}</th></tr></thead>
           <tbody>
             {Object.entries(draft.changes).flatMap(([id, r]) => Object.entries(r.set).map(([code, c]) => (

@@ -6,7 +6,7 @@ import { memoryStorage } from 'multer';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { SnagsService } from './snags.service';
 
 const photoUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 + 1024, files: 1, fields: 10, parts: 12 } });
@@ -47,17 +47,6 @@ export class SnagsController {
   @Put('snag-severities')
   async saveSeverities(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.snags.saveSeverities(auth, ifMatch, body));
-  }
-
-  // Q229 / Q232 / Q195 (contract 0.12.4): the documents and QC settings
-  @Get('settings/documents-qc')
-  async settings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    return this.tag(res, await this.snags.settings(auth));
-  }
-
-  @Put('settings/documents-qc')
-  async saveSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    return this.tag(res, await this.snags.saveSettings(auth, ifMatch, body));
   }
 
   @Get('sites/:id/snags')
