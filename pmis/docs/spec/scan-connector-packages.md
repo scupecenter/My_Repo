@@ -11,13 +11,15 @@ the complete activation, and the legacy switch is kept a truthful
 reflection of the connector). The sealed-key expiry date is a Settings
 field, validated on save and enforced at every runtime gate.
 
-The VirusTotal API key is sealed in the framework vault and stored outside
-Settings in `scan_connector_secrets` (FORCE RLS, definer doors); Settings
-carries only `secret_set` + `secret_version`, and no secret material is
-returned, logged or audited. A settings guard trigger strips secret-shaped
-keys on every door, re-arms the Test gate and disables the connector on
-any configuration change, and lets test/quota fields move only through
-their own doors. Test Connection probes every configured component (clamd
+The VirusTotal API key is sealed in the framework vault; the envelope
+lives in the settings row (`api_key_envelope`, stripped from every
+response, only `secret_set` + `secret_version` shown) and plaintext is
+never stored, returned or logged. No parallel secret/verdict/queue
+table exists. A settings guard trigger strips plaintext secret-shaped
+keys on every door, derives secret_set/secret_version from the
+envelope, re-arms the Test gate and disables the connector on any
+configuration change (secret rotation included), and lets test/quota
+fields move only through their own doors. Test Connection probes every configured component (clamd
 PING, OCR worker load with the packaged ara/eng data, VirusTotal key probe
 counted against quota, ICAP OPTIONS on a pinned address) and records the
 config fingerprint durably; enabling and every runtime gate (upload,
@@ -35,14 +37,14 @@ admin enabled `vt_upload_enabled`; ICAP REQMOD sends the real bytes to a
 validated, DNS-pinned endpoint (metadata/link-local refused). Custom
 field mapping (VirusTotal stats, ICAP virus header) and conflict policy
 apply provider verdicts locally on the attachment; the daily quota is
-consumed atomically in the database on every VirusTotal call; clean and
-infected verdicts are cached per hash so repeat uploads spend no quota.
+consumed atomically in the database on every VirusTotal call; verdicts
+live on the attachment scan state (no verdict cache table).
 
-Failures enter `scan_connector_deliveries` (FK to Settings, FORCE RLS,
-dedupe, claim with lease, retry with backoff, dead-letter through
-`automation_event_outbox` alone, requeue from Settings); the delivery log
-is cursor-paginated in the database. Full delete wipes config, sealed
-secret, delivery ledger and verdict cache, turns the legacy OCR switch
+Failures enter `automation_event_outbox` alone (source
+`scan_connector`: dedupe, claim with lease, retry with backoff,
+dead-letter, requeue from Settings); the delivery log is
+cursor-paginated in the database over those rows. Full delete wipes
+config, sealed secret and outbox delivery rows, turns the legacy OCR switch
 off, removes any generic framework connection for the provider, and
 returns the connector to OFF.
 
@@ -57,15 +59,16 @@ the attachment scan state every register already reads.
 
 ## FINAL-AUDIT-60 repair (30/58)
 
-- Pagination has no 100 cap anywhere: `paginateScanLog`, the deliveries
-  door limit, `page_size` validation (1..100000) and the SQL
-  `scan_connector_delivery_page`/`_list`/`_claim` limits honour the admin
+- Pagination has no 100 cap anywhere: the deliveries door limit,
+  `page_size` validation (1..100000) and the SQL
+  `scan_connector_delivery_page`/`_claim` limits honour the admin
   page size as given; the cursor walks every row.
 - Support-centre webhook delivery in this carrier goes through
   pinned-https (`resolveWebhookUrl` + `requestPinnedHttpsBody`); no bare
   `fetch` remains in `support-centre.service.ts`.
 - Surfaces: catalog templates `ocr_clamav`/`virustotal_icap`, web Settings
-  screen, Connect Mobile `scan-connectors.ts` cards, Report Center
-  `scan_connector_verdicts`, OpenAPI doors, relations-map. All three scan
-  tables (`scan_connector_secrets`, `scan_connector_verdicts`,
-  `scan_connector_deliveries`) are FORCE RLS with definer-door policies.
+  screen, Report Center `document_scan_verdicts` (documents register),
+  OpenAPI doors, relations-map. Mobile has no scan surface. Zero
+  parallel table/queue: retry/DLQ is `automation_event_outbox` alone,
+  the sealed envelope is in the settings row, verdicts on the
+  attachment scan state.

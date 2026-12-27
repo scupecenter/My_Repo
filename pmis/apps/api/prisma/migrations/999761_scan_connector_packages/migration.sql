@@ -4,8 +4,10 @@
 -- (never clean) in download quarantine; inbound verdicts are applied to
 -- the stored attachment through the existing storage scan state.
 -- Settings OFF by default, the VirusTotal key sealed in the framework
--- vault and stored outside Settings, durable quota, Test fingerprint
--- enforced at enable and runtime, zero parallel register.
+-- vault (envelope in the settings row, never returned), durable quota,
+-- Test fingerprint enforced at enable and runtime. Zero parallel
+-- table/queue: retry/DLQ rows live in automation_event_outbox alone,
+-- verdicts on the attachment scan state, no verdict/secret table.
 -- Mirror: db/sql/999761_scan_connector_packages.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
@@ -49,47 +51,14 @@ VALUES ('migration', 'migration', '999761',
   '999761 scan connector packages')
 ON CONFLICT DO NOTHING;
 
--- Sealed secret store: the vault envelope lives here, never in Settings
--- (so it never reaches the settings editor, audit copies or responses).
-CREATE TABLE IF NOT EXISTS public.scan_connector_secrets (
-  connector_key text PRIMARY KEY
-    REFERENCES public.settings (key) ON DELETE CASCADE
-    CHECK (connector_key IN ('documents.scan_connectors', 'documents.virustotal_icap')),
-  envelope text NOT NULL CHECK (char_length(envelope) BETWEEN 1 AND 4000),
-  version text NOT NULL CHECK (version ~ '^[0-9a-f]{64}$'),
-  updated_at timestamptz(6) NOT NULL DEFAULT now()
-);
-DO $$ BEGIN
-  ALTER TABLE public.scan_connector_secrets ENABLE ROW LEVEL SECURITY;
-  ALTER TABLE public.scan_connector_secrets FORCE ROW LEVEL SECURITY;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-                 AND tablename = 'scan_connector_secrets'
-                 AND policyname = 'scan_connector_secrets_door') THEN
-    CREATE POLICY scan_connector_secrets_door ON public.scan_connector_secrets
-      FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
-  END IF;
-  ALTER TABLE public.scan_connector_secrets OWNER TO pmis_definer;
-  REVOKE ALL ON public.scan_connector_secrets FROM PUBLIC;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.scan_connector_secrets FROM sham_app, pmis_app;
-  END IF;
-  GRANT SELECT, INSERT, UPDATE, DELETE ON public.scan_connector_secrets TO pmis_definer;
-END $$;
-
--- Adopt a previously stored envelope, then strip every secret-shaped key
--- from Settings for good.
-INSERT INTO public.scan_connector_secrets (connector_key, envelope, version)
-SELECT key, value ->> 'api_key_envelope',
-       encode(sha256(convert_to(value ->> 'api_key_envelope', 'UTF8')), 'hex')
-  FROM public.settings
- WHERE key IN ('documents.scan_connectors', 'documents.virustotal_icap')
-   AND coalesce(value ->> 'api_key_envelope', '') <> ''
-ON CONFLICT (connector_key) DO NOTHING;
+-- Strip every plaintext secret-shaped key from Settings for good; the
+-- sealed envelope (api_key_envelope) stays in the settings row and
+-- secret_set/secret_version are derived from it, never the reverse.
 UPDATE public.settings s
-   SET value = (s.value - 'api_key' - 'api_key_envelope' - 'secret' - 'password' - 'token')
-       || CASE WHEN EXISTS (SELECT 1 FROM public.scan_connector_secrets x WHERE x.connector_key = s.key)
+   SET value = (s.value - 'api_key' - 'secret' - 'password' - 'token')
+       || CASE WHEN coalesce(s.value ->> 'api_key_envelope', '') <> ''
                THEN jsonb_build_object('secret_set', true,
-                    'secret_version', (SELECT version FROM public.scan_connector_secrets x WHERE x.connector_key = s.key))
+                    'secret_version', encode(sha256(convert_to(s.value ->> 'api_key_envelope', 'UTF8')), 'hex'))
                ELSE jsonb_build_object('secret_set', false, 'secret_version', null) END,
        updated_at = now()
  WHERE s.key IN ('documents.scan_connectors', 'documents.virustotal_icap');
@@ -100,38 +69,6 @@ UPDATE public.settings
 UPDATE public.settings
    SET value = '{"quota_day":null,"quota_used":0,"vt_upload_enabled":false}'::jsonb || value, updated_at = now()
  WHERE key = 'documents.virustotal_icap';
-
-CREATE OR REPLACE FUNCTION public.scan_connector_secret_set(p_key text, p_envelope text)
-RETURNS text LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_version text := encode(sha256(convert_to(p_envelope, 'UTF8')), 'hex');
-BEGIN
-  IF p_key NOT IN ('documents.scan_connectors', 'documents.virustotal_icap') THEN
-    RAISE EXCEPTION 'unknown scan connector key';
-  END IF;
-  INSERT INTO public.scan_connector_secrets (connector_key, envelope, version, updated_at)
-  VALUES (p_key, p_envelope, v_version, now())
-  ON CONFLICT (connector_key) DO UPDATE
-    SET envelope = EXCLUDED.envelope, version = EXCLUDED.version, updated_at = now();
-  RETURN v_version;
-END $$;
-
-CREATE OR REPLACE FUNCTION public.scan_connector_secret_get(p_key text)
-RETURNS text LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT envelope FROM public.scan_connector_secrets WHERE connector_key = p_key
-$$;
-
-CREATE OR REPLACE FUNCTION public.scan_connector_secret_delete(p_key text)
-RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  IF p_key NOT IN ('documents.scan_connectors', 'documents.virustotal_icap') THEN
-    RAISE EXCEPTION 'unknown scan connector key';
-  END IF;
-  DELETE FROM public.scan_connector_secrets WHERE connector_key = p_key;
-  RETURN true;
-END $$;
 
 -- Record a Test Connection outcome durably (fingerprint of the exact config).
 CREATE OR REPLACE FUNCTION public.scan_connector_test_record(p_key text, p_fingerprint text, p_ok boolean)
@@ -144,7 +81,7 @@ BEGIN
   END IF;
   PERFORM set_config('app.scan_test_record', '1', true);
   UPDATE public.settings
-     SET value = (value - 'api_key' - 'api_key_envelope') || jsonb_build_object(
+     SET value = (value - 'api_key') || jsonb_build_object(
            'test_fingerprint', p_fingerprint, 'test_ok', p_ok, 'tested_at', now()),
          updated_at = now()
    WHERE key = p_key RETURNING * INTO r;
@@ -173,127 +110,48 @@ BEGIN
   END IF;
   PERFORM set_config('app.scan_quota_consume', '1', true);
   UPDATE public.settings
-     SET value = (value - 'api_key' - 'api_key_envelope') || jsonb_build_object('quota_day', v_today, 'quota_used', v_used + 1),
+     SET value = (value - 'api_key') || jsonb_build_object('quota_day', v_today, 'quota_used', v_used + 1),
          updated_at = now()
    WHERE key = 'documents.virustotal_icap';
   RETURN jsonb_build_object('allowed', true, 'used', v_used + 1,
                             'remaining', v_limit - v_used - 1, 'day', v_today);
 END $$;
 
--- Verdict cache: one clean/infected verdict per file hash, reused without
--- spending quota again (dedupe/idempotency for repeat uploads and rescans).
-CREATE TABLE IF NOT EXISTS public.scan_connector_verdicts (
-  connector_key text NOT NULL
-    REFERENCES public.settings (key) ON DELETE CASCADE
-    CHECK (connector_key IN ('documents.scan_connectors', 'documents.virustotal_icap')),
-  sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
-  status text NOT NULL CHECK (status IN ('clean', 'infected')),
-  signature text CHECK (signature IS NULL OR char_length(signature) <= 300),
-  source text NOT NULL CHECK (char_length(source) BETWEEN 1 AND 60),
-  checked_at timestamptz(6) NOT NULL DEFAULT now(),
-  PRIMARY KEY (connector_key, sha256)
-);
-DO $$ BEGIN
-  ALTER TABLE public.scan_connector_verdicts ENABLE ROW LEVEL SECURITY;
-  ALTER TABLE public.scan_connector_verdicts FORCE ROW LEVEL SECURITY;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-                 AND tablename = 'scan_connector_verdicts'
-                 AND policyname = 'scan_connector_verdicts_door') THEN
-    CREATE POLICY scan_connector_verdicts_door ON public.scan_connector_verdicts
-      FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
-  END IF;
-  ALTER TABLE public.scan_connector_verdicts OWNER TO pmis_definer;
-  REVOKE ALL ON public.scan_connector_verdicts FROM PUBLIC;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.scan_connector_verdicts FROM sham_app, pmis_app;
-  END IF;
-  GRANT SELECT, INSERT, UPDATE, DELETE ON public.scan_connector_verdicts TO pmis_definer;
-END $$;
-
-CREATE OR REPLACE FUNCTION public.scan_connector_verdict_get(p_key text, p_sha text)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT jsonb_build_object('status', status, 'signature', signature)
-    FROM public.scan_connector_verdicts
-   WHERE connector_key = p_key AND sha256 = p_sha
-     AND checked_at > now() - interval '7 days'
-$$;
-
-CREATE OR REPLACE FUNCTION public.scan_connector_verdict_put(
-  p_key text, p_sha text, p_status text, p_signature text, p_source text)
-RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  IF p_status NOT IN ('clean', 'infected') OR p_sha !~ '^[0-9a-f]{64}$' THEN
-    RETURN false;
-  END IF;
-  INSERT INTO public.scan_connector_verdicts (connector_key, sha256, status, signature, source, checked_at)
-  VALUES (p_key, p_sha, p_status, left(p_signature, 300), left(p_source, 60), now())
-  ON CONFLICT (connector_key, sha256) DO UPDATE
-    SET status = EXCLUDED.status, signature = EXCLUDED.signature,
-        source = EXCLUDED.source, checked_at = now();
-  RETURN true;
-END $$;
-
-CREATE TABLE IF NOT EXISTS public.scan_connector_deliveries (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  dedupe_key text NOT NULL UNIQUE CHECK (char_length(dedupe_key) BETWEEN 1 AND 300),
-  connector_key text NOT NULL
-    REFERENCES public.settings (key) ON DELETE CASCADE
-    CHECK (connector_key IN ('documents.scan_connectors', 'documents.virustotal_icap')),
-  kind text NOT NULL CHECK (kind IN ('virustotal_lookup', 'virustotal_analysis', 'icap_scan')),
-  payload jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (octet_length(payload::text) <= 4000),
-  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'delivered', 'dead')),
-  attempts int NOT NULL DEFAULT 0 CHECK (attempts >= 0),
-  max_attempts int NOT NULL DEFAULT 5 CHECK (max_attempts BETWEEN 1 AND 20),
-  next_attempt_at timestamptz(6) NOT NULL DEFAULT now(),
-  last_error text CHECK (last_error IS NULL OR char_length(last_error) <= 500),
-  created_at timestamptz(6) NOT NULL DEFAULT now(),
-  updated_at timestamptz(6) NOT NULL DEFAULT now(),
-  delivered_at timestamptz(6)
-);
-CREATE INDEX IF NOT EXISTS scan_connector_deliveries_due_idx
-  ON public.scan_connector_deliveries (status, next_attempt_at, created_at);
-CREATE INDEX IF NOT EXISTS scan_connector_deliveries_page_idx
-  ON public.scan_connector_deliveries (created_at DESC, id DESC);
-DO $$ BEGIN
-  ALTER TABLE public.scan_connector_deliveries ENABLE ROW LEVEL SECURITY;
-  ALTER TABLE public.scan_connector_deliveries FORCE ROW LEVEL SECURITY;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-                 AND tablename = 'scan_connector_deliveries'
-                 AND policyname = 'scan_connector_deliveries_door') THEN
-    CREATE POLICY scan_connector_deliveries_door ON public.scan_connector_deliveries
-      FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
-  END IF;
-  ALTER TABLE public.scan_connector_deliveries OWNER TO pmis_definer;
-  REVOKE ALL ON public.scan_connector_deliveries FROM PUBLIC;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.scan_connector_deliveries FROM sham_app, pmis_app;
-  END IF;
-  GRANT SELECT, INSERT, UPDATE, DELETE ON public.scan_connector_deliveries TO pmis_definer;
-END $$;
-
+-- Retry/DLQ on automation_event_outbox alone (source 'scan_connector'):
+-- no parallel queue table. subject carries connector_key/kind/payload/
+-- max_attempts; status pending/done/dead maps to pending/delivered/dead
+-- on the Settings surface.
 CREATE OR REPLACE FUNCTION public.scan_connector_delivery_enqueue(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.scan_connector_deliveries%ROWTYPE;
+DECLARE r public.automation_event_outbox%ROWTYPE; v_dedupe text;
 BEGIN
-  INSERT INTO public.scan_connector_deliveries
-    (dedupe_key, connector_key, kind, payload, max_attempts)
-  VALUES (p ->> 'dedupe_key', p ->> 'connector_key', p ->> 'kind',
-          coalesce(p -> 'payload', '{}'::jsonb),
-          least(20, greatest(1, coalesce((p ->> 'max_attempts')::int, 5))))
+  IF coalesce(p ->> 'kind', '') NOT IN ('virustotal_lookup', 'virustotal_analysis', 'icap_scan')
+     OR coalesce(p ->> 'connector_key', '') NOT IN ('documents.scan_connectors', 'documents.virustotal_icap') THEN
+    RAISE EXCEPTION 'unknown scan delivery kind or connector key';
+  END IF;
+  v_dedupe := 'scan:' || left(coalesce(nullif(btrim(p ->> 'dedupe_key'), ''), md5(p::text)), 200);
+  INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
+  VALUES (v_dedupe, 'scan_connector', p ->> 'kind',
+          jsonb_build_object('connector_key', p ->> 'connector_key', 'kind', p ->> 'kind',
+                             'payload', coalesce(p -> 'payload', '{}'::jsonb),
+                             'max_attempts', least(20, greatest(1, coalesce((p ->> 'max_attempts')::int, 5))),
+                             'can_execute', false),
+          'scan_connector:' || left(v_dedupe, 180))
   ON CONFLICT (dedupe_key) DO UPDATE SET
-    payload = EXCLUDED.payload,
-    max_attempts = EXCLUDED.max_attempts,
-    status = CASE WHEN scan_connector_deliveries.status = 'delivered'
-                  THEN 'pending' ELSE scan_connector_deliveries.status END,
-    attempts = CASE WHEN scan_connector_deliveries.status = 'delivered'
-                    THEN 0 ELSE scan_connector_deliveries.attempts END,
-    next_attempt_at = CASE WHEN scan_connector_deliveries.status = 'delivered'
-                           THEN now() ELSE scan_connector_deliveries.next_attempt_at END,
+    subject = EXCLUDED.subject,
+    status = CASE WHEN automation_event_outbox.status = 'done'
+                  THEN 'pending' ELSE automation_event_outbox.status END,
+    attempts = CASE WHEN automation_event_outbox.status = 'done'
+                    THEN 0 ELSE automation_event_outbox.attempts END,
+    available_at = CASE WHEN automation_event_outbox.status = 'done'
+                        THEN now() ELSE automation_event_outbox.available_at END,
+    processed_at = CASE WHEN automation_event_outbox.status = 'done'
+                        THEN NULL ELSE automation_event_outbox.processed_at END,
     updated_at = now()
   RETURNING * INTO r;
-  RETURN to_jsonb(r);
+  RETURN jsonb_build_object('id', r.id, 'kind', r.event,
+    'status', CASE r.status WHEN 'done' THEN 'delivered' ELSE r.status END,
+    'attempts', r.attempts);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.scan_connector_delivery_claim(p_limit int) RETURNS jsonb
@@ -301,88 +159,86 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE rows jsonb;
 BEGIN
   WITH due AS (
-    SELECT d.id FROM public.scan_connector_deliveries d
-      JOIN public.settings s ON s.key = d.connector_key
-     WHERE d.status = 'pending' AND d.next_attempt_at <= now()
+    SELECT d.id FROM public.automation_event_outbox d
+      JOIN public.settings s ON s.key = d.subject ->> 'connector_key'
+     WHERE d.source = 'scan_connector' AND d.status = 'pending' AND d.available_at <= now()
        AND coalesce((s.value ->> 'enabled')::boolean, false)
        AND coalesce((s.value ->> 'test_ok')::boolean, false)
      ORDER BY d.created_at LIMIT greatest(1, coalesce(p_limit, 20))
      FOR UPDATE OF d SKIP LOCKED),
   claimed AS (
-    UPDATE public.scan_connector_deliveries d
+    UPDATE public.automation_event_outbox d
        SET attempts = d.attempts + 1, updated_at = now(),
-           next_attempt_at = now() + interval '5 minutes'
+           available_at = now() + interval '5 minutes'
       FROM due WHERE d.id = due.id
     RETURNING d.*)
-  SELECT coalesce(jsonb_agg(to_jsonb(claimed)), '[]'::jsonb) INTO rows FROM claimed;
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+           'id', claimed.id, 'kind', claimed.event,
+           'payload', coalesce(claimed.subject -> 'payload', '{}'::jsonb),
+           'attempts', claimed.attempts)), '[]'::jsonb) INTO rows FROM claimed;
   RETURN rows;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.scan_connector_delivery_finish(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.scan_connector_deliveries%ROWTYPE; v_dead boolean;
+DECLARE r public.automation_event_outbox%ROWTYPE; v_dead boolean; v_max int;
 BEGIN
-  SELECT * INTO r FROM public.scan_connector_deliveries WHERE id = (p ->> 'id')::uuid FOR UPDATE;
+  SELECT * INTO r FROM public.automation_event_outbox
+   WHERE id = (p ->> 'id')::uuid AND source = 'scan_connector' FOR UPDATE;
   IF r.id IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'delivery_not_found'); END IF;
+  v_max := least(20, greatest(1, coalesce((r.subject ->> 'max_attempts')::int, 5)));
   IF coalesce((p ->> 'ok')::boolean, false) THEN
-    UPDATE public.scan_connector_deliveries
-       SET status = 'delivered', delivered_at = now(), last_error = NULL, updated_at = now()
+    UPDATE public.automation_event_outbox
+       SET status = 'done', processed_at = now(), last_error = NULL, updated_at = now()
      WHERE id = r.id RETURNING * INTO r;
   ELSE
-    v_dead := r.attempts >= r.max_attempts;
-    UPDATE public.scan_connector_deliveries
+    v_dead := r.attempts >= v_max;
+    UPDATE public.automation_event_outbox
        SET status = CASE WHEN v_dead THEN 'dead' ELSE 'pending' END,
            last_error = left(coalesce(p ->> 'error', 'scan delivery failed'), 500),
-           next_attempt_at = now() + make_interval(secs =>
+           available_at = now() + make_interval(secs =>
              least(3600, 5 * power(2, greatest(0, r.attempts - 1)))::int),
+           processed_at = CASE WHEN v_dead THEN now() ELSE processed_at END,
            updated_at = now()
      WHERE id = r.id RETURNING * INTO r;
     IF v_dead THEN
-      INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
-      VALUES ('scan-connector-dead:' || r.id::text, 'scan_connector', 'scan.connector.dead_letter',
-              jsonb_build_object('delivery_id', r.id, 'connector_key', r.connector_key,
-                                 'kind', r.kind, 'attempts', r.attempts, 'can_execute', false),
-              'scan_connector_deliveries:' || r.id::text)
-      ON CONFLICT (dedupe_key) DO NOTHING;
       INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-      VALUES ('scan_connector_dead_letter', 'scan_connector_deliveries', r.id::text,
-              jsonb_build_object('connector_key', r.connector_key, 'kind', r.kind, 'attempts', r.attempts),
+      VALUES ('scan_connector_dead_letter', 'automation_event_outbox', r.id::text,
+              jsonb_build_object('connector_key', r.subject ->> 'connector_key',
+                                 'kind', r.event, 'attempts', r.attempts),
               'scan delivery dead-lettered')
       ON CONFLICT DO NOTHING;
     END IF;
   END IF;
-  RETURN to_jsonb(r) || jsonb_build_object('ok', true);
+  RETURN jsonb_build_object('ok', true, 'id', r.id, 'kind', r.event,
+    'status', CASE r.status WHEN 'done' THEN 'delivered' ELSE r.status END,
+    'attempts', r.attempts);
 END $$;
 
-CREATE OR REPLACE FUNCTION public.scan_connector_delivery_list(p_limit int) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-BEGIN
-  RETURN coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC, x.id DESC) FROM (
-    SELECT id, dedupe_key, connector_key, kind, status, attempts, max_attempts,
-           next_attempt_at, last_error, created_at, delivered_at
-      FROM public.scan_connector_deliveries ORDER BY created_at DESC, id DESC
-      LIMIT greatest(1, coalesce(p_limit, 100))) x), '[]'::jsonb);
-END $$;
-
--- Cursor pagination in the database: one page plus the next cursor,
--- stable on (created_at, id) however deep the ledger grows.
+-- Cursor pagination in the database over the outbox rows: one page plus
+-- the next cursor, stable on (created_at, id), no page-size cap.
 CREATE OR REPLACE FUNCTION public.scan_connector_delivery_page(p_limit int, p_cursor text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_limit int := greatest(1, coalesce(p_limit, 20)); -- no page cap; cursor walks every row
+DECLARE v_limit int := greatest(1, coalesce(p_limit, 20));
         v_at timestamptz; v_id uuid; v_items jsonb; v_next text;
 BEGIN
   IF p_cursor IS NOT NULL AND p_cursor <> '' THEN
     SELECT created_at, id INTO v_at, v_id
-      FROM public.scan_connector_deliveries WHERE id::text = p_cursor;
+      FROM public.automation_event_outbox
+     WHERE id::text = p_cursor AND source = 'scan_connector';
     IF v_id IS NULL THEN
       RETURN jsonb_build_object('items', '[]'::jsonb, 'next_cursor', null);
     END IF;
   END IF;
   WITH page AS (
-    SELECT id, connector_key, kind, status, attempts, max_attempts,
-           next_attempt_at, last_error, created_at, delivered_at
-      FROM public.scan_connector_deliveries
-     WHERE v_id IS NULL OR (created_at, id) < (v_at, v_id)
+    SELECT id, subject ->> 'connector_key' AS connector_key, event AS kind,
+           CASE status WHEN 'done' THEN 'delivered' ELSE status END AS status,
+           attempts, coalesce((subject ->> 'max_attempts')::int, 5) AS max_attempts,
+           available_at AS next_attempt_at, last_error, created_at,
+           processed_at AS delivered_at
+      FROM public.automation_event_outbox
+     WHERE source = 'scan_connector'
+       AND (v_id IS NULL OR (created_at, id) < (v_at, v_id))
      ORDER BY created_at DESC, id DESC
      LIMIT v_limit + 1)
   SELECT coalesce(jsonb_agg(to_jsonb(page) - 'rn' ORDER BY page.created_at DESC, page.id DESC)
@@ -396,37 +252,36 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.scan_connector_delivery_requeue(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.scan_connector_deliveries%ROWTYPE;
+DECLARE r public.automation_event_outbox%ROWTYPE;
 BEGIN
-  UPDATE public.scan_connector_deliveries
-     SET status = 'pending', attempts = 0, next_attempt_at = now(),
-         last_error = NULL, updated_at = now()
-   WHERE id = (p ->> 'id')::uuid AND status = 'dead'
+  UPDATE public.automation_event_outbox
+     SET status = 'pending', attempts = 0, available_at = now(),
+         last_error = NULL, processed_at = NULL, updated_at = now()
+   WHERE id = (p ->> 'id')::uuid AND source = 'scan_connector' AND status = 'dead'
   RETURNING * INTO r;
   IF r.id IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'dead_letter_not_found'); END IF;
   INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-  VALUES ('scan_connector_dead_letter_requeue', 'scan_connector_deliveries', r.id::text,
-          jsonb_build_object('connector_key', r.connector_key, 'kind', r.kind),
+  VALUES ('scan_connector_dead_letter_requeue', 'automation_event_outbox', r.id::text,
+          jsonb_build_object('connector_key', r.subject ->> 'connector_key', 'kind', r.event),
           'dead-letter replay from Settings')
   ON CONFLICT DO NOTHING;
-  RETURN to_jsonb(r) || jsonb_build_object('ok', true);
+  RETURN jsonb_build_object('ok', true, 'id', r.id, 'kind', r.event, 'status', 'pending');
 END $$;
 
--- Full delete: delivery ledger, verdict cache and sealed secret wiped,
--- the legacy OCR switch turned off, and any generic framework connection
--- for this provider removed when that table exists.
+-- Full delete: outbox delivery rows wiped, the legacy OCR switch turned
+-- off, and any generic framework connection for this provider removed
+-- when that table exists. The sealed envelope is cleared by the
+-- service saving the OFF defaults (guard derives secret_set=false).
 CREATE OR REPLACE FUNCTION public.scan_connector_wipe(p_key text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_deleted int; v_verdicts int; v_provider text;
+DECLARE v_deleted int; v_provider text;
 BEGIN
   IF p_key NOT IN ('documents.scan_connectors', 'documents.virustotal_icap') THEN
     RAISE EXCEPTION 'unknown scan connector key';
   END IF;
-  DELETE FROM public.scan_connector_deliveries WHERE connector_key = p_key;
+  DELETE FROM public.automation_event_outbox
+   WHERE source = 'scan_connector' AND subject ->> 'connector_key' = p_key;
   GET DIAGNOSTICS v_deleted = ROW_COUNT;
-  DELETE FROM public.scan_connector_verdicts WHERE connector_key = p_key;
-  GET DIAGNOSTICS v_verdicts = ROW_COUNT;
-  DELETE FROM public.scan_connector_secrets WHERE connector_key = p_key;
   IF p_key = 'documents.scan_connectors' THEN
     UPDATE public.settings
        SET value = value || jsonb_build_object('enabled', false), updated_at = now()
@@ -441,22 +296,31 @@ BEGIN
   END IF;
   INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
   VALUES ('scan_connector_wipe', 'settings', p_key,
-          jsonb_build_object('deliveries_deleted', v_deleted, 'verdicts_deleted', v_verdicts),
+          jsonb_build_object('deliveries_deleted', v_deleted),
           'scan connector full delete')
   ON CONFLICT DO NOTHING;
   RETURN jsonb_build_object('key', p_key, 'deliveries_deleted', v_deleted,
-                            'verdicts_deleted', v_verdicts, 'secret_deleted', true);
+                            'secret_deleted', true);
 END $$;
 
 -- Settings guard trigger: every door (dedicated service, generic settings
--- editor, direct save) is held to the same rules. Secret-shaped keys are
--- stripped, a configuration change re-arms the Test gate and disables the
--- connector, and test/quota fields can only move through their own doors.
+-- editor, direct save) is held to the same rules. Plaintext secret-shaped
+-- keys are stripped; secret_set/secret_version are derived from the
+-- sealed envelope; a configuration change (secret rotation included)
+-- re-arms the Test gate and disables the connector; test/quota fields
+-- can only move through their own doors.
 CREATE OR REPLACE FUNCTION public.scan_connector_settings_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_old jsonb; v_new jsonb;
 BEGIN
-  NEW.value := NEW.value - 'api_key' - 'api_key_envelope' - 'secret' - 'password' - 'token';
+  NEW.value := NEW.value - 'api_key' - 'secret' - 'password' - 'token';
+  IF coalesce(NEW.value ->> 'api_key_envelope', '') <> '' THEN
+    NEW.value := NEW.value || jsonb_build_object('secret_set', true,
+      'secret_version', encode(sha256(convert_to(NEW.value ->> 'api_key_envelope', 'UTF8')), 'hex'));
+  ELSE
+    NEW.value := (NEW.value - 'api_key_envelope')
+      || jsonb_build_object('secret_set', false, 'secret_version', null);
+  END IF;
   IF TG_OP = 'INSERT' THEN
     NEW.value := NEW.value || jsonb_build_object(
       'enabled', false, 'test_ok', false, 'test_fingerprint', null, 'tested_at', null);
@@ -464,7 +328,8 @@ BEGIN
   END IF;
   v_old := OLD.value - 'enabled' - 'test_ok' - 'test_fingerprint' - 'tested_at' - 'quota_day' - 'quota_used'
            - 'api_key' - 'api_key_envelope' - 'secret' - 'password' - 'token';
-  v_new := NEW.value - 'enabled' - 'test_ok' - 'test_fingerprint' - 'tested_at' - 'quota_day' - 'quota_used';
+  v_new := NEW.value - 'enabled' - 'test_ok' - 'test_fingerprint' - 'tested_at' - 'quota_day' - 'quota_used'
+           - 'api_key_envelope';
   IF v_new IS DISTINCT FROM v_old THEN
     NEW.value := NEW.value || jsonb_build_object(
       'enabled', false, 'test_ok', false, 'test_fingerprint', null, 'tested_at', null);
@@ -495,20 +360,25 @@ CREATE TRIGGER scan_connector_settings_guard
   WHEN (NEW.key IN ('documents.scan_connectors', 'documents.virustotal_icap'))
   EXECUTE FUNCTION public.scan_connector_settings_guard();
 
-DO $$ DECLARE f text; BEGIN
+-- Role-safe ownership/grants: whichever definer/app role this install
+-- has (pmis_* or sham_*), never assume one exists.
+DO $$ DECLARE f text; definer_role text; app_role text; BEGIN
+  SELECT rolname INTO definer_role FROM pg_roles
+   WHERE rolname IN ('sham_definer', 'pmis_definer') ORDER BY rolname LIMIT 1;
+  SELECT rolname INTO app_role FROM pg_roles
+   WHERE rolname IN ('sham_app', 'pmis_app') ORDER BY rolname LIMIT 1;
   FOREACH f IN ARRAY ARRAY['scan_connector_test_record(text, text, boolean)',
     'scan_connector_quota_consume(int)', 'scan_connector_delivery_enqueue(jsonb)',
     'scan_connector_delivery_claim(int)', 'scan_connector_delivery_finish(jsonb)',
-    'scan_connector_delivery_list(int)', 'scan_connector_delivery_page(int, text)',
+    'scan_connector_delivery_page(int, text)',
     'scan_connector_delivery_requeue(jsonb)', 'scan_connector_wipe(text)',
-    'scan_connector_secret_set(text, text)', 'scan_connector_secret_get(text)',
-    'scan_connector_secret_delete(text)', 'scan_connector_verdict_get(text, text)',
-    'scan_connector_verdict_put(text, text, text, text, text)',
     'scan_connector_settings_guard()'] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    IF definer_role IS NOT NULL THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO %I', f, definer_role);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    IF app_role IS NOT NULL THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, app_role);
     END IF;
   END LOOP;
 END $$;

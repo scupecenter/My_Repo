@@ -215,7 +215,7 @@ export function ScanConnectors() {
         ) : null}
         <label className="flex items-center gap-2">
           {t("scanconn.icap_url")}
-          <input type="text" dir="ltr" data-testid="scanconn-icap-url" placeholder="icap://host:1344/avscan"
+          <input type="text" dir="ltr" data-testid="scanconn-icap-url"
             value={str(vtCfg.icap_url)} onChange={(e) => setVtCfg({ ...vtCfg, icap_url: e.target.value || null })} />
         </label>
         <label className="flex items-center gap-2">

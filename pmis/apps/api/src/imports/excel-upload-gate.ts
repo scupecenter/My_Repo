@@ -10,9 +10,8 @@ import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-secur
  *
  * Scanner behaviour follows the Excel security settings: required + fail_closed refuses when the
  * Settings scanner (OCR/ClamAV + VirusTotal/ICAP, package 30/58, Test fingerprint enforced) is
- * unreachable (and, in production, when it is switched off); fail_open lets the file through
- * flagged `pending_rescan` for the existing nightly rescan. Outside production a scanner that
- * is switched off in Settings is reported as `scanner_off`. The legacy MALWARE_SCAN/CLAMD_*
+ * unreachable or switched off; fail_open lets the file through
+ * flagged `pending_rescan` for the existing nightly rescan. The legacy MALWARE_SCAN/CLAMD_*
  * environment no longer activates or bypasses this gate.
  */
 type ScanStatus = 'clean' | 'pending_rescan' | 'not_required' | 'scanner_off';
@@ -107,7 +106,7 @@ export async function runExcelUploadGate(
     return { scan_status: 'not_required', rate_remaining: rateRemaining };
   }
   const scannerOff = (): ExcelGateVerdict => {
-    if (process.env.NODE_ENV === 'production' && settings.scan_failure === 'fail_closed') {
+    if (settings.scan_failure === 'fail_closed') {
       throw new ExcelGateError('malware_scan_unavailable', 'The virus scanner is not configured, and the Excel security settings require it. Enable it in Settings > Scan connectors or change Settings > Data > Imports > Excel security.');
     }
     return { scan_status: settings.scan_failure === 'fail_open' ? 'pending_rescan' : 'scanner_off', rate_remaining: rateRemaining };

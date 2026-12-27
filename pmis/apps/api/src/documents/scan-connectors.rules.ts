@@ -9,7 +9,7 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinne
  * the two native wire clients (VirusTotal pinned-https, ICAP REQMOD):
  * an unscanned file is NEVER clean (pending_rescan quarantine from #4510
  * stays until every enabled scanner passes), the VirusTotal key is sealed
- * in the framework vault outside Settings, zero env/daemon in the
+ * in the framework vault (envelope in the settings row, never returned), zero env/daemon in the
  * activation path.
  */
 export type ScanStatus = "clean" | "pending_rescan" | "infected";
@@ -210,10 +210,6 @@ export function parseIcapResponse(head: string, virusHeader = "X-Virus-ID"): { s
   return { status: "pending_rescan", signature: null };
 }
 
-export function quotaVerdict(usedToday: number, dailyLimit: number): { allowed: boolean; remaining: number } {
-  return { allowed: dailyLimit > 0 && usedToday < dailyLimit, remaining: Math.max(0, dailyLimit - usedToday) };
-}
-
 export function ocrConfigVerdict(cfg: { enabled?: boolean; ocr_enabled?: boolean; languages?: string[] }): { ok: boolean; error: string | null } {
   const ocrOn = cfg.ocr_enabled === true || (cfg.ocr_enabled === undefined && cfg.enabled === true);
   if (!ocrOn) return { ok: true, error: null };
@@ -312,28 +308,6 @@ export function scanGateVerdict(config: Record<string, unknown>): { ok: boolean;
  * legacy documents.ocr_enabled switch neither activates nor blocks it. */
 export function ocrRuntimeGate(config: Record<string, unknown>): boolean {
   return config.ocr_enabled === true && scanGateVerdict(config).ok;
-}
-
-/** Cursor pagination for the scan delivery log (newest first upstream), no
- * page-size cap: the admin page_size/limit is honoured as given and the
- * cursor walks every row. An unknown cursor yields an empty page, never a
- * repeat of page one. */
-export function paginateScanLog<T extends { id: string }>(
-  rows: T[], limit: number, cursor: string | null,
-): { items: T[]; next_cursor: string | null } {
-  const size = Math.max(1, Math.floor(limit) || 20);
-  let start = 0;
-  if (cursor) {
-    const at = rows.findIndex((r) => r.id === cursor);
-    if (at < 0) return { items: [], next_cursor: null };
-    start = at + 1;
-  }
-  const items = rows.slice(start, start + size);
-  return { items, next_cursor: start + size < rows.length ? (items[items.length - 1]?.id ?? null) : null };
-}
-
-export function backoffSeconds(attempt: number): number {
-  return Math.min(3600, 5 * 2 ** Math.max(0, attempt - 1));
 }
 
 /** Multipart body for the VirusTotal file upload: the real bytes, one file part, nothing else. */

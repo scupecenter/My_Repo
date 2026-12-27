@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  icapChunkedBody, icapRequest, mergeScanVerdicts, ocrConfigVerdict, ocrRuntimeGate, paginateScanLog,
-  parseIcapResponse, quotaVerdict, scanConfigFingerprint, scanGateVerdict,
+  icapChunkedBody, icapRequest, mergeScanVerdicts, ocrConfigVerdict, ocrRuntimeGate,
+  parseIcapResponse, scanConfigFingerprint, scanGateVerdict,
   validateClamdEndpoint, validateFieldMapping, validateIcapUrl, validateScanConfig,
   validateVirusTotalBase, virusTotalUploadBody, virusTotalVerdict,
 } from "../src/documents/scan-connectors.rules";
@@ -32,9 +32,7 @@ describe("scan connectors 30/58", () => {
     const framed = icapChunkedBody(Buffer.from("hello"));
     expect(framed.toString("utf8")).toBe("5\r\nhello\r\n0\r\n\r\n");
   });
-  it("quota and OCR config verdicts are explicit", () => {
-    expect(quotaVerdict(500, 500).allowed).toBe(false);
-    expect(quotaVerdict(499, 500).allowed).toBe(true);
+  it("OCR config verdicts are explicit", () => {
     expect(ocrConfigVerdict({ enabled: true, languages: ["ara", "eng"] }).ok).toBe(true);
     expect(ocrConfigVerdict({ enabled: true, languages: [] }).ok).toBe(false);
     expect(ocrConfigVerdict({ enabled: false, languages: [] }).ok).toBe(true);
@@ -76,18 +74,6 @@ describe("scan connectors 30/58", () => {
     expect(scanGateVerdict({ ...cfg, enabled: false, test_fingerprint: fp, test_ok: true }).ok).toBe(false);
     // volatile quota/test fields never change the fingerprint
     expect(scanConfigFingerprint({ ...cfg, quota_used: 99, test_ok: true })).toBe(fp);
-  });
-  it("scan log pagination is bounded with a cursor", () => {
-    const rows = Array.from({ length: 5 }, (_, i) => ({ id: String(i) }));
-    const page = paginateScanLog(rows, 2, null);
-    expect(page.items.map((r) => r.id)).toEqual(["0", "1"]);
-    expect(page.next_cursor).toBe("1");
-    expect(paginateScanLog(rows, 2, page.next_cursor).items.map((r) => r.id)).toEqual(["2", "3"]);
-    expect(paginateScanLog(rows, 999, null).items).toHaveLength(5);
-    const many = Array.from({ length: 250 }, (_, i) => ({ id: String(i + 1) }));
-    expect(paginateScanLog(many, 200, null).items).toHaveLength(200);
-    expect(paginateScanLog(many, 200, "200").items).toHaveLength(50);
-    expect(paginateScanLog(rows, 2, "unknown-cursor")).toEqual({ items: [], next_cursor: null });
   });
   it("whole-config validation bounds every Settings field", () => {
     expect(validateScanConfig("documents.virustotal_icap", { enabled: false, daily_quota: 500 }).ok).toBe(true);

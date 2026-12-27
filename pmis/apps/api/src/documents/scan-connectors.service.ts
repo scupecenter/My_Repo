@@ -20,21 +20,20 @@ import { StorageService } from "./storage.service";
 /**
  * Packages 30/58 inside carrier #4510. Activation-only: settings keys
  * documents.scan_connectors / documents.virustotal_icap OFF by default,
- * the VirusTotal API key is sealed in the framework vault and stored
- * outside Settings (scan_connector_secrets; Settings carries only
- * secret_set + secret_version, plaintext/ciphertext never returned),
+ * the VirusTotal API key is sealed in the framework vault (envelope in
+ * the settings row, stripped from every response; only secret_set +
+ * secret_version are shown, plaintext never stored or returned),
  * zero env/daemon in the activation path, Test Connection probes every
  * configured component and is recorded durably, its fingerprint is
  * enforced at enable time and at every runtime gate, the daily
  * VirusTotal quota is consumed atomically in the database on every
- * VirusTotal call, full delete wipes config + secret + delivery ledger
- * + verdict cache, unscanned stays pending_rescan (never clean),
+ * VirusTotal call, full delete wipes config + secret + outbox delivery rows, unscanned stays pending_rescan (never clean),
  * VirusTotal goes through pinned-https to its own host only (hash
  * lookup, and real-byte upload only when the admin enabled it), ICAP
  * scans the real bytes beside ClamAV in the upload path, inbound
  * verdicts are applied to the stored attachment, and failures enter
- * the retry/DLQ ledger (system events through automation_event_outbox
- * alone).
+ * automation_event_outbox alone (the one retry/DLQ queue; no parallel
+ * table).
  */
 const KEYS = ["documents.scan_connectors", "documents.virustotal_icap"] as const;
 const ALLOWED: Record<string, string[]> = {
@@ -79,11 +78,10 @@ export class ScanConnectorsService {
     return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey));
   }
 
-  /** Sealed key only, read from the secret store; plaintext in Settings is never read. */
+  /** Sealed key only: the vault envelope in the settings row; plaintext is never stored or read. */
   private async apiKey(): Promise<string> {
-    const rows = await this.call.rows<{ r: string | null }>(Prisma.sql`
-      SELECT scan_connector_secret_get('documents.virustotal_icap'::text) AS r`);
-    const envelope = rows[0]?.r ?? "";
+    const s = await this.settings("documents.virustotal_icap");
+    const envelope = typeof s.api_key_envelope === "string" ? s.api_key_envelope : "";
     if (!envelope) return "";
     try { return this.vault().decrypt("documents.virustotal_icap", envelope); } catch { return ""; }
   }
@@ -113,7 +111,7 @@ export class ScanConnectorsService {
 
   /**
    * Save from Settings: only whitelisted config keys are stored, a supplied
-   * API key is sealed into the secret store and plaintext is stripped,
+   * API key is sealed into the settings-row envelope and plaintext is stripped,
    * enabling requires a passed Test on the exact resulting fingerprint.
    * Secrets are never returned.
    */
@@ -127,24 +125,22 @@ export class ScanConnectorsService {
     }
     const next: Record<string, unknown> = { ...current, ...incoming };
     delete next.api_key;
-    delete next.api_key_envelope;
     if (typeof next.icap_url === "string" && next.icap_url) {
       const icap = validateIcapUrl(next.icap_url);
       if (!icap.ok || !icap.url) throw problems.badRequest(icap.error ?? "invalid icap_url");
       next.icap_url = icap.url;
     }
     if (raw?.clear_secret === true) {
-      await this.call.rows(Prisma.sql`SELECT scan_connector_secret_delete(${key}::text)`);
+      delete next.api_key_envelope;
       next.secret_set = false;
       next.secret_version = null;
     }
     if (typeof raw?.api_key === "string" && raw.api_key.trim()) {
       if (key !== "documents.virustotal_icap") throw problems.badRequest("only VirusTotal/ICAP takes an API key");
       const envelope = this.vault().encrypt(key, raw.api_key.trim());
-      const rows = await this.call.rows<{ r: string }>(Prisma.sql`
-        SELECT scan_connector_secret_set(${key}::text, ${envelope}::text) AS r`);
+      next.api_key_envelope = envelope;
       next.secret_set = true;
-      next.secret_version = rows[0]?.r ?? createHash("sha256").update(envelope).digest("hex");
+      next.secret_version = createHash("sha256").update(envelope).digest("hex");
     }
     const valid = validateScanConfig(key, next);
     if (!valid.ok) throw problems.badRequest(valid.error ?? "invalid scan connector config");
@@ -293,7 +289,7 @@ export class ScanConnectorsService {
   /**
    * VirusTotal lookup through pinned-https; durable quota consumed first.
    * With real bytes supplied and vt_upload_enabled on, an unknown hash is
-   * uploaded for analysis and the poll enters the delivery ledger.
+   * uploaded for analysis and the poll enters automation_event_outbox.
    */
   async virusTotalLookup(
     auth: AuthContext,
@@ -316,12 +312,6 @@ export class ScanConnectorsService {
     if (!valid.ok) throw problems.badRequest(valid.error ?? "invalid virustotal_base_url");
     const mapping = (s.field_mapping && typeof s.field_mapping === "object")
       ? s.field_mapping as Record<string, string> : {};
-    const cached = await this.call.rows<{ r: { status: ScanStatus; signature: string | null } | null }>(Prisma.sql`
-      SELECT scan_connector_verdict_get('documents.virustotal_icap'::text, ${sha}::text) AS r`);
-    if (cached[0]?.r) {
-      if (raw.storage_key) await this.applyVerdict(String(raw.storage_key), cached[0].r.status, cached[0].r.signature);
-      return { ...cached[0].r, cached: true };
-    }
     const quota = await this.consumeQuota(s);
     if (!quota.allowed) throw problems.rateLimited(3600);
     const fail = async (detail: string): Promise<never> => {
@@ -363,10 +353,8 @@ export class ScanConnectorsService {
         Number(s.max_attempts ?? 5));
       return { status: "pending_rescan", signature: null, detail: "uploaded for analysis", analysis_id: uploaded.analysisId, quota_remaining: uploadQuota.remaining };
     }
-    if (out.verdict.status !== "pending_rescan") {
-      await this.call.rows(Prisma.sql`SELECT scan_connector_verdict_put('documents.virustotal_icap'::text, ${sha}::text,
-        ${out.verdict.status}::text, ${out.verdict.signature}::text, 'virustotal'::text)`);
-      if (raw.storage_key) await this.applyVerdict(String(raw.storage_key), out.verdict.status, out.verdict.signature);
+    if (out.verdict.status !== "pending_rescan" && raw.storage_key) {
+      await this.applyVerdict(String(raw.storage_key), out.verdict.status, out.verdict.signature);
     }
     return { ...out.verdict, detail: out.detail, quota_remaining: quota.remaining };
   }
@@ -396,7 +384,7 @@ export class ScanConnectorsService {
     return verdict;
   }
 
-  /** Cursor-paginated scan delivery log (retry/DLQ state), newest first, paged in the database. */
+  /** Cursor-paginated scan delivery log over automation_event_outbox, newest first, paged in the database. */
   async deliveries(auth: AuthContext, raw: { limit?: number; cursor?: string }): Promise<unknown> {
     await this.admin(auth);
     const s = await this.settings("documents.virustotal_icap");
@@ -412,7 +400,7 @@ export class ScanConnectorsService {
     return this.retryCore(auth);
   }
 
-  /** The nightly job's retry pass: same ledger, no admin session. */
+  /** The nightly job's retry pass: same outbox queue, no admin session. */
   async retryDeliveriesSystem(): Promise<unknown> {
     return this.retryCore(null);
   }
@@ -444,10 +432,6 @@ export class ScanConnectorsService {
           if (!out.verdict) throw new Error(out.detail);
           ok = out.verdict.status !== "pending_rescan";
           error = ok ? "" : out.detail;
-          if (ok && d.payload.sha256) {
-            await this.call.rows(Prisma.sql`SELECT scan_connector_verdict_put('documents.virustotal_icap'::text, ${d.payload.sha256}::text,
-              ${out.verdict.status}::text, ${out.verdict.signature}::text, 'virustotal'::text)`);
-          }
           if (ok && d.payload.storage_key) await this.applyVerdict(d.payload.storage_key, out.verdict.status, out.verdict.signature);
         } else if (d.kind === "icap_scan" && d.payload?.storage_key && typeof s.icap_url === "string" && s.icap_url) {
           const content = await this.storage.store.readPlain(d.payload.storage_key);
@@ -478,7 +462,7 @@ export class ScanConnectorsService {
     return rows[0]?.r ?? { ok: false };
   }
 
-  /** Full delete: config + sealed secret + delivery ledger + verdict cache wiped, feature OFF. */
+  /** Full delete: config + sealed secret + outbox delivery rows wiped, feature OFF. */
   async wipe(auth: AuthContext, key: string): Promise<unknown> {
     await this.admin(auth);
     this.keyOrThrow(key);

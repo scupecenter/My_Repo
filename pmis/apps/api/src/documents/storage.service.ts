@@ -327,7 +327,7 @@ export class ProtectedStorage implements ObjectStorage {
   }
 
   /**
-   * Content Sham EPM generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
+   * Content the system generated itself, with no user file inside (CSV log exports, owner answer Q195): encrypted like every object but not sent to the
    * virus scanner, so a clamd outage does not stop the export. The caller sanitizes the content (CSV cells that could run as a formula are quoted).
    * A zip of uploaded files never comes here: it is built only from files that passed the scan.
    */
@@ -434,10 +434,6 @@ export class ProtectedStorage implements ObjectStorage {
     return Buffer.concat(chunks);
   }
 
-  /** Plain bytes for an internal rescan of a quarantined object (download quarantine does not apply to the scanner itself). */
-  async readPlainForScan(key: string): Promise<Buffer> {
-    return this.readPlainRaw(key);
-  }
 
   /** Rescans the plain bytes of an object that was stored while clamd was down. Returns the new status. */
   async rescan(key: string): Promise<'clean' | 'infected' | 'pending_rescan'> {
@@ -545,7 +541,7 @@ function* chunked(body: Buffer, size = 64 * 1024): Generator<Buffer> {
  * longer activates or bypasses anything. Off means pending_rescan,
  * never clean; an infected verdict from any enabled scanner refuses
  * the upload (conflict policy from Settings); a pending external
- * verdict quarantines and enters the delivery ledger for retry.
+ * verdict quarantines and enters automation_event_outbox for retry.
  */
 export class SettingsScanner implements Scanner {
   constructor(private readonly db: DbService, private readonly config?: AppConfig) {}
@@ -556,12 +552,11 @@ export class SettingsScanner implements Scanner {
     return rows[0]?.value ?? { enabled: false };
   }
 
-  /** Sealed VirusTotal key only, from the secret store; plaintext in Settings is never read. */
-  private async apiKey(): Promise<string> {
+  /** Sealed VirusTotal key only: the vault envelope in the settings row; plaintext is never stored or read. */
+  private async apiKey(vt?: Record<string, unknown>): Promise<string> {
     if (!this.config) return '';
-    const rows = await this.db.client.$queryRaw<{ r: string | null }[]>(
-      Prisma.sql`SELECT scan_connector_secret_get('documents.virustotal_icap'::text) AS r`);
-    const envelope = rows[0]?.r ?? '';
+    const cfg = vt ?? await this.settings('documents.virustotal_icap');
+    const envelope = typeof cfg.api_key_envelope === 'string' ? cfg.api_key_envelope : '';
     if (!envelope) return '';
     try {
       return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey))
@@ -586,7 +581,7 @@ export class SettingsScanner implements Scanner {
     const vt = await this.settings('documents.virustotal_icap');
     if (!scanGateVerdict(vt).ok) return false;
     if (typeof vt.icap_url === 'string' && vt.icap_url.length > 0) return true;
-    return (await this.apiKey()).length > 0;
+    return (await this.apiKey(vt)).length > 0;
   }
 
   async ping(): Promise<boolean> {
@@ -603,7 +598,7 @@ export class SettingsScanner implements Scanner {
     const s = await this.settings('documents.scan_connectors');
     const vt = await this.settings('documents.virustotal_icap');
     const clamOn = scanGateVerdict(s).ok && s.clamav_enabled === true;
-    const vtKey = scanGateVerdict(vt).ok ? await this.apiKey() : '';
+    const vtKey = scanGateVerdict(vt).ok ? await this.apiKey(vt) : '';
     const vtOn = scanGateVerdict(vt).ok && vtKey.length > 0;
     const icapOn = scanGateVerdict(vt).ok && typeof vt.icap_url === 'string' && vt.icap_url.length > 0;
     if (!clamOn && !vtOn && !icapOn) throw new ScannerUnavailable('settings-scanner-off');
@@ -636,68 +631,55 @@ export class SettingsScanner implements Scanner {
     if ((vtOn || icapOn) && !Buffer.isBuffer(body)) throw new ScannerUnavailable('virustotal-pending');
     if (vtOn && Buffer.isBuffer(body)) {
       const sha = sha256Hex(body);
-      const cached = await this.db.client.$queryRaw<{ r: { status: ScanStatus; signature: string | null } | null }[]>(
-        Prisma.sql`SELECT scan_connector_verdict_get('documents.virustotal_icap'::text, ${sha}::text) AS r`);
-      if (cached[0]?.r) {
-        if (cached[0].r.status === 'infected') {
-          if (policy === 'infected_wins') return { infected: true, signature: cached[0].r.signature ?? 'virustotal' };
-          signature = cached[0].r.signature ?? signature;
-        }
-        verdicts.push(cached[0].r.status);
+      const base = String(vt.virustotal_base_url ?? 'https://www.virustotal.com');
+      const payload = { sha256: sha, ...(storageKey ? { storage_key: storageKey } : {}) };
+      if (!validateVirusTotalBase(base).ok) throw new ScannerUnavailable('virustotal-pending');
+      const quota = await this.db.client.$queryRaw<{ r: { allowed: boolean } }[]>(
+        Prisma.sql`SELECT scan_connector_quota_consume(${Number(vt.daily_quota ?? 500)}::int) AS r`);
+      if (!quota[0]?.r?.allowed) {
+        await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+        verdicts.push('pending_rescan');
       } else {
-        const base = String(vt.virustotal_base_url ?? 'https://www.virustotal.com');
-        const payload = { sha256: sha, ...(storageKey ? { storage_key: storageKey } : {}) };
-        if (!validateVirusTotalBase(base).ok) throw new ScannerUnavailable('virustotal-pending');
-        const quota = await this.db.client.$queryRaw<{ r: { allowed: boolean } }[]>(
-          Prisma.sql`SELECT scan_connector_quota_consume(${Number(vt.daily_quota ?? 500)}::int) AS r`);
-        if (!quota[0]?.r?.allowed) {
+        const mapping = (vt.field_mapping && typeof vt.field_mapping === 'object')
+          ? vt.field_mapping as Record<string, string> : {};
+        let out;
+        try {
+          out = await virusTotalLookupHash(base, vtKey, sha, mapping);
+        } catch {
           await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+          out = null;
+        }
+        if (!out || !out.verdict) {
+          if (out) await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
           verdicts.push('pending_rescan');
-        } else {
-          const mapping = (vt.field_mapping && typeof vt.field_mapping === 'object')
-            ? vt.field_mapping as Record<string, string> : {};
-          let out;
-          try {
-            out = await virusTotalLookupHash(base, vtKey, sha, mapping);
-          } catch {
+        } else if (out.status === 404 && vt.vt_upload_enabled === true && body.length <= 32 * 1024 * 1024) {
+          const uploadQuota = await this.db.client.$queryRaw<{ r: { allowed: boolean } }[]>(
+            Prisma.sql`SELECT scan_connector_quota_consume(${Number(vt.daily_quota ?? 500)}::int) AS r`);
+          if (!uploadQuota[0]?.r?.allowed) {
             await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
-            out = null;
-          }
-          if (!out || !out.verdict) {
-            if (out) await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
-            verdicts.push('pending_rescan');
-          } else if (out.status === 404 && vt.vt_upload_enabled === true && body.length <= 32 * 1024 * 1024) {
-            const uploadQuota = await this.db.client.$queryRaw<{ r: { allowed: boolean } }[]>(
-              Prisma.sql`SELECT scan_connector_quota_consume(${Number(vt.daily_quota ?? 500)}::int) AS r`);
-            if (!uploadQuota[0]?.r?.allowed) {
-              await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
-            } else {
-              try {
-                const uploaded = await virusTotalUploadBytes(base, vtKey, 'upload.bin', body);
-                if (uploaded.analysisId) {
-                  await this.enqueue('virustotal_analysis', `vta:${uploaded.analysisId}:${storageKey ?? ''}`,
-                    { ...payload, analysis_id: uploaded.analysisId }, Number(vt.max_attempts ?? 5));
-                } else {
-                  await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
-                }
-              } catch {
+          } else {
+            try {
+              const uploaded = await virusTotalUploadBytes(base, vtKey, 'upload.bin', body);
+              if (uploaded.analysisId) {
+                await this.enqueue('virustotal_analysis', `vta:${uploaded.analysisId}:${storageKey ?? ''}`,
+                  { ...payload, analysis_id: uploaded.analysisId }, Number(vt.max_attempts ?? 5));
+              } else {
                 await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
               }
-            }
-            verdicts.push('pending_rescan');
-          } else {
-            if (out.verdict.status !== 'pending_rescan') {
-              await this.db.client.$queryRaw(Prisma.sql`SELECT scan_connector_verdict_put('documents.virustotal_icap'::text, ${sha}::text,
-                ${out.verdict.status}::text, ${out.verdict.signature}::text, 'virustotal'::text)`);
-            } else {
+            } catch {
               await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
             }
-            if (out.verdict.status === 'infected') {
-              if (policy === 'infected_wins') return { infected: true, signature: out.verdict.signature ?? 'virustotal' };
-              signature = out.verdict.signature ?? signature;
-            }
-            verdicts.push(out.verdict.status);
           }
+          verdicts.push('pending_rescan');
+        } else {
+          if (out.verdict.status === 'pending_rescan') {
+            await this.enqueue('virustotal_lookup', `vt:${sha}:${storageKey ?? ''}`, payload, Number(vt.max_attempts ?? 5));
+          }
+          if (out.verdict.status === 'infected') {
+            if (policy === 'infected_wins') return { infected: true, signature: out.verdict.signature ?? 'virustotal' };
+            signature = out.verdict.signature ?? signature;
+          }
+          verdicts.push(out.verdict.status);
         }
       }
     }
