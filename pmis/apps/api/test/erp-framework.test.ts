@@ -150,3 +150,30 @@ describe("erp audit completion", () => {
     expect(erpEdiChannel("edifact")?.segmentSeparator).toBe("'");
   });
 });
+
+describe('erp audit wave: native write/read wiring, caps, one outbox', () => {
+  it('odoo create/write/unlink and netsuite suiteql have production callers in the sync service', () => {
+    expect(svc).toContain('erpOdooWriteBody(');
+    expect(svc).toContain('erpNetSuiteSuiteQl(');
+    expect(svc).toContain('"unlink"');
+    expect(svc).toContain('deletePropagation');
+  });
+  it('no remaining 500 caps on records/relations/dlq doors', () => {
+    expect(svc).not.toContain('erp_entity_records_json(${entity ?? null}::text, 500::int)');
+    expect(svc).not.toContain('erp_relations_json(500::int)');
+    expect(svc).not.toContain('erp_dlq_json(200::int)');
+    const ext = readFileSync(join(__dirname, '..', 'src', 'integrations', 'external-integrations.service.ts'), 'utf8');
+    expect(ext).not.toContain('max_items_per_run: z.number().int().min(1).max(500)');
+  });
+  it('999506 counters/delete read automation_event_outbox only, records/relations uncapped', () => {
+    const mig2 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999506_erp_outbox_uncapped', 'migration.sql'), 'utf8');
+    const mirror2 = readFileSync(join(root, 'db', 'sql', '999506_erp_outbox_uncapped.sql'), 'utf8');
+    expect(mig2).toBe(mirror2);
+    expect(mig2).toContain("FROM public.automation_event_outbox");
+    expect(mig2).toContain("source = 'erp'");
+    // ERP rows are moved out of the parallel queue; no ERP counter reads it.
+    expect(mig2).not.toMatch(/count\(\*\) INTO v_outbox FROM public\.integration_outbox/);
+    expect(mig2).toContain('erp_entity_records_json');
+    expect(mig2).toContain('erp_relations_json');
+  });
+});

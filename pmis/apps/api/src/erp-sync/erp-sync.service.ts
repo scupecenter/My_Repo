@@ -12,10 +12,10 @@ import { fetchNativeErpItems, probeNativeErp, pushNativeErpItems } from "../inte
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 import { classifyErpEntityPreview, erpEntityCompanyMismatch, erpEntityUrl, parseErpEdi, serializeErpEdi,
   type ErpEntityConfig, type ErpEntityRecord } from "./erp-sync.entities";
-import { ERP_FRAMEWORK, ERP_NATIVE_PROTOCOLS, ERP_REPORT_SOURCE, erpDlqCanResend, erpMobileSummary,
-  erpNativeHeaders, erpOAuthTokenRequest, erpOAuthTokenUsable, erpOdooReadBody, erpOutboxRegister,
-  erpQuickBooksQuery, erpRelationDescriptors, parseErpOAuthSecret, parseErpOAuthToken,
-  type ErpOAuthToken } from "./erp-sync.framework";
+import { ERP_FRAMEWORK, ERP_NATIVE_PROTOCOLS, ERP_REPORT_SOURCE, erpDlqCanResend, erpEdiChannel,
+  erpMobileSummary, erpNativeHeaders, erpNetSuiteSuiteQl, erpOAuthTokenRequest, erpOAuthTokenUsable,
+  erpOdooReadBody, erpOdooWriteBody, erpOutboxRegister, erpQuickBooksQuery, erpRelationDescriptors,
+  parseErpOAuthSecret, parseErpOAuthToken, type ErpOAuthToken } from "./erp-sync.framework";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -171,7 +171,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     };
   }
 
-  /** Central outbox row for one ERP change (integration_outbox, register erp:<entity>). */
+  /** Central outbox row for one ERP change (automation_event_outbox only, register erp:<entity>). */
   private async enqueueOutbox(entity: string, op: string, count: number): Promise<boolean> {
     const r = await this.door.jobDoorJ<{ enqueued?: boolean }>("erp_sync",
       Prisma.sql`SELECT erp_outbox_enqueue(${entity}::text, ${op}::text, ${JSON.stringify({ entity, count, register: erpOutboxRegister(entity) })}::jsonb) AS j`,
@@ -207,7 +207,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   /** GET /integrations/erp/deliveries: the dead-letter queue (failed pushes). */
   async listDeliveries() {
     await this.access.requireAdmin("admin.settings", "view");
-    return this.door.doorJ<unknown>(Prisma.sql`SELECT erp_dlq_json(200::int) AS j`);
+    return this.door.doorJ<unknown>(Prisma.sql`SELECT erp_dlq_json(NULL::int) AS j`);
   }
 
   /** POST /integrations/erp/deliveries/:id/resend: resend one dead letter now.
@@ -270,7 +270,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async relations() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.ext.erpConnection();
-    const live = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_relations_json(500::int) AS j`).catch(() => null);
+    const live = await this.door.doorJ<unknown>(Prisma.sql`SELECT erp_relations_json(NULL::int) AS j`).catch(() => null);
     return { descriptors: erpRelationDescriptors(cfg.entityConfigs), live };
   }
 
@@ -349,7 +349,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   async listRecords(entity?: string) {
     await this.access.requireAdmin("admin.settings", "view");
     return this.door.doorJ<unknown>(
-      Prisma.sql`SELECT erp_entity_records_json(${entity ?? null}::text, 500::int) AS j`);
+      Prisma.sql`SELECT erp_entity_records_json(${entity ?? null}::text, NULL::int) AS j`);
   }
 
   /**
@@ -381,7 +381,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const entityTests = cfg ? await Promise.all(cfg.entityConfigs.filter((c) => c.enabled).map(async (c) => {
       const records = await this.fetchEntity(cfg, c);
       const existing = records ? await this.door.doorJ<{ records?: ErpEntityRecord[] }>(
-        Prisma.sql`SELECT erp_entity_records_json(${c.entity}::text, 5000::int) AS j`).catch(() => null) : null;
+        Prisma.sql`SELECT erp_entity_records_json(${c.entity}::text, NULL::int) AS j`).catch(() => null) : null;
       return { entity: c.entity, format: c.format, ok: records !== null && !erpEntityCompanyMismatch(records ?? [], cfg.companyCode),
         company_mismatch: records ? erpEntityCompanyMismatch(records, cfg.companyCode) : false,
         records: records?.length ?? 0, sample: records?.[0] ?? null,
@@ -447,6 +447,93 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.sync(true);
   }
 
+
+  /** NetSuite SuiteQL endpoint: the native REST query door on the admin-entered
+   *  account host (an admin read_path naming suiteql wins). Pinned like every call. */
+  private suiteQlUrl(cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>,
+    entity: string, size: number, offset: number): { url: string; body: string } | null {
+    if (!cfg.baseUrl) return null;
+    const q = erpNetSuiteSuiteQl(entity as never, size, offset);
+    const path = cfg.readPath.includes("suiteql") ? cfg.readPath : "/services/rest/query/v1/suiteql";
+    const base = erpPushUrl(cfg.baseUrl, path);
+    if (!base) return null;
+    return { url: `${base}?limit=${q.limit}&offset=${q.offset}`, body: JSON.stringify({ q: q.q }) };
+  }
+
+  /** One Odoo JSON-RPC call to the admin-entered push path (/jsonrpc); the
+   *  `result` of the envelope, or null on any error (retry/backoff bounded). */
+  private async odooCall(
+    cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>,
+    presented: string | null, pushPath: string, body: string, key: string,
+  ): Promise<unknown> {
+    if (!cfg.baseUrl) return null;
+    const url = erpPushUrl(cfg.baseUrl, pushPath);
+    if (!url) return null;
+    const resolved = await resolveWebhookUrl(url, cfg.transport);
+    if ("error" in resolved) return null;
+    return this.withRetry(async () => {
+      try {
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method: "POST", mtls: cfg.transport.mtls, timeoutMs: TIMEOUT_MS,
+          maxResponseBytes: MAX_BODY_BYTES,
+          headers: this.callHeaders(cfg, presented,
+            { "content-type": "application/json", "idempotency-key": key }),
+          body,
+        });
+        if (res.status < 200 || res.status >= 300) return null;
+        const payload = JSON.parse(res.body.toString("utf8")) as Record<string, unknown>;
+        if (payload.error) return null;
+        return payload.result ?? true;
+      } catch { return null; }
+    });
+  }
+
+  /** Odoo native upsert of one snapshot: search_read by the mapped key field,
+   *  then create or write through erpOdooWriteBody; with the admin's
+   *  sync_delete_propagation on (off by default) rows absent from the whole
+   *  snapshot are unlinked. Identity + name + admin-mapped custom fields only:
+   *  computed stock (qty_available) is never written as if it were a field. */
+  private async pushOdoo(
+    cfg: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>,
+    presented: string | null, entity: string, pushPath: string, keyField: string,
+    rows: { key: string; values: Record<string, unknown> }[], key: string,
+  ): Promise<boolean> {
+    if (!/^[A-Za-z0-9_]+$/.test(keyField)) return false;
+    for (const row of rows) {
+      const found = await this.odooCall(cfg, presented, pushPath,
+        erpOdooReadBody(entity as never, ["id", keyField], 1, 0, [[keyField, "=", row.key]]), key);
+      if (found === null) return false;
+      const hit = Array.isArray(found) && found.length > 0
+        && typeof (found[0] as Record<string, unknown>).id === "number"
+        ? (found[0] as Record<string, unknown>).id as number : null;
+      const done = await this.odooCall(cfg, presented, pushPath,
+        hit !== null
+          ? erpOdooWriteBody(entity as never, "write", row.values, [hit])
+          : erpOdooWriteBody(entity as never, "create", row.values), key);
+      if (done === null) return false;
+    }
+    if (cfg.deletePropagation) {
+      const keep = new Set(rows.map((r) => r.key));
+      const stale: number[] = [];
+      for (let offset = 0, pages = 0; ; offset += 500, pages += 1) {
+        if (pages >= 10000) return false;
+        const page = await this.odooCall(cfg, presented, pushPath,
+          erpOdooReadBody(entity as never, ["id", keyField], 500, offset), key);
+        if (!Array.isArray(page)) return false;
+        for (const r of page as Record<string, unknown>[]) {
+          if (typeof r.id === "number" && !keep.has(String(r[keyField] ?? ""))) stale.push(r.id);
+        }
+        if (page.length < 500) break;
+      }
+      if (stale.length > 0) {
+        const done = await this.odooCall(cfg, presented, pushPath,
+          erpOdooWriteBody(entity as never, "unlink", {}, stale), key);
+        if (done === null) return false;
+      }
+    }
+    return true;
+  }
+
   /** One fetch of the item master. Returns the items, or null when the ERP did not answer as expected. Never throws. */
   async fetchItems(job = false, known?: Awaited<ReturnType<ExternalIntegrationsService["erpConnection"]>>): Promise<ErpItem[] | null> {
     const r = await this.fetchRaw(job, known);
@@ -489,24 +576,30 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       if (native.bodyKind === "quickbooks_query") {
         url = `${url}&query=${encodeURIComponent(erpQuickBooksQuery("items", size, offset))}`;
       }
+      const suiteql = native.bodyKind === "netsuite_suiteql" ? this.suiteQlUrl(cfg, "items", size, offset) : null;
+      if (native.bodyKind === "netsuite_suiteql") {
+        if (!suiteql) return null;
+        url = suiteql.url;
+      }
       const resolved = await resolveWebhookUrl(url, cfg.transport);
       if ("error" in resolved) return null;
       const page = await this.withRetry(async () => {
         try {
           const odoo = native.bodyKind === "odoo_jsonrpc";
           const res = await requestPinnedHttpsBody(resolved.target, {
-            method: odoo ? "POST" : cfg.readMethod,
+            method: odoo || suiteql ? "POST" : cfg.readMethod,
             mtls: cfg.transport.mtls,
             timeoutMs: TIMEOUT_MS,
             maxResponseBytes: MAX_BODY_BYTES,
             headers: this.callHeaders(cfg, presented,
-              cfg.readMethod === "POST" || odoo ? { "content-type": "application/json" } : {}),
-            ...(odoo
+              cfg.readMethod === "POST" || odoo || suiteql ? { "content-type": "application/json" } : {}),
+            ...(suiteql ? { body: suiteql.body }
+              : odoo
               ? { body: erpOdooReadBody("items",
                   [cfg.mapping.item_code, cfg.mapping.name, cfg.mapping.unit,
                    cfg.mapping.quantity_on_hand, cfg.mapping.erp_updated_at]
                     .filter((f): f is string => Boolean(f)), size, offset) }
-              : cfg.readMethod === "POST"
+                : cfg.readMethod === "POST"
                 ? { body: JSON.stringify({ [cfg.readLimitParam]: size, [offsetParam]: offset }) } : {}),
           });
           if (res.status !== 200) return null;
@@ -532,8 +625,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return null;
     const presented = await this.presentedSecret(cfg);
     if (cfg.authType !== "none" && !presented) return null;
-    const accept = { json: "application/json", csv: "text/csv", xml: "application/xml",
-      edifact: "application/edifact", x12: "application/edi-x12" }[c.format];
+    const accept = erpEdiChannel(c.format)?.contentType ?? "application/json";
     // JSON entities follow native pagination to the end (no total cap);
     // file formats (CSV/XML/EDIFACT/X12) are one document per run by nature.
     const pageSize = 500;
@@ -548,21 +640,28 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       if (native.bodyKind === "quickbooks_query" && c.format === "json") {
         url = `${url}&query=${encodeURIComponent(erpQuickBooksQuery(c.entity, size, offset))}`;
       }
+      const suiteql = native.bodyKind === "netsuite_suiteql" && c.format === "json"
+        ? this.suiteQlUrl(cfg, c.entity, size, offset) : null;
+      if (native.bodyKind === "netsuite_suiteql" && c.format === "json") {
+        if (!suiteql) return null;
+        url = suiteql.url;
+      }
       const resolved = await resolveWebhookUrl(url, cfg.transport);
       if ("error" in resolved) return null;
       const page = await this.withRetry(async () => {
         try {
           const odoo = native.bodyKind === "odoo_jsonrpc" && c.format === "json";
           const res = await requestPinnedHttpsBody(resolved.target, {
-            method: odoo ? "POST" : cfg.readMethod,
+            method: odoo || suiteql ? "POST" : cfg.readMethod,
             mtls: cfg.transport.mtls, timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
             headers: this.callHeaders(cfg, presented,
-              { accept, ...(cfg.readMethod === "POST" || odoo ? { "content-type": "application/json" } : {}) }),
-            ...(odoo
+              { accept, ...(cfg.readMethod === "POST" || odoo || suiteql ? { "content-type": "application/json" } : {}) }),
+            ...(suiteql ? { body: suiteql.body }
+              : odoo
               ? { body: erpOdooReadBody(c.entity,
                   [...Object.values(c.field_map), ...Object.values(c.custom_fields)]
                     .filter((f): f is string => Boolean(f)), size, offset) }
-              : cfg.readMethod === "POST"
+                : cfg.readMethod === "POST"
                 ? { body: JSON.stringify({ [cfg.readLimitParam]: size, [offsetParam]: offset, entity: c.entity }) } : {}),
           });
           if (res.status !== 200) return null;
@@ -586,19 +685,37 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!cfg.baseUrl || (cfg.authType !== "none" && !cfg.secret)) return false;
     const presented = await this.presentedSecret(cfg);
     if (cfg.authType !== "none" && !presented) return false;
+    const out = serializeErpEdi(c.entity, records, c, cfg.companyCode);
+    const key = existingKey ?? erpIdempotencyKey([cfg.provider, c.entity, c.format, out.body]);
+    if (cfg.provider === "odoo" && c.format === "json") {
+      const keyField = c.field_map.external_id ?? "ref";
+      const nameField = c.field_map.name ?? "name";
+      const sentOdoo = await this.pushOdoo(cfg, presented, c.entity, c.push_path, keyField,
+        records.map((r) => ({
+          key: r.external_id,
+          values: {
+            [keyField]: r.external_id, [nameField]: r.name,
+            ...Object.fromEntries(Object.entries(c.custom_fields)
+              .filter(([k]) => r.custom_fields[k] !== null && r.custom_fields[k] !== undefined)
+              .map(([k, f]) => [f, r.custom_fields[k]])),
+          },
+        })), key);
+      await this.recordDelivery(key, c.entity, sentOdoo, records.length);
+      return sentOdoo;
+    }
     const url = erpPushUrl(cfg.baseUrl, c.push_path);
     if (!url) return false;
     const resolved = await resolveWebhookUrl(url, cfg.transport);
     if ("error" in resolved) return false;
-    const out = serializeErpEdi(c.entity, records, c, cfg.companyCode);
-    const key = existingKey ?? erpIdempotencyKey([cfg.provider, c.entity, c.format, out.body]);
     const sent = await this.withRetry(async () => {
       try {
         const res = await requestPinnedHttpsBody(resolved.target, {
           method: "POST",
           mtls: cfg.transport.mtls, timeoutMs: TIMEOUT_MS, maxResponseBytes: MAX_BODY_BYTES,
           headers: this.callHeaders(cfg, presented,
-            { accept: "application/json", "content-type": out.contentType, "idempotency-key": key }),
+            { accept: "application/json",
+              "content-type": erpEdiChannel(c.format)?.contentType ?? out.contentType,
+              "idempotency-key": key }),
           body: out.body,
         });
         return res.status >= 200 && res.status < 300 ? true : null;
@@ -624,6 +741,18 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, presented), items, cfg.transport);
       await this.recordDelivery(key0, "items", r.failed === 0, items.length);
       return { ok: r.failed === 0, pushed: r.pushed, errors: r.errors };
+    }
+    if (cfg.provider === "odoo") {
+      const keyField = cfg.mapping.item_code ?? "default_code";
+      const nameField = cfg.mapping.name ?? "name";
+      const sentOdoo = await this.pushOdoo(cfg, presented, "items", cfg.pushPath, keyField,
+        items.map((it) => ({
+          key: it.item_code,
+          values: { [keyField]: it.item_code, [nameField]: it.name },
+        })), key0);
+      await this.recordDelivery(key0, "items", sentOdoo, items.length);
+      return { ok: sentOdoo, pushed: sentOdoo ? items.length : 0,
+        errors: sentOdoo ? [] : ["Odoo JSON-RPC push failed"] };
     }
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);
     if (!url) return { ok: false, pushed: 0, errors: ["ERP push URL refused"] };

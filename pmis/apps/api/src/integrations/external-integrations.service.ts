@@ -95,8 +95,9 @@ const configSchema = z.object({
   last_test_fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   last_test_at: z.string().max(40).optional(),
   last_test_ok: z.boolean().optional(),
-  // Accepted for stored-config round-trip only: the ERP sync has no per-run cap (999505).
-  max_items_per_run: z.number().int().min(1).max(500).optional(),
+  // Accepted for stored-config round-trip only, then stripped on save: the ERP
+  // sync has no per-run cap (999505), so no ceiling is validated here either.
+  max_items_per_run: z.number().int().min(1).optional(),
   // ERP direct activation for any ERP (FT-34): the read path/method/limit parameter, the response
   // field mapping (dotted paths, never a prototype walk) and the auth presentation. All optional;
   // unset keeps the original contract (GET /api/v1/items?limit=N, legacy field names, Bearer).
@@ -925,7 +926,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; transport: ErpTransport; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; native: ErpNativeConfig; entityConfigs: ErpEntityConfig[]; oauth: ErpOAuthConfig | null; config: Json; testGate: ReturnType<typeof erpTestGate> }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; transport: ErpTransport; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; native: ErpNativeConfig; entityConfigs: ErpEntityConfig[]; oauth: ErpOAuthConfig | null; deletePropagation: boolean; config: Json; testGate: ReturnType<typeof erpTestGate> }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
@@ -953,6 +954,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       native: erpNativeConfig(s.config, erpProviderFromConfig(s.config)),
       entityConfigs: erpEntityConfigsFromConfig(s.config),
       oauth: erpOAuthFromConfig(s.config),
+      // Off by default: only an admin-enabled delete propagation unlinks
+      // provider rows absent from the whole outbound snapshot (Odoo).
+      deletePropagation: s.config.sync_delete_propagation === true,
       config: s.config,
       testGate: erpTestGate(s.config, s.secret),
     };
@@ -1279,7 +1283,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       // last_test_* values are never honoured. Saving a disabled draft stays free so the
       // admin can save, test, then enable.
       const stored = await this.setting('erp').catch(() => null);
-      const { last_test_fingerprint: _f, last_test_at: _a, last_test_ok: _o, ...submitted } = b.config;
+      const { last_test_fingerprint: _f, last_test_at: _a, last_test_ok: _o, max_items_per_run: _cap, ...submitted } = b.config;
       const testRecord: Json = {};
       if (stored) {
         for (const k of ['last_test_fingerprint', 'last_test_at', 'last_test_ok'] as const) {

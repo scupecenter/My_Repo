@@ -101,6 +101,23 @@ const NATIVE: Partial<Record<ErpProvider, Partial<Record<ErpEntity, [string, str
     payments: ["PaymentID", "Reference"], assets: ["AssetNumber", "AssetName"],
   },
 };
+/** X12 transaction set + functional group per entity: an invoice is 810/IN,
+ *  never the purchase-order 850/PO; payments 820/RA, receiving 861/RC. */
+const X12_TRANSACTION: Record<ErpEntity, { set: string; group: string }> = {
+  items: { set: "832", group: "SC" }, vendors: { set: "816", group: "OR" },
+  customers: { set: "816", group: "OR" }, purchase_requisitions: { set: "840", group: "RQ" },
+  purchase_orders: { set: "850", group: "PO" }, goods_receipts: { set: "861", group: "RC" },
+  invoices: { set: "810", group: "IN" }, payments: { set: "820", group: "RA" },
+  contracts: { set: "855", group: "PR" }, assets: { set: "832", group: "SC" },
+  warehouses: { set: "816", group: "OR" }, cost_centers: { set: "816", group: "OR" },
+};
+/** EDIFACT message type per entity (INVOIC for invoices, ORDERS for POs). */
+const EDIFACT_MESSAGE: Record<ErpEntity, string> = {
+  items: "PRICAT", vendors: "PARTIN", customers: "PARTIN",
+  purchase_requisitions: "REQOTE", purchase_orders: "ORDERS", goods_receipts: "RECADV",
+  invoices: "INVOIC", payments: "PAYORD", contracts: "ORDRSP", assets: "PRICAT",
+  warehouses: "PARTIN", cost_centers: "PARTIN",
+};
 const RECORD_SEGMENT: Record<ErpEntity, { edifact: string; x12: string }> = {
   items: { edifact: "LIN", x12: "PO1" }, vendors: { edifact: "NAD", x12: "N1" },
   customers: { edifact: "NAD", x12: "N1" }, purchase_requisitions: { edifact: "BGM", x12: "BEG" },
@@ -541,13 +558,14 @@ function segmentBody(records: ErpEntityRecord[], cfg: ErpEntityConfig, companyCo
   }
   const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 12);
   if (format === "edifact") {
-    const inner = [`UNH+1+${cfg.entity.toUpperCase()}:D:96A:UN`, ...bodySegs];
+    const inner = [`UNH+1+${EDIFACT_MESSAGE[cfg.entity]}:D:96A:UN`, ...bodySegs];
     return [`UNB+UNOC:3+SYS+${companyCode ?? "ERP"}+${stamp.slice(2, 8)}:${stamp.slice(8, 12)}+1`,
       ...inner, `UNT+${inner.length + 1}+1`, "UNZ+1+1"].join(segSep) + segSep;
   }
-  const inner = [`ST*850*0001`, ...bodySegs];
+  const txn = X12_TRANSACTION[cfg.entity];
+  const inner = [`ST*${txn.set}*0001`, ...bodySegs];
   return [`ISA*00*          *00*          *ZZ*SYS            *ZZ*${(companyCode ?? "ERP").padEnd(15).slice(0, 15)}*${stamp.slice(2, 8)}*${stamp.slice(8, 12)}*U*00401*000000001*0*P*>`,
-    `GS*PO*SYS*${companyCode ?? "ERP"}*${stamp.slice(0, 8)}*${stamp.slice(8, 12)}*1*X*004010`,
+    `GS*${txn.group}*SYS*${companyCode ?? "ERP"}*${stamp.slice(0, 8)}*${stamp.slice(8, 12)}*1*X*004010`,
     ...inner, `SE*${inner.length + 1}*0001`, "GE*1*1", "IEA*1*000000001"].join(segSep) + segSep;
 }
 

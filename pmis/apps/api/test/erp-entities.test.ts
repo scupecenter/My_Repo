@@ -213,3 +213,33 @@ describe('erp complete entities + EDI + custom field mapping (#3336)', () => {
     expect(JSON.stringify(cfg)).not.toMatch(/secret|token|password/i);
   });
 });
+
+describe('erp audit wave: X12/EDIFACT transaction per entity', () => {
+  const rec = (entity: 'invoices' | 'purchase_orders' | 'payments') => ({
+    entity, external_id: 'X-1', name: 'Doc', status: 'open', amount: 10, currency: 'USD',
+    quantity: null, unit: null, reference: null, document_date: null, due_date: null,
+    erp_updated_at: '2026-12-20T10:00:00.000Z', company_code: 'HQ', custom_fields: {},
+  });
+  it('an invoice leaves as ST*810/GS*IN, never 850/PO; a PO stays 850/PO; payment is 820/RA', () => {
+    const cfgFor = (entity: 'invoices' | 'purchase_orders' | 'payments') => ({
+      ...erpEntityConfigsFromConfig({}).find((c) => c.entity === entity)!,
+      format: 'x12' as const,
+      field_map: { external_id: 'BIG.2', name: 'N9.2', amount: 'TDS.1', erp_updated_at: 'DTM.2' },
+    });
+    const inv = serializeErpEdi('invoices', [rec('invoices')], cfgFor('invoices'), 'HQ').body;
+    expect(inv).toContain('ST*810*0001');
+    expect(inv).toContain('GS*IN*');
+    expect(inv).not.toContain('ST*850');
+    const po = serializeErpEdi('purchase_orders', [rec('purchase_orders')], cfgFor('purchase_orders'), 'HQ').body;
+    expect(po).toContain('ST*850*0001');
+    expect(po).toContain('GS*PO*');
+    const pay = serializeErpEdi('payments', [rec('payments')], cfgFor('payments'), 'HQ').body;
+    expect(pay).toContain('ST*820*0001');
+    expect(pay).toContain('GS*RA*');
+  });
+  it('EDIFACT message type is per entity too (INVOIC, not the entity slug)', () => {
+    const cfg = { ...erpEntityConfigsFromConfig({}).find((c) => c.entity === 'invoices')!,
+      format: 'edifact' as const, field_map: { external_id: 'BGM.2', name: 'FTX.4' } };
+    expect(serializeErpEdi('invoices', [rec('invoices')], cfg, 'HQ').body).toContain('UNH+1+INVOIC:');
+  });
+});

@@ -5,7 +5,7 @@
  * entity apply configuration, DLQ resend rules, and the Mobile/Report/relations
  * surface descriptors. The service executes these through the pinned-https
  * door and the central integration engine (integration_links/connectors,
- * integration_outbox, sync_events dead letters, integration_conflicts). */
+ * automation_event_outbox, sync_events dead letters, integration_conflicts). */
 import type { ErpProvider } from "../common/erp-providers";
 import type { ErpEntity } from "./erp-sync.entities";
 
@@ -163,12 +163,16 @@ const ODOO_MODEL: Partial<Record<ErpEntity | "items", string>> = {
 };
 
 /** Odoo JSON-RPC `search_read` body for one entity page (native protocol, not REST). */
-export function erpOdooReadBody(entity: ErpEntity | "items", fields: string[], limit: number, offset: number): string {
+export function erpOdooReadBody(
+  entity: ErpEntity | "items", fields: string[], limit: number, offset: number,
+  domain: [string, string, unknown][] = [],
+): string {
   const model = ODOO_MODEL[entity] ?? "res.partner";
   const safeFields = [...new Set(fields.filter((f) => /^[A-Za-z0-9_]+$/.test(f)))].slice(0, 60);
+  const safeDomain = domain.filter((d) => /^[A-Za-z0-9_.]+$/.test(d[0]) && ["=", "!=", "in"].includes(d[1]));
   return JSON.stringify({
     jsonrpc: "2.0", method: "call",
-    params: { model, method: "search_read", args: [[]], kwargs: { fields: safeFields, limit, offset } },
+    params: { model, method: "search_read", args: [safeDomain], kwargs: { fields: safeFields, limit, offset } },
   });
 }
 

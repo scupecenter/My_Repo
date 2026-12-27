@@ -109,6 +109,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'lan_allowlist', label: 'extint.lan_allowlist', type: 'text' },
     { key: 'mtls_enabled', label: 'extint.mtls_enabled', type: 'bool' },
     { key: 'erp_entity_mappings', label: 'extint.erp_entity_mappings', type: 'json' },
+    { key: 'sync_delete_propagation', label: 'extint.sync_delete_propagation', type: 'bool' },
   ],
   jira: [
     { key: 'base_url', label: 'extint.base_url', type: 'text' },

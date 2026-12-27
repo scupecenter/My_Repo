@@ -189,6 +189,16 @@ function str(v: unknown): string | null {
   return null;
 }
 
+/** A stock quantity the provider actually returned (string or number); null when absent. */
+function qtyOf(row: Record<string, unknown>, fields: string[]): number | null {
+  for (const f of fields) {
+    const v = row[f];
+    const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+}
+
 function isoOf(v: unknown): string | null {
   const s = str(v);
   if (!s) return null;
@@ -212,7 +222,7 @@ export function parseSapItems(payload: unknown, cfg: ErpNativeConfig): ErpItem[]
       item_code: code.slice(0, 60),
       name: name.slice(0, 500),
       unit: (str(row.BaseUnit) ?? "").slice(0, 40) || null,
-      quantity_on_hand: null,
+      quantity_on_hand: qtyOf(row, ["QuantityInBaseUnit", "quantity_on_hand", "UnrestrictedStock", "MatlWrhsStkQtyInMatlBaseUnit"]),
       erp_updated_at: updated,
     });
   }
@@ -291,7 +301,7 @@ export function parseOracleItems(payload: unknown): ErpItem[] {
       item_code: code.slice(0, 60),
       name: (str(row.ItemDescription) ?? code).slice(0, 500),
       unit: (str(row.PrimaryUOMValue) ?? str(row.PrimaryUOMCode) ?? "").slice(0, 40) || null,
-      quantity_on_hand: null,
+      quantity_on_hand: qtyOf(row, ["OnHandQuantity", "quantity_on_hand", "QuantityOnHand"]),
       erp_updated_at: isoOf(row.LastUpdateDate) ?? new Date(0).toISOString(),
     });
   }
