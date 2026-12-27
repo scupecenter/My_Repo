@@ -250,9 +250,17 @@ export class ProtectedStorage implements ObjectStorage {
     return this.scanner !== null;
   }
 
-  /** Scans an upload. Returns the scan status to store: clean, or pending_rescan when clamd was down and SCAN_FAILURE is fail_open. */
+  /**
+   * Scans an upload. Returns the scan status to store: clean only when a scanner actually
+   * passed the bytes. Item 252: with no scanner configured the file is NOT clean — it is
+   * pending_rescan (unscanned), stays in download quarantine, and the rescan job releases
+   * it once a scanner exists. The same holds when clamd was down and SCAN_FAILURE is fail_open.
+   */
   private async scanUpload(key: string, body: Buffer): Promise<'clean' | 'pending_rescan'> {
-    if (!this.scanner) return 'clean';
+    if (!this.scanner) {
+      await this.events.log('warn', 'upload stored without a virus scan (no scanner configured): flagged for rescan', { storage_key: key, size_bytes: body.length });
+      return 'pending_rescan';
+    }
     try {
       const v = await this.scanner.scan(body);
       if (!v.infected) return 'clean';
@@ -318,7 +326,9 @@ export class ProtectedStorage implements ObjectStorage {
 
   async putStream(key: string, body: Readable, size: number, replace = false): Promise<void> {
     checkKey(key);
-    await this.encryptAndStore(key, body, size, 'clean', replace);
+    // Item 252: a streamed upload is never scanned here, so it is never stored clean;
+    // pending_rescan quarantines the download until the rescan job passes it.
+    await this.encryptAndStore(key, body, size, 'pending_rescan', replace);
   }
 
   async get(key: string): Promise<Readable> {
@@ -484,7 +494,7 @@ export class ProtectedStorage implements ObjectStorage {
       if (expectedSha256 && tap.digest() !== expectedSha256) return 'mismatch';
       const row: Envelope = {
         storage_key: key, driver: this.raw.driver, key_id: this.keys.activeId, wrapped_key: wrapDataKey(master, dataKey), nonce: Buffer.from(nonce),
-        tag: enc.tag(), plain_sha256: tap.digest(), size_bytes: size, scan_status: 'clean',
+        tag: enc.tag(), plain_sha256: tap.digest(), size_bytes: size, scan_status: 'pending_rescan', // item 252: a legacy object was never scanned
       };
       await this.meta.put(row, false);
       try {
@@ -521,7 +531,7 @@ export class StorageService {
   private readonly logger = new Logger('StorageService');
   constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
     const scanner = scannerFor(config.scan);
-    if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
+    if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored unscanned (pending_rescan) and stay in download quarantine until a scanner rescans them');
     this.meta = new DbMetaStore(db);
     this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),

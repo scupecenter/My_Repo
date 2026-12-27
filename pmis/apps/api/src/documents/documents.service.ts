@@ -14,6 +14,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { TaskViewService, UserRefDto } from './task-view.service';
 import { readExifDate } from './exif';
+import { isStrippableImage, stripImageMetadata } from './strip-metadata';
 import { attachmentHeader, cleanOriginalName, displayName, NameParts } from './naming';
 import { evalRule } from './rules';
 import { formatAllowed, sniff } from './sniff';
@@ -849,6 +850,18 @@ export class DocumentsService {
     return this.access.requireRegions(SITE_DOCS, 'download_documents');
   }
 
+  /**
+   * Item 254: the bytes that leave. An image download is a stripped copy (no EXIF/GPS);
+   * the stored original stays encrypted and untouched, its geo already in the database.
+   */
+  private async outgoing(storageKey: string, mime: string, size: number, name: string): Promise<StreamableFile> {
+    if (isStrippableImage(mime)) {
+      const stripped = stripImageMetadata(await this.storage.store.readPlain(storageKey), mime);
+      return new StreamableFile(stripped, { type: mime, disposition: attachmentHeader(name), length: stripped.length });
+    }
+    return new StreamableFile(await this.storage.store.get(storageKey), { type: mime, disposition: attachmentHeader(name), length: size });
+  }
+
   async download(auth: AuthContext, fileId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
     const regions = await this.downloadRegions();
     if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
@@ -871,9 +884,8 @@ export class DocumentsService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_file_download', 'document_file', ${f.id}::text, ${f.site_id}::uuid, ${f.region_id}::int,
       ${JSON.stringify({ file_id: f.id, download_name: name, original_name: f.original_name, version: f.version, is_current: f.is_current, size_bytes: Number(f.size_bytes), sha256: f.sha256, slot_status: f.slot_status })}::jsonb)`);
     void auth;
-    const stream = await this.storage.store.get(f.storage_key as string);
     return {
-      file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(name), length: Number(f.size_bytes) }),
+      file: await this.outgoing(f.storage_key as string, f.mime_type, Number(f.size_bytes), name),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
   }
@@ -895,7 +907,7 @@ export class DocumentsService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_file_download', 'snag_photo', ${p.id}::text, ${p.site_id}::uuid, ${p.region_id}::int,
       ${JSON.stringify({ photo_id: p.id, snag_id: p.snag_id, download_name: name, sha256: p.sha256, size_bytes: Number(p.size_bytes) })}::jsonb)`);
     return {
-      file: new StreamableFile(await this.storage.store.get(p.storage_key), { type: p.mime_type, disposition: attachmentHeader(name), length: Number(p.size_bytes) }),
+      file: await this.outgoing(p.storage_key, p.mime_type, Number(p.size_bytes), name),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
   }
@@ -912,7 +924,7 @@ export class DocumentsService {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_blank_form_download', 'document_type', ${b.doc_type_id}::text, NULL, NULL,
       ${JSON.stringify({ blank_form_id: b.id, download_name: name, sha256: b.sha256 })}::jsonb)`);
     return {
-      file: new StreamableFile(await this.storage.store.get(b.storage_key), { type: b.mime_type, disposition: attachmentHeader(name), length: Number(b.size_bytes) }),
+      file: await this.outgoing(b.storage_key, b.mime_type, Number(b.size_bytes), name),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
   }

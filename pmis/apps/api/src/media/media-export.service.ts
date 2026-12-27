@@ -14,6 +14,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { attachmentHeader, safePart } from '../documents/naming';
 import { StorageService, newObjectKey } from '../documents/storage.service';
+import { isStrippableImage, stripImageMetadata } from '../documents/strip-metadata';
 import { applyContext } from '../common/context';
 import { addZipStream, addZipText, csvCell, openZipFile, scanPartition, uniqueZipPath } from '../common/zip-file';
 import { MediaService, type MediaRow } from './media.service';
@@ -149,7 +150,13 @@ export class MediaExportService {
           const folder = safePart(r.site_code ?? 'NO_SITE');
           const name = `${safePart(r.type_code)}_${day}_${r.id.slice(0, 8)}.${extOf(r)}`;
           const path = uniqueZipPath(used, folder, name);
-          await addZipStream(zip, path, await this.storage.store.get(r.storage_key as string));
+          // Item 254: an exported image is a stripped copy (no EXIF/GPS); the original stays encrypted in storage.
+          if (isStrippableImage(r.mime_type)) {
+            const stripped = stripImageMetadata(await this.storage.store.readPlain(r.storage_key as string), r.mime_type);
+            await addZipStream(zip, path, (async function* () { yield stripped; })());
+          } else {
+            await addZipStream(zip, path, await this.storage.store.get(r.storage_key as string));
+          }
           index.push([path, r.kind, r.site_code, r.type_code, r.state, r.uploaded_at.toISOString(), Number(r.size_bytes), r.name, ''].map(csvCell).join(','));
           i++;
           if (i % 20 === 0) await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'running', ${i / included.length}::numeric, NULL, NULL, NULL, NULL)`);
