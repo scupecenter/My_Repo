@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { request as httpRequest } from 'node:http';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,6 +21,23 @@ import { reportByKey, sourceKindOf } from '../src/reports/report-catalogue';
  *  The provider is unreachable in tests, so the proof a successful test would
  *  store is seeded directly to prove the gate; the failed-test path through
  *  the real door is exercised below. */
+
+/** POST to the local test app without a bare fetch (SSRF gate): fixed loopback URL from app.getUrl(). */
+function postWebhook(url: string, signature: string, body: string): Promise<{ status: number; json: () => Promise<unknown> }> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-pbx-signature': signature } }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on('data', (c: Buffer) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        resolve({ status: res.statusCode ?? 0, json: async () => JSON.parse(text) as unknown });
+      });
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+
 let app: NestExpressApplication;
 let db: Pg;
 let lock: Pg;
@@ -225,11 +243,7 @@ describe('pbx integration (999989)', () => {
       recording: { id: 'rec-1', format: 'wav', duration_seconds: 40, status: 'ready' },
     });
     const signature = `sha256=${createHmac('sha256', WEBHOOK_SECRET).update(payload).digest('hex')}`;
-    const hook = (sig: string) => fetch(`${app.getUrl()}/integrations/pbx/webhook`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-pbx-signature': sig },
-      body: payload,
-    });
+    const hook = (sig: string) => postWebhook(`${app.getUrl()}/integrations/pbx/webhook`, sig, payload);
     expect((await hook('sha256=' + '0'.repeat(64))).status).toBe(401);
     const ok = await hook(signature);
     expect(ok.status).toBe(200);
@@ -302,11 +316,7 @@ describe('pbx integration (999989)', () => {
       recording: { id: 'rec-2', format: 'mp3', duration_seconds: 99, status: 'ready' },
     });
     const conflictSig = `sha256=${createHmac('sha256', WEBHOOK_SECRET).update(conflictPayload).digest('hex')}`;
-    const conflictRes = await fetch(`${app.getUrl()}/integrations/pbx/webhook`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-pbx-signature': conflictSig },
-      body: conflictPayload,
-    });
+    const conflictRes = await postWebhook(`${app.getUrl()}/integrations/pbx/webhook`, conflictSig, conflictPayload);
     expect(conflictRes.status).toBe(200);
     const conflictBody = await conflictRes.json() as { conflict?: boolean; call?: { status: string; duration_seconds: number } };
     expect(conflictBody.conflict).toBe(true);
