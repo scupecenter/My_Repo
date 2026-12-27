@@ -4275,6 +4275,7 @@
   },
   "fieldError": {
     "required": "This field is required.",
+    "test_connection_required": "Run Test Connection on this exact configuration and let it pass before enabling.",
     "out_of_range": "Outside the allowed range.",
     "must_exceed_remind_hours": "Escalation (days x 24) must be longer than the reminder (hours).",
     "mandatory_locked": "This is mandatory and cannot be switched off.",
