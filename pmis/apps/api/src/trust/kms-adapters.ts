@@ -6,9 +6,11 @@
  * token); every HTTPS call goes through the pinned transport (SSRF guard,
  * no redirects), secrets travel in headers only, and any failure is
  * fail-closed through KeyProviderUnavailable — never a local fallback.
- * PKCS#11 is the one adapter that needs a native module plus the HSM vendor
- * library on the customer server (an external prerequisite, like the HSM
- * itself); without it signing stops with a clear refusal.
+ * PKCS#11 activation is screen-only: the pkcs11js binding ships with the
+ * system as an optional dependency (no server install step), the admin
+ * enters the vendor library path (local token) or an https PKCS#11 network
+ * HSM endpoint plus the sealed PIN/token in Settings, tests, then imposes.
+ * A missing/unreachable token fails closed with a clear refusal.
  */
 import { createHash, createHmac, createPublicKey, createSign, verify as cryptoVerify } from 'node:crypto';
 import { KeyProviderUnavailable, type ExternalSigner, type PinnedTransport } from './key-provider';
@@ -274,7 +276,7 @@ async function pkcs11Call(
     mod = await import(specifier) as { PKCS11: new () => Pkcs11Module };
   } catch {
     throw new KeyProviderUnavailable(
-      'PKCS#11 native module is not installed on this server; install the HSM vendor library and pkcs11js, or choose a cloud KMS provider. Signing stops without local fallback.');
+      'PKCS#11 binding is unavailable in this build; use an https PKCS#11 network HSM endpoint entered in Settings, or choose a cloud KMS provider. Signing stops without local fallback.');
   }
   const pin = need(creds, 'pin', 'PKCS#11');
   const p11 = new mod.PKCS11();
@@ -302,6 +304,32 @@ async function pkcs11Call(
     try { session?.logout(); session?.close(); } catch { /* session already gone */ }
     try { p11.finalize(); } catch { /* module already finalised */ }
   }
+}
+
+/** PKCS#11 network HSM (activation-only): admin-entered https endpoint +
+ * sealed PIN/token; mechanism and key label travel in the body, the PIN
+ * only in a header, transport is the pinned SSRF-guarded one. */
+async function pkcs11Remote(
+  transport: PinnedTransport, creds: Record<string, string>,
+  input: { keyId: string; endpoint: string }, action: 'sign' | 'verify',
+  message: Buffer, signature?: Buffer,
+): Promise<Buffer | boolean> {
+  const pin = creds.pin ?? creds.token;
+  const res = await callJson(transport, input.endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(pin ? { 'x-pkcs11-pin': pin } : {}) },
+    body: JSON.stringify({ action, provider: 'pkcs11', mechanism: 'CKM_SHA256_RSA_PKCS',
+      key_label: input.keyId, message_b64: message.toString('base64'),
+      ...(signature ? { signature_b64: signature.toString('base64') } : {}) }),
+  }, 'PKCS#11 network HSM');
+  if (action === 'sign') {
+    if (typeof res.signature_b64 !== 'string' || !res.signature_b64) {
+      throw new KeyProviderUnavailable('PKCS#11 network HSM answered without a signature.');
+    }
+    return Buffer.from(res.signature_b64, 'base64');
+  }
+  if (typeof res.valid !== 'boolean') throw new KeyProviderUnavailable('PKCS#11 network HSM answered without a valid verdict.');
+  return res.valid;
 }
 
 /**
@@ -353,9 +381,7 @@ export function nativeKeySigner(transport: PinnedTransport, secret?: string | nu
           return Buffer.from(match[1]!, 'base64');
         }
         case 'pkcs11': {
-          if (/^https:\/\//.test(input.endpoint)) {
-            throw new KeyProviderUnavailable('PKCS#11 endpoint must be the vendor library path on this server, not a URL.');
-          }
+          if (/^https:\/\//.test(input.endpoint)) return pkcs11Remote(transport, creds, input, 'sign', input.message);
           return await pkcs11Call(creds, input, 'sign', input.message) as Buffer;
         }
         default:
@@ -395,7 +421,7 @@ export function nativeKeySigner(transport: PinnedTransport, secret?: string | nu
         }
         case 'pkcs11': {
           if (/^https:\/\//.test(input.endpoint)) {
-            throw new KeyProviderUnavailable('PKCS#11 endpoint must be the vendor library path on this server, not a URL.');
+            return (await pkcs11Remote(transport, creds, input, 'verify', input.message, input.signature)) === true;
           }
           return await pkcs11Call(creds, input, 'verify', input.message, input.signature) as boolean;
         }

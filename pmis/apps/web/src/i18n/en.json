@@ -22411,6 +22411,10 @@
     "settings_saved": "Layer settings saved.",
     "record_title": "Linked projects"
   },
+  "trust.sealed_keys": "Sealed signing and vendor keys (no environment)",
+  "trust.excel_signing_key": "Excel template signing key",
+  "trust.vendor_public_key": "Vendor public key PEM",
+  "trust.license_public_key": "Licence public key PEM",
   "trust.title": "Trust and signing",
   "trust.note": "Key rotation, the optional HSM/KMS/PKCS11 provider, verifiable credentials, the OAuth service API, the key registry and device revocation. Enter data, test, then activate here only; entered secrets are sealed server-side and never shown again; private key material never enters this screen.",
   "trust.reason": "Reason (required for revocation and recorded with every change)",

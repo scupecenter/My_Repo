@@ -15,6 +15,11 @@ type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
 
 export interface ConnectorTemplate {
   key: string;
+  /** Central catalog tab (security) and OFF-by-default activation, ar/en. */
+  catalog_tab?: string;
+  default_enabled?: boolean;
+  label_ar?: string;
+  label_en?: string;
   provider: string;
   display_name: string;
   auth_type: 'api_key' | 'oauth2' | 'webhook' | 'none';
@@ -234,8 +239,10 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   }),
   T({
     key: 'kms_hsm', provider: 'kms-hsm', display_name: 'KMS / HSM / PKCS#11', auth_type: 'api_key',
+    catalog_tab: 'security', default_enabled: false,
+    label_ar: 'إدارة المفاتيح / وحدة أمن العتاد', label_en: 'KMS / HSM / PKCS#11',
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { imposed: false },
+    config_defaults: { imposed: false, provider: 'aws_kms', pkcs11_mode: 'network_https' },
     required_config: ['provider', 'key_id', 'endpoint'],
     secret_fields: ['key_provider_secret'],
     scopes: [{ name: 'sign', purpose: 'Sign inside the provider; the private key never enters this system.' }, { name: 'verify', purpose: 'Verify artefacts inside the provider through the rotation overlap.' }],

@@ -56,6 +56,9 @@ export function TrustSettings() {
   const [revokeClientId, setRevokeClientId] = useState('');
   const [deviceId, setDeviceId] = useState('');
   const [secret, setSecret] = useState('');
+  const [excelKey, setExcelKey] = useState('');
+  const [vendorPem, setVendorPem] = useState('');
+  const [licensePem, setLicensePem] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="trust-loading" />;
   const s = q.data;
   const busy = save.isPending || register.isPending || revoke.isPending || rotate.isPending || oauthClient.isPending || oauthRevoke.isPending || device.isPending || test.isPending || wipe.isPending || issueVc.isPending || testVc.isPending || testOAuth.isPending;
@@ -163,6 +166,27 @@ export function TrustSettings() {
             }, t('trust.vc_issued'))}>{t('trust.vc_issue')}</button>
         </div>
         {qrPayload && <p className="mono break-all text-xs" data-testid="trust-vc-qr">{qrPayload}</p>}
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="font-semibold">{t('trust.sealed_keys')}</legend>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm font-semibold">{t('trust.excel_signing_key')}
+            <input className="input mt-1 font-normal" type="password" autoComplete="new-password" data-testid="trust-excel-key" value={excelKey} onChange={(e) => setExcelKey(e.target.value)} /></label>
+          <span className="text-sm text-mute">{s.activation_secrets?.excel_signing ? t('trust.secret_stored') : t('trust.secret_none')}</span>
+          <button type="button" className="btn" data-testid="trust-excel-wipe" disabled={busy || reason.trim().length < 3}
+            onClick={() => void run(async () => { await wipe.mutateAsync({ kind: 'excel_signing', reason: reason.trim() }); setExcelKey(''); }, t('trust.wiped'))}>{t('trust.wipe')}</button>
+        </div>
+        <label className="block text-sm font-semibold">{t('trust.vendor_public_key')}
+          <textarea className="input mono mt-1 w-full font-normal" rows={3} data-testid="trust-vendor-pem" value={vendorPem} onChange={(e) => setVendorPem(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t('trust.license_public_key')}
+          <textarea className="input mono mt-1 w-full font-normal" rows={3} data-testid="trust-license-pem" value={licensePem} onChange={(e) => setLicensePem(e.target.value)} /></label>
+        <span className="text-sm text-mute">{s.activation_secrets?.vendor_keys ? t('trust.secret_stored') : t('trust.secret_none')}</span>
+        <div className="flex flex-wrap items-end gap-2">
+          <button type="button" className="btn btn-primary" data-testid="trust-sealed-keys-save" disabled={busy || reason.trim().length < 3 || (!excelKey && !vendorPem && !licensePem)}
+            onClick={() => void saveSettings({ ...(excelKey ? { excel_signing_key: excelKey } : {}), ...(vendorPem ? { vendor_public_key_pem: vendorPem } : {}), ...(licensePem ? { license_public_key_pem: licensePem } : {}) })}>{t('trust.save')}</button>
+          <button type="button" className="btn" data-testid="trust-vendor-wipe" disabled={busy || reason.trim().length < 3}
+            onClick={() => void run(async () => { await wipe.mutateAsync({ kind: 'vendor_keys', reason: reason.trim() }); setVendorPem(''); setLicensePem(''); }, t('trust.wiped'))}>{t('trust.wipe')}</button>
+        </div>
       </fieldset>
       <fieldset className="space-y-2">
         <legend className="font-semibold">{t('trust.oauth')}</legend>

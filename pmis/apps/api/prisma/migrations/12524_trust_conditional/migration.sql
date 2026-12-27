@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS trust_keys (
   kid text NOT NULL CHECK (char_length(kid) BETWEEN 1 AND 128),
   key_version integer NOT NULL DEFAULT 1 CHECK (key_version >= 1),
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','verify_only','revoked','compromised')),
-  provider text NOT NULL DEFAULT 'local' CHECK (provider IN ('local','hsm','kms','pkcs11')),
+  provider text NOT NULL DEFAULT 'local' CHECK (provider IN ('local','hsm','kms','pkcs11','aws_kms','azure_key_vault','gcp_kms','vault')),
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz,
   verify_until timestamptz,
@@ -113,15 +113,15 @@ BEGIN
   SELECT string_agg(quote_ident(r), ', ') INTO roles
     FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r
     JOIN pg_roles ON rolname = r;
-  EXECUTE format('CREATE POLICY rls_select ON trust_keys FOR SELECT TO %s USING (app_actor() IS NOT NULL)', roles);
-  EXECUTE format('CREATE POLICY rls_insert ON trust_keys FOR INSERT TO %s WITH CHECK (app_actor() IS NOT NULL)', roles);
-  EXECUTE format('CREATE POLICY rls_update ON trust_keys FOR UPDATE TO %s USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL)', roles);
-  EXECUTE format('CREATE POLICY rls_select ON oauth_service_clients FOR SELECT TO %s USING (app_actor() IS NOT NULL)', roles);
-  EXECUTE format('CREATE POLICY rls_insert ON oauth_service_clients FOR INSERT TO %s WITH CHECK (app_actor() IS NOT NULL)', roles);
-  EXECUTE format('CREATE POLICY rls_update ON oauth_service_clients FOR UPDATE TO %s USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL)', roles);
-  EXECUTE format('CREATE POLICY rls_select ON mobile_device_revocations FOR SELECT TO %s USING (app_actor() IS NOT NULL)', roles);
-  EXECUTE format('CREATE POLICY rls_insert ON mobile_device_revocations FOR INSERT TO %s WITH CHECK (app_actor() IS NOT NULL)', roles);
-  EXECUTE format('CREATE POLICY rls_update ON mobile_device_revocations FOR UPDATE TO %s USING (app_actor() IS NOT NULL) WITH CHECK (app_actor() IS NOT NULL)', roles);
+  EXECUTE format('CREATE POLICY rls_select ON trust_keys FOR SELECT TO %s USING (public.app_actor_is_system_admin())', roles);
+  EXECUTE format('CREATE POLICY rls_insert ON trust_keys FOR INSERT TO %s WITH CHECK (public.app_actor_is_system_admin())', roles);
+  EXECUTE format('CREATE POLICY rls_update ON trust_keys FOR UPDATE TO %s USING (public.app_actor_is_system_admin()) WITH CHECK (public.app_actor_is_system_admin())', roles);
+  EXECUTE format('CREATE POLICY rls_select ON oauth_service_clients FOR SELECT TO %s USING (public.app_actor_is_system_admin())', roles);
+  EXECUTE format('CREATE POLICY rls_insert ON oauth_service_clients FOR INSERT TO %s WITH CHECK (public.app_actor_is_system_admin())', roles);
+  EXECUTE format('CREATE POLICY rls_update ON oauth_service_clients FOR UPDATE TO %s USING (public.app_actor_is_system_admin()) WITH CHECK (public.app_actor_is_system_admin())', roles);
+  EXECUTE format('CREATE POLICY rls_select ON mobile_device_revocations FOR SELECT TO %s USING (public.app_actor_is_system_admin())', roles);
+  EXECUTE format('CREATE POLICY rls_insert ON mobile_device_revocations FOR INSERT TO %s WITH CHECK (public.app_actor_is_system_admin())', roles);
+  EXECUTE format('CREATE POLICY rls_update ON mobile_device_revocations FOR UPDATE TO %s USING (public.app_actor_is_system_admin()) WITH CHECK (public.app_actor_is_system_admin())', roles);
 END $$;
 
 DO $$
@@ -208,7 +208,7 @@ ON CONFLICT (key) DO NOTHING;
 -- answers the sealed text to the server-side service alone. Wipe deletes the
 -- row (the secret is gone, not flagged). No server environment is involved.
 CREATE TABLE IF NOT EXISTS trust_activation_secrets (
-  kind text PRIMARY KEY CHECK (kind IN ('key_provider','verifiable_credential')),
+  kind text PRIMARY KEY CHECK (kind IN ('key_provider','verifiable_credential','excel_signing','vendor_keys')),
   secret_enc text NOT NULL,
   updated_by uuid REFERENCES users (id),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -242,7 +242,7 @@ CREATE OR REPLACE FUNCTION public.trust_secret_save(p_kind text, p_secret_enc te
 RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'trust secret: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF p_kind NOT IN ('key_provider','verifiable_credential') THEN PERFORM public.wf_err('validation_failed'); END IF;
+  IF p_kind NOT IN ('key_provider','verifiable_credential','excel_signing','vendor_keys') THEN PERFORM public.wf_err('validation_failed'); END IF;
   IF p_clear THEN
     DELETE FROM public.trust_activation_secrets WHERE kind = p_kind;
     RETURN false;
@@ -261,7 +261,9 @@ CREATE OR REPLACE FUNCTION public.trust_secret_status()
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object(
     'key_provider', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'key_provider'),
-    'verifiable_credential', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'verifiable_credential'))
+    'verifiable_credential', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'verifiable_credential'),
+    'excel_signing', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'excel_signing'),
+    'vendor_keys', EXISTS (SELECT 1 FROM public.trust_activation_secrets WHERE kind = 'vendor_keys'))
 $$;
 CREATE OR REPLACE FUNCTION public.trust_oauth_wipe()
 RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

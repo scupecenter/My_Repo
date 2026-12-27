@@ -75015,13 +75015,17 @@ components:
         vc_signing_key_pem: {type: string, minLength: 1, maxLength: 8000, writeOnly: true}
         vc_generate_key: {type: boolean}
         clear_vc_secret: {type: boolean}
+        excel_signing_key: {type: string, minLength: 16, maxLength: 500, writeOnly: true}
+        excel_signing_old_keys: {type: array, maxItems: 20, items: {type: string, minLength: 16, maxLength: 500}, writeOnly: true}
+        vendor_public_key_pem: {type: string, minLength: 1, maxLength: 8000, writeOnly: true}
+        license_public_key_pem: {type: string, minLength: 1, maxLength: 8000, writeOnly: true}
     TrustKeyProviderTestInput:
       type: object
       description: Draft provider/key_id/endpoint/key_version/secret test before activation; omitted fields use stored ones. Testing never imposes the provider.
       required: [purpose]
       properties:
         purpose: {type: string, enum: [report_seal, qr_label, excel_template, vendor_update, vendor_license, mobile_signing, file_encryption, context]}
-        provider: {type: string, enum: [hsm, kms, pkcs11]}
+        provider: {type: string, enum: [hsm, kms, pkcs11, aws_kms, azure_key_vault, gcp_kms, vault]}
         key_id: {type: string, minLength: 1, maxLength: 200}
         endpoint: {type: string, minLength: 1, maxLength: 500}
         key_version: {type: integer, minimum: 1, maximum: 1000000}

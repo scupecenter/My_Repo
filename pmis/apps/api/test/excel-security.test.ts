@@ -233,7 +233,7 @@ describe('a real workbook from the internal engine', () => {
   });
 });
 
-import { signTemplateIdentity, verifyTemplateIdentity, type TemplateIdentity } from '../src/imports/excel-identity';
+import { configureExcelSigningKeys, configureExcelSigningSecret, signTemplateIdentity, verifyTemplateIdentity, type TemplateIdentity } from '../src/imports/excel-identity';
 import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
 
 describe('signed template identity (item 4)', () => {
@@ -250,7 +250,7 @@ describe('signed template identity (item 4)', () => {
   ]);
 
   it('signs and verifies; tampering with version, sheets or checksum breaks it', () => {
-    process.env.SHAM_CONTEXT_KEY = 'a'.repeat(64);
+    configureExcelSigningSecret('a'.repeat(64));
     try {
       const kv = kvOf(identity);
       expect(verifyTemplateIdentity(kv, identity.sheets).status).toBe('valid');
@@ -270,7 +270,7 @@ describe('signed template identity (item 4)', () => {
       expect(verifyTemplateIdentity(wrongSheet, identity.sheets).status).toBe('invalid');
       const issuedSheet = new Map(kv); issuedSheet.set('data_sheet', 'Data');
       expect(verifyTemplateIdentity(issuedSheet, identity.sheets).status).toBe('valid');
-    } finally { delete process.env.SHAM_CONTEXT_KEY; }
+    } finally { configureExcelSigningSecret(undefined); }
   });
 
   it('ARCH46-26: a signed identity is mandatory by default; unsigned and foreign files refuse', () => {
@@ -289,17 +289,17 @@ describe('signed template identity (item 4)', () => {
   });
 
   it('an old key still verifies after rotation to a dedicated key', () => {
-    process.env.SHAM_CONTEXT_KEY = 'b'.repeat(64);
+    configureExcelSigningSecret('b'.repeat(64));
     try {
       const kv = kvOf(identity); // signed with the derived key
-      process.env.SHAM_EXCEL_SIGNING_KEY = 'dedicated-signing-secret-0123456789';
+      configureExcelSigningKeys({ current: 'dedicated-signing-secret-0123456789' });
       expect(verifyTemplateIdentity(kv, identity.sheets).status).toBe('valid');
       const fresh = kvOf(identity); // signed with the dedicated key
       expect(fresh.get('identity_key_id')).not.toBe(kv.get('identity_key_id'));
       expect(verifyTemplateIdentity(fresh, identity.sheets).status).toBe('valid');
     } finally {
-      delete process.env.SHAM_CONTEXT_KEY;
-      delete process.env.SHAM_EXCEL_SIGNING_KEY;
+      configureExcelSigningSecret(undefined);
+      configureExcelSigningKeys(undefined);
     }
   });
 });

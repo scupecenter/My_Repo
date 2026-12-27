@@ -5,9 +5,10 @@ import { join } from "node:path";
 /**
  * Vendor-signed license (migration 9968, protection item 1). The license document is
  * { payload, signature } where signature is base64 Ed25519 over the canonical JSON of payload,
- * verified offline against the vendor public key — the same key infrastructure as signed updates
- * (9967): SHAM_VENDOR_PUBLIC_KEY_PEM / SHAM_VENDOR_PUBLIC_KEY_PATH, else the embedded
- * tools/install/trusted-update-key.pub. The private key stays offline with the vendor and never
+ * verified offline against the vendor public key entered on the Trust settings
+ * screen (configureVendorPublicKeys, sealed server-side), else the embedded
+ * tools/install/trusted-update-key.pub shipped with the release. No environment
+ * variable is read. The private key stays offline with the vendor and never
  * reaches an installation. While the placeholder key is in place every import is refused (fail
  * closed for new entitlements, never a kill-switch for existing use). Forged or unsigned
  * documents are refused here before anything reaches the database.
@@ -56,12 +57,20 @@ const KEY_CANDIDATES = [
 ];
 
 /** The vendor public key PEM, or null when only the release-packaging placeholder is present. */
-export function loadVendorPublicKey(env: NodeJS.ProcessEnv = process.env): string | null {
-  const inline = env.SHAM_VENDOR_PUBLIC_KEY_PEM?.trim();
-  if (inline) return inline.includes("BEGIN PUBLIC KEY") ? inline : null;
-  const paths = env.SHAM_VENDOR_PUBLIC_KEY_PATH
-    ? [env.SHAM_VENDOR_PUBLIC_KEY_PATH]
-    : KEY_CANDIDATES.map((p) => join(process.cwd(), p));
+let configuredVendorPem: string | undefined;
+let configuredLicensePem: string | undefined;
+
+/** Public keys entered on Settings > Security > Trust (sealed server-side,
+ * presence flags only on read). Passing undefined clears both. */
+export function configureVendorPublicKeys(keys: { vendor_pem?: string; license_pem?: string } | undefined): void {
+  const clean = (v?: string) => (v && v.includes("BEGIN PUBLIC KEY") ? v.trim() : undefined);
+  configuredVendorPem = clean(keys?.vendor_pem);
+  configuredLicensePem = clean(keys?.license_pem);
+}
+
+export function loadVendorPublicKey(): string | null {
+  if (configuredVendorPem) return configuredVendorPem;
+  const paths = KEY_CANDIDATES.map((p) => join(process.cwd(), p));
   for (const path of paths) {
     if (!existsSync(path)) continue;
     const text = readFileSync(path, "utf8");
@@ -71,21 +80,12 @@ export function loadVendorPublicKey(env: NodeJS.ProcessEnv = process.env): strin
   return null;
 }
 
-/** Trust item 16: the licence key is its own purpose — SHAM_LICENSE_PUBLIC_KEY_* first, the shared
- * vendor key only as the packaging fallback until separate keys are embedded. The update key
+ * Trust item 16: the licence key is its own purpose — the licence PEM entered in
+ * Trust settings first, the shared vendor key only as the packaging fallback. The update key
  * (trusted-update-key.pub) never has to be the licence key. */
-export function loadLicensePublicKey(env: NodeJS.ProcessEnv = process.env): string | null {
-  const inline = env.SHAM_LICENSE_PUBLIC_KEY_PEM?.trim();
-  if (inline) return inline.includes("BEGIN PUBLIC KEY") ? inline : null;
-  if (env.SHAM_LICENSE_PUBLIC_KEY_PATH) {
-    try {
-      const text = readFileSync(env.SHAM_LICENSE_PUBLIC_KEY_PATH, "utf8");
-      const match = text.match(/-----BEGIN PUBLIC KEY-----[\s\S]*?-----END PUBLIC KEY-----/);
-      if (match) return match[0];
-    } catch { return null; }
-    return null;
-  }
-  return loadVendorPublicKey(env);
+export function loadLicensePublicKey(): string | null {
+  if (configuredLicensePem) return configuredLicensePem;
+  return loadVendorPublicKey();
 }
 
 function parsePayload(raw: unknown): SignedLicensePayload {
@@ -200,12 +200,8 @@ const MANIFEST_CANDIDATES = [
  * itself is produced by the integrity tooling). Returns null when no manifest exists, so the
  * caller falls back to the integrity status field in the protection settings.
  */
-export function integrityManifestStatus(
-  env: NodeJS.ProcessEnv = process.env,
-): { status: string; detail: string; checked_at: string | null; source: string } | null {
-  const paths = env.SHAM_INTEGRITY_MANIFEST_PATH
-    ? [env.SHAM_INTEGRITY_MANIFEST_PATH]
-    : MANIFEST_CANDIDATES.map((p) => join(process.cwd(), p));
+export function integrityManifestStatus(): { status: string; detail: string; checked_at: string | null; source: string } | null {
+  const paths = MANIFEST_CANDIDATES.map((p) => join(process.cwd(), p));
   for (const path of paths) {
     if (!existsSync(path)) continue;
     try {

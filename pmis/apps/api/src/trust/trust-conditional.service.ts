@@ -12,6 +12,8 @@ import { nativeKeySigner, NATIVE_KEY_PROVIDERS } from './kms-adapters';
 import { createHash } from 'node:crypto';
 import { configurePurposeSigningDoor, type RoutedSignature } from './signing-consumer';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { configureExcelSigningKeys } from '../imports/excel-identity';
+import { configureVendorPublicKeys } from '../sales-readiness/signed-license';
 import { credentialBody, credentialMessage, issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { APP_CONFIG, type AppConfig } from '../config/config';
@@ -29,6 +31,7 @@ export class TrustConditionalService implements OnModuleInit {
 
   /** Register the routed signing door so consumers outside this slice reach the imposed provider. */
   onModuleInit() {
+    void this.applySealedActivationKeys().catch(() => undefined);
     configurePurposeSigningDoor({
       sign: (purpose, message, localSign) => this.signForPurpose(purpose, message, localSign),
       verify: (purpose, message, signature, keyVersion, localVerify) =>
@@ -169,13 +172,13 @@ export class TrustConditionalService implements OnModuleInit {
   private async secretStatus(): Promise<Record<string, boolean>> {
     const rows = await this.db.queryRows<{ j: Record<string, boolean> }[]>(
       Prisma.sql`SELECT trust_secret_status() AS j`).catch(() => []);
-    return rows[0]?.j ?? { key_provider: false, verifiable_credential: false };
+    return rows[0]?.j ?? { key_provider: false, verifiable_credential: false, excel_signing: false, vendor_keys: false };
   }
-  private async saveSecret(kind: 'key_provider' | 'verifiable_credential', plain: string | null, clear: boolean) {
+  private async saveSecret(kind: 'key_provider' | 'verifiable_credential' | 'excel_signing' | 'vendor_keys', plain: string | null, clear: boolean) {
     const enc = plain ? encryptSecret(this.encKey(), `trust:${kind}`, Buffer.from(plain, 'utf8')) : null;
     await this.db.queryRows(Prisma.sql`SELECT trust_secret_save(${kind}::text, ${enc}::text, ${clear}::boolean) AS j`);
   }
-  private async readSecret(kind: 'key_provider' | 'verifiable_credential'): Promise<string | null> {
+  private async readSecret(kind: 'key_provider' | 'verifiable_credential' | 'excel_signing' | 'vendor_keys'): Promise<string | null> {
     const rows = await this.db.queryRows<{ j: string | null }[]>(
       Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
     const enc = rows[0]?.j;
@@ -183,11 +186,37 @@ export class TrustConditionalService implements OnModuleInit {
     try { return decryptSecret(this.encKey(), `trust:${kind}`, enc).toString('utf8'); }
     catch { throw problems.badRequest('The stored trust secret cannot be read; wipe and re-enter it.'); }
   }
+  /** Load sealed Excel-signing / vendor public keys from Settings into the
+   * env-free consumers. Presence only ever leaves the server. */
+  async applySealedActivationKeys(): Promise<void> {
+    const excel = await this.readSecret('excel_signing').catch(() => null);
+    if (excel) {
+      try { const v = JSON.parse(excel) as { current?: string; old?: string[] };
+        configureExcelSigningKeys({ current: v.current, old: Array.isArray(v.old) ? v.old : [] });
+      } catch { configureExcelSigningKeys(undefined); }
+    } else configureExcelSigningKeys(undefined);
+    const vendor = await this.readSecret('vendor_keys').catch(() => null);
+    if (vendor) {
+      try { const v = JSON.parse(vendor) as { vendor_pem?: string; license_pem?: string };
+        configureVendorPublicKeys(v);
+      } catch { configureVendorPublicKeys(undefined); }
+    } else configureVendorPublicKeys(undefined);
+  }
+
+  /** One Outbox only: trust lifecycle events ride automation_event_outbox. */
+  private async emitTrust(event: string, subject: Record<string, unknown>, dedupe: string): Promise<void> {
+    await this.db.execute(Prisma.sql`
+      INSERT INTO automation_event_outbox (source, event, subject, subject_key, dedupe_key, status, attempts, available_at)
+      VALUES ('trust', ${event}::text, ${JSON.stringify(subject)}::jsonb, 'trust:kms_hsm',
+        ${dedupe}::text, 'pending', 0, now())
+      ON CONFLICT (dedupe_key) DO NOTHING`).catch(() => undefined);
+  }
+
   /** Wipe one activation secret (the row is deleted), delete its entered activation config and deactivate its slice. */
   async wipeSecret(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);
     const b = parse(z.object({
-      kind: z.enum(['key_provider', 'verifiable_credential', 'oauth_service']),
+      kind: z.enum(['key_provider', 'verifiable_credential', 'oauth_service', 'excel_signing', 'vendor_keys']),
       reason: z.string().trim().min(3).max(500),
     }).strict(), raw);
     if (b.kind === 'oauth_service') {
@@ -201,6 +230,11 @@ export class TrustConditionalService implements OnModuleInit {
       return { kind: b.kind, wiped: true, deactivated: true, clients_deleted: Number(rows[0]?.n ?? 0) };
     }
     await this.saveSecret(b.kind, null, true);
+    if (b.kind === 'excel_signing' || b.kind === 'vendor_keys') {
+      await this.applySealedActivationKeys();
+      await this.emitTrust('trust_secret_wiped', { kind: b.kind }, `trust-wipe:${b.kind}:${Date.now()}`);
+      return { kind: b.kind, wiped: true, deactivated: true };
+    }
     if (b.kind === 'key_provider') {
       await this.writeSetting('trust.key_provider', { imposed: false, by_purpose: {} }, b.reason);
     } else {
@@ -509,6 +543,10 @@ export class TrustConditionalService implements OnModuleInit {
       clear_key_provider_secret: z.boolean().optional(),
       vc_signing_key_pem: z.string().trim().min(1).max(8000).optional(),
       vc_generate_key: z.boolean().optional(),
+      excel_signing_key: z.string().trim().min(16).max(500).optional(),
+      excel_signing_old_keys: z.array(z.string().trim().min(16).max(500)).max(20).optional(),
+      vendor_public_key_pem: z.string().trim().min(1).max(8000).optional(),
+      license_public_key_pem: z.string().trim().min(1).max(8000).optional(),
       clear_vc_secret: z.boolean().optional(),
     }).strict(), raw);
     const writes: [string, unknown][] = [];
@@ -601,8 +639,34 @@ export class TrustConditionalService implements OnModuleInit {
       }
       await this.saveSecret('verifiable_credential', b.vc_signing_key_pem ?? null, b.clear_vc_secret === true);
     }
+    if (b.excel_signing_key !== undefined || b.excel_signing_old_keys !== undefined) {
+      const prev = await this.readSecret('excel_signing').catch(() => null);
+      let old: string[] = [];
+      try { old = prev ? ((JSON.parse(prev) as { old?: string[] }).old ?? []) : []; } catch { old = []; }
+      await this.saveSecret('excel_signing', JSON.stringify({
+        current: b.excel_signing_key, old: b.excel_signing_old_keys ?? old }), false);
+    }
+    if (b.vendor_public_key_pem !== undefined || b.license_public_key_pem !== undefined) {
+      for (const pem of [b.vendor_public_key_pem, b.license_public_key_pem]) {
+        if (pem !== undefined && !pem.includes('BEGIN PUBLIC KEY')) {
+          throw problems.badRequest('Vendor/licence public key must be a PEM public key.');
+        }
+      }
+      const prev = await this.readSecret('vendor_keys').catch(() => null);
+      let cur: { vendor_pem?: string; license_pem?: string } = {};
+      try { cur = prev ? JSON.parse(prev) as typeof cur : {}; } catch { cur = {}; }
+      await this.saveSecret('vendor_keys', JSON.stringify({
+        vendor_pem: b.vendor_public_key_pem ?? cur.vendor_pem,
+        license_pem: b.license_public_key_pem ?? cur.license_pem }), false);
+    }
+    await this.applySealedActivationKeys();
+    await this.emitTrust('trust_settings_saved',
+      { key_provider_imposed: providerCfg.imposed, vc_enabled: vcCfg.external_consumer_enabled },
+      `trust-settings:${Date.now()}`);
     if (b.key_rotation === undefined && b.key_provider === undefined && b.verifiable_credential === undefined && b.oauth_service === undefined && b.key_provider_secret === undefined && !b.clear_key_provider_secret
-      && b.vc_signing_key_pem === undefined && !b.vc_generate_key && !b.clear_vc_secret) {
+      && b.vc_signing_key_pem === undefined && !b.vc_generate_key && !b.clear_vc_secret
+      && b.excel_signing_key === undefined && b.excel_signing_old_keys === undefined
+      && b.vendor_public_key_pem === undefined && b.license_public_key_pem === undefined) {
       throw problems.badRequest('No trust setting was given.');
     }
     for (const [key, value] of writes) {

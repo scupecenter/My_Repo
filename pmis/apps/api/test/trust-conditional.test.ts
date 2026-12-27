@@ -9,7 +9,7 @@ import { signTemplateIdentityRouted, verifyTemplateIdentity, verifyTemplateIdent
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
 import { checkSvcClient, checkVerifiedSvcClient, IdempotencyStore, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, secretMatches, verifySvcAssertion, type SvcSettings, type ServiceClient } from '../src/trust/oauth-service';
 import { signPackRouted, verifyPackRouted } from '../src/automation-suite/pack-signing';
-import { loadLicensePublicKey } from '../src/sales-readiness/signed-license';
+import { configureVendorPublicKeys, loadLicensePublicKey } from '../src/sales-readiness/signed-license';
 
 const key = (purpose: KeyPurpose, kid: string, extra: Partial<KeyRecord> = {}): KeyRecord => ({
   purpose, kid, status: 'active', created_at: '2026-01-01T00:00:00Z', expires_at: null, verify_until: null, ...extra,
@@ -83,8 +83,11 @@ describe('conditional trust slices (items 4,6,7,21)', () => {
     expect(checkSvcClient({ ...oauth, enabled: true }, client, secret, hash, 'reports:read'))
       .toMatchObject({ ok: true });
     const pem = '-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----';
-    expect(loadLicensePublicKey({ SHAM_LICENSE_PUBLIC_KEY_PEM: pem })).toBe(pem);
-    expect(loadLicensePublicKey({ SHAM_LICENSE_PUBLIC_KEY_PEM: 'not-a-key' })).toBeNull();
+    configureVendorPublicKeys({ license_pem: pem });
+    expect(loadLicensePublicKey()).toBe(pem);
+    configureVendorPublicKeys({ license_pem: 'not-a-key' });
+    expect(loadLicensePublicKey()).toBeNull();
+    configureVendorPublicKeys(undefined);
     const cred: Credential = {
       v: 1, issuer: 'did:web:example.test', subject: { family: 'asset', ref: 'a1', code: 'A-1' },
       jti: 'j9', iat: 1, status_path: vc.status_path, signature: 'sig' };
@@ -480,5 +483,32 @@ describe('KMS/HSM consumer wiring (item 11): routed signing outside the trust sl
     const local = await signPackRouted('local-secret', 'abc123', 'Signer');
     expect(local).toMatch(/^[0-9a-f]{64}$/);
     await expect(verifyPackRouted('local-secret', 'abc123', 'Signer', local)).resolves.toBe(true);
+  });
+});
+
+describe('package 39 completion (env/PKCS11/catalog/surfaces/RLS/outbox)', () => {
+  const read = (p: string) => readFileSync(join(__dirname, p), 'utf8');
+  it('zero env in excel identity and signed licence; sealed Settings keys instead', () => {
+    for (const f of ['../src/imports/excel-identity.ts', '../src/sales-readiness/signed-license.ts']) {
+      expect(read(f)).not.toContain('process.env');
+    }
+    expect(read('../src/trust/trust-conditional.service.ts')).toContain('excel_signing');
+    expect(read('../src/trust/trust-conditional.service.ts')).toContain('vendor_keys');
+  });
+  it('PKCS#11 bundled optional binding plus https network HSM, no install instruction', () => {
+    const kms = read('../src/trust/kms-adapters.ts');
+    expect(kms).toContain('pkcs11Remote');
+    expect(kms).not.toContain('install the HSM vendor library');
+    expect(read('../package.json')).toContain('"pkcs11js": "2.1.7"');
+  });
+  it('catalog OFF ar/en, mobile + report surfaces, admin RLS isolation, one outbox', () => {
+    expect(read('../src/integrations/framework/connector-templates.ts')).toContain("catalog_tab: 'security', default_enabled: false");
+    expect(read('../../connectmobile/src/trust-keys.ts')).toContain('trustMobileSummary');
+    expect(read('../src/reports/report-catalogue.ts')).toContain("source: 'trust_keys'");
+    expect(read('../src/reports/reports.service.ts')).toContain('trustKeysRun');
+    const mig = read('../prisma/migrations/12524_trust_conditional/migration.sql');
+    expect(mig).toContain('app_actor_is_system_admin()');
+    expect(mig).toContain("'excel_signing','vendor_keys'");
+    expect(read('../src/trust/trust-conditional.service.ts')).toContain('automation_event_outbox');
   });
 });

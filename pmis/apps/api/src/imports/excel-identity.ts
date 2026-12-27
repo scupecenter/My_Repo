@@ -1,5 +1,4 @@
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
-import { readEnvWithFallback } from '../common/env-fallback';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 import { signForPurpose, verifyForPurpose } from '../trust/signing-consumer';
 
@@ -11,10 +10,11 @@ import { signForPurpose, verifyForPurpose } from '../trust/signing-consumer';
  * issuer and issue time — and the import engine verifies it before a single row is read. Editing the
  * hidden sheet, swapping a sheet, or reusing the identity of another template breaks the signature.
  *
- * Key: SHAM_EXCEL_SIGNING_KEY when the installer sets one; otherwise a key derived with HKDF from the
- * already-required server secret SHAM_CONTEXT_KEY (domain-separated, never the raw key). Rotation:
- * SHAM_EXCEL_SIGNING_OLD_KEYS (comma-separated) are verify-only, and the derived key stays verify-only
- * after a dedicated key is introduced, so templates issued before rotation keep verifying.
+ * Key: a dedicated signing key entered on the Trust settings screen and sealed
+ * server-side (configureExcelSigningKeys), otherwise a key derived with HKDF from
+ * the platform context key handed in by the app factory. No environment variable
+ * is read here. Rotation: sealed verify-only old keys, and the derived key stays
+ * verify-only after a dedicated key is introduced.
  */
 export interface TemplateIdentity {
   template_id: string;
@@ -56,9 +56,18 @@ function keyId(key: Buffer): string {
 
 interface KeyEntry { id: string; key: Buffer }
 
+let dedicatedKey: string | undefined;
+let oldKeys: string[] = [];
+
+/** Sealed dedicated/old signing keys from Settings > Security > Trust (write-only
+ * on the screen, decrypted server-side only). Passing undefined clears them. */
+export function configureExcelSigningKeys(keys: { current?: string; old?: string[] } | undefined): void {
+  dedicatedKey = keys?.current && keys.current.trim() !== '' ? keys.current.trim() : undefined;
+  oldKeys = (keys?.old ?? []).map((k) => k.trim()).filter((k) => k !== '').slice(0, 20);
+}
+
 function signingKey(): KeyEntry {
-  const dedicated = readEnvWithFallback('SHAM_EXCEL_SIGNING_KEY', 'PMIS_EXCEL_SIGNING_KEY');
-  const secret = dedicated && dedicated.trim() !== '' ? dedicated.trim() : serverSecret();
+  const secret = dedicatedKey ?? serverSecret();
   const key = derive(secret);
   return { id: keyId(key), key };
 }
@@ -77,24 +86,15 @@ export function configureExcelSigningSecret(secret: string | undefined): void {
 
 function serverSecret(): string {
   if (configuredSecret) return configuredSecret;
-  const ctx = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY');
-  if (ctx && ctx.trim() !== '') return ctx.trim();
-  const file = process.env.FILE_ENC_KEY;
-  if (file && file.trim() !== '') return file.trim();
-  throw new Error('No server secret is configured to sign template identities (SHAM_EXCEL_SIGNING_KEY or SHAM_CONTEXT_KEY).');
+  throw new Error('No platform context key is configured to sign template identities; enter a dedicated signing key in Settings > Security > Trust.');
 }
 
 /** Every key a signature may verify under: the current signing key first, then verify-only old keys. */
 function verifyKeys(): KeyEntry[] {
   const out: KeyEntry[] = [signingKey()];
-  const old = readEnvWithFallback('SHAM_EXCEL_SIGNING_OLD_KEYS', 'PMIS_EXCEL_SIGNING_OLD_KEYS');
-  for (const part of (old ?? '').split(',')) {
-    const s = part.trim();
-    if (s) { const key = derive(s); out.push({ id: keyId(key), key }); }
-  }
+  for (const s of oldKeys) { const key = derive(s); out.push({ id: keyId(key), key }); }
   // Templates signed with the derived key before a dedicated key existed keep verifying.
-  const dedicated = readEnvWithFallback('SHAM_EXCEL_SIGNING_KEY', 'PMIS_EXCEL_SIGNING_KEY');
-  if (dedicated && dedicated.trim() !== '') {
+  if (dedicatedKey) {
     try { const key = derive(serverSecret()); out.push({ id: keyId(key), key }); } catch { /* no fallback secret */ }
   }
   return out.filter((e, i) => out.findIndex((x) => x.id === e.id) === i);
