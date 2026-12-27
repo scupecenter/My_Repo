@@ -1439,7 +1439,7 @@ function ErpActivity() {
   );
 }
 
-function PbxActivity() {
+function PbxActivity({ enabled }: { enabled: boolean }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const calls = usePbxCalls();
@@ -1455,14 +1455,14 @@ function PbxActivity() {
   const [result, setResult] = useState('');
   return (
     <div className="rounded border border-border p-3" data-testid="extint-activity-pbx">
-      <h3 className="font-semibold">{t('extint.kind_pbx')}</h3>
+      <h3 className="font-semibold">{t('extint.kind_pbx')} <span className="text-mute">{enabled ? t('extint.on') : t('extint.off')}</span></h3>
       <p className="text-sm text-mute">{t('extint.desc_pbx')}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <input className="input" data-testid="extint-pbx-destination" value={destination}
           onChange={(e) => setDestination(e.target.value)} placeholder={t('extint.pbx_destination')} aria-label={t('extint.pbx_destination')} />
-        <button className="btn btn-primary" data-testid="extint-pbx-call" disabled={!destination.trim() || originate.isPending}
+        <button className="btn btn-primary" data-testid="extint-pbx-call" disabled={!enabled || !destination.trim() || originate.isPending}
           onClick={() => setReasonOpen(true)}>{t('extint.pbx_call')}</button>
-        <button className="btn btn-secondary" data-testid="extint-pbx-sync" disabled={sync.isPending}
+        <button className="btn btn-secondary" data-testid="extint-pbx-sync" disabled={!enabled || sync.isPending}
           onClick={() => setSyncOpen(true)}>{t('extint.pbx_sync')}</button>
         {result && <span className="text-sm" role="status">{result}</span>}
       </div>
@@ -1476,28 +1476,28 @@ function PbxActivity() {
       )}
       {(extensions.data?.items.length ?? 0) > 0 && (
         <ul className="mt-3 space-y-1 text-sm" data-testid="extint-pbx-extensions">
-          {extensions.data!.items.slice(0, 20).map((e) => (
+          {extensions.data!.items.map((e) => (
             <li key={e.id}>{e.extension}{e.display_name ? ` · ${e.display_name}` : ''} · {e.status}</li>
           ))}
         </ul>
       )}
       {(recordings.data?.items.length ?? 0) > 0 && (
         <ul className="mt-3 space-y-1 text-sm" data-testid="extint-pbx-recordings">
-          {recordings.data!.items.slice(0, 20).map((r) => (
+          {recordings.data!.items.map((r) => (
             <li key={r.id}>{r.provider_recording_id} · {r.status}{r.duration_seconds !== null && <> · {r.duration_seconds}s</>}</li>
           ))}
         </ul>
       )}
       {(cdr.data?.items.length ?? 0) > 0 && (
         <ul className="mt-3 space-y-1 text-sm" data-testid="extint-pbx-cdr">
-          {cdr.data!.items.slice(0, 20).map((r) => (
+          {cdr.data!.items.map((r) => (
             <li key={r.id}>{r.disposition ?? ''}{r.bill_seconds !== null && <> · {r.bill_seconds}s</>}</li>
           ))}
         </ul>
       )}
       {(calls.data?.items.length ?? 0) > 0 && (
         <ul className="mt-3 space-y-1 text-sm" data-testid="extint-pbx-calls">
-          {calls.data!.items.slice(0, 20).map((c) => (
+          {calls.data!.items.map((c) => (
             <li key={c.id}>
               {c.direction} · {c.from_number ?? ''} → {c.to_number ?? ''} · {c.status}
               {c.duration_seconds !== null && <> · {c.duration_seconds}s</>}
@@ -1536,7 +1536,7 @@ function KindActivity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
   if (kind === 'google_meet') return <GoogleMeetActivity />;
   if (kind === 'jira') return <JiraActivity ar={ar} />;
   if (kind === 'erp') return <ErpActivity />;
-  if (kind === 'pbx') return <PbxActivity />;
+  if (kind === 'pbx') return <PbxActivity enabled={item?.enabled === true} />;
   // __MORE_ACTIVITIES__
   return null;
 }

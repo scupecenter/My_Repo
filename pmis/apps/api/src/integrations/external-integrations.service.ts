@@ -224,12 +224,12 @@ const configSchema = z.object({
   // fields use the built-in aliases. conflict_policy/direction come from
   // adoptedConfigShape above.
   pbx_field_map: z.partialRecord(z.enum(['event_id', 'provider_call_id', 'event_type', 'direction',
-    'from_number', 'to_number', 'extension', 'extension_name', 'sip_username', 'extension_status',
+    'from_number', 'to_number', 'extension', 'provider_extension_id', 'extension_name', 'sip_username', 'extension_status',
     'status', 'duration_seconds', 'provider_recording_id', 'recording_format',
     'recording_duration_seconds', 'disposition', 'bill_seconds', 'ring_seconds',
     'started_at', 'answered_at', 'ended_at']),
     z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z][A-Za-z0-9_-]{0,80}$/))
-    .refine((m) => Object.keys(m).length <= 21).optional(),
+    .refine((m) => Object.keys(m).length <= 22).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -534,6 +534,7 @@ const PBX_FIELD_ALIASES: Record<string, string[]> = {
   from_number: ['from_number', 'from', 'src', 'caller', 'caller_id_number'],
   to_number: ['to_number', 'to', 'dst', 'callee', 'destination'],
   extension: ['extension', 'exten', 'extension_number'],
+  provider_extension_id: ['provider_extension_id', 'extension_id'],
   extension_name: ['extension_name', 'display_name', 'name'],
   sip_username: ['sip_username', 'sip_user', 'username'],
   extension_status: ['extension_status', 'registration_status', 'presence'],
@@ -602,6 +603,7 @@ export function pbxMapEvent(config: Json, body: Json): Json {
     from_number: str('from_number', 40),
     to_number: str('to_number', 40),
     extension: str('extension', 20),
+    provider_extension_id: str('provider_extension_id', 200),
     extension_name: str('extension_name', 200),
     sip_username: str('sip_username', 120),
     extension_status: (str('extension_status', 40) ?? '').toLowerCase() || null,
@@ -627,6 +629,22 @@ export function pbxMapEvent(config: Json, body: Json): Json {
       ended_at: ts('ended_at', cdr),
     } : null,
   };
+}
+
+
+/** One provider sync page decision (point 53): pagination has NO page cap.
+ *  A full page means there may be more; explicit provider metadata
+ *  (has_more / next_page / total_pages) wins over the row count, so a short
+ *  page with has_more still continues and a full last page still stops.
+ *  A repeated page (the provider ignoring ?page=) is refused by the caller
+ *  as a dead-letter instead of looping or silently truncating. */
+export function pbxSyncHasMore(rows: number, pageSize: number, page: number, meta: Json): boolean {
+  if (typeof meta.has_more === 'boolean') return meta.has_more;
+  if (typeof meta.next_page === 'number') return meta.next_page > page;
+  if (typeof meta.next === 'string' && meta.next) return true;
+  if (typeof meta.total_pages === 'number') return page < meta.total_pages;
+  if (typeof meta.total === 'number') return page * pageSize < meta.total;
+  return rows >= pageSize;
 }
 
 /** PBX credentials from the sealed envelope {api_token, webhook_secret}. */
@@ -761,7 +779,7 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
     const resolved = await resolveWebhookUrl(`${base}${path}`);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
     const res = await requestPinnedHttpsBody(resolved.target, {
-      method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: jiraAuthHeader(config, secret) },
+      method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Idempotency-Key': b.dedup_key, Authorization: jiraAuthHeader(config, secret) },
       ...(data ? { body: JSON.stringify(data) } : {}), timeoutMs: 15_000, maxResponseBytes: 1_000_000,
     });
     let json: Json = {};
@@ -3754,8 +3772,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let providerCallId: string | null = null;
     let error: string | null = null;
     let attempts = 0;
+    let retryAfterMs = 0;
     for (attempts = 1; attempts <= 3; attempts++) {
       error = null;
+      retryAfterMs = 0;
       let transient = false;
       const resolved = await resolveWebhookUrl(`${baseUrl}${originatePath}`);
       if ('error' in resolved) {
@@ -3783,6 +3803,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         if (res.status < 200 || res.status >= 300) {
           error = `provider answered ${res.status}`;
           transient = res.status === 429 || res.status >= 500;
+          retryAfterMs = Math.min((retryAfterOf(res.headers) ?? 0) * 1000, 5000);
         } else {
           try {
             const data = JSON.parse(res.body.toString('utf8')) as Json;
@@ -3797,7 +3818,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       }
       if (!error || !transient || attempts === 3) break;
-      await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** (attempts - 1)));
+      await new Promise((resolve) => setTimeout(resolve, Math.max(250 * 2 ** (attempts - 1), retryAfterMs)));
     }
     const marked = await this.door(Prisma.sql`SELECT pbx_call_mark(${String(call.id)}::uuid,
       ${JSON.stringify({ status: error === null ? 'sent' : 'dead_letter', provider_call_id: providerCallId, error, attempts })}::jsonb,
@@ -3864,6 +3885,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw new ProblemException(403, 'action_forbidden',
         { detail: 'PBX is off. A System Admin enables it in Settings first.' });
     }
+    if (s.config.direction === 'outbound') {
+      throw problems.validation([{ path: '/direction', code: 'invalid', message: 'PBX direction is outbound; pulling extensions, recordings and CDR is off.' }]);
+    }
     const { apiToken } = pbxSecrets(s.secret);
     const baseUrl = pbxBaseUrl(s.config.base_url);
     if (!baseUrl || !apiToken) {
@@ -3875,14 +3899,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       { name: 'recordings', path: pbxStr(s.config.recordings_path) || '/recordings' },
       { name: 'cdr', path: pbxStr(s.config.cdr_path) || '/cdr' },
     ];
-    const totals: Json = { ok: true, applied: 0, duplicates: 0, conflicts: 0, pages: 0 };
+    const totals: Json = { ok: true, applied: 0, duplicates: 0, conflicts: 0, skipped: 0, pages: 0 };
+    const pageSize = 100;
     for (const resource of resources) {
-      for (let page = 1; page <= 20; page++) {
-        const url = `${baseUrl}${resource.path}?page=${page}&limit=100`;
+      // No page cap: pages are pulled until the provider says there is no
+      // more (metadata) or a short page ends the list. A provider that
+      // ignores ?page= and repeats a page is dead-lettered, never looped
+      // forever and never silently truncated at an arbitrary cap.
+      const seenPages = new Set<string>();
+      for (let page = 1; ; page++) {
+        const url = `${baseUrl}${resource.path}?page=${page}&limit=${pageSize}`;
         let rows: Json[] | null = null;
+        let meta: Json = {};
         let error: string | null = null;
+        let retryAfterMs = 0;
         for (let attempt = 1; attempt <= 3; attempt++) {
           error = null;
+          retryAfterMs = 0;
           let transient = false;
           const resolved = await resolveWebhookUrl(url);
           if ('error' in resolved) {
@@ -3897,6 +3930,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
               if (res.status < 200 || res.status >= 300) {
                 error = `provider answered ${res.status}`;
                 transient = res.status === 429 || res.status >= 500;
+                retryAfterMs = Math.min((retryAfterOf(res.headers) ?? 0) * 1000, 5000);
               } else {
                 const data: unknown = JSON.parse(res.body.toString('utf8'));
                 const list = Array.isArray(data) ? data
@@ -3904,6 +3938,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
                 rows = Array.isArray(list)
                   ? list.filter((r): r is Json => !!r && typeof r === 'object' && !Array.isArray(r))
                   : [];
+                meta = (data && typeof data === 'object' && !Array.isArray(data)) ? data as Json : {};
               }
             } catch {
               error = 'provider request failed';
@@ -3911,7 +3946,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             }
           }
           if (!error || !transient || attempt === 3) break;
-          await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** (attempt - 1)));
+          await new Promise((resolve) => setTimeout(resolve,
+            Math.max(250 * 2 ** (attempt - 1), retryAfterMs)));
+        }
+        if (error === null && rows !== null && rows.length) {
+          const pageHash = createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+          if (seenPages.has(pageHash)) {
+            error = `provider repeated page ${page} of ${resource.name}; pagination is not advancing`;
+            rows = null;
+          } else {
+            seenPages.add(pageHash);
+          }
         }
         if (error !== null || rows === null) {
           await this.door(Prisma.sql`SELECT pbx_connection_record(${JSON.stringify({
@@ -3924,11 +3969,20 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         if (rows.length) {
           const items = rows.map((row) => {
             const mapped = pbxMapEvent(s.config, row);
-            if (resource.name === 'extensions') return { kind: 'extension', ...mapped };
+            if (resource.name === 'extensions') {
+              const providerExtId = typeof mapped.provider_extension_id === 'string'
+                ? mapped.provider_extension_id
+                : typeof row.id === 'string' || typeof row.id === 'number' ? String(row.id) : null;
+              return { kind: 'extension', ...mapped, provider_extension_id: providerExtId };
+            }
             const providerId = typeof mapped.provider_call_id === 'string' ? mapped.provider_call_id : null;
+            const recId = (mapped.recording as Json | null)?.provider_recording_id;
+            const dedupId = resource.name === 'recordings' && typeof recId === 'string'
+              ? recId : providerId;
             return {
+              kind: resource.name === 'recordings' ? 'recording' : 'cdr',
               ...mapped,
-              dedup_key: providerId ? `pbx-sync:${resource.name}:${providerId}`
+              dedup_key: dedupId ? `pbx-sync:${resource.name}:${dedupId}`
                 : `pbx-sync:${resource.name}:${createHash('sha256').update(JSON.stringify(row)).digest('hex')}`,
             };
           });
@@ -3938,8 +3992,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           totals.applied = Number(totals.applied) + Number(applied.applied ?? 0);
           totals.duplicates = Number(totals.duplicates) + Number(applied.duplicates ?? 0);
           totals.conflicts = Number(totals.conflicts) + Number(applied.conflicts ?? 0);
+          totals.skipped = Number(totals.skipped) + Number(applied.skipped ?? 0);
         }
-        if (rows.length < 100) break;
+        if (!pbxSyncHasMore(rows.length, pageSize, page, meta)) break;
       }
     }
     return totals;
@@ -3955,7 +4010,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (wait) throw problems.rateLimited(wait);
     const s = await this.setting('pbx', true);
     const { webhookSecret } = pbxSecrets(s.secret);
-    if (!s.enabled || s.config.webhook_enabled !== true || !webhookSecret) {
+    if (!s.enabled || s.config.webhook_enabled !== true || !webhookSecret
+      || s.config.direction === 'outbound') {
       throw problems.unauthenticated('The PBX webhook is off.');
     }
     if (!pbxWebhookSignatureValid(webhookSecret, rawBody, signature)) {

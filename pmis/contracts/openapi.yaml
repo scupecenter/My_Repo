@@ -4243,7 +4243,7 @@ paths:
       operationId: pbxOriginateCall
       summary: Originate a PBX click-to-call (reason, audited)
       description: |
-        0.15.999989. System Admin (403 `action_forbidden` otherwise, and while PBX is off or direction is inbound). One deduped call row is written, then one pinned-https POST to base_url + originate_path with the sealed api_token and the dedup_key as Idempotency-Key. A duplicate dedup_key returns the existing call and never originates twice. Provider failure is recorded failed with its reason and attempt count. The secret is never returned. `reason` 3 to 1000 characters.
+        0.15.999989. System Admin (403 `action_forbidden` otherwise, and while PBX is off or direction is inbound). One deduped call row is written, then one pinned-https POST to base_url + originate_path with the sealed api_token and the dedup_key as Idempotency-Key. A duplicate dedup_key returns the existing call and never originates twice. Provider failure is recorded dead_letter with its reason and attempt count; retries honor Retry-After. The secret is never returned. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4358,7 +4358,7 @@ paths:
       operationId: pbxSync
       summary: Pull PBX extensions, recordings and CDR (reason, audited)
       description: |
-        0.15.999989. System Admin (403 `action_forbidden` otherwise, and while PBX is off). Paginated pinned-https GET pages (page/limit, SSRF-checked) from the configured extensions/recordings/cdr paths with retry/backoff; final failure is recorded dead-letter and answers ok false. Rows are field-mapped (pbx_field_map) and applied to the local entities under the conflict policy. `reason` 3 to 1000 characters.
+        0.15.999989. System Admin (403 `action_forbidden` otherwise, and while PBX is off). Paginated pinned-https GET pages (page/limit=100, SSRF-checked) from the configured extensions/recordings/cdr paths with retry/backoff honoring Retry-After; pagination has no page cap (provider has_more/next_page/total_pages metadata wins over row count, a repeated page dead-letters instead of looping or truncating); final failure is recorded dead-letter and answers ok false with the counts applied so far. Refused while direction is outbound. Rows are field-mapped (pbx_field_map) and applied to the local entities under the conflict policy; a recording row with no call reference is skipped and counted, never given a phantom call. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4384,7 +4384,7 @@ paths:
       operationId: pbxDelete
       summary: Delete the PBX connection completely (reason, audited)
       description: |
-        0.15.999989. System Admin (403 `action_forbidden` otherwise). Wipes config, sealed secret, activation proof and every local PBX row (calls, extensions, recordings, CDR, connection tests); nothing revives. `reason` 3 to 1000 characters.
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). Wipes config, sealed secret, activation proof, every local PBX row (calls, extensions, recordings, CDR, connection tests) and its automation outbox events; nothing revives. The immutable audit log keeps only the deletion counts. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4410,7 +4410,7 @@ paths:
       operationId: pbxWebhook
       summary: Signed PBX inbound call-event webhook
       description: |
-        0.15.999989. Public. x-pbx-signature is sha256=<HMAC-SHA256 of the raw body with the sealed webhook secret>; refused 401 while PBX or its webhook is off, no secret is stored, or the signature does not match. A verified event is field-mapped (pbx_field_map) and applied to the local call/extension/recording/CDR entities under the conflict policy, deduped by provider event id (else a hash of the signed bytes) and by provider call id; a replay answers duplicate true, a manual-policy difference answers conflict true and keeps the local row. Every applied status enters the one automation outbox.
+        0.15.999989. Public. x-pbx-signature is sha256=<HMAC-SHA256 of the raw body with the sealed webhook secret>; refused 401 while PBX or its webhook is off, no secret is stored, or the signature does not match. A verified event is field-mapped (pbx_field_map) and applied to the local call/extension/recording/CDR entities under the conflict policy, deduped by provider event id (else a hash of the signed bytes) and by provider call id; a replay of the exact dedup key answers duplicate true, a manual-policy difference answers conflict true and keeps the local call, recording, CDR and extension fields. Refused while direction is outbound. Every applied status enters the one automation outbox.
       parameters:
       - {name: x-pbx-signature, in: header, required: true, schema: {type: string}}
       requestBody:

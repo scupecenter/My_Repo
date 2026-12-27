@@ -1179,7 +1179,7 @@ export const usePbxTestConnection = () => useMutation<PbxTestResult, ApiError, {
   mutationFn: (body) => api.post('/settings/integrations/external/pbx/test-connection', { body }),
 });
 export type PbxCall = { id: string; dedup_key: string; provider_call_id: string | null; direction: string; status: string; event_type: string | null; from_number: string | null; to_number: string | null; extension: string | null; caller_id: string | null; trunk: string | null; recording_enabled: boolean; duration_seconds: number | null; attempts: number; error: string | null; created_at: string; updated_at: string; duplicate?: boolean };
-export const usePbxCalls = () => useQuery({ queryKey: ['pbx-calls'], retry: false, queryFn: () => api.get<{ items: PbxCall[] }>('/settings/integrations/external/pbx/calls') });
+export const usePbxCalls = () => useQuery({ queryKey: ['pbx-calls'], retry: false, queryFn: () => api.get<{ items: PbxCall[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/calls') });
 export const usePbxOriginate = () => {
   const qc = useQueryClient();
   return useMutation<PbxCall, ApiError, { destination: string; from_extension?: string; dedup_key: string; reason: string }>({
@@ -1191,13 +1191,13 @@ export type PbxExtension = { id: string; extension: string; display_name: string
 export type PbxRecording = { id: string; call_id: string; provider_recording_id: string; format: string | null; duration_seconds: number | null; status: string };
 export type PbxCdr = { id: string; call_id: string; disposition: string | null; bill_seconds: number | null; ring_seconds: number | null };
 export type PbxReport = { calls_total: number; extensions_total: number; recordings_total: number; cdr_total: number; conflicts: number; dead_letter: number; bill_seconds_total: number };
-export const usePbxExtensions = () => useQuery({ queryKey: ['pbx-extensions'], retry: false, queryFn: () => api.get<{ items: PbxExtension[]; total: number }>('/settings/integrations/external/pbx/extensions') });
-export const usePbxRecordings = () => useQuery({ queryKey: ['pbx-recordings'], retry: false, queryFn: () => api.get<{ items: PbxRecording[]; total: number }>('/settings/integrations/external/pbx/recordings') });
-export const usePbxCdr = () => useQuery({ queryKey: ['pbx-cdr'], retry: false, queryFn: () => api.get<{ items: PbxCdr[]; total: number }>('/settings/integrations/external/pbx/cdr') });
+export const usePbxExtensions = () => useQuery({ queryKey: ['pbx-extensions'], retry: false, queryFn: () => api.get<{ items: PbxExtension[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/extensions') });
+export const usePbxRecordings = () => useQuery({ queryKey: ['pbx-recordings'], retry: false, queryFn: () => api.get<{ items: PbxRecording[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/recordings') });
+export const usePbxCdr = () => useQuery({ queryKey: ['pbx-cdr'], retry: false, queryFn: () => api.get<{ items: PbxCdr[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/cdr') });
 export const usePbxReport = () => useQuery({ queryKey: ['pbx-report'], retry: false, queryFn: () => api.get<PbxReport>('/settings/integrations/external/pbx/report') });
 export const usePbxSync = () => {
   const qc = useQueryClient();
-  return useMutation<{ ok: boolean; applied: number; duplicates: number; conflicts: number; error?: string }, ApiError, { reason: string }>({
+  return useMutation<{ ok: boolean; applied: number; duplicates: number; conflicts: number; skipped: number; pages: number; error?: string }, ApiError, { reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/pbx/sync', { body }),
     onSettled: () => { refresh(qc, 'pbx-calls'); refresh(qc, 'pbx-extensions'); refresh(qc, 'pbx-recordings'); refresh(qc, 'pbx-cdr'); refresh(qc, 'pbx-report'); },
   });

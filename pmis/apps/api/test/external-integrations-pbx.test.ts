@@ -4,7 +4,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import {
-  extActivationProof, extActivationProofValid, integrationEncKeys, pbxFingerprint, pbxMapEvent,
+  extActivationProof, extActivationProofValid, integrationEncKeys, pbxFingerprint, pbxMapEvent, pbxSyncHasMore,
   EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS,
 } from '../src/integrations/external-integrations.service';
 import { connectorTemplate } from '../src/integrations/framework/connector-templates';
@@ -94,6 +94,16 @@ describe('pbx integration (999989)', () => {
     expect((mapped.cdr as { bill_seconds: number }).bill_seconds).toBe(42);
     expect((mapped.recording as { provider_recording_id: string }).provider_recording_id).toBe('rec-9');
     expect(JSON.stringify(mapped)).not.toContain('must-drop');
+    expect(pbxMapEvent(CONFIG, { extension: '101', extension_id: 'ext-101' }).provider_extension_id)
+      .toBe('ext-101');
+    // Pagination has no 20-page/2000-row cap: a full page always continues,
+    // provider metadata wins over row count in both directions.
+    expect(pbxSyncHasMore(100, 100, 20, {})).toBe(true);
+    expect(pbxSyncHasMore(100, 100, 500, {})).toBe(true);
+    expect(pbxSyncHasMore(3, 100, 1, { has_more: true })).toBe(true);
+    expect(pbxSyncHasMore(100, 100, 7, { has_more: false })).toBe(false);
+    expect(pbxSyncHasMore(100, 100, 7, { total_pages: 7 })).toBe(false);
+    expect(pbxSyncHasMore(99, 100, 1, {})).toBe(false);
   });
 
   it('off refuses calls; enabling without a test is 422; a failed test leaves no proof; delete wipes all', async () => {
@@ -103,6 +113,10 @@ describe('pbx integration (999989)', () => {
     expect((await v.call('get', '/settings/integrations/external/pbx/extensions')).status).toBe(403);
     expect((await v.call('get', '/settings/integrations/external/pbx/report')).status).toBe(403);
     expect((await v.call('post', '/settings/integrations/external/pbx/test-connection', { reason })).status).toBe(403);
+    expect((await v.call('get', '/settings/integrations/external/pbx/recordings')).status).toBe(403);
+    expect((await v.call('get', '/settings/integrations/external/pbx/cdr')).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/pbx/sync', { reason })).status).toBe(403);
+    expect((await v.call('post', '/settings/integrations/external/pbx/delete', { reason })).status).toBe(403);
     expect((await api.call('post', '/settings/integrations/external/pbx/calls',
       { destination: '+218910000000', dedup_key: 'pbx-test-off-1', reason })).status).toBe(403);
 
@@ -218,7 +232,8 @@ describe('pbx integration (999989)', () => {
     const conflictPayload = JSON.stringify({
       event_id: 'evt-2', uniqueid: 'call-1', event_type: 'call_answered',
       direction: 'inbound', src: '+218920000000', dst: '100', extension: '100',
-      status: 'answered', duration_seconds: 99,
+      status: 'answered', duration_seconds: 99, disposition: 'BUSY', billsec: 77,
+      recording: { id: 'rec-2', format: 'mp3', duration_seconds: 99, status: 'ready' },
     });
     const conflictSig = `sha256=${createHmac('sha256', WEBHOOK_SECRET).update(conflictPayload).digest('hex')}`;
     const conflictRes = await fetch(`${app.getUrl()}/integrations/pbx/webhook`, {
@@ -231,6 +246,13 @@ describe('pbx integration (999989)', () => {
     expect(conflictBody.conflict).toBe(true);
     expect(conflictBody.call?.status).toBe('completed');
     expect(conflictBody.call?.duration_seconds).toBe(42);
+    // The conflict policy governs the whole event: recording and CDR of the
+    // differing event do not overwrite the local rows either.
+    const recordingsAfter = await api.call('get', '/settings/integrations/external/pbx/recordings');
+    expect(recordingsAfter.body.items.filter((r: { provider_recording_id: string }) =>
+      r.provider_recording_id === 'rec-2')).toHaveLength(0);
+    const cdrAfter = await api.call('get', '/settings/integrations/external/pbx/cdr');
+    expect(cdrAfter.body.items.filter((r: { bill_seconds: number }) => r.bill_seconds === 77)).toHaveLength(0);
 
     // Sync against the unreachable provider dead-letters visibly, ok:false.
     const sync = await api.call('post', '/settings/integrations/external/pbx/sync', { reason });
@@ -255,6 +277,9 @@ describe('pbx integration (999989)', () => {
     expect(report.body.cdr_total).toBe(0);
     const calls = await api.call('get', '/settings/integrations/external/pbx/calls');
     expect(calls.body.total).toBe(0);
+    const outboxAfter = await db.query(
+      "SELECT count(*)::int AS n FROM automation_event_outbox WHERE source = 'pbx'");
+    expect(outboxAfter.rows[0].n).toBe(0);
     expect((await api.call('put', '/settings/integrations/external/pbx',
       { enabled: true, config: CONFIG, reason })).status).toBe(422);
     expect((await api.call('post', '/settings/integrations/external/pbx/calls',

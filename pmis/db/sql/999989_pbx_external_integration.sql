@@ -328,7 +328,7 @@ BEGIN
     SELECT * INTO call FROM public.pbx_calls WHERE dedup_key = p_json ->> 'dedup_key';
   ELSE
     PERFORM public.ext_audit('pbx_call_begin', 'pbx_call', call.id::text, NULL,
-      jsonb_build_object('direction', 'outbound', 'to_number', call.to_number), btrim(p_reason));
+      jsonb_build_object('direction', 'outbound'), btrim(p_reason));
   END IF;
   RETURN jsonb_build_object('call', public.pbx_call_json(call), 'duplicate', NOT inserted);
 END $$;
@@ -375,19 +375,48 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pbx_apply_extension(p_json jsonb) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_id uuid; v_ext text := NULLIF(btrim(COALESCE(p_json ->> 'extension', '')), '');
+DECLARE
+  v_id uuid;
+  v_ext text := NULLIF(btrim(COALESCE(p_json ->> 'extension', '')), '');
+  v_provider text := NULLIF(left(COALESCE(p_json ->> 'provider_extension_id', ''), 200), '');
+  v_status text := CASE WHEN COALESCE(p_json ->> 'extension_status', '') IN
+      ('registered', 'unregistered', 'busy', 'ringing', 'unknown', 'disabled')
+      THEN p_json ->> 'extension_status' ELSE 'unknown' END;
 BEGIN
+  IF v_ext IS NULL AND v_provider IS NULL THEN RETURN NULL; END IF;
+  -- The provider extension id is the stable identity: a renumbered extension
+  -- updates its own row instead of colliding with the unique provider id.
+  IF v_provider IS NOT NULL THEN
+    SELECT id INTO v_id FROM public.pbx_extensions WHERE provider_extension_id = v_provider;
+    IF v_id IS NOT NULL THEN
+      UPDATE public.pbx_extensions SET
+        extension = CASE WHEN v_ext IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM public.pbx_extensions o
+             WHERE o.extension = left(v_ext, 20) AND o.id <> v_id)
+          THEN left(v_ext, 20) ELSE extension END,
+        display_name = COALESCE(NULLIF(left(COALESCE(p_json ->> 'extension_name', ''), 200), ''), display_name),
+        sip_username = COALESCE(NULLIF(left(COALESCE(p_json ->> 'sip_username', ''), 120), ''), sip_username),
+        status = CASE WHEN v_status <> 'unknown' THEN v_status ELSE status END,
+        last_seen_at = now()
+      WHERE id = v_id;
+      RETURN v_id;
+    END IF;
+  END IF;
   IF v_ext IS NULL THEN RETURN NULL; END IF;
   INSERT INTO public.pbx_extensions (extension, provider_extension_id, display_name,
       sip_username, status, last_seen_at)
-  VALUES (left(v_ext, 20), NULLIF(p_json ->> 'provider_extension_id', ''),
+  VALUES (left(v_ext, 20), v_provider,
       NULLIF(left(COALESCE(p_json ->> 'extension_name', ''), 200), ''),
       NULLIF(left(COALESCE(p_json ->> 'sip_username', ''), 120), ''),
-      CASE WHEN COALESCE(p_json ->> 'extension_status', '') IN
-        ('registered', 'unregistered', 'busy', 'ringing', 'unknown', 'disabled')
-        THEN p_json ->> 'extension_status' ELSE 'unknown' END, now())
+      v_status, now())
   ON CONFLICT (extension) DO UPDATE SET
-    provider_extension_id = COALESCE(EXCLUDED.provider_extension_id, public.pbx_extensions.provider_extension_id),
+    provider_extension_id = CASE
+      WHEN EXCLUDED.provider_extension_id IS NULL THEN public.pbx_extensions.provider_extension_id
+      WHEN EXISTS (SELECT 1 FROM public.pbx_extensions o
+                    WHERE o.provider_extension_id = EXCLUDED.provider_extension_id
+                      AND o.id <> public.pbx_extensions.id)
+        THEN public.pbx_extensions.provider_extension_id
+      ELSE EXCLUDED.provider_extension_id END,
     display_name = COALESCE(EXCLUDED.display_name, public.pbx_extensions.display_name),
     sip_username = COALESCE(EXCLUDED.sip_username, public.pbx_extensions.sip_username),
     status = CASE WHEN EXCLUDED.status <> 'unknown' THEN EXCLUDED.status ELSE public.pbx_extensions.status END,
@@ -399,7 +428,12 @@ END $$;
 -- Apply one provider call event to the LOCAL entities: extension upsert,
 -- call insert-or-conflict under the admin conflict policy (manual keeps the
 -- local row and flags conflict; external_wins updates; local_wins keeps),
--- recording + CDR upserts by FK. The outbox trigger fires on status change.
+-- recording + CDR upserts by FK. The conflict policy governs the whole
+-- event: under manual/local_wins a differing event overwrites neither the
+-- call nor its recording, CDR or extension fields. A replay of the exact
+-- dedup_key answers duplicate true; a new event for a known call does not.
+-- A recording row with no call reference is skipped visibly (no phantom
+-- call is invented to hold it). The outbox trigger fires on status change.
 CREATE OR REPLACE FUNCTION public.pbx_apply_call(p_json jsonb, p_policy text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -408,20 +442,48 @@ DECLARE
     THEN p_policy ELSE 'manual' END;
   v_ext text := NULLIF(btrim(COALESCE(p_json ->> 'extension', '')), '');
   v_provider text := NULLIF(p_json ->> 'provider_call_id', '');
-  inserted boolean := false; differs boolean := false; rec jsonb; cdr jsonb;
+  inserted boolean := false; differs boolean := false; replay boolean := false;
+  apply_children boolean := true; rec jsonb; cdr jsonb;
 BEGIN
   v_status := CASE WHEN COALESCE(p_json ->> 'status', '') IN
       ('received', 'ringing', 'answered', 'completed', 'failed', 'busy', 'no_answer', 'cancelled', 'sent')
     THEN p_json ->> 'status' ELSE 'received' END;
-  IF v_ext IS NOT NULL THEN
-    SELECT * INTO ext FROM public.pbx_extensions
-     WHERE id = public.pbx_apply_extension(p_json);
-  END IF;
   IF v_provider IS NOT NULL THEN
     SELECT * INTO call FROM public.pbx_calls WHERE provider_call_id = v_provider FOR UPDATE;
   END IF;
-  IF call.id IS NULL THEN
+  IF call.id IS NOT NULL AND call.dedup_key = p_json ->> 'dedup_key' THEN
+    replay := true;
+  ELSIF call.id IS NULL THEN
     SELECT * INTO call FROM public.pbx_calls WHERE dedup_key = p_json ->> 'dedup_key' FOR UPDATE;
+    replay := call.id IS NOT NULL;
+  END IF;
+  IF call.id IS NULL AND p_json ->> 'kind' = 'recording' AND v_provider IS NULL THEN
+    RETURN jsonb_build_object('ok', true, 'duplicate', false, 'skipped', true,
+      'conflict', false, 'conflict_status', 'none', 'call', NULL);
+  END IF;
+  IF call.id IS NOT NULL THEN
+    differs := call.status <> v_status
+      OR (NULLIF(p_json ->> 'duration_seconds', '') IS NOT NULL
+          AND call.duration_seconds IS DISTINCT FROM NULLIF(p_json ->> 'duration_seconds', '')::integer)
+      OR (NULLIF(p_json ->> 'from_number', '') IS NOT NULL
+          AND call.from_number IS DISTINCT FROM NULLIF(p_json ->> 'from_number', ''))
+      OR (NULLIF(p_json ->> 'to_number', '') IS NOT NULL
+          AND call.to_number IS DISTINCT FROM NULLIF(p_json ->> 'to_number', ''));
+  END IF;
+  apply_children := call.id IS NULL OR NOT differs OR v_policy = 'external_wins';
+  IF v_ext IS NOT NULL OR NULLIF(p_json ->> 'provider_extension_id', '') IS NOT NULL THEN
+    IF apply_children THEN
+      SELECT * INTO ext FROM public.pbx_extensions
+       WHERE id = public.pbx_apply_extension(p_json);
+    ELSE
+      -- Conflict kept local: link the existing extension row for the FK
+      -- without overwriting its fields from the differing event.
+      SELECT * INTO ext FROM public.pbx_extensions
+       WHERE extension = left(v_ext, 20)
+          OR provider_extension_id = NULLIF(p_json ->> 'provider_extension_id', '')
+       ORDER BY (provider_extension_id = NULLIF(p_json ->> 'provider_extension_id', '')) DESC
+       LIMIT 1;
+    END IF;
   END IF;
   IF call.id IS NULL THEN
     INSERT INTO public.pbx_calls (dedup_key, provider_call_id, direction, status, event_type,
@@ -436,75 +498,69 @@ BEGIN
     inserted := call.id IS NOT NULL;
     IF NOT inserted THEN
       SELECT * INTO call FROM public.pbx_calls WHERE dedup_key = p_json ->> 'dedup_key';
+      replay := true;
     END IF;
+  ELSIF differs AND v_policy = 'external_wins' THEN
+    UPDATE public.pbx_calls SET status = v_status,
+      event_type = COALESCE(NULLIF(p_json ->> 'event_type', ''), event_type),
+      from_number = COALESCE(NULLIF(p_json ->> 'from_number', ''), from_number),
+      to_number = COALESCE(NULLIF(p_json ->> 'to_number', ''), to_number),
+      duration_seconds = COALESCE(NULLIF(p_json ->> 'duration_seconds', '')::integer, duration_seconds),
+      provider_call_id = COALESCE(provider_call_id, v_provider),
+      extension = COALESCE(v_ext, extension), extension_id = COALESCE(ext.id, extension_id),
+      conflict_status = 'resolved_external', applied_at = now()
+    WHERE id = call.id RETURNING * INTO call;
+  ELSIF differs THEN
+    UPDATE public.pbx_calls SET
+      conflict_status = CASE WHEN v_policy = 'manual' THEN 'conflict' ELSE 'resolved_local' END,
+      provider_call_id = COALESCE(provider_call_id, v_provider),
+      extension_id = COALESCE(extension_id, ext.id)
+    WHERE id = call.id RETURNING * INTO call;
   ELSE
-    differs := call.status <> v_status
-      OR (NULLIF(p_json ->> 'duration_seconds', '') IS NOT NULL
-          AND call.duration_seconds IS DISTINCT FROM NULLIF(p_json ->> 'duration_seconds', '')::integer)
-      OR (NULLIF(p_json ->> 'from_number', '') IS NOT NULL
-          AND call.from_number IS DISTINCT FROM NULLIF(p_json ->> 'from_number', ''))
-      OR (NULLIF(p_json ->> 'to_number', '') IS NOT NULL
-          AND call.to_number IS DISTINCT FROM NULLIF(p_json ->> 'to_number', ''));
-    IF differs AND v_policy = 'external_wins' THEN
-      UPDATE public.pbx_calls SET status = v_status,
-        event_type = COALESCE(NULLIF(p_json ->> 'event_type', ''), event_type),
-        from_number = COALESCE(NULLIF(p_json ->> 'from_number', ''), from_number),
-        to_number = COALESCE(NULLIF(p_json ->> 'to_number', ''), to_number),
-        duration_seconds = COALESCE(NULLIF(p_json ->> 'duration_seconds', '')::integer, duration_seconds),
-        provider_call_id = COALESCE(provider_call_id, v_provider),
-        extension = COALESCE(v_ext, extension), extension_id = COALESCE(ext.id, extension_id),
-        conflict_status = 'resolved_external', applied_at = now()
-      WHERE id = call.id RETURNING * INTO call;
-    ELSIF differs THEN
-      UPDATE public.pbx_calls SET
-        conflict_status = CASE WHEN v_policy = 'manual' THEN 'conflict' ELSE 'resolved_local' END,
-        provider_call_id = COALESCE(provider_call_id, v_provider),
-        extension_id = COALESCE(extension_id, ext.id)
-      WHERE id = call.id RETURNING * INTO call;
-    ELSE
-      UPDATE public.pbx_calls SET provider_call_id = COALESCE(provider_call_id, v_provider),
-        extension_id = COALESCE(extension_id, ext.id), applied_at = now()
-      WHERE id = call.id RETURNING * INTO call;
+    UPDATE public.pbx_calls SET provider_call_id = COALESCE(provider_call_id, v_provider),
+      extension_id = COALESCE(extension_id, ext.id), applied_at = now()
+    WHERE id = call.id RETURNING * INTO call;
+  END IF;
+  IF apply_children THEN
+    rec := p_json -> 'recording';
+    IF rec IS NOT NULL AND jsonb_typeof(rec) = 'object'
+       AND NULLIF(rec ->> 'provider_recording_id', '') IS NOT NULL THEN
+      INSERT INTO public.pbx_recordings (call_id, provider_recording_id, format,
+          duration_seconds, size_bytes, status)
+      VALUES (call.id, rec ->> 'provider_recording_id',
+          NULLIF(left(COALESCE(rec ->> 'format', ''), 20), ''),
+          NULLIF(rec ->> 'duration_seconds', '')::integer,
+          NULLIF(rec ->> 'size_bytes', '')::bigint,
+          CASE WHEN COALESCE(rec ->> 'status', '') IN ('ready', 'processing', 'failed', 'deleted')
+            THEN rec ->> 'status' ELSE 'ready' END)
+      ON CONFLICT (provider_recording_id) DO UPDATE SET
+        format = COALESCE(EXCLUDED.format, public.pbx_recordings.format),
+        duration_seconds = COALESCE(EXCLUDED.duration_seconds, public.pbx_recordings.duration_seconds),
+        size_bytes = COALESCE(EXCLUDED.size_bytes, public.pbx_recordings.size_bytes),
+        status = EXCLUDED.status;
+    END IF;
+    cdr := p_json -> 'cdr';
+    IF cdr IS NOT NULL AND jsonb_typeof(cdr) = 'object' THEN
+      INSERT INTO public.pbx_cdr (call_id, extension_id, provider_call_id, disposition,
+          bill_seconds, ring_seconds, started_at, answered_at, ended_at)
+      VALUES (call.id, ext.id, v_provider,
+          NULLIF(left(COALESCE(cdr ->> 'disposition', ''), 60), ''),
+          NULLIF(cdr ->> 'bill_seconds', '')::integer,
+          NULLIF(cdr ->> 'ring_seconds', '')::integer,
+          NULLIF(cdr ->> 'started_at', '')::timestamptz,
+          NULLIF(cdr ->> 'answered_at', '')::timestamptz,
+          NULLIF(cdr ->> 'ended_at', '')::timestamptz)
+      ON CONFLICT (call_id) DO UPDATE SET
+        extension_id = COALESCE(EXCLUDED.extension_id, public.pbx_cdr.extension_id),
+        disposition = COALESCE(EXCLUDED.disposition, public.pbx_cdr.disposition),
+        bill_seconds = COALESCE(EXCLUDED.bill_seconds, public.pbx_cdr.bill_seconds),
+        ring_seconds = COALESCE(EXCLUDED.ring_seconds, public.pbx_cdr.ring_seconds),
+        started_at = COALESCE(EXCLUDED.started_at, public.pbx_cdr.started_at),
+        answered_at = COALESCE(EXCLUDED.answered_at, public.pbx_cdr.answered_at),
+        ended_at = COALESCE(EXCLUDED.ended_at, public.pbx_cdr.ended_at);
     END IF;
   END IF;
-  rec := p_json -> 'recording';
-  IF rec IS NOT NULL AND jsonb_typeof(rec) = 'object'
-     AND NULLIF(rec ->> 'provider_recording_id', '') IS NOT NULL THEN
-    INSERT INTO public.pbx_recordings (call_id, provider_recording_id, format,
-        duration_seconds, size_bytes, status)
-    VALUES (call.id, rec ->> 'provider_recording_id',
-        NULLIF(left(COALESCE(rec ->> 'format', ''), 20), ''),
-        NULLIF(rec ->> 'duration_seconds', '')::integer,
-        NULLIF(rec ->> 'size_bytes', '')::bigint,
-        CASE WHEN COALESCE(rec ->> 'status', '') IN ('ready', 'processing', 'failed', 'deleted')
-          THEN rec ->> 'status' ELSE 'ready' END)
-    ON CONFLICT (provider_recording_id) DO UPDATE SET
-      format = COALESCE(EXCLUDED.format, public.pbx_recordings.format),
-      duration_seconds = COALESCE(EXCLUDED.duration_seconds, public.pbx_recordings.duration_seconds),
-      size_bytes = COALESCE(EXCLUDED.size_bytes, public.pbx_recordings.size_bytes),
-      status = EXCLUDED.status;
-  END IF;
-  cdr := p_json -> 'cdr';
-  IF cdr IS NOT NULL AND jsonb_typeof(cdr) = 'object' THEN
-    INSERT INTO public.pbx_cdr (call_id, extension_id, provider_call_id, disposition,
-        bill_seconds, ring_seconds, started_at, answered_at, ended_at)
-    VALUES (call.id, ext.id, v_provider,
-        NULLIF(left(COALESCE(cdr ->> 'disposition', ''), 60), ''),
-        NULLIF(cdr ->> 'bill_seconds', '')::integer,
-        NULLIF(cdr ->> 'ring_seconds', '')::integer,
-        NULLIF(cdr ->> 'started_at', '')::timestamptz,
-        NULLIF(cdr ->> 'answered_at', '')::timestamptz,
-        NULLIF(cdr ->> 'ended_at', '')::timestamptz)
-    ON CONFLICT (call_id) DO UPDATE SET
-      extension_id = COALESCE(EXCLUDED.extension_id, public.pbx_cdr.extension_id),
-      disposition = COALESCE(EXCLUDED.disposition, public.pbx_cdr.disposition),
-      bill_seconds = COALESCE(EXCLUDED.bill_seconds, public.pbx_cdr.bill_seconds),
-      ring_seconds = COALESCE(EXCLUDED.ring_seconds, public.pbx_cdr.ring_seconds),
-      started_at = COALESCE(EXCLUDED.started_at, public.pbx_cdr.started_at),
-      answered_at = COALESCE(EXCLUDED.answered_at, public.pbx_cdr.answered_at),
-      ended_at = COALESCE(EXCLUDED.ended_at, public.pbx_cdr.ended_at);
-  END IF;
-  RETURN jsonb_build_object('ok', true, 'duplicate', NOT inserted,
+  RETURN jsonb_build_object('ok', true, 'duplicate', replay, 'skipped', false,
     'conflict', call.conflict_status = 'conflict',
     'conflict_status', call.conflict_status, 'call', public.pbx_call_json(call));
 END $$;
@@ -530,7 +586,7 @@ END $$;
 -- already field-mapped by the service) applied locally in one transaction.
 CREATE OR REPLACE FUNCTION public.pbx_sync_apply(p_json jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE item jsonb; result jsonb; applied int := 0; dups int := 0; conflicts int := 0;
+DECLARE item jsonb; result jsonb; applied int := 0; dups int := 0; conflicts int := 0; skipped int := 0;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -543,15 +599,19 @@ BEGIN
       CONTINUE;
     END IF;
     result := public.pbx_apply_call(item, p_json ->> 'conflict_policy');
+    IF COALESCE((result ->> 'skipped')::boolean, false) THEN
+      skipped := skipped + 1;
+      CONTINUE;
+    END IF;
     applied := applied + 1;
     IF (result ->> 'duplicate')::boolean THEN dups := dups + 1; END IF;
     IF (result ->> 'conflict')::boolean THEN conflicts := conflicts + 1; END IF;
   END LOOP;
   PERFORM public.ext_audit('pbx_sync_apply', 'pbx_call', NULL, NULL,
-    jsonb_build_object('applied', applied, 'duplicates', dups, 'conflicts', conflicts),
+    jsonb_build_object('applied', applied, 'duplicates', dups, 'conflicts', conflicts, 'skipped', skipped),
     btrim(p_reason));
   RETURN jsonb_build_object('ok', true, 'applied', applied,
-    'duplicates', dups, 'conflicts', conflicts);
+    'duplicates', dups, 'conflicts', conflicts, 'skipped', skipped);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pbx_extensions_list(p_limit integer DEFAULT 100, p_offset integer DEFAULT 0) RETURNS jsonb
@@ -642,7 +702,7 @@ END $$;
 -- calls this. The system audit log keeps only the deletion counts.
 CREATE OR REPLACE FUNCTION public.pbx_delete_all(p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE n_rec int; n_cdr int; n_calls int; n_ext int; n_tests int;
+DECLARE n_rec int; n_cdr int; n_calls int; n_ext int; n_tests int; n_outbox int := 0;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -651,11 +711,15 @@ BEGIN
   DELETE FROM public.pbx_calls; GET DIAGNOSTICS n_calls = ROW_COUNT;
   DELETE FROM public.pbx_extensions; GET DIAGNOSTICS n_ext = ROW_COUNT;
   DELETE FROM public.pbx_connection_tests; GET DIAGNOSTICS n_tests = ROW_COUNT;
+  IF to_regclass('public.automation_event_outbox') IS NOT NULL THEN
+    DELETE FROM public.automation_event_outbox WHERE source = 'pbx';
+    GET DIAGNOSTICS n_outbox = ROW_COUNT;
+  END IF;
   PERFORM public.ext_audit('pbx_delete_all', 'pbx_call', NULL, NULL,
     jsonb_build_object('recordings', n_rec, 'cdr', n_cdr, 'calls', n_calls,
-      'extensions', n_ext, 'connection_tests', n_tests), btrim(p_reason));
+      'extensions', n_ext, 'connection_tests', n_tests, 'outbox', n_outbox), btrim(p_reason));
   RETURN jsonb_build_object('deleted', true, 'recordings', n_rec, 'cdr', n_cdr,
-    'calls', n_calls, 'extensions', n_ext, 'connection_tests', n_tests);
+    'calls', n_calls, 'extensions', n_ext, 'connection_tests', n_tests, 'outbox', n_outbox);
 END $$;
 
 DO $$
