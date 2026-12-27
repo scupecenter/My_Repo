@@ -11,8 +11,6 @@ export interface MapProviderState {
   has_secret: boolean; config: Record<string, unknown>; field_mapping: Record<string, string>;
   conflict_policy: string; test_status: string | null; tested_at: string | null; version: number;
 }
-export interface MapPlace { lat: number; lon: number; label: string; external_id?: string }
-
 export function useMapProviders() {
   return useQuery({
     queryKey: ['mapProviders'],
@@ -40,11 +38,3 @@ export const deactivateMapProvider = (provider: string) =>
   api.post(`/settings/maps-providers/${provider}/deactivate`, { body: {} });
 export const deleteMapProvider = (provider: string) =>
   api.del(`/settings/maps-providers/${provider}`);
-export const providerGeocode = (provider: string, q: string) =>
-  api.get<{ results: MapPlace[] }>('/maps/providers/geocode', { query: { provider, q } });
-export const providerRoute = (provider: string, points: string) =>
-  api.get<{ found: boolean; distance_m?: number; duration_s?: number }>('/maps/providers/route', { query: { provider, points } });
-export const providerTilePath = (provider: string, z: number, x: number, y: number) =>
-  `/maps/providers/tiles/${provider}/${z}/${x}/${y}`;
-export const providerPlaces = (provider: string, q: string) =>
-  api.get<{ results: MapPlace[] }>('/maps/providers/places', { query: { provider, q } });
