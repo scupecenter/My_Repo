@@ -9,6 +9,7 @@ import { DbDoorService } from '../platform/db-door';
 import { gated } from '../jobs/job-gate';
 import { ExternalIntegrationsService } from './external-integrations.service';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from './pinned-https';
+import { m365MobileSummary, m365ReportCenter } from './connector-surfaces';
 import {
   M365_KINDS, M365Config, M365Kind, M365SyncLinkRow, M365SyncRemoteItem, M365SyncStateRow,
   m365Config, m365CreateLinkBody, m365DecisionDocument, m365DefaultFolderPath,
@@ -1074,5 +1075,21 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
   async listEvents(rawKind: string): Promise<Json> {
     const kind = this.kind(rawKind);
     return this.ext.integrationDoor(Prisma.sql`SELECT m365_file_events_json(${kind}::text) AS r`);
+  }
+
+  /** Point 9 Mobile surface: read-only summary over the recorded state, no secrets. */
+  async mobileSummary(rawKind: string): Promise<Json> {
+    const kind = this.kind(rawKind);
+    const [status, events, links] = await Promise.all([
+      this.connectionStatus(kind), this.listEvents(kind), this.listLinks(kind)]);
+    return m365MobileSummary(kind, status, events, links) as unknown as Json;
+  }
+
+  /** Point 9 Report Center surface: real totals and sanitized log, no secrets. */
+  async reportCenter(rawKind: string): Promise<Json> {
+    const kind = this.kind(rawKind);
+    const [status, events, links] = await Promise.all([
+      this.connectionStatus(kind), this.listEvents(kind), this.listLinks(kind)]);
+    return m365ReportCenter(kind, status, events, links) as unknown as Json;
   }
 }

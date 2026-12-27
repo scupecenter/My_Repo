@@ -21818,6 +21818,20 @@
     "pick_site_first": "اختر موقعًا أولًا.",
     "no_geolocation": "الموقع غير متاح على هذا الجهاز."
   },
+  "connectorSurfaces": {
+      "report_title": "SharePoint/OneDrive وWhatsApp/Telegram/SMS",
+      "mobile_title": "الموصلات",
+      "events": "الأحداث",
+      "ok": "ناجح",
+      "failed": "فاشل",
+      "links": "الروابط",
+      "deliveries": "التسليمات",
+      "sent": "أُرسل",
+      "dead": "ميت",
+      "queued": "بالانتظار",
+      "on": "مفعّل",
+      "off": "موقوف"
+  },
   "reportCenter": {
     "search": "بحث في التقارير",
     "search_hint": "الاسم أو الرمز",

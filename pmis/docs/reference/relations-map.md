@@ -52,6 +52,10 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 | From | To | Kind | Field | Typed or derived |
 |---|---|---|---|---|
+| SharePoint / OneDrive Mobile summary | `m365_connection_tests`, `m365_file_events`, `m365_file_links` (kind sharepoint/onedrive) | read only, computed, whitelist projection (no secret, file URL or error text) | `GET /settings/integrations/external/{kind}/files/mobile-summary`, `integrations/connector-surfaces.ts` | derived |
+| SharePoint / OneDrive Report Center | Same recorded events and links, grouped by operation/status/entity_type/relation | read only, computed, sanitized recent log | `GET /settings/integrations/external/{kind}/files/report-center`, Report Center `ConnectorReportPanel` | derived |
+| WhatsApp / Telegram / SMS Mobile summary | Outbound channel state (`admin_outbound_channels()`) and delivery log (`admin_outbound_deliveries(100)`) | read only, computed, whitelist projection (no secret, sender or destination) | `GET /settings/integrations/outbound/mobile-summary`, mobile `ConnectorMobilePanel` | derived |
+| WhatsApp / Telegram / SMS Report Center | Same channel state and delivery log, grouped by channel/status/event | read only, computed, sanitized recent log | `GET /settings/integrations/outbound/report-center`, Report Center `ConnectorReportPanel` | derived |
 | Optical Fiber record | Procurement records of the site | register link, many (`hlc_pr_links`, Q150) | `pr_no`, `hlc_approval_date`, `procurement_record_id` | derived |
 | Dashboard layout of a user | Dashboard card catalogue | personal state, no register | `dash_user_layouts` (`order`, `hidden`), `dash_user_templates` | chosen by the user; a card the catalogue no longer has is dropped when a template is applied (0717) |
 | Site health (dashboard card) | Sites, open current-stage tasks, document slots, snags, shared thresholds store | read only, computed | `GET /dashboard/site-health`, `common/site-health.ts`, contexts `site_tasks_late_pct`, `site_open_snags`, `site_docs_missing_pct`, `site_sla_breach_pct` | derived; the colour is the worst enabled site-health context, null while all are off (9999) |

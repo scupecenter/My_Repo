@@ -182,3 +182,29 @@ export function useDeleteOutboundChannel() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundChannels"] }),
   });
 }
+
+/** Package 16 point 9: WhatsApp/Telegram/SMS read-only Mobile + Report Center surfaces (no secrets or senders). */
+export interface OutboundChannelSurface {
+  channel: string | null; enabled: boolean; provider: string | null; has_key: boolean;
+  queued: number; held: number; sent_24h: number; dead_24h: number;
+  last_test_status: string | null; last_test_at: string | null;
+}
+export interface OutboundMobileSummary {
+  surface: "mobile"; connector: "outbound_channels"; read_only: true;
+  master_enabled: boolean; locked: boolean; channels_total: number; channels_enabled: number;
+  queued: number; held: number; sent_24h: number; dead_24h: number; deliveries_total: number;
+  channels: OutboundChannelSurface[];
+}
+export interface OutboundReportCenter {
+  surface: "report_center"; connector: "outbound_channels"; read_only: true; master_enabled: boolean;
+  totals: { deliveries: number; sent: number; dead: number; queued: number; blocked: number; channels: number; channels_enabled: number; queued_now: number; held: number; sent_24h: number; dead_24h: number };
+  by_channel: { key: string; count: number }[];
+  by_status: { key: string; count: number }[];
+  by_event: { key: string; count: number }[];
+  channels: OutboundChannelSurface[];
+  recent: { id: string | null; channel: string | null; kind: string | null; event: string | null; status: string | null; attempts: number; created_at: string | null; sent_at: string | null }[];
+}
+export const useOutboundMobileSummary = () =>
+  useQuery({ queryKey: ["outboundMobileSummary"], queryFn: () => api.get<OutboundMobileSummary>(`${BASE}/mobile-summary`) });
+export const useOutboundReportCenter = () =>
+  useQuery({ queryKey: ["outboundReportCenter"], queryFn: () => api.get<OutboundReportCenter>(`${BASE}/report-center`) });

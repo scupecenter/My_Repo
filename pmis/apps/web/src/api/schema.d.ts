@@ -5036,6 +5036,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/{kind}/files/mobile-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read-only Mobile summary of this SharePoint/OneDrive integration
+         * @description Packages 15 point 9. System Admin. Real totals over the recorded connection status, file events and links; whitelist projection, no secrets, senders, file URLs or error text. `Cache-Control: no-store`.
+         */
+        get: operations["getM365FilesMobileSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/external/{kind}/files/report-center": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Center aggregate of this SharePoint/OneDrive integration
+         * @description Packages 15 point 9. System Admin. Totals by operation, status, entity type and relation plus the sanitized recent log; no secrets. `Cache-Control: no-store`.
+         */
+        get: operations["getM365FilesReportCenter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external/{kind}/files/libraries": {
         parameters: {
             query?: never;
@@ -31651,6 +31691,46 @@ export interface paths {
          * @description 0.15.475. `admin.settings` view.
          */
         get: operations["listOutboundDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/mobile-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read-only Mobile summary of the WhatsApp/Telegram/SMS channels
+         * @description Package 16 point 9. `admin.settings` view. Per-channel state and totals; no secrets or senders.
+         */
+        get: operations["getOutboundMobileSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/report-center": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Center aggregate of the WhatsApp/Telegram/SMS channels
+         * @description Package 16 point 9. `admin.settings` view. Delivery totals by channel, status and event plus the sanitized recent log; no secrets, senders or destinations.
+         */
+        get: operations["getOutboundReportCenter"];
         put?: never;
         post?: never;
         delete?: never;
@@ -95494,6 +95574,60 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getM365FilesMobileSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sharepoint" | "onedrive";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getM365FilesReportCenter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sharepoint" | "onedrive";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listM365FilesLibraries: {
         parameters: {
             query?: never;
@@ -141150,6 +141284,54 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["OutboundDelivery"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getOutboundMobileSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getOutboundReportCenter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
                     };
                 };
             };

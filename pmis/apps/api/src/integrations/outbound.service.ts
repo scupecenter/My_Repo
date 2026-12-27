@@ -20,6 +20,7 @@ import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundChannelTestSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
+import { outboundMobileSummary, outboundReportCenter } from "./connector-surfaces";
 
 const EVERY_MS = 30_000;
 
@@ -142,6 +143,18 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT admin_outbound_deliveries(100::int) AS j`;
     return { items: r[0]!.j };
+  }
+
+  /** Point 9 Mobile surface: read-only WhatsApp/Telegram/SMS summary, no secrets or senders. */
+  async mobileSummary(auth: AuthContext) {
+    const [channels, deliveries] = await Promise.all([this.channels(auth), this.deliveries(auth)]);
+    return outboundMobileSummary(channels, deliveries);
+  }
+
+  /** Point 9 Report Center surface: real delivery totals and sanitized log, no secrets. */
+  async reportCenter(auth: AuthContext) {
+    const [channels, deliveries] = await Promise.all([this.channels(auth), this.deliveries(auth)]);
+    return outboundReportCenter(channels, deliveries);
   }
 
   /** GET /settings/integrations/outbound/channels */

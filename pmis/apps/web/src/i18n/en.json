@@ -21818,6 +21818,20 @@
     "pick_site_first": "Choose a site first.",
     "no_geolocation": "Location is not available on this device."
   },
+  "connectorSurfaces": {
+      "report_title": "SharePoint/OneDrive and WhatsApp/Telegram/SMS",
+      "mobile_title": "Connectors",
+      "events": "Events",
+      "ok": "OK",
+      "failed": "Failed",
+      "links": "Links",
+      "deliveries": "Deliveries",
+      "sent": "Sent",
+      "dead": "Dead",
+      "queued": "Queued",
+      "on": "On",
+      "off": "Off"
+  },
   "reportCenter": {
     "search": "Search reports",
     "search_hint": "Name or key",

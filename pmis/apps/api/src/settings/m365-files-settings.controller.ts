@@ -134,6 +134,18 @@ export class M365FilesController {
     return this.svc.oauthCallback(kind, body);
   }
 
+  @Get('mobile-summary')
+  @Header('Cache-Control', 'no-store')
+  mobileSummary(@Param('kind') kind: string) {
+    return this.svc.mobileSummary(kind);
+  }
+
+  @Get('report-center')
+  @Header('Cache-Control', 'no-store')
+  reportCenter(@Param('kind') kind: string) {
+    return this.svc.reportCenter(kind);
+  }
+
   @Get('events')
   @Header('Cache-Control', 'no-store')
   events(@Param('kind') kind: string) {

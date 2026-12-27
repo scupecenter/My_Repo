@@ -7350,6 +7350,45 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/external/{kind}/files/mobile-summary:
+    get:
+      tags: [settings]
+      operationId: getM365FilesMobileSummary
+      summary: Read-only Mobile summary of this SharePoint/OneDrive integration
+      description: |
+        Packages 15 point 9. System Admin. Real totals over the recorded connection
+        status, file events and links; whitelist projection, no secrets, senders,
+        file URLs or error text. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/external/{kind}/files/report-center:
+    get:
+      tags: [settings]
+      operationId: getM365FilesReportCenter
+      summary: Report Center aggregate of this SharePoint/OneDrive integration
+      description: |
+        Packages 15 point 9. System Admin. Totals by operation, status, entity type
+        and relation plus the sanitized recent log; no secrets. `Cache-Control: no-store`.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [sharepoint, onedrive]}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/integrations/external/{kind}/files/libraries:
     get:
       tags: [settings]
@@ -42488,6 +42527,34 @@ paths:
           content:
             application/json:
               schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/OutboundDelivery'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/mobile-summary:
+    get:
+      tags: [settings]
+      operationId: getOutboundMobileSummary
+      summary: Read-only Mobile summary of the WhatsApp/Telegram/SMS channels
+      description: Package 16 point 9. `admin.settings` view. Per-channel state and totals; no secrets or senders.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/report-center:
+    get:
+      tags: [settings]
+      operationId: getOutboundReportCenter
+      summary: Report Center aggregate of the WhatsApp/Telegram/SMS channels
+      description: Package 16 point 9. `admin.settings` view. Delivery totals by channel, status and event plus the sanitized recent log; no secrets, senders or destinations.
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/outbound/channels:

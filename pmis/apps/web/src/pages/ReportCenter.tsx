@@ -11,6 +11,7 @@ import { ReportAskPanel } from '@/components/ReportAskPanel';
 import { ReportVisibilityPanel } from '@/pages/reports/ReportVisibilityPanel';
 import { PmiReportingPanel } from '@/components/PmiReportingPanel';
 import { ReportExternalSourcesPanel } from '@/components/ReportExternalSourcesPanel';
+import { ConnectorReportPanel } from '@/components/ConnectorSurfacesPanel';
 import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
@@ -121,6 +122,7 @@ export function ReportCenter() {
 
       <PmiReportingPanel />
       <ReportExternalSourcesPanel />
+      <ConnectorReportPanel />
       {!!allItems.length && (
         <ReportJoinPanel
           sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics', 'board_pack'].includes(i.key) && i.source_kind !== 'board_pack').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}

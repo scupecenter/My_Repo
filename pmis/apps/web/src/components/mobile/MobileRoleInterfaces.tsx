@@ -6,6 +6,7 @@ import type { Concept } from '@/lib/icons';
 import { useMobileRole } from '@/lib/useMobileRole';
 import { mobileRoleCandidates, type MobileRolePerson } from '@/lib/mobileRole';
 import type { BottomTab } from '@/components/BottomTabBar';
+import { ConnectorMobilePanel } from '@/components/ConnectorSurfacesPanel';
 
 /**
  * The four role-aware companion interfaces (Master decision 557, items
@@ -80,6 +81,7 @@ function CompanionChrome({ role, children }: { role: MobileRoleKey; children: Re
           <Chip testid="mobile-interface-executive-pulse">{t('mobileRole.chip.executive_pulse')}</Chip>
         )}
       </div>
+      <ConnectorMobilePanel />
       {children}
     </div>
   );

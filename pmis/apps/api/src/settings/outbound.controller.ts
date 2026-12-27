@@ -78,6 +78,16 @@ export class OutboundController {
     return this.svc.requeue(auth, id, body);
   }
 
+  @Get("mobile-summary")
+  mobileSummary(@Auth() auth: AuthContext) {
+    return this.svc.mobileSummary(auth);
+  }
+
+  @Get("report-center")
+  reportCenter(@Auth() auth: AuthContext) {
+    return this.svc.reportCenter(auth);
+  }
+
   @Get("deliveries")
   deliveries(@Auth() auth: AuthContext) {
     return this.svc.deliveries(auth);
