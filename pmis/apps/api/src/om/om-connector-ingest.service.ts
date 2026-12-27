@@ -240,10 +240,15 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
         if (base) {
           const resolved = await resolveWebhookUrl(base);
           if ("error" in resolved) return { ok: false, detail: resolved.error };
+          const apiKey = this.unseal(key, "api_key", s);
           const out = await requestPinnedHttpsBody(resolved.target, {
-            method: "GET", headers: { accept: "application/json" }, timeoutMs: 15000, maxResponseBytes: 262144,
+            method: "GET",
+            headers: { accept: "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+            timeoutMs: 15000, maxResponseBytes: 262144,
           });
-          if (out.status >= 500) return { ok: false, detail: `OSS endpoint answered ${out.status}` };
+          if (out.status >= 500 || (apiKey && out.status >= 400)) {
+            return { ok: false, detail: `OSS endpoint answered ${out.status}${apiKey ? " with the sealed api_key" : ""}` };
+          }
           return { ok: true, detail: `OSS endpoint reachable (${out.status}); machine secret sealed` };
         }
         return { ok: true, detail: "machine secret sealed; webhook ingestion ready (no base_url to probe)" };

@@ -243,7 +243,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     key: 'oss_nms', provider: 'oss-nms', display_name: 'OSS/NMS + Telemetry', auth_type: 'api_key',
     deployment_modes: ['self_hosted', 'cloud'],
     config_defaults: { protocol: 'rest_webhook', storm_window_minutes: 15, rate_limit_per_minute: 600 },
-    required_config: ['base_url'], secret_fields: ['machine_secret', 'api_key'],
+    required_config: [], secret_fields: ['machine_secret', 'api_key'],
     scopes: [{ name: 'alarms:ingest', purpose: 'TMF642/JSON/CSV alarm ingestion into om_noc_events.' }],
     webhook_events: ['alarm.raised', 'alarm.cleared'], expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'machine_signature', 'scope:alarms:ingest'],
