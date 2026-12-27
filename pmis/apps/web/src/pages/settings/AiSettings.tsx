@@ -356,7 +356,7 @@ export function AiSettings() {
         </div>
         {kind === 'local' && (
           <label className="block space-y-1 text-sm"><span>{t('aiset.local_fallbacks')}</span>
-            <textarea className="input" dir="ltr" rows={2} placeholder="http://localhost:1234/v1 | model" data-testid="aiset-local-fallbacks" value={(p.local_fallbacks ?? []).map((f) => `${f.endpoint_url} | ${f.default_model}`).join('\n')} onChange={(e) => setP(kind, { local_fallbacks: e.target.value.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((a) => a[0] && a[1]).map(([endpoint_url, default_model]) => ({ endpoint_url, default_model })) })} />
+            <textarea className="input" dir="ltr" rows={2} placeholder="http://localhost:1234/v1 | model" data-testid="aiset-local-fallbacks" defaultValue={(p.local_fallbacks ?? []).map((f) => `${f.endpoint_url} | ${f.default_model}`).join('\n')} onChange={(e) => setP(kind, { local_fallbacks: e.target.value.split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((a) => a[0] && a[1]).map(([endpoint_url, default_model]) => ({ endpoint_url, default_model })) })} />
           </label>
         )}
         <div className="grid gap-2 sm:grid-cols-2">

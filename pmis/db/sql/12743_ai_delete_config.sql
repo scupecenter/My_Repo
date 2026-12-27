@@ -44,3 +44,66 @@ DO $$ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.admin_delete_ai_config(text) TO pmis_app';
   END IF;
 END $$;
+
+-- Packages 13/38/43: widen the AI feature lists for speech + live_translation
+-- (OFF by default everywhere) and accept the plain speech/local-fallback
+-- provider fields in ai_cfg defaults and admin_set_ai_config validation.
+ALTER TABLE public.ai_calls DROP CONSTRAINT IF EXISTS ai_calls_feature_check;
+ALTER TABLE public.ai_calls ADD CONSTRAINT ai_calls_feature_check CHECK (feature IN (
+  'draft_text','summarize','nl_search','data_quality','doc_reading','doc_pdf','ask','ask_memory',
+  'semantic_index','visual_inspection','report_summary','report_anomaly','report_variance',
+  'report_nl_query','speech','live_translation'));
+DO $$
+DECLARE def text; patched text; fn text;
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['public.ai_cfg()','public.admin_set_ai_config(jsonb, text, integer)',
+                            'public.ai_call_begin(text, text, text, integer, text)'] LOOP
+    def := pg_get_functiondef(fn::regprocedure);
+    IF position('live_translation' in def) = 0 THEN
+      patched := replace(def, '"report_nl_query": false',
+        '"report_nl_query": false, "speech": false, "live_translation": false');
+      patched := replace(patched, '''report_nl_query''', '''report_nl_query'',''speech'',''live_translation''');
+      IF patched = def THEN
+        RAISE EXCEPTION '12743: feature-list anchor not found in %', fn;
+      END IF;
+      EXECUTE patched;
+      def := patched;
+    END IF;
+  END LOOP;
+
+  def := pg_get_functiondef('public.ai_cfg()'::regprocedure);
+  IF position('"speech_model"' in def) = 0 THEN
+    patched := replace(def, '"embeddings_key_fallback": true}',
+      '"embeddings_key_fallback": true, "speech_model": "", "tts_model": "", "tts_voice": "", "local_fallbacks": []}');
+    IF patched = def THEN
+      RAISE EXCEPTION '12743: ai_cfg provider-defaults anchor not found';
+    END IF;
+    EXECUTE patched;
+  END IF;
+
+  def := pg_get_functiondef('public.admin_set_ai_config(jsonb, text, integer)'::regprocedure);
+  IF position('speech_model' in def) = 0 THEN
+    patched := replace(def, '''embeddings_key_fallback''))',
+      '''embeddings_key_fallback'', ''speech_model'', ''tts_model'', ''tts_voice'', ''local_fallbacks''))');
+    IF patched = def THEN
+      RAISE EXCEPTION '12743: admin_set_ai_config provider-keys anchor not found';
+    END IF;
+    def := patched;
+    patched := replace(def,
+      'OR (p ? ''embeddings_key_fallback'' AND jsonb_typeof(p -> ''embeddings_key_fallback'') <> ''boolean'')',
+      'OR (p ? ''embeddings_key_fallback'' AND jsonb_typeof(p -> ''embeddings_key_fallback'') <> ''boolean'')'
+      || ' OR (p ? ''speech_model'' AND (jsonb_typeof(p -> ''speech_model'') <> ''string'' OR char_length(p ->> ''speech_model'') > 120))'
+      || ' OR (p ? ''tts_model'' AND (jsonb_typeof(p -> ''tts_model'') <> ''string'' OR char_length(p ->> ''tts_model'') > 120))'
+      || ' OR (p ? ''tts_voice'' AND (jsonb_typeof(p -> ''tts_voice'') <> ''string'' OR char_length(p ->> ''tts_voice'') > 60))'
+      || ' OR (p ? ''local_fallbacks'' AND (jsonb_typeof(p -> ''local_fallbacks'') <> ''array'' OR jsonb_array_length(p -> ''local_fallbacks'') > 5'
+      || ' OR EXISTS (SELECT 1 FROM jsonb_array_elements(p -> ''local_fallbacks'') fb WHERE jsonb_typeof(fb) <> ''object'''
+      || ' OR EXISTS (SELECT 1 FROM jsonb_object_keys(fb) x WHERE x NOT IN (''endpoint_url'', ''default_model''))'
+      || ' OR jsonb_typeof(fb -> ''endpoint_url'') <> ''string'' OR char_length(fb ->> ''endpoint_url'') > 200'
+      || ' OR (fb ->> ''endpoint_url'') !~ ''^https?://\S+$'''
+      || ' OR jsonb_typeof(fb -> ''default_model'') <> ''string'' OR char_length(fb ->> ''default_model'') > 120)))');
+    IF patched = def THEN
+      RAISE EXCEPTION '12743: admin_set_ai_config validation anchor not found';
+    END IF;
+    EXECUTE patched;
+  END IF;
+END $$;

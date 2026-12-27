@@ -20,6 +20,12 @@ describe('AI speech + live translation (package 43)', () => {
     expect(parseTranscription('{"text":" hello ","language":"ar"}')).toEqual({ text: 'hello', language: 'ar' });
     expect(parseTranscription('{}')).toBeNull();
   });
+  it('multipart fields cannot inject headers through CRLF in model/language/type', () => {
+    const f = transcriptionForm({ model: 'm\r\nX-Evil: 1', language: 'ar\r\n', fileName: 'a"b.webm', contentType: 'audio/webm\r\nX-Evil: 1', bytes: Buffer.from('abc') });
+    const text = f.body.toString('utf8');
+    expect(text).not.toContain('\r\nX-Evil');
+    expect(text).toContain('Content-Type: audio/webm\r\n');
+  });
   it('live translation prompt names the target language only', () => {
     const p = translatePrompt('مرحبا', 'en');
     expect(p).toContain('en'); expect(p).toContain('مرحبا');
