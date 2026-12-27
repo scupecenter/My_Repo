@@ -3,8 +3,8 @@
  * Teams, Zoom, Google Meet, Slack, Custom, Webhooks and extra messaging.
  * OFF by default; secrets and activation proofs never reach the phone.
  */
-export interface ConnectorMobileState { key: string; labelAr: string; labelEn: string; enabled: boolean }
-export const CONNECTOR_MOBILE_DEFAULTS: ConnectorMobileState[] = [
+interface ConnectorMobileState { key: string; labelAr: string; labelEn: string; enabled: boolean }
+const CONNECTOR_MOBILE_DEFAULTS: ConnectorMobileState[] = [
   { key: 'teams', labelAr: 'مايكروسوفت تيمز', labelEn: 'Microsoft Teams', enabled: false },
   { key: 'zoom', labelAr: 'زووم', labelEn: 'Zoom', enabled: false },
   { key: 'google_meet', labelAr: 'جوجل ميت', labelEn: 'Google Meet', enabled: false },

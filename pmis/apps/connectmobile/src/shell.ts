@@ -8,7 +8,6 @@
  * unlock.
  */
 import type { ConnectMobileSettings } from './settings.js';
-import { connectorMobileStatus } from './connector-status.js';
 
 export type ShellScreen =
   | 'signIn'
@@ -43,32 +42,6 @@ export type SessionState =
   | { kind: 'active'; deviceId: string; userId: string }
   | { kind: 'locked'; deviceId: string; userId: string }
   | { kind: 'revoked'; reason: 'kill_switch' | 'device_limit' | 'admin' };
-
-/** Connect-screen restore intent: server connector states + language, passed only when
- * the shell restores/deep-links the connect screen; an enabled connector lands there. */
-export interface ConnectRestore {
-  states: Record<string, { enabled?: unknown }>;
-  lang: 'ar' | 'en';
-}
-
-/** The first screen a session state lands on; the shell never routes around it. */
-export function homeScreenFor(
-  state: SessionState, settings: ConnectMobileSettings, connect?: ConnectRestore,
-): ShellScreen {
-  if (!settings.enabled || settings.killSwitch || state.kind === 'revoked') return 'killed';
-  switch (state.kind) {
-    case 'signedOut':
-    case 'signingIn':
-      return 'signIn';
-    case 'registeringDevice':
-      return 'deviceSetup';
-    case 'locked':
-      return 'locked';
-    case 'active':
-      return connect && connectorMobileStatus(connect.states, connect.lang).some((c) => c.enabled)
-        ? 'connect' : 'home';
-  }
-}
 
 /** Device cap: a new registration is refused when the user is already at the limit (oldest must be retired first). */
 export function canRegisterDevice(
