@@ -1,0 +1,1 @@
+- Approval engine gets its complete bilingual settings screen in its own carrier (Settings > Alerts > Approval engine), off by default.

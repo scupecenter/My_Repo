@@ -7,7 +7,7 @@ import { API_BASE } from '@/api/client';
 import type { MediaItem, MediaSettings } from '@/api/media';
 import { server } from '@/mocks/server';
 import { SettingsRoutes } from '@/pages/settings/Settings';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { LibraryMedia } from './Media';
 
 /** Library > Media and Settings > Documents > Media (owner decisions GAL-1 and LIB-1). */
@@ -34,7 +34,7 @@ describe('Library > Media', () => {
     expect(await screen.findByTestId('media-card-a1')).toHaveAttribute('data-kind', 'snag_photo');
     expect(screen.getByTestId('media-card-a2')).toHaveAttribute('data-state', 'withdrawn');
     expect(screen.getAllByTestId('media-open')[0]).toHaveAttribute('href', '/sites/s1');
-    await u.selectOptions(screen.getByTestId('media-f-source'), 'snags');
+    await pickSelect(u, screen.getByTestId('media-f-source'), 'snags');
     await waitFor(() => expect(seen.some((s) => s.includes('source=snags'))).toBe(true));
   });
 

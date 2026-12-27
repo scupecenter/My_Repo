@@ -16,7 +16,7 @@ const isAdmin = () => viewer()?.key === 'pm';
 const reasonOk = (b: { reason?: string }) => (b.reason ?? '').trim().length >= 3;
 const invalid = (path: string, code: string) => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code }] });
 const out = (r: CustomRegister, status = 200) => HttpResponse.json(r, { status, headers: { ETag: `"${r.version}"` } });
-const slug = (name: string) => 'custom_' + (name.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20) || 'register');
+const slug = (name: string) => 'custom_' + (name.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_+/, '').replace(/([^_])_+$/, '$1').slice(0, 20) || 'register');
 const find = (key: unknown) => R.find((r) => r.register_key === key);
 
 export const customRegisterHandlers = [
