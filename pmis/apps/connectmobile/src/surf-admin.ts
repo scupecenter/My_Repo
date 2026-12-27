@@ -8,8 +8,6 @@
  * dummy buttons.
  */
 
-import { trustMobileSummary, TRUST_MOBILE_ROUTE, type TrustKeySummary, type TrustMobileSummary } from './trust-keys.js';
-
 export type MobileAdminAction =
   | 'list_devices'
   | 'revoke_session'
@@ -132,23 +130,4 @@ export function outOfScopeCoverage(surfaces: string[]): { covered: string[]; mis
   const covered = surfaces.filter((s) => outOfScopeNotice(s) !== null);
   const missing = surfaces.filter((s) => outOfScopeNotice(s) === null);
   return { covered, missing };
-}
-
-/**
- * KMS/HSM key-registry summary for the mobile admin surface: read-only
- * counts/state from the trust status door, behind the device-admin
- * permission. Activation stays on the web Trust settings screen.
- */
-export function trustKeyAdminSummary(input: {
-  userPermissions: string[];
-  status: { keys?: TrustKeySummary[]; key_provider?: { imposed?: boolean }; rotation_alerts?: unknown[] };
-}): { allowed: boolean; route: string; summary: TrustMobileSummary | null } {
-  const verdict = mobileAdminGate({
-    action: 'list_devices', userPermissions: input.userPermissions, confirmed: true,
-  });
-  return {
-    allowed: verdict.allowed,
-    route: TRUST_MOBILE_ROUTE,
-    summary: verdict.allowed ? trustMobileSummary(input.status) : null,
-  };
 }

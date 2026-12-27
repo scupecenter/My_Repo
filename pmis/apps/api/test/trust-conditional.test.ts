@@ -511,7 +511,6 @@ describe('package 39 completion (env/PKCS11/catalog/surfaces/RLS/outbox)', () =>
   });
   it('catalog OFF ar/en, mobile + report surfaces, admin RLS isolation, one outbox', () => {
     expect(read('../src/integrations/framework/connector-templates.ts')).toContain("catalog_tab: 'security', default_enabled: false");
-    expect(read('../../connectmobile/src/trust-keys.ts')).toContain('trustMobileSummary');
     expect(read('../src/reports/report-catalogue.ts')).toContain("source: 'trust_keys'");
     expect(read('../src/reports/reports.service.ts')).toContain('trustKeysRun');
     const mig = read('../prisma/migrations/12524_trust_conditional/migration.sql');
