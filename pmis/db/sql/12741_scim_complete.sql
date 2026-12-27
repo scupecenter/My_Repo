@@ -26,6 +26,7 @@ BEGIN
    WHERE external_id = p_id OR id::text = p_id LIMIT 1 FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   UPDATE public.users SET status = 'disabled'::"UserStatus", updated_at = now() WHERE id = ident.user_id;
+  DELETE FROM public.group_members WHERE user_id = ident.user_id;
   DELETE FROM public.scim_identities WHERE id = ident.id;
   PERFORM public.ext_audit('scim_identity_delete', 'scim_identity', ident.id::text,
     jsonb_build_object('external_id', ident.external_id, 'email', ident.email), NULL,
@@ -48,6 +49,81 @@ BEGIN
   END IF;
 END $$;
 
+-- Group resource json now carries active + link timestamps (etag source), and
+-- scim_group_delete is the actual group delete door: link + memberships removed,
+-- local group deactivated, one audited transaction (not a deactivate alias).
+CREATE OR REPLACE FUNCTION public.scim_group_json(p_group_id uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object('id', g.id, 'external_id', l.external_id, 'display_name', g.name, 'active', g.is_active,
+    'created_at', l.created_at, 'updated_at', l.updated_at,
+    'members', COALESCE((SELECT jsonb_agg(COALESCE(i.id::text, gm.user_id::text))
+                           FROM public.group_members gm
+                           LEFT JOIN public.scim_identities i ON i.user_id = gm.user_id
+                          WHERE gm.group_id = g.id), '[]'::jsonb))
+  FROM public.groups g LEFT JOIN public.sso_scim_group_links l ON l.group_id = g.id WHERE g.id = p_group_id
+$$;
+
+CREATE OR REPLACE FUNCTION public.scim_groups_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.ext_require_enabled('scim');
+  RETURN jsonb_build_object('items', COALESCE((
+    SELECT jsonb_agg(jsonb_build_object('id', g.id, 'external_id', l.external_id, 'display_name', g.name,
+      'active', g.is_active, 'created_at', l.created_at, 'updated_at', l.updated_at,
+      'members', COALESCE((SELECT jsonb_agg(COALESCE(i.id::text, gm.user_id::text))
+                              FROM public.group_members gm
+                              LEFT JOIN public.scim_identities i ON i.user_id = gm.user_id
+                             WHERE gm.group_id = g.id),
+                           '[]'::jsonb)) ORDER BY g.name)
+    FROM public.groups g LEFT JOIN public.sso_scim_group_links l ON l.group_id = g.id WHERE g.is_active), '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.scim_group_delete(p_id text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE l public.sso_scim_group_links%ROWTYPE; v_members integer := 0;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'scim_inbound' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed scim_inbound job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.ext_require_enabled('scim');
+  SELECT * INTO l FROM public.sso_scim_group_links
+   WHERE external_id = p_id OR (p_id ~ '^[0-9a-fA-F-]{36}$' AND group_id = p_id::uuid) LIMIT 1 FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  DELETE FROM public.group_members WHERE group_id = l.group_id;
+  GET DIAGNOSTICS v_members = ROW_COUNT;
+  UPDATE public.groups SET is_active = false WHERE id = l.group_id;
+  DELETE FROM public.sso_scim_group_links WHERE external_id = l.external_id;
+  PERFORM public.sso_audit('scim_group_delete', 'scim_group', l.group_id::text,
+    jsonb_build_object('external_id', l.external_id, 'members_removed', v_members), NULL,
+    'SCIM actual delete: group link and memberships removed, group deactivated.');
+  RETURN jsonb_build_object('deleted', true, 'id', l.group_id, 'external_id', l.external_id,
+    'members_removed', v_members);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.scim_group_json(uuid) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.scim_group_json(uuid) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.scim_group_json(uuid) TO pmis_definer';
+  GRANT EXECUTE ON FUNCTION public.scim_group_json(uuid) TO pmis_identity_owner;
+  FOREACH f IN ARRAY ARRAY['scim_groups_json()', 'scim_group_delete(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_identity_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_identity_owner', f);
+  END LOOP;
+  GRANT SELECT, UPDATE ON public.groups TO pmis_identity_owner;
+  GRANT SELECT, DELETE ON public.group_members TO pmis_identity_owner;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON public.sso_scim_group_links TO pmis_identity_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.scim_groups_json(), public.scim_group_delete(text) TO pmis_app;
+    REVOKE ALL ON FUNCTION public.scim_group_json(uuid) FROM pmis_app;
+  END IF;
+END $$;
+
 -- Full delete of the SCIM connection (package 14): one audited door removes the
 -- setting row (config + sealed secret), every identity link and group link, and
 -- disables the provisioned accounts. Audit/history rows stay; nothing resurrects
@@ -60,9 +136,15 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   UPDATE public.users u SET status = 'disabled'::"UserStatus", updated_at = now()
    WHERE u.id IN (SELECT i.user_id FROM public.scim_identities i);
+  DELETE FROM public.group_members
+   WHERE user_id IN (SELECT i.user_id FROM public.scim_identities i);
   DELETE FROM public.scim_identities;
   GET DIAGNOSTICS v_identities = ROW_COUNT;
   IF to_regclass('public.sso_scim_group_links') IS NOT NULL THEN
+    DELETE FROM public.group_members
+     WHERE group_id IN (SELECT l.group_id FROM public.sso_scim_group_links l);
+    UPDATE public.groups g SET is_active = false
+     WHERE g.id IN (SELECT l.group_id FROM public.sso_scim_group_links l);
     DELETE FROM public.sso_scim_group_links;
     GET DIAGNOSTICS v_groups = ROW_COUNT;
   END IF;
@@ -78,7 +160,7 @@ DO $$
 DECLARE t text;
 BEGIN
   -- FORCE RLS re-asserted (9178): definer doors only, no app-role table access.
-  FOREACH t IN ARRAY ARRAY['ext_integration_settings', 'scim_identities'] LOOP
+  FOREACH t IN ARRAY ARRAY['ext_integration_settings', 'scim_identities', 'sso_scim_group_links'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
   END LOOP;
@@ -86,6 +168,10 @@ BEGIN
   EXECUTE 'REVOKE ALL ON FUNCTION public.scim_setting_delete(text) FROM PUBLIC';
   EXECUTE 'GRANT EXECUTE ON FUNCTION public.scim_setting_delete(text) TO pmis_identity_owner';
   GRANT SELECT, INSERT, UPDATE, DELETE ON public.ext_integration_settings TO pmis_identity_owner;
+  GRANT SELECT, UPDATE ON public.groups TO pmis_identity_owner;
+  GRANT SELECT, DELETE ON public.group_members TO pmis_identity_owner;
+  GRANT EXECUTE ON FUNCTION public.calc_require_admin(text, boolean),
+    public.calc_require_reason(text) TO pmis_identity_owner;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.scim_setting_delete(text) TO pmis_app;
   END IF;

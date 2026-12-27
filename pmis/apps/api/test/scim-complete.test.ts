@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  scimApplyFieldMapping, scimAttrsOf, scimEtag, scimFilterMatches, scimPage, scimProject, scimSecretFingerprint, scimSort,
+  scimApplyFieldMapping, scimAttrsOf, scimAttrsOnto, scimEtag, scimEtagMatches, scimFilterMatches, scimPage, scimProject, scimSecretFingerprint, scimSort,
 } from '../src/common/scim-resource';
 
 const users = [
@@ -63,5 +63,32 @@ describe('SCIM complete (package 14)', () => {
   it('etag is stable and changes with updated_at', () => {
     expect(scimEtag('1', '2026-01-01T00:00:00Z')).toBe(scimEtag('1', '2026-01-01T00:00:00Z'));
     expect(scimEtag('1', '2026-01-01T00:00:00Z')).not.toBe(scimEtag('1', '2026-01-02T00:00:00Z'));
+  });
+
+  it('custom mapped attrs return under their local name; reserved names never shadow core', () => {
+    const r = scimAttrsOnto({ id: '1', userName: 'a@x.io' },
+      { costCenterCode: 'CC-9', title: 'Engineer', department: 'IT', id: 'evil', password: 'nope' });
+    expect(r.costCenterCode).toBe('CC-9');
+    expect(r.id).toBe('1');
+    expect(r).not.toHaveProperty('password');
+    expect((r['urn:ietf:params:scim:schemas:extension:enterprise:2.0:User'] as { department: string }).department).toBe('IT');
+    expect(scimApplyFieldMapping({ password: 'nope' }, { title: 'password' }, {})).toEqual({});
+  });
+  it('dotted and enterprise-urn filter attributes resolve; bad paging/sortOrder is refused', () => {
+    const u = { id: '1', name: { givenName: 'Ann' }, emails: [{ value: 'a@x.io' }],
+      'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User': { department: 'IT' } };
+    expect(scimFilterMatches(u, 'name.givenName eq "Ann"')).toBe(true);
+    expect(scimFilterMatches(u, 'emails.value eq "a@x.io"')).toBe(true);
+    expect(scimProject(u, 'name.givenName', undefined)).toHaveProperty('name');
+    expect(() => scimPage(users, 'x', '1')).toThrow();
+    expect(() => scimSort(users, 'displayName', 'sideways')).toThrow();
+  });
+  it('etag header matching is weak and honours *', () => {
+    const etag = scimEtag('1', '2026-01-01T00:00:00Z');
+    expect(scimEtagMatches(etag, etag)).toBe(true);
+    expect(scimEtagMatches(etag.replace('W/', ''), etag)).toBe(true);
+    expect(scimEtagMatches('*', etag)).toBe(true);
+    expect(scimEtagMatches('W/"other"', etag)).toBe(false);
+    expect(scimEtagMatches(undefined, etag)).toBe(false);
   });
 });

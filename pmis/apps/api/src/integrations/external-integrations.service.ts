@@ -16,7 +16,7 @@ import { applyContext, jobContext } from '../common/context';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
 import { checkWebhookUrl, requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf, type ResolvedWebhookUrl } from './pinned-https';
 import { adaptiveBackoffSeconds } from './self-healing/suppression';
-import { scimApplyFieldMapping, scimAttrsOf, scimAttrsOnto, scimEtag, scimFilterMatches, scimPage, scimProject, scimSecretFingerprint, scimSort } from '../common/scim-resource';
+import { scimApplyFieldMapping, scimAttrsOf, scimAttrsOnto, scimEtag, scimEtagMatches, scimFilterMatches, scimPage, scimProject, scimSecretFingerprint, scimSort } from '../common/scim-resource';
 import { buildGoogleMeetEvent, googleMeetCalendarPath, googleMeetMissing, googleMeetSendUpdates, googleMeetTokenBody, parseGoogleMeetEvent, GOOGLE_MEET_HOSTS } from './google-meet'; // 99989
 import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../common/erp-providers';
 import { JobRunsService } from '../jobs/job-runs.service';
@@ -27,6 +27,7 @@ import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/c
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
+type ScimSetting = { enabled: boolean; config: Json; secret: string | null };
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
@@ -1178,8 +1179,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
+  /** If-Match precondition (RFC 7644 etag): a stale writer is refused 412, never silently applied. */
+  private scimRequireEtag(resource: Json, ifMatch: string | undefined): void {
+    if (!ifMatch) return;
+    const version = (resource.meta as Json | undefined)?.version;
+    if (typeof version !== 'string' || !scimEtagMatches(ifMatch, version)) {
+      throw new ProblemException(412, 'precondition_failed', {
+        detail: 'The SCIM resource changed since the supplied etag; re-read it and retry.' });
+    }
+  }
+
   private async requireScim(authHeader: string | undefined, ip: string | null):
-    Promise<{ enabled: boolean; config: Json; secret: string | null }> {
+    Promise<ScimSetting> {
     const wait = await this.limiter.hit(`scim:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const s = await this.setting('scim', true);
@@ -1233,8 +1244,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT scim_setting_delete(${b.reason}::text) AS r`);
   }
 
-  async scimUpsert(auth: string | undefined, ip: string | null, raw: unknown): Promise<Json> {
-    const s = await this.requireScim(auth, ip);
+  async scimUpsert(auth: string | undefined, ip: string | null, raw: unknown,
+    pre?: ScimSetting, ifMatch?: string): Promise<Json> {
+    const s = pre ?? await this.requireScim(auth, ip);
     const b = parse(scimBody, raw);
     const email = (b.emails?.find((e) => e.primary)?.value ?? b.emails?.[0]?.value ?? b.userName).trim().toLowerCase();
     const externalId = b.externalId ?? b.userName;
@@ -1245,28 +1257,44 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     // lands on the same row through the door's unique external_id/user_id FKs.
     const policy = s.config.conflict_policy === 'manual' || s.config.conflict_policy === 'local_wins'
       ? s.config.conflict_policy : 'external_wins';
-    if (policy !== 'external_wins') {
-      const cur = await this.doorJob(Prisma.sql`SELECT scim_get(${externalId}::text) AS r`, 'scim_inbound')
-        .catch(() => null);
-      if (cur && (cur.email !== email || cur.display_name !== (b.displayName ?? cur.display_name)
-        || cur.active !== b.active)) {
-        if (policy === 'local_wins') return this.scimResource(cur);
-        throw new ProblemException(409, 'conflict', {
-          detail: 'This SCIM identity differs from the stored one and conflict_policy is manual; an admin decides in Settings.' });
-      }
-    }
     const payload = {
       external_id: externalId, user_name: b.userName, email,
       display_name: b.displayName ?? '', active: b.active,
       attrs: scimApplyFieldMapping(raw as Json, s.config.field_mapping, scimAttrsOf(raw as Json)),
     };
+    if (policy !== 'external_wins' || ifMatch) {
+      const cur = await this.doorJob(Prisma.sql`SELECT scim_get(${externalId}::text) AS r`, 'scim_inbound')
+        .catch(() => null);
+      if (ifMatch) {
+        if (!cur) throw new ProblemException(412, 'precondition_failed', {
+          detail: 'The SCIM resource does not exist for the supplied etag.' });
+        this.scimRequireEtag(this.scimResource(cur), ifMatch);
+      }
+      // The whole identity is compared (core fields AND the stored attribute
+      // set), so an attrs-only change cannot slip past local_wins/manual.
+      const canon = (v: unknown): string => (Array.isArray(v)
+        ? `[${v.map(canon).join(',')}]`
+        : v && typeof v === 'object'
+          ? `{${Object.entries(v as Json).sort(([a], [b]) => a.localeCompare(b))
+            .map(([k, x]) => `${JSON.stringify(k)}:${canon(x)}`).join(',')}}`
+          : JSON.stringify(v ?? null));
+      if (cur && policy !== 'external_wins' && (cur.email !== email || cur.user_name !== b.userName
+        || cur.display_name !== (b.displayName ?? cur.display_name)
+        || cur.active !== b.active || canon(cur.attrs) !== canon(payload.attrs))) {
+        if (policy === 'local_wins') return this.scimResource(cur);
+        throw new ProblemException(409, 'conflict', {
+          detail: 'This SCIM identity differs from the stored one and conflict_policy is manual; an admin decides in Settings.' });
+      }
+    }
     const r = await this.doorJob(Prisma.sql`SELECT scim_upsert(${JSON.stringify(payload)}::jsonb) AS r`, 'scim_inbound');
     return this.scimResource(r);
   }
 
-  async scimGet(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
+  async scimGet(auth: string | undefined, ip: string | null, id: string,
+    q: { attributes?: string; excludedAttributes?: string } = {}): Promise<Json> {
     await this.requireScim(auth, ip);
-    return this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound'));
+    const resource = this.scimResource(await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound'));
+    return scimProject(resource, q.attributes, q.excludedAttributes);
   }
 
   async scimList(auth: string | undefined, ip: string | null, q: {
@@ -1288,7 +1316,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** SCIM Bulk (RFC 7644 §3.7): each operation runs through the same doors, per-operation
    * status, failOnErrors honoured, bulkId references resolved to the created resource id. */
   async scimBulk(auth: string | undefined, ip: string | null, raw: unknown): Promise<Json> {
-    await this.requireScim(auth, ip);
+    // One authentication + one rate-limit hit for the whole Bulk request:
+    // each operation reuses this proven setting instead of re-checking.
+    const s = await this.requireScim(auth, ip);
     const b = parse(z.object({
       failOnErrors: z.number().int().min(0).max(100).optional(),
       Operations: z.array(z.object({
@@ -1304,17 +1334,28 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     for (const op of b.Operations) {
       if (b.failOnErrors && errors >= b.failOnErrors) break;
       const path = op.path.replace(/bulkId:([A-Za-z0-9_-]+)/g, (_m, id: string) => refs.get(id) ?? id);
+      // bulkId references inside the operation data (e.g. group members) resolve too.
+      const resolveRefs = (v: unknown): unknown => {
+        if (typeof v === 'string') return v.replace(/^bulkId:([A-Za-z0-9_-]+)$/, (_m, id: string) => refs.get(id) ?? id);
+        if (Array.isArray(v)) return v.map(resolveRefs);
+        if (v && typeof v === 'object') {
+          return Object.fromEntries(Object.entries(v as Json).map(([k, x]) => [k, resolveRefs(x)]));
+        }
+        return v;
+      };
+      const data = resolveRefs(op.data);
       try {
         const user = /^\/?Users(?:\/(.+))?$/.exec(path);
         const group = /^\/?Groups(?:\/(.+))?$/.exec(path);
         let result: Json; let status = '200';
-        if (user && op.method === 'POST' && !user[1]) { result = await this.scimUpsert(auth, ip, op.data); status = '201'; }
-        else if (user && op.method === 'PUT' && user[1]) result = await this.scimUpsert(auth, ip, { ...(op.data as Json), externalId: user[1] });
-        else if (user && op.method === 'PATCH' && user[1]) result = await this.scimPatch(auth, ip, user[1], op.data);
-        else if (user && op.method === 'DELETE' && user[1]) { result = await this.scimDelete(auth, ip, user[1]); status = '204'; }
-        else if (group && op.method === 'POST' && !group[1]) { result = await this.scimGroupUpsert(auth, ip, op.data); status = '201'; }
-        else if (group && op.method === 'PATCH' && group[1]) result = await this.scimGroupPatch(auth, ip, group[1], op.data);
-        else if (group && op.method === 'DELETE' && group[1]) result = await this.scimGroupDeactivate(auth, ip, group[1]);
+        if (user && op.method === 'POST' && !user[1]) { result = await this.scimUpsert(auth, ip, data, s); status = '201'; }
+        else if (user && op.method === 'PUT' && user[1]) result = await this.scimUpsert(auth, ip, { ...(data as Json), externalId: user[1] }, s);
+        else if (user && op.method === 'PATCH' && user[1]) result = await this.scimPatch(auth, ip, user[1], data, s);
+        else if (user && op.method === 'DELETE' && user[1]) { result = await this.scimDelete(auth, ip, user[1], s); status = '204'; }
+        else if (group && op.method === 'POST' && !group[1]) { result = await this.scimGroupUpsert(auth, ip, data, s); status = '201'; }
+        else if (group && op.method === 'PUT' && group[1]) result = await this.scimGroupUpsert(auth, ip, { ...(data as Json), externalId: group[1] }, s);
+        else if (group && op.method === 'PATCH' && group[1]) result = await this.scimGroupPatch(auth, ip, group[1], data, s);
+        else if (group && op.method === 'DELETE' && group[1]) { result = await this.scimGroupDelete(auth, ip, group[1], s); status = '204'; }
         else throw problems.badRequest(`Bulk operation ${op.method} ${op.path} is not supported.`);
         if (op.bulkId && typeof result.id === 'string') refs.set(op.bulkId, result.id);
         out.push({ method: op.method, bulkId: op.bulkId ?? null, status, location: result.id ? `${group ? 'Groups' : 'Users'}/${String(result.id)}` : null, response: status === '204' ? null : result });
@@ -1330,16 +1371,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /** Actual delete (package 14): the SCIM identity link row is removed and the local account
    * disabled in the same audited door; history/audit rows stay. Not a deactivate alias. */
-  async scimDelete(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
-    await this.requireScim(auth, ip);
+  async scimDelete(auth: string | undefined, ip: string | null, id: string,
+    pre?: ScimSetting, ifMatch?: string): Promise<Json> {
+    if (!pre) await this.requireScim(auth, ip);
+    if (ifMatch) {
+      const cur = await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound');
+      this.scimRequireEtag(this.scimResource(cur), ifMatch);
+    }
     return this.doorJob(Prisma.sql`SELECT scim_delete(${id}::text) AS r`, 'scim_inbound');
   }
 
   /** SCIM PATCH (the deprovision/reactivate form Entra ID sends): replace/add of active, displayName, userName, emails. */
-  async scimPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown): Promise<Json> {
-    await this.requireScim(auth, ip);
+  async scimPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown,
+    pre?: ScimSetting, ifMatch?: string): Promise<Json> {
+    if (!pre) await this.requireScim(auth, ip);
     const b = parse(scimPatchBody, raw);
     const cur = await this.doorJob(Prisma.sql`SELECT scim_get(${id}::text) AS r`, 'scim_inbound');
+    this.scimRequireEtag(this.scimResource(cur), ifMatch);
     const next: Json = {
       external_id: cur.external_id, user_name: cur.user_name, email: cur.email,
       display_name: cur.display_name, active: cur.active,
@@ -1425,18 +1473,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   async scimGroups(auth: string | undefined, ip: string | null, q: {
     filter?: string; startIndex?: string; count?: string; sortBy?: string; sortOrder?: string;
+    attributes?: string; excludedAttributes?: string;
   } = {}): Promise<Json> {
     await this.requireScim(auth, ip);
     const r = await this.doorJob(Prisma.sql`SELECT scim_groups_json() AS r`, 'scim_inbound');
-    const all = ((r.items as Json[]) ?? []).map((g) => ({
-      schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
-      id: g.id, externalId: g.external_id ?? null, displayName: g.display_name,
-      members: ((g.members as string[]) ?? []).map((m) => ({ value: m })),
-    })).filter((g) => scimFilterMatches(g, q.filter));
+    const all = ((r.items as Json[]) ?? []).map((g) => this.scimGroupResource(g))
+      .filter((g) => scimFilterMatches(g, q.filter));
     const page = scimPage(scimSort(all, q.sortBy, q.sortOrder), q.startIndex, q.count);
     return {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
-      totalResults: page.totalResults, startIndex: page.startIndex, itemsPerPage: page.itemsPerPage, Resources: page.items,
+      totalResults: page.totalResults, startIndex: page.startIndex, itemsPerPage: page.itemsPerPage,
+      Resources: page.items.map((g) => scimProject(g, q.attributes, q.excludedAttributes)),
     };
   }
 
@@ -1444,14 +1491,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private scimGroupResource(r: Json): Json {
     return {
       schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
-      id: r.id, externalId: r.external_id, displayName: r.display_name, active: r.active,
+      id: r.id, externalId: r.external_id ?? null, displayName: r.display_name, active: r.active ?? true,
       members: ((r.members as string[]) ?? []).map((m) => ({ value: m })),
-      meta: { resourceType: 'Group' },
+      meta: { resourceType: 'Group', created: r.created_at ?? null, lastModified: r.updated_at ?? null,
+        version: scimEtag(r.id, r.updated_at) },
     };
   }
 
-  async scimGroupUpsert(auth: string | undefined, ip: string | null, raw: unknown): Promise<Json> {
-    await this.requireScim(auth, ip);
+  async scimGroupUpsert(auth: string | undefined, ip: string | null, raw: unknown,
+    pre?: ScimSetting): Promise<Json> {
+    if (!pre) await this.requireScim(auth, ip);
     const b = parse(scimGroupBody, raw);
     // Members absent: leave the membership alone; members present (even empty): Entra owns the list.
     const payload = { external_id: b.externalId, displayName: b.displayName, active: b.active,
@@ -1460,14 +1509,34 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.scimGroupResource(r);
   }
 
-  async scimGroupGet(auth: string | undefined, ip: string | null, id: string): Promise<Json> {
+  async scimGroupGet(auth: string | undefined, ip: string | null, id: string,
+    q: { attributes?: string; excludedAttributes?: string } = {}): Promise<Json> {
     await this.requireScim(auth, ip);
-    return this.scimGroupResource(await this.doorJob(Prisma.sql`SELECT scim_group_get(${id}::text) AS r`, 'scim_inbound'));
+    const resource = this.scimGroupResource(
+      await this.doorJob(Prisma.sql`SELECT scim_group_get(${id}::text) AS r`, 'scim_inbound'));
+    return scimProject(resource, q.attributes, q.excludedAttributes);
+  }
+
+  /** Actual group delete (package 14): the SCIM link and memberships are removed
+   * and the local group deactivated in one audited door; history stays. */
+  async scimGroupDelete(auth: string | undefined, ip: string | null, id: string,
+    pre?: ScimSetting, ifMatch?: string): Promise<Json> {
+    if (!pre) await this.requireScim(auth, ip);
+    if (ifMatch) {
+      const cur = await this.doorJob(Prisma.sql`SELECT scim_group_get(${id}::text) AS r`, 'scim_inbound');
+      this.scimRequireEtag(this.scimGroupResource(cur), ifMatch);
+    }
+    return this.doorJob(Prisma.sql`SELECT scim_group_delete(${id}::text) AS r`, 'scim_inbound');
   }
 
   /** SCIM PATCH for groups (the Entra form): replace/add/remove of displayName, active, members. */
-  async scimGroupPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown): Promise<Json> {
-    await this.requireScim(auth, ip);
+  async scimGroupPatch(auth: string | undefined, ip: string | null, id: string, raw: unknown,
+    pre?: ScimSetting, ifMatch?: string): Promise<Json> {
+    if (!pre) await this.requireScim(auth, ip);
+    if (ifMatch) {
+      const cur = await this.doorJob(Prisma.sql`SELECT scim_group_get(${id}::text) AS r`, 'scim_inbound');
+      this.scimRequireEtag(this.scimGroupResource(cur), ifMatch);
+    }
     const b = parse(scimGroupPatchBody, raw);
     // Entra names members as [{ value }] in PATCH too (add/remove/replace, and inside a
     // pathless replace object); normalise to bare ids before the door.

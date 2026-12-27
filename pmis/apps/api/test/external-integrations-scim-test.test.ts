@@ -61,7 +61,7 @@ describe('scim test/verify (9628)', () => {
     expect(tested.status).toBe(200);
     expect(tested.body.ok).toBe(true);
     expect(tested.body.code).toBe('ok');
-    expect(tested.body.checks).toEqual({ enabled: true, has_secret: true, token_valid: true, endpoint_ok: true });
+    expect(tested.body.checks).toEqual({ enabled: true, has_secret: true, token_valid: true, endpoint_ok: true, fingerprint_match: true });
     expect(tested.body.users).toBe(1);
     expect(typeof tested.body.message).toBe('string');
     expect(JSON.stringify(tested.body)).not.toContain(SECRET);
@@ -110,5 +110,70 @@ describe('scim test/verify (9628)', () => {
       .find((i) => i.kind === 'scim');
     expect(scim?.enabled).toBe(false);
     expect(scim?.has_secret).toBe(false);
+  });
+
+  it('native doors: filter/page/project/etag, bulk with bulkId member, actual user+group delete', async () => {
+    const { api } = await adminApi(app, db);
+    const saved = await api.call('put', '/settings/integrations/external/scim', {
+      enabled: true,
+      config: { issuer: 'test-idp', conflict_policy: 'manual', field_mapping: { costCenterCode: 'cc' } },
+      secret: SECRET, reason,
+    });
+    expect(saved.status).toBe(200);
+    const auth = { Authorization: `Bearer ${SECRET}` };
+    const email = `scim-native.${TAG}@example.test`;
+    const created = await request(app.getHttpServer()).post(`${API}/scim/v2/Users`).set(auth)
+      .send({ externalId: `ext-native-${TAG}`, userName: email, displayName: 'Native', active: true,
+        title: 'Engineer', cc: 'CC-9', emails: [{ value: email, primary: true }] });
+    expect(created.status).toBe(201);
+    expect(created.body.costCenterCode).toBe('CC-9');
+    expect(created.headers.etag).toBe(created.body.meta.version);
+
+    const list = await request(app.getHttpServer())
+      .get(`${API}/scim/v2/Users?filter=${encodeURIComponent('title eq "Engineer"')}&startIndex=1&count=1&attributes=displayName,title`)
+      .set(auth);
+    expect(list.status).toBe(200);
+    expect(list.body.totalResults).toBe(1);
+    expect(list.body.Resources[0]).toMatchObject({ displayName: 'Native', title: 'Engineer' });
+    expect(list.body.Resources[0]).not.toHaveProperty('emails');
+
+    const got = await request(app.getHttpServer()).get(`${API}/scim/v2/Users/ext-native-${TAG}`).set(auth);
+    expect(got.status).toBe(200);
+    const etag = got.headers.etag as string;
+    expect(etag).toBeTruthy();
+    expect((await request(app.getHttpServer()).get(`${API}/scim/v2/Users/ext-native-${TAG}`)
+      .set({ ...auth, 'If-None-Match': etag })).status).toBe(304);
+    expect((await request(app.getHttpServer()).patch(`${API}/scim/v2/Users/ext-native-${TAG}`)
+      .set({ ...auth, 'If-Match': 'W/"stale"' })
+      .send({ Operations: [{ op: 'replace', path: 'title', value: 'Lead' }] })).status).toBe(412);
+
+    // Manual conflict: an attrs-only change is refused, not silently applied.
+    const conflict = await request(app.getHttpServer()).post(`${API}/scim/v2/Users`).set(auth)
+      .send({ externalId: `ext-native-${TAG}`, userName: email, displayName: 'Native', active: true,
+        title: 'Changed', cc: 'CC-9', emails: [{ value: email, primary: true }] });
+    expect(conflict.status).toBe(409);
+
+    const bulk = await request(app.getHttpServer()).post(`${API}/scim/v2/Bulk`).set(auth).send({
+      Operations: [
+        { method: 'POST', bulkId: 'u1', path: '/Users', data: {
+          externalId: `ext-bulk-${TAG}`, userName: `scim-bulk.${TAG}@example.test`,
+          displayName: 'Bulk', active: true,
+          emails: [{ value: `scim-bulk.${TAG}@example.test`, primary: true }] } },
+        { method: 'POST', bulkId: 'g1', path: '/Groups', data: {
+          externalId: `grp-bulk-${TAG}`, displayName: `Bulk Group ${TAG}`,
+          members: [{ value: 'bulkId:u1' }] } },
+      ],
+    });
+    expect(bulk.status).toBe(200);
+    expect(bulk.body.Operations.map((o: { status: string }) => o.status)).toEqual(['201', '201']);
+    const group = await request(app.getHttpServer()).get(`${API}/scim/v2/Groups/grp-bulk-${TAG}`).set(auth);
+    expect(group.status).toBe(200);
+    expect(group.body.members).toHaveLength(1);
+    expect(group.body.meta.version).toBeTruthy();
+
+    expect((await request(app.getHttpServer()).delete(`${API}/scim/v2/Groups/grp-bulk-${TAG}`).set(auth)).status).toBe(204);
+    expect((await request(app.getHttpServer()).get(`${API}/scim/v2/Groups/grp-bulk-${TAG}`).set(auth)).status).toBe(404);
+    expect((await request(app.getHttpServer()).delete(`${API}/scim/v2/Users/ext-native-${TAG}`).set(auth)).status).toBe(204);
+    expect((await request(app.getHttpServer()).get(`${API}/scim/v2/Users/ext-native-${TAG}`).set(auth)).status).toBe(404);
   });
 });

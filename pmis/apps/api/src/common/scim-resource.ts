@@ -33,11 +33,20 @@ export function scimAttrsOf(body: Json): Json {
   return out;
 }
 
-/** Spread stored attrs back onto a resource, enterprise fields under their extension urn. */
+/** Core/secret names a stored attr may never shadow on the returned resource. */
+const RESERVED = new Set(['id', 'schemas', 'externalid', 'username', 'displayname', 'active',
+  'emails', 'meta', 'password', 'secret', 'token', '__proto__', 'constructor', 'prototype']);
+
+/** Spread stored attrs back onto a resource, enterprise fields under their extension urn.
+ * Custom field-mapped local names are returned under their local name too. */
 export function scimAttrsOnto(resource: Json, attrs: unknown): Json {
   if (!attrs || typeof attrs !== 'object') return resource;
   const a = attrs as Json;
-  for (const k of ATTRS) if (a[k] !== undefined) resource[k] = a[k];
+  for (const [k, v] of Object.entries(a)) {
+    if (v === undefined || RESERVED.has(k.toLowerCase())) continue;
+    if ((ENTERPRISE_ATTRS as readonly string[]).includes(k)) continue;
+    resource[k] = v;
+  }
   const ent: Json = {};
   for (const k of ENTERPRISE_ATTRS) if (a[k] !== undefined) ent[k] = a[k];
   if (Object.keys(ent).length > 0) resource[ENTERPRISE] = ent;
@@ -45,12 +54,27 @@ export function scimAttrsOnto(resource: Json, attrs: unknown): Json {
 }
 
 function fieldOf(resource: Json, attr: string): unknown {
-  const key = Object.keys(resource).find((k) => k.toLowerCase() === attr.toLowerCase());
+  // Fully-qualified enterprise attribute: urn:...:enterprise:2.0:User:department
+  const urn = `${ENTERPRISE}:`;
+  const name = attr.toLowerCase().startsWith(urn.toLowerCase()) ? attr.slice(urn.length) : attr;
+  const key = Object.keys(resource).find((k) => k.toLowerCase() === name.toLowerCase());
   if (key !== undefined) return resource[key];
+  // Dotted sub-attribute: name.givenName, meta.lastModified, emails.value.
+  const dot = name.indexOf('.');
+  if (dot > 0) {
+    const head = fieldOf(resource, name.slice(0, dot));
+    const rest = name.slice(dot + 1);
+    if (Array.isArray(head)) {
+      return head.map((item) => (item && typeof item === 'object' ? fieldOf(item as Json, rest) : undefined))
+        .filter((v) => v !== undefined);
+    }
+    if (head && typeof head === 'object') return fieldOf(head as Json, rest);
+    return undefined;
+  }
   // Enterprise attributes are also addressable bare (department eq "IT").
   const ent = resource[ENTERPRISE] as Json | undefined;
   if (ent) {
-    const ek = Object.keys(ent).find((k) => k.toLowerCase() === attr.toLowerCase());
+    const ek = Object.keys(ent).find((k) => k.toLowerCase() === name.toLowerCase());
     if (ek !== undefined) return ent[ek];
   }
   return undefined;
@@ -122,31 +146,43 @@ export function scimFilterMatches(resource: Json, filter: string | undefined): b
 /** startIndex (1-based) / count pagination; count=0 returns totals only, as RFC 7644 requires. */
 export function scimPage<T>(items: T[], startIndex: string | undefined, count: string | undefined):
   { items: T[]; totalResults: number; startIndex: number; itemsPerPage: number } {
-  const start = Math.max(1, Number.parseInt(startIndex ?? '1', 10) || 1);
-  const parsed = Number.parseInt(count ?? '', 10);
-  const take = Number.isNaN(parsed) ? items.length : Math.max(0, Math.min(parsed, 1000));
+  const intOf = (v: string | undefined, name: string): number | null => {
+    if (v === undefined || v.trim() === '') return null;
+    if (!/^-?\d+$/.test(v.trim())) throw problems.badRequest(`The SCIM ${name} must be an integer.`);
+    return Number.parseInt(v.trim(), 10);
+  };
+  const start = Math.max(1, intOf(startIndex, 'startIndex') ?? 1);
+  const parsed = intOf(count, 'count');
+  const take = parsed === null ? items.length : Math.max(0, Math.min(parsed, 1000));
   const page = items.slice(start - 1, start - 1 + take);
   return { items: page, totalResults: items.length, startIndex: start, itemsPerPage: page.length };
 }
 
 export function scimSort<T extends Json>(items: T[], sortBy: string | undefined, sortOrder: string | undefined): T[] {
+  const order = (sortOrder ?? 'ascending').toLowerCase();
+  if (order !== 'ascending' && order !== 'descending') {
+    throw problems.badRequest('The SCIM sortOrder must be ascending or descending.');
+  }
   if (!sortBy) return items;
-  const dir = (sortOrder ?? 'ascending').toLowerCase() === 'descending' ? -1 : 1;
-  return [...items].sort((x, y) => {
-    const a = String(fieldOf(x, sortBy) ?? '');
-    const b = String(fieldOf(y, sortBy) ?? '');
-    return a.localeCompare(b) * dir;
-  });
+  const dir = order === 'descending' ? -1 : 1;
+  const key = (v: unknown): string => (typeof v === 'boolean' ? (v ? '1' : '0') : String(v ?? ''));
+  return [...items].sort((x, y) => key(fieldOf(x, sortBy)).localeCompare(key(fieldOf(y, sortBy))) * dir);
 }
 
 /** attributes / excludedAttributes projection; id and schemas always survive. */
 export function scimProject(resource: Json, attributes: string | undefined, excluded: string | undefined): Json {
+  const topOf = (s: string): string => {
+    const t = s.trim().toLowerCase();
+    // urn:...:enterprise:2.0:User:department and name.givenName keep their top attribute.
+    if (t.startsWith(`${ENTERPRISE.toLowerCase()}:`)) return ENTERPRISE.toLowerCase();
+    return t.split('.')[0] ?? t;
+  };
   if (attributes) {
-    const keep = new Set(['id', 'schemas', ...attributes.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)]);
+    const keep = new Set(['id', 'schemas', ...attributes.split(',').map(topOf).filter(Boolean)]);
     return Object.fromEntries(Object.entries(resource).filter(([k]) => keep.has(k.toLowerCase())));
   }
   if (excluded) {
-    const drop = new Set(excluded.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean));
+    const drop = new Set(excluded.split(',').map(topOf).filter(Boolean));
     return Object.fromEntries(Object.entries(resource).filter(([k]) => !drop.has(k.toLowerCase())));
   }
   return resource;
@@ -172,7 +208,7 @@ export function scimApplyFieldMapping(body: Json, mapping: unknown, attrs: Json)
   for (const [local, remote] of Object.entries(mapping as Json)) {
     if (typeof remote !== 'string') continue;
     if (!/^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(local) || !/^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(remote)) continue;
-    if (['__proto__', 'constructor', 'prototype', 'password', 'secret', 'token'].includes(local.toLowerCase())) continue;
+    if (RESERVED.has(local.toLowerCase()) || RESERVED.has(remote.toLowerCase())) continue;
     if (body[remote] !== undefined) out[local] = body[remote];
   }
   return out;
@@ -182,4 +218,12 @@ export function scimApplyFieldMapping(body: Json, mapping: unknown, attrs: Json)
 export function scimEtag(id: unknown, updatedAt: unknown): string {
   const digest = createHash('sha256').update(`${String(id)}|${String(updatedAt ?? '')}`).digest('hex').slice(0, 32);
   return `W/"${digest}"`;
+}
+
+/** True when an If-Match / If-None-Match header value names this etag (weak
+ * comparison, `*` matches any current representation). */
+export function scimEtagMatches(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  const norm = (v: string): string => v.trim().replace(/^W\//, '');
+  return header.split(',').some((v) => norm(v) === '*' || norm(v) === norm(etag));
 }
