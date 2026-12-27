@@ -6,6 +6,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { BI_PACKAGE, BI_TOOL_TEMPLATES } from './bi-package';
 
 const putBody = z.object({
   enabled: z.boolean(),
@@ -65,6 +66,20 @@ export class BiSettingsService {
     const b = parse(odataPutBody, raw);
     const etag = parseIfMatch(ifMatch);
     const rows = await this.db.tx.$queryRaw<{ r: BiOdataSettingDto }[]>(Prisma.sql`SELECT bi_odata_settings_save(${JSON.stringify(b.datasets)}::jsonb, ${b.reason}::text, ${etag}::int) AS r`);
+    return rows[0]!.r;
+  }
+/** Package catalogue + Report Center row (tab 3, OFF by default). */
+  async report(): Promise<unknown> {
+    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT bi_report_json() AS r`);
+    return { package: BI_PACKAGE, tools: BI_TOOL_TEMPLATES, report: rows[0]?.r ?? null };
+  }
+
+  /** Full delete of the BI OData connection (row removed, not blanked). */
+  async deleteOdata(auth: AuthContext, raw: unknown): Promise<unknown> {
+    await this.stepUp.require(auth);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(900) }).strict(), raw);
+    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+      Prisma.sql`SELECT bi_odata_delete(${b.reason}::text) AS r`);
     return rows[0]!.r;
   }
 }

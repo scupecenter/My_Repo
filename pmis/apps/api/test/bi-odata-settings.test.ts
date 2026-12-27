@@ -87,3 +87,19 @@ describe("OData dataset allowlist of the BI feed (migration 9789)", () => {
     expect(reg.rows[0].owner_door).toBe('bi_odata_settings_save');
   });
 });
+
+import { BI_PACKAGE, BI_TOOL_TEMPLATES, biNextPage, biMapRow } from '../src/bi/bi-package';
+describe('bi package audit completion', () => {
+  it('tab/settings/report/outbox, OFF, template per tool', () => {
+    expect(BI_PACKAGE.tab).toBe(3);
+    expect(BI_PACKAGE.defaultEnabled).toBe(false);
+    expect(BI_PACKAGE.outbox).toBe('automation_event_outbox');
+    expect(BI_TOOL_TEMPLATES.map((t) => t.tool)).toContain('power_bi');
+    expect(BI_TOOL_TEMPLATES.every((t) => t.labelAr && t.pagination !== 'none')).toBe(true);
+  });
+  it('odata nextLink pagination and field mapping', () => {
+    expect(biNextPage({ '@odata.nextLink': 'https://x/y?$skiptoken=2' })).toContain('skiptoken');
+    expect(biNextPage({ value: [] })).toBeNull();
+    expect(biMapRow({ a: 1 }, { a: 'alpha' })).toEqual({ alpha: 1 });
+  });
+});

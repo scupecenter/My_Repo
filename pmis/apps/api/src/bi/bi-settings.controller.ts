@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -30,6 +30,16 @@ export class BiSettingsController {
     const r = await this.svc.getOdata();
     res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  @Get('settings/bi-odata/report')
+  async report(): Promise<unknown> {
+    return this.svc.report();
+  }
+
+  @Delete('settings/bi-odata')
+  async deleteOdata(@Auth() auth: AuthContext, @Body() body: unknown): Promise<unknown> {
+    return this.svc.deleteOdata(auth, body);
   }
 
   @Put('settings/bi-odata')
