@@ -3,7 +3,7 @@ import {
   scimApplyFieldMapping, scimAttrsOf, scimAttrsOnto, scimEtag, scimEtagMatches, scimFilterMatches, scimPage, scimProject, scimSecretFingerprint, scimSort,
 } from '../src/common/scim-resource';
 
-const users = [
+const users: Array<{ id: string; [key: string]: unknown }> = [
   { id: '1', userName: 'a@x.io', displayName: 'Ann', active: true, emails: [{ value: 'a@x.io', primary: true }], title: 'Engineer', meta: { version: 'v1' } },
   { id: '2', userName: 'b@x.io', displayName: 'Bob', active: false, emails: [{ value: 'b@x.io', primary: true }], title: 'Manager', meta: { version: 'v2' } },
   { id: '3', userName: 'c@y.io', displayName: 'Cat', active: true, emails: [{ value: 'c@y.io', primary: true }], meta: { version: 'v3' } },
@@ -22,6 +22,7 @@ describe('SCIM complete (package 14)', () => {
     expect(scimPage(users, '2', '1')).toEqual({ items: [users[1]], totalResults: 3, startIndex: 2, itemsPerPage: 1 });
     expect(scimPage(users, undefined, '0').items).toEqual([]);
     expect(scimPage(users, '99', '10').items).toEqual([]);
+    expect(scimPage(users, '1', '5000').items).toHaveLength(3); // pagination has no cap
     expect(scimPage(users, 'x', '-1').startIndex).toBe(1);
   });
   it('sorting by attribute both directions', () => {

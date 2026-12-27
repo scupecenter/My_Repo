@@ -1439,7 +1439,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         schemas: ['urn:ietf:params:scim:schemas:core:2.0:ServiceProviderConfig'],
         documentationUri: '/api/v1/scim/v2/ServiceProviderConfig',
         patch: { supported: true }, bulk: { supported: true, maxOperations: 100, maxPayloadSize: 1048576 },
-        filter: { supported: true, maxResults: 1000 }, changePassword: { supported: false },
+        filter: { supported: true }, changePassword: { supported: false },
         sort: { supported: true }, etag: { supported: true },
         authenticationSchemes: [{ type: 'oauthbearertoken', name: 'Bearer token', description: 'The SCIM secret saved in Settings > Integrations.' }],
       };

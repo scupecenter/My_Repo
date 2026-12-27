@@ -153,7 +153,7 @@ export function scimPage<T>(items: T[], startIndex: string | undefined, count: s
   };
   const start = Math.max(1, intOf(startIndex, 'startIndex') ?? 1);
   const parsed = intOf(count, 'count');
-  const take = parsed === null ? items.length : Math.max(0, Math.min(parsed, 1000));
+  const take = parsed === null ? items.length : Math.max(0, parsed); // no cap: pagination is unlimited
   const page = items.slice(start - 1, start - 1 + take);
   return { items: page, totalResults: items.length, startIndex: start, itemsPerPage: page.length };
 }

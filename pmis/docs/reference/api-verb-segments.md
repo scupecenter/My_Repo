@@ -41,7 +41,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
 | `sync` | 9 | `GET /settings/integrations/external/:kind/sync/links` |
-| `test` | 8 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302) |
+| `test` | 9 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302), `POST /settings/integrations/external/scim/test` (SCIM Test/Verify, package 14, #3895) |
 | `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 4 | `POST /library/forms/:id/generate`, `POST /admin/web-push/generate` (VAPID generation, item 23) |
 | `scan` | 1 | `POST /media/geo/scan` |

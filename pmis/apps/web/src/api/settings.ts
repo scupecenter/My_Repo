@@ -1547,7 +1547,7 @@ export const useSetPmiCommunications = () => {
   });
 };
 
-export interface ScimTestResult {
+interface ScimTestResult {
   ok: boolean; code: string; message: string; users: number; checked_at: string;
   fingerprint: string | null;
   checks: { enabled: boolean; has_secret: boolean; token_valid: boolean; endpoint_ok: boolean; fingerprint_match: boolean };

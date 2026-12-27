@@ -5215,6 +5215,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/scim/v2/Bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SCIM 2.0 - bulk operations (bearer token, public, package 14)
+         * @description Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+         *     Each operation runs through the same Users/Groups doors with per-operation status;
+         *     `failOnErrors` is honoured and `bulkId` references resolve to the created resource id.
+         */
+        post: operations["scimBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scim/v2/Groups": {
         parameters: {
             query?: never;
@@ -5254,11 +5276,17 @@ export interface paths {
          * @description Returns one SCIM group by id for the provisioned identity provider.
          */
         get: operations["scimGetGroup"];
-        put?: never;
+        /**
+         * SCIM 2.0 - replace a group (bearer token, public, package 14)
+         * @description Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+         *     Replaces the group whose `externalId` is the id; membership is Entra-owned when present.
+         */
+        put: operations["scimReplaceGroup"];
         post?: never;
         /**
-         * SCIM 2.0 - deactivate a group (bearer <redacted>, public, migration 9632)
-         * @description Deactivates, never deletes; membership is emptied and the row stays for audit.
+         * SCIM 2.0 - delete a group (bearer token, public, package 14)
+         * @description Actual delete: the SCIM group link and memberships are removed and the local group
+         *     deactivated in one audited door; history stays. Answers 204.
          */
         delete: operations["scimDeleteGroup"];
         options?: never;
@@ -13146,11 +13174,12 @@ export interface paths {
         put: operations["scimReplaceUser"];
         post?: never;
         /**
-         * SCIM 2.0 - deactivate a user (bearer token, public; never deletes)
-         * @description 0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one). Deactivates the user, never deletes.
-         *     404 `not_found` for an unknown id.
+         * SCIM 2.0 - delete a user (bearer token, public, package 14)
+         * @description Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+         *     Actual delete: the SCIM identity link is removed and the local account disabled in one
+         *     audited door; history stays. Answers 204. 404 `not_found` for an unknown id.
          */
-        delete: operations["scimDeactivateUser"];
+        delete: operations["scimDeleteUser"];
         options?: never;
         head?: never;
         /**
@@ -95738,6 +95767,12 @@ export interface operations {
         parameters: {
             query?: {
                 filter?: string;
+                startIndex?: string;
+                count?: string;
+                sortBy?: string;
+                sortOrder?: "ascending" | "descending";
+                attributes?: string;
+                excludedAttributes?: string;
             };
             header?: never;
             path?: never;
@@ -95789,9 +95824,47 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    scimListGroups: {
+    scimBulk: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The bulk response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/scim+json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scimListGroups: {
+        parameters: {
+            query?: {
+                filter?: string;
+                startIndex?: string;
+                count?: string;
+                sortBy?: string;
+                sortOrder?: "ascending" | "descending";
+                attributes?: string;
+                excludedAttributes?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -95878,7 +95951,35 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The deactivated group. */
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    scimReplaceGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/scim+json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The group. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -95890,7 +95991,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     scimPatchGroup: {
@@ -108715,7 +108816,7 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    scimDeactivateUser: {
+    scimDeleteUser: {
         parameters: {
             query?: never;
             header?: never;
@@ -108726,16 +108827,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deactivated. */
-            200: {
+            /** @description Deleted. */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];

@@ -1,5 +1,11 @@
--- 12741_scim_complete (package 14: SCIM completeness).
--- Mirror: db/sql/12741_scim_complete.sql (kept identical).
+-- 999696_scim_complete (package 14: SCIM completeness, carrier #3895).
+-- Mirror: db/sql/999696_scim_complete.sql (kept identical).
+-- Renumbered from 12741 on 2026-12-27: lexicographic order replayed 12741
+-- before 1290/4296/8109/9632, so the fresh-database gate failed on tables
+-- that do not exist yet and the number was unreserved. 999696 sorts after
+-- 4296/8109/9178/9632/9634 and 999695, before the 9997 RLS policy sweep and
+-- the 9998 definer patch, so every dependency exists and the sweeps stay
+-- final. Verified free in this tree and in migration-reservations.md.
 -- The identity json now carries the stored attribute set (name, phoneNumbers,
 -- title, enterprise fields, ...); scim_delete is the actual delete door: the
 -- identity link row is removed and the local account disabled in one audited
