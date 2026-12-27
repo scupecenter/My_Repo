@@ -184,7 +184,6 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'esign_field_mapping', label: 'extint.esign_field_mapping', type: 'map' },
     { key: 'esign_conflict_policy', label: 'extint.esign_conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
     { key: 'esign_page_size', label: 'extint.esign_page_size', type: 'number' },
-    { key: 'esign_max_pages', label: 'extint.esign_max_pages', type: 'number' },
     { key: 'esign_retry_max', label: 'extint.esign_retry_max', type: 'number' },
     { key: 'esign_retry_base_seconds', label: 'extint.esign_retry_base_seconds', type: 'number' },
     { key: 'esign_adobe_api_user', label: 'extint.esign_adobe_api_user', type: 'text' },

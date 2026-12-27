@@ -30,7 +30,7 @@ const ADOBE_CONFIG = {
   esign_adobe_client_id: 'adobe-client-1',
   esign_field_mapping: { subject: 'agreementName', custom_site_code: 'siteCode' },
   esign_conflict_policy: 'manual',
-  esign_page_size: 2, esign_max_pages: 5,
+  esign_page_size: 2,
   esign_retry_max: 3, esign_retry_base_seconds: 30,
 };
 
@@ -44,6 +44,14 @@ describe('esign provider pure contract', () => {
     expect(adobe?.webhook_events).toContain('AGREEMENT_WORKFLOW_COMPLETED');
     expect(adobe?.scopes.map((x) => x.name)).toContain('agreement_write');
     expect(adobe?.secret_fields).toContain('webhook_secret');
+    expect(esign?.tab).toBe(5);
+    expect(adobe?.tab).toBe(5);
+    expect(esign?.default_enabled).toBe(false);
+    expect(adobe?.default_enabled).toBe(false);
+    expect(esign?.label_ar).toBeTruthy();
+    expect(adobe?.label_en).toBe('Adobe Acrobat Sign');
+    expect(esign?.config_defaults).not.toHaveProperty('esign_max_pages');
+    expect(adobe?.config_defaults).not.toHaveProperty('esign_max_pages');
   });
 
   it('fingerprint changes on any config or secret edit; proof expires', () => {

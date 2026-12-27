@@ -33,6 +33,12 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  /** Central catalogue placement (Settings -> Integrations & Connectors tab). */
+  tab?: number;
+  label_ar?: string;
+  label_en?: string;
+  /** Every catalogue entry starts OFF; activation is an admin act. */
+  default_enabled?: false;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -141,10 +147,11 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   }),
   T({
     key: 'esign', provider: 'esign', display_name: 'E-signature', auth_type: 'oauth2',
+    tab: 5, label_ar: 'التوقيع الإلكتروني', label_en: 'E-signature', default_enabled: false,
     deployment_modes: ['cloud', 'self_hosted'],
     config_defaults: {
       provider: 'generic', esign_conflict_policy: 'manual',
-      esign_page_size: 50, esign_max_pages: 20,
+      esign_page_size: 50,
       esign_retry_max: 5, esign_retry_base_seconds: 30,
     },
     required_config: ['base_url'],
@@ -159,12 +166,13 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   }),
   T({
     key: 'adobe_sign', provider: 'adobe_sign', display_name: 'Adobe Acrobat Sign', auth_type: 'oauth2',
+    tab: 5, label_ar: 'Adobe Acrobat Sign', label_en: 'Adobe Acrobat Sign', default_enabled: false,
     deployment_modes: ['cloud'],
     config_defaults: {
       provider: 'adobe_sign',
       base_url: 'https://api.na1.adobesign.com/api/rest/v6',
       esign_auth_mode: 'bearer', esign_adobe_signature_type: 'ESIGN',
-      esign_conflict_policy: 'manual', esign_page_size: 50, esign_max_pages: 20,
+      esign_conflict_policy: 'manual', esign_page_size: 50,
       esign_retry_max: 5, esign_retry_base_seconds: 30,
     },
     required_config: ['base_url'],

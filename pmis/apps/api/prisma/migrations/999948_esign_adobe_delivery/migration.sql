@@ -466,3 +466,128 @@ VALUES ('esign_adobe_delivery_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'esign_adobe_delivery',
           'tables', jsonb_build_array('esign_delivery_log', 'esign_sync_state')),
         'Adobe Acrobat Sign native provider + e-sign delivery log, dead-letter, cursor sync and conflict policy (migration 999948).');
+
+-- Central catalogue registration (Settings -> Integrations & Connectors, tab 5):
+-- e-signature (DocuSign/Dropbox Sign, package 24) and Adobe Acrobat Sign
+-- (package 48) are declared in settings_registry, OFF by default, Arabic and
+-- English labels, no secret in the declaration. The sealed secret lives only
+-- in ext_integration_settings / intfw_connections; zero env/installer.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'settings_registry'
+                 AND column_name = 'editor') THEN
+      INSERT INTO public.settings_registry
+        (key, group_name, kind, default_value, owner_door, screen, description,
+         source, updated_at, scopes, validation, editor, consumers)
+      VALUES
+        ('integrations.esign', 'integrations', 'object',
+         '{"enabled":false,"tab":5,"providers":["docusign","dropbox_sign","adobe_sign","generic"],"esign_conflict_policy":"manual","esign_page_size":50}'::jsonb,
+         'ext_setting_save', '/settings/external-integrations',
+         'E-signature connector (DocuSign, Dropbox Sign, Adobe Acrobat Sign): off by default, sealed secret, fresh-test fingerprint gate, full delete.',
+         'esign connector (999948): central catalogue tab 5', now(),
+         ARRAY['global'], '{}'::jsonb,
+         '{"control":"json","section":"integrations/esign","label_en":"E-signature","label_ar":"التوقيع الإلكتروني","order":50}'::jsonb,
+         '[{"surface":"web","route":"/admin/settings/external-integrations","en":"E-signature","ar":"التوقيع الإلكتروني"}]'::jsonb),
+        ('integrations.adobe_sign', 'integrations', 'object',
+         '{"enabled":false,"tab":5,"provider":"adobe_sign","base_url":"https://api.na1.adobesign.com/api/rest/v6","esign_conflict_policy":"manual","esign_page_size":50}'::jsonb,
+         'ext_setting_save', '/settings/external-integrations',
+         'Adobe Acrobat Sign on the one e-signature connector: off by default, sealed secret, fresh-test fingerprint gate, full delete.',
+         'esign connector (999948): central catalogue tab 5', now(),
+         ARRAY['global'], '{}'::jsonb,
+         '{"control":"json","section":"integrations/esign","label_en":"Adobe Acrobat Sign","label_ar":"Adobe Acrobat Sign","order":51}'::jsonb,
+         '[{"surface":"web","route":"/admin/settings/external-integrations","en":"Adobe Acrobat Sign","ar":"Adobe Acrobat Sign"}]'::jsonb)
+      ON CONFLICT (key) DO UPDATE SET
+        group_name = EXCLUDED.group_name, kind = EXCLUDED.kind,
+        default_value = EXCLUDED.default_value, owner_door = EXCLUDED.owner_door,
+        screen = EXCLUDED.screen, description = EXCLUDED.description,
+        source = EXCLUDED.source, updated_at = now(),
+        scopes = EXCLUDED.scopes, validation = EXCLUDED.validation,
+        editor = EXCLUDED.editor, consumers = EXCLUDED.consumers;
+    ELSE
+      INSERT INTO public.settings_registry
+        (key, group_name, kind, default_value, owner_door, screen, description,
+         source, updated_at)
+      VALUES
+        ('integrations.esign', 'integrations', 'object',
+         '{"enabled":false,"tab":5,"providers":["docusign","dropbox_sign","adobe_sign","generic"]}'::jsonb,
+         'ext_setting_save', '/settings/external-integrations',
+         'E-signature connector: off by default, sealed secret, full delete.',
+         'esign connector (999948): central catalogue tab 5', now()),
+        ('integrations.adobe_sign', 'integrations', 'object',
+         '{"enabled":false,"tab":5,"provider":"adobe_sign"}'::jsonb,
+         'ext_setting_save', '/settings/external-integrations',
+         'Adobe Acrobat Sign: off by default, sealed secret, full delete.',
+         'esign connector (999948): central catalogue tab 5', now())
+      ON CONFLICT (key) DO NOTHING;
+    END IF;
+  END IF;
+END $$;
+
+-- Complete delete of the whole e-signature connector (packages 24 + 48), one
+-- audited door: delivery log, sync state, webhook events, signers, envelopes,
+-- test runs, per-scope adapters (config + sealed secrets), policy rules,
+-- framework webhook subscriptions, framework connections (config, sealed
+-- secret, OAuth tokens) and the ext setting rows themselves. Nothing is left
+-- to revive the connection; the settings_registry catalogue declaration stays
+-- as the OFF-by-default registration. Counts are returned and audited.
+CREATE OR REPLACE FUNCTION public.esign_connection_delete(p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_counts jsonb := '{}'::jsonb;
+  v_n integer;
+  t text;
+BEGIN
+  PERFORM public.ext_require_write();
+  PERFORM public.calc_require_reason(p_reason);
+  FOREACH t IN ARRAY ARRAY[
+      'esign_delivery_log', 'esign_sync_state', 'esign_webhook_events',
+      'esign_signers', 'esign_envelopes', 'esign_test_runs',
+      'esign_provider_adapters', 'esign_policy_rules'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('DELETE FROM public.%I', t);
+      GET DIAGNOSTICS v_n = ROW_COUNT;
+      v_counts := v_counts || jsonb_build_object(t, v_n);
+    END IF;
+  END LOOP;
+  IF to_regclass('public.intfw_webhook_subscriptions') IS NOT NULL THEN
+    DELETE FROM public.intfw_webhook_subscriptions
+     WHERE connection_key IN ('esign', 'adobe_sign');
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_counts := v_counts || jsonb_build_object('intfw_webhook_subscriptions', v_n);
+  END IF;
+  IF to_regclass('public.inbound_sources') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'inbound_sources'
+                   AND column_name = 'connection_key') THEN
+    EXECUTE 'DELETE FROM public.inbound_sources WHERE connection_key IN (''esign'', ''adobe_sign'')';
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_counts := v_counts || jsonb_build_object('inbound_sources', v_n);
+  END IF;
+  IF to_regclass('public.intfw_connections') IS NOT NULL THEN
+    DELETE FROM public.intfw_connections WHERE key IN ('esign', 'adobe_sign');
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_counts := v_counts || jsonb_build_object('intfw_connections', v_n);
+  END IF;
+  IF to_regclass('public.ext_integration_settings') IS NOT NULL THEN
+    DELETE FROM public.ext_integration_settings WHERE kind IN ('esign', 'adobe_sign');
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_counts := v_counts || jsonb_build_object('ext_integration_settings', v_n);
+  END IF;
+  PERFORM public.ext_audit('esign_connection_deleted', 'esign', 'esign',
+    NULL, jsonb_build_object('deleted', true, 'counts', v_counts), p_reason);
+  RETURN jsonb_build_object('deleted', true, 'counts', v_counts);
+END $$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION public.esign_connection_delete(text) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION public.esign_connection_delete(text) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.esign_connection_delete(text) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.esign_connection_delete(text) TO pmis_app;
+  END IF;
+END $$;

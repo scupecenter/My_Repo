@@ -19056,7 +19056,6 @@
     "esign_field_mapping": "ربط الحقول (الحقل المحلي إلى حقل المزود، شاملًا الحقول المخصصة)",
     "esign_conflict_policy": "سياسة التعارض",
     "esign_page_size": "حجم صفحة المزامنة",
-    "esign_max_pages": "الحد الأقصى لصفحات المزامنة",
     "esign_retry_max": "الحد الأقصى لمحاولات إعادة المحاولة",
     "esign_retry_base_seconds": "أساس التراجع عند إعادة المحاولة (ثوانٍ)",
     "esign_adobe_api_user": "بريد مستخدم Adobe API ‏(X-API-User)",

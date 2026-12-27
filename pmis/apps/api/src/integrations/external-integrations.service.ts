@@ -111,8 +111,8 @@ const configSchema = z.object({
       .refine((v) => !['__proto__', 'constructor', 'prototype'].includes(v)),
   ).refine((m) => Object.keys(m).length <= 100).optional(),
   esign_conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
-  esign_page_size: z.number().int().min(1).max(100).optional(),
-  esign_max_pages: z.number().int().min(1).max(100).optional(),
+  // Page size only: pagination itself is unbounded (cursor until exhausted).
+  esign_page_size: z.number().int().min(1).max(1000).optional(),
   esign_retry_max: z.number().int().min(1).max(10).optional(),
   esign_retry_base_seconds: z.number().int().min(1).max(3600).optional(),
   esign_adobe_api_user: z.string().trim().email().max(320).optional(),
@@ -1479,31 +1479,21 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /**
    * Full delete of one integration setting/link (reason, audited): the config
    * and the sealed secret are wiped and the integration is off, read back to
-   * prove nothing resurrects. For e-sign every per-scope adapter config/secret
-   * is wiped too, so no adapter override can bring the link back. Envelope and
-   * test history stay as audit evidence; policies (governance, no link data)
-   * are untouched.
+   * prove nothing resurrects. For e-sign the whole connector is deleted in
+   * one audited DB door (esign_connection_delete): envelopes, signers,
+   * webhook events, test runs, adapters, policies, delivery log, sync state,
+   * framework connection/subscriptions and the ext setting row itself, so no
+   * copy of the connection or its data survives to revive it.
    */
   async deleteSetting(rawKind: string, raw: unknown): Promise<Json> {
     const kind = this.kind(rawKind);
     const b = parse(testSendBody, raw);
     await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${false}::boolean,
       ${JSON.stringify({})}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS r`);
-    let adaptersCleared = 0;
+    let esignDeleted: Json | null = null;
     if (kind === 'esign') {
-      const adapters = await this.listEsignAdapters();
-      for (const item of ((adapters.items as Json[]) ?? [])) {
-        await this.door(Prisma.sql`SELECT esign_adapter_save(${JSON.stringify({
-          scope_kind: item.scope_kind, scope_id: item.scope_id ?? '',
-          provider: item.provider, enabled: false, config: {},
-        })}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS r`);
-        adaptersCleared++;
-      }
-    }
-    let deliveryCleared: Json | null = null;
-    if (kind === 'esign') {
-      deliveryCleared = await this.door(
-        Prisma.sql`SELECT esign_delivery_clear(${b.reason}::text) AS r`);
+      esignDeleted = await this.door(
+        Prisma.sql`SELECT esign_connection_delete(${b.reason}::text) AS r`);
     }
     const list = await this.listSettings();
     const item = ((list.items as Json[]) ?? []).find((i) => i.kind === kind);
@@ -1516,10 +1506,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     if (kind === 'esign') {
       const adapters = await this.listEsignAdapters();
-      const left = ((adapters.items as Json[]) ?? []).filter((a) =>
-        a.enabled !== false || a.has_secret !== false
-        || Object.keys((a.config as Json) ?? {}).length !== 0);
-      if (left.length > 0) {
+      if (((adapters.items as Json[]) ?? []).length > 0) {
         throw new ProblemException(500, 'internal_error', {
           detail: 'An e-sign adapter could not be deleted completely.',
         });
@@ -1527,8 +1514,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     return {
       kind, deleted: true, enabled: false, config: {}, has_secret: false,
-      adapters_cleared: adaptersCleared,
-      ...(deliveryCleared ? { delivery_cleared: deliveryCleared } : {}),
+      ...(esignDeleted ? { esign_deleted: esignDeleted } : {}),
     };
   }
 
@@ -3017,10 +3003,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   /**
    * Paginated inbound pull (point 6): walk every page of the provider list
-   * (Adobe cursor pagination; generic page cursor), apply each agreement to
-   * its local envelope through the field mapping + conflict policy, and store
-   * the cursor + counts. Bounded by the Settings page size / max pages; a
-   * provider failure is recorded in the delivery log with retry state.
+   * (Adobe cursor pagination; generic page cursor) until the provider returns
+   * no next cursor — no page-count or total-items ceiling — apply each
+   * agreement to its local envelope through the field mapping + conflict
+   * policy, and store the cursor + counts. A repeated cursor is a provider
+   * failure recorded in the delivery log with retry state.
    */
   async syncEsign(raw: unknown): Promise<Json> {
     const b = parse(testSendBody, raw);
@@ -3033,16 +3020,31 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     this.requireEsignProof(s.config, s.secret);
     const provider = (s.config.provider as string) ?? 'generic';
     const pageSize = typeof s.config.esign_page_size === 'number' ? s.config.esign_page_size : 50;
-    const maxPages = typeof s.config.esign_max_pages === 'number' ? s.config.esign_max_pages : 20;
     const counts = { pages: 0, seen: 0, applied: 0, held_manual: 0,
       drop_local_wins: 0, terminal_local: 0, unknown_external_id: 0, unknown_status: 0 };
-    // Resume where the previous bounded run stopped: the stored cursor is
-    // the continuation, so max_pages bounds one run, never the total.
+    // Resume where a previous interrupted run stopped; the stored cursor is
+    // only a continuation, never a bound on the total.
     const prior = await this.door(Prisma.sql`SELECT esign_sync_state_json(${provider}::text) AS r`)
       .catch(() => ({ cursor: null }) as Json);
     let cursor: string | null = typeof prior.cursor === 'string' && prior.cursor
       ? prior.cursor : null;
-    for (let page = 0; page < maxPages; page += 1) {
+    const seenCursors = new Set<string>();
+    for (let page = 0; ; page += 1) {
+      if (cursor !== null) {
+        if (seenCursors.has(cursor)) {
+          await this.recordEsignDelivery({
+            provider, operation: 'sync_pull',
+            idempotencyKey: esignOperationKey(provider, 'sync_pull', cursor),
+            attempt: 1, ok: false, httpStatus: null,
+            error: 'provider repeated a pagination cursor', config: s.config,
+            payload: { page },
+          });
+          throw new ProblemException(502, 'service_unavailable', {
+            detail: 'provider repeated a pagination cursor',
+          });
+        }
+        seenCursors.add(cursor);
+      }
       const path = provider === 'adobe_sign'
         ? `/agreements?pageSize=${pageSize}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
         : `/envelopes?page_size=${pageSize}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
@@ -4188,7 +4190,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const bad = await checkWebhookUrl(webhookUrl);
     if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await this.pinnedFetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),

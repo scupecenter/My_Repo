@@ -19056,7 +19056,6 @@
     "esign_field_mapping": "Field mapping (local field to provider field, custom fields included)",
     "esign_conflict_policy": "Conflict policy",
     "esign_page_size": "Sync page size",
-    "esign_max_pages": "Sync maximum pages",
     "esign_retry_max": "Maximum retry attempts",
     "esign_retry_base_seconds": "Retry backoff base (seconds)",
     "esign_adobe_api_user": "Adobe API user email (X-API-User)",
