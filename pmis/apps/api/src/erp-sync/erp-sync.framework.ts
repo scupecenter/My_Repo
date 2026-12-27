@@ -130,14 +130,14 @@ export interface ErpNativeProtocol {
   /** Extra headers every native call carries (company/tenant filled by the service). */
   headers: Record<string, string>;
   /** How the read body is shaped when the provider is not plain REST. */
-  bodyKind: "rest" | "odoo_jsonrpc" | "quickbooks_query";
+  bodyKind: "rest" | "odoo_jsonrpc" | "quickbooks_query" | "netsuite_suiteql";
 }
 export const ERP_NATIVE_PROTOCOLS: Record<ErpProvider, ErpNativeProtocol> = {
   sap: { protocol: "sap_odata_v4", headers: { accept: "application/json", "odata-version": "4.0" }, bodyKind: "rest" },
   oracle: { protocol: "oracle_fusion_rest", headers: { accept: "application/json", "rest-framework-version": "9" }, bodyKind: "rest" },
   dynamics: { protocol: "dynamics_odata_v4", headers: { accept: "application/json", "odata-maxversion": "4.0", "odata-version": "4.0" }, bodyKind: "rest" },
   odoo: { protocol: "odoo_jsonrpc", headers: { accept: "application/json", "content-type": "application/json" }, bodyKind: "odoo_jsonrpc" },
-  netsuite: { protocol: "netsuite_suitetalk_rest", headers: { accept: "application/json", prefer: "transient" }, bodyKind: "rest" },
+  netsuite: { protocol: "netsuite_suiteql", headers: { accept: "application/json", prefer: "transient" }, bodyKind: "netsuite_suiteql" },
   quickbooks: { protocol: "quickbooks_query", headers: { accept: "application/json" }, bodyKind: "quickbooks_query" },
   xero: { protocol: "xero_rest", headers: { accept: "application/json" }, bodyKind: "rest" },
   generic: { protocol: "generic_rest_json", headers: { accept: "application/json" }, bodyKind: "rest" },
@@ -271,4 +271,52 @@ export function erpMobileSummary(input: {
     entity_records: input.entities.reduce((n, e) => n + e.count, 0),
     dead_letters: input.deadLetters, outbox_pending: input.outboxPending,
   };
+}
+
+/** Odoo JSON-RPC write body (create/write/unlink, native protocol). */
+export function erpOdooWriteBody(
+  entity: ErpEntity | "items", op: "create" | "write" | "unlink",
+  values: Record<string, unknown>, ids: number[] = [],
+): string {
+  const model = ODOO_MODEL[entity] ?? "res.partner";
+  const safe: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(values)) {
+    if (/^[A-Za-z0-9_]+$/.test(k)) safe[k] = v;
+  }
+  const args = op === "create" ? [safe] : op === "write" ? [ids, safe] : [ids];
+  return JSON.stringify({
+    jsonrpc: "2.0", method: "call",
+    params: { model, method: op, args, kwargs: {} },
+  });
+}
+
+/** NetSuite SuiteQL query body for one entity page (native REST record API). */
+export function erpNetSuiteSuiteQl(
+  entity: ErpEntity | "items", limit: number, offset: number,
+): { q: string; limit: number; offset: number } {
+  const table: Partial<Record<ErpEntity | "items", string>> = {
+    items: "item", vendors: "vendor", customers: "customer",
+    purchase_orders: "purchaseOrder", purchase_requisitions: "purchaseRequisition",
+    invoices: "invoice", payments: "vendorPayment", contracts: "contract",
+    assets: "fixedAsset", warehouses: "location", cost_centers: "department",
+    goods_receipts: "itemReceipt",
+  };
+  const t = table[entity] ?? "item";
+  return {
+    q: `SELECT * FROM ${t} ORDER BY id`,
+    limit: Math.min(1000, Math.max(1, limit)), offset: Math.max(0, offset),
+  };
+}
+
+/** EDI channel descriptor: format is a first-class channel (EDIFACT and X12
+ *  are distinct), with its native content type and segment separators. */
+export function erpEdiChannel(format: string): {
+  format: string; contentType: string; segmentSeparator: string; elementSeparator: string;
+} | null {
+  if (format === "edifact") return { format, contentType: "application/edifact", segmentSeparator: "'", elementSeparator: "+" };
+  if (format === "x12") return { format, contentType: "application/edi-x12", segmentSeparator: "~", elementSeparator: "*" };
+  if (format === "json") return { format, contentType: "application/json", segmentSeparator: "", elementSeparator: "" };
+  if (format === "csv") return { format, contentType: "text/csv", segmentSeparator: "\n", elementSeparator: "," };
+  if (format === "xml") return { format, contentType: "application/xml", segmentSeparator: "", elementSeparator: "" };
+  return null;
 }

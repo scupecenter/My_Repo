@@ -468,14 +468,16 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         cfg.maxItemsPerRun, since);
       return items ? { items, companyMismatch: false } : null;
     }
-    // Full pagination inside the per-run cap: provider-native offset parameter
-    // ($skip/offset/startposition/page), page size 100, until a short page or the cap.
-    const pageSize = Math.min(100, cfg.maxItemsPerRun);
+    // Full native pagination followed to the end (no total cap): provider
+    // offset parameter ($skip/offset/startposition/page), page size 500,
+    // until a short page; a repeated/full runaway list fails closed.
+    const pageSize = 500;
     const offsetParam = ERP_PROVIDER_PRESETS[cfg.provider].offsetParam;
     const all: ErpItem[] = [];
     let companyMismatch = false;
-    for (let offset = 0; offset < cfg.maxItemsPerRun; offset += pageSize) {
-      const size = Math.min(pageSize, cfg.maxItemsPerRun - offset);
+    for (let offset = 0, pages = 0; ; offset += pageSize, pages += 1) {
+      if (pages >= 10000) return null;
+      const size = pageSize;
       const native = ERP_NATIVE_PROTOCOLS[cfg.provider];
       let url = erpItemsUrl(cfg.baseUrl, size, cfg.readPath, cfg.readLimitParam, offsetParam, offset);
       if (!url) return null;
@@ -514,7 +516,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       all.push(...page.items);
       if (page.items.length < size) break;
     }
-    return { items: all.slice(0, cfg.maxItemsPerRun), companyMismatch };
+    return { items: all, companyMismatch };
   }
 
   /** One fetch of one enabled entity in its configured EDI format. Never throws. */
@@ -526,13 +528,14 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (cfg.authType !== "none" && !presented) return null;
     const accept = { json: "application/json", csv: "text/csv", xml: "application/xml",
       edifact: "application/edifact", x12: "application/edi-x12" }[c.format];
-    // JSON entities paginate with the provider offset parameter inside the cap;
+    // JSON entities follow native pagination to the end (no total cap);
     // file formats (CSV/XML/EDIFACT/X12) are one document per run by nature.
-    const pageSize = c.format === "json" ? Math.min(100, cfg.maxItemsPerRun) : cfg.maxItemsPerRun;
+    const pageSize = 500;
     const offsetParam = ERP_PROVIDER_PRESETS[cfg.provider].offsetParam;
     const all: ErpEntityRecord[] = [];
-    for (let offset = 0; offset < cfg.maxItemsPerRun; offset += pageSize) {
-      const size = Math.min(pageSize, cfg.maxItemsPerRun - offset);
+    for (let offset = 0, pages = 0; ; offset += pageSize, pages += 1) {
+      if (pages >= 10000) return null;
+      const size = pageSize;
       const native = ERP_NATIVE_PROTOCOLS[cfg.provider];
       let url = erpEntityUrl(cfg.baseUrl, c, size, cfg.readLimitParam, offsetParam, offset);
       if (!url) return null;
@@ -556,14 +559,14 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
                 ? { body: JSON.stringify({ [cfg.readLimitParam]: size, [offsetParam]: offset, entity: c.entity }) } : {}),
           });
           if (res.status !== 200) return null;
-          return parseErpEdi(c.entity, res.body.toString("utf8"), c).slice(0, size);
+          return c.format === "json" ? parseErpEdi(c.entity, res.body.toString("utf8"), c).slice(0, size) : parseErpEdi(c.entity, res.body.toString("utf8"), c);
         } catch { return null; }
       });
       if (!page) return null; // a partial page set is never applied as complete
       all.push(...page);
-      if (page.length < size) break;
+      if (c.format !== "json" || page.length < size) break;
     }
-    const records = all.slice(0, cfg.maxItemsPerRun);
+    const records = all;
     return erpEntityCompanyMismatch(records, cfg.companyCode) ? null : records;
   }
 

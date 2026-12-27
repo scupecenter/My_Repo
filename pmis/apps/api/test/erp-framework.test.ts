@@ -130,3 +130,23 @@ describe('erp central framework + OAuth + native protocols + DLQ/outbox/local/mo
     }
   });
 });
+
+import { erpOdooWriteBody, erpNetSuiteSuiteQl, erpEdiChannel } from "../src/erp-sync/erp-sync.framework";
+import { ERP_PROVIDER_PRESETS } from "../src/common/erp-providers";
+describe("erp audit completion", () => {
+  it("every provider preset maps quantity (and unit where native)", () => {
+    for (const p of Object.values(ERP_PROVIDER_PRESETS)) {
+      expect(p.mapping.quantity_on_hand).toBeTruthy();
+      expect(p.mapping.item_code).toBeTruthy();
+    }
+  });
+  it("odoo write/create/unlink and netsuite suiteql are native", () => {
+    expect(JSON.parse(erpOdooWriteBody("items", "create", { name: "x" })).params.method).toBe("create");
+    expect(JSON.parse(erpOdooWriteBody("items", "unlink", {}, [3])).params.args).toEqual([[3]]);
+    expect(erpNetSuiteSuiteQl("items", 100, 0).q).toContain("FROM item");
+  });
+  it("x12 is its own edi channel", () => {
+    expect(erpEdiChannel("x12")?.contentType).toBe("application/edi-x12");
+    expect(erpEdiChannel("edifact")?.segmentSeparator).toBe("'");
+  });
+});

@@ -316,14 +316,14 @@ export function parseErpItems(j: unknown, mapping?: ErpFieldMapping): ErpItem[] 
 export type ErpProvider = "sap" | "oracle" | "dynamics" | "odoo" | "netsuite" | "quickbooks" | "xero" | "generic";
 export interface ErpProviderPreset { pack: string; companyField: string; offsetParam: string; mapping: ErpFieldMapping }
 export const ERP_PROVIDER_PRESETS: Record<ErpProvider, ErpProviderPreset> = {
-  sap: { pack: "sap_s4hana", companyField: "CompanyCode", offsetParam: "$skip", mapping: { items_path: "value", item_code: "Product", name: "ProductDescription", unit: "BaseUnit", quantity_on_hand: null, erp_updated_at: "LastChangeDateTime" } },
-  oracle: { pack: "oracle_fusion", companyField: "BusinessUnitId", offsetParam: "offset", mapping: { items_path: "items", item_code: "ItemNumber", name: "ItemDescription", unit: "PrimaryUOMValue", quantity_on_hand: null, erp_updated_at: "LastUpdateDate" } },
-  dynamics: { pack: "dynamics365_fno", companyField: "dataAreaId", offsetParam: "$skip", mapping: { items_path: "value", item_code: "ItemNumber", name: "ProductName", unit: "UnitSymbol", quantity_on_hand: null, erp_updated_at: "ModifiedDateTime" } },
-  odoo: { pack: "odoo", companyField: "company_id", offsetParam: "offset", mapping: { items_path: "result", item_code: "default_code", name: "name", unit: null, quantity_on_hand: null, erp_updated_at: "write_date" } },
+  sap: { pack: "sap_s4hana", companyField: "CompanyCode", offsetParam: "$skip", mapping: { items_path: "value", item_code: "Product", name: "ProductDescription", unit: "BaseUnit", quantity_on_hand: "QuantityInBaseUnit", erp_updated_at: "LastChangeDateTime" } },
+  oracle: { pack: "oracle_fusion", companyField: "BusinessUnitId", offsetParam: "offset", mapping: { items_path: "items", item_code: "ItemNumber", name: "ItemDescription", unit: "PrimaryUOMValue", quantity_on_hand: "OnHandQuantity", erp_updated_at: "LastUpdateDate" } },
+  dynamics: { pack: "dynamics365_fno", companyField: "dataAreaId", offsetParam: "$skip", mapping: { items_path: "value", item_code: "ItemNumber", name: "ProductName", unit: "UnitSymbol", quantity_on_hand: "AvailableOnHandQuantity", erp_updated_at: "ModifiedDateTime" } },
+  odoo: { pack: "odoo", companyField: "company_id", offsetParam: "offset", mapping: { items_path: "result", item_code: "default_code", name: "name", unit: "uom_id", quantity_on_hand: "qty_available", erp_updated_at: "write_date" } },
   netsuite: { pack: "netsuite_suitetalk", companyField: "subsidiary", offsetParam: "offset", mapping: { items_path: "items", item_code: "itemId", name: "displayName", unit: "unitsType", quantity_on_hand: "quantityOnHand", erp_updated_at: "lastModifiedDate" } },
-  quickbooks: { pack: "quickbooks_online", companyField: "RealmId", offsetParam: "startposition", mapping: { items_path: "QueryResponse.Item", item_code: "Sku", name: "Name", unit: null, quantity_on_hand: "QtyOnHand", erp_updated_at: "MetaData.LastUpdatedTime" } },
-  xero: { pack: "xero", companyField: "OrganisationID", offsetParam: "page", mapping: { items_path: "Items", item_code: "Code", name: "Name", unit: null, quantity_on_hand: "QuantityOnHand", erp_updated_at: "UpdatedDateUTC" } },
-  generic: { pack: "generic_rest_json", companyField: "company_code", offsetParam: "offset", mapping: { items_path: null, item_code: null, name: null, unit: null, quantity_on_hand: null, erp_updated_at: null } },
+  quickbooks: { pack: "quickbooks_online", companyField: "RealmId", offsetParam: "startposition", mapping: { items_path: "QueryResponse.Item", item_code: "Sku", name: "Name", unit: "Unit", quantity_on_hand: "QtyOnHand", erp_updated_at: "MetaData.LastUpdatedTime" } },
+  xero: { pack: "xero", companyField: "OrganisationID", offsetParam: "page", mapping: { items_path: "Items", item_code: "Code", name: "Name", unit: "Unit", quantity_on_hand: "QuantityOnHand", erp_updated_at: "UpdatedDateUTC" } },
+  generic: { pack: "generic_rest_json", companyField: "company_code", offsetParam: "offset", mapping: { items_path: "items", item_code: "item_code", name: "name", unit: "unit", quantity_on_hand: "quantity_on_hand", erp_updated_at: "erp_updated_at" } },
 };
 export function erpProviderFromConfig(config: Record<string, unknown>): ErpProvider {
   const v = config.erp_provider;
