@@ -9718,6 +9718,31 @@ paths:
         '200': {description: Page with next_cursor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/push-providers/catalogue:
+    get:
+      tags: [settings]
+      operationId: pushProviderCatalogue
+      summary: Central catalogue tab 2 push entries, report rows and mobile status (packages 8/23/60, OFF by default)
+      responses:
+        '200': {description: Catalogue, report rows and mobile status, no secret material., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/push-providers/mobile/{provider}:
+    delete:
+      tags: [settings]
+      operationId: deleteMobilePushProvider
+      summary: Complete delete of FCM/APNs (sealed key, test, config, log, outbox; package 23)
+      parameters: [{name: provider, in: path, required: true, schema: {type: string, enum: [fcm, apns]}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /admin/push-providers/sync:
     post:
       tags: [settings]

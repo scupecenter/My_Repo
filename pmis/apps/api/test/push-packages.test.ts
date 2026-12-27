@@ -167,3 +167,28 @@ describe('push packages', () => {
     expect(pushDeletePlan('web').join(' ')).toContain('sealed web secrets');
   });
 });
+
+import { PUSH_PROVIDER_CATALOG, pushReportRows, pushMobileStatus } from "../src/push/push-delivery";
+import { readFileSync } from "node:fs";
+describe("packages 8/23/60 audit completion", () => {
+  it("central catalogue tab 2, OFF, ar/en, report + mobile rows", () => {
+    expect(PUSH_PROVIDER_CATALOG.map((e) => e.key)).toEqual(["web", "fcm", "apns", "expo", "onesignal"]);
+    for (const e of PUSH_PROVIDER_CATALOG) {
+      expect(e.tab).toBe(2); expect(e.defaultEnabled).toBe(false);
+      expect(e.labelAr.length).toBeGreaterThan(0);
+    }
+    expect(pushReportRows({ fcm: { enabled: true, deadLetters: 2 } })[1]).toMatchObject({ key: "fcm", tab: 2, dead_letters: 2 });
+    expect(pushMobileStatus({}, "ar")[0]!.label).toContain("إشعارات");
+  });
+  it("migration: settings tab 2, FCM/APNs delete, one automation outbox", () => {
+    const sql = readFileSync(new URL("../prisma/migrations/9999895_push_audit_completion/migration.sql", import.meta.url), "utf8");
+    expect(sql).toContain("settings_registry");
+    expect(sql).toContain('"tab": 2');
+    expect(sql).toContain("mobile_push_delete");
+    expect(sql).toContain("connect_mobile_push_secrets");
+    expect(sql).toContain("push_queue_sync");
+    expect(sql).toContain("automation_event_outbox");
+    expect(sql).toContain("push_report_json");
+    expect(sql).not.toContain("process.env");
+  });
+});

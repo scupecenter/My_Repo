@@ -203,3 +203,42 @@ export function pushPinnedHostProblem(provider: string, url: string): string | n
   if (!allowed.includes(parsed.hostname.toLowerCase())) return 'push_host_not_allowed';
   return null;
 }
+
+/** Central catalogue (package 1) entries, packages 8/23/60: Settings tab 2
+ * messaging_notifications, ar/en, OFF by default, sealed secrets only. */
+export const PUSH_PROVIDER_CATALOG = [
+  { key: 'web', catalogId: 'push-notifications', packageNo: 8, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Web Push (VAPID)', labelAr: 'إشعارات الويب', defaultEnabled: false,
+    secretFields: ['vapid_private_key'], hosts: [], direction: 'outbound', conflictPolicy: 'newest_wins' },
+  { key: 'fcm', catalogId: 'fcm', packageNo: 23, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Firebase Cloud Messaging', labelAr: 'إشعارات فايربيس', defaultEnabled: false,
+    secretFields: ['service_account'], hosts: ['fcm.googleapis.com'], direction: 'outbound', conflictPolicy: 'newest_wins' },
+  { key: 'apns', catalogId: 'apns', packageNo: 23, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Apple Push (APNs)', labelAr: 'إشعارات آبل', defaultEnabled: false,
+    secretFields: ['p8_key'], hosts: ['api.push.apple.com', 'api.sandbox.push.apple.com'], direction: 'outbound', conflictPolicy: 'newest_wins' },
+  { key: 'expo', catalogId: 'expo', packageNo: 60, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Expo notifications', labelAr: 'إشعارات إكسبو', defaultEnabled: false,
+    secretFields: ['access_token'], hosts: ['exp.host'], direction: 'inbound_outbound', conflictPolicy: 'newest_wins' },
+  { key: 'onesignal', catalogId: 'onesignal', packageNo: 60, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'OneSignal', labelAr: 'ون سيجنال', defaultEnabled: false,
+    secretFields: ['rest_api_key'], hosts: ['api.onesignal.com'], direction: 'inbound_outbound', conflictPolicy: 'newest_wins' },
+] as const;
+/** Report Center + mobile rows (no secret/token material). */
+export function pushReportRows(states: Record<string, { enabled?: boolean; deadLetters?: number }>) {
+  return PUSH_PROVIDER_CATALOG.map((e) => ({
+    package_no: e.packageNo, key: e.key, catalog_id: e.catalogId, tab: e.tab, tab_key: e.tabKey,
+    label_en: e.labelEn, label_ar: e.labelAr, enabled: states[e.key]?.enabled === true,
+    default_enabled: false, dead_letters: states[e.key]?.deadLetters ?? 0,
+  }));
+}
+export function pushMobileStatus(states: Record<string, { enabled?: boolean }>, lang: 'ar' | 'en') {
+  return PUSH_PROVIDER_CATALOG.map((e) => ({
+    key: e.key, catalog_id: e.catalogId, tab: e.tab,
+    label: lang === 'ar' ? e.labelAr : e.labelEn, enabled: states[e.key]?.enabled === true,
+  }));
+}

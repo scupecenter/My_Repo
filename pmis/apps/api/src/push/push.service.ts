@@ -17,7 +17,7 @@ import { pinnedLookup, resolveWebhookUrl, requestPinnedHttpsBody } from '../inte
 import { Agent as HttpsAgent } from 'node:https';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
-import { applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, pushEndpointProblem, pushPinnedHostProblem, pushProviderFingerprint } from './push-delivery';
+import { applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, pushEndpointProblem, pushPinnedHostProblem, pushProviderFingerprint , PUSH_PROVIDER_CATALOG, pushReportRows, pushMobileStatus } from './push-delivery';
 import { chunkExpo, expoReceiptCall, expoSendCall, oneSignalProbeCall, oneSignalSendCall, oneSignalSubscriptionsCall, parseExpoReceipts, parseExpoTickets, parseOneSignalResult, parseOneSignalSubscriptions } from './expo-onesignal';
 
 const PUSH_EVERY_MS = 30_000;
@@ -414,6 +414,27 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     const recorded = await this.registers.call<Record<string, unknown>>(auth,
       Prisma.sql`SELECT push_provider_record_test(${b.provider}::text, ${fingerprint}::text, ${ok}::boolean, ${b.reason}::text) AS r`);
     return { ok, provider: b.provider, fingerprint, detail, recorded };
+  }
+
+  /** Central catalogue tab 2 + Report Center rows + mobile status (8/23/60). */
+  async providerCatalogue(auth: AuthContext) {
+    const report = await this.registers.call<Record<string, unknown>>(auth,
+      Prisma.sql`SELECT push_report_json() AS r`);
+    const states = (report?.states ?? {}) as Record<string, { enabled?: boolean; deadLetters?: number }>;
+    return { tab: 2, tab_key: 'messaging_notifications',
+      tab_label_en: 'Messaging & notifications', tab_label_ar: 'المراسلة والإشعارات',
+      packages: PUSH_PROVIDER_CATALOG, report_rows: pushReportRows(states),
+      mobile_status: pushMobileStatus(states, 'en'), mobile_status_ar: pushMobileStatus(states, 'ar'),
+      report };
+  }
+
+  /** Complete delete FCM/APNs (package 23): sealed key, test, config keys,
+   * delivery log and outbox rows for the provider. */
+  async deleteMobileProvider(auth: AuthContext, provider: string, raw: unknown): Promise<Record<string, unknown>> {
+    if (!['fcm', 'apns'].includes(provider)) throw new ProblemException(422, 'validation_failed', { detail: 'Unknown mobile push provider.' });
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.registers.call<Record<string, unknown>>(auth,
+      Prisma.sql`SELECT mobile_push_delete(${provider}::text, ${b.reason}::text) AS r`);
   }
 
   /** Complete delete: provider config, sealed secret, recorded test and its subscriptions (999987). */

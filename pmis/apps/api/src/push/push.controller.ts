@@ -118,6 +118,17 @@ export class PushController {
     return this.push.deliveryLog(auth, provider, Number(limit) || 50, cursor);
   }
 
+  @Get('admin/push-providers/catalogue')
+  providerCatalogue(@Auth() auth: AuthContext) {
+    return this.push.providerCatalogue(auth);
+  }
+
+  @Delete('admin/push-providers/mobile/:provider')
+  @HttpCode(200)
+  deleteMobileProvider(@Auth() auth: AuthContext, @Param('provider') provider: string, @Body() body: unknown) {
+    return this.push.deleteMobileProvider(auth, provider, body);
+  }
+
   @Post('admin/push-providers/sync')
   @HttpCode(200)
   syncProviders(@Auth() auth: AuthContext, @Body() body: unknown) {
