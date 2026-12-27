@@ -39,7 +39,7 @@ import { join } from 'node:path';
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const root = opt('--root') || process.cwd();
-const baseRaw = opt('--base') || process.env.STRIX_GATE_BASE || null;
+const baseRaw = opt('--base') || null;
 const base = baseRaw && !/^0+$/.test(baseRaw) ? baseRaw : null;
 const failures = [];
 const fail = (rule, msg) => failures.push(`${rule}: ${msg}`);
