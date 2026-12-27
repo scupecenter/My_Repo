@@ -121,6 +121,10 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
   ],
   release: [
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
+    { key: 'sip_mode', label: 'extint.pbx_sip_mode', type: 'select', options: [
+      { value: 'native', label: 'extint.pbx_sip_mode_native' },
+      { value: 'api', label: 'extint.pbx_sip_mode_api' },
+    ] },
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
     { key: 'test_path', label: 'intfw.test_path', type: 'text' },
     { key: 'push_path', label: 'extint.push_path', type: 'text' },
@@ -228,6 +232,12 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
       { value: 'udp', label: 'UDP' }, { value: 'tcp', label: 'TCP' }, { value: 'tls', label: 'TLS' },
     ] },
     { key: 'sip_port', label: 'extint.pbx_sip_port', type: 'number' },
+    { key: 'sip_registrar', label: 'extint.pbx_sip_registrar', type: 'text' },
+    { key: 'sip_username', label: 'extint.pbx_sip_username', type: 'text' },
+    { key: 'sip_expires_seconds', label: 'extint.pbx_sip_expires', type: 'number' },
+    { key: 'sip_allow_private', label: 'extint.pbx_sip_allow_private', type: 'bool' },
+    { key: 'sip_listen_enabled', label: 'extint.pbx_sip_listen_enabled', type: 'bool' },
+    { key: 'sip_listen_port', label: 'extint.pbx_sip_listen_port', type: 'number' },
     { key: 'extension', label: 'extint.pbx_extension', type: 'text' },
     { key: 'caller_id', label: 'extint.pbx_caller_id', type: 'text' },
     { key: 'trunk', label: 'extint.pbx_trunk', type: 'text' },
@@ -251,7 +261,7 @@ const SECRET_PARTS: Record<string, string[]> = {
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
   google_meet: ['client_secret', 'refresh_token'],
-  pbx: ['api_token', 'webhook_secret'],
+  pbx: ['api_token', 'webhook_secret', 'sip_password'],
 };
 
 /** Empty fields are omitted, never sent: the server config schema rejects '' for URL/enum/pattern keys. */

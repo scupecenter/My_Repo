@@ -27,6 +27,11 @@ export class ExternalSettingsController {
     return this.svc.pbxOriginate(body);
   }
 
+  @Post('pbx/calls/:id/hangup')
+  pbxHangup(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.pbxHangup(id, body);
+  }
+
   @Get('pbx/calls')
   @Header('Cache-Control', 'no-store')
   pbxCalls(@Query('limit') limit?: string, @Query('offset') offset?: string) {

@@ -25,6 +25,7 @@ export const PBX_ENDPOINTS = {
   report: '/settings/integrations/external/pbx/report',
   sync: '/settings/integrations/external/pbx/sync',
   extensionLinkUser: (id: string) => `/settings/integrations/external/pbx/extensions/${encodeURIComponent(id)}/link-user`,
+  hangup: (id: string) => `/settings/integrations/external/pbx/calls/${encodeURIComponent(id)}/hangup`,
   delete: '/settings/integrations/external/pbx/delete',
   webhook: '/integrations/pbx/webhook',
 } as const;
@@ -51,6 +52,7 @@ export const PBX_LABELS = {
     testConnection: 'Test connection',
     deleteConnection: 'Delete connection',
     linkExtensionUser: 'Link extension user',
+    hangup: 'Hang up',
   },
   ar: {
     title: 'مقسم الهاتف PBX',
@@ -67,6 +69,7 @@ export const PBX_LABELS = {
     testConnection: 'اختبار الاتصال',
     deleteConnection: 'حذف الاتصال',
     linkExtensionUser: 'ربط مستخدم التحويلة',
+    hangup: 'إنهاء المكالمة',
   },
 } as const;
 
@@ -217,6 +220,17 @@ export function buildPbxSyncRequest(state: PbxSettingState | null, reason: strin
 }
 
 /** Build the full-delete request (config, sealed secret, proof and every local row). */
+/** Build the native SIP hangup request (BYE) for one live call. */
+export function buildPbxHangupRequest(callId: string, reason: string): PbxRequest {
+  if (!callId.trim()) throw new Error('pbx hangup refused: call_required');
+  if (reason.trim().length < 3) throw new Error('pbx hangup refused: reason_required');
+  return {
+    method: 'POST',
+    path: PBX_ENDPOINTS.hangup(callId.trim()),
+    body: { reason: reason.trim() },
+  };
+}
+
 export function buildPbxDeleteRequest(reason: string): PbxRequest {
   if (reason.trim().length < 3) throw new Error('pbx delete refused: reason_required');
   return { method: 'POST', path: PBX_ENDPOINTS.delete, body: { reason: reason.trim() } };
