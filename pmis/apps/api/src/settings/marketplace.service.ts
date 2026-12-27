@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -9,6 +9,10 @@ import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { MODULES } from '../permissions/catalogue';
 import { canonicalJson, publicKeyFingerprint } from '../sales-readiness/signed-license';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { normaliseRemoteCatalog, remoteCatalogFingerprint } from './marketplace-remote';
 
 type CardKind = 'module' | 'custom_register' | 'ui_feature' | 'module_switch' | 'package';
 /** on: live for everyone; restricted: live but grants limit who may use it; off: not live. */
@@ -154,7 +158,8 @@ const SETTING_AUDIT_KEYS = ['ui.features', 'integrations.external_suspended', ..
  */
 @Injectable()
 export class MarketplaceService {
-  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService,
+    @Optional() @Inject(APP_CONFIG) private readonly config?: AppConfig) {}
 
   /** GET /settings/marketplace */
   async get(): Promise<{ cards: MarketplaceCard[]; counts: { total: number; on: number; off: number; restricted: number }; external_suspended: ExternalSuspended }> {
@@ -456,6 +461,160 @@ export class MarketplaceService {
     return { key, wiped: true, version: saved.version };
   }
 
+
+  // ---- Remote catalog (package 41): vendor catalog over pinned https ----
+  private remoteKey(): Buffer {
+    const key = this.config ? parseEncKey(this.config.totpEncKey) : null;
+    if (!key) throw new ProblemException(500, 'internal_error', { detail: 'The secret key is not configured.' });
+    return key;
+  }
+  private async remoteConfig(): Promise<{ enabled: boolean; catalog_url: string; secret_enc: string; version: number }> {
+    const rows = await this.door.queryRows<{ j: { enabled?: boolean; catalog_url?: string; secret_enc?: string; version?: number } }[]>`
+      SELECT marketplace_remote_json() AS j`;
+    const j = rows[0]?.j ?? {};
+    return { enabled: j.enabled === true, catalog_url: j.catalog_url ?? '',
+      secret_enc: j.secret_enc ?? '', version: j.version ?? 0 };
+  }
+  private remoteSecret(cfg: { secret_enc: string }): string {
+    if (!cfg.secret_enc) return '';
+    try { return decryptSecret(this.remoteKey(), 'marketplace.remote', cfg.secret_enc).toString('utf8'); }
+    catch { return ''; }
+  }
+  private async fetchRemote(url: string, secret: string, maxBytes: number): Promise<Buffer> {
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) {
+      throw new ProblemException(422, 'validation_failed', { detail: `The catalog address was refused: ${resolved.error}.` });
+    }
+    const headers: Record<string, string> = { accept: 'application/json' };
+    if (secret) headers.authorization = `Bearer ${secret}`;
+    const res = await requestPinnedHttpsBody(resolved.target,
+      { method: 'GET', headers, timeoutMs: 20_000, maxResponseBytes: maxBytes });
+    if (res.status < 200 || res.status >= 300) {
+      throw new ProblemException(422, 'validation_failed', { detail: `The remote catalog refused the request (${res.status}).` });
+    }
+    return res.body;
+  }
+  /** GET remote config summary: secret presence + fingerprint only. */
+  async getRemoteCatalog() {
+    await this.requireSystemAdmin();
+    const cfg = await this.remoteConfig();
+    return { enabled: cfg.enabled, catalog_url: cfg.catalog_url,
+      secret_configured: Boolean(cfg.secret_enc), version: cfg.version,
+      config_fingerprint: remoteCatalogFingerprint(cfg.catalog_url, Boolean(cfg.secret_enc)) };
+  }
+  /**
+   * Save the remote catalog config. Enabling (or changing URL/secret) probes
+   * the catalog in this same save; a failed probe refuses the whole save.
+   */
+  async saveRemoteCatalog(raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({
+      enabled: z.boolean().default(false),
+      catalog_url: z.string().trim().max(500).default(''),
+      secret: z.string().max(500).optional(),
+      clear_secret: z.boolean().default(false),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const cur = await this.remoteConfig();
+    const secret = b.clear_secret ? '' : (b.secret ?? this.remoteSecret(cur));
+    if (b.enabled) {
+      if (!b.catalog_url.startsWith('https://')) {
+        throw new ProblemException(422, 'validation_failed', { detail: 'An https catalog URL is required before enabling.' });
+      }
+      const changed = !cur.enabled || cur.catalog_url !== b.catalog_url
+        || remoteCatalogFingerprint(b.catalog_url, Boolean(secret))
+          !== remoteCatalogFingerprint(cur.catalog_url, Boolean(cur.secret_enc));
+      if (changed) {
+        const body = await this.fetchRemote(b.catalog_url, secret, 2 * 1024 * 1024);
+        try { JSON.parse(body.toString('utf8')); } catch {
+          throw new ProblemException(422, 'validation_failed', { detail: 'The remote catalog did not return JSON; it was not enabled.' });
+        }
+      }
+    }
+    const value = { enabled: b.enabled, catalog_url: b.catalog_url,
+      secret_enc: secret ? encryptSecret(this.remoteKey(), 'marketplace.remote', Buffer.from(secret, 'utf8')) : '' };
+    const rows = await this.door.queryRows<{ j: { version: number } }[]>(Prisma.sql`
+      SELECT admin_save_marketplace_remote(${JSON.stringify(value)}::jsonb, ${b.reason}::text, ${cur.version}::int) AS j`);
+    return { enabled: b.enabled, catalog_url: b.catalog_url,
+      secret_configured: Boolean(secret), version: rows[0]?.j.version ?? cur.version + 1,
+      config_fingerprint: remoteCatalogFingerprint(b.catalog_url, Boolean(secret)) };
+  }
+  /** Test the stored (or candidate) catalog without enabling it. */
+  async testRemoteCatalog(raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({
+      catalog_url: z.string().trim().max(500).optional(),
+      secret: z.string().max(500).optional(),
+    }).strict(), raw ?? {});
+    const cur = await this.remoteConfig();
+    const url = b.catalog_url || cur.catalog_url;
+    const secret = b.secret ?? this.remoteSecret(cur);
+    const body = await this.fetchRemote(url, secret, 2 * 1024 * 1024);
+    let payload: Record<string, unknown>;
+    try { payload = JSON.parse(body.toString('utf8')) as Record<string, unknown>; } catch {
+      throw new ProblemException(422, 'validation_failed', { detail: 'The remote catalog did not return JSON.' });
+    }
+    const page = normaliseRemoteCatalog(payload, {});
+    return { ok: true, items: page.items.length,
+      config_fingerprint: remoteCatalogFingerprint(url, Boolean(secret)) };
+  }
+  /** Browse the remote catalog, cursor-paged, with update flags. */
+  async browseRemoteCatalog(raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({ cursor: z.string().trim().max(500).optional() }).strict(), raw ?? {});
+    const cfg = await this.remoteConfig();
+    if (!cfg.enabled || !cfg.catalog_url) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'The remote catalog is off. Enable it in Settings first.' });
+    }
+    const url = b.cursor
+      ? `${cfg.catalog_url}${cfg.catalog_url.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(b.cursor)}`
+      : cfg.catalog_url;
+    const body = await this.fetchRemote(url, this.remoteSecret(cfg), 2 * 1024 * 1024);
+    let payload: Record<string, unknown>;
+    try { payload = JSON.parse(body.toString('utf8')) as Record<string, unknown>; } catch {
+      throw new ProblemException(422, 'validation_failed', { detail: 'The remote catalog did not return JSON.' });
+    }
+    const installed = Object.fromEntries((await this.packages()).items.map((x) => [x.key, x.version]));
+    return normaliseRemoteCatalog(payload, installed);
+  }
+  /**
+   * Download one catalog package over pinned https, verify its catalog
+   * checksum (when listed) and then the vendor signature through the same
+   * parsePackage gate as a file install, and install/update it.
+   */
+  async installRemotePackage(raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({
+      key: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const page = await this.browseRemoteCatalog({});
+    let item = page.items.find((x) => x.key === b.key);
+    let cursor = page.next_cursor;
+    while (!item && cursor) {
+      const next = await this.browseRemoteCatalog({ cursor });
+      item = next.items.find((x) => x.key === b.key);
+      cursor = next.next_cursor;
+    }
+    if (!item) throw new ProblemException(404, 'not_found', { detail: 'This package is not in the remote catalog.' });
+    const cfg = await this.remoteConfig();
+    const body = await this.fetchRemote(item.download_url, this.remoteSecret(cfg), 5 * 1024 * 1024);
+    if (item.checksum_sha256
+        && createHash('sha256').update(body).digest('hex') !== item.checksum_sha256) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'The downloaded package checksum does not match the catalog; it was refused.' });
+    }
+    return this.installPackage({ buffer: body, size: body.length }, { reason: b.reason });
+  }
+  /** Full delete of the remote catalog config and its sealed secret. */
+  async deleteRemoteCatalog(raw: unknown) {
+    await this.requireSystemAdmin();
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const cur = await this.remoteConfig();
+    const rows = await this.door.queryRows<{ j: { version: number } }[]>(Prisma.sql`
+      SELECT admin_save_marketplace_remote(${JSON.stringify({ enabled: false, catalog_url: '', secret_enc: '' })}::jsonb,
+        ${b.reason}::text, ${cur.version}::int) AS j`);
+    return { deleted: true, version: rows[0]?.j.version ?? cur.version + 1 };
+  }
   /** GET /settings/marketplace/packages/:key/translations - the live language pack, while enabled. */
   async packageTranslations(key: string) {
     const reg = await this.packages();

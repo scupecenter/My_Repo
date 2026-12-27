@@ -51,6 +51,24 @@ export class MarketplaceController {
   @Get('marketplace/packages/:key/translations')
   packageTranslations(@Param('key') key: string) { return this.svc.packageTranslations(key); }
 
+  @Get('marketplace/remote')
+  getRemoteCatalog() { return this.svc.getRemoteCatalog(); }
+
+  @Put('marketplace/remote')
+  saveRemoteCatalog(@Body() body: unknown) { return this.svc.saveRemoteCatalog(body); }
+
+  @Post('marketplace/remote/test') @HttpCode(200)
+  testRemoteCatalog(@Body() body: unknown) { return this.svc.testRemoteCatalog(body); }
+
+  @Post('marketplace/remote/browse') @HttpCode(200)
+  browseRemoteCatalog(@Body() body: unknown) { return this.svc.browseRemoteCatalog(body); }
+
+  @Post('marketplace/remote/install') @HttpCode(200)
+  installRemotePackage(@Body() body: unknown) { return this.svc.installRemotePackage(body); }
+
+  @Delete('marketplace/remote')
+  deleteRemoteCatalog(@Body() body: unknown) { return this.svc.deleteRemoteCatalog(body); }
+
   @Put('marketplace/external-suspended')
   async setExternalSuspended(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.setExternalSuspended(ifMatch, body);
