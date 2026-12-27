@@ -1,22 +1,32 @@
 import { useTranslation } from 'react-i18next';
+import { useMe } from '@/api/hooks';
 import { useMailStatus } from '@/api/logs';
-import {
-  mailProviderCard,
-  type MailProviderCard, type MailProviderKey, type MailProviderStatus,
-} from '../../../connectmobile/src/mail-provider';
+import { mobileAdminGate } from '../../../connectmobile/src/surf-admin';
 
 /**
  * Connect Mobile mail-provider surface (package 7), rendered by the
  * Capacitor app inside Email channel settings: provider, state and 24h
- * counts only, shaped by the mobile card model from the same status read
- * the settings page uses. No key, webhook secret or recipient is shown.
+ * counts only, shaped inside the mobile admin gate from the same status
+ * read the settings page uses and shown only when the signed-in user's
+ * existing permissions pass the set_notification_policy gate. No key,
+ * webhook secret or recipient is shown, and there is no path around the gate.
  */
 export function MailProviderMobilePanel() {
   const { i18n } = useTranslation();
   const ar = i18n.language?.startsWith('ar') === true;
   const q = useMailStatus();
-  const raw = (q.data ?? null) as (Partial<MailProviderStatus> & { provider?: MailProviderKey }) | null;
-  const card: MailProviderCard = mailProviderCard(raw);
+  const me = useMe(true);
+  const userPermissions = me.data?.is_system_admin
+    ? ['connectmobile.admin.notifications.write']
+    : (me.data?.effective?.grants ?? []).map((g) => `${g.module_key}.${g.action}`);
+  const verdict = mobileAdminGate({
+    action: 'set_notification_policy',
+    userPermissions,
+    confirmed: false,
+    mailStatusRaw: q.data ?? null,
+  });
+  const card = verdict.allowed ? verdict.mailCard : null;
+  if (!card) return null;
   return (
     <section className="space-y-1 rounded border border-line p-3" data-testid="mail-provider-mobile-panel">
       <h3 className="text-sm font-semibold">{ar ? 'مزود البريد على الموبايل' : 'Mail provider on mobile'}</h3>

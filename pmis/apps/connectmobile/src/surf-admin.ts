@@ -57,7 +57,9 @@ export function mobileAdminGate(input: {
     }
   }
   if (input.action === 'set_notification_policy' && input.mailStatusRaw !== undefined) {
-    return { ...base, allowed: true, mailCard: mobileAdminMailCard(input.mailStatusRaw, input.userPermissions) };
+    // Package 7 mail card: shaped here, inside the gate, only after the
+    // notification-policy permission above passed — no path around the gate.
+    return { ...base, allowed: true, mailCard: mailProviderCard(input.mailStatusRaw) };
   }
   return { ...base, allowed: true };
 }
@@ -140,15 +142,3 @@ export function outOfScopeCoverage(surfaces: string[]): { covered: string[]; mis
   return { covered, missing };
 }
 
-/**
- * Package 7 on the mobile admin surface: the mail provider card (provider,
- * state and 24h counts only, never a key or recipient) is shown only to a
- * holder of the notification-policy permission; everyone else gets no card.
- */
-function mobileAdminMailCard(
-  raw: unknown,
-  userPermissions: string[],
-): MailProviderCard | null {
-  if (!userPermissions.includes(ADMIN_PERMISSIONS.set_notification_policy)) return null;
-  return mailProviderCard(raw);
-}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mailProviderCard } from './mail-provider';
+import * as pkg from './index';
 
 describe('mail provider mobile card (package 7)', () => {
   it('shows an enabled API provider with counts and no secret material', () => {
@@ -18,5 +19,9 @@ describe('mail provider mobile card (package 7)', () => {
   it('reads off/unknown as disabled (OFF by default)', () => {
     expect(mailProviderCard(null).state_label_en).toBe('Off');
     expect(mailProviderCard({ provider: 'nope', state: 'weird' }).is_api_provider).toBe(false);
+  });
+  it('is not a package export: the admin gate is the only consumer', () => {
+    expect('mailProviderCard' in pkg).toBe(false);
+    expect(typeof pkg.mobileAdminGate).toBe('function');
   });
 });
