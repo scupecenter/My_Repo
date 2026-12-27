@@ -4958,7 +4958,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       payload.evm = evm;
     }
     const format = (b.format ?? (typeof config.file_format === 'string' ? config.file_format : 'xml')) as ScheduleFileFormat;
-    const formatNote = undefined;
     let file: { filename: string; content_type: string; content: string; content_base64?: string };
     try {
       const template = typeof config.mpp_template_base64 === 'string' && config.mpp_template_base64
@@ -4977,7 +4976,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       await this.scheduleOutbox('schedule_exported',
         { provider, project_key: projectKey, run_id: run.id, format },
         scheduleDedupeKey(provider, projectKey, 'export', String(run.id)));
-      return { ...run, ...marked, payload, file, ...(formatNote ? { format_note: formatNote } : {}) };
+      return { ...run, ...marked, payload, file };
     }
     const url = baseUrl.replace(/\/$/, '');
     let error: string | null = null;

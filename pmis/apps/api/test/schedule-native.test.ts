@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   applyFieldMap, conflictDecision, exportScheduleFile, parseProviderPage, parseScheduleFile,
-  readCfbStreams, writeCfb, scheduleDedupeKey, scheduleListPath, verifyScheduleWebhook,
+  writeCfb, scheduleDedupeKey, scheduleListPath, verifyScheduleWebhook,
   type ScheduleTask,
 } from '../src/integrations/schedule-native';
 
