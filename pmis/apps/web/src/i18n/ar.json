@@ -1,4 +1,10 @@
 {
+  "scanconn.title": "فحص OCR وClamAV وVirusTotal وICAP",
+  "scanconn.note": "متوقف افتراضيًا. أدخل البيانات في الإعدادات، شغّل اختبار الاتصال، ثم فعّل؛ الملف غير المفحوص يبقى في الحجر ولا يكون نظيفًا أبدًا.",
+  "scanconn.test": "اختبار الاتصال",
+  "scanconn.wipe": "حذف كامل",
+  "scanconn.documents.scan_connectors": "OCR وClamAV",
+  "scanconn.documents.virustotal_icap": "VirusTotal وICAP",
   "projectBoard.title": "مجلس المشروع",
   "projectBoard.seat_executive": "الرئيس التنفيذي للمشروع",
   "projectBoard.seat_senior_user": "المستخدم الأعلى",

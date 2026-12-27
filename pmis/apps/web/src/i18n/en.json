@@ -1,4 +1,10 @@
 {
+  "scanconn.title": "OCR, ClamAV, VirusTotal and ICAP scanning",
+  "scanconn.note": "Off by default. Enter data in Settings, run Test Connection, then enable; unscanned files stay quarantined and are never clean.",
+  "scanconn.test": "Test connection",
+  "scanconn.wipe": "Delete completely",
+  "scanconn.documents.scan_connectors": "OCR / ClamAV",
+  "scanconn.documents.virustotal_icap": "VirusTotal / ICAP",
   "projectBoard.title": "Project Board",
   "projectBoard.seat_executive": "Executive",
   "projectBoard.seat_senior_user": "Senior User",
