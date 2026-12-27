@@ -21963,7 +21963,7 @@ paths:
       tags: [system]
       operationId: getMailStatus
       summary: Mail delivery status (0.12.3, Q167)
-      description: System Admin or `view` on `admin.system_log`. Packages 17/49: the sealed Settings transport row is the only source (no environment fallback); the secret is never shown.
+      description: System Admin or `view` on `admin.system_log`. Packages 17/49 — the sealed Settings transport row is the only source (no environment fallback); the secret is never shown.
       responses:
         '200':
           description: Status.
