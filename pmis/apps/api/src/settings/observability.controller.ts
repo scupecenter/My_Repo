@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { ObservabilityService } from '../observability/observability.service';
@@ -34,6 +34,11 @@ export class ObservabilityController {
   @Post('exporter-secret')
   setExporterSecret(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.setExporterSecret(auth, body);
+  }
+
+  @Delete('exporter')
+  deleteExporter(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.deleteExporter(auth, body);
   }
 
   @Post('evaluate')

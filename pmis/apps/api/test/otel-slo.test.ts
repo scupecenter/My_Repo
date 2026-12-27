@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   OTEL_DEFAULTS, RedRegistry, currentTrace, evaluateSlo, formatTraceparent,
-  exporterMayReceiveEnvHeaders, isSloEcho, normalizeOtelSettings,
+  exporterMayReceiveSecret, isSloEcho, normalizeOtelSettings,
   otelReadiness, otlpMetricsPayload,
   otlpTracePayload, outgoingTraceparent, parseTraceparent, sampledByRate,
   safeExporterEndpoint, setOtelRuntime, sloDedupeKey, sloTransitionEvent,
@@ -52,9 +52,9 @@ describe('item 79 settings: feature flag OFF by default, readiness gate', () => 
     expect(OTEL_DEFAULTS.exporter.max_attempts).toBe(5);
     const unsafe = enabled({ exporter: { ...OTEL_DEFAULTS.exporter, enabled: true, endpoint: 'http://169.254.169.254' } });
     expect(otelReadiness(unsafe).problems).toContain('exporter_enabled_without_endpoint');
-    expect(exporterMayReceiveEnvHeaders('https://collector.example.com:4318')).toBe(true);
-    expect(exporterMayReceiveEnvHeaders('http://localhost:4318')).toBe(true);
-    expect(exporterMayReceiveEnvHeaders('http://10.0.0.5:4318')).toBe(false);
+    expect(exporterMayReceiveSecret('https://collector.example.com:4318')).toBe(true);
+    expect(exporterMayReceiveSecret('http://localhost:4318')).toBe(true);
+    expect(exporterMayReceiveSecret('http://10.0.0.5:4318')).toBe(false);
   });
 });
 

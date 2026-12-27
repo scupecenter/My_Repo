@@ -15,11 +15,12 @@ import { makeVault } from '../common/secret-vault';
 import { DurableJobsService, NonRetryableJobError } from '../jobs/durable-jobs.service';
 import { SettingsEngineService } from '../platform/settings-engine.service';
 import {
-  OTEL_DEFAULTS, evaluateSlo, exporterMayReceiveSecret, isSloEcho, safeExporterEndpoint,
+  OTEL_DEFAULTS, evaluateSlo, exporterFingerprint, exporterMayReceiveSecret, isSloEcho, safeExporterEndpoint,
   normalizeOtelSettings, otelReadiness,
-  otlpMetricsPayload, otlpTracePayload, red, setOtelRuntime,
+  otlpLogsPayload, otlpMetricsPayload, otlpTracePayload, red, setOtelRuntime,
   type OtelSettings, type SloObservation, type SpanRecord,
 } from './otel';
+import { encodeOtlpGrpcLogs, encodeOtlpGrpcMetrics, encodeOtlpGrpcTraces, exportOtlpGrpc } from './otlp-grpc';
 
 const reason = z.string().trim().min(3).max(1000);
 const settingsBody = z.object({
@@ -33,6 +34,8 @@ const settingsBody = z.object({
     exporter: z.object({
       enabled: z.boolean().optional(),
       endpoint: z.string().trim().max(500).optional(),
+      protocol: z.enum(['http/json', 'grpc']).optional(),
+      logs_enabled: z.boolean().optional(),
       timeout_ms: z.number().int().min(100).max(60_000).optional(),
       batch_size: z.number().int().min(1).max(10_000).optional(),
       flush_interval_seconds: z.number().int().min(1).max(3600).optional(),
@@ -72,6 +75,8 @@ const evaluateBody = z.object({ reason }).strict();
 const testConnectionBody = z.object({
   reason,
   endpoint: z.string().trim().max(500).optional(),
+  protocol: z.enum(['http/json', 'grpc']).optional(),
+  logs_enabled: z.boolean().optional(),
   allow_private_endpoint: z.boolean().optional(),
   /** Draft secret for this probe only; never stored, never returned. */
   secret: z.string().min(1).max(4000).optional(),
@@ -97,8 +102,8 @@ export const OTLP_EXPORT_JOB_KIND = 'observability.otlp_export';
  * switches must be turned on by an admin before anything evaluates.
  * The exporter secret is entered on the Automation screen, sealed with the
  * one secret vault (common/secret-vault) behind a definer door, and never
- * returned by any read model; OTEL_EXPORTER_OTLP_HEADERS remains an
- * environment fallback. Every export and test-connection probe resolves
+ * returned by any read model; there is no environment fallback (package 40).
+ * Every export and test-connection probe resolves
  * once and connects only to the validated addresses (common/pinned-https):
  * private collectors need the explicit allow_private_endpoint opt-in and
  * metadata/link-local targets are always refused. A failed export batch
@@ -260,12 +265,6 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
       headers[cfg.exporter.auth_header_name] = secret;
       return headers;
     }
-    const envHeaders = exporterMayReceiveSecret(cfg.exporter.endpoint)
-      ? (process.env.OTEL_EXPORTER_OTLP_HEADERS ?? '') : '';
-    for (const pair of envHeaders.split(',')) {
-      const eq = pair.indexOf('=');
-      if (eq > 0) headers[pair.slice(0, eq).trim().toLowerCase()] = pair.slice(eq + 1).trim();
-    }
     return headers;
   }
 
@@ -284,10 +283,28 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     return status;
   }
 
-  private async exportBodies(cfg: OtelSettings, traces: string, metrics: string): Promise<void> {
+  private async exportBodies(cfg: OtelSettings, traces: string, metrics: string, logs?: string): Promise<void> {
     const headers = await this.exporterHeaders(cfg);
     await this.postPinned(cfg, '/v1/traces', traces, headers);
     await this.postPinned(cfg, '/v1/metrics', metrics, headers);
+    if (logs && cfg.exporter.logs_enabled) await this.postPinned(cfg, '/v1/logs', logs, headers);
+  }
+
+  /** OTLP/gRPC export of one batch to the pinned collector (package 40). */
+  private async exportGrpc(cfg: OtelSettings, spans: SpanRecord[]): Promise<void> {
+    const resolved = await resolvePinnedUrl(cfg.exporter.endpoint, {
+      allowHttp: true, allowPrivate: cfg.exporter.allow_private_endpoint,
+    });
+    if ('error' in resolved) throw new Error(`OTLP gRPC endpoint refused: ${resolved.error}`);
+    const headers = await this.exporterHeaders(cfg);
+    delete headers['content-type'];
+    const send = async (kind: 'traces' | 'metrics' | 'logs', message: Buffer) => {
+      const status = await exportOtlpGrpc(resolved.target, kind, message, headers, cfg.exporter.timeout_ms);
+      if (status !== 0) throw new Error(`OTLP gRPC ${kind} answered grpc-status ${status}`);
+    };
+    await send('traces', encodeOtlpGrpcTraces(spans, cfg));
+    await send('metrics', encodeOtlpGrpcMetrics(red.snapshot(), cfg, Date.now()));
+    if (cfg.exporter.logs_enabled) await send('logs', encodeOtlpGrpcLogs(spans, cfg));
   }
 
   /**
@@ -297,13 +314,15 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
   private async exportOtlp(spans: SpanRecord[]): Promise<void> {
     const traces = JSON.stringify(otlpTracePayload(spans, this.cfg));
     const metrics = JSON.stringify(otlpMetricsPayload(red.snapshot(), this.cfg, Date.now()));
+    const logs = JSON.stringify(otlpLogsPayload(spans, this.cfg));
     try {
-      await this.exportBodies(this.cfg, traces, metrics);
+      if (this.cfg.exporter.protocol === 'grpc') await this.exportGrpc(this.cfg, spans);
+      else await this.exportBodies(this.cfg, traces, metrics, logs);
     } catch (e) {
       try {
         await this.jobs.enqueue({
           kind: OTLP_EXPORT_JOB_KIND,
-          payload: { traces, metrics },
+          payload: { traces, metrics, logs, spans },
           maxAttempts: this.cfg.exporter.max_attempts,
         });
         this.log.warn(`otel export failed, queued for durable retry: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}`);
@@ -322,8 +341,13 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     }
     const traces = typeof payload.traces === 'string' ? payload.traces : '';
     const metrics = typeof payload.metrics === 'string' ? payload.metrics : '';
+    const logs = typeof payload.logs === 'string' ? payload.logs : undefined;
     if (!traces || !metrics) throw new NonRetryableJobError('OTLP export payload incomplete');
-    await this.exportBodies(cfg, traces, metrics);
+    if (cfg.exporter.protocol === 'grpc' && Array.isArray(payload.spans)) {
+      await this.exportGrpc(cfg, payload.spans as SpanRecord[]);
+    } else {
+      await this.exportBodies(cfg, traces, metrics, logs);
+    }
     return { ok: true };
   }
 
@@ -343,6 +367,8 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
       ...cur,
       exporter: {
         ...cur.exporter, endpoint,
+        protocol: b.protocol ?? cur.exporter.protocol,
+        logs_enabled: b.logs_enabled ?? cur.exporter.logs_enabled,
         allow_private_endpoint: b.allow_private_endpoint ?? cur.exporter.allow_private_endpoint,
       },
     };
@@ -353,6 +379,8 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
           ${b.reason}::text) AS j`).catch(() => undefined);
       return {
         status, http_status: httpStatus, detail,
+        protocol: cfg.exporter.protocol,
+        config_fingerprint: exporterFingerprint(cfg),
         latency_ms: Math.max(0, Date.now() - started),
         checked_at: new Date().toISOString(),
         secret_configured: Boolean(b.secret) || Boolean(await this.sealedSecret(auth).catch(() => null)),
@@ -361,6 +389,19 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     if (!endpoint) return done('not_configured', null, 'No safe collector endpoint is configured.');
     try {
       const headers = await this.exporterHeaders(cfg, b.secret, auth);
+      if (cfg.exporter.protocol === 'grpc') {
+        const resolved = await resolvePinnedUrl(endpoint, {
+          allowHttp: true, allowPrivate: cfg.exporter.allow_private_endpoint,
+        });
+        if ('error' in resolved) throw new Error(`OTLP gRPC endpoint refused: ${resolved.error}`);
+        const grpcHeaders = { ...headers };
+        delete grpcHeaders['content-type'];
+        const grpcStatus = await exportOtlpGrpc(resolved.target, 'traces',
+          encodeOtlpGrpcTraces([], cfg), grpcHeaders, cfg.exporter.timeout_ms);
+        if (grpcStatus === 16) return done('auth_failed', null, 'The collector rejected the exporter secret.');
+        if (grpcStatus !== 0) return done('provider_error', null, `The collector answered grpc-status ${grpcStatus}.`);
+        return done('ok', null, 'The collector accepted the gRPC connection test.');
+      }
       const status = await this.postPinned(cfg, '/v1/traces',
         JSON.stringify({ resourceSpans: [] }), headers);
       return done('ok', status, 'The collector accepted the connection test.');
@@ -471,9 +512,11 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
         // in the server environment and are never part of this read model.
         exporter: {
           enabled: cfg.exporter.enabled, endpoint: cfg.exporter.endpoint,
+          protocol: cfg.exporter.protocol, logs_enabled: cfg.exporter.logs_enabled,
           allow_private_endpoint: cfg.exporter.allow_private_endpoint,
           auth_header_name: cfg.exporter.auth_header_name,
           max_attempts: cfg.exporter.max_attempts,
+          config_fingerprint: exporterFingerprint(cfg),
         },
         exporter_secret_configured: Boolean(
           (data as { exporter_secret?: { configured?: boolean } }).exporter_secret?.configured),
@@ -485,7 +528,7 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
         dlq_outbox_dead: data.counts?.dlq_outbox_dead ?? 0,
       };
     } catch {
-      return { enabled: false, slo_enabled: false, exporter: { enabled: false, endpoint: '', allow_private_endpoint: false, auth_header_name: 'authorization', max_attempts: 5 }, exporter_secret_configured: false, sample_rate_percent: 10, readiness: { ready: false, problems: ['unavailable'] }, slo: [], open_alerts: 0 };
+      return { enabled: false, slo_enabled: false, exporter: { enabled: false, endpoint: '', protocol: 'http/json', logs_enabled: true, allow_private_endpoint: false, auth_header_name: 'authorization', max_attempts: 5, config_fingerprint: exporterFingerprint(OTEL_DEFAULTS) }, exporter_secret_configured: false, sample_rate_percent: 10, readiness: { ready: false, problems: ['unavailable'] }, slo: [], open_alerts: 0 };
     }
   }
 
@@ -515,6 +558,29 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
       slo: { ...cur.slo, ...(b.settings.slo ?? {}) },
       correlation: { ...cur.correlation, ...(b.settings.correlation ?? {}) },
     });
+    if (merged.exporter.enabled && !merged.exporter.endpoint) {
+      throw problems.validation([{
+        path: '/settings/exporter/endpoint', code: 'required',
+        message: 'The exporter cannot be enabled without a collector endpoint; enter it and run the connection test first.',
+      }]);
+    }
+    if (merged.exporter.enabled
+      && exporterFingerprint(merged) !== exporterFingerprint(cur)) {
+      // Point 4 gate: any exporter-shape change re-probes the collector in
+      // this same save; a failed probe refuses the whole save, so the
+      // exporter is never enabled on an untested fingerprint.
+      const probe = await this.testConnection(auth, {
+        reason: b.reason, endpoint: merged.exporter.endpoint,
+        protocol: merged.exporter.protocol, logs_enabled: merged.exporter.logs_enabled,
+        allow_private_endpoint: merged.exporter.allow_private_endpoint,
+      });
+      if (probe.status !== 'ok') {
+        throw problems.validation([{
+          path: '/settings/exporter', code: 'connection_test_failed',
+          message: `The exporter was not enabled: the connection test for this configuration failed (${probe.status}).`,
+        }]);
+      }
+    }
     if (merged.enabled) {
       const readiness = otelReadiness(merged);
       if (!readiness.ready) {
@@ -529,6 +595,28 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     this.cfgLoadedAt = Date.now();
     setOtelRuntime(this.cfg, (spans) => this.enqueueSpans(spans));
     return this.dashboard(auth);
+  }
+
+  /**
+   * DELETE /settings/observability/exporter — full delete (package 40,
+   * point 5): exporter disabled, endpoint cleared, sealed secret wiped.
+   * Historical spans/SLO rows stay read-only under retention.
+   */
+  async deleteExporter(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(evaluateBody, raw);
+    const cur = await this.refreshConfig(true);
+    const merged = normalizeOtelSettings({
+      ...cur, exporter: { ...OTEL_DEFAULTS.exporter },
+    });
+    await this.settingsEngine.save(auth,
+      { key: 'observability.otel_slo', scope: 'global', value: merged, reason: b.reason }, undefined);
+    await this.door.json(Prisma.sql`
+      SELECT otel_exporter_secret_clear(${b.reason}::text) AS j`).catch(() => undefined);
+    this.cfg = merged;
+    this.cfgLoadedAt = Date.now();
+    setOtelRuntime(this.cfg, (spans) => this.enqueueSpans(spans));
+    return { deleted: true, exporter: merged.exporter, secret_configured: false };
   }
 
   /** POST /settings/observability/evaluate — audited manual evaluation. */

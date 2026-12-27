@@ -18,9 +18,14 @@ Nothing traces, records or evaluates until an admin does both:
 2. Logs > Job runs: switch the `slo_evaluator` loop on (seeded OFF,
    fail-closed).
 
-Exporter auth headers come from `OTEL_EXPORTER_OTLP_HEADERS` in the server
-environment (`key=value,key2=value2`), never from settings, and are never
-displayed; they are sent only over TLS or to a loopback collector.
+The exporter secret is entered on the Settings screen, sealed in the secret
+vault, and never displayed; there is no environment fallback. It is sent
+only over TLS or to a loopback collector. The exporter speaks OTLP/HTTP JSON
+(traces, metrics and logs) or OTLP/gRPC (protobuf over pinned HTTP/2,
+collector port 4317), chosen in Settings; enabling it, or changing its
+endpoint/protocol, runs the connection test in the same save and a failed
+test refuses the save. Full delete disables the exporter, clears the
+endpoint and wipes the sealed secret.
 Metadata/link-local exporter endpoints and endpoints with embedded
 credentials are refused, and exporter redirects are not followed. With no
 exporter endpoint, spans land only in `otel_spans`.

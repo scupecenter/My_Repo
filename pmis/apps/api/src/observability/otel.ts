@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 /**
  * Item 79 — OpenTelemetry-compatible tracing + RED metrics + SLO burn-rate,
@@ -31,7 +31,9 @@ export interface OtelSettings {
     enabled: boolean;
     /** OTLP/HTTP collector base endpoint, e.g. https://collector:4318. Empty = database store only. */
     endpoint: string;
-    protocol: 'http/json';
+    protocol: 'http/json' | 'grpc';
+    /** Export OTLP logs (one record per span outcome) beside traces/metrics. */
+    logs_enabled: boolean;
     timeout_ms: number;
     batch_size: number;
     flush_interval_seconds: number;
@@ -74,7 +76,7 @@ export const OTEL_DEFAULTS: OtelSettings = {
   sample_rate_percent: 10,
   tail_sample_errors: true,
   exporter: {
-    enabled: false, endpoint: '', protocol: 'http/json',
+    enabled: false, endpoint: '', protocol: 'http/json', logs_enabled: true,
     timeout_ms: 5000, batch_size: 512, flush_interval_seconds: 15,
     allow_private_endpoint: false, auth_header_name: 'authorization', max_attempts: 5,
   },
@@ -151,7 +153,6 @@ export function exporterMayReceiveSecret(endpoint: string): boolean {
   } catch { return false; }
 }
 
-export const exporterMayReceiveEnvHeaders = exporterMayReceiveSecret;
 
 /** Merge an untrusted stored value over the shipped defaults, clamping every knob. Never throws. */
 export function normalizeOtelSettings(raw: unknown): OtelSettings {
@@ -173,7 +174,8 @@ export function normalizeOtelSettings(raw: unknown): OtelSettings {
     exporter: {
       enabled: bool(ex.enabled, d.exporter.enabled),
       endpoint: safeExporterEndpoint(endpoint),
-      protocol: 'http/json',
+      protocol: ex.protocol === 'grpc' ? 'grpc' : 'http/json',
+      logs_enabled: bool(ex.logs_enabled, d.exporter.logs_enabled),
       timeout_ms: clamp(ex.timeout_ms, 100, 60_000, d.exporter.timeout_ms),
       batch_size: clamp(ex.batch_size, 1, 10_000, d.exporter.batch_size),
       flush_interval_seconds: clamp(ex.flush_interval_seconds, 1, 3600, d.exporter.flush_interval_seconds),
@@ -631,6 +633,52 @@ export function otlpMetricsPayload(snapshot: RedSnapshot[], settings: OtelSettin
       }],
     }],
   };
+}
+
+/** OTLP ExportLogsServiceRequest (JSON): one log record per span outcome.
+ * Body and attributes are status words and safe labels only — zero secrets,
+ * no request/response bodies, no error text. */
+export function otlpLogsPayload(spans: SpanRecord[], settings: OtelSettings): Record<string, unknown> {
+  return {
+    resourceLogs: [{
+      resource: {
+        attributes: otlpAttributes({
+          'service.name': settings.service_name,
+          'deployment.environment.name': settings.environment,
+        }),
+      },
+      scopeLogs: [{
+        scope: { name: 'sham.observability', version: '1.0.0' },
+        logRecords: spans.map((s) => ({
+          timeUnixNano: String(BigInt(s.start_unix_ms) * 1_000_000n + BigInt(Math.round(s.duration_ms * 1_000_000))),
+          observedTimeUnixNano: String(BigInt(s.start_unix_ms) * 1_000_000n),
+          severityNumber: s.status === 'error' ? 17 : 9,
+          severityText: s.status === 'error' ? 'ERROR' : 'INFO',
+          body: { stringValue: `${s.name} ${s.status}` },
+          attributes: otlpAttributes({
+            ...s.attributes,
+            'sham.span.kind': s.kind,
+            'sham.duration_ms': Math.round(s.duration_ms * 100) / 100,
+            ...(s.request_id ? { 'sham.request_id': s.request_id } : {}),
+            ...(s.connector_key ? { 'sham.connector_key': s.connector_key } : {}),
+          }),
+          traceId: s.trace_id,
+          spanId: s.span_id,
+        })),
+      }],
+    }],
+  };
+}
+
+/** Config fingerprint (package 40, point 4): binds a connection-test result
+ * to the exact exporter shape it probed. The secret value never enters it. */
+export function exporterFingerprint(settings: OtelSettings): string {
+  const e = settings.exporter;
+  return createHash('sha256').update(JSON.stringify({
+    endpoint: e.endpoint, protocol: e.protocol, logs_enabled: e.logs_enabled,
+    allow_private_endpoint: e.allow_private_endpoint,
+    auth_header_name: e.auth_header_name, service_name: settings.service_name,
+  })).digest('hex').slice(0, 32);
 }
 
 /* ------------------------------------------------------------------ */
