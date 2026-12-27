@@ -1,6 +1,6 @@
 # API verb segments — inventory and classification
 
-Re-measured 2026-12-27 on carrier #4420 (e-sign envelope lifecycle, points 24/48) unioned with current main: the grown segments (`sweep` 1 -> 2, `POST /integrations/esign/sweep`; `verify` 4 -> 5, `GET /integrations/esign/envelopes/:id/verify`; `void` 3 -> 4, `POST /integrations/esign/envelopes/:id/void`) keep the classification of their existing rows below — the same job/operation and workflow-transition actions on the e-sign envelope resource — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+Re-measured 2026-12-27 on carrier #4420 (e-sign envelope lifecycle, points 24/48) unioned with current main: the grown segments (`sweep` 1 -> 2, `POST /integrations/esign/sweep`; `verify` 4 -> 5, `GET /integrations/esign/envelopes/:id/verify`; `void` 3 -> 4, `POST /integrations/esign/envelopes/:id/void`; `sync` 9 -> 10, `POST /integrations/esign/sync`) keep the classification of their existing rows below — the same job/operation and workflow-transition actions on the e-sign envelope resource — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 
 Re-measured 2026-12-25 on carrier #4413 (contractors/vendors portal workspace 12730) unioned with #4412 head 0b9439b624aa: the grown segments (`decide` 13 -> 14 on `POST /portal/admin/date-proposals/:id/decide`, `download` 18 -> 19 on `GET /portal/documents/download/:token`) keep the classification of their existing rows below — the same workflow-transition decision and file-transfer actions on the portal resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-25 on carrier #4417 (on-prem pull updater + support centre, items 118-129): the grown segments (`approve` 7 -> 8, `POST /settings/updater/approve`; `import` 11 -> 12, `POST /settings/updater/import`; `preview` 10 -> 11, `POST /support-centre/diagnostics/preview`; `send` 2 -> 3, `POST /support-centre/tickets/:id/send`; `transition` 27 -> 28, `POST /support-centre/tickets/:id/transition`) keep the classification of their existing rows below — the same workflow-transition, file-transfer and job/operation actions on the updater and support-ticket resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
@@ -42,7 +42,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | Segment | Routes | Example |
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
-| `sync` | 9 | `GET /settings/integrations/external/:kind/sync/links` |
+| `sync` | 10 | `GET /settings/integrations/external/:kind/sync/links`, `POST /integrations/esign/sync` (paginated inbound pull, 999948) |
 | `test` | 8 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302) |
 | `evaluate` | 3 | `POST /approval-quorum/evaluate` |
 | `generate` | 4 | `POST /library/forms/:id/generate`, `POST /admin/web-push/generate` (VAPID generation, item 23) |
