@@ -35770,6 +35770,48 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/outbound/destinations/{id}/test-connection:
+    post:
+      tags: [settings]
+      operationId: outboundDestinationTestConnection
+      summary: Test Connection before activation (packages 6/9, audited)
+      description: |
+        Synchronous pinned-SSRF test post through the saved webhook/chat/custom
+        destination, works while OFF. On success returns a non-secret fingerprint
+        and the activation proof required to activate within 10 minutes without
+        changing target or events. Secret never returned.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3, maxLength: 1000}}}
+      responses:
+        '200': {description: Test result with fingerprint/proof., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/outbound/destinations/{id}:
+    delete:
+      tags: [settings]
+      operationId: deleteOutboundDestination
+      summary: Full-delete a destination (deliveries + sealed secret, audited)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/channels/{key}:
+    delete:
+      tags: [settings]
+      operationId: deleteCustomChannel
+      summary: Full-delete a custom channel (definition + sealed secret, audited)
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {name: reason, in: query, required: true, schema: {type: string, minLength: 3, maxLength: 1000}}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/outbound/deliveries:
     get:
       tags: [settings]

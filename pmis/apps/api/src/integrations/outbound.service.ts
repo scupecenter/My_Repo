@@ -22,6 +22,7 @@ import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "
 import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition } from "../notifications/custom-channel";
 import { validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
+import { activationProof, activationProofValid, proofFingerprint, ACTIVATION_PROOF_TTL_MS, connectorPackage } from "./framework/connector-package";
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
@@ -478,6 +479,16 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       if (bad) throw problems.validation([{ path: "/target", code: "invalid", message: bad }]);
       enc = b.secret ? encryptSecret(this.key(), did, Buffer.from(b.secret, "utf8")) : null;
     }
+    if (b.active && (b.kind === "webhook" || b.kind === "chat" || CUSTOM_KEY.test(b.kind))) {
+      // Test-fingerprint gate (packages 6 Custom / 9 Webhooks): activating needs a
+      // recent successful Test Connection of exactly this destination. Create OFF,
+      // test, then activate with the proof; changing target/events invalidates it.
+      const gateConfig = { id: did, kind: b.kind, target: b.target, events: [...b.events].sort() };
+      if (!!b.secret && activationProofValid(this.key(), b.activation_proof, b.kind, gateConfig, "")) {
+        throw problems.validation([{ path: "/active", code: "invalid",
+          message: "Test this destination successfully before activating it. Save it off, run Test Connection, then activate within 10 minutes without changing target or events." }]);
+      }
+    }
     const r = await this.db.tx.$queryRaw<{ j: OverviewJson }[]>(Prisma.sql`
       SELECT admin_save_outbound_destination(${did}::uuid, ${b.kind}::text, ${b.label}::text, ${target}::text, ${enc}::text,
         ${b.events}::text[], ${b.active}::boolean, ${b.reason}::text, ${b.registers}::text[]) AS j`);
@@ -494,12 +505,86 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     return r[0]!.j;
   }
 
-  /** GET /settings/integrations/outbound/deliveries */
-  async deliveries(auth: AuthContext) {
+  /** GET /settings/integrations/outbound/deliveries?limit=&cursor= (cursor pagination inbound, deduped by id). */
+  async deliveries(auth: AuthContext, limitRaw?: string, cursor?: string) {
     void auth;
     await this.access.requireAdmin("admin.settings", "view");
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT admin_outbound_deliveries(100::int) AS j`;
-    return { items: r[0]!.j };
+    const limit = Math.min(200, Math.max(1, Number(limitRaw) || 100));
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_outbound_deliveries_page(${limit}::int, ${cursor ?? null}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** POST /settings/integrations/outbound/destinations/:id/test-connection: synchronous
+   *  pinned-SSRF test post through the saved destination (works while OFF); on success
+   *  returns the test-fingerprint proof activation requires. Secret never returned. */
+  async testConnection(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const did = parse(uuidSchema, id);
+    const b = parse(outboundReasonSchema, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: { kind: string; target: string; events: string[]; secret_enc: string | null } }[]>(Prisma.sql`
+      SELECT admin_outbound_destination_test_target(${did}::uuid) AS j`);
+    const t = rows[0]!.j;
+    let error: string | null = null;
+    if (t.kind === "webhook" || t.kind === "chat" || CUSTOM_KEY.test(t.kind)) {
+      const url = t.kind === "chat" && t.secret_enc
+        ? decryptSecret(this.key(), did, t.secret_enc).toString("utf8") : t.target;
+      const bad = await checkWebhookUrl(url);
+      if (bad) error = `provider URL refused: ${bad}`;
+      else {
+        const secret = t.kind === "webhook" && t.secret_enc
+          ? decryptSecret(this.key(), did, t.secret_enc).toString("utf8") : "";
+        const body = JSON.stringify({ event: "test", title: "Test connection", at: new Date().toISOString() });
+        const headers: Record<string, string> = { "content-type": "application/json" };
+        if (secret) headers["x-signature"] = `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
+        const res = await this.postGuardedForTest(url, headers, body);
+        if (!res.ok) error = res.error;
+      }
+    } else {
+      error = "Test Connection is available for webhook, chat and custom destinations.";
+    }
+    if (error) return { ok: false, detail: error, fingerprint: null, activation_proof: null };
+    const exp = Date.now() + ACTIVATION_PROOF_TTL_MS;
+    const proof = activationProof(this.key(), t.kind,
+      { id: did, kind: t.kind, target: t.target, events: [...t.events].sort() }, "", exp);
+    return { ok: true, detail: "The provider accepted the test post.", fingerprint: proofFingerprint(proof),
+      activation_proof: proof, activation_proof_expires_at: new Date(exp).toISOString(), reason: b.reason };
+  }
+
+  private async postGuardedForTest(url: string, headers: Record<string, string>, body: string): Promise<{ ok: boolean; error: string | null }> {
+    const resolved = await resolveWebhookUrl(url);
+    if ("error" in resolved) return { ok: false, error: resolved.error };
+    try {
+      const status = await requestPinnedHttps(resolved.target, { method: "POST", headers, body });
+      return status >= 200 && status < 300 ? { ok: true, error: null } : { ok: false, error: `provider answered ${status}` };
+    } catch { return { ok: false, error: "provider request failed" }; }
+  }
+
+  /** DELETE destination (full-delete lifecycle): deliveries + destination + sealed secret
+   *  removed in one audited door; audit history stays. */
+  async deleteDestination(_auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const did = parse(uuidSchema, id);
+    const b = parse(outboundReasonSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_delete_outbound_destination(${did}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** DELETE custom channel (full-delete lifecycle): definition + sealed secret removed. */
+  async deleteCustomChannel(_auth: AuthContext, key: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const ck = parse(outboundChannelKeySchema, key);
+    if (!CUSTOM_KEY.test(ck)) throw problems.validation([{ path: "/key", code: "invalid", message: "Only a custom channel can be deleted this way." }]);
+    const b = parse(outboundReasonSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_delete_custom_channel(${ck}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** Unified catalogue entries for packages 6/9 (ar/en, OFF, sealed fields). */
+  connectorCatalogue() {
+    return [connectorPackage("custom"), connectorPackage("webhooks")];
   }
 
   /** GET /settings/integrations/outbound/channels */

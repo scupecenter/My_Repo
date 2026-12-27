@@ -1,0 +1,1 @@
+- Custom/Webhooks (packages 6/9): destinations OFF by default, Test Connection fingerprint proof before activation, full-delete destination/custom channel, cursor-paginated delivery log, FORCE RLS (12732). Pinned SSRF, retry/DLQ/requeue, dedupe and sealed secrets unchanged; no env.

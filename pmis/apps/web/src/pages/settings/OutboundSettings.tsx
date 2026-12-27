@@ -56,7 +56,7 @@ export function OutboundSettings() {
   const [secret, setSecret] = useState("");
   const [events, setEvents] = useState<string[]>([]);
   const [registers, setRegisters] = useState<string[]>([]);
-  const [active, setActive] = useState(true);
+  const [active, setActive] = useState(false); // OFF by default: test before activating
   if (!q.data) return <QueryFallback queries={[q]} testid="outbound-loading" />;
   const s = q.data;
   const close = () => setDlg(null);
@@ -71,7 +71,7 @@ export function OutboundSettings() {
     setSecret("");
     setEvents(d?.events ?? []);
     setRegisters(d?.registers ?? []);
-    setActive(d?.active ?? true);
+    setActive(d?.active ?? false);
     setDlg({ t: "dest", dest: d });
   };
   const toggleReg = (e: string) => setRegisters((v) => (v.includes(e) ? v.filter((x) => x !== e) : [...v, e]));
