@@ -11,6 +11,7 @@ import { parse } from "../common/zod";
 import { ProblemException, problems } from "../common/problem";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbCallService } from "../db/db-call.service";
+import { googleRetryDelayMs, shouldRetryGoogle } from "./maps-google-retry";
 import { autocompleteQuerySchema, geocodeQuerySchema, mapGoogleKeyPutSchema, mapGoogleKeyTestSchema, placeParamSchema, placeQuerySchema, reverseQuerySchema, routeQuerySchema, tileParamsSchema } from "./maps-google.schema";
 
 type GoogleTileSource = "self_hosted" | "google";
@@ -245,6 +246,15 @@ export class MapsGoogleService {
     if (!b.key || !GOOGLE_KEY_RE.test(b.key)) {
       throw problems.validation([{ path: "/key", code: "invalid", message: "A Google Maps API key." }]);
     }
+    // Point 26 (test-before-activation): a key is stored only after Google has
+    // accepted it for every configured service, so Google can never be switched
+    // on with an unproven key. The test counts against the monthly caps like
+    // any paid call; a refused key saves nothing and the stored key is untouched.
+    const proof = await this.testKey(auth, { key: b.key });
+    if (!proof.ok) {
+      throw problems.validation([{ path: "/key", code: "connection_failed", message: proof.detail }],
+        "The Google Maps key was not saved: the connection test failed, so nothing was stored.");
+    }
     const enc = encryptSecret(this.encKey(), "map-google", Buffer.from(b.key, "utf8"));
     const saved = await this.one<{ key_configured: boolean; version: number }>(
       auth, Prisma.sql`SELECT admin_set_map_google_key(${enc}::text, FALSE, ${b.reason}::text, ${version}::int) AS r`,
@@ -346,24 +356,37 @@ export class MapsGoogleService {
       return { error: "bad url" };
     }
     if (!GOOGLE_HOSTS.has(host)) return { error: "fixed hosts only" };
-    try {
-      const res = await fetch(url, {
-        method,
-        headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...headers },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      let json: Record<string, unknown> = {};
+    // Point 46: bounded retry of a read on 429/5xx/network (maps-google-retry);
+    // a billed POST is never retried. Each attempt keeps the same timeout,
+    // fixed host and manual redirects; the key stays out of logs and errors.
+    for (let attempt = 0; ; attempt++) {
       try {
-        const j = (await res.json()) as unknown;
-        if (j && typeof j === "object") json = j as Record<string, unknown>;
-      } catch {
-        json = {};
+        const res = await fetch(url, {
+          method,
+          headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...headers },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          redirect: "manual",
+          signal: AbortSignal.timeout(TIMEOUT_MS),
+        });
+        let json: Record<string, unknown> = {};
+        try {
+          const j = (await res.json()) as unknown;
+          if (j && typeof j === "object") json = j as Record<string, unknown>;
+        } catch {
+          json = {};
+        }
+        if (shouldRetryGoogle(method, res.status, attempt)) {
+          await new Promise((r) => setTimeout(r, googleRetryDelayMs(attempt)));
+          continue;
+        }
+        return { status: res.status, json };
+      } catch (e) {
+        if (shouldRetryGoogle(method, null, attempt)) {
+          await new Promise((r) => setTimeout(r, googleRetryDelayMs(attempt)));
+          continue;
+        }
+        return { error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "request failed" };
       }
-      return { status: res.status, json };
-    } catch (e) {
-      return { error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "request failed" };
     }
   }
 

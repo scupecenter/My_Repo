@@ -9,6 +9,7 @@ import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { MapsGoogleController } from '../src/maps/maps-google.controller';
 import { MAP_SETTINGS_CATALOGUE } from '../src/maps/maps-google.schema';
 import { GOOGLE_MAPS_USER_AGENT, GOOGLE_RATE_LIMITS, MapsGoogleService, googleSessionCacheKey } from '../src/maps/maps-google.service';
+import { googleRetryDelayMs, shouldRetryGoogle } from '../src/maps/maps-google-retry';
 
 /**
  * Migration 9635, contract 0.15.9635 (audit gap #11): Google Maps as a settings option next to the self-hosted tiles.
@@ -25,6 +26,13 @@ let delegateAll: Actor;
 let outsider: Actor;
 
 beforeAll(async () => {
+  // Point 26: saving a key first proves it against Google; in tests Google is
+  // a stub that accepts, so nothing leaves the process and no real key is used.
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const u = String(url);
+    if (u.includes('createSession')) return { status: 200, json: async () => ({ session: 'sess-ci', expiry: new Date(Date.now() + 3_600_000).toISOString() }) };
+    return { status: 200, json: async () => ({ status: 'ZERO_RESULTS', results: [] }) };
+  }));
   // Serialise with the other suites that write the shared ui.features row (see helpers).
   uiLock = await uiFeaturesLock();
   app = await startApp();
@@ -36,6 +44,7 @@ beforeAll(async () => {
   outsider = await actor(app, db, { level: 'view', grants: G('my_work', 'view'), regions: [4], modules: null });
 }, 600_000);   // waiting for the ui.features lock can outlast the 120 s hook timeout
 afterAll(async () => {
+  vi.unstubAllGlobals();
   await db.end();
   await app.close();
   await releaseUiFeaturesLock(uiLock);
@@ -223,7 +232,7 @@ describe('Google paid-door guards (unit)', () => {
       if (u.includes('2dtiles')) {
         return { status: 200, arrayBuffer: async () => new Uint8Array([1, 2]).buffer, headers: { get: () => 'image/png' } };
       }
-      return { status: 200, json: async () => ({ results: [{ formatted_address: 'Tripoli', place_id: 'p1', geometry: { location: { lat: 32.9, lng: 13.2 } } }] }) };
+      return { status: 200, json: async () => ({ status: 'OK', results: [{ formatted_address: 'Tripoli', place_id: 'p1', geometry: { location: { lat: 32.9, lng: 13.2 } } }] }) };
     });
     vi.stubGlobal('fetch', fn);
     return fn;
@@ -335,6 +344,38 @@ describe('Google paid-door guards (unit)', () => {
     expect(refused.detail).toContain('Geocoding: ok');
     expect(JSON.stringify(refused)).not.toContain('ENTERED-FAKE');
     await expect(svc.testKey(auth, { key: 'short' })).rejects.toSatisfy((e: unknown) => statusOf(e) === 422);
+  });
+
+  it('point 26: a key Google refuses is not saved; a proven key is', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 403, json: async () => ({ status: 'REQUEST_DENIED', results: [] }) })));
+    const { svc } = fakeMaps();
+    await expect(svc.saveKey(auth, '"0"', { key: 'REFUSED-FAKE-GOOGLE-KEY-000000000', reason: 'Rotate' }))
+      .rejects.toSatisfy((e: unknown) => statusOf(e) === 422);
+    const fn = fetchStub();
+    const saved = await svc.saveKey(auth, '"0"', { key: 'PROVEN-FAKE-GOOGLE-KEY-0000000000', reason: 'Rotate' });
+    expect(saved).toBeTruthy();
+    expect(fn.mock.calls.length).toBeGreaterThan(0); // the proof really called Google first
+  });
+
+  it('point 46: a read retries 429/5xx/network twice, a billed POST never retries', async () => {
+    expect(shouldRetryGoogle('GET', 429, 0)).toBe(true);
+    expect(shouldRetryGoogle('GET', 503, 1)).toBe(true);
+    expect(shouldRetryGoogle('GET', null, 0)).toBe(true);
+    expect(shouldRetryGoogle('GET', 503, 2)).toBe(false);
+    expect(shouldRetryGoogle('GET', 403, 0)).toBe(false);
+    expect(shouldRetryGoogle('POST', 503, 0)).toBe(false);
+    expect(googleRetryDelayMs(0)).toBe(250);
+    expect(googleRetryDelayMs(1)).toBe(750);
+    // End to end: geocoding survives one transient 503 from Google.
+    let calls = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      calls++;
+      if (calls === 1) return { status: 503, json: async () => ({}) };
+      return { status: 200, json: async () => ({ status: 'OK', results: [{ formatted_address: 'Tripoli', geometry: { location: { lat: 32.9, lng: 13.2 } } }] }) };
+    }));
+    const { svc } = fakeMaps();
+    expect((await svc.geocode(auth, { q: 'Tripoli' })).results).toHaveLength(1);
+    expect(calls).toBe(2);
   });
 
   it('serves paid tiles with a private cache header, never public', async () => {
