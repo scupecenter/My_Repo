@@ -4,6 +4,7 @@ import {
   useOmConnectorConfig, useOmConnectorSave, useOmConnectorTest, useOmConnectorWipe,
   useOmResolveUnmapped, useOmUnmapped,
 } from "../api/omConnector";
+import { omConnectorHomeCards } from "../../connectmobile/src/om-connector";
 
 const KEYS = ["om.oss_ingestion", "om.snmp_syslog", "om.kafka_mqtt_bridge"] as const;
 
@@ -12,7 +13,7 @@ const KEYS = ["om.oss_ingestion", "om.snmp_syslog", "om.kafka_mqtt_bridge"] as c
  * delete and the unmapped-alarm mapping queue. No parallel delivery
  * queue exists: bridge publishes are synchronous. */
 export function OmConnectorIngest() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const unmapped = useOmUnmapped();
   const test = useOmConnectorTest();
   const config = useOmConnectorConfig();
@@ -50,6 +51,19 @@ export function OmConnectorIngest() {
         {t("omconn.reason")}
         <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
+      <ul className="space-y-1 text-sm" data-testid="om-connector-home-cards">
+        {omConnectorHomeCards(
+          (config.data ?? {}) as Record<string, { enabled?: boolean } | undefined>,
+          unmapped.data ?? [],
+        ).map((card) => (
+          <li key={card.key} data-testid={`om-home-${card.key}`}>
+            {i18n.language.startsWith("ar") ? card.nameAr : card.nameEn}
+            {" · "}{card.enabled ? t("omconn.on") : t("omconn.off")}
+            {" · "}{card.unmapped.total} ({card.unmapped.critical}/{card.unmapped.high})
+            {" · "}{i18n.language.startsWith("ar") ? card.worstSeverityLabelAr : card.worstSeverityLabelEn}
+          </li>
+        ))}
+      </ul>
       {KEYS.map((key) => {
         const cfg = config.data?.[key];
         const secretFields = (cfg?.secret_fields as string[] | undefined) ?? [];
