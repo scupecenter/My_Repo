@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { EntityRelatedService } from './entity-related.service';
@@ -11,5 +11,11 @@ export class EntityRelatedController {
   @Get(':kind/:id/related')
   related(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string) {
     return this.svc.related(auth, kind, id);
+  }
+
+  /** Relationship & Trigger Impact View: multi-level paths, affected link_triggers/automation_flows and an optional value trace, before editing. Read only. */
+  @Get(':kind/:id/impact')
+  impact(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string, @Query() q: Record<string, unknown>) {
+    return this.svc.impact(auth, kind, id, q);
   }
 }

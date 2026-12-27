@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { API_BASE } from '@/api/client';
 import type { RegisterRecord } from '@/api/types';
 import { server } from '@/mocks/server';
-import { renderApp, signIn } from '@/test/utils';
+import { readSelectOptions, renderApp, signIn } from '@/test/utils';
 import { Balance, ExtendBooking, MembersEditor, ReadinessBadge, VehiclePicker } from './AssignmentPanels';
 
 const rec = (data: Record<string, unknown>) => ({ id: 'r1', data } as unknown as RegisterRecord);
@@ -33,7 +33,8 @@ describe('Assignment panels (contract 0.15.0)', () => {
     let url = '';
     server.use(http.get(`${API_BASE}/fleet/availability`, ({ request }) => { url = request.url; return HttpResponse.json({ items: [{ vehicle_id: 'v1', plate_no: 'LY-123', vehicle_type: 'pickup' }] }); }));
     renderApp(<VehiclePicker value="" onChange={() => undefined} from="2026-11-10" to="2026-11-12" vehicleType="pickup" />);
-    expect(await screen.findByRole('option', { name: /LY-123/ })).toBeInTheDocument();
+    const vehicle = await screen.findByTestId('reg-field-vehicle_id');
+    await waitFor(async () => expect((await readSelectOptions(userEvent.setup(), vehicle)).some((o) => /LY-123/.test(o.label))).toBe(true));
     expect(url).toContain('from=2026-11-10');
     expect(url).toContain('vehicle_type=pickup');
   });

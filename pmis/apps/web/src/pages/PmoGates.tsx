@@ -9,6 +9,7 @@ import { PmoGovernancePanel } from '@/components/PmoGovernancePanel';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { Select } from '@/components/ui/Select';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DECISIONS = ['go', 'hold', 'recycle', 'kill'] as const;
@@ -81,11 +82,11 @@ export function PmoGates() {
       <div className="flex flex-wrap items-end gap-2">
         <label className="block text-sm">
           {t('stageGates.subject_kind')}
-          <select className="input mt-1 block" data-testid="pmo-gates-kind" value={kind}
+          <Select className="input mt-1 block" data-testid="pmo-gates-kind" value={kind}
             onChange={(e) => setKind(e.target.value as 'project' | 'site')}>
             <option value="project">{t('stageGates.subject_project')}</option>
             <option value="site">{t('stageGates.subject_site')}</option>
-          </select>
+          </Select>
         </label>
         <label className="block grow text-sm">
           {t('stageGates.subject_id')}
@@ -148,21 +149,21 @@ export function PmoGates() {
             <div className="flex flex-wrap gap-2">
               <label className="block text-sm">
                 {t('stageGates.gate')}
-                <select className="input mt-1 block" data-testid="pmo-gates-gate-select"
+                <Select className="input mt-1 block" data-testid="pmo-gates-gate-select"
                   value={selectedGate?.gate_key ?? ''} onChange={(e) => { setGateKey(e.target.value); setEvidence({}); }}>
                   {gates.map((g) => (
                     <option key={g.gate_key} value={g.gate_key}>{(ar && g.name_ar) || g.name_en}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label className="block text-sm">
                 {t('stageGates.decision')}
-                <select className="input mt-1 block" data-testid="pmo-gates-decision" value={decision}
+                <Select className="input mt-1 block" data-testid="pmo-gates-decision" value={decision}
                   onChange={(e) => setDecision(e.target.value as (typeof DECISIONS)[number])}>
                   {DECISIONS.map((d) => (
                     <option key={d} value={d}>{t(`stageGates.decision_${d}`)}</option>
                   ))}
-                </select>
+                </Select>
               </label>
             </div>
             {evidenceItems.length > 0 && (

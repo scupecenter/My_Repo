@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useRegisterLinkHealth, type RegisterLinkHealth } from '@/api/p4c';
 import { useRegisterDefs } from '@/api/registers';
 import { useRegisterLinkCatalogue } from '@/api/registerLinks';
+import { Select } from '@/components/ui/Select';
 
 type Show = 'all' | 'broken' | 'empty' | 'healthy';
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -53,9 +54,9 @@ export function LinkHealthPanel() {
       <p className="text-sm text-mute">{t('links.health_hint')}</p>
       <div className="flex flex-wrap items-center gap-2">
         <input className="input w-56" data-testid="link-health-search" aria-label={t('links.health_search')} placeholder={t('links.health_search')} value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className="input w-44" data-testid="link-health-show" aria-label={t('links.health_show')} value={show} onChange={(e) => setShow(e.target.value as Show)}>
+        <Select className="input w-44" data-testid="link-health-show" aria-label={t('links.health_show')} value={show} onChange={(e) => setShow(e.target.value as Show)}>
           {(['all', 'broken', 'empty', 'healthy'] as const).map((s) => <option key={s} value={s}>{t(`links.health_show_${s}`)}</option>)}
-        </select>
+        </Select>
       </div>
       <ul className="space-y-2 text-sm">
         {rows.map((l) => {

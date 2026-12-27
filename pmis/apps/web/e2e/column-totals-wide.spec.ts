@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { answerAnnouncements, login } from './helpers';
+import { pickSelect } from './select';
 
 // The totals row of the register wide table (stacked on #811, same feature as the register grid totals row). EN, AR, and a 390px phone.
 for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale: 'en', w: 390 }] as const) {
@@ -12,8 +13,8 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     const row = page.getByTestId('register-wide-table-totals');
     if (await row.count()) {
       await expect(row).toBeVisible();
-      const fn = row.locator('select').first();
-      await fn.selectOption('count');
+      const fn = row.getByRole('combobox').first();
+      await pickSelect(page, fn, 'count');
       await expect(row.locator('[data-fn="count"]').first()).toBeVisible();
       await page.screenshot({ path: `test-results/totals-wide-${c.locale}-${c.w}.png` });
     }

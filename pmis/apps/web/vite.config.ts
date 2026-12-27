@@ -115,7 +115,7 @@ export default defineConfig({
   plugins: [react(), securityHeadersMeta(), i18nCore()],
   resolve: { alias: { '@': path.resolve(__dirname, 'src') } },
   // Hybrid / real mode in `npm run dev`: set VITE_PROXY_TARGET (for example https://pmis.example.internal) to forward /api to that server.
-  server: { fs: { allow: ['.', '../api/src/reports', '../api/src/messages/link-url.ts', '../api/src/settings/ui-pref-options.ts', '../api/src/ask/plc-draft-ask.rules.ts', '../api/src/registers/quality-capa.rules.ts'] }, port: 5173, proxy: process.env.VITE_PROXY_TARGET ? { '/api': { target: process.env.VITE_PROXY_TARGET, changeOrigin: true } } : undefined, headers: { ...FRAME_HEADERS, 'Content-Security-Policy': DEV_CSP } },
+  server: { fs: { allow: ['.', '../api/src/reports', '../api/src/messages/link-url.ts', '../api/src/platform/ui-pref-options.ts', '../api/src/ask/plc-draft-ask.rules.ts', '../api/src/registers/quality-capa.rules.ts'] }, port: 5173, proxy: process.env.VITE_PROXY_TARGET ? { '/api': { target: process.env.VITE_PROXY_TARGET, changeOrigin: true } } : undefined, headers: { ...FRAME_HEADERS, 'Content-Security-Policy': DEV_CSP } },
   preview: { headers: { ...FRAME_HEADERS, 'Content-Security-Policy': PROD_CSP } },
   test: {
     environment: 'jsdom',

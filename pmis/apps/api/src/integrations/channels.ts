@@ -37,7 +37,7 @@ function telegramAdapter(fetchFn: FetchLike): ProviderAdapter {
       if ("error" in r) return { ok: false, retry: true, error: r.error };
       const c = classify(r.http);
       const result = r.json.result as Record<string, unknown> | undefined;
-      return c.ok ? { ok: true, retry: false, http: r.http, id: result?.message_id !== undefined ? String(result.message_id) : undefined } : { ok: false, retry: c.retry, http: r.http, error: `HTTP ${r.http}` };
+      return c.ok ? { ok: true, retry: false, http: r.http, id: result?.message_id !== undefined ? String(result.message_id) : undefined } : { ok: false, retry: c.retry, http: r.http, error: `HTTP ${r.http}`, retryAfterSeconds: r.retryAfterSeconds };
     },
   };
 }
@@ -71,7 +71,7 @@ function whatsappAdapter(fetchFn: FetchLike): ProviderAdapter {
       if ("error" in r) return { ok: false, retry: true, error: r.error };
       const c = classify(r.http);
       const msgs = r.json.messages as { id?: unknown }[] | undefined;
-      return c.ok ? { ok: true, retry: false, http: r.http, id: str(msgs?.[0]?.id) } : { ok: false, retry: c.retry, http: r.http, error: `HTTP ${r.http}` };
+      return c.ok ? { ok: true, retry: false, http: r.http, id: str(msgs?.[0]?.id) } : { ok: false, retry: c.retry, http: r.http, error: `HTTP ${r.http}`, retryAfterSeconds: r.retryAfterSeconds };
     },
   };
 }
