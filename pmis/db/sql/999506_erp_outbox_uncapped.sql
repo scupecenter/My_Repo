@@ -3,9 +3,9 @@
 -- ERP writes already land only in automation_event_outbox (999504); the
 -- outbox_pending counters and the connection delete now read/delete that
 -- same queue instead of the parallel integration_outbox, and any ERP rows
--- left there are moved over and removed. The central integration_outbox
--- table itself stays for the non-ERP registers that still use it; no ERP
--- code reads or writes it after this migration. Records/relations/DLQ
+-- left there are moved over and removed; no ERP code reads or writes the
+-- parallel table after this migration, and 9999991 moves every non-ERP
+-- user onto the same one outbox and drops the parallel table. Records/relations/DLQ
 -- lists take NULL = all rows: the 500/200 door caps are gone.
 -- Adds no table, no trigger, no role, no permission key.
 
@@ -18,9 +18,8 @@ BEGIN
       (dedupe_key, source, event, subject, subject_key, status, attempts, last_error, created_at, updated_at)
     SELECT left('erp:outbox:' || o.id::text, 240), 'erp', o.op,
       jsonb_build_object('register', o.register_key, 'record_id', o.record_id, 'payload', o.payload),
-      public.automation_event_subject_key('erp', o.op,
-        jsonb_build_object('register', o.register_key, 'record_id', o.record_id)),
-      'pending', 0, NULL, o.created_at, o.created_at
+      left('erp:' || o.register_key, 240),
+      'pending', 0, NULL, o.occurred_at, o.occurred_at
     FROM public.integration_outbox o WHERE o.register_key LIKE 'erp:%'
     ON CONFLICT (dedupe_key) DO NOTHING;
     DELETE FROM public.integration_outbox WHERE register_key LIKE 'erp:%';

@@ -33,9 +33,8 @@ BEGIN
       (dedupe_key, source, event, subject, subject_key, status, attempts, last_error, created_at, updated_at)
     SELECT left('erp:outbox:' || o.id::text, 240), 'erp', o.op,
       jsonb_build_object('register', o.register_key, 'record_id', o.record_id, 'payload', o.payload),
-      public.automation_event_subject_key('erp', o.op,
-        jsonb_build_object('register', o.register_key, 'record_id', o.record_id)),
-      'pending', 0, NULL, o.created_at, o.created_at
+      left('erp:' || o.register_key, 240),
+      'pending', 0, NULL, o.occurred_at, o.occurred_at
     FROM public.integration_outbox o WHERE o.register_key LIKE 'erp:%'
     ON CONFLICT (dedupe_key) DO NOTHING;
     DELETE FROM public.integration_outbox WHERE register_key LIKE 'erp:%';
@@ -63,7 +62,7 @@ BEGIN
     (dedupe_key, source, event, subject, subject_key, status, attempts)
   VALUES (left('erp:' || p_entity || ':' || p_op || ':' || md5(v_subject::text), 240),
     'erp', p_op, v_subject,
-    public.automation_event_subject_key('erp', p_op, v_subject), 'pending', 0)
+    left('erp:' || p_entity || ':' || p_op, 240), 'pending', 0)
   ON CONFLICT (dedupe_key) DO UPDATE SET updated_at = clock_timestamp()
   RETURNING id INTO v_id;
   RETURN jsonb_build_object('enqueued', true, 'id', v_id, 'outbox', 'automation_event_outbox');

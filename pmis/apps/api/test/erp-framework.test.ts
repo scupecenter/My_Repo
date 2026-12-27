@@ -177,3 +177,44 @@ describe('erp audit wave: native write/read wiring, caps, one outbox', () => {
     expect(mig2).toContain('erp_relations_json');
   });
 });
+
+describe('one outbox: non-ERP integration queue unified (9999991)', () => {
+  it('9999991 moves every non-ERP user to automation_event_outbox and drops the parallel table', () => {
+    const mig3 = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9999991_integration_outbox_one_queue', 'migration.sql'), 'utf8');
+    const mirror3 = readFileSync(join(root, 'db', 'sql', '9999991_integration_outbox_one_queue.sql'), 'utf8');
+    expect(mig3).toBe(mirror3);
+    expect(mig3).toContain('DROP TABLE IF EXISTS public.integration_outbox');
+    expect(mig3).toContain("source = 'integration'");
+    // every writer/reader/counter door restated on the one outbox
+    for (const door of [
+      'integration_outbox_enqueue', 'integration_outbox_claim', 'integration_outbox_done',
+      'integration_outbox_fail', 'integration_outbox_since', 'integration_outbox_purge',
+      'integration_deadletter_json', 'admin_integration_outbox_requeue',
+      'integration_outbound_build', 'integration_outbound_fanout',
+      'integration_rollback_preview', 'admin_integration_rollback',
+      'share_link_outbox', 'teams_decision_event',
+    ]) expect(mig3).toContain(`FUNCTION public.${door}`);
+    // deliveries rebound to the automation seq by FK, rows migrated first
+    expect(mig3).toContain('integration_deliveries_outbox_fk');
+    expect(mig3).toContain('REFERENCES public.automation_event_outbox (seq)');
+    expect(mig3).toContain("a.subject ->> 'legacy_id'");
+    // the automation drain never consumes integration/ERP rows
+    expect(mig3).toContain("x.source NOT IN ('integration', 'erp')");
+    // no door body reads or writes the parallel table after the move:
+    // the only legacy-table references are the guarded row copy, the
+    // reset-plan patch and the DROP itself.
+    const legacyRefs = mig3.split('\n').filter((l) => /FROM public\.integration_outbox|INTO public\.integration_outbox|UPDATE public\.integration_outbox|DELETE FROM public\.integration_outbox/.test(l));
+    expect(legacyRefs).toHaveLength(2);
+    expect(legacyRefs.every((l) => l.includes('FROM public.integration_outbox o WHERE'))).toBe(true);
+  });
+  it('999504/999506 ERP enqueue uses a real subject_key and occurred_at', () => {
+    for (const name of ['999504_erp_audit_completion', '999506_erp_outbox_uncapped']) {
+      const m = readFileSync(join(__dirname, '..', 'prisma', 'migrations', name, 'migration.sql'), 'utf8');
+      const mir = readFileSync(join(root, 'db', 'sql', `${name}.sql`), 'utf8');
+      expect(m).toBe(mir);
+      expect(m).not.toContain("automation_event_subject_key('erp'");
+      expect(m).not.toContain('o.created_at');
+      expect(m).toContain('o.occurred_at');
+    }
+  });
+});
