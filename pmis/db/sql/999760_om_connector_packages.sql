@@ -38,20 +38,53 @@ INSERT INTO public.settings_registry
    '[{"surface":"web","route":"/om/operations","en":"O&M operations board","ar":"لوحة تشغيل التشغيل والصيانة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
-CREATE OR REPLACE FUNCTION public.om_connector_unmapped_list() RETURNS jsonb
+-- Door guard: a session needs the corrective_work_orders grant for the
+-- action; the jobs worker (job_name, no actor) is the only other caller.
+CREATE OR REPLACE FUNCTION public.om_connector_guard(p_action text) RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_actor() IS NULL THEN
+    IF coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+      RAISE EXCEPTION 'om connector requires a session or a job'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN;
+  END IF;
+  IF NOT public.app_has_permission(public.app_actor(), 'corrective_work_orders',
+                                   p_action::"PermissionAction") THEN
+    RAISE EXCEPTION 'om connector: corrective_work_orders % required', p_action
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.om_connector_unmapped_list() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v text := nullif(current_setting('app.region_ids', true), '');
+BEGIN
+  PERFORM public.om_connector_guard('view');
   RETURN coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.started_at) FROM (
     SELECT id, source_ref, source_system, severity, alarm_code, started_at, occurrence_count
       FROM public.om_noc_events
      WHERE mapping_state = 'unmapped' AND restored_at IS NULL
+       AND (v IS NULL OR v = '*' OR region_id::text = ANY (string_to_array(v, ',')))
      ORDER BY started_at LIMIT 500) x), '[]'::jsonb);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.om_connector_unmapped_resolve(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.om_noc_events%ROWTYPE;
+DECLARE r public.om_noc_events%ROWTYPE; v_ok boolean; subj jsonb;
 BEGIN
+  PERFORM public.om_connector_guard('edit');
+  IF nullif(p ->> 'site_id', '') IS NOT NULL AND to_regclass('public.sites') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.sites WHERE id = $1)'
+      INTO v_ok USING (p ->> 'site_id')::uuid;
+    IF NOT v_ok THEN RETURN jsonb_build_object('ok', false, 'error', 'site_not_found'); END IF;
+  END IF;
+  IF nullif(p ->> 'asset_id', '') IS NOT NULL AND to_regclass('public.asset_lifecycle') IS NOT NULL THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.asset_lifecycle WHERE id = $1)'
+      INTO v_ok USING (p ->> 'asset_id')::uuid;
+    IF NOT v_ok THEN RETURN jsonb_build_object('ok', false, 'error', 'asset_not_found'); END IF;
+  END IF;
   IF nullif(p ->> 'site_id', '') IS NULL AND nullif(p ->> 'asset_id', '') IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'site_id_or_asset_id_required');
   END IF;
@@ -64,10 +97,19 @@ BEGIN
   IF r.id IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'error', 'unmapped_event_not_found');
   END IF;
+  subj := jsonb_build_object('noc_event_id', r.id, 'site_id', r.site_id,
+    'asset_id', r.asset_id, 'region_id', r.region_id,
+    'occurrence_key', 'om-connector-mapped:' || r.id::text, 'can_execute', false);
   INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
-  VALUES ('om-connector-mapped:' || r.id::text, 'om_connector', 'om.noc_event.mapped', 'om_noc_events', r.id::text)
+  VALUES ('om-connector-mapped:' || r.id::text, 'om_connector', 'om.noc_event.mapped', subj,
+          public.automation_event_subject_key(subj, 'om-connector-mapped:' || r.id::text))
   ON CONFLICT (dedupe_key) DO NOTHING;
   RETURN jsonb_build_object('ok', true, 'id', r.id, 'mapping_state', r.mapping_state);
+END $$;
+
+DO $$ BEGIN
+  ALTER FUNCTION public.om_connector_guard(text) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION public.om_connector_guard(text) FROM PUBLIC;
 END $$;
 
 DO $$ DECLARE f text; BEGIN
@@ -94,6 +136,26 @@ UPDATE public.settings
        updated_at = now()
  WHERE key IN ('om.oss_ingestion', 'om.snmp_syslog', 'om.kafka_mqtt_bridge')
    AND value ?| ARRAY['machine_secret','mqtt_password','community','auth_key','priv_key','api_key','secret'];
+
+-- Sealed secrets must never surface through the settings catalogue/audit:
+-- sensitive masks the value in both readers (9640).
+UPDATE public.settings_registry SET sensitive = true, updated_at = now()
+ WHERE key IN ('om.oss_ingestion', 'om.snmp_syslog', 'om.kafka_mqtt_bridge')
+   AND sensitive IS NOT TRUE;
+
+-- Local entity FKs (late-bound, RESTRICT like the asset/serial FKs in 999751).
+DO $$ BEGIN
+  IF to_regclass('public.sites') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'om_noc_events_site_fk') THEN
+    ALTER TABLE public.om_noc_events ADD CONSTRAINT om_noc_events_site_fk
+      FOREIGN KEY (site_id) REFERENCES public.sites(id) ON DELETE RESTRICT;
+  END IF;
+  IF to_regclass('public.sites') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'om_telemetry_site_fk') THEN
+    ALTER TABLE public.om_telemetry_readings ADD CONSTRAINT om_telemetry_site_fk
+      FOREIGN KEY (site_id) REFERENCES public.sites(id) ON DELETE RESTRICT;
+  END IF;
+END $$;
 
 UPDATE public.settings
    SET value = '{"region_id":null,"field_mapping":{},"base_url":null}'::jsonb || value, updated_at = now()
@@ -146,6 +208,7 @@ CREATE OR REPLACE FUNCTION public.om_connector_delivery_enqueue(p jsonb) RETURNS
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_connector_deliveries%ROWTYPE;
 BEGIN
+  PERFORM public.om_connector_guard('create');
   INSERT INTO public.om_connector_deliveries
     (dedupe_key, direction, protocol, topic, payload, max_attempts)
   VALUES (p ->> 'dedupe_key', coalesce(p ->> 'direction', 'publish'),
@@ -156,19 +219,21 @@ BEGIN
   RETURN to_jsonb(r);
 END $$;
 
--- Claim due deliveries (attempt counted at claim; SKIP LOCKED = one worker).
+-- Claim due publish deliveries (lease only; the attempt is counted at
+-- finish, so immediate attempts and poison rows dead-letter too).
 CREATE OR REPLACE FUNCTION public.om_connector_delivery_claim(p_limit int) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rows jsonb;
 BEGIN
+  PERFORM public.om_connector_guard('create');
   WITH due AS (
     SELECT id FROM public.om_connector_deliveries
-     WHERE status = 'pending' AND next_attempt_at <= now()
+     WHERE status = 'pending' AND direction = 'publish' AND next_attempt_at <= now()
      ORDER BY created_at LIMIT least(100, greatest(1, coalesce(p_limit, 20)))
      FOR UPDATE SKIP LOCKED),
   claimed AS (
     UPDATE public.om_connector_deliveries d
-       SET attempts = d.attempts + 1, updated_at = now(),
+       SET updated_at = now(),
            next_attempt_at = now() + interval '5 minutes'
       FROM due WHERE d.id = due.id
     RETURNING d.*)
@@ -178,29 +243,35 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.om_connector_delivery_finish(p jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.om_connector_deliveries%ROWTYPE; v_dead boolean;
+DECLARE r public.om_connector_deliveries%ROWTYPE; v_dead boolean; v_attempts int; subj jsonb;
 BEGIN
+  PERFORM public.om_connector_guard('create');
   SELECT * INTO r FROM public.om_connector_deliveries WHERE id = (p ->> 'id')::uuid FOR UPDATE;
   IF r.id IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'delivery_not_found'); END IF;
+  IF r.status <> 'pending' THEN RETURN to_jsonb(r) || jsonb_build_object('ok', true); END IF;
+  v_attempts := r.attempts + 1;
   IF coalesce((p ->> 'ok')::boolean, false) THEN
     UPDATE public.om_connector_deliveries
-       SET status = 'delivered', delivered_at = now(), last_error = NULL, updated_at = now()
+       SET status = 'delivered', attempts = v_attempts, delivered_at = now(),
+           last_error = NULL, updated_at = now()
      WHERE id = r.id RETURNING * INTO r;
   ELSE
-    v_dead := r.attempts >= r.max_attempts;
+    v_dead := v_attempts >= r.max_attempts;
     UPDATE public.om_connector_deliveries
        SET status = CASE WHEN v_dead THEN 'dead' ELSE 'pending' END,
+           attempts = v_attempts,
            last_error = left(coalesce(p ->> 'error', 'delivery failed'), 500),
            next_attempt_at = now() + make_interval(secs =>
-             least(3600, 5 * power(2, greatest(0, r.attempts - 1)))::int),
+             least(3600, 5 * power(2, greatest(0, v_attempts - 1)))::int),
            updated_at = now()
      WHERE id = r.id RETURNING * INTO r;
     IF v_dead THEN
+      subj := jsonb_build_object('delivery_id', r.id, 'topic', r.topic, 'protocol', r.protocol,
+        'attempts', r.attempts,
+        'occurrence_key', 'om-connector-dead:' || r.id::text, 'can_execute', false);
       INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
-      VALUES ('om-connector-dead:' || r.id::text, 'om_connector', 'om.connector.dead_letter',
-              jsonb_build_object('delivery_id', r.id, 'topic', r.topic, 'protocol', r.protocol,
-                                 'attempts', r.attempts, 'can_execute', false),
-              'om_connector_deliveries:' || r.id::text)
+      VALUES ('om-connector-dead:' || r.id::text, 'om_connector', 'om.connector.dead_letter', subj,
+              public.automation_event_subject_key(subj, 'om-connector-dead:' || r.id::text))
       ON CONFLICT (dedupe_key) DO NOTHING;
     END IF;
   END IF;
@@ -210,6 +281,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.om_connector_delivery_list() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  PERFORM public.om_connector_guard('view');
   RETURN coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.created_at DESC) FROM (
     SELECT id, dedupe_key, direction, protocol, topic, status, attempts, max_attempts,
            next_attempt_at, last_error, created_at, delivered_at
@@ -221,6 +293,7 @@ CREATE OR REPLACE FUNCTION public.om_connector_delivery_requeue(p jsonb) RETURNS
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r public.om_connector_deliveries%ROWTYPE;
 BEGIN
+  PERFORM public.om_connector_guard('edit');
   UPDATE public.om_connector_deliveries
      SET status = 'pending', attempts = 0, next_attempt_at = now(), updated_at = now()
    WHERE id = (p ->> 'id')::uuid AND status = 'dead'

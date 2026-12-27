@@ -13,6 +13,8 @@
   "omconn.deliveries": "تسليمات الجسر / الرسائل الميتة",
   "omconn.requeue": "إعادة إرسال",
   "omconn.unmapped": "إنذارات غير مربوطة",
+  "omconn.siteId": "معرف الموقع المحلي",
+  "omconn.resolve": "ربط بالموقع",
   "omconn.om.oss_ingestion": "OSS/NMS والقياس عن بعد",
   "omconn.om.snmp_syslog": "جامع SNMP وSyslog",
   "omconn.om.kafka_mqtt_bridge": "جسر Kafka وMQTT",

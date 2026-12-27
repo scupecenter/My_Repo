@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import { createSocket, type Socket as UdpSocket } from "node:dgram";
 import { connect, createServer, type Server, type Socket } from "node:net";
+import { createHash } from "node:crypto";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { applyContext, jobContext } from "../common/context";
@@ -101,12 +102,23 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     return out;
   }
   private fingerprint(key: ConnectorKey, cfg: Cfg): string {
-    return configFingerprint({ key, ...this.visible(key, cfg) });
+    // Bind the sealed secret itself (hash of the ciphertext, never shown):
+    // rotating a secret invalidates the Test even if presence is unchanged.
+    const sealed: Cfg = {};
+    for (const field of SECRET_FIELDS[key]) {
+      const enc = cfg[`${field}_enc`];
+      sealed[`${field}_sealed`] = typeof enc === "string" && enc
+        ? createHash("sha256").update(enc).digest("hex") : null;
+    }
+    return configFingerprint({ key, ...this.visible(key, cfg), ...sealed });
   }
   private async settings(key: ConnectorKey): Promise<Cfg> {
     const r = await this.db.tx.$queryRaw<{ value: Cfg }[]>`
       SELECT value FROM public.settings WHERE key = ${key}`;
-    return r[0]?.value ?? { enabled: false };
+    if (r[0]?.value) return r[0].value;
+    const d = await this.db.tx.$queryRaw<{ value: Cfg }[]>`
+      SELECT default_value AS value FROM public.settings_registry WHERE key = ${key}`;
+    return d[0]?.value ?? { enabled: false };
   }
   private async saveSetting(key: ConnectorKey, value: Cfg, reason: string): Promise<void> {
     await this.db.tx.$queryRaw`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
@@ -114,6 +126,10 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   }
   private async admin(auth: AuthContext): Promise<void> {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
+  }
+  /** Settings screen doors match the one settings write door's own gate. */
+  private async settingsAdmin(action: "view" | "edit"): Promise<void> {
+    await this.access.requireAdmin("admin.settings", action);
   }
   /** Runtime gate: enabled AND fingerprint-bound to a passing Test. */
   private async gate(auth: AuthContext | null, key: ConnectorKey): Promise<Cfg> {
@@ -145,7 +161,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
 
   /* ---------- screen: config / save / test / wipe (points 1-3, 5) ---------- */
   async config(auth: AuthContext): Promise<unknown> {
-    await this.admin(auth);
+    void auth; await this.settingsAdmin("view");
     const out: Record<string, unknown> = {};
     for (const key of KEYS) {
       const s = await this.settings(key);
@@ -165,13 +181,17 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
    * Enabling probes the exact config first; only a passing probe stores the
    * tested fingerprint that the runtime gate enforces. */
   async saveConfig(auth: AuthContext, raw: { key?: string; config?: Cfg; secrets?: Cfg; reason?: string }): Promise<unknown> {
-    await this.admin(auth);
+    await this.settingsAdmin("edit");
     const key = raw.key as ConnectorKey;
     if (!KEYS.includes(key)) throw problems.badRequest(`unknown connector key ${String(raw.key)}`);
     const reason = String(raw.reason ?? "").trim();
     if (reason.length < 3) throw problems.badRequest("a reason of at least 3 characters is required");
     const current = await this.settings(key);
-    const next: Cfg = { ...current, ...(raw.config ?? {}) };
+    const given: Cfg = { ...(raw.config ?? {}) };
+    for (const k of Object.keys(given)) {
+      if (k.endsWith("_enc") || k === "tested_fingerprint" || k === "tested_at") delete given[k];
+    }
+    const next: Cfg = { ...current, ...given };
     for (const field of SECRET_FIELDS[key]) {
       delete next[field];
       const given = raw.secrets?.[field];
@@ -190,10 +210,13 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   }
 
   async wipe(auth: AuthContext, keyRaw: string): Promise<unknown> {
-    await this.admin(auth);
+    void auth; await this.settingsAdmin("edit");
     const key = keyRaw as ConnectorKey;
     if (!KEYS.includes(key)) throw problems.badRequest(`unknown connector key ${keyRaw}`);
-    await this.saveSetting(key, { enabled: false }, "om connector full delete");
+    // Full delete through the one delete door: config + sealed secrets go,
+    // the registry default (OFF) is what remains.
+    await this.db.tx.$queryRaw`SELECT admin_delete_setting(${key}::text, 'global'::text,
+      NULL::text, NULL::uuid, NULL::text, 'om connector full delete'::text)`;
     return { key, wiped: true, enabled: false };
   }
 
@@ -223,6 +246,9 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
           return { ok: false, detail: "community is not sealed in Settings" };
         }
         const agents = Array.isArray(s.poll_agents) ? s.poll_agents : [];
+        if (agents.length && version === "v3") {
+          return { ok: false, detail: "SNMPv3 polling is not run by this collector; use v3 traps or v1/v2c polling agents" };
+        }
         if (agents.length) {
           const agent = agents[0] as Cfg;
           const vbs = await this.snmpPoll(String(agent.host ?? ""), Number(agent.port ?? 161), s);
@@ -257,7 +283,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   }
 
   async testConnection(auth: AuthContext, keyRaw: string): Promise<unknown> {
-    await this.admin(auth);
+    void auth; await this.settingsAdmin("edit");
     const key = keyRaw as ConnectorKey;
     if (!KEYS.includes(key)) throw problems.badRequest(`unknown connector key ${keyRaw}`);
     const s = await this.settings(key);
@@ -340,7 +366,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     return r[0]?.j;
   }
   async resolveUnmapped(auth: AuthContext, raw: { id?: string; site_id?: string; asset_id?: string }): Promise<unknown> {
-    await this.admin(auth);
+    if (!(await this.access.hasGrant(auth, "corrective_work_orders", "edit"))) throw problems.forbidden();
     if (!raw?.id || (!raw.site_id && !raw.asset_id)) {
       throw problems.badRequest("id and a real site_id or asset_id link are required; an unmapped alarm is never marked mapped without a link");
     }
@@ -351,12 +377,12 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
 
   /* ---------- package 56: delivery ledger + publish ---------- */
   async deliveries(auth: AuthContext): Promise<unknown> {
-    await this.admin(auth);
+    void auth; await this.settingsAdmin("view");
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_connector_delivery_list() AS j`;
     return r[0]?.j;
   }
   async requeueDelivery(auth: AuthContext, id: string): Promise<unknown> {
-    await this.admin(auth);
+    void auth; await this.settingsAdmin("edit");
     const j = JSON.stringify({ id });
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_connector_delivery_requeue(${j}::jsonb) AS j`;
     return r[0]?.j;
@@ -444,6 +470,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
           if (!pkt) break;
           buf = buf.subarray(pkt.consumed);
           if (pkt.type === 2) { // CONNACK
+            if (pkt.connackRc !== 0) { fail(`MQTT broker refused CONNECT (rc ${pkt.connackRc})`); return; }
             if (payload === null) { sock.write(Buffer.from([0xe0, 0x00])); sock.end(() => resolve()); return; }
             stage = 1;
             sock.write(mqttPublishPacket(topic, payload, qos, 1));
@@ -498,13 +525,15 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   }
   private reconcileListeners(s: Cfg): void {
     const on = this.runtimeOk("om.snmp_syslog", s) && Number(s.region_id) > 0;
-    const sig = on ? JSON.stringify([s.syslog_port, s.trap_port, s.syslog_tcp_port, s.region_id]) : "";
+    const sig = on ? JSON.stringify([s.syslog_port, s.trap_port, s.syslog_tcp_port, s.region_id, s.allowed_sources]) : "";
     if (sig === this.listenerSig) return;
     this.udpSyslog?.close(); this.udpTrap?.close(); this.tcpSyslog?.close();
     this.udpSyslog = this.udpTrap = undefined; this.tcpSyslog = undefined;
     this.listenerSig = sig;
     if (!on) return;
     const regionId = Number(s.region_id);
+    const allowed = Array.isArray(s.allowed_sources) ? s.allowed_sources.map(String) : [];
+    const sourceOk = (addr: string) => !allowed.length || allowed.includes(addr);
     const onSyslog = (line: string) => void this.jobTx(async () => {
       const cfg = await this.gate(null, "om.snmp_syslog");
       this.rate("collector", Number(cfg.rate_limit_per_minute ?? 600));
@@ -513,14 +542,17 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       await this.ingest(alarm);
     }).catch((e: unknown) => this.log.warn(`syslog ingest: ${e instanceof Error ? e.message : "failed"}`));
     this.udpSyslog = createSocket("udp4");
-    this.udpSyslog.on("message", (m) => onSyslog(m.toString("utf8")));
+    this.udpSyslog.on("message", (m, rinfo) => { if (sourceOk(rinfo.address)) onSyslog(m.toString("utf8")); });
     this.udpSyslog.on("error", (e) => this.log.warn(`syslog listener: ${e.message}`));
     this.udpSyslog.bind(Number(s.syslog_port ?? 514));
     if (s.syslog_tcp_port) {
       this.tcpSyslog = createServer((sock) => {
+        if (!sourceOk(sock.remoteAddress ?? "")) { sock.destroy(); return; }
+        sock.setTimeout(60000, () => sock.destroy());
         let buf = "";
         sock.on("data", (d) => {
           buf += d.toString("utf8");
+          if (buf.length > 65536) { sock.destroy(); return; }
           const lines = buf.split(/\r?\n/);
           buf = lines.pop() ?? "";
           for (const line of lines) if (line.trim()) onSyslog(line);
@@ -529,7 +561,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       this.tcpSyslog.listen(Number(s.syslog_tcp_port));
     }
     this.udpTrap = createSocket("udp4");
-    this.udpTrap.on("message", (m, rinfo) => void this.jobTx(async () => {
+    this.udpTrap.on("message", (m, rinfo) => { if (!sourceOk(rinfo.address)) return; void this.jobTx(async () => {
       const cfg = await this.gate(null, "om.snmp_syslog");
       this.rate("collector", Number(cfg.rate_limit_per_minute ?? 600));
       const version = String(cfg.snmp_version ?? "v3");
@@ -548,7 +580,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
         varbinds: decoded.varbinds,
       }, regionId, new Date().toISOString());
       await this.ingest(alarm);
-    }).catch((e: unknown) => this.log.warn(`snmp trap refused: ${e instanceof Error ? e.message : "failed"}`)));
+    }).catch((e: unknown) => this.log.warn(`snmp trap refused: ${e instanceof Error ? e.message : "failed"}`)); });
     this.udpTrap.on("error", (e) => this.log.warn(`trap listener: ${e.message}`));
     this.udpTrap.bind(Number(s.trap_port ?? 162));
     this.log.log(`om collector listening: syslog udp/${String(s.syslog_port ?? 514)} trap udp/${String(s.trap_port ?? 162)}`);
@@ -576,24 +608,35 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       send();
     });
   }
+  private pollState = new Map<string, boolean>();
   private async pollAgents(s: Cfg): Promise<void> {
     if (!this.runtimeOk("om.snmp_syslog", s)) return;
+    if (String(s.snmp_version ?? "v3") === "v3") return; // v3 = traps; polling is v1/v2c
     const agents = Array.isArray(s.poll_agents) ? (s.poll_agents as Cfg[]) : [];
     if (!agents.length || !Number(s.region_id)) return;
     const everyMs = Math.max(30, Number(s.poll_interval_seconds ?? 300)) * 1000;
     if (Date.now() - this.lastPollAt < everyMs) return;
     this.lastPollAt = Date.now();
     for (const agent of agents) {
+      const host = String(agent.host ?? "");
       try {
-        const vbs = await this.snmpPoll(String(agent.host ?? ""), Number(agent.port ?? 161), s);
-        const sysName = vbs.find((v) => v.oid === "1.3.6.1.2.1.1.5.0")?.value ?? null;
-        await this.ingest(snmpTrapToAlarm({
-          enterprise: "1.3.6.1.2.1.1", genericTrap: 6, specificTrap: 0,
-          agentAddress: String(agent.host ?? ""), varbinds: vbs,
-        }, Number(s.region_id), new Date().toISOString()));
-        void sysName;
+        const vbs = await this.snmpPoll(host, Number(agent.port ?? 161), s);
+        if (this.pollState.get(host) === false) {
+          // Recovery clears the poll-failure alarm; healthy polls raise none.
+          const cleared = snmpTrapToAlarm({
+            enterprise: "1.3.6.1.2.1.1", genericTrap: 2, specificTrap: 0,
+            agentAddress: host, varbinds: vbs,
+          }, Number(s.region_id), new Date().toISOString());
+          await this.ingest({ ...cleared, restored_at: new Date().toISOString() });
+        }
+        this.pollState.set(host, true);
       } catch (e) {
-        this.log.warn(`snmp poll ${String(agent.host ?? "")}: ${e instanceof Error ? e.message : "failed"}`);
+        this.pollState.set(host, false);
+        this.log.warn(`snmp poll ${host}: ${e instanceof Error ? e.message : "failed"}`);
+        await this.ingest(snmpTrapToAlarm({
+          enterprise: "1.3.6.1.2.1.1", genericTrap: 2, specificTrap: 0,
+          agentAddress: host, varbinds: [],
+        }, Number(s.region_id), new Date().toISOString())).catch(() => undefined);
       }
     }
   }
@@ -654,10 +697,15 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
           const pkt = parseMqttPacket(buf);
           if (!pkt) break;
           buf = buf.subarray(pkt.consumed);
-          if (pkt.type === 2) sock.write(mqttSubscribePacket(topic, 7, 1));
-          else if (pkt.type === 3) {
-            if (pkt.qos === 1 && pkt.packetId) sock.write(mqttPubackPacket(pkt.packetId));
+          if (pkt.type === 2) {
+            if (pkt.connackRc !== 0) {
+              this.log.warn(`mqtt consumer refused CONNECT (rc ${pkt.connackRc})`);
+              sock.destroy(); this.mqttSig = "";
+            } else sock.write(mqttSubscribePacket(topic, 7, 1));
+          } else if (pkt.type === 3) {
+            const ack = pkt.qos === 1 && pkt.packetId ? pkt.packetId : 0;
             void this.jobTx(() => handle(pkt.payload))
+              .then(() => { if (ack) sock.write(mqttPubackPacket(ack)); })
               .catch((e: unknown) => this.log.warn(`mqtt consume: ${e instanceof Error ? e.message : "failed"}`));
           }
         }

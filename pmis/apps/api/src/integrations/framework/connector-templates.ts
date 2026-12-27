@@ -261,7 +261,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     key: 'kafka_mqtt', provider: 'kafka-mqtt', display_name: 'Kafka / MQTT bridge', auth_type: 'api_key',
     deployment_modes: ['self_hosted', 'cloud'],
     config_defaults: { protocol: 'kafka', topic: 'om.alarms', qos: 1 },
-    required_config: ['base_url'], secret_fields: ['api_key'],
+    required_config: ['bridge_url', 'mqtt_host'], secret_fields: ['api_key', 'mqtt_password'],
     scopes: [{ name: 'bridge:publish', purpose: 'Optional external telemetry bridge; outbox stays the system queue.' }],
     webhook_events: [], expiry_fields: ['secret_expires_at'],
     smoke_checks: ['settings_complete', 'bridge_reachable'],

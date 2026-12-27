@@ -13,6 +13,8 @@
   "omconn.deliveries": "Bridge deliveries / dead-letters",
   "omconn.requeue": "Requeue",
   "omconn.unmapped": "Unmapped alarms",
+  "omconn.siteId": "site_id (local site)",
+  "omconn.resolve": "Map to site",
   "omconn.om.oss_ingestion": "OSS/NMS + Telemetry",
   "omconn.om.snmp_syslog": "SNMP / Syslog collector",
   "omconn.om.kafka_mqtt_bridge": "Kafka / MQTT bridge",

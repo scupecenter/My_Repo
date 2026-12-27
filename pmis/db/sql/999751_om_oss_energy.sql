@@ -182,40 +182,90 @@ DECLARE
   r public.om_noc_events%ROWTYPE;
   v_dedupe text;
   v_mapped boolean;
+  v_site uuid;
   subj jsonb;
 BEGIN
   PERFORM public.om_ops_guard((p ->> 'region_id')::int, 'create', true);
   IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
     RAISE EXCEPTION 'om operations requires a session or a job' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE THEN
-    RAISE EXCEPTION 'oss ingestion is switched off (om.oss_ingestion)'
+  -- Any one of the three connector packages (29/44/56) may feed this door;
+  -- each is OFF by default and fingerprint-gated in the API/worker.
+  IF coalesce((s ->> 'enabled')::boolean, false) IS NOT TRUE
+     AND NOT EXISTS (SELECT 1 FROM public.settings
+                      WHERE key IN ('om.snmp_syslog', 'om.kafka_mqtt_bridge')
+                        AND coalesce((value ->> 'enabled')::boolean, false)) THEN
+    RAISE EXCEPTION 'connector ingestion is switched off (om.oss_ingestion / om.snmp_syslog / om.kafka_mqtt_bridge)'
       USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   v_dedupe := coalesce(nullif(p ->> 'dedupe_key', ''),
     'oss:' || coalesce(p ->> 'source_system', 'oss') || ':' ||
     coalesce(p ->> 'site_id', p ->> 'site_code', 'unmapped') || ':' ||
     coalesce(p ->> 'alarm_code', 'alarm'));
-  v_mapped := nullif(p ->> 'site_id', '') IS NOT NULL OR nullif(p ->> 'asset_id', '') IS NOT NULL;
-  INSERT INTO public.om_noc_events
-    (source_ref, region_id, project_id, site_id, site_code, severity, alarm_code,
-     planned, started_at, restored_at, asset_id, serial_id, source_system,
-     dedupe_key, occurrence_count, last_seen_at, mapping_state)
-  VALUES (p ->> 'source_ref', (p ->> 'region_id')::int,
-          nullif(p ->> 'project_id', '')::uuid, nullif(p ->> 'site_id', '')::uuid,
-          nullif(p ->> 'site_code', ''), coalesce(nullif(p ->> 'severity', ''), 'medium'),
-          nullif(p ->> 'alarm_code', ''), coalesce((p ->> 'planned')::boolean, false),
-          (p ->> 'started_at')::timestamptz, nullif(p ->> 'restored_at', '')::timestamptz,
-          nullif(p ->> 'asset_id', '')::uuid, nullif(p ->> 'serial_id', '')::uuid,
-          coalesce(nullif(p ->> 'source_system', ''), 'oss'), v_dedupe, 1,
-          (p ->> 'started_at')::timestamptz,
-          CASE WHEN v_mapped THEN 'mapped' ELSE 'unmapped' END)
-  ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL AND restored_at IS NULL
-  DO UPDATE SET occurrence_count = public.om_noc_events.occurrence_count
-                  + CASE WHEN EXCLUDED.last_seen_at > public.om_noc_events.last_seen_at THEN 1 ELSE 0 END,
-                last_seen_at = GREATEST(public.om_noc_events.last_seen_at, EXCLUDED.last_seen_at),
-                severity = EXCLUDED.severity, updated_at = now()
-  RETURNING * INTO r;
+  -- Local entity link: an exact, unique site_code resolves to the one
+  -- public.sites row (FK below); ambiguous/unknown codes stay unmapped.
+  v_site := nullif(p ->> 'site_id', '')::uuid;
+  IF v_site IS NULL AND nullif(btrim(p ->> 'site_code'), '') IS NOT NULL
+     AND to_regclass('public.sites') IS NOT NULL THEN
+    SELECT CASE WHEN count(*) = 1 THEN (array_agg(id))[1] END INTO v_site
+      FROM public.sites WHERE site_code = btrim(p ->> 'site_code');
+  END IF;
+  v_mapped := v_site IS NOT NULL OR nullif(p ->> 'asset_id', '') IS NOT NULL;
+  -- Conflict: source_ref is UNIQUE and dedupe_key is partial-unique on the
+  -- active row, so one arbiter cannot cover both; lock and update the
+  -- existing row (repeat = occurrence, cleared = restored, re-raise after
+  -- restore reopens) instead of violating the second index.
+  SELECT * INTO r FROM public.om_noc_events
+   WHERE source_ref = p ->> 'source_ref'
+      OR (dedupe_key = v_dedupe AND restored_at IS NULL)
+   ORDER BY (source_ref = p ->> 'source_ref') DESC LIMIT 1 FOR UPDATE;
+  IF r.id IS NOT NULL THEN
+    UPDATE public.om_noc_events SET
+      occurrence_count = occurrence_count + CASE
+        WHEN (p ->> 'started_at')::timestamptz > coalesce(last_seen_at, started_at) THEN 1 ELSE 0 END,
+      last_seen_at = GREATEST(coalesce(last_seen_at, started_at), (p ->> 'started_at')::timestamptz),
+      severity = coalesce(nullif(p ->> 'severity', ''), severity),
+      site_id = coalesce(site_id, v_site),
+      asset_id = coalesce(asset_id, nullif(p ->> 'asset_id', '')::uuid),
+      mapping_state = CASE WHEN coalesce(site_id, v_site) IS NOT NULL
+                             OR coalesce(asset_id, nullif(p ->> 'asset_id', '')::uuid) IS NOT NULL
+                           THEN 'mapped' ELSE mapping_state END,
+      restored_at = CASE
+        WHEN nullif(p ->> 'restored_at', '') IS NOT NULL THEN (p ->> 'restored_at')::timestamptz
+        WHEN r.restored_at IS NOT NULL AND (p ->> 'started_at')::timestamptz > r.restored_at THEN NULL
+        ELSE restored_at END,
+      started_at = CASE
+        WHEN r.restored_at IS NOT NULL AND nullif(p ->> 'restored_at', '') IS NULL
+             AND (p ->> 'started_at')::timestamptz > r.restored_at
+        THEN (p ->> 'started_at')::timestamptz ELSE started_at END,
+      updated_at = now()
+     WHERE id = r.id RETURNING * INTO r;
+  ELSE
+    BEGIN
+      INSERT INTO public.om_noc_events
+        (source_ref, region_id, project_id, site_id, site_code, severity, alarm_code,
+         planned, started_at, restored_at, asset_id, serial_id, source_system,
+         dedupe_key, occurrence_count, last_seen_at, mapping_state)
+      VALUES (p ->> 'source_ref', (p ->> 'region_id')::int,
+              nullif(p ->> 'project_id', '')::uuid, v_site,
+              nullif(p ->> 'site_code', ''), coalesce(nullif(p ->> 'severity', ''), 'medium'),
+              nullif(p ->> 'alarm_code', ''), coalesce((p ->> 'planned')::boolean, false),
+              (p ->> 'started_at')::timestamptz, nullif(p ->> 'restored_at', '')::timestamptz,
+              nullif(p ->> 'asset_id', '')::uuid, nullif(p ->> 'serial_id', '')::uuid,
+              coalesce(nullif(p ->> 'source_system', ''), 'oss'), v_dedupe, 1,
+              (p ->> 'started_at')::timestamptz,
+              CASE WHEN v_mapped THEN 'mapped' ELSE 'unmapped' END)
+      ON CONFLICT (source_ref) DO UPDATE SET updated_at = now()
+      RETURNING * INTO r;
+    EXCEPTION WHEN unique_violation THEN
+      -- Concurrent same-dedupe insert won; collapse into that active row.
+      UPDATE public.om_noc_events
+         SET occurrence_count = occurrence_count + 1, updated_at = now()
+       WHERE dedupe_key = v_dedupe AND restored_at IS NULL
+      RETURNING * INTO r;
+      IF r.id IS NULL THEN RAISE; END IF;
+    END;
+  END IF;
   subj := jsonb_build_object('noc_event_id', r.id, 'dedupe_key', v_dedupe,
     'severity', r.severity, 'mapping_state', r.mapping_state,
     'occurrence_count', r.occurrence_count, 'region_id', r.region_id,
@@ -249,8 +299,9 @@ BEGIN
       USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   IF (p ->> 'metric_code') NOT LIKE 'fuel_%'
-     AND coalesce((public.om_telemetry_settings() ->> 'enabled')::boolean, false) IS NOT TRUE THEN
-    RAISE EXCEPTION 'predictive telemetry is switched off (om.telemetry)'
+     AND coalesce((public.om_telemetry_settings() ->> 'enabled')::boolean, false) IS NOT TRUE
+     AND coalesce((public.om_oss_settings() ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'telemetry is switched off (om.telemetry and om.oss_ingestion)'
       USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   IF (p ->> 'metric_code') = 'fuel_dispensed_litres'

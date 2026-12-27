@@ -155,6 +155,26 @@ describe("om connector ingest 29/44/56", () => {
     expect(() => decodeSnmpMessage(msg, { v3: { ...creds, authKey: "wrong" } })).toThrow(/authentication/);
   });
 
+  it("inbound page cap is explicit, never a silent drop (packages 29/56)", () => {
+    const rows = Array.from({ length: 1001 }, (_, i) => ({
+      source_ref: `a${i}`, severity: "low", started_at: "2026-12-27T10:00:00Z",
+    }));
+    const out = parseJsonAlarms(rows, 1);
+    expect(out.alarms).toHaveLength(1000);
+    expect(out.rejected).toEqual([{ row: 1001, error: expect.stringContaining("page the inbound feed") }]);
+    const tel = parseTelemetryReadings(
+      Array.from({ length: 1001 }, () => ({ metric_code: "battery_pct", value: 1, recorded_at: "2026-12-27T10:00:00Z" })), 1);
+    expect(tel.rejected[0]?.error).toContain("page the inbound feed");
+  });
+
+  it("fingerprint is nested-stable; MQTT CONNACK refusal is visible (packages 29/56)", () => {
+    expect(configFingerprint({ a: { y: 1, x: 2 } })).toBe(configFingerprint({ a: { x: 2, y: 1 } }));
+    const refused = parseMqttPacket(Buffer.from([0x20, 0x02, 0x00, 0x05]));
+    expect(refused?.connackRc).toBe(5);
+    expect(parseMqttPacket(Buffer.from([0x20, 0x02, 0x00, 0x00]))?.connackRc).toBe(0);
+    expect(() => parseMqttPacket(Buffer.from([0x30, 0xff, 0xff, 0xff, 0x7f]))).toThrow(/1 MiB/);
+  });
+
   it("MQTT consumer framing: subscribe packet + publish parse (package 56)", () => {
     expect(mqttSubscribePacket("om/alarms", 7)[0]).toBe(0x82);
     const pkt = parseMqttPacket(mqttPublishPacket("om/alarms", "{\"a\":1}", 1, 9));

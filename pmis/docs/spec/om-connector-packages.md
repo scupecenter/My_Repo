@@ -40,3 +40,24 @@ external bridge and never parallels the outbox.
    `apps/api/test/om-connector-ingest.test.ts` covers mapping, telemetry,
    delivery verdict, SNMP polling/community refusal, SNMPv3 authPriv and
    MQTT consumer framing.
+
+## Independent audit repair (points 1-8)
+
+- Alarm conflict: `source_ref` UNIQUE + dedupe partial-unique are updated as
+  one locked row (repeat = occurrence, cleared = restored, re-raise reopens);
+  an exact unique `site_code` resolves to `public.sites` (FK RESTRICT),
+  ambiguous/unknown stays unmapped. Any of the three OFF-by-default packages
+  may feed `om_oss_alarm_ingest`; telemetry accepts `om.oss_ingestion` too.
+- Delivery ledger: attempts count at finish (immediate + poison dead-letter),
+  claim is publish-only lease; doors are permission-guarded in SQL and the
+  settings screen requires `admin.settings` view/edit. Registry rows are
+  `sensitive` so sealed values are masked in catalogue/audit.
+- Wipe is the one delete door (registry OFF default remains); the fingerprint
+  binds the sealed ciphertext hash, and `*_enc` cannot be injected by save.
+- MQTT CONNACK refusal is honoured, packets are capped at 1 MiB, QoS1 is
+  acked only after handling; SNMPv3 auth/priv are required when configured
+  (SHA-256 USM key length fixed); v3 polling is refused at Test (traps only),
+  healthy polls raise no alarm, failure raises and recovery clears.
+- Listeners honour optional `allowed_sources`; TCP Syslog is buffer/time
+  capped. Inbound batches over the 1000-row page are rejected explicitly
+  (page the feed), never silently truncated. Unmapped resolve is on screen.

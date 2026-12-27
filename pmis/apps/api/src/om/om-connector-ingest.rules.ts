@@ -77,6 +77,9 @@ export interface BatchResult { alarms: OmAlarmEnvelope[]; rejected: { row: numbe
 export function parseJsonAlarms(rows: unknown, regionId: number, mapping?: FieldMapping | null): BatchResult {
   const list = Array.isArray(rows) ? rows : [rows];
   const alarms: OmAlarmEnvelope[] = []; const rejected: BatchResult["rejected"] = [];
+  if (list.length > 1000) {
+    rejected.push({ row: 1001, error: `batch of ${list.length} exceeds the 1000-row page; page the inbound feed and resend the remainder` });
+  }
   list.slice(0, 1000).forEach((r, i) => {
     const o = applyFieldMapping((r ?? {}) as Record<string, unknown>, mapping);
     if (o["@type"] === "Alarm" || o.alarmedObject) { alarms.push(parseTmf642Alarm(o, regionId)); return; }
@@ -227,8 +230,12 @@ export function mqttConnectPacket(clientId: string, username: string, password: 
 }
 
 export function configFingerprint(config: Record<string, unknown>): string {
-  const stable = JSON.stringify(Object.fromEntries(Object.entries(config).sort(([a], [b]) => a.localeCompare(b))));
-  return createHash("sha256").update(stable).digest("hex");
+  const stable = (v: unknown): unknown => Array.isArray(v) ? v.map(stable)
+    : v && typeof v === "object"
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>)
+          .sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, stable(x)]))
+      : v;
+  return createHash("sha256").update(JSON.stringify(stable(config))).digest("hex");
 }
 
 /** Retry/backoff schedule shared by the bridge doors (seconds, capped). */
@@ -287,6 +294,9 @@ export function parseTelemetryReadings(
 ): { readings: TelemetryReading[]; rejected: { row: number; error: string }[] } {
   const list = Array.isArray(rows) ? rows : [rows];
   const readings: TelemetryReading[] = []; const rejected: { row: number; error: string }[] = [];
+  if (list.length > 1000) {
+    rejected.push({ row: 1001, error: `batch of ${list.length} exceeds the 1000-row page; page the inbound feed and resend the remainder` });
+  }
   list.slice(0, 1000).forEach((r, i) => {
     const o = applyFieldMapping((r ?? {}) as Record<string, unknown>, mapping);
     const metric = OM_METRICS_CATALOG.find((m) => m.code === o.metric_code);
@@ -474,6 +484,8 @@ export function decodeSnmpMessage(
   const flags = (msg.children[1] as BerNode).children[2]?.body[0] ?? 0;
   const authFlag = (flags & 0x01) !== 0;
   const privFlag = (flags & 0x02) !== 0;
+  if (creds.authKey && !authFlag) throw new Error("SNMPv3 authentication required");
+  if (creds.privKey && !privFlag) throw new Error("SNMPv3 privacy required");
   if (authFlag) {
     if (!creds.authKey) throw new Error("SNMPv3 auth key not configured");
     const protocol = creds.authProtocol ?? "sha1";
@@ -483,7 +495,7 @@ export function decodeSnmpMessage(
     if (at < 0) throw new Error("SNMPv3 auth params not found");
     zeroed.fill(0, at, at + authParams.length);
     const mac = createHmac(protocol === "md5" ? "md5" : protocol === "sha256" ? "sha256" : "sha1",
-      kul.subarray(0, protocol === "md5" ? 16 : 20)).update(zeroed).digest();
+      kul.subarray(0, protocol === "md5" ? 16 : protocol === "sha256" ? 32 : 20)).update(zeroed).digest();
     const expected = mac.subarray(0, authParams.length);
     if (expected.length !== authParams.length || !timingSafeEqual(expected, authParams)) {
       throw new Error("SNMPv3 authentication failed");
@@ -543,7 +555,7 @@ export function mqttPubackPacket(packetId: number): Buffer {
 }
 export interface MqttPacket {
   type: number; topic: string | null; payload: string; packetId: number; qos: number;
-  consumed: number;
+  consumed: number; connackRc: number | null;
 }
 /** Parse one MQTT packet from a stream buffer; null = need more bytes. */
 export function parseMqttPacket(buf: Buffer): MqttPacket | null {
@@ -556,6 +568,7 @@ export function parseMqttPacket(buf: Buffer): MqttPacket | null {
     if (!(b & 0x80)) break;
     if (pos > 5) throw new Error("bad MQTT remaining length");
   }
+  if (len > 1048576) throw new Error("MQTT packet exceeds the 1 MiB cap");
   if (buf.length < pos + len) return null;
   const type = (buf[0] ?? 0) >> 4;
   const qos = ((buf[0] ?? 0) >> 1) & 0x03;
@@ -568,5 +581,6 @@ export function parseMqttPacket(buf: Buffer): MqttPacket | null {
     if (qos > 0) { packetId = ((body[off] ?? 0) << 8) | (body[off + 1] ?? 0); off += 2; }
     payload = body.subarray(off).toString("utf8");
   }
-  return { type, topic, payload, packetId, qos, consumed: pos + len };
+  const connackRc = type === 2 ? (body[1] ?? 255) : null;
+  return { type, topic, payload, packetId, qos, consumed: pos + len, connackRc };
 }

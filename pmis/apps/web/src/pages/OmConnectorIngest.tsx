@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useOmConnectorConfig, useOmConnectorSave, useOmConnectorTest, useOmConnectorWipe,
-  useOmDeliveries, useOmDeliveryRequeue, useOmUnmapped,
+  useOmDeliveries, useOmDeliveryRequeue, useOmResolveUnmapped, useOmUnmapped,
 } from "../api/omConnector";
 
 const KEYS = ["om.oss_ingestion", "om.snmp_syslog", "om.kafka_mqtt_bridge"] as const;
@@ -19,6 +19,8 @@ export function OmConnectorIngest() {
   const wipe = useOmConnectorWipe();
   const deliveries = useOmDeliveries();
   const requeue = useOmDeliveryRequeue();
+  const resolve = useOmResolveUnmapped();
+  const [link, setLink] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
@@ -84,7 +86,16 @@ export function OmConnectorIngest() {
       <h3 className="font-semibold">{t("omconn.unmapped")}</h3>
       <ul>
         {(unmapped.data ?? []).map((row) => (
-          <li key={row.id}>{row.source_ref} · {row.severity} · {row.alarm_code ?? ""} · ×{row.occurrence_count}</li>
+          <li key={row.id}>
+            {row.source_ref} · {row.severity} · {row.alarm_code ?? ""} · ×{row.occurrence_count}{" "}
+            <input className="input" placeholder={t("omconn.siteId")}
+              aria-label={`${row.source_ref} site_id`} value={link[row.id] ?? ""}
+              onChange={(e) => setLink({ ...link, [row.id]: e.target.value })} />
+            <button type="button" className="btn" disabled={!link[row.id]}
+              onClick={() => resolve.mutate({ id: row.id, site_id: link[row.id] })}>
+              {t("omconn.resolve")}
+            </button>
+          </li>
         ))}
       </ul>
       <h3 className="font-semibold">{t("omconn.deliveries")}</h3>
