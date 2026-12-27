@@ -18,8 +18,6 @@ import {
   LANGUAGE_REFERENCE_FINGERPRINT, LANGUAGE_REFERENCE_KEYS, LANGUAGE_REFERENCE_PLACEHOLDERS, LANGUAGE_REFERENCE_TOTAL,
 } from './language-reference';
 import type { AuthContext } from '../auth/auth.types';
-import { disputeRequest, disputeStateOf, normaliseDisputePage } from './payment-disputes';
-export { disputeRequest, disputeStateOf, normaliseDisputePage } from './payment-disputes';
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -95,18 +93,6 @@ const refundSchema = z.object({
 }).strict();
 const cancelCheckoutSchema = z.object({
   invoice_id: z.string().uuid(), confirm: z.literal(true), reason,
-}).strict();
-const disputeListSchema = z.object({
-  provider: providerEnum, environment: environmentEnum.optional(),
-  limit: z.number().int().min(1).max(100).default(50),
-  cursor: z.string().trim().max(500).optional(), reason,
-}).strict();
-const disputeActionSchema = z.object({
-  invoice_id: z.string().uuid(),
-  dispute_id: z.string().trim().min(1).max(200),
-  action: z.enum(['accept', 'evidence']),
-  evidence_text: z.string().trim().max(10000).default(''),
-  confirm: z.literal(true), reason,
 }).strict();
 const rotateSecretSchema = z.object({
   secret: z.string().trim().min(1).max(2000), reason,
@@ -581,6 +567,10 @@ export function verifyPaymentWebhook(
 export function settlementStateOf(provider: string, data: Json): string {
   // A refunded Stripe charge still carries status 'succeeded', so its event type
   // decides before the generic status fields below.
+  const disputeType = String(data.type ?? '').toLowerCase();
+  if (disputeType.startsWith('charge.dispute.') || disputeType.startsWith('customer.dispute.')) {
+    return 'disputed';
+  }
   if (String(data.type ?? '').toLowerCase() === 'charge.refunded') {
     return data.refunded === true ? 'refunded' : 'pending';
   }
@@ -1356,18 +1346,6 @@ export class ActivationService {
     // checkout session ref stored on the invoice; their signed invoice metadata
     // is the identity, so they settle against the stored session ref. A session
     // event naming another session still mismatches and becomes an exception.
-    const eventType = String(event.type ?? event.event_type ?? '').toLowerCase();
-    if (eventType.includes('dispute')) {
-      const disputeId = String(obj.id ?? event.dispute_id ?? '');
-      const state = disputeStateOf(provider, { ...obj, type: eventType });
-      const recorded = await this.door.doorJ<Json>(Prisma.sql`
-        SELECT payment_dispute_record(${String(inv.id)}::uuid, ${disputeId}::text,
-          ${state}::text, ${typeof obj.amount === 'number' ? obj.amount : null}::bigint,
-          ${String(obj.currency ?? '').toUpperCase()}::text,
-          ${'Provider dispute webhook ' + eventType}::text) AS j`);
-      return { received: true, invoice_id: String(inv.id), dispute_id: disputeId,
-        dispute_state: state, duplicate: recorded.duplicate === true };
-    }
     const storedRef = jsonStr(jsonObj(inv.data).gateway_ref);
     const effectiveRef = provider === 'stripe' && /^(pi_|ch_)/.test(ref) && storedRef ? storedRef : ref;
     const applied = await this.applySettlement(String(inv.id), effectiveRef || storedRef,
@@ -1485,80 +1463,6 @@ export class ActivationService {
       refund_ref: providerRef, amount_minor: amount, currency,
       refunded_amount_minor: Number(recorded.refunded_amount_minor ?? already + amount),
       settlement_state: String(recorded.settlement_state ?? 'refunded') };
-  }
-
-  /** List native Stripe/PayPal disputes (package 41), cursor-paged, no 100 cap. */
-  async listDisputes(raw: unknown) {
-    await this.access.requireAdmin('admin.settings', 'edit');
-    const b = parse(disputeListSchema, raw);
-    const { c } = await this.gatewaySettings({ provider: b.provider, environment: b.environment });
-    let res: { status: number; ok: boolean; text: string };
-    if (c.provider === 'stripe') {
-      const q = new URLSearchParams({ limit: String(b.limit) });
-      if (b.cursor) q.set('starting_after', b.cursor);
-      res = await this.gatewayCall(c.base_url, `/v1/disputes?${q.toString()}`,
-        { headers: { Authorization: `Bearer ${c.secret}` } });
-    } else if (c.provider === 'paypal') {
-      const token = await this.paypalToken(c);
-      const q = new URLSearchParams({ page_size: String(b.limit) });
-      if (b.cursor) q.set('next_page_token', b.cursor);
-      res = await this.gatewayCall(c.base_url, `/v1/customer/disputes?${q.toString()}`,
-        { headers: { Authorization: `Bearer ${token}` } });
-    } else {
-      throw problems.badRequest('Disputes are native for Stripe and PayPal; the generic gateway has no dispute API.');
-    }
-    const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
-    if (!res.ok) throw problems.badRequest(`The gateway refused the dispute list (${res.status}).`);
-    const page = normaliseDisputePage(c.provider, out);
-    return { provider: c.provider, environment: c.environment, ...page };
-  }
-
-  /**
-   * Accept a dispute or submit evidence from Settings: admin edit, step-up,
-   * confirm and reason, deterministic idempotency, then the outcome is
-   * recorded on the invoice through payment_dispute_record with an alert.
-   */
-  async disputeAction(auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin('admin.settings', 'edit');
-    this.assertNoCardData(raw);
-    const b = parse(disputeActionSchema, raw);
-    await this.stepUp.require(auth);
-    if (b.action === 'evidence' && b.evidence_text.length < 3) {
-      throw problems.badRequest('Evidence text is required to submit evidence.');
-    }
-    const inv = await this.invoiceById(b.invoice_id);
-    const data = jsonObj(inv.data);
-    const { c } = await this.gatewaySettings(this.invoiceSelector(data));
-    if (c.provider === 'generic') {
-      throw problems.badRequest('Disputes are native for Stripe and PayPal; the generic gateway has no dispute API.');
-    }
-    const req = disputeRequest(c.provider, b.action, b.dispute_id, b.evidence_text);
-    const idempotencyKey = `dispute-${b.dispute_id}-${b.action}`.slice(0, 128);
-    const headers: Record<string, string> = { 'Content-Type': req.contentType };
-    if (c.provider === 'stripe') {
-      headers.Authorization = `Bearer ${c.secret}`;
-      headers['Idempotency-Key'] = idempotencyKey;
-    } else {
-      headers.Authorization = `Bearer ${await this.paypalToken(c)}`;
-      headers['PayPal-Request-Id'] = idempotencyKey;
-    }
-    const res = await this.gatewayCall(c.base_url, req.path,
-      { method: 'POST', timeoutMs: 20_000, headers, body: req.body });
-    const out = ((): Json => { try { return JSON.parse(res.text); } catch { return {}; } })();
-    if (!res.ok) {
-      await this.paymentAlert(b.invoice_id, 'payment_dispute_failed',
-        'Payment dispute action failed',
-        `${c.provider} (${c.environment}) refused dispute ${b.action} ${b.dispute_id} (${res.status}).`);
-      throw problems.badRequest(`The gateway refused the dispute action (${res.status}).`);
-    }
-    const state = b.action === 'accept' ? 'accepted' : disputeStateOf(c.provider, out);
-    const recorded = await this.door.doorJ<Json>(Prisma.sql`
-      SELECT payment_dispute_record(${b.invoice_id}::uuid, ${b.dispute_id}::text,
-        ${state}::text, ${typeof out.amount === 'number' ? out.amount : null}::bigint,
-        ${jsonStr(data.gateway_currency).toUpperCase()}::text, ${b.reason}::text) AS j`);
-    return { invoice_id: b.invoice_id, provider: c.provider, environment: c.environment,
-      dispute_id: b.dispute_id, dispute_state: state,
-      duplicate: recorded.duplicate === true };
   }
   /**
    * Cancel a pending checkout from Settings (SEC27-20261221-01): same permission,
@@ -2098,12 +2002,6 @@ export class ActivationController {
   @Post('payment/refund') @HttpCode(200)
   refundPayment(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.refundPayment(auth, body);
-  }
-  @Post('payment/disputes/list') @HttpCode(200)
-  listDisputes(@Body() body: unknown) { return this.svc.listDisputes(body); }
-  @Post('payment/disputes/action') @HttpCode(200)
-  disputeAction(@Auth() auth: AuthContext, @Body() body: unknown) {
-    return this.svc.disputeAction(auth, body);
   }
   @Post('payment/cancel') @HttpCode(200)
   cancelPayment(@Auth() auth: AuthContext, @Body() body: unknown) {

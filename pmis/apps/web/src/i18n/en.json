@@ -1,4 +1,6 @@
 {
+  "paydispute.title": "Stripe and PayPal disputes",
+  "paydispute.note": "Off by default. Dispute states, evidence deadlines and respond/accept actions beside checkout, settlement and refunds.",
   "ask.title": "Ask",
   "ask.conversations": "Ask conversations",
   "ask.new": "New question",

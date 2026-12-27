@@ -36147,6 +36147,26 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/payment/disputes/record:
+    post:
+      operationId: paymentDisputeRecord
+      summary: Record a Stripe/PayPal dispute state (outbox + audit)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Recorded dispute state } }
+  /settings/payment/disputes/act:
+    post:
+      operationId: paymentDisputeAct
+      summary: Respond to or accept a dispute (state + evidence deadline gated)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Dispute action result } }
   /settings/payment:
     get:
       tags: [settings]
