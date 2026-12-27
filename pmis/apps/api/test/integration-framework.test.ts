@@ -840,11 +840,17 @@ describe('integration framework doors (9991, database)', () => {
     expect((await api.call('post', `/settings/integrations/connections/${zkey}/activation`, { reason })).status).toBe(422);
     // Full delete removes the connection and its ticket links; audit stays.
     await db.query(
-      "INSERT INTO itsm_ticket_links (provider, external_id, state) VALUES ('zendesk', $1, 'sent') ON CONFLICT (provider, external_id) DO NOTHING",
+      `INSERT INTO support_tickets (ref, title, body, category, priority, state, reporter_id,
+         delivery_mode, itsm_provider, itsm_external_id)
+       VALUES ('TKT-2026-' || lpad(nextval('support_ticket_seq')::text, 4, '0'),
+         'External ticket', 'Synced from zendesk.', 'incident', 'P3', 'sent',
+         '00000000-0000-0000-0000-000000000000', 'webhook', 'zendesk', $1)
+       ON CONFLICT (itsm_provider, itsm_external_id) WHERE itsm_provider IS NOT NULL DO NOTHING`,
       [`${KEY}-ext`]);
     const deleted = await api.call('post', `/settings/integrations/connections/${zkey}/delete`, { reason });
     expect(deleted.status).toBe(200);
-    const links = await db.query("SELECT count(*)::int AS n FROM itsm_ticket_links WHERE provider = 'zendesk' AND external_id = $1", [`${KEY}-ext`]);
+    // The link columns are cleared; the local ticket itself stays.
+    const links = await db.query("SELECT count(*)::int AS n FROM support_tickets WHERE itsm_provider = 'zendesk' AND itsm_external_id = $1", [`${KEY}-ext`]);
     expect(links.rows[0].n).toBe(0);
     const conn = await db.query('SELECT count(*)::int AS n FROM intfw_connections WHERE key = $1', [zkey]);
     expect(conn.rows[0].n).toBe(0);

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
 /**
  * Native ServiceNow / Zendesk ticket adapters (package 54), inside the
@@ -66,9 +66,15 @@ export function normaliseItsmConfig(provider: string, raw: Json): ItsmConfig {
   };
 }
 
-/** Binds the config shape the test gate proved; the secret never enters. */
-export function itsmFingerprint(cfg: ItsmConfig): string {
-  return createHash('sha256').update(JSON.stringify({
+/**
+ * Binds the exact config AND the sealed secret the test gate proved: an
+ * HMAC keyed by the secret over the config shape, so rotating the secret
+ * (or editing any config field) changes the fingerprint and re-arms the
+ * gate. The secret itself never appears in the fingerprint or any log.
+ */
+export function itsmFingerprint(cfg: ItsmConfig, secret: string): string {
+  if (!secret) throw new Error('A sealed secret is required to bind the ITSM fingerprint.');
+  return createHmac('sha256', secret).update(JSON.stringify({
     p: cfg.provider, b: cfg.base_url, u: cfg.username, t: cfg.table_name,
     d: cfg.direction, c: cfg.conflict_policy, f: cfg.field_map,
   }), 'utf8').digest('hex').slice(0, 32);
@@ -80,7 +86,7 @@ export function itsmFingerprint(cfg: ItsmConfig): string {
  * fingerprint. A config edit after the test changes the fingerprint and
  * re-arms the gate; a stale or failed test never authorises use.
  */
-export function itsmTestGate(cfg: ItsmConfig,
+export function itsmTestGate(cfg: ItsmConfig, secret: string,
   listed: { last_test_status?: unknown; last_test_at?: unknown; last_test_detail?: unknown },
   now: Date = new Date(), maxAgeHours = 24): { ok: boolean; detail: string } {
   if (listed.last_test_status !== 'ok') {
@@ -91,8 +97,8 @@ export function itsmTestGate(cfg: ItsmConfig,
     return { ok: false, detail: 'The last successful Test Connection is stale; run it again before using this connection.' };
   }
   const detail = typeof listed.last_test_detail === 'string' ? listed.last_test_detail : '';
-  if (!detail.includes(itsmFingerprint(cfg))) {
-    return { ok: false, detail: 'The settings changed after the last Test Connection; test this exact configuration again before using it.' };
+  if (!secret || !detail.includes(itsmFingerprint(cfg, secret))) {
+    return { ok: false, detail: 'The settings or sealed secret changed after the last Test Connection; test this exact configuration again before using it.' };
   }
   return { ok: true, detail: 'Fresh native Test Connection bound to this configuration.' };
 }

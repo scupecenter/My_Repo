@@ -759,7 +759,7 @@ export class IntegrationFrameworkService {
       const listed = await this.listedConnection(key);
       const maxAge = typeof (c.config as Json | null)?.smoke_max_age_hours === 'number'
         ? Number((c.config as Json).smoke_max_age_hours) : 24;
-      const gate = itsmTestGate(cfg, listed, new Date(), maxAge);
+      const gate = itsmTestGate(cfg, secret, listed, new Date(), maxAge);
       if (!gate.ok) {
         throw problems.validation([{ path: '/enabled', code: 'smoke_gate', message: gate.detail }]);
       }
@@ -851,10 +851,10 @@ export class IntegrationFrameworkService {
     await this.door(Prisma.sql`SELECT itsm_delivery_record(${cfg.provider}::text,
       'sync'::text, ''::text, 'ok'::text,
       ${`pages=${pages} applied=${applied} skipped=${skipped}`}::text,
-      ${itsmDeliveryKey(cfg.provider, 'sync', itsmFingerprint(cfg))}::text,
+      ${itsmDeliveryKey(cfg.provider, 'sync', itsmFingerprint(cfg, secret))}::text,
       ${b.reason}::text) AS j`);
     return { provider: cfg.provider, pages, applied, skipped,
-      config_fingerprint: itsmFingerprint(cfg) };
+      config_fingerprint: itsmFingerprint(cfg, secret) };
   }
 
   /** Outbound: create/update/close the provider ticket for a local ticket. */
@@ -883,18 +883,21 @@ export class IntegrationFrameworkService {
     const result = (out.result as Json | undefined) ?? (out.ticket as Json | undefined) ?? out;
     const externalId = String(result.sys_id ?? result.id ?? b.external_id ?? '');
     const state = b.action === 'close' ? 'closed' : 'in_progress';
-    // Link + delivery log for every outbound operation (dedupe on
+    // Link + delivery log for every outbound operation: the link is
+    // recorded on the local support ticket itself (dedupe on
     // provider+external_id, audit + automation_event_outbox only).
     if (externalId) {
       await this.door(Prisma.sql`SELECT itsm_link_record(${cfg.provider}::text,
-        ${externalId}::text, ${state}::text, ${b.reason}::text) AS j`);
+        ${externalId}::text, ${state}::text, ${b.title ?? ''}::text,
+        ${b.body ?? ''}::text, ${JSON.stringify(b.custom ?? {})}::jsonb,
+        ${b.reason}::text) AS j`);
     }
     await this.door(Prisma.sql`SELECT itsm_delivery_record(${cfg.provider}::text,
       ${b.action}::text, ${externalId}::text, 'ok'::text, ''::text,
       ${itsmDeliveryKey(cfg.provider, b.action, externalId)}::text,
       ${b.reason}::text) AS j`);
     return { provider: cfg.provider, action: b.action, external_id: externalId,
-      config_fingerprint: itsmFingerprint(cfg) };
+      config_fingerprint: itsmFingerprint(cfg, secret) };
   }
 
   /** Full delete of this provider's ticket links (config/secret delete is the framework door). */
@@ -1010,7 +1013,7 @@ export class IntegrationFrameworkService {
       try {
         const { cfg: itsmCfg, secret } = await this.itsmConnection(key, false);
         await this.itsmCall(itsmCfg, secret, 'test', {});
-        const detail = `${itsmCfg.provider} accepted the sealed credential (native test, fingerprint ${itsmFingerprint(itsmCfg)}).`;
+        const detail = `${itsmCfg.provider} accepted the sealed credential (native test, fingerprint ${itsmFingerprint(itsmCfg, secret)}).`;
         const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'ok'::text,
           ${detail}::text, ${b.reason}::text) AS j`);
         await this.touchConnectorSeen(key);

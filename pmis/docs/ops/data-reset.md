@@ -800,7 +800,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | support_cases | Deleted with the sites part | The support cases. |
 | support_case_events | Deleted with the sites part | The events of the support cases. |
 | support_tickets | Deleted with the sites part | The support tickets (9704). |
-| itsm_ticket_links | Deleted with the sites part | The ServiceNow/Zendesk ticket links (999696, package 54): a cache of external tickets linked to support tickets; the connection configuration and audit history stay. |
+| support_tickets.itsm_provider / itsm_external_id / itsm_custom | Deleted with the sites part (with support_tickets) | The ServiceNow/Zendesk ticket link columns (999696, package 54) live on the local support ticket, no parallel link table; the connection configuration and audit history stay. |
 | support_ticket_attachments | Deleted with the sites part | The scanned ticket attachments (9704). |
 | support_ticket_deliveries | Deleted with the sites part | The ticket delivery attempts and DLQ rows (9704). |
 | support_events | Deleted with the sites part | The support ticket and access events Outbox (9704). |

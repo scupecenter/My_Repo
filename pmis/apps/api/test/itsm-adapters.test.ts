@@ -50,14 +50,14 @@ describe('ServiceNow/Zendesk adapters (package 54)', () => {
   });
   it('use gate: fresh successful test bound to the fingerprint, else refused', () => {
     const now = new Date('2026-12-27T12:00:00.000Z');
-    const fp = itsmFingerprint(zd);
+    const fp = itsmFingerprint(zd, 'tok');
     const ok = { last_test_status: 'ok', last_test_at: '2026-12-27T11:00:00.000Z',
       last_test_detail: `zendesk accepted the sealed credential (native test, fingerprint ${fp}).` };
-    expect(itsmTestGate(zd, ok, now).ok).toBe(true);
-    expect(itsmTestGate(zd, { ...ok, last_test_status: 'auth_failed' }, now).ok).toBe(false);
-    expect(itsmTestGate(zd, { ...ok, last_test_at: '2026-12-25T11:00:00.000Z' }, now).ok).toBe(false);
-    expect(itsmTestGate({ ...zd, base_url: 'https://other.zendesk.com' }, ok, now).ok).toBe(false);
-    expect(itsmTestGate(zd, { last_test_status: null, last_test_at: null, last_test_detail: null }, now).ok).toBe(false);
+    expect(itsmTestGate(zd, 'tok', ok, now).ok).toBe(true);
+    expect(itsmTestGate(zd, 'tok', { ...ok, last_test_status: 'auth_failed' }, now).ok).toBe(false);
+    expect(itsmTestGate(zd, 'tok', { ...ok, last_test_at: '2026-12-25T11:00:00.000Z' }, now).ok).toBe(false);
+    expect(itsmTestGate({ ...zd, base_url: 'https://other.zendesk.com' }, 'tok', ok, now).ok).toBe(false);
+    expect(itsmTestGate(zd, 'tok', { last_test_status: null, last_test_at: null, last_test_detail: null }, now).ok).toBe(false);
   });
   it('conflict policy and delivery idempotency key are explicit', () => {
     expect(itsmConflictDecision('external_wins', '2026-01-02', '2026-01-01')).toBe('apply');
@@ -75,8 +75,15 @@ describe('ServiceNow/Zendesk adapters (package 54)', () => {
     expect(zdCreate.body).not.toContain('tok');
     expect(buildItsmRequest(sn, 's3cret', 'list', { offset: 0 }).url).toContain('ORDERBYsys_id');
   });
-  it('fingerprint binds shape, never the secret', () => {
-    expect(itsmFingerprint(sn)).toBe(itsmFingerprint({ ...sn }));
-    expect(itsmFingerprint(sn)).not.toContain('s3cret');
+  it('fingerprint binds config and secret; rotation re-arms the gate', () => {
+    expect(itsmFingerprint(sn, 's3cret')).toBe(itsmFingerprint({ ...sn }, 's3cret'));
+    expect(itsmFingerprint(sn, 'rotated-secret')).not.toBe(itsmFingerprint(sn, 's3cret'));
+    expect(itsmFingerprint(sn, 's3cret')).not.toContain('s3cret');
+    expect(() => itsmFingerprint(sn, '')).toThrow();
+    const now = new Date('2026-12-27T12:00:00.000Z');
+    const ok = { last_test_status: 'ok', last_test_at: '2026-12-27T11:00:00.000Z',
+      last_test_detail: `fingerprint ${itsmFingerprint(zd, 'tok')}` };
+    expect(itsmTestGate(zd, 'rotated-token', ok, now).ok).toBe(false);
+    expect(itsmTestGate(zd, '', ok, now).ok).toBe(false);
   });
 });

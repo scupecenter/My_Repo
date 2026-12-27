@@ -15,14 +15,17 @@ BEGIN
        OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
     PERFORM public.wf_err('action_forbidden');
   END IF;
+  -- The link lives on the support ticket itself (999696): every counted
+  -- row is a linked local ticket, by provider and by ticket state.
   RETURN jsonb_build_object(
-    'links_total', (SELECT count(*)::int FROM public.itsm_ticket_links),
-    'linked_total', (SELECT count(*)::int FROM public.itsm_ticket_links WHERE ticket_id IS NOT NULL),
-    'unlinked_total', (SELECT count(*)::int FROM public.itsm_ticket_links WHERE ticket_id IS NULL),
-    'by_provider', COALESCE((SELECT jsonb_object_agg(provider, n) FROM
-      (SELECT provider, count(*)::int AS n FROM public.itsm_ticket_links GROUP BY provider) s), '{}'::jsonb),
+    'links_total', (SELECT count(*)::int FROM public.support_tickets
+                     WHERE itsm_provider IS NOT NULL),
+    'by_provider', COALESCE((SELECT jsonb_object_agg(itsm_provider, n) FROM
+      (SELECT itsm_provider, count(*)::int AS n FROM public.support_tickets
+        WHERE itsm_provider IS NOT NULL GROUP BY itsm_provider) s), '{}'::jsonb),
     'by_state', COALESCE((SELECT jsonb_object_agg(state, n) FROM
-      (SELECT state, count(*)::int AS n FROM public.itsm_ticket_links GROUP BY state) s), '{}'::jsonb));
+      (SELECT state, count(*)::int AS n FROM public.support_tickets
+        WHERE itsm_provider IS NOT NULL GROUP BY state) s), '{}'::jsonb));
 END $$;
 
 DO $$ BEGIN

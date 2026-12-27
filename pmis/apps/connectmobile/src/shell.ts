@@ -8,6 +8,14 @@
  * unlock.
  */
 import type { ConnectMobileSettings } from './settings.js';
+import {
+  ITSM_ENDPOINTS, ITSM_LABELS, ITSM_PERMISSION_KEY, ITSM_ROUTE_ID,
+  buildItsmDeleteConnectionRequest, buildItsmDeleteLinksRequest,
+  buildItsmPushRequest, buildItsmReportRequest, buildItsmSyncRequest,
+  buildItsmTestRequest, evaluateItsmSync, itsmEnabled,
+  type ItsmConnectionState, type ItsmLanguage, type ItsmPushInput,
+  type ItsmRequest,
+} from './itsm.js';
 
 export type ShellScreen =
   | 'signIn'
@@ -19,6 +27,7 @@ export type ShellScreen =
   | 'sites'
   | 'attendance'
   | 'connect'
+  | 'itsm'
   | 'settings'
   | 'locked'
   | 'killed';
@@ -82,4 +91,89 @@ export function unlockMethods(settings: ConnectMobileSettings): ReadonlyArray<'b
 /** Idle lock: the session locks after the configured minutes; a locked session keeps its data and pending work. */
 export function idleLockAt(settings: ConnectMobileSettings, lastActiveAt: string): string {
   return new Date(Date.parse(lastActiveAt) + settings.auth.sessionIdleLockMinutes * 60_000).toISOString();
+}
+
+/**
+ * ServiceNow/Zendesk screen (package 54): the shell's actual caller of the
+ * ITSM mobile surface. The screen is offered only to a holder of
+ * admin.settings; while the connection is OFF it shows the off state and
+ * every action is refused on the device before any request is built (the
+ * server refuses again and re-checks the fingerprint-matched native test).
+ */
+export interface ItsmScreenModel {
+  screen: 'itsm';
+  routeId: typeof ITSM_ROUTE_ID;
+  permissionKey: typeof ITSM_PERMISSION_KEY;
+  visible: boolean;
+  enabled: boolean;
+  title: string;
+  stateLabel: string;
+  syncLabel: string;
+  pushLabel: string;
+  reportLabel: string;
+  connectionsPath: string;
+  templatesPath: string;
+}
+
+export function itsmScreenFor(
+  state: ItsmConnectionState | null,
+  permissions: readonly string[],
+  language: ItsmLanguage = 'en',
+): ItsmScreenModel {
+  const labels = ITSM_LABELS[language];
+  const enabled = itsmEnabled(state);
+  return {
+    screen: 'itsm',
+    routeId: ITSM_ROUTE_ID,
+    permissionKey: ITSM_PERMISSION_KEY,
+    visible: permissions.includes(ITSM_PERMISSION_KEY),
+    enabled,
+    title: labels.title,
+    stateLabel: enabled ? labels.on : labels.off,
+    syncLabel: labels.sync,
+    pushLabel: labels.push,
+    reportLabel: labels.report,
+    connectionsPath: ITSM_ENDPOINTS.connections,
+    templatesPath: ITSM_ENDPOINTS.templates,
+  };
+}
+
+export type ItsmShellAction =
+  | { kind: 'sync'; reason: string }
+  | { kind: 'push'; input: ItsmPushInput }
+  | { kind: 'test'; key: string; reason: string }
+  | { kind: 'deleteLinks'; key: string; reason: string }
+  | { kind: 'deleteConnection'; key: string; reason: string }
+  | { kind: 'report' };
+
+/** The shell's authenticated transport: sends one built request as-is. */
+export type ItsmTransport = (request: ItsmRequest) => Promise<unknown>;
+
+/**
+ * Dispatch one ITSM screen action through the shell transport. Every
+ * request is built by the ITSM surface builders (direction, reason and
+ * OFF refusals included); no secret field exists on any of them.
+ */
+export async function dispatchItsmAction(
+  transport: ItsmTransport,
+  state: ItsmConnectionState | null,
+  action: ItsmShellAction,
+): Promise<unknown> {
+  switch (action.kind) {
+    case 'sync': {
+      const verdict = evaluateItsmSync(state, action.reason);
+      if (!verdict.allowed) throw new Error(`itsm sync refused: ${verdict.refusal}`);
+      return transport(buildItsmSyncRequest(state, action.reason));
+    }
+    case 'push':
+      return transport(buildItsmPushRequest(state, action.input));
+    case 'test':
+      return transport(buildItsmTestRequest(action.key, action.reason));
+    case 'deleteLinks':
+      return transport(buildItsmDeleteLinksRequest(action.key, action.reason));
+    case 'deleteConnection':
+      return transport(buildItsmDeleteConnectionRequest(action.key, action.reason));
+    case 'report':
+      return transport(buildItsmReportRequest());
+  }
 }
