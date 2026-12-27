@@ -1,10 +1,10 @@
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAaaConfig, useDeleteAaaConfig, useDeleteSsoSettings, useSaveAaaConfig, useSetSsoSettings, useSsoSettings, useTestAaaConfig, useTestSsoConnection } from '@/api/settings';
+import { useAaaConfig, useDeleteAaaConfig, useDeleteSsoSettings, useSaveAaaConfig, useSetSsoSettings, useSsoCatalogue, useSsoInbound, useSsoSettings, useTestAaaConfig, useTestSsoConnection } from '@/api/settings';
 import { useDeleteSamlIdp, useIdentity, useM365Sso, useSaml, useSaveSamlIdp, useSetM365Sso, useSetSsoLink, useSsoLinkState, useTestSamlIdp } from '@/api/identity';
 import { usePicker } from '@/api/admin';
-import type { SsoTestResult } from '@/api/types';
+import type { SsoInboundInput, SsoTestResult } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -153,6 +153,115 @@ function AaaSection({ ro }: { ro: boolean }) {
   );
 }
 
+
+/** Catalogue tab 3 + inbound field mapping (packages 10/57): catalogue
+ * rows (web/report/mobile, OFF by default) and the admin mapping form that
+ * applies one provider row (source = target per line, * = required,
+ * fk:entity:source = target for a foreign-key link) through
+ * POST /settings/sso/inbound onto the one identity link and outbox. */
+function InboundSection({ ro }: { ro: boolean }) {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const L = (en: string, arText: string) => (ar ? arText : en);
+  const toast = useToast();
+  const cat = useSsoCatalogue(), apply = useSsoInbound();
+  const [v, setV] = useState<{ protocol: SsoInboundInput['protocol']; external_id: string;
+    field_map: string; row: string;
+    conflict_policy: SsoInboundInput['conflict_policy']; reason: string }>({
+    protocol: 'oidc', external_id: '',
+    field_map: 'sub = external_id*\nemail = email*', row: '{\n  "sub": "",\n  "email": ""\n}',
+    conflict_policy: 'manual', reason: '' });
+  const [result, setResult] = useState('');
+  const patch = (x: Partial<typeof v>) => setV({ ...v, ...x });
+  const submit = () => {
+    let row: Record<string, unknown>;
+    try { row = JSON.parse(v.row) as Record<string, unknown>; }
+    catch { setResult(L('The row is not valid JSON.', 'الصف ليس JSON صالحًا.')); return; }
+    const field_map = v.field_map.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+      const required = l.endsWith('*');
+      const [left, target] = l.replace(/\*$/, '').split('=').map((x) => x.trim());
+      const fk = /^fk:([a-z_]+):(.+)$/.exec(left ?? '');
+      return { source: fk ? fk[2]! : (left ?? ''), target: target ?? '',
+        ...(required ? { required: true } : {}), ...(fk ? { fk_entity: fk[1]! } : {}) };
+    });
+    apply.mutate({ reason: v.reason.trim(), protocol: v.protocol,
+      external_id: v.external_id.trim(), row, field_map,
+      conflict_policy: v.conflict_policy },
+    { onSuccess: (r) => { toast(L('Applied.', 'طُبّق.'));
+        setResult(`${r.status} · ${JSON.stringify(r.mapped)}`); },
+      onError: (e) => setResult(errText(e, t)) });
+  };
+  return (
+    <fieldset data-testid="sso-inbound">
+      <legend className="mb-1 text-sm font-semibold">
+        {cat.data ? (ar ? cat.data.tab_label_ar : cat.data.tab_label_en) : L('Identity & security', 'الهوية والأمن')}
+      </legend>
+      <ul className="mb-2 space-y-1 text-sm" data-testid="sso-catalogue">
+        {(cat.data?.report_rows ?? []).map((r) => (
+          <li key={r.key} data-testid={`sso-catalogue-${r.key}`}>
+            <span className="font-semibold">{ar ? r.label_ar : r.label_en}</span>
+            {' · '}{r.enabled ? L('on', 'مفعّل') : L('off', 'متوقف')}
+            {' · '}<span dir="ltr">{r.native_features}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mb-2 text-xs text-mute">{L(
+        'Inbound field mapping: one source = target per line (* required, fk:entity:source = target links a local record). The mapped row lands on the one identity link; conflicts retry on the one outbox, then dead-letter.',
+        'ربط حقول الوارد: مصدر = هدف في كل سطر (* إلزامي، fk:entity:source = target لربط سجل محلي). يصل الصف المربوط إلى رابط الهوية الواحد؛ والتعارض يُعاد على صندوق الصادر الواحد ثم يُحفظ كميت.')}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-protocol">protocol</label>
+          <select id="sso-inbound-protocol" dir="ltr" className="input mt-1 w-full"
+            data-testid="sso-inbound-protocol" value={v.protocol} disabled={ro}
+            onChange={(e) => patch({ protocol: e.target.value as typeof v.protocol })}>
+            {(['oidc', 'saml', 'ldap', 'entra', 'radius', 'tacacs'] as const).map((x) =>
+              <option key={x} value={x}>{x}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-external">external_id</label>
+          <input id="sso-inbound-external" dir="ltr" maxLength={200} className="input mt-1 w-full"
+            data-testid="sso-inbound-external" value={v.external_id} disabled={ro}
+            onChange={(e) => patch({ external_id: e.target.value })} />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-map">field_map</label>
+          <textarea id="sso-inbound-map" dir="ltr" rows={3} maxLength={10000} className="input mt-1 w-full"
+            data-testid="sso-inbound-map" value={v.field_map} disabled={ro}
+            onChange={(e) => patch({ field_map: e.target.value })} />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-row">row (JSON)</label>
+          <textarea id="sso-inbound-row" dir="ltr" rows={3} maxLength={20000} className="input mt-1 w-full"
+            data-testid="sso-inbound-row" value={v.row} disabled={ro}
+            onChange={(e) => patch({ row: e.target.value })} />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-policy">conflict_policy</label>
+          <select id="sso-inbound-policy" dir="ltr" className="input mt-1 w-full"
+            data-testid="sso-inbound-policy" value={v.conflict_policy} disabled={ro}
+            onChange={(e) => patch({ conflict_policy: e.target.value as typeof v.conflict_policy })}>
+            {(['manual', 'external_wins', 'local_wins', 'newest_wins'] as const).map((x) =>
+              <option key={x} value={x}>{x}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-reason">
+            {L('Reason (written to the audit log)', 'السبب (يُكتب في سجل التدقيق)')}</label>
+          <input id="sso-inbound-reason" maxLength={500} className="input mt-1 w-full"
+            data-testid="sso-inbound-reason" value={v.reason} disabled={ro}
+            onChange={(e) => patch({ reason: e.target.value })} />
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button className="btn" data-testid="sso-inbound-apply"
+          disabled={ro || apply.isPending || !v.external_id.trim() || v.reason.trim().length < 3}
+          onClick={submit}>{L('Apply mapping', 'تطبيق الربط')}</button>
+        {result && <span className="text-sm" role="status" data-testid="sso-inbound-result">{result}</span>}
+      </div>
+    </fieldset>
+  );
+}
 
 export function SsoSettings() {
   const { t, i18n } = useTranslation();
@@ -681,6 +790,8 @@ export function SsoSettings() {
       </fieldset>
 
       <AaaSection ro={ro} />
+
+      <InboundSection ro={ro} />
 
       <p className="text-xs text-mute" data-testid="sso-updated">
         {cur.updated_by && cur.updated_at ? t('training.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') }) : t('sso.never')}

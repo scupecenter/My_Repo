@@ -1592,6 +1592,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/sso/aaa'],
   ['post', '/settings/sso/aaa/test'],
   ['delete', '/settings/sso/aaa'],
+  ['get', '/settings/sso/catalogue'],
+  ['post', '/settings/sso/inbound'],
   ['get', '/settings/sso/identity'],
   ['get', '/settings/m365-sso'],
   ['put', '/settings/m365-sso'],

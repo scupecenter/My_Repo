@@ -2674,6 +2674,41 @@ export const settingsHandlers = [
       port: b.protocol === 'radius' ? 1812 : 49 });
     return HttpResponse.json({ deleted: true, protocol: b.protocol });
   }),
+  http.get(`${B}/settings/sso/catalogue`, () => {
+    const g = needAdmin(); if (g) return g;
+    const rows = [
+      { key: 'sso', catalog_id: 'sso', label_en: 'SSO (OIDC / SAML / LDAP / Entra / Passkeys)', label_ar: 'الدخول الموحد', native_features: 'oidc_userinfo,saml_slo,ldap_paged_results,passkeys_webauthn,entra_preset' },
+      { key: 'radius', catalog_id: 'radius', label_en: 'RADIUS', label_ar: 'راديوس', native_features: 'access_request,response_authenticator,accounting_request,attribute_parsing' },
+      { key: 'tacacs', catalog_id: 'tacacs', label_en: 'TACACS+', label_ar: 'تاكاكس', native_features: 'authen_start,reply_deobfuscation,authorization_request,accounting_request' },
+    ].map((r) => ({ ...r, tab: 3, enabled: false, default_enabled: false, dead_letters: 0 }));
+    return HttpResponse.json({ tab: 3, tab_key: 'identity_security',
+      tab_label_en: 'Identity & security', tab_label_ar: 'الهوية والأمن',
+      report_rows: rows,
+      mobile_status: rows.map((r) => ({ key: r.key, catalog_id: r.catalog_id, tab: 3, label: r.label_en, enabled: false })),
+      mobile_status_ar: rows.map((r) => ({ key: r.key, catalog_id: r.catalog_id, tab: 3, label: r.label_ar, enabled: false })) });
+  }),
+  http.post(`${B}/settings/sso/inbound`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ protocol?: string; external_id?: string; reason?: string;
+      row?: Record<string, unknown>;
+      field_map?: Array<{ source: string; target: string; required?: boolean }>;
+      conflict_policy?: string }>(request);
+    if (!b.protocol || !b.external_id || !b.reason || b.reason.trim().length < 3) {
+      return fields({ path: '/external_id', code: 'required' });
+    }
+    const mapped: Record<string, unknown> = {};
+    for (const e of b.field_map ?? []) {
+      const value = (b.row ?? {})[e.source];
+      if (value === undefined || value === null || value === '') {
+        if (e.required) return fields({ path: '/field_map', code: 'invalid' });
+        continue;
+      }
+      mapped[e.target] = value;
+    }
+    return HttpResponse.json({ id: null, protocol: b.protocol, external_id: b.external_id,
+      status: 'applied', conflict_policy: b.conflict_policy ?? 'manual',
+      outbox_status: 'done', mapped, warnings: [] });
+  }),
   http.post(`${B}/settings/sso/test-connection`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<{ provider?: unknown }>(request);

@@ -13,7 +13,7 @@ import { isEmailLike, parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { applyContext, jobContext, UA_MAX } from '../common/context';
-import { buildOidcAuthorizationUrl, buildOidcLogoutUrl, checkDiscovery, entraIssuerTenant, exchangeOidcCode, fetchDiscovery, fetchGenericDiscovery, newNonce, newPkce, newState, probeOidcClientSecret } from './oidc';
+import { buildOidcAuthorizationUrl, buildOidcLogoutUrl, checkDiscovery, entraIssuerTenant, exchangeOidcCode, fetchDiscovery, fetchGenericDiscovery, fetchOidcUserinfo, newNonce, newPkce, newState, probeOidcClientSecret } from './oidc';
 import type { OidcDiscovery } from './oidc';
 import { ldapAuthenticate, ldapBindTest, ldapStableId } from './ldap';
 import { buildAuthnRedirectUrl, buildLogoutResponse, buildSamlLogoutRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
@@ -24,11 +24,13 @@ import { makeVault } from '../integrations/framework/secret-vault';
 import { loginLimits } from '../common/ops-limits';
 import { createSocket } from 'node:dgram';
 import { connect as netConnect } from 'node:net';
-import { ssoActivationVerdict, ssoFingerprint, type SsoGateConfig } from './sso-activation-gate';
-import { SSO_CATALOG, mapSsoInboundRow, ssoReportRows, ssoMobileStatus } from './sso-inbound';
+import { ssoActivationVerdict, ssoCertificateDaysLeft, ssoDeletePlan, ssoFingerprint, type SsoGateConfig } from './sso-activation-gate';
+import { SSO_CATALOG, mapSsoInboundRow, ssoConflictDecision, ssoReportRows, ssoMobileStatus, ssoRetryDecision } from './sso-inbound';
 import {
-  aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaFingerprint, aaaRetryPlan, AAA_CONNECTOR_REGISTRATION,
-  buildRadiusAccessRequest, buildTacacsAuthenStart, parseTacacsReply,
+  aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaDeletePlan, aaaFingerprint, aaaRetryPlan,
+  AAA_CONNECTOR_REGISTRATION, AAA_DEFAULT_PORT, TACACS_ACCT, TACACS_AUTHOR,
+  buildRadiusAccessRequest, buildRadiusAccountingRequest, buildTacacsAccountingRequest,
+  buildTacacsAuthenStart, buildTacacsAuthorRequest, parseRadiusAttributes, parseTacacsReply,
   verifyRadiusResponse, type AaaConfig,
 } from './radius-tacacs';
 
@@ -369,7 +371,7 @@ export class SsoService {
         if (pem) ldapCaExpiresAt = new X509Certificate(pem).validTo;
       } catch { ldapCaExpiresAt = null; }
     }
-    return { ...state, saml_idp_cert_expires_at: samlCertExpiresAt, ldap_ca_certificate_expires_at: ldapCaExpiresAt, redirect_uris: this.redirectUris() };
+    return { ...state, saml_idp_cert_expires_at: samlCertExpiresAt, saml_idp_cert_days_left: ssoCertificateDaysLeft(samlCertExpiresAt), ldap_ca_certificate_expires_at: ldapCaExpiresAt, ldap_ca_certificate_days_left: ssoCertificateDaysLeft(ldapCaExpiresAt), redirect_uris: this.redirectUris() };
   }
 
   /** PUT /settings/sso: System Admin (or a settings-edit delegate for all regions), a reason, a step-up, If-Match. */
@@ -502,7 +504,7 @@ export class SsoService {
     // local users, local groups, SCIM provisioning and the audit log stay.
     const purged = await this.doorSvc.doorRows<{ r: Json }>(
       Prisma.sql`SELECT sso_config_delete(${b.reason}::text) AS r`);
-    return { ...(rows[0]?.r ?? {}), deleted: true, purged: purged[0]?.r ?? {}, redirect_uris: this.redirectUris() };
+    return { ...(rows[0]?.r ?? {}), deleted: true, purged: purged[0]?.r ?? {}, delete_plan: { oidc: ssoDeletePlan('oidc'), saml: ssoDeletePlan('saml'), ldap: ssoDeletePlan('ldap') }, redirect_uris: this.redirectUris() };
   }
 
   /** Gate shape for one SSO protocol from the stored configuration; no secret value inside. */
@@ -528,7 +530,8 @@ export class SsoService {
       clientId: cfg.oidc_client_id ?? '', secretSealed: Boolean(cfg.oidc_client_secret_enc),
       secretDigest: cfg.oidc_client_secret_enc ? sha256Hex(cfg.oidc_client_secret_enc) : '',
       configDigest,
-      envFallback: false, certificateExpiresAt: null,
+      envFallback: false,
+      certificateExpiresAt: (cfg.oidc_client_secret_expires_at ?? '').trim() || null,
     };
     if (protocol === 'saml') {
       let expires: string | null = null;
@@ -542,12 +545,19 @@ export class SsoService {
         envFallback: false, certificateExpiresAt: expires,
       };
     }
+    let ldapExpires: string | null = null;
+    const caPem = cfg.ldap_ca_certificate_enc
+      ? this.secret(cfg.ldap_ca_certificate_enc, 'sso:ldap-ca') : null;
+    if (caPem) {
+      try { ldapExpires = new Date(new X509Certificate(caPem).validTo).toISOString(); }
+      catch { ldapExpires = 'invalid'; }
+    }
     return {
       protocol, enabled, endpoint: cfg.ldap_url ?? '', clientId: cfg.ldap_bind_dn ?? '',
       secretSealed: Boolean(cfg.ldap_bind_password_enc) || !cfg.ldap_bind_dn,
       secretDigest: cfg.ldap_bind_password_enc ? sha256Hex(cfg.ldap_bind_password_enc) : '',
       configDigest,
-      envFallback: false, certificateExpiresAt: null,
+      envFallback: false, certificateExpiresAt: ldapExpires,
     };
   }
 
@@ -574,7 +584,7 @@ export class SsoService {
     const b = parse(aaaSaveBody, raw);
     const payload: Json = {
       protocol: b.protocol, enabled: b.enabled, host: b.host,
-      port: b.port ?? (b.protocol === 'radius' ? 1812 : 49), allowlist: b.allowlist,
+      port: b.port ?? AAA_DEFAULT_PORT[b.protocol], allowlist: b.allowlist,
     };
     if (b.secret) payload.secret_enc = encryptSecret(this.encKey(), `aaa:${b.protocol}`, Buffer.from(b.secret, 'utf8'));
     else if (b.clear_secret) payload.secret_enc = null;
@@ -619,7 +629,7 @@ export class SsoService {
     await this.stepUp.require(auth);
     const b = parse(aaaDeleteBody, raw);
     const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT aaa_config_delete(${b.protocol}::text, ${b.reason}::text) AS r`);
-    return rows[0]?.r ?? {};
+    return { ...(rows[0]?.r ?? {}), delete_plan: aaaDeletePlan(b.protocol) };
   }
 
   /**
@@ -636,7 +646,7 @@ export class SsoService {
     const allowlist = Array.isArray(stored.allowlist) ? stored.allowlist.map(String) : [];
     const cfg: AaaConfig = {
       protocol: b.protocol, host: String(stored.host ?? ''),
-      port: Number(stored.port ?? (b.protocol === 'radius' ? 1812 : 49)),
+      port: Number(stored.port ?? AAA_DEFAULT_PORT[b.protocol]),
       secretSealed: Boolean(stored.secret_enc),
       secretDigest: stored.secret_enc ? sha256Hex(String(stored.secret_enc)) : '',
       enabled: stored.enabled === true, timeoutMs: 5000, allowlist,
@@ -645,14 +655,34 @@ export class SsoService {
     const problems = aaaConfigProblems(cfg, allowlist);
     let ok = false;
     let detail = problems.length ? `Configuration refused (${problems[0]}).` : '';
+    let accounting = 'not_attempted';
+    let authorization = 'not_attempted';
+    let attributes: number[] = [];
     if (!problems.length) {
       const secret = this.secret(String(stored.secret_enc), `aaa:${b.protocol}`) ?? '';
       try {
-        ok = b.protocol === 'radius'
+        const accepted = b.protocol === 'radius'
           ? await this.radiusProbe(cfg, secret, b.username, b.password)
           : await this.tacacsProbe(cfg, secret, b.username, b.password);
-        detail = ok ? 'The AAA server accepted the test credentials.'
+        attributes = accepted.attributes;
+        detail = accepted.ok ? 'The AAA server accepted the test credentials.'
           : 'The AAA server answered and rejected the test credentials (secret and host verified).';
+        if (accepted.ok) {
+          // AAA completion on the same allowlisted host/secret: TACACS+
+          // authorization, then accounting start+stop for the test session
+          // (RADIUS accounting on the standard port+1). A refusal here is
+          // reported, never hidden, and does not undo the verified auth.
+          const sessionId = `test-${fingerprint.slice(0, 16)}`;
+          try {
+            if (b.protocol === 'tacacs') {
+              authorization = await this.tacacsAuthor(cfg, secret, b.username) ? 'accepted' : 'rejected';
+            }
+            accounting = await this.aaaAccounting(cfg, secret, b.username, sessionId)
+              ? 'accepted' : 'rejected';
+          } catch (e) {
+            accounting = `failed: ${e instanceof Error ? e.message.slice(0, 120) : 'unreachable'}`;
+          }
+        }
         // A verified reject still proves host+secret reachability for activation.
         ok = true;
       } catch (e) {
@@ -660,16 +690,17 @@ export class SsoService {
       }
     }
     await this.recordSsoTest(b.protocol, fingerprint, ok, b.reason);
-    return { ok, protocol: b.protocol, fingerprint, detail, audit: aaaAuditEvent(cfg, b.username, ok) };
+    return { ok, protocol: b.protocol, fingerprint, detail, accounting, authorization,
+      attribute_types: attributes, audit: aaaAuditEvent(cfg, b.username, ok) };
   }
 
-  private async radiusProbe(cfg: AaaConfig, secret: string, username: string, password: string): Promise<boolean> {
+  private async radiusProbe(cfg: AaaConfig, secret: string, username: string, password: string): Promise<{ ok: boolean; attributes: number[] }> {
     const req = buildRadiusAccessRequest({ username, password, secret, nasIdentifier: 'telecom-alm' });
     const plan = aaaRetryPlan('radius', username, aaaFingerprint(cfg));
     let lastError: Error = new Error('RADIUS server timed out');
     for (let attempt = 0; attempt < plan.attempts; attempt++) {
       try {
-        return await new Promise<boolean>((resolve, reject) => {
+        return await new Promise<{ ok: boolean; attributes: number[] }>((resolve, reject) => {
           const socket = createSocket('udp4');
           const timer = setTimeout(() => { socket.close(); reject(new Error('RADIUS server timed out')); }, cfg.timeoutMs);
           socket.on('error', (e) => { clearTimeout(timer); socket.close(); reject(e); });
@@ -679,7 +710,8 @@ export class SsoService {
             clearTimeout(timer); socket.close();
             const code = verifyRadiusResponse(msg, req.authenticator, secret, req.identifier);
             if (code === null) reject(new Error('RADIUS response authenticator invalid'));
-            else resolve(code === 2);
+            else resolve({ ok: code === 2,
+              attributes: parseRadiusAttributes(msg).map((a) => a.type) });
           });
           // Retransmit the identical packet: same identifier + authenticator,
           // so the server dedupes instead of double-authenticating.
@@ -696,11 +728,11 @@ export class SsoService {
     throw lastError;
   }
 
-  private async tacacsProbe(cfg: AaaConfig, secret: string, username: string, password: string): Promise<boolean> {
+  private async tacacsProbe(cfg: AaaConfig, secret: string, username: string, password: string): Promise<{ ok: boolean; attributes: number[] }> {
     const plan = aaaRetryPlan('tacacs', username, aaaFingerprint(cfg));
     let lastError: Error = new Error('TACACS+ server timed out');
     for (let attempt = 0; attempt < plan.attempts; attempt++) {
-      try { return await this.tacacsProbeOnce(cfg, secret, username, password); }
+      try { return { ok: await this.tacacsProbeOnce(cfg, secret, username, password), attributes: [] }; }
       catch (e) {
         lastError = e instanceof Error ? e : lastError;
         const wait = plan.backoffMs[attempt];
@@ -729,6 +761,78 @@ export class SsoService {
       });
       socket.on('connect', () => socket.write(req.packet));
     });
+  }
+
+  /** One RADIUS Accounting-Request (start/stop) to the accounting port
+   * (auth port + 1, RFC 2866) on the same allowlisted host; the
+   * Accounting-Response authenticator is verified like an Access reply. */
+  private radiusAccountingOnce(cfg: AaaConfig, secret: string, username: string,
+    sessionId: string, statusType: 1 | 2): Promise<boolean> {
+    const req = buildRadiusAccountingRequest({
+      username, secret, statusType, sessionId, nasIdentifier: 'telecom-alm' });
+    return new Promise<boolean>((resolve, reject) => {
+      const socket = createSocket('udp4');
+      const timer = setTimeout(() => { socket.close(); reject(new Error('RADIUS accounting timed out')); }, cfg.timeoutMs);
+      socket.on('error', (e) => { clearTimeout(timer); socket.close(); reject(e); });
+      socket.on('message', (msg, rinfo) => {
+        if (/^\d+\.\d+\.\d+\.\d+$/.test(cfg.host) && rinfo.address !== cfg.host) return;
+        clearTimeout(timer); socket.close();
+        const code = verifyRadiusResponse(msg, req.authenticator, secret, req.identifier);
+        if (code === null) reject(new Error('RADIUS accounting response authenticator invalid'));
+        else resolve(code === 5);
+      });
+      socket.send(req.packet, cfg.port + 1, cfg.host, (e) => {
+        if (e) { clearTimeout(timer); socket.close(); reject(e); }
+      });
+    });
+  }
+
+  /** One TACACS+ author/accounting exchange over TCP on the allowlisted host. */
+  private tacacsExchange(cfg: AaaConfig, secret: string,
+    req: { packet: Buffer; sessionId: number }, expectedType: number): Promise<number> {
+    return new Promise<number>((resolve, reject) => {
+      const socket = netConnect({ host: cfg.host, port: cfg.port });
+      const chunks: Buffer[] = [];
+      socket.setTimeout(cfg.timeoutMs, () => { socket.destroy(); reject(new Error('TACACS+ server timed out')); });
+      socket.on('error', reject);
+      socket.on('data', (c: Buffer) => {
+        chunks.push(c);
+        const buf = Buffer.concat(chunks);
+        if (buf.length >= 12 && buf.length >= 12 + buf.readUInt32BE(8)) {
+          socket.end();
+          const reply = parseTacacsReply(buf, secret, req.sessionId, expectedType);
+          if (!reply) reject(new Error('TACACS+ reply invalid'));
+          else resolve(reply.status);
+        }
+      });
+      socket.on('connect', () => socket.write(req.packet));
+    });
+  }
+
+  /** TACACS+ authorization for the test session (shell service, no command). */
+  private async tacacsAuthor(cfg: AaaConfig, secret: string, username: string): Promise<boolean> {
+    const req = buildTacacsAuthorRequest({
+      username, secret, args: ['service=shell', 'cmd='] });
+    const status = await this.tacacsExchange(cfg, secret, req, TACACS_AUTHOR);
+    return status === 1 || status === 2; // PASS_ADD / PASS_REPL
+  }
+
+  /** Accounting start+stop for one session, RADIUS or TACACS+. */
+  private async aaaAccounting(cfg: AaaConfig, secret: string, username: string,
+    sessionId: string): Promise<boolean> {
+    if (cfg.protocol === 'radius') {
+      const start = await this.radiusAccountingOnce(cfg, secret, username, sessionId, 1);
+      const stop = await this.radiusAccountingOnce(cfg, secret, username, sessionId, 2);
+      return start && stop;
+    }
+    const args = [`task_id=${sessionId}`, 'service=shell'];
+    const start = buildTacacsAccountingRequest({
+      username, secret, flags: 2, args });
+    const startStatus = await this.tacacsExchange(cfg, secret, start, TACACS_ACCT);
+    const stop = buildTacacsAccountingRequest({
+      username, secret, flags: 4, args });
+    const stopStatus = await this.tacacsExchange(cfg, secret, stop, TACACS_ACCT);
+    return startStatus === 1 && stopStatus === 1;
   }
 
   /** GET /settings/sso/public (no session): only which carriers are on and where the OIDC login starts. */
@@ -797,7 +901,7 @@ export class SsoService {
         protocol: 'scim', enabled: true, endpoint: '/api/v1/scim/v2', clientId: '',
         secretSealed: Boolean(enc), secretDigest: enc ? sha256Hex(enc) : '',
         configDigest: sha256Hex(JSON.stringify(ext.config ?? {})),
-        envFallback: false, certificateExpiresAt: null,
+        envFallback: false,
       });
       out.fingerprint = fingerprint;
       await this.recordSsoTest('scim', fingerprint, r.ok === true,
@@ -1080,6 +1184,21 @@ export class SsoService {
       });
     } catch {
       return fail('token_failed');
+    }
+    // UserInfo (when the provider advertises it) must agree on the subject
+    // and fills the name/groups the id_token omitted; a failure is a failed
+    // sign-in, never a silent skip.
+    if (verified.accessToken
+      && (discovery.userinfo_endpoint || discovery.metadata.userinfo_endpoint)) {
+      try {
+        const info = await fetchOidcUserinfo(discovery, verified.accessToken, verified.sub);
+        if (!verified.name && typeof info.name === 'string') verified.name = info.name;
+        if (verified.groups.length === 0 && Array.isArray(info.groups)) {
+          verified.groups = info.groups.filter((g): g is string => typeof g === 'string');
+        }
+      } catch {
+        return fail('token_failed');
+      }
     }
     const domains = (cfg.allowed_domains ?? []) as string[];
     if (domains.length > 0) {
@@ -1722,16 +1841,25 @@ export class SsoService {
       local_updated_at: z.string().datetime().nullable().optional(),
       fk_links: z.record(z.string().max(80), z.record(z.string().max(200), z.string().max(200))).default({}),
       user_id: z.string().uuid().nullable().optional(),
+      attempt: z.number().int().min(1).max(100).default(1),
     }).strict(), raw);
     const { mapped, warnings, error } = mapSsoInboundRow(b.field_map, b.row,
       (entity, externalId) => b.fk_links[entity]?.[externalId] ?? null);
     if (error) throw problems.validation([{ path: '/field_map', code: 'invalid', message: error }]);
+    const status = ssoConflictDecision(b.conflict_policy, {
+      local: b.local ?? null,
+      provider_updated_at: b.provider_updated_at ?? null,
+      local_updated_at: b.local_updated_at ?? null,
+    }, mapped);
+    // A conflict retries on the one automation_event_outbox, then dead-letters.
+    const retry = ssoRetryDecision({ attempt: b.attempt, retryable: status === 'conflict' });
+    const outboxStatus = status === 'conflict'
+      ? (retry.action === 'retry' ? 'pending' : 'dead') : 'done';
     const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`
       SELECT sso_inbound_apply(${b.protocol}::text, ${b.external_id}::text,
         ${JSON.stringify(mapped)}::jsonb, ${b.conflict_policy}::text,
-        ${b.local ? JSON.stringify(b.local) : null}::jsonb,
-        ${b.provider_updated_at ?? null}::timestamptz, ${b.local_updated_at ?? null}::timestamptz,
-        ${b.user_id ?? null}::uuid, ${b.reason}::text) AS r`);
+        ${status}::text, ${outboxStatus}::text, ${retry.delaySeconds}::int,
+        ${b.attempt}::int, ${b.user_id ?? null}::uuid, ${b.reason}::text) AS r`);
     return { ...(rows[0]?.r ?? {}), mapped, warnings };
   }
 
@@ -1882,12 +2010,14 @@ export class SsoService {
     // already-enabled IdP saved unchanged needs no fresh test.
     if (b.enabled) {
       let certEnc = body.cert_enc ? String(body.cert_enc) : '';
+      let storedCertExpiresAt = '';
       let unchangedEnabled = false;
       if (id !== 'new') {
         const cur = await this.doorSvc.doorRows<{ r: Json }>(
           Prisma.sql`SELECT saml_idp_for_test(${id}::uuid) AS r`);
         const curIdp = cur[0]?.r ?? {};
         if (!certEnc && curIdp.cert_enc) certEnc = String(curIdp.cert_enc);
+        storedCertExpiresAt = String(curIdp.cert_expires_at ?? '');
         unchangedEnabled = curIdp.enabled === true && !body.cert_enc
           && String(curIdp.sso_url ?? '') === String(body.sso_url ?? '')
           && String(curIdp.entity_id ?? '') === String(body.entity_id ?? '');
@@ -1898,7 +2028,8 @@ export class SsoService {
           endpoint: String(body.sso_url ?? ''), clientId: String(body.entity_id ?? ''),
           secretSealed: Boolean(certEnc),
           secretDigest: certEnc ? sha256Hex(certEnc) : '',
-          envFallback: false, certificateExpiresAt: null,
+          envFallback: false,
+          certificateExpiresAt: String(body.cert_expires_at ?? '') || storedCertExpiresAt || null,
         };
         const last = await this.lastSsoTest('saml');
         const verdict = ssoActivationVerdict({
@@ -1950,7 +2081,8 @@ export class SsoService {
         endpoint: String(idp.sso_url ?? ''), clientId: String(idp.entity_id ?? ''),
         secretSealed: Boolean(idp.cert_enc),
         secretDigest: idp.cert_enc ? sha256Hex(String(idp.cert_enc)) : '',
-        envFallback: false, certificateExpiresAt: null,
+        envFallback: false,
+        certificateExpiresAt: String(idp.cert_expires_at ?? '') || null,
       });
       const out: Json = { provider: 'saml', idp_id: id, label, ...r, fingerprint, checked_at: new Date().toISOString() };
       await this.recordSsoTest('saml', fingerprint, r.ok === true, 'SAML IdP test connection');

@@ -30,7 +30,7 @@ export interface SsoGateConfig {
   /** True when any value still comes from an env fallback (refused). */
   envFallback: boolean;
   /** Signing-certificate expiry (SAML/OIDC), ISO date or null. */
-  certificateExpiresAt: string | null;
+  certificateExpiresAt?: string | null;
 }
 
 export function ssoConfigProblems(cfg: SsoGateConfig, now: Date = new Date()): string[] {

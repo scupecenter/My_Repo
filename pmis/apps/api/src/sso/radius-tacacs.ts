@@ -216,16 +216,23 @@ export function buildTacacsAuthenStart(input: {
 }
 
 /** Parse + de-obfuscate a TACACS+ reply header/body; status byte or null. */
+/** TACACS_AUTHOR / TACACS_ACCT are declared with their builders below. */
 export function parseTacacsReply(
-  packet: Buffer, secret: string, sessionId: number,
+  packet: Buffer, secret: string, sessionId: number, expectedType: number = TACACS_AUTHEN,
 ): { status: number; serverMessage: string } | null {
   if (packet.length < 12 || packet.length > 65536) return null;
-  if ((packet[0]! & 0xf0) !== 0xc0 || packet[1] !== TACACS_AUTHEN) return null;
+  if ((packet[0]! & 0xf0) !== 0xc0 || packet[1] !== expectedType) return null;
   if (packet[2]! % 2 !== 0) return null; // replies carry an even sequence number
   if (packet.readUInt32BE(4) !== (sessionId >>> 0)) return null;
   const length = packet.readUInt32BE(8);
   if (packet.length !== 12 + length || length < 6) return null;
   const body = tacacsObfuscate(packet.subarray(12), sessionId, secret, packet[0]!, packet[2]!);
+  // Accounting reply body is msg_len(2)+data_len(2)+status(1); authen and
+  // author replies are status(1)+flags/arg_cnt(1)+msg_len(2)+data_len(2).
+  if (expectedType === TACACS_ACCT) {
+    const msgLen = body.readUInt16BE(0);
+    return { status: body[4]!, serverMessage: body.subarray(5, 5 + msgLen).toString('utf8') };
+  }
   const msgLen = body.readUInt16BE(2);
   return {
     status: body[0]!,

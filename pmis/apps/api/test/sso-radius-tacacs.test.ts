@@ -150,8 +150,7 @@ describe('sso and aaa packages', () => {
   });
 });
 
-import { SSO_CATALOG, mapSsoInboundRow, ssoConflictDecision, collectSsoPages, ssoRetryDecision, ssoReportRows, ssoMobileStatus } from "../src/sso/sso-inbound";
-import { backchannelLogoutClaimsOk, OIDC_BACKCHANNEL_LOGOUT_EVENT } from "../src/sso/oidc";
+import { SSO_CATALOG, mapSsoInboundRow, ssoConflictDecision, ssoRetryDecision, ssoReportRows, ssoMobileStatus } from "../src/sso/sso-inbound";
 import { readFileSync } from "node:fs";
 describe("packages 10/57 audit completion", () => {
   it("central catalogue tab 3, OFF, ar/en, native features, report/mobile", () => {
@@ -163,10 +162,13 @@ describe("packages 10/57 audit completion", () => {
     expect(SSO_CATALOG[0].nativeFeatures).toContain("oidc_userinfo");
     expect(SSO_CATALOG[0].nativeFeatures).toContain("ldap_paged_results");
     expect(SSO_CATALOG[0].nativeFeatures).toContain("passkeys_webauthn");
+    expect(SSO_CATALOG[1].nativeFeatures).toContain("accounting_request");
+    expect(SSO_CATALOG[2].nativeFeatures).toContain("authorization_request");
+    expect(SSO_CATALOG[2].nativeFeatures).toContain("accounting_request");
     expect(ssoReportRows({})[0]).toMatchObject({ key: "sso", tab: 3 });
     expect(ssoMobileStatus({}, "ar")[0]!.label).toContain("الدخول");
   });
-  it("inbound mapping/FK/conflict/pagination/retry", async () => {
+  it("inbound mapping/FK/conflict/retry", () => {
     const fm = [{ source: "sub", target: "external_id", required: true },
       { source: "groups", target: "group_id", fk_entity: "group", required: true }];
     const ok = mapSsoInboundRow(fm, { sub: "u1", groups: "admins" }, (_e, id) => (id === "admins" ? "g-uuid" : null));
@@ -174,19 +176,18 @@ describe("packages 10/57 audit completion", () => {
     expect(mapSsoInboundRow(fm, { sub: "u1", groups: "nope" }, () => null).error).toContain("unresolved");
     expect(ssoConflictDecision("manual", { local: { email: "a@x" } }, { email: "b@x" })).toBe("conflict");
     expect(ssoConflictDecision("external_wins", { local: { email: "a@x" } }, { email: "b@x" })).toBe("applied");
-    let n = 0;
-    const pages = await collectSsoPages(async () => (++n <= 3
-      ? { items: Array.from({ length: 100 }, (_, i) => n * 100 + i), next: n < 3 ? n : null }
-      : { items: [], next: null }));
-    expect(pages.items.length).toBe(300);
     expect(ssoRetryDecision({ attempt: 1, retryable: true }).action).toBe("retry");
     expect(ssoRetryDecision({ attempt: 5, retryable: true }).action).toBe("dead_letter");
   });
-  it("back-channel logout claims", () => {
-    const claims = { iss: "https://idp.example", aud: "client-1", exp: 2000, sid: "s1",
-      events: { [OIDC_BACKCHANNEL_LOGOUT_EVENT]: {} } };
-    expect(backchannelLogoutClaimsOk(claims, "https://idp.example", "client-1", 1000).ok).toBe(true);
-    expect(backchannelLogoutClaimsOk({ ...claims, nonce: "n" }, "https://idp.example", "client-1", 1000).ok).toBe(false);
+  it("every AAA/OIDC/mapping surface has a production caller in sso.service", () => {
+    const svc = readFileSync(new URL("../src/sso/sso.service.ts", import.meta.url), "utf8");
+    for (const fn of ["fetchOidcUserinfo", "buildRadiusAccountingRequest",
+      "buildTacacsAuthorRequest", "buildTacacsAccountingRequest",
+      "parseRadiusAttributes", "aaaDeletePlan", "ssoDeletePlan",
+      "ssoCertificateDaysLeft", "ssoConflictDecision", "ssoRetryDecision",
+      "mapSsoInboundRow", "AAA_DEFAULT_PORT"]) {
+      expect(svc.split(fn).length).toBeGreaterThan(2);
+    }
   });
   it("migration: settings tab 3, FORCE RLS, one outbox, inbound FK", () => {
     const sql = readFileSync(new URL("../prisma/migrations/9999896_sso_aaa_audit_completion/migration.sql", import.meta.url), "utf8");
@@ -194,7 +195,9 @@ describe("packages 10/57 audit completion", () => {
     expect(sql).toContain('"tab": 3');
     expect(sql).toContain("FORCE ROW LEVEL SECURITY");
     expect(sql).toContain("automation_event_outbox");
-    expect(sql).toContain("REFERENCES public.users(id)");
+    expect(sql).toContain("public.sso_identities");
+    expect(sql).not.toContain("sso_inbound_links");
+    expect(sql).not.toContain("CREATE TABLE");
     expect(sql).toContain("sso_report_json");
     expect(sql).not.toContain("process.env");
   });

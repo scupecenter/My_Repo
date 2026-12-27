@@ -2,7 +2,7 @@
  * Packages 10/57 inbound + catalogue completion: central catalogue tab 3
  * (identity_security) entries for SSO (OIDC/SAML/LDAP/Entra/Passkeys) and
  * RADIUS/TACACS+, admin custom field mapping with FK resolution, conflict
- * policies, pagination to exhaustion (no cap), and retry/DLQ decisions for
+ * policies, and retry/DLQ decisions for
  * the one automation_event_outbox. Pure functions; no secret material.
  */
 export const SSO_CATALOG = [
@@ -10,7 +10,7 @@ export const SSO_CATALOG = [
     tabLabelEn: 'Identity & security', tabLabelAr: 'الهوية والأمن',
     labelEn: 'SSO (OIDC / SAML / LDAP / Entra / Passkeys)', labelAr: 'الدخول الموحد',
     defaultEnabled: false, secretFields: ['client_secret', 'ldap_bind_password'],
-    nativeFeatures: ['oidc_userinfo', 'oidc_refresh', 'oidc_backchannel_logout', 'saml_slo',
+    nativeFeatures: ['oidc_userinfo', 'saml_slo',
       'ldap_paged_results', 'passkeys_webauthn', 'entra_preset'],
     direction: 'inbound_outbound', conflictPolicy: 'manual',
     fieldMap: [{ source: 'sub', target: 'external_id', required: true },
@@ -19,13 +19,13 @@ export const SSO_CATALOG = [
   { key: 'radius', catalogId: 'radius', packageNo: 57, tab: 3, tabKey: 'identity_security',
     tabLabelEn: 'Identity & security', tabLabelAr: 'الهوية والأمن',
     labelEn: 'RADIUS', labelAr: 'راديوس', defaultEnabled: false,
-    secretFields: ['shared_secret'], nativeFeatures: ['access_request', 'response_authenticator'],
+    secretFields: ['shared_secret'], nativeFeatures: ['access_request', 'response_authenticator', 'accounting_request', 'attribute_parsing'],
     direction: 'inbound', conflictPolicy: 'manual',
     fieldMap: [{ source: 'User-Name', target: 'external_id', required: true }] },
   { key: 'tacacs', catalogId: 'tacacs', packageNo: 57, tab: 3, tabKey: 'identity_security',
     tabLabelEn: 'Identity & security', tabLabelAr: 'الهوية والأمن',
     labelEn: 'TACACS+', labelAr: 'تاكاكس', defaultEnabled: false,
-    secretFields: ['shared_secret'], nativeFeatures: ['authen_start', 'reply_deobfuscation'],
+    secretFields: ['shared_secret'], nativeFeatures: ['authen_start', 'reply_deobfuscation', 'authorization_request', 'accounting_request'],
     direction: 'inbound', conflictPolicy: 'manual',
     fieldMap: [{ source: 'user', target: 'external_id', required: true }] },
 ] as const;
@@ -86,21 +86,6 @@ export function ssoConflictDecision(policy: SsoConflictPolicy,
     return p > l ? 'applied' : 'skipped';
   }
   return 'conflict';
-}
-/** Follow provider pagination (cursor/next-link/page) to exhaustion; no cap. */
-export async function collectSsoPages<T>(fetchPage: (token: string | number | null) =>
-  Promise<{ items: T[]; next?: string | number | null; total?: number }>): Promise<{ items: T[]; pages: number }> {
-  const items: T[] = []; const seen = new Set<string>();
-  let token: string | number | null = null; let pages = 0;
-  for (;;) {
-    const page = await fetchPage(token); pages += 1; items.push(...page.items);
-    const next = page.next ?? null;
-    if (next === null || next === '' || page.items.length === 0) break;
-    if (page.total !== undefined && items.length >= page.total) break;
-    if (seen.has(String(next))) throw new Error(`provider pagination repeated token "${String(next)}"; refusing to loop`);
-    seen.add(String(next)); token = next;
-  }
-  return { items, pages };
 }
 /** Retry/DLQ for SSO/AAA outbox rows: transient retries, then dead-letter. */
 export function ssoRetryDecision(input: { attempt: number; maxAttempts?: number; retryable: boolean }):
