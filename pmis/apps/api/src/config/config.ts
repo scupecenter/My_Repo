@@ -7,7 +7,7 @@ import { readEnvWithFallback } from '../common/env-fallback';
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  // Database connections the API opens (Prisma connection_limit). Used only when DATABASE_URL has no connection_limit of its own. Keep it well under PostgreSQL max_connections.
+  // Database connections the API opens: the pg Pool `max` (Prisma 7 driver adapter; a connection_limit URL parameter is ignored by pg). Keep it well under PostgreSQL max_connections.
   DB_POOL_SIZE: z.coerce.number().int().min(2).max(100).default(10),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().min(1).default('127.0.0.1'),
@@ -15,6 +15,12 @@ const schema = z.object({
   LOG_HMAC_KEY: z.string().min(16, 'LOG_HMAC_KEY must be at least 16 characters'),
   // 32 bytes (64 hex characters or base64): AES-256-GCM key for the TOTP secrets and base of the recovery-code hash key. Generate: openssl rand -hex 32
   TOTP_ENC_KEY: z.string().refine((v) => parseEncKey(v) !== null, 'TOTP_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64'),
+  // TEST2-20261218-09 (B09): integration secrets get their own key, separate from the TOTP key, so rotating or
+  // leaking one does not touch the other. Optional for existing installs: while unset, a domain-separated key
+  // is derived from TOTP_ENC_KEY (HKDF, never the TOTP key itself); once set, new secrets encrypt under it and
+  // old ones still decrypt through the derived/legacy fallbacks until re-saved. The installer and setup.sh
+  // write a dedicated value. Generate: openssl rand -hex 32
+  INTEGRATION_ENC_KEY: z.string().refine((v) => v.trim() === '' || parseEncKey(v) !== null, 'INTEGRATION_ENC_KEY must be 32 bytes: 64 hex characters (openssl rand -hex 32) or base64').optional(),
   // Session context key (migration 0069, ADR 0003 section 6): 32 bytes as 64 hex characters. The API signs every transaction's context with it; the database holds the
 
   // same key in sham_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
@@ -27,13 +33,9 @@ const schema = z.object({
   // so an existing deployment changes nothing until it opts in. 'api' serves HTTP only (no loop timers); 'worker' runs the loops and
   // opens no HTTP port. An unknown value refuses to start instead of silently running the wrong half.
   PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
-  // Document storage (ADR 0008). S3-compatible object storage (MinIO on-prem) when all of S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY are set;
-  // otherwise a directory on local disk (small installs and tests).
-  S3_ENDPOINT: z.string().optional(),
-  S3_BUCKET: z.string().optional(),
-  S3_ACCESS_KEY: z.string().optional(),
-  S3_SECRET_KEY: z.string().optional(),
-  S3_REGION: z.string().default('us-east-1'),
+  // Document storage (ADR 0008, package 27): S3/MinIO is the s3_storage connector in Settings
+  // (sealed secret, smoke gate), never environment variables. STORAGE_DIR is only the local-disk
+  // fallback directory when no storage connection is enabled.
   STORAGE_DIR: z.string().optional(),
   // Encryption at rest (migration 0048, ADR 0008 amendment): the active master key, its id, and the earlier keys kept while data keys are rewrapped.
   FILE_ENC_KEY: z.string().min(1, 'FILE_ENC_KEY is required (openssl rand -hex 32)'),
@@ -41,6 +43,12 @@ const schema = z.object({
   FILE_ENC_OLD_KEYS: z.string().optional(),
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
   // SCAN_FAILURE decides what happens when clamd is unreachable: fail_closed refuses the upload (503), fail_open stores it and flags it for rescan.
+  // FT-42 Jira sync (0.15.7230): the connection of the inbound mirror. All four must be set for the sync to run; the system-values group
+  // `jira` switches it on and tunes it. The token never reaches the database or a response body.
+  JIRA_BASE_URL: z.string().url().optional(),
+  JIRA_EMAIL: z.string().email().optional(),
+  JIRA_API_TOKEN: z.string().min(1).optional(),
+  JIRA_PROJECT_KEY: z.string().regex(/^[A-Z][A-Z0-9_]{0,9}$/).optional(),
   MALWARE_SCAN: z.enum(['off', 'clamd']).optional(),
   CLAMD_SOCKET: z.string().optional(),
   CLAMD_HOST: z.string().optional(),
@@ -68,6 +76,7 @@ const schema = z.object({
   SMTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).optional(),
   SMTP_HELO_NAME: z.string().optional(),
   // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
+  APP_PUBLIC_URL: z.string().optional(),
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -84,10 +93,15 @@ export interface ScanConfig {
 }
 
 interface StorageConfig {
-  driver: 's3' | 'local';
+  /**
+   * Package 27 (12732): object storage is the s3_storage connector under the
+   * central framework (Settings data + sealed secret + smoke gate), never
+   * environment variables. Local disk is the fallback when no storage
+   * connection is enabled; the driver reported here is that fallback.
+   */
+  driver: 'local';
   /** Directory of the local driver (also created when it is missing). */
   localDir: string;
-  s3?: { endpoint: string; bucket: string; accessKey: string; secretKey: string; region: string };
 }
 
 export interface MailConfig {
@@ -114,7 +128,7 @@ interface MobilePushConfig {
   fcmServiceAccountJson: string;
 }
 
-interface WebPushConfig {
+export interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
@@ -134,6 +148,8 @@ export interface AppConfig {
   logHmacKey: string;
   /** Raw text of TOTP_ENC_KEY (validated: 32 bytes). */
   totpEncKey: string;
+  /** Raw text of INTEGRATION_ENC_KEY (validated: 32 bytes) when set; absent/empty derives a domain-separated key from TOTP_ENC_KEY (B09). Test literals may omit it. */
+  integrationEncKey?: string;
   /** SHAM_CONTEXT_KEY (validated: 64 hex characters). Signs the session context of every transaction (migration 0069). */
   contextKey: string;
   /** Runs the daily job (SLA versions due, tentative-holiday reminder) at start-up and at 02:00 Africa/Tripoli. False in the api role. */
@@ -149,6 +165,8 @@ export interface AppConfig {
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
+  /** FT-42 (0.15.7230): the Jira connection of the inbound mirror, from the environment, never the database. */
+  jira?: JiraConfig;
   /** Outbound mail (migration 0055). Absent or enabled=false: mails are recorded in the outbox as `logged`, never sent. */
   mail?: MailConfig;
   /** Base of the links in mails. */
@@ -159,7 +177,7 @@ export interface AppConfig {
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
-/** "Sham PMIS <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
+/** "Sham EPM <pmis@example.ly>" or "pmis@example.ly". Returns null when it is not one of the two forms (no line breaks, no quotes). */
 function parseFrom(v: string): { address: string; header: string } | null {
   const t = v.trim();
   const m = /^([^<>"\r\n]{1,80}?)\s*<([^<>\s]+)>$/.exec(t);
@@ -203,25 +221,8 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
   return { ...base, enabled: true, user, pass, fromAddress: (from as { address: string }).address, fromHeader: (from as { header: string }).header };
 }
 
-/** A local storage directory inside a web root would let the web server hand stored files out (and, on a misconfigured server, run them). Refused at start-up (file protection item 9). */
-export function storageDirProblem(dir: string): string | null {
-  const parts = dir.replace(/\\/g, '/').split('/').filter((p) => p !== '' && p !== '.');
-  const lower = parts.map((p) => p.toLowerCase());
-  const webRoot = lower.some((p) => p === 'dist' || p === 'public' || p === 'www' || p === 'htdocs');
-  return webRoot ? `STORAGE_DIR (${dir}) is inside a web root: stored files must live outside the served tree, for example /var/lib/sham/storage` : null;
-}
-
 function storageFrom(v: z.infer<typeof schema>): StorageConfig {
   const localDir = v.STORAGE_DIR && v.STORAGE_DIR.trim() !== '' ? v.STORAGE_DIR : './storage';
-  const dirProblem = storageDirProblem(localDir);
-  if (dirProblem) throw new Error(`Invalid configuration:\n  ${dirProblem}`);
-  const e = (x: string | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
-  const endpoint = e(v.S3_ENDPOINT), bucket = e(v.S3_BUCKET), accessKey = e(v.S3_ACCESS_KEY), secretKey = e(v.S3_SECRET_KEY);
-  const some = [endpoint, bucket, accessKey, secretKey].filter((x) => x !== undefined).length;
-  if (some > 0 && some < 4) {
-    throw new Error('Invalid configuration:\n  S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY must all be set to use S3 storage (or none, for local disk)');
-  }
-  if (endpoint && bucket && accessKey && secretKey) return { driver: 's3', localDir, s3: { endpoint, bucket, accessKey, secretKey, region: v.S3_REGION } };
   return { driver: 'local', localDir };
 }
 
@@ -244,6 +245,17 @@ function scanFrom(v: z.infer<typeof schema>): ScanConfig {
     onFailure: v.SCAN_FAILURE ?? 'fail_closed',
   };
 }
+interface JiraConfig {
+  baseUrl: string | null;
+  email: string | null;
+  token: string | null;
+  projectKey: string | null;
+}
+
+function jiraFrom(v: z.infer<typeof schema>): JiraConfig {
+  return { baseUrl: v.JIRA_BASE_URL ?? null, email: v.JIRA_EMAIL ?? null, token: v.JIRA_API_TOKEN ?? null, projectKey: v.JIRA_PROJECT_KEY ?? null };
+}
+
 
 /** Reads the settings from the environment only. Throws one readable error listing every problem. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -267,16 +279,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     cookieSecure: v.COOKIE_SECURE,
     logHmacKey: v.LOG_HMAC_KEY,
     totpEncKey: v.TOTP_ENC_KEY,
+    integrationEncKey: v.INTEGRATION_ENC_KEY && v.INTEGRATION_ENC_KEY.trim() !== '' ? v.INTEGRATION_ENC_KEY : undefined,
     contextKey: v.SHAM_CONTEXT_KEY.trim(),
     processRole: v.PROCESS_ROLE,
     jobsEnabled: v.PROCESS_ROLE !== 'api' && (v.JOBS_ENABLED === undefined ? v.NODE_ENV !== 'test' : v.JOBS_ENABLED === 'true'),
+    jira: jiraFrom(v),
     storage: storageFrom(v),
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
-    appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
+    appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
 }

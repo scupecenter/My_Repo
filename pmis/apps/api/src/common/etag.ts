@@ -6,7 +6,7 @@ export const etagHeader = (version: number | string): string => `"${version}"`;
 /** An integer version derived from content (for resources without a version column). 48 bits, safe in JSON. */
 export function contentVersion(value: unknown): number {
   const h = createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 12);
-  return parseInt(h, 16);
+  return Number.parseInt(h, 16);
 }
 
 /** If-Match: missing is 428, a stale or malformed value is 412. `*` matches any current version. */

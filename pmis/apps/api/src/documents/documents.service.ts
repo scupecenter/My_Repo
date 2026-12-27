@@ -1,9 +1,6 @@
 import { burnStamp, parseStamp, serverStamp } from '../common/photo-stamp';
 import { GeoService } from './geo.service';
-import { Inject, Injectable, StreamableFile } from '@nestjs/common';
-import { APP_CONFIG, type AppConfig } from '../config/config';
-import { mintDownloadLink, verifyDownloadLink } from './download-link';
-import { storageProtectionSettings } from './storage-protection-settings';
+import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -73,7 +70,7 @@ export interface DocumentSlotDto {
   can_upload: boolean;
   blank_form_file_id: string | null;
   valid_to: string | null;
-  /** Q226: the rule of this conditional document waits for data Sham PMIS does not have yet (no approved Procurement order): the task cannot be approved. */
+  /** Q226: the rule of this conditional document waits for data Sham EPM does not have yet (no approved Procurement order): the task cannot be approved. */
   determination_pending: boolean;
   /** Q229: the slot kept the approval of the previous version of its record (setting documents.new_version_inherit). */
   inherited_approval: boolean;
@@ -215,7 +212,6 @@ export class DocumentsService {
     private readonly view: TaskViewService,
     private readonly storage: StorageService,
     private readonly geo: GeoService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   // ----------------------------------------------------------------------------------------------------------------- task context
@@ -341,7 +337,7 @@ export class DocumentsService {
   private async slotDtosBase(owner: SlotOwner): Promise<Omit<DocumentSlotDto, 'needs_signature' | 'needs_stamp' | 'awaiting_signed_copy'>[]> {
     const where =
       owner.kind === 'task' ? Prisma.sql`ds.task_id = ${owner.key}::uuid`
-      : owner.kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IN (SELECT id FROM daily_plan_rows WHERE plan_id = ${owner.key}::uuid)`
+      : owner.kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IN (SELECT doc_dp_photo_row_ids(${owner.key}::uuid))`
       : owner.kind === 'status_update' ? Prisma.sql`ds.status_update_id = ${owner.key}::uuid`
       : Prisma.sql`ds.register_entity_id = ${owner.key}::uuid`;
     const slots = await this.db.tx.$queryRaw<SlotRow[]>(Prisma.sql`
@@ -501,13 +497,17 @@ export class DocumentsService {
     const def = defs[0];
     if (!def) throw problems.notFound('This register does not exist.');
     const regions = await this.access.requireRegions(def.module_key, 'view');
+    // Attachments pass the record's own project door (12312), not the Documents grant
+    // alone: a record of an excluded project is absent here exactly as in Registers.
+    const projs = await this.access.projects(def.module_key, 'view');
     if (!uuidSchema.safeParse(recordId).success) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<RecordCtx[]>(Prisma.sql`
       SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.register_key, r.record_type, ${def.module_key}::text AS module_key, r.site_id::text AS site_id, r.region_id,
         r.state, r.task_id::text AS task_id, s.site_code, r.data, r.custom, CASE WHEN s.id IS NULL THEN NULL ELSE to_jsonb(s) END AS site
       FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
       WHERE r.id = ${recordId}::uuid AND r.register_key = ${key}
-        ${regions === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regions}::int[]))`}`);
+        ${regions === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${regions}::int[]))`}
+        ${projs === null ? Prisma.empty : Prisma.sql`AND (r.site_id IS NULL OR s.project_id IS NULL OR s.project_id = ANY(${projs}::uuid[]))`}`);
     const r = rows[0];
     if (!r) throw problems.notFound('The record does not exist or is not visible to you.');
     return r;
@@ -544,8 +544,13 @@ export class DocumentsService {
     let can = false;
     if (r.state === 'entry' && (await this.access.hasGrant(auth, r.module_key, 'edit'))) {
       const regions = await this.access.regions(r.module_key, 'edit');
+      // Uploading is a write: the (module, edit) project scope must cover the record's
+      // project too (12312); a site with no project is global, as in Registers.
+      const projs = await this.access.projects(r.module_key, 'edit');
+      const projectId = typeof r.site?.project_id === 'string' ? r.site.project_id : null;
+      const projectOk = projs === null || projectId === null || projs.includes(projectId);
       // Q228: a global record (no site, no region) is edited by a holder of the module's edit right in any region
-      if (regions === null || (r.region_id === null ? regions.length > 0 : regions.includes(r.region_id))) {
+      if (projectOk && (regions === null || (r.region_id === null ? regions.length > 0 : regions.includes(r.region_id)))) {
         const q = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
           SELECT ((reg_is_eligible(x.id, 'entry', ${auth.user.id}::uuid) OR (app_actor_is_system_admin() AND NOT reg_has_holder(x.id, 'entry')))
                   AND (x.ball_in_court_user_id IS NULL OR x.ball_in_court_user_id = ${auth.user.id}::uuid OR NOT reg_is_eligible(x.id, 'entry', x.ball_in_court_user_id))) AS ok
@@ -614,9 +619,13 @@ export class DocumentsService {
   /** A photo slot's site and the owner the screens use: the plan of a Daily Plan row, or the status update. */
   private async photoOwnerOf(kind: 'daily_plan' | 'status_update', slotId: string): Promise<{ owner: SlotOwner; site_id: string }> {
     if (!uuidSchema.safeParse(slotId).success) throw problems.notFound();
+    // daily_plans/daily_plan_rows carry no app-role grant (app_grants.sql: doors only), so the plan of a Daily Plan
+    // photo slot is read through the definer door doc_dp_photo_owner (12313), never by joining those tables here.
     const q = await this.db.tx.$queryRaw<{ key: string | null; site_id: string; site_code: string; region_id: number; plan_date: string | null }[]>(Prisma.sql`
-      SELECT coalesce(r.plan_id, ds.status_update_id)::text AS key, ds.site_id::text AS site_id, s.site_code, ds.region_id, p.plan_date::text AS plan_date
-      FROM document_slots ds JOIN sites s ON s.id = ds.site_id LEFT JOIN daily_plan_rows r ON r.id = ds.daily_plan_row_id LEFT JOIN daily_plans p ON p.id = r.plan_id
+      SELECT ${kind === 'daily_plan' ? Prisma.sql`(doc_dp_photo_owner(ds.id) ->> 'plan_id')` : Prisma.sql`ds.status_update_id::text`} AS key,
+        ds.site_id::text AS site_id, s.site_code, ds.region_id,
+        ${kind === 'daily_plan' ? Prisma.sql`(doc_dp_photo_owner(ds.id) ->> 'plan_date')` : Prisma.sql`NULL::text`} AS plan_date
+      FROM document_slots ds JOIN sites s ON s.id = ds.site_id
       WHERE ds.id = ${slotId}::uuid AND ${kind === 'daily_plan' ? Prisma.sql`ds.daily_plan_row_id IS NOT NULL` : Prisma.sql`ds.status_update_id IS NOT NULL`}`);
     const x = q[0];
     if (!x || !x.key) throw problems.notFound();
@@ -809,7 +818,8 @@ export class DocumentsService {
   // ----------------------------------------------------------------------------------------------------------------- register scope
   /**
    * Files in register-record slots (Q131) are visible only to callers who also hold the register's own module (view) in the slot's
-   * region; the Documents screen grant alone is not enough (security review of 0047). Returns one SQL condition on `s`.
+   * region AND project scope (12312); the Documents screen grant alone is not enough (security review of 0047).
+   * A slot whose site has no project is global. Returns one SQL condition on `s`.
    */
   async registerScopeSql(everything = false): Promise<Prisma.Sql> {
     if (everything) return Prisma.sql`true`;
@@ -820,8 +830,13 @@ export class DocumentsService {
     const parts: Prisma.Sql[] = [Prisma.sql`s.register_key IS NULL`];
     for (const [module, keys] of byModule) {
       const r = await this.access.regions(module, 'view');
-      if (r === null) allKeys.push(...keys);
-      else if (r.length > 0) parts.push(Prisma.sql`(s.register_key = ANY(${keys}::text[]) AND (s.region_id = ANY(${r}::int[]) OR s.is_global))`);
+      const projs = await this.access.projects(module, 'view');
+      if (r === null && projs === null) { allKeys.push(...keys); continue; }
+      if (r !== null && r.length === 0) continue;
+      const region = r === null ? Prisma.sql`true` : Prisma.sql`(s.region_id = ANY(${r}::int[]) OR s.is_global)`;
+      const project = projs === null ? Prisma.sql`true`
+        : Prisma.sql`(s.site_id IS NULL OR NOT EXISTS (SELECT 1 FROM sites ps WHERE ps.id = s.site_id AND ps.project_id IS NOT NULL AND ps.project_id <> ALL(${projs}::uuid[])))`;
+      parts.push(Prisma.sql`(s.register_key = ANY(${keys}::text[]) AND ${region} AND ${project})`);
     }
     if (allKeys.length > 0) parts.push(Prisma.sql`s.register_key = ANY(${allKeys}::text[])`);
     return Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
@@ -863,76 +878,19 @@ export class DocumentsService {
     };
   }
 
-  /**
-   * A short signed download link for one file (file protection item 9): creation needs the same
-   * download right and region visibility as download(); the link itself (HMAC, expiry from the
-   * storage.protection setting, recorded nonce) is the authority at redemption.
-   */
-  async createDownloadLink(auth: AuthContext, fileId: string): Promise<{ url: string; expires_at: string }> {
-    void auth;
-    const regions = await this.downloadRegions();
-    if (!uuidSchema.safeParse(fileId).success) throw problems.notFound();
-    // The mint gate is the download gate: register scope for document files, the Quality module for
-    // snag photos, and a non-empty download region set for blank forms. A link must never widen access.
-    const doc = await this.db.tx.$queryRaw<{ region_id: number | null }[]>(Prisma.sql`
-      SELECT s.region_id FROM document_files f JOIN document_slots s ON s.id = f.slot_id
-      WHERE f.id = ${fileId}::uuid AND ${await this.registerScopeSql()}`);
-    if (doc[0]) {
-      if (regions !== null && doc[0].region_id !== null && !regions.includes(doc[0].region_id)) throw problems.notFound();
-    } else {
-      const snag = await this.db.tx.$queryRaw<{ region_id: number }[]>(Prisma.sql`
-        SELECT s.region_id FROM snag_photos p JOIN snags s ON s.id = p.snag_id WHERE p.id = ${fileId}::uuid`);
-      if (snag[0]) {
-        if (regions !== null && !regions.includes(snag[0].region_id)) throw problems.notFound();
-        const quality = await this.access.regions('quality', 'view');
-        if (quality !== null && !quality.includes(snag[0].region_id)) throw problems.notFound();
-      } else {
-        const blank = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-          SELECT b.id::text AS id FROM document_blank_forms b WHERE b.id = ${fileId}::uuid`);
-        if (!blank[0] || (regions !== null && regions.length === 0)) throw problems.notFound();
-      }
-    }
-    const settings = storageProtectionSettings();
-    const link = mintDownloadLink(this.config.contextKey, fileId, settings.download_link_ttl_minutes);
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT download_link_create(${link.nonce}::uuid, ${fileId}::uuid, ${link.expires_at}::timestamptz)`);
-    return { url: `/files/download?token=${encodeURIComponent(link.token)}`, expires_at: link.expires_at };
-  }
-
-  /** Redeems a signed download link: signature, expiry and the recorded nonce (one-time when the setting says so), then the safe download headers. */
-  async downloadByLink(token: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
-    const verdict = verifyDownloadLink(this.config.contextKey, token);
-    if (!verdict.ok) throw problems.notFound('The download link is not valid or has expired.');
-    const redeemed = await this.db.client.$queryRaw<{ download_link_redeem: boolean }[]>(
-      Prisma.sql`SELECT download_link_redeem(${verdict.payload.nonce}::uuid, ${verdict.payload.file_id}::uuid)`);
-    if (redeemed[0]?.download_link_redeem !== true) throw problems.notFound('The download link is not valid or has expired.');
-    const fileId = verdict.payload.file_id;
-    const rows = await this.db.client.$queryRaw<{ original_name: string; ext: string | null; mime_type: string; size_bytes: bigint; storage_key: string }[]>(Prisma.sql`
-      SELECT f.original_name, f.ext, f.mime_type, f.size_bytes, f.storage_key FROM document_files f WHERE f.id = ${fileId}::uuid
-      UNION ALL SELECT 'snag-photo', p.ext, p.mime_type, p.size_bytes, p.storage_key FROM snag_photos p WHERE p.id = ${fileId}::uuid
-      UNION ALL SELECT b.original_name, b.ext, b.mime_type, b.size_bytes, b.storage_key FROM document_blank_forms b WHERE b.id = ${fileId}::uuid`);
-    const f = rows[0];
-    if (!f) throw problems.notFound('The download link is not valid or has expired.');
-    const name = cleanOriginalName(f.original_name) || `download.${f.ext ?? 'bin'}`;
-    const stream = await this.storage.store.get(f.storage_key);
-    return {
-      file: new StreamableFile(stream, { type: f.mime_type, disposition: attachmentHeader(name), length: Number(f.size_bytes) }),
-      headers: {
-        'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store',
-        'Content-Security-Policy': 'sandbox', 'Referrer-Policy': 'no-referrer',
-      },
-    };
-  }
-
   /** A QC snag photo (Q132), served through the same download path and audit (SnagPhoto.file_id). Null when the id is not a visible snag photo. */
   private async downloadSnagPhoto(id: string, regions: number[] | null): Promise<{ file: StreamableFile; headers: Record<string, string> } | null> {
-    const rows = await this.db.tx.$queryRaw<{ id: string; snag_id: string; site_id: string; region_id: number; site_code: string; scope: string; storage_key: string; mime_type: string; ext: string | null; size_bytes: bigint; sha256: string; uploaded_at: Date; shot_type: string | null }[]>(Prisma.sql`
-      SELECT p.id::text AS id, p.snag_id::text AS snag_id, s.site_id::text AS site_id, s.region_id, si.site_code, s.scope, p.storage_key, p.mime_type, p.ext, p.size_bytes, p.sha256, p.uploaded_at, p.shot_type
+    const rows = await this.db.tx.$queryRaw<{ id: string; snag_id: string; site_id: string; region_id: number; site_code: string; project_id: string | null; scope: string; storage_key: string; mime_type: string; ext: string | null; size_bytes: bigint; sha256: string; uploaded_at: Date; shot_type: string | null }[]>(Prisma.sql`
+      SELECT p.id::text AS id, p.snag_id::text AS snag_id, s.site_id::text AS site_id, s.region_id, si.site_code, si.project_id::text AS project_id, s.scope, p.storage_key, p.mime_type, p.ext, p.size_bytes, p.sha256, p.uploaded_at, p.shot_type
       FROM snag_photos p JOIN snags s ON s.id = p.snag_id JOIN sites si ON si.id = s.site_id WHERE p.id = ${id}::uuid`);
     const p = rows[0];
     if (!p || (regions !== null && !regions.includes(p.region_id))) return null;
     // a snag photo also needs the Quality module (view) in the snag's region, not only the Documents grant (security review of 0047)
     const quality = await this.access.regions('quality', 'view');
     if (quality !== null && !quality.includes(p.region_id)) return null;
+    // And the quality project door (12312): a snag photo of an excluded project is absent.
+    const projs = await this.access.projects('quality', 'view');
+    if (projs !== null && p.project_id !== null && !projs.includes(p.project_id)) return null;
     const name = displayName({ site_code: p.site_code, task_code: `SNAG-${p.scope}`, doc_code: p.snag_id.slice(0, 8).toUpperCase(), candidate_label: p.shot_type, approved_date: null, uploaded_at: p.uploaded_at, ext: p.ext ?? 'jpg', version: 1, is_current: true });
     await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_audit('document_file_download', 'snag_photo', ${p.id}::text, ${p.site_id}::uuid, ${p.region_id}::int,
       ${JSON.stringify({ photo_id: p.id, snag_id: p.snag_id, download_name: name, sha256: p.sha256, size_bytes: Number(p.size_bytes) })}::jsonb)`);

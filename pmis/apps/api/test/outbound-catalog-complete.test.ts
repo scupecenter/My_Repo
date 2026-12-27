@@ -28,7 +28,8 @@ describe("outbound catalog complete (migration 8108)", () => {
 
   it("a destination may list the new kinds", async () => {
     const admin = await plainAdmin(app, db);
-    const base = { kind: "webhook", label: "Gate hook", target: "https://example.com/gate", secret: "s".repeat(20), active: true, reason: "Send gate kinds" };
+    // Literal public IP: the SSRF guard resolves hostnames at save time, and a sandboxed resolver may answer with a blocked benchmarking address; a literal needs no DNS.
+    const base = { kind: "webhook", label: "Gate hook", target: "https://8.8.8.8/gate", secret: "s".repeat(20), active: true, reason: "Send gate kinds" };
     const added = await admin.api.call("post", "/settings/integrations/outbound/destinations", { ...base, events: NEW });
     expect(added.status).toBe(201);
     const dest = (added.body.destinations as { id: string; label: string; events: string[] }[]).find((d) => d.label === "Gate hook")!;

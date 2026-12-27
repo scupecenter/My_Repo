@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login } from './helpers';
+import { login, saveSettingsBar } from './helpers';
 
 // Preventive-maintenance schedules (contract 0.15.161), against the mock layer: EN/light and AR/dark. Settings adds a schedule due today and saves it with a
 // reason; the register shows it as due; "Create draft" creates one draft and moves the next due date on, so the panel goes away.
@@ -14,9 +14,7 @@ for (const c of [{ locale: 'en', theme: 'light', title: 'Preventive maintenance'
     await page.getByTestId('pm-add').click();
     await page.getByTestId('pm-name-en-schedule').fill('Monthly check');
     await page.getByTestId('pm-add-field-schedule').click();
-    await page.getByTestId('pm-save').click();
-    await page.getByTestId('pm-save-dialog-reason').fill('Plan');
-    await page.getByTestId('pm-save-dialog-submit').click();
+    await saveSettingsBar(page, 'Plan');
     await expect(page.getByTestId('pm-version')).toContainText('1');
     await expect(page.getByTestId('pm-create-schedule')).toBeVisible();
     await page.getByTestId('page-pm-settings').screenshot({ path: `test-results/pm-settings-${c.locale}.png` });

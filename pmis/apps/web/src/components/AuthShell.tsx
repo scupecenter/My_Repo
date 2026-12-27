@@ -2,12 +2,15 @@ import { Languages, Moon, ShieldCheck, Sun, Eye, EyeOff, Network, Radio, MapPinn
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLoginCfg, useLoginPreview } from '@/lib/loginCfg';
-import { useLoginPagePublic } from '@/api/settings';
+import { useLoginPagePublic } from '@/api/publicSettings';
 import { AuthBackgroundImages } from './AuthBackgroundImages';
 import { FrozenGate } from './FrozenNotice';
 import { LoginLogo } from './PublicLogo';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { useProductNameText } from '@/lib/useProductName';
+import { useClientBrandingPublic } from '@/api/clientSetup';
+import { applyClientBranding } from '@/lib/clientBranding';
+import { ClientBrandingLine, SystemFooter } from './SystemFooter';
 
 /** The language and theme switches of the signed-out pages (same keys and functions as the signed-in shell). */
 export function AuthToolbar() {
@@ -19,7 +22,7 @@ export function AuthToolbar() {
   const showLang = cfg?.show_language_switch ?? true, showTheme = cfg?.show_theme_switch ?? true;
   return (
     <div className="flex items-center gap-2">
-      {showLang && <button type="button" className="btn gap-1" data-testid="auth-lang" onClick={() => applyLocale(lang === 'ar' ? 'en' : 'ar')} aria-label={`${t('auth.switch_lang')}: ${lang === 'ar' ? 'English' : 'العربية'}`}>
+      {showLang && <button type="button" className="btn gap-1" data-testid="auth-lang" onClick={() => applyLocale(lang === 'ar' ? 'en' : 'ar', false)} aria-label={`${t('auth.switch_lang')}: ${lang === 'ar' ? 'English' : 'العربية'}`}>
         <Languages size={16} aria-hidden /> {lang === 'ar' ? 'English' : 'العربية'}
       </button>}
       {showTheme && <button type="button" className="btn gap-1" data-testid="auth-theme" aria-pressed={theme === 'dark'} aria-label={`${t('auth.switch_theme')}: ${theme === 'dark' ? t('auth.light') : t('auth.dark')}`}
@@ -88,13 +91,14 @@ function AuthAnnouncement() {
 /** Under the form: a generic availability dot (no backend detail) and the admin support links (0197). */
 function AuthFooter() {
   const { t, i18n } = useTranslation();
+  const branding = useClientBrandingPublic();
   const q = useLoginPagePublic();
   const cfg = { data: useLoginCfg() };
   const state = cfg.data ? 'available' : q.isError ? 'unavailable' : 'checking';
   const links = cfg.data?.support_links ?? [];
   const ar = i18n.language === 'ar';
   return (
-    <footer className="space-y-2 text-center text-xs text-faint">
+    <div className="space-y-2 text-center text-xs text-faint">
       <p className="flex items-center justify-center gap-2" data-testid="auth-status" data-state={state}>
         <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${state === 'available' ? 'bg-done' : state === 'unavailable' ? 'bg-late' : 'bg-mute animate-pulse motion-reduce:animate-none'}`} />
         {t(`auth.status_${state}`)}
@@ -108,14 +112,18 @@ function AuthFooter() {
           ))}
         </nav>
       )}
-      <p data-testid="auth-footer">{t('auth.footer')}</p>
-    </footer>
+      <ClientBrandingLine branding={branding.data} surface="login" />
+      <div data-testid="auth-footer"><SystemFooter surface="login" /></div>
+    </div>
   );
 }
 
 /** Split layout: a brand panel (hidden on small screens) and the form side. Logical CSS keeps it correct in RTL. */
 export function AuthShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
-  const product = useProductNameText();
+  const product = useProductNameText('login');
+  // 10860: the client fingerprint (Settings > Client Setup) on the sign-in pages while branding is on.
+  const clientBranding = useClientBrandingPublic();
+  useEffect(() => { applyClientBranding(clientBranding.data, 'login'); }, [clientBranding.data]);
   const { t, i18n } = useTranslation();
   const cfg = { data: useLoginCfg() };
   const preview = useLoginPreview();
@@ -131,11 +139,13 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
   // The admin default language of the signed-out pages (0197) applies only until the visitor picks one.
   useEffect(() => {
     const d = cfg.data?.default_locale;
-    if (!preview && d && !localStorage.getItem('sham.locale')) applyLocale(d);
+    if (!preview && d && !localStorage.getItem('sham.locale')) void applyLocale(d, false);
   }, [cfg.data?.default_locale, preview]);
   return (
-    <div className={`auth-shell relative grid min-h-screen ${split ? (endSide ? 'lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]') : ''}`} data-testid="auth-shell" data-anim={anim ? '1' : '0'} data-layout={split ? 'split' : 'single'} data-side={endSide ? 'end' : 'start'}>
-      {split && <aside className={`relative hidden overflow-hidden bg-accent p-10 text-accentInk lg:flex lg:flex-col lg:justify-between ${endSide ? 'lg:order-2' : ''}`} data-testid="auth-panel">
+    <div className={`auth-shell relative grid min-h-dvh ${split ? (endSide ? 'lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]' : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]') : ''}`} data-testid="auth-shell" data-anim={anim ? '1' : '0'} data-layout={split ? 'split' : 'single'} data-side={endSide ? 'end' : 'start'}>
+      {split && <aside className={`relative hidden overflow-hidden bg-accent p-10 text-accentInk lg:flex lg:flex-col lg:justify-between ${endSide ? 'lg:order-2' : ''}`} data-testid="auth-panel"
+        style={clientBranding.data?.enabled && clientBranding.data.show_on_login && clientBranding.data.primary_color
+          ? { background: 'var(--client-primary)', boxShadow: 'inset 0 -6px 0 var(--client-accent, transparent)' } : undefined}>
         <div className="auth-brand-art pointer-events-none absolute inset-0" aria-hidden><NetworkArt className="h-full w-full" /></div>
         <div className="auth-enter relative flex items-center gap-3 text-xl font-bold">
           <LoginLogo className="h-10 w-10 rounded-lg bg-white/15 object-contain p-0.5" fallback={<span className="grid h-10 w-10 place-items-center rounded-lg bg-white/15 text-lg">G</span>} />{product}
@@ -154,7 +164,7 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
         <div className="pointer-events-none absolute -bottom-24 -end-24 h-72 w-72 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -top-16 -end-10 h-40 w-40 rounded-full bg-white/10" />
       </aside>}
-      <main className="relative flex min-h-screen flex-col p-4 sm:p-6">
+      <main className="relative flex min-h-dvh flex-col p-4 sm:p-6">
         {imgs ? <AuthBackgroundImages /> : <AuthBackdrop />}
         <div className="relative flex items-center justify-between gap-2">
           <div className={`flex items-center gap-2 font-bold ${split ? 'lg:invisible' : ''}`}><LoginLogo className="h-8 w-8 rounded-md object-contain" fallback={<span className="grid h-8 w-8 place-items-center rounded-md bg-accent text-accentInk">G</span>} />{product}</div>
@@ -173,8 +183,8 @@ export function AuthShell({ children, wide = false }: { children: ReactNode; wid
 }
 
 /** A password box with a show/hide button and a Caps Lock warning. The input keeps its test id and autocomplete. */
-export function PasswordField({ id, label, value, onChange, testid, autoComplete, autoFocus, describedBy }: {
-  id: string; label: string; value: string; onChange: (v: string) => void; testid: string; autoComplete: string; autoFocus?: boolean; describedBy?: string;
+export function PasswordField({ id, label, value, onChange, testid, autoComplete, autoFocus, describedBy, invalid, required }: {
+  id: string; label: string; value: string; onChange: (v: string) => void; testid: string; autoComplete: string; autoFocus?: boolean; describedBy?: string; invalid?: boolean; required?: boolean;
 }) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
@@ -184,8 +194,8 @@ export function PasswordField({ id, label, value, onChange, testid, autoComplete
     <div>
       <label className="block text-sm font-semibold" htmlFor={id}>{label}</label>
       <div className="relative mt-1">
-        <input id={id} data-testid={testid} type={shown ? 'text' : 'password'} className="input w-full pe-11" dir="ltr" autoComplete={autoComplete} autoFocus={autoFocus}
-          value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={watch} onKeyUp={watch} onBlur={() => setCaps(false)} aria-describedby={caps ? `${id}-caps` : describedBy} />
+        <input id={id} data-testid={testid} type={shown ? 'text' : 'password'} className="input w-full pe-11" dir="ltr" autoComplete={autoComplete} ref={(el) => { if (autoFocus && el && !el.dataset.focused) { el.dataset.focused = '1'; el.focus(); } }}
+          value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={watch} onKeyUp={watch} onBlur={() => setCaps(false)} required={required} aria-invalid={invalid || undefined} aria-describedby={[describedBy, caps ? `${id}-caps` : undefined].filter(Boolean).join(' ') || undefined} />
         <button type="button" className="absolute inset-y-0 end-0 grid w-10 place-items-center text-mute hover:text-ink" data-testid={`${testid}-toggle`} aria-pressed={shown}
           aria-label={shown ? t('auth.hide_password') : t('auth.show_password')} onClick={() => setShown((s) => !s)}>
           {shown ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}

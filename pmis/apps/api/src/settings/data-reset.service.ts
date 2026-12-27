@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
@@ -10,10 +10,11 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, type RequestContext } from '../logs/context';
+import { applyContext, jobContext, type RequestContext } from '../common/context';
 import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-files';
 import { MaintenanceService } from './maintenance.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
+import { StorageConnectorService } from '../integrations/storage/storage-connector.service';
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
@@ -69,6 +70,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly maintenance: MaintenanceService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
+    @Optional() private readonly storageConnector?: StorageConnectorService,
   ) {}
 
   private async one(sql: Prisma.Sql): Promise<Json> {
@@ -76,9 +78,14 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     return rows[0]?.r ?? {};
   }
 
-  private storage(): { driver: 'local' | 's3'; supported: boolean } {
-    const driver = this.config.storage.driver === 's3' ? 's3' : 'local';
-    return { driver, supported: driver === 'local' };
+  /**
+   * Package 27 (12732): the reset works on both stores. When an s3_storage
+   * connection claims the document store, files are quarantined inside the
+   * bucket through the storage client; otherwise on local disk.
+   */
+  private async storage(): Promise<{ driver: 'local' | 's3'; supported: boolean }> {
+    const resolved = await this.storageConnector?.resolveDocumentStore().catch(() => null);
+    return { driver: resolved ? 's3' : 'local', supported: true };
   }
 
   /** If-Match with a real version: `*` is not accepted on these doors (a decision is about the request as it was read). */
@@ -93,7 +100,15 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     // Report2 A2: the timer pass writes one job_runs row; the request-path call from state() does not.
     const run = record ? await this.runs.start('data_reset_cooloff') : null;
     try {
-      const rows = await this.db.client.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT data_reset_cooloff_notify() AS n`);
+      // data_reset_cooloff_notify is an internal definer door (migration 9998):
+      // it refuses a call with no signed context. The timer and the state read
+      // have no user transaction, so run it in its own signed job context -
+      // calling it on the bare client silently returned 0 and the notice
+      // before the run was never sent (main CI, settings-data-reset).
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('data_reset_cooloff'));
+        return tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT data_reset_cooloff_notify() AS n`);
+      });
       const n = rows[0]?.n ?? 0;
       if (record) await this.runs.finish(run, 'ok', n, null);
       return n;
@@ -118,7 +133,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
   async state(): Promise<Json> {
     await this.notifyCooloff();
     const r = await this.one(Prisma.sql`SELECT data_reset_state_json() AS r`);
-    return { ...r, storage: this.storage() };
+    return { ...r, storage: await this.storage() };
   }
 
   /** The dry run of a chosen scope (contract 0.15.71): counts per part and per table, the closure and its hash. No parts: everything. */
@@ -191,14 +206,17 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     const b = parse(runBody, raw);
     const v = this.version(ifMatch);
     await this.stepUp.require(auth);
-    if (!this.storage().supported) {
+    const resolved = await this.storageConnector?.resolveDocumentStore().catch((e: unknown) => {
       throw new ProblemException(409, 'storage_not_supported', {
-        detail: 'The documents are in S3/MinIO: the reset moves files on local disk only. Use the operator procedure in docs/ops/data-reset.md (Open: MinIO).',
+        detail: `The S3/MinIO storage connection cannot serve the reset: ${e instanceof Error ? e.message : 'unknown error'}. Nothing was changed.`,
       });
-    }
+    });
     let qdir: string;
     try {
-      qdir = await makeQuarantine(this.config.storage.localDir);
+      // S3/MinIO: the quarantine is a bucket prefix (.pre-reset-<stamp>/),
+      // recorded in the same quarantine_dir field; local: a directory.
+      qdir = resolved ? `s3://${resolved.config.bucket}/.pre-reset-pending`
+        : await makeQuarantine(this.config.storage.localDir);
     } catch (e) {
       throw new ProblemException(409, 'quarantine_unavailable', {
         detail: `The quarantine directory cannot be made inside the document store: ${e instanceof Error ? e.message : 'unknown error'}. Nothing was changed.`,
@@ -224,7 +242,6 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     const id = parse(uuidSchema, rawId);
     const b = parse(reasonBody, raw);
     await this.stepUp.require(auth);
-    if (!this.storage().supported) throw new ProblemException(409, 'storage_not_supported', { detail: 'The documents are in S3/MinIO.' });
     const claim = await this.one(Prisma.sql`SELECT admin_data_reset_files_claim(${id}::uuid, true, ${b.reason}::text) AS r`);
     const rc = this.db.requestContext;
     if (!rc?.userId) throw new Error('data reset: no request context');
@@ -287,10 +304,20 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       const keys = Array.isArray(claim.keys) ? (claim.keys as string[]) : [];
       const qdir = typeof claim.quarantine_dir === 'string' ? claim.quarantine_dir : '';
       if (keys.length === 0 || !qdir) return;
-      const results = await quarantineFiles(this.config.storage.localDir, qdir, keys);
-      // the derived thumbnails of those files go to the same quarantine (not recorded as rows: they are not in the database)
-      const thumbs = await thumbKeysFor(this.config.storage.localDir, keys).catch(() => [] as string[]);
-      if (thumbs.length > 0) await quarantineFiles(this.config.storage.localDir, qdir, thumbs).catch(() => undefined);
+      const resolved = await this.storageConnector?.resolveDocumentStore().catch(() => null);
+      let results: { storage_key: string; outcome: string; detail: string | null }[];
+      if (resolved) {
+        // S3/MinIO quarantine through the storage client: copy under
+        // .pre-reset-<stamp>/ then delete the original (12732).
+        const out = await this.storageConnector!.quarantine(
+          resolved, keys, `data reset ${id} file quarantine`);
+        results = out.results;
+      } else {
+        results = await quarantineFiles(this.config.storage.localDir, qdir, keys);
+        // the derived thumbnails of those files go to the same quarantine (not recorded as rows: they are not in the database)
+        const thumbs = await thumbKeysFor(this.config.storage.localDir, keys).catch(() => [] as string[]);
+        if (thumbs.length > 0) await quarantineFiles(this.config.storage.localDir, qdir, thumbs).catch(() => undefined);
+      }
       for (let i = 0; i < results.length; i += 500) {
         const chunk = results.slice(i, i + 500);
         await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_files_record(${id}::uuid, ${JSON.stringify(chunk)}::jsonb) AS r`));

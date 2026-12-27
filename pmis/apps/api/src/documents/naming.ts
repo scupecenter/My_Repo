@@ -44,7 +44,7 @@ export function archiveName(p: { doc_code: string; site_code: string; doc_number
 
 /** A Content-Disposition value that is always an attachment with an ASCII-only name. */
 export function attachmentHeader(name: string): string {
-  const ascii = name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/\.{2,}/g, '.').replace(/^\.+/, '') || 'download';
+  const ascii = name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/\.{2,}/g, '.');
   return `attachment; filename="${ascii}"`;
 }
 
