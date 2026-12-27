@@ -36,16 +36,39 @@ export function smppAddressBlocked(addr: string, allowLoopback = false): boolean
     if (a === 127) return !allowLoopback;
     if (a === 169 && b === 254) return true; // link-local incl. cloud metadata
     if (a === 192 && b === 0) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT shared address space
+    if (a === 192 && b === 88) return true; // 6to4 relay anycast (deprecated)
     if (a === 198 && (b === 18 || b === 51)) return true;
     if (a === 203 && b === 0) return true;
     return false;
   }
   if (isIP(addr) === 6) {
-    const low = addr.toLowerCase();
-    if (low === "::1") return !allowLoopback;
-    if (low.startsWith("fe8") || low.startsWith("fe9") || low.startsWith("fea") || low.startsWith("feb")) return true;
-    if (low.startsWith("ff")) return true;
-    if (low.startsWith("::ffff:")) return smppAddressBlocked(low.slice(7), allowLoopback);
+    const low = addr.toLowerCase().split("%")[0]!;
+    if (low.startsWith("::ffff:") && isIP(low.slice(7)) === 4) {
+      return smppAddressBlocked(low.slice(7), allowLoopback);
+    }
+    // Expand to 8 groups so 0:0:0:0:0:0:0:1 and ::ffff:7f00:1 cannot slip
+    // past a string comparison with "::1".
+    const halves = low.split("::");
+    if (halves.length > 2) return true;
+    const head = halves[0] ? halves[0].split(":") : [];
+    const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+    if (halves.length === 1 && head.length !== 8) return true;
+    const groups = [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail]
+      .map((g) => parseInt(g || "0", 16));
+    if (groups.length !== 8 || groups.some((g) => Number.isNaN(g) || g < 0 || g > 0xffff)) return true;
+    const [g0, g1, g2, g3, g4, g5, g6, g7] = groups as number[];
+    if (groups.every((g) => g === 0)) return true; // :: unspecified
+    if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0 && g6 === 0 && g7 === 1) {
+      return !allowLoopback; // ::1 in any spelling
+    }
+    if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) {
+      return smppAddressBlocked(`${g6! >> 8}.${g6! & 0xff}.${g7! >> 8}.${g7! & 0xff}`, allowLoopback);
+    }
+    if ((g0! & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((g0! & 0xff00) === 0xff00) return true; // multicast
+    if (g0 === 0x2001 && g1 === 0x0db8) return true; // documentation
+    if (g0 === 0x0100 && (g1! & 0xffc0) === 0) return true; // 100::/64 discard-only (approx. by first groups)
     return false;
   }
   return true;
@@ -55,14 +78,18 @@ export class SmppClient {
   private socket: Socket | null = null;
   private buffer = Buffer.alloc(0);
   private sequence = 0;
-  private pending = new Map<number, { resolve: (status: number) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
+  private pending = new Map<number, {
+    expect: number; resolve: (status: number) => void; reject: (e: Error) => void; timer: NodeJS.Timeout;
+  }>();
   bound = false;
 
   constructor(private readonly opts: SmppClientOptions) {}
 
   private async pinnedAddress(): Promise<{ address: string; family: 4 | 6 }> {
     const host = this.opts.host.trim().replace(/^\[|\]$/g, "").replace(/\.$/, "");
-    if (!host || host === "localhost" || host.endsWith(".localhost") || host === "metadata.google.internal") {
+    const hostLow = host.toLowerCase();
+    if (!host || hostLow === "localhost" || hostLow.endsWith(".localhost")
+      || hostLow === "metadata.google.internal") {
       throw new Error("SMPP host not allowed");
     }
     const literal = isIP(host);
@@ -86,7 +113,7 @@ export class SmppClient {
     return this.sequence;
   }
 
-  private request(pdu: Buffer, sequence: number): Promise<number> {
+  private request(pdu: Buffer, sequence: number, expect: number): Promise<number> {
     const socket = this.socket;
     if (!socket) return Promise.reject(new Error("SMPP socket is not connected"));
     const timeoutMs = this.opts.timeoutMs ?? 10_000;
@@ -96,7 +123,7 @@ export class SmppClient {
         reject(new Error("SMPP response timed out"));
       }, timeoutMs);
       timer.unref();
-      this.pending.set(sequence, { resolve, reject, timer });
+      this.pending.set(sequence, { expect, resolve, reject, timer });
       socket.write(pdu, (err) => {
         if (err) {
           clearTimeout(timer);
@@ -129,17 +156,19 @@ export class SmppClient {
           } catch {
             status = 0x00000008; // ESME_RSYSERR: recorder refused, SMSC may retry
           }
-          this.socket?.write(smppPdu(SMPP_COMMANDS.deliverSm | 0x80000000, head.sequence, Buffer.from([0])));
-          void status;
+          this.socket?.write(smppPdu(
+            (SMPP_COMMANDS.deliverSm | 0x80000000) >>> 0, head.sequence, Buffer.from([0]), status,
+          ));
         })();
       } else if (head.commandId === SMPP_COMMANDS.enquireLink) {
-        this.socket?.write(smppPdu(SMPP_COMMANDS.enquireLink | 0x80000000, head.sequence, Buffer.alloc(0)));
+        this.socket?.write(smppPdu((SMPP_COMMANDS.enquireLink | 0x80000000) >>> 0, head.sequence, Buffer.alloc(0)));
       } else {
         const waiter = this.pending.get(head.sequence);
-        if (waiter) {
+        if (waiter && (head.commandId === waiter.expect || head.commandId === 0x80000000)) {
+          // 0x80000000 is generic_nack: a refusal of the request itself.
           clearTimeout(waiter.timer);
           this.pending.delete(head.sequence);
-          waiter.resolve(head.status);
+          waiter.resolve(head.commandId === 0x80000000 && head.status === 0 ? 0x00000008 : head.status);
         }
       }
     }
@@ -173,9 +202,17 @@ export class SmppClient {
       });
     });
     const seq = this.nextSequence();
-    const status = await this.request(
-      smppBindTransceiver(seq, this.opts.systemId, this.opts.password), seq,
-    );
+    let status: number;
+    try {
+      status = await this.request(
+        smppBindTransceiver(seq, this.opts.systemId, this.opts.password), seq,
+        (SMPP_COMMANDS.bindTransceiver | 0x80000000) >>> 0,
+      );
+    } catch (e) {
+      this.socket?.destroy();
+      this.socket = null;
+      throw e;
+    }
     if (status !== 0) {
       this.socket?.destroy();
       this.socket = null;
@@ -186,7 +223,10 @@ export class SmppClient {
 
   async enquireLink(): Promise<void> {
     const seq = this.nextSequence();
-    const status = await this.request(smppPdu(SMPP_COMMANDS.enquireLink, seq, Buffer.alloc(0)), seq);
+    const status = await this.request(
+      smppPdu(SMPP_COMMANDS.enquireLink, seq, Buffer.alloc(0)), seq,
+      (SMPP_COMMANDS.enquireLink | 0x80000000) >>> 0,
+    );
     if (status !== 0) throw new Error(`SMPP enquire_link refused (status 0x${status.toString(16)})`);
   }
 
@@ -194,7 +234,10 @@ export class SmppClient {
     if (!this.socket) return;
     try {
       const seq = this.nextSequence();
-      await this.request(smppPdu(SMPP_COMMANDS.unbind, seq, Buffer.alloc(0)), seq);
+      await this.request(
+        smppPdu(SMPP_COMMANDS.unbind, seq, Buffer.alloc(0)), seq,
+        (SMPP_COMMANDS.unbind | 0x80000000) >>> 0,
+      );
     } catch {
       // A dead socket is already unbound; closing is the point.
     } finally {

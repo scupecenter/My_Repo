@@ -7,9 +7,10 @@ import { APP_CONFIG, type AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
 import { applyContext } from "../logs/context";
+import { createHash } from "node:crypto";
 import {
-  inboundConfig, inboundFingerprint, parseSmsInbound, parseTelegramUpdate, parseWhatsappWebhook,
-  telegramSecretOk, whatsappSignatureOk, INBOUND_SECRET_NAMES,
+  inboundConfig, inboundConfigError, inboundFingerprint, parseSmsInbound, parseTelegramUpdate,
+  parseWhatsappWebhook, secretEqual, telegramSecretOk, whatsappSignatureOk, INBOUND_SECRET_NAMES,
   type InboundConfig, type InboundMessage, type InboundSecretName,
 } from "./inbound-messaging.rules";
 import { SmppClient } from "./smpp-client";
@@ -66,21 +67,35 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     return inboundConfig(r[0]?.j);
   }
 
-  /** Sealed envelopes unsealed in memory only; plaintext never leaves this service. */
-  private async secrets(): Promise<Partial<Record<InboundSecretName, string>>> {
+  /**
+   * Sealed envelopes unsealed in memory only; plaintext never leaves this
+   * service. Also returns a SHA-256 digest of each envelope: the Test
+   * fingerprint binds to those digests, so rotating a secret value (not
+   * only adding/removing one) invalidates a previous test.
+   */
+  private async secretState(): Promise<{
+    values: Partial<Record<InboundSecretName, string>>;
+    digests: Record<string, string>;
+  }> {
     const rows = await this.db.tx.$queryRaw<{ name: string; secret_enc: string }[]>`
       SELECT name, secret_enc FROM inbound_secrets_runtime()`;
-    const out: Partial<Record<InboundSecretName, string>> = {};
+    const values: Partial<Record<InboundSecretName, string>> = {};
+    const digests: Record<string, string> = {};
     for (const row of rows) {
       if (!(INBOUND_SECRET_NAMES as readonly string[]).includes(row.name)) continue;
       try {
-        out[row.name as InboundSecretName] =
+        values[row.name as InboundSecretName] =
           decryptSecret(this.key(), `inbound:${row.name}`, row.secret_enc).toString("utf8");
+        digests[row.name] = createHash("sha256").update(row.secret_enc).digest("hex");
       } catch {
         this.log.warn(`inbound secret ${row.name} does not unseal; treated as absent`);
       }
     }
-    return out;
+    return { values, digests };
+  }
+
+  private async secrets(): Promise<Partial<Record<InboundSecretName, string>>> {
+    return (await this.secretState()).values;
   }
 
   private hasSecret(secrets: Partial<Record<InboundSecretName, string>>): Record<string, boolean> {
@@ -89,9 +104,17 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
 
   private async record(msg: InboundMessage): Promise<Record<string, unknown>> {
     const j = JSON.stringify(msg);
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-      SELECT inbound_message_record(${j}::jsonb) AS j`;
-    const out = r[0]?.j ?? { ok: false };
+    // Signed job context: the record door emits to the one
+    // automation_event_outbox, whose intake requires an actor or a named job.
+    const out = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, {
+        ip: null, userAgent: null, requestId: null, via: "job", userId: null,
+        jobName: "inbound_messaging",
+      });
+      const r = await tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT inbound_message_record(${j}::jsonb) AS j`;
+      return r[0]?.j ?? { ok: false };
+    });
     if (out.needs_decision === true) return { ...out, decision: await this.applyDecision(msg, out) };
     return out;
   }
@@ -103,7 +126,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     const version = Number(rec.record_version ?? 0);
     const action = msg.command === "reject" ? "reject"
       : rec.record_state === "in_review" ? "review" : "approve";
-    const note = `Inbound ${msg.command.toUpperCase()} ${msg.ref ?? ""} via ${msg.channel} from ${msg.from}`;
+    const note = `Inbound ${msg.command.toUpperCase()} ${msg.ref ?? ""} via ${msg.channel}`;
     let ok = false;
     let detail = "";
     try {
@@ -130,7 +153,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     if (!cfg.enabled) return false;
     const secrets = await this.secrets();
     const expected = secrets.whatsapp_verify_token ?? "";
-    return mode === "subscribe" && expected.length > 0 && token === expected;
+    return mode === "subscribe" && secretEqual(expected, token);
   }
 
   async whatsapp(rawBody: string, signature: string): Promise<unknown> {
@@ -140,14 +163,26 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     if (!whatsappSignatureOk(secrets.whatsapp_app_secret ?? "", rawBody, signature)) {
       throw problems.forbidden("action_forbidden", "WhatsApp signature refused.");
     }
-    const parsed = parseWhatsappWebhook(JSON.parse(rawBody || "{}") as Record<string, unknown>);
+    let payload: Record<string, unknown>;
+    try {
+      payload = JSON.parse(rawBody || "{}") as Record<string, unknown>;
+    } catch {
+      throw problems.badRequest("WhatsApp webhook body is not JSON.");
+    }
+    const parsed = parseWhatsappWebhook(payload);
+    // A payload for a different phone number on the same app is not ours.
+    if (cfg.whatsapp_phone_number_id
+      && parsed.messages.some((m) => m.to && m.to !== cfg.whatsapp_phone_number_id)) {
+      throw problems.forbidden("action_forbidden", "WhatsApp phone number id refused.");
+    }
     const messages: unknown[] = [];
     for (const msg of parsed.messages) messages.push(await this.record(msg));
     const statuses: unknown[] = [];
     for (const st of parsed.statuses) {
+      // A delivery status is a recorded reply, never a STATUS command.
       statuses.push(await this.record({
         channel: "whatsapp", provider_message_id: `${st.provider_message_id}:${st.status}`,
-        from: st.recipient, text: st.status, command: "status", ref: null,
+        from: st.recipient, text: st.status, command: "reply", ref: null,
       }));
     }
     return { received: true, messages, statuses };
@@ -170,11 +205,13 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     if (!cfg.enabled) throw problems.badRequest("notifications.inbound is off in Settings.");
     const secrets = await this.secrets();
     const expected = secrets.sms_secret ?? "";
-    if (!expected || secret !== expected) {
+    if (!secretEqual(expected, secret)) {
       throw problems.forbidden("action_forbidden", "SMS gateway secret refused.");
     }
-    const msg = parseSmsInbound(raw);
-    if (!msg.provider_message_id || !msg.from) throw problems.badRequest("message_id and from are required");
+    const msg = parseSmsInbound(raw ?? {});
+    if (!msg.provider_message_id || msg.provider_message_id.length > 255 || !msg.from || msg.from.length > 64) {
+      throw problems.badRequest("message_id (at most 255) and from (at most 64) are required");
+    }
     return this.record(msg);
   }
 
@@ -183,8 +220,9 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     void auth;
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.settings();
-    const has = this.hasSecret(await this.secrets());
-    const fingerprint = inboundFingerprint(cfg, has);
+    const state = await this.secretState();
+    const has = this.hasSecret(state.values);
+    const fingerprint = inboundFingerprint(cfg, state.digests);
     return {
       ...cfg, has_secret: has, fingerprint,
       test_matches: cfg.last_test?.ok === true && cfg.last_test.fingerprint === fingerprint,
@@ -202,27 +240,54 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     const reason = String(raw.reason ?? "").trim();
     if (!reason) throw problems.badRequest("A reason is required.");
     const current = await this.settings();
-    const next = inboundConfig({ ...current, ...(raw.config as Record<string, unknown> ?? raw) });
+    const rawConfig = (raw.config as Record<string, unknown> | undefined) ?? raw;
+    const next = inboundConfig({ ...current, ...rawConfig });
     next.last_test = current.last_test;
+    const configError = inboundConfigError({ ...current, ...rawConfig }, next);
+    if (configError) throw problems.badRequest(configError);
+    // Seal prospective secrets and check the enabling fingerprint BEFORE
+    // writing anything: a refused enable must not leave rotated secrets
+    // behind under the old (possibly enabled) configuration.
+    const state = await this.secretState();
+    const digests = { ...state.digests };
+    const envelopes: Record<string, string | null> = {};
     const secretInput = (raw.secrets ?? {}) as Record<string, unknown>;
     for (const name of INBOUND_SECRET_NAMES) {
       const value = secretInput[name];
       if (value === undefined) continue;
-      const envelope = typeof value === "string" && value.length > 0
+      if (value !== null && typeof value !== "string") {
+        throw problems.badRequest(`Secret ${name} must be a string or null.`);
+      }
+      if (typeof value === "string" && value.length > 512) {
+        throw problems.badRequest(`Secret ${name} is too long.`);
+      }
+      envelopes[name] = typeof value === "string" && value.length > 0
         ? encryptSecret(this.key(), `inbound:${name}`, Buffer.from(value, "utf8"))
         : null;
-      await this.db.tx.$queryRaw`SELECT inbound_secret_set(${name}::text, ${envelope}::text, ${reason}::text) AS j`;
+      if (envelopes[name]) {
+        digests[name] = createHash("sha256").update(envelopes[name]!).digest("hex");
+      } else {
+        delete digests[name];
+      }
     }
-    const has = this.hasSecret(await this.secrets());
-    const fingerprint = inboundFingerprint(next, has);
+    const fingerprint = inboundFingerprint(next, digests);
     if (next.enabled && !(next.last_test?.ok === true && next.last_test.fingerprint === fingerprint)) {
       throw problems.badRequest(
         "Run Test Connection first: enabling requires a successful test whose fingerprint matches the current configuration.");
     }
+    // One atomic door: config + every sealed secret change, or nothing.
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-      SELECT inbound_config_save(${JSON.stringify(next)}::jsonb, ${reason}::text) AS j`;
+      SELECT inbound_config_save_with_secrets(
+        ${JSON.stringify(next)}::jsonb, ${JSON.stringify(envelopes)}::jsonb, ${reason}::text) AS j`;
     void this.reconcileSmpp().catch(() => undefined);
-    return { ...inboundConfig(r[0]?.j), has_secret: has, fingerprint };
+    const saved = inboundConfig(r[0]?.j);
+    const after = await this.secretState();
+    const hasAfter = this.hasSecret(after.values);
+    const fingerprintAfter = inboundFingerprint(saved, after.digests);
+    return {
+      ...saved, has_secret: hasAfter, fingerprint: fingerprintAfter,
+      test_matches: saved.last_test?.ok === true && saved.last_test.fingerprint === fingerprintAfter,
+    };
   }
 
   /** Full delete: config + every sealed secret wiped, inbound back to OFF, SMPP unbound. */
@@ -259,9 +324,23 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     void auth;
     await this.access.requireAdmin("admin.settings", "edit");
     const cfg = await this.settings();
-    const secrets = await this.secrets();
+    const state = await this.secretState();
+    const secrets = state.values;
     const checks: Record<string, { state: string; detail: string }> = {};
-    if (secrets.telegram_bot_token) {
+    // A partially configured channel is a failed test, never a silent
+    // not_configured beside another channel's ok: enabling must not switch
+    // on a half-built channel that was never proved.
+    const partial = (channel: string, present: boolean[], detail: string): boolean => {
+      if (present.some(Boolean) && !present.every(Boolean)) {
+        checks[channel] = { state: "failed", detail };
+        return true;
+      }
+      return false;
+    };
+    if (partial("telegram", [Boolean(secrets.telegram_bot_token), Boolean(secrets.telegram_secret_token)],
+      "Telegram needs both the sealed bot token and the sealed secret token")) {
+      // recorded as failed above
+    } else if (secrets.telegram_bot_token) {
       try {
         const res = await this.pinnedGet(
           `https://api.telegram.org/bot${secrets.telegram_bot_token}/getMe`, {});
@@ -275,7 +354,12 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     } else {
       checks.telegram = { state: "not_configured", detail: "no sealed Telegram bot token" };
     }
-    if (secrets.whatsapp_access_token && cfg.whatsapp_phone_number_id) {
+    if (partial("whatsapp", [
+      Boolean(secrets.whatsapp_access_token), Boolean(cfg.whatsapp_phone_number_id),
+      Boolean(secrets.whatsapp_app_secret), Boolean(secrets.whatsapp_verify_token),
+    ], "WhatsApp needs the phone number id and all three sealed secrets (app secret, verify token, access token)")) {
+      // recorded as failed above
+    } else if (secrets.whatsapp_access_token && cfg.whatsapp_phone_number_id) {
       try {
         const res = await this.pinnedGet(
           `https://graph.facebook.com/v21.0/${encodeURIComponent(cfg.whatsapp_phone_number_id)}?fields=verified_name,display_phone_number`,
@@ -289,7 +373,10 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     } else {
       checks.whatsapp = { state: "not_configured", detail: "no sealed WhatsApp access token or phone number id" };
     }
-    if (cfg.smpp_host && cfg.smpp_system_id && secrets.smpp_password) {
+    if (partial("smpp", [Boolean(cfg.smpp_host), Boolean(cfg.smpp_system_id), Boolean(secrets.smpp_password)],
+      "SMPP needs host, system id and the sealed password together")) {
+      // recorded as failed above
+    } else if (cfg.smpp_host && cfg.smpp_system_id && secrets.smpp_password) {
       const client = new SmppClient({
         host: cfg.smpp_host, port: cfg.smpp_port,
         systemId: cfg.smpp_system_id, password: secrets.smpp_password,
@@ -311,28 +398,41 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
       : { state: "not_configured", detail: "no sealed SMS gateway secret" };
     const states = Object.values(checks).map((c) => c.state);
     const ok = states.includes("ok") && !states.includes("failed");
-    const fingerprint = inboundFingerprint(cfg, this.hasSecret(secrets));
-    const stored: InboundConfig = {
-      ...cfg, last_test: { fingerprint, ok, at: new Date().toISOString() },
-    };
+    const fingerprint = inboundFingerprint(cfg, state.digests);
     await this.db.tx.$queryRaw`
-      SELECT inbound_config_save(${JSON.stringify(stored)}::jsonb, ${"inbound test connection"}::text) AS j`;
+      SELECT inbound_test_result_save(${fingerprint}::text, ${ok}::boolean) AS j`;
     return { ok, checks, enabled: cfg.enabled, fingerprint };
   }
 
   async listMessages(auth: AuthContext, limit: number, before?: string, beforeId?: string): Promise<unknown> {
     void auth;
     await this.access.requireAdmin("admin.settings", "view");
+    if (Boolean(before) !== Boolean(beforeId)) {
+      throw problems.badRequest("Cursor pagination needs before and before_id together.");
+    }
+    if (before && Number.isNaN(Date.parse(before))) {
+      throw problems.badRequest("before must be an ISO timestamp.");
+    }
+    if (beforeId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beforeId)) {
+      throw problems.badRequest("before_id must be a uuid.");
+    }
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`
       SELECT inbound_messages_list(${limit}::int, ${before ?? null}::timestamptz, ${beforeId ?? null}::uuid) AS j`;
-    return { items: r[0]?.j ?? [] };
+    const items = (Array.isArray(r[0]?.j) ? r[0].j : []) as Record<string, unknown>[];
+    const last = items[items.length - 1];
+    return {
+      items,
+      next_cursor: items.length === limit && last
+        ? { before: last.created_at, before_id: last.id } : null,
+    };
   }
 
   /** Keep one live SMPP bind while enabled and configured; retry on the reconcile tick with the config fingerprint as the change key. */
   private async reconcileSmpp(): Promise<void> {
     const cfg = await this.settings();
-    const secrets = await this.secrets();
-    const fingerprint = inboundFingerprint(cfg, this.hasSecret(secrets));
+    const state = await this.secretState();
+    const secrets = state.values;
+    const fingerprint = inboundFingerprint(cfg, state.digests);
     const wanted = cfg.enabled && Boolean(cfg.smpp_host && cfg.smpp_system_id && secrets.smpp_password);
     if (!wanted) {
       if (this.smpp) await this.smpp.unbind().catch(() => undefined);
@@ -340,7 +440,20 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
       this.smppFingerprint = "";
       return;
     }
-    if (this.smpp?.bound && this.smppFingerprint === fingerprint) return;
+    if (this.smpp?.bound && this.smppFingerprint === fingerprint) {
+      // Keepalive: a half-open socket still reads bound; enquire_link on
+      // the reconcile tick proves the session or forces a rebind next tick.
+      try {
+        await this.smpp.enquireLink();
+        return;
+      } catch {
+        await this.smpp.unbind().catch(() => undefined);
+        this.smpp = null;
+        this.smppFingerprint = "";
+        this.log.warn("SMPP enquire_link failed; will rebind on the next tick");
+        return;
+      }
+    }
     if (this.smpp) await this.smpp.unbind().catch(() => undefined);
     const client = new SmppClient({
       host: cfg.smpp_host!, port: cfg.smpp_port,

@@ -34,8 +34,9 @@ export class InboundMessagingController {
   }
 
   @Post("sms")
-  sms(@Auth() auth: AuthContext, @Headers("x-sms-secret") secret: string, @Body() body: never) {
-    return this.svc.sms(auth, secret ?? "", body);
+  sms(@Auth() auth: AuthContext, @Headers("x-sms-secret") secret: string,
+    @Body() body: { from?: string; text?: string; message_id?: string }) {
+    return this.svc.sms(auth, secret ?? "", body ?? {});
   }
 
   @Get("settings")

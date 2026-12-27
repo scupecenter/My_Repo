@@ -16,6 +16,8 @@ export interface InboundMessage {
   text: string;
   command: InboundCommand;
   ref: string | null;
+  /** Destination the provider delivered to (WhatsApp phone_number_id), when the payload names it. */
+  to?: string | null;
 }
 export interface DeliveryStatus { provider_message_id: string; status: string; recipient: string }
 
@@ -47,17 +49,24 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): { messag
   for (const entry of entries as Record<string, unknown>[]) {
     for (const change of (Array.isArray(entry.changes) ? entry.changes : []) as Record<string, unknown>[]) {
       const value = (change.value ?? {}) as Record<string, unknown>;
+      const metadata = (value.metadata ?? {}) as Record<string, unknown>;
+      const to = typeof metadata.phone_number_id === "string" ? metadata.phone_number_id : null;
       for (const msg of (Array.isArray(value.messages) ? value.messages : []) as Record<string, unknown>[]) {
+        if (msg.type !== undefined && msg.type !== "text") continue;
+        const id = String(msg.id ?? ""); const from = String(msg.from ?? "");
+        if (!id || !from) continue;
         const text = String((msg.text as Record<string, unknown> | undefined)?.body ?? "");
         const cmd = inboundCommand(text);
         messages.push({
-          channel: "whatsapp", provider_message_id: String(msg.id ?? ""),
-          from: String(msg.from ?? ""), text: text.slice(0, 1000), ...cmd,
+          channel: "whatsapp", provider_message_id: id,
+          from, text: text.slice(0, 1000), ...cmd, to,
         });
       }
       for (const st of (Array.isArray(value.statuses) ? value.statuses : []) as Record<string, unknown>[]) {
+        const sid = String(st.id ?? ""); const status = String(st.status ?? "");
+        if (!sid || !status) continue;
         statuses.push({
-          provider_message_id: String(st.id ?? ""), status: String(st.status ?? ""),
+          provider_message_id: sid, status,
           recipient: String(st.recipient_id ?? ""),
         });
       }
@@ -66,20 +75,27 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): { messag
   return { messages, statuses };
 }
 
-/** Telegram: X-Telegram-Bot-Api-Secret-Token header, constant-time. */
-export function telegramSecretOk(expected: string, given: string): boolean {
+/** Constant-time secret comparison (Telegram header, SMS gateway secret, WhatsApp verify token). */
+export function secretEqual(expected: string, given: string): boolean {
   return Boolean(expected) && safeEqualHex(expected, given);
 }
+export const telegramSecretOk = secretEqual;
 
 export function parseTelegramUpdate(update: Record<string, unknown>): InboundMessage | null {
-  const msg = (update.message ?? update.edited_message) as Record<string, unknown> | undefined;
+  // Edited messages never drive a command: an edit must not turn an old
+  // message into an APPROVE. Group/channel chats are refused too: the
+  // mapped sender is the sending user, never a chat any member can speak in.
+  const msg = update.message as Record<string, unknown> | undefined;
   if (!msg) return null;
-  const text = String(msg.text ?? "");
   const chat = (msg.chat ?? {}) as Record<string, unknown>;
+  if (chat.type !== undefined && chat.type !== "private") return null;
+  const sender = (msg.from ?? {}) as Record<string, unknown>;
+  if (sender.is_bot === true || sender.id === undefined || sender.id === null) return null;
+  const text = String(msg.text ?? "");
   return {
     channel: "telegram",
     provider_message_id: `tg:${String(update.update_id ?? "")}:${String(msg.message_id ?? "")}`,
-    from: String(chat.id ?? ""), text: text.slice(0, 1000), ...inboundCommand(text),
+    from: String(sender.id), text: text.slice(0, 1000), ...inboundCommand(text),
   };
 }
 
@@ -92,11 +108,11 @@ export function parseSmsInbound(raw: { from?: string; text?: string; message_id?
 }
 
 /** SMPP 3.4 PDU framing (bind/submit/deliver/enquire_link share the header). */
-export function smppPdu(commandId: number, sequence: number, body: Buffer): Buffer {
+export function smppPdu(commandId: number, sequence: number, body: Buffer, status = 0): Buffer {
   const head = Buffer.alloc(16);
   head.writeUInt32BE(16 + body.length, 0);
   head.writeUInt32BE(commandId >>> 0, 4);
-  head.writeUInt32BE(0, 8);
+  head.writeUInt32BE(status >>> 0, 8);
   head.writeUInt32BE(sequence >>> 0, 12);
   return Buffer.concat([head, body]);
 }
@@ -155,7 +171,9 @@ export function inboundConfig(raw: Record<string, unknown> | null | undefined): 
     sender_map: map.filter((m): m is SenderMapping => {
       const x = m as Record<string, unknown>;
       return typeof x?.channel === "string" && typeof x?.from === "string" && typeof x?.user_id === "string";
-    }).slice(0, 200),
+    }).slice(0, 200).map((m) => ({
+      channel: m.channel.trim().toLowerCase(), from: m.from.trim(), user_id: m.user_id.trim().toLowerCase(),
+    })),
     last_test: (r.last_test && typeof r.last_test === "object")
       ? (r.last_test as InboundConfig["last_test"]) : null,
   };
@@ -165,17 +183,68 @@ export function inboundConfig(raw: Record<string, unknown> | null | undefined): 
  * Test fingerprint: binds a successful Test Connection to the exact config
  * and sealed-secret set it proved. Enabling requires last_test.fingerprint
  * to equal this value; any config/secret change invalidates the test.
- * Secret values never enter the fingerprint, only their presence.
+ * Secret values never enter the fingerprint: the caller passes a SHA-256
+ * digest of each sealed envelope, so rotating a secret to a different value
+ * (not only adding/removing one) invalidates a previous Test Connection.
  */
-export function inboundFingerprint(config: Partial<InboundConfig>, hasSecret: Record<string, boolean>): string {
+export function inboundFingerprint(
+  config: Partial<InboundConfig>, secretDigests: Record<string, string | boolean>,
+): string {
   const c = inboundConfig(config as Record<string, unknown>);
   const { last_test: _ignored, enabled: _enabled, ...bound } = c;
-  const presence = INBOUND_SECRET_NAMES.map((n) => `${n}:${hasSecret[n] ? 1 : 0}`).join(",");
+  const presence = INBOUND_SECRET_NAMES
+    .map((n) => `${n}:${typeof secretDigests[n] === "string" ? secretDigests[n] : secretDigests[n] ? 1 : 0}`)
+    .join(",");
   return createHash("sha256").update(JSON.stringify(bound) + "|" + presence).digest("hex");
 }
 
+const SENDER_CHANNELS = ["whatsapp", "telegram", "sms", "smpp"] as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Sender-map validation: known channel, strict user uuid, no conflicting duplicate sender. */
+export function senderMapError(map: SenderMapping[]): string | null {
+  if (map.length > 200) return "sender_map holds at most 200 mappings.";
+  const seen = new Map<string, string>();
+  for (const m of map) {
+    if (!(SENDER_CHANNELS as readonly string[]).includes(m.channel)) {
+      return `sender_map channel must be one of ${SENDER_CHANNELS.join(", ")}.`;
+    }
+    if (!m.from || m.from.length > 64) return "sender_map from is required (at most 64 characters).";
+    if (!UUID_RE.test(m.user_id)) return "sender_map user_id must be a user uuid.";
+    const key = `${m.channel}:${m.from}`;
+    const prior = seen.get(key);
+    if (prior !== undefined && prior !== m.user_id) {
+      return `sender_map conflict: ${m.channel} sender ${m.from} is mapped to two different users.`;
+    }
+    if (prior !== undefined) return `sender_map duplicate: ${m.channel} sender ${m.from} is mapped twice.`;
+    seen.set(key, m.user_id);
+  }
+  return null;
+}
+
+/** Config validation for the Settings save door: refuse, never silently coerce. */
+export function inboundConfigError(raw: Record<string, unknown>, config: InboundConfig): string | null {
+  if (raw.smpp_port !== undefined
+    && (!Number.isInteger(raw.smpp_port) || Number(raw.smpp_port) < 1 || Number(raw.smpp_port) > 65535)) {
+    return "smpp_port must be an integer between 1 and 65535.";
+  }
+  if (config.smpp_host && (/[\s/:@]/.test(config.smpp_host) || config.smpp_host.length > 253)) {
+    return "smpp_host must be a host name or address without scheme, port or spaces.";
+  }
+  if (config.smpp_system_id && (config.smpp_system_id.length > 16 || config.smpp_system_id.includes("\0"))) {
+    return "smpp_system_id is at most 16 characters.";
+  }
+  if (config.whatsapp_phone_number_id && !/^\d{5,20}$/.test(config.whatsapp_phone_number_id)) {
+    return "whatsapp_phone_number_id must be digits only.";
+  }
+  return senderMapError(config.sender_map);
+}
+
 export function smppCstring(value: string): Buffer {
-  const clean = String(value).replace(/\0/g, "").slice(0, 64);
+  const clean = String(value);
+  if (clean.includes("\0") || Buffer.byteLength(clean, "utf8") > 64) {
+    throw new Error("SMPP cstring value refused (NUL byte or over 64 bytes); never truncated silently");
+  }
   return Buffer.concat([Buffer.from(clean, "utf8"), Buffer.from([0])]);
 }
 
@@ -198,21 +267,51 @@ function readCstring(buf: Buffer, off: number): { value: string; next: number } 
 export function parseDeliverSm(pdu: Buffer): InboundMessage & { sequence: number } {
   const head = smppParseHeader(pdu);
   if (head.commandId !== SMPP_COMMANDS.deliverSm) throw new Error("not a deliver_sm PDU");
+  if (head.length !== pdu.length || head.length < 16) throw new Error("SMPP PDU length mismatch");
   let off = 16;
+  const need = (n: number) => { if (off + n > pdu.length) throw new Error("SMPP deliver_sm truncated"); };
   const service = readCstring(pdu, off); off = service.next;
-  off += 2; // source_addr_ton, source_addr_npi
+  need(2); off += 2; // source_addr_ton, source_addr_npi
   const source = readCstring(pdu, off); off = source.next;
-  off += 2; // dest_addr_ton, dest_addr_npi
+  need(2); off += 2; // dest_addr_ton, dest_addr_npi
   const dest = readCstring(pdu, off); off = dest.next;
-  off += 3; // esm_class, protocol_id, priority_flag
+  need(3); off += 3; // esm_class, protocol_id, priority_flag
   const sched = readCstring(pdu, off); off = sched.next;
   const validity = readCstring(pdu, off); off = validity.next;
-  off += 4; // registered_delivery, replace_if_present, data_coding, sm_default_msg_id
+  need(5); off += 2; // registered_delivery, replace_if_present
+  const dataCoding = pdu[off] ?? 0; off += 2; // data_coding, sm_default_msg_id
   const smLength = pdu[off] ?? 0; off += 1;
-  const text = pdu.subarray(off, off + smLength).toString("utf8");
+  need(smLength);
+  const rawText = pdu.subarray(off, off + smLength); off += smLength;
+  // data_coding 8 = UCS2 (UTF-16BE), 3 = Latin-1; 0/default and others are
+  // read as UTF-8/ASCII, which covers the command grammar. A command in an
+  // undecodable coding simply parses as a reply, never as a decision.
+  let text: string;
+  if (dataCoding === 8) {
+    const swapped = Buffer.alloc(rawText.length - (rawText.length % 2));
+    for (let i = 0; i + 1 < rawText.length; i += 2) { swapped[i] = rawText[i + 1]!; swapped[i + 1] = rawText[i]!; }
+    text = swapped.toString("utf16le");
+  } else if (dataCoding === 3) {
+    text = rawText.toString("latin1");
+  } else {
+    text = rawText.toString("utf8");
+  }
+  // Optional TLVs: receipted_message_id (0x001e) is the SMSC's stable id for
+  // a delivery receipt; prefer it over the per-bind sequence for dedupe.
+  let receiptedId: string | null = null;
+  while (off + 4 <= pdu.length) {
+    const tag = pdu.readUInt16BE(off); const len = pdu.readUInt16BE(off + 2); off += 4;
+    if (off + len > pdu.length) throw new Error("SMPP deliver_sm TLV truncated");
+    if (tag === 0x001e) receiptedId = pdu.subarray(off, off + len).toString("utf8").replace(/\0+$/, "");
+    off += len;
+  }
+  if (!source.value) throw new Error("SMPP deliver_sm has no source_addr");
   return {
     channel: "smpp",
-    provider_message_id: `smpp:${source.value}:${head.sequence}:${createHash("sha256").update(text).digest("hex").slice(0, 16)}`,
+    provider_message_id: receiptedId
+      ? `smpp:receipt:${receiptedId}`
+      : `smpp:${source.value}:${head.sequence}:${createHash("sha256").update(text).digest("hex").slice(0, 16)}`,
     from: source.value, text: text.slice(0, 480), ...inboundCommand(text), sequence: head.sequence,
+    to: dest.value || null,
   };
 }

@@ -51,3 +51,32 @@ export function useInboundWipe() {
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 }
+
+export interface InboundMessageRow {
+  id: string;
+  channel: string;
+  provider_message_id: string;
+  sender: string;
+  command: string;
+  ref: string | null;
+  register_record_id: string | null;
+  register_key: string | null;
+  apply_state: string;
+  apply_detail: string | null;
+  attempts: number;
+  created_at: string;
+}
+export interface InboundMessagesPage {
+  items: InboundMessageRow[];
+  next_cursor: { before: string; before_id: string } | null;
+}
+
+export function useInboundMessages(cursor: { before: string; before_id: string } | null) {
+  const qs = cursor
+    ? `?limit=50&before=${encodeURIComponent(cursor.before)}&before_id=${encodeURIComponent(cursor.before_id)}`
+    : "?limit=50";
+  return useQuery({
+    queryKey: [...KEY, "messages", cursor?.before_id ?? "first"],
+    queryFn: () => api.get<InboundMessagesPage>(`${BASE}/messages${qs}`),
+  });
+}

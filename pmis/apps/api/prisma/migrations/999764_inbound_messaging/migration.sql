@@ -33,17 +33,20 @@ DO $$ BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-      ('notifications.inbound', 'registers', 'object',
+      ('notifications.inbound', 'notifications', 'object',
        '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"sender_map":[],"last_test":null}'::jsonb,
        'inbound_config_save', '/settings/alerts/outbound',
        'Inbound messaging (999764): enable switch, SMPP host/port/system id, WhatsApp phone number id, sender mapping; channel secrets sealed write-only, enabling requires a fingerprint-matched Test Connection.',
        'inbound messaging (999764)', now(), ARRAY['global'],
-       '{"required_keys":["enabled","smpp_host","smpp_port","smpp_system_id"]}'::jsonb,
-       '{"control":"json","section":"registers/notifications-inbound","label_en":"Inbound WhatsApp/Telegram/SMS/SMPP","label_ar":"الوارد WhatsApp وTelegram وSMS وSMPP","order":766}'::jsonb,
+       '{"required_keys":["enabled","smpp_host","smpp_port","smpp_system_id","whatsapp_phone_number_id","allow_inbound_decisions","sender_map","last_test"]}'::jsonb,
+       '{"control":"json","section":"notifications/inbound","label_en":"Inbound WhatsApp/Telegram/SMS/SMPP","label_ar":"الوارد WhatsApp وTelegram وSMS وSMPP","order":766}'::jsonb,
        '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-       '[{"surface":"web","route":"/settings/alerts/outbound","en":"Outbound settings","ar":"إعدادات الصادر"}]'::jsonb)
-    ON CONFLICT (key) DO UPDATE SET owner_door = EXCLUDED.owner_door, description = EXCLUDED.description,
-      validation = EXCLUDED.validation, editor = EXCLUDED.editor, updated_at = now();
+       '[{"surface":"web","route":"/settings/alerts/outbound","en":"Inbound messaging settings","ar":"إعدادات الرسائل الواردة"}]'::jsonb)
+    ON CONFLICT (key) DO UPDATE SET group_name = EXCLUDED.group_name, kind = EXCLUDED.kind,
+      default_value = EXCLUDED.default_value, owner_door = EXCLUDED.owner_door, screen = EXCLUDED.screen,
+      description = EXCLUDED.description, source = EXCLUDED.source, scopes = EXCLUDED.scopes,
+      validation = EXCLUDED.validation, editor = EXCLUDED.editor, audit_policy = EXCLUDED.audit_policy,
+      consumers = EXCLUDED.consumers, updated_at = now();
   END IF;
 END $$;
 
@@ -73,7 +76,7 @@ CREATE TABLE IF NOT EXISTS public.inbound_messages (
   ref text,
   register_record_id uuid REFERENCES public.register_records(id) ON DELETE SET NULL,
   register_key text,
-  mapped_user_id uuid,
+  mapped_user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
   apply_state text NOT NULL DEFAULT 'recorded'
     CHECK (apply_state IN ('recorded','applied','refused','unmatched','duplicate','dlq')),
   apply_detail text,
@@ -101,7 +104,7 @@ END $$;
 -- secret. Secret keys in the value are refused, never stored.
 CREATE OR REPLACE FUNCTION public.inbound_config_save(p_value jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE before jsonb; clean jsonb;
+DECLARE before jsonb; clean jsonb; dup int;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -112,6 +115,25 @@ BEGIN
   clean := p_value - 'whatsapp_app_secret' - 'whatsapp_verify_token' - 'whatsapp_access_token'
                    - 'telegram_secret_token' - 'telegram_bot_token' - 'sms_secret' - 'smpp_password';
   SELECT value INTO before FROM public.settings WHERE key = 'notifications.inbound';
+  -- last_test is written only by inbound_test_result_save; a config save
+  -- can neither forge nor erase it, and enabling needs a stored ok test
+  -- (the API additionally binds that test to the exact fingerprint).
+  clean := jsonb_set(clean, '{last_test}', coalesce(before -> 'last_test', 'null'::jsonb), true);
+  IF coalesce((clean ->> 'enabled')::boolean, false)
+     AND coalesce((before -> 'last_test' ->> 'ok')::boolean, false) IS NOT TRUE THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/enabled', 'invalid',
+        'Enabling inbound messaging requires a successful Test Connection first.')));
+  END IF;
+  SELECT count(*) INTO dup FROM (
+    SELECT m ->> 'channel' AS ch, m ->> 'from' AS fr
+      FROM jsonb_array_elements(coalesce(clean -> 'sender_map', '[]'::jsonb)) m
+     GROUP BY 1, 2 HAVING count(*) > 1) d;
+  IF dup > 0 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/sender_map', 'invalid',
+        'sender_map maps one sender more than once; conflicting mappings are refused.')));
+  END IF;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('notifications.inbound', clean, 'Inbound messaging (999764, package 45).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now();
@@ -126,6 +148,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
+  IF p_name NOT IN ('whatsapp_app_secret','whatsapp_verify_token','whatsapp_access_token',
+                    'telegram_secret_token','telegram_bot_token','sms_secret','smpp_password') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/name', 'invalid', 'Unknown inbound secret name.')));
+  END IF;
   IF p_envelope IS NULL THEN
     DELETE FROM public.inbound_secrets WHERE name = p_name;
   ELSE
@@ -137,6 +164,52 @@ BEGIN
   PERFORM public.log_audit_write('inbound_secret_update', 'inbound_secret', p_name, NULL,
     jsonb_build_object('name', p_name, 'present', p_envelope IS NOT NULL), btrim(p_reason));
   RETURN jsonb_build_object('name', p_name, 'present', p_envelope IS NOT NULL);
+END $$;
+
+-- Atomic Settings save: config and every sealed-secret change land together
+-- or not at all (one transaction, the caller's). The API seals and checks
+-- the enabling fingerprint before calling; this door repeats admin/reason
+-- and the config door's own guards through inbound_config_save.
+CREATE OR REPLACE FUNCTION public.inbound_config_save_with_secrets(
+  p_value jsonb, p_secrets jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE k text; saved jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_secrets IS NOT NULL AND jsonb_typeof(p_secrets) <> 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/secrets', 'invalid', 'Sealed secret envelopes by name.')));
+  END IF;
+  FOR k IN SELECT jsonb_object_keys(coalesce(p_secrets, '{}'::jsonb)) LOOP
+    PERFORM public.inbound_secret_set(k, p_secrets ->> k, p_reason);
+  END LOOP;
+  saved := public.inbound_config_save(p_value, p_reason);
+  RETURN saved;
+END $$;
+
+-- The only writer of last_test: a real Test Connection result, stored with
+-- the fingerprint of the exact config + sealed-secret set it proved.
+CREATE OR REPLACE FUNCTION public.inbound_test_result_save(p_fingerprint text, p_ok boolean) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; next jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  IF coalesce(p_fingerprint, '') !~ '^[0-9a-f]{64}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/fingerprint', 'invalid', 'A SHA-256 test fingerprint.')));
+  END IF;
+  SELECT value INTO cur FROM public.settings WHERE key = 'notifications.inbound';
+  next := jsonb_set(coalesce(cur, '{"enabled":false}'::jsonb), '{last_test}',
+    jsonb_build_object('fingerprint', p_fingerprint, 'ok', coalesce(p_ok, false),
+                       'at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')), true);
+  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+  VALUES ('notifications.inbound', next, 'Inbound messaging (999764, package 45).', public.app_actor(), now())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now();
+  PERFORM public.log_audit_write('inbound_test_connection', 'setting', 'notifications.inbound', NULL,
+    jsonb_build_object('ok', coalesce(p_ok, false), 'fingerprint', p_fingerprint),
+    'inbound test connection');
+  RETURN next;
 END $$;
 
 -- Runtime read for the API process only: envelopes, never plaintext. The
@@ -194,22 +267,42 @@ BEGIN
   IF coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN
     RETURN jsonb_build_object('ok', false, 'error', 'notifications.inbound is off in Settings.');
   END IF;
-  SELECT (m ->> 'user_id')::uuid INTO v_user
+  -- Only an active, non-break-glass mapped user may drive a command; a
+  -- conflicting duplicate mapping resolves to nobody, never to LIMIT 1.
+  SELECT CASE WHEN count(DISTINCT m ->> 'user_id') = 1
+              THEN (min(m ->> 'user_id'))::uuid END INTO v_user
     FROM jsonb_array_elements(coalesce(cfg -> 'sender_map', '[]'::jsonb)) m
+    JOIN public.users u ON u.id::text = lower(m ->> 'user_id')
+     AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass
    WHERE m ->> 'channel' = v_channel AND m ->> 'from' = v_sender
-     AND (m ->> 'user_id') ~ '^[0-9a-fA-F-]{36}$'
-   LIMIT 1;
+     AND (m ->> 'user_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
   IF v_ref IS NOT NULL THEN
+    -- Field mapping: any reference field may carry the ticket/permit ref.
+    -- The same ref on two different logical records is ambiguous and is
+    -- refused below, never silently applied to the first match.
     SELECT r.* INTO rec
       FROM public.register_records r
      WHERE r.state <> 'voided'
-       AND upper(coalesce(r.data ->> 'ref', r.data ->> 'code', r.data ->> 'number',
-                          r.data ->> 'ticket_ref', r.data ->> 'permit_ref', '')) = v_ref
-     ORDER BY (r.register_key = 'permits_hse' AND v_command IN ('approve','reject')) DESC,
-              (r.state IN ('in_review','in_approval')) DESC, r.is_current DESC, r.updated_at DESC
+       AND v_ref IN (upper(coalesce(r.data ->> 'ref', '')), upper(coalesce(r.data ->> 'code', '')),
+                     upper(coalesce(r.data ->> 'number', '')), upper(coalesce(r.data ->> 'ticket_ref', '')),
+                     upper(coalesce(r.data ->> 'permit_ref', '')))
+     ORDER BY (r.state IN ('in_review','in_approval')) DESC, r.is_current DESC,
+              r.version_no DESC, r.updated_at DESC
      LIMIT 1;
+    IF rec.id IS NOT NULL AND EXISTS (
+      SELECT 1 FROM public.register_records r2
+       WHERE r2.entity_id <> rec.entity_id AND r2.state <> 'voided'
+         AND v_ref IN (upper(coalesce(r2.data ->> 'ref', '')), upper(coalesce(r2.data ->> 'code', '')),
+                       upper(coalesce(r2.data ->> 'number', '')), upper(coalesce(r2.data ->> 'ticket_ref', '')),
+                       upper(coalesce(r2.data ->> 'permit_ref', '')))) THEN
+      v_state := 'refused';
+      v_detail := 'reference is ambiguous: more than one ticket/permit/register record carries it';
+      rec := NULL;
+    END IF;
   END IF;
-  IF v_command IN ('ack','done','status') THEN
+  IF v_state = 'refused' AND v_detail LIKE 'reference is ambiguous%' THEN
+    NULL; -- ambiguous reference: recorded, never applied
+  ELSIF v_command IN ('ack','done','status') THEN
     IF rec.id IS NULL THEN v_state := 'unmatched'; v_detail := 'no local ticket/permit/register record carries this reference';
     ELSIF v_user IS NULL THEN v_state := 'refused'; v_detail := 'sender is not mapped to a user in Settings sender_map';
     ELSE v_state := 'applied'; v_detail := v_command || ' applied by mapped sender';
@@ -233,23 +326,37 @@ BEGIN
   IF msg.id IS NULL THEN
     SELECT * INTO msg FROM public.inbound_messages
      WHERE channel = v_channel AND provider_message_id = v_id;
+    -- Provider redelivery is the retry: a decision that was recorded or
+    -- refused (attempts < 3, the DLQ bound) is re-offered with the record's
+    -- fresh version/state; an applied or DLQ message stays a duplicate.
+    IF msg.command IN ('approve','reject')
+       AND msg.apply_state IN ('recorded','refused') AND msg.attempts < 3
+       AND coalesce((cfg ->> 'allow_inbound_decisions')::boolean, false)
+       AND msg.register_record_id IS NOT NULL AND msg.mapped_user_id IS NOT NULL THEN
+      SELECT r.* INTO rec FROM public.register_records r WHERE r.id = msg.register_record_id;
+      RETURN jsonb_build_object('ok', true, 'duplicate', true, 'retry', true, 'id', msg.id,
+        'command', msg.command, 'ref', msg.ref, 'apply_state', msg.apply_state,
+        'register_record_id', rec.id, 'register_key', rec.register_key,
+        'record_version', rec.version, 'record_state', rec.state,
+        'mapped_user_id', msg.mapped_user_id, 'needs_decision', rec.id IS NOT NULL);
+    END IF;
     RETURN jsonb_build_object('ok', true, 'duplicate', true, 'id', msg.id,
       'command', msg.command, 'ref', msg.ref, 'apply_state', msg.apply_state);
   END IF;
-  IF to_regclass('public.automation_event_outbox') IS NOT NULL THEN
-    INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key)
-    VALUES ('inbound:' || v_channel || ':' || v_id, 'notifications',
-            'notifications.inbound.' || v_command,
-            'inbound_message', coalesce(rec.id::text, v_ref, v_id))
-    ON CONFLICT (dedupe_key) DO NOTHING;
+  -- The one automation_event_outbox, through its one emit door (dedupe,
+  -- retry and DLQ stay the outbox's own). No parallel queue, no direct row.
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+    PERFORM public.automation_emit_event('notifications', 'inbound_' || v_command,
+      jsonb_build_object('inbound_message_id', msg.id, 'channel', v_channel,
+        'command', v_command, 'ref', v_ref, 'record_id', rec.id, 'register_record_id', rec.id,
+        'register_key', rec.register_key, 'apply_state', v_state),
+      'inbound:' || msg.id::text);
   END IF;
-  INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-  VALUES ('inbound_message_' || v_state, 'inbound_message', msg.id::text,
+  PERFORM public.log_audit_write('inbound_message_' || v_state, 'inbound_message', msg.id::text, NULL,
     jsonb_build_object('channel', v_channel, 'command', v_command, 'ref', v_ref,
       'register_record_id', rec.id, 'register_key', rec.register_key,
       'mapped_user_id', v_user, 'apply_state', v_state, 'detail', v_detail),
-    'inbound message recorded (idempotent by provider id)')
-  ON CONFLICT DO NOTHING;
+    'inbound message recorded (idempotent by provider id)');
   RETURN jsonb_build_object('ok', true, 'duplicate', false, 'id', msg.id,
     'command', v_command, 'ref', v_ref, 'apply_state', v_state, 'detail', v_detail,
     'register_record_id', rec.id, 'register_key', rec.register_key,
@@ -263,6 +370,13 @@ CREATE OR REPLACE FUNCTION public.inbound_apply_result(p_id uuid, p_ok boolean, 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE msg public.inbound_messages%ROWTYPE;
 BEGIN
+  -- Idempotent outcome: an applied message is never re-attempted or moved.
+  IF EXISTS (SELECT 1 FROM public.inbound_messages
+              WHERE id = p_id AND apply_state IN ('applied','dlq')) THEN
+    SELECT * INTO msg FROM public.inbound_messages WHERE id = p_id;
+    RETURN jsonb_build_object('ok', true, 'id', msg.id, 'apply_state', msg.apply_state,
+      'attempts', msg.attempts, 'duplicate', true);
+  END IF;
   UPDATE public.inbound_messages
      SET attempts = attempts + 1,
          apply_state = CASE WHEN p_ok THEN 'applied'
@@ -272,12 +386,11 @@ BEGIN
    WHERE id = p_id
   RETURNING * INTO msg;
   IF msg.id IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'no such inbound message'); END IF;
-  INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-  VALUES ('inbound_message_' || msg.apply_state, 'inbound_message', msg.id::text,
+  PERFORM public.log_audit_write('inbound_message_' || msg.apply_state, 'inbound_message',
+    msg.id::text, NULL,
     jsonb_build_object('command', msg.command, 'ref', msg.ref, 'attempts', msg.attempts,
       'apply_state', msg.apply_state, 'detail', msg.apply_detail),
-    'inbound decision outcome')
-  ON CONFLICT DO NOTHING;
+    'inbound decision outcome');
   RETURN jsonb_build_object('ok', true, 'id', msg.id, 'apply_state', msg.apply_state, 'attempts', msg.attempts);
 END $$;
 
@@ -285,7 +398,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.inbound_messages_list(p_limit int, p_before timestamptz, p_before_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_admin('admin.settings', false);
   RETURN coalesce((SELECT jsonb_agg(row_to_json(m)::jsonb ORDER BY m.created_at DESC, m.id DESC) FROM (
     SELECT id, channel, provider_message_id, sender, command, ref, register_record_id,
            register_key, mapped_user_id, apply_state, apply_detail, attempts, created_at, applied_at
@@ -301,6 +414,8 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'public.inbound_config_get()', 'public.inbound_config_save(jsonb,text)',
     'public.inbound_secret_set(text,text,text)', 'public.inbound_secrets_runtime()',
+    'public.inbound_config_save_with_secrets(jsonb,jsonb,text)',
+    'public.inbound_test_result_save(text,boolean)',
     'public.inbound_wipe(text)', 'public.inbound_message_record(jsonb)',
     'public.inbound_apply_result(uuid,boolean,text)',
     'public.inbound_messages_list(int,timestamptz,uuid)'] LOOP

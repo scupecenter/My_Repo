@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  useInboundSettings, useInboundTest, useInboundWipe, useSaveInboundSettings,
-  type InboundTestResult,
+  useInboundMessages, useInboundSettings, useInboundTest, useInboundWipe, useSaveInboundSettings,
+  type InboundMessageRow, type InboundTestResult,
 } from "../../api/inboundMessaging";
 
 const SECRET_FIELDS = [
   "whatsapp_app_secret", "whatsapp_verify_token", "whatsapp_access_token",
   "telegram_secret_token", "telegram_bot_token", "sms_secret", "smpp_password",
 ] as const;
+const SENDER_CHANNELS = ["whatsapp", "telegram", "sms", "smpp"] as const;
+type SenderRow = { channel: string; from: string; user_id: string };
 
 /**
  * Package 45 settings surface: OFF by default, sealed write-only secrets
- * (shown as present/absent only), a real Test Connection whose fingerprint
- * must match before enabling, sender mapping for ACK/APPROVE, full delete.
+ * (shown as present/absent only, clearable), a real Test Connection whose
+ * fingerprint must match before enabling, structured sender mapping for
+ * ACK/APPROVE, recorded messages with cursor pagination, full delete.
  */
 export function InboundMessaging() {
   const { t } = useTranslation();
@@ -27,11 +30,15 @@ export function InboundMessaging() {
   const [smppPort, setSmppPort] = useState(2775);
   const [smppSystemId, setSmppSystemId] = useState("");
   const [phoneId, setPhoneId] = useState("");
-  const [senderMap, setSenderMap] = useState("[]");
+  const [senderRows, setSenderRows] = useState<SenderRow[]>([]);
   const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const [clearSecrets, setClearSecrets] = useState<Record<string, boolean>>({});
   const [reason, setReason] = useState("");
   const [result, setResult] = useState<InboundTestResult | null>(null);
   const [error, setError] = useState("");
+  const [cursor, setCursor] = useState<{ before: string; before_id: string } | null>(null);
+  const [older, setOlder] = useState<InboundMessageRow[]>([]);
+  const messages = useInboundMessages(cursor);
 
   useEffect(() => {
     if (!q.data) return;
@@ -41,27 +48,43 @@ export function InboundMessaging() {
     setSmppPort(q.data.smpp_port);
     setSmppSystemId(q.data.smpp_system_id ?? "");
     setPhoneId(q.data.whatsapp_phone_number_id ?? "");
-    setSenderMap(JSON.stringify(q.data.sender_map, null, 1));
+    setSenderRows(q.data.sender_map.map((m) => ({ ...m })));
   }, [q.data]);
 
+  if (q.isError) {
+    return (
+      <section className="card p-4" data-testid="inbound-messaging">
+        <p className="text-sm text-danger">{t("inboundmsg.load_error")}</p>
+      </section>
+    );
+  }
   if (!q.data) return <section className="card p-4" data-testid="inbound-messaging">{t("inboundmsg.note")}</section>;
   const s = q.data;
+  const dirty = enabled !== s.enabled || allowDecisions !== s.allow_inbound_decisions
+    || smppHost !== (s.smpp_host ?? "") || smppPort !== s.smpp_port
+    || smppSystemId !== (s.smpp_system_id ?? "") || phoneId !== (s.whatsapp_phone_number_id ?? "")
+    || JSON.stringify(senderRows) !== JSON.stringify(s.sender_map)
+    || Object.values(secrets).some((v) => v.length > 0)
+    || Object.values(clearSecrets).some(Boolean);
+  const shownMessages = [...older, ...(messages.data?.items ?? [])];
 
   const onSave = () => {
     setError("");
-    let map: unknown;
-    try { map = JSON.parse(senderMap); } catch { setError(t("inboundmsg.sender_map_invalid")); return; }
-    const entered = Object.fromEntries(Object.entries(secrets).filter(([, v]) => v.length > 0));
+    const entered: Record<string, string | null> = Object.fromEntries(
+      Object.entries(secrets).filter(([, v]) => v.length > 0),
+    );
+    for (const name of SECRET_FIELDS) if (clearSecrets[name]) entered[name] = null;
     save.mutate({
       reason,
       config: {
         enabled, allow_inbound_decisions: allowDecisions,
         smpp_host: smppHost || null, smpp_port: smppPort, smpp_system_id: smppSystemId || null,
-        whatsapp_phone_number_id: phoneId || null, sender_map: map,
+        whatsapp_phone_number_id: phoneId || null,
+        sender_map: senderRows.filter((r) => r.from.trim() || r.user_id.trim()),
       },
       secrets: entered,
     }, {
-      onSuccess: () => setSecrets({}),
+      onSuccess: () => { setSecrets({}); setClearSecrets({}); },
       onError: (e) => setError(e instanceof Error ? e.message : String(e)),
     });
   };
@@ -82,31 +105,67 @@ export function InboundMessaging() {
         <input type="checkbox" checked={allowDecisions} onChange={(e) => setAllowDecisions(e.target.checked)} data-testid="inboundmsg-decisions" />
         {t("inboundmsg.allow_decisions")}
       </label>
+      <p className="text-xs text-mute">{t("inboundmsg.decisions_note")}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="text-sm">{t("inboundmsg.smpp_host")}
           <input className="input w-full" value={smppHost} onChange={(e) => setSmppHost(e.target.value)} data-testid="inboundmsg-smpp-host" /></label>
         <label className="text-sm">{t("inboundmsg.smpp_port")}
-          <input className="input w-full" type="number" value={smppPort} onChange={(e) => setSmppPort(Number(e.target.value))} data-testid="inboundmsg-smpp-port" /></label>
+          <input className="input w-full" type="number" min={1} max={65535} value={smppPort} onChange={(e) => setSmppPort(Number(e.target.value))} data-testid="inboundmsg-smpp-port" /></label>
         <label className="text-sm">{t("inboundmsg.smpp_system_id")}
           <input className="input w-full" value={smppSystemId} onChange={(e) => setSmppSystemId(e.target.value)} data-testid="inboundmsg-smpp-system" /></label>
         <label className="text-sm">{t("inboundmsg.whatsapp_phone_id")}
-          <input className="input w-full" value={phoneId} onChange={(e) => setPhoneId(e.target.value)} data-testid="inboundmsg-phone-id" /></label>
+          <input className="input w-full" inputMode="numeric" value={phoneId} onChange={(e) => setPhoneId(e.target.value)} data-testid="inboundmsg-phone-id" /></label>
       </div>
       {SECRET_FIELDS.map((name) => (
-        <label key={name} className="block text-sm">
-          {t(`inboundmsg.secret_${name}`)}
-          {s.has_secret[name] ? ` (${t("inboundmsg.secret_present")})` : ""}
-          <input className="input w-full" type="password" autoComplete="new-password"
-            value={secrets[name] ?? ""} placeholder={t("inboundmsg.secret_write_only")}
-            onChange={(e) => setSecrets((v) => ({ ...v, [name]: e.target.value }))}
-            data-testid={`inboundmsg-secret-${name}`} />
-        </label>
+        <div key={name} className="text-sm">
+          <label className="block">
+            {t(`inboundmsg.secret_${name}`)}
+            {s.has_secret[name] ? ` (${t("inboundmsg.secret_present")})` : ""}
+            <input className="input w-full" type="password" autoComplete="new-password"
+              value={secrets[name] ?? ""} placeholder={t("inboundmsg.secret_write_only")}
+              onChange={(e) => setSecrets((v) => ({ ...v, [name]: e.target.value }))}
+              data-testid={`inboundmsg-secret-${name}`} />
+          </label>
+          {s.has_secret[name] && (
+            <label className="mt-1 flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={Boolean(clearSecrets[name])}
+                onChange={(e) => setClearSecrets((v) => ({ ...v, [name]: e.target.checked }))}
+                data-testid={`inboundmsg-secret-clear-${name}`} />
+              {t("inboundmsg.secret_clear")}
+            </label>
+          )}
+        </div>
       ))}
-      <label className="block text-sm">{t("inboundmsg.sender_map")}
-        <textarea className="input w-full font-mono text-xs" rows={4} value={senderMap}
-          onChange={(e) => setSenderMap(e.target.value)} data-testid="inboundmsg-sender-map" /></label>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">{t("inboundmsg.sender_map")}</legend>
+        <p className="text-xs text-mute">{t("inboundmsg.sender_map_note")}</p>
+        {senderRows.map((row, i) => (
+          <div key={i} className="grid gap-2 sm:grid-cols-4">
+            <label className="text-xs">{t("inboundmsg.sender_channel")}
+              <select className="input w-full" value={row.channel} data-testid={`inboundmsg-sender-channel-${i}`}
+                onChange={(e) => setSenderRows((rows) => rows.map((r, j) => (j === i ? { ...r, channel: e.target.value } : r)))}>
+                {SENDER_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select></label>
+            <label className="text-xs">{t("inboundmsg.sender_from")}
+              <input className="input w-full" value={row.from} data-testid={`inboundmsg-sender-from-${i}`}
+                onChange={(e) => setSenderRows((rows) => rows.map((r, j) => (j === i ? { ...r, from: e.target.value } : r)))} /></label>
+            <label className="text-xs">{t("inboundmsg.sender_user")}
+              <input className="input w-full" value={row.user_id} data-testid={`inboundmsg-sender-user-${i}`}
+                onChange={(e) => setSenderRows((rows) => rows.map((r, j) => (j === i ? { ...r, user_id: e.target.value } : r)))} /></label>
+            <button type="button" className="btn self-end" data-testid={`inboundmsg-sender-remove-${i}`}
+              onClick={() => setSenderRows((rows) => rows.filter((_, j) => j !== i))}>
+              {t("inboundmsg.sender_remove")}
+            </button>
+          </div>
+        ))}
+        <button type="button" className="btn" data-testid="inboundmsg-sender-add"
+          onClick={() => setSenderRows((rows) => [...rows, { channel: "whatsapp", from: "", user_id: "" }])}>
+          {t("inboundmsg.sender_add")}
+        </button>
+      </fieldset>
       <label className="block text-sm">{t("inboundmsg.reason")}
         <input className="input w-full" value={reason} onChange={(e) => setReason(e.target.value)} data-testid="inboundmsg-reason" /></label>
+      {dirty && <p className="text-xs text-mute" data-testid="inboundmsg-dirty">{t("inboundmsg.test_dirty")}</p>}
       {error && <p className="text-sm text-danger" data-testid="inboundmsg-error">{error}</p>}
       {result && (
         <ul className="text-sm" data-testid="inboundmsg-test-result">
@@ -116,11 +175,42 @@ export function InboundMessaging() {
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn" data-testid="inboundmsg-save" onClick={onSave}>{t("inboundmsg.save")}</button>
-        <button type="button" className="btn" data-testid="inboundmsg-test"
-          onClick={() => test.mutate(undefined, { onSuccess: setResult })}>{t("inboundmsg.test")}</button>
+        <button type="button" className="btn" data-testid="inboundmsg-save" disabled={!reason.trim()} onClick={onSave}>{t("inboundmsg.save")}</button>
+        <button type="button" className="btn" data-testid="inboundmsg-test" disabled={dirty}
+          onClick={() => test.mutate(undefined, {
+            onSuccess: setResult,
+            onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+          })}>{t("inboundmsg.test")}</button>
         <button type="button" className="btn" data-testid="inboundmsg-wipe"
-          onClick={() => wipe.mutate(reason || "inbound messaging full delete")}>{t("inboundmsg.wipe")}</button>
+          onClick={() => {
+            if (!window.confirm(t("inboundmsg.wipe_confirm"))) return;
+            wipe.mutate(reason || "inbound messaging full delete", {
+              onSuccess: () => { setSecrets({}); setClearSecrets({}); setResult(null); },
+              onError: (e) => setError(e instanceof Error ? e.message : String(e)),
+            });
+          }}>{t("inboundmsg.wipe")}</button>
+      </div>
+      <div className="space-y-2">
+        <h3 className="text-sm font-semibold">{t("inboundmsg.messages")}</h3>
+        {shownMessages.length === 0
+          ? <p className="text-sm text-mute">{t("inboundmsg.messages_empty")}</p>
+          : (
+            <ul className="space-y-1 text-xs" data-testid="inboundmsg-messages">
+              {shownMessages.map((m) => (
+                <li key={m.id}>
+                  {m.created_at} · {m.channel} · {m.command}{m.ref ? ` ${m.ref}` : ""} · {m.apply_state}
+                  {m.apply_detail ? ` — ${m.apply_detail}` : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+        {messages.data?.next_cursor && (
+          <button type="button" className="btn" data-testid="inboundmsg-messages-more"
+            onClick={() => {
+              setOlder(shownMessages);
+              setCursor(messages.data!.next_cursor);
+            }}>{t("inboundmsg.messages_more")}</button>
+        )}
       </div>
     </section>
   );

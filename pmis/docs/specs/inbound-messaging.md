@@ -26,3 +26,25 @@ run the register's own `reg_transition_record` door as the mapped user, so
 matrix eligibility, levels, step-up and projection stay the register's.
 Unmapped, unmatched or refused commands are recorded with their reason,
 never silently dropped and never applied.
+
+Review repairs (same carrier): the Test fingerprint binds to a SHA-256
+digest of each sealed envelope, so rotating a secret value invalidates the
+test; a partially configured channel fails the test instead of hiding
+beside another channel's ok; config + secret changes save through one
+atomic door after the fingerprint check, so a refused enable leaves
+nothing behind; `last_test` is written only by the test door. Telegram
+commands come from the sending user in a private chat (edited, group and
+bot messages never drive a command); WhatsApp payloads for another phone
+number id are refused and delivery statuses are recorded replies, never
+STATUS commands. A reference carried by two logical records is ambiguous
+and refused; a conflicting sender mapping resolves to nobody and the
+mapped user must be active. Provider redelivery retries a refused
+decision (fresh record version) until the DLQ bound of 3 attempts; events
+go through the one `automation_emit_event` door into
+`automation_event_outbox`. SMPP `deliver_sm_resp` carries ESME_RSYSERR
+when recording fails, `enquire_link` keepalive runs on the reconcile
+tick, UCS2/Latin-1 `data_coding` and the `receipted_message_id` TLV are
+parsed, and loopback is refused in every IPv6 spelling. Inbound
+APPROVE/REJECT still pass `step_up=false` to `reg_transition_record`: a
+final approval that requires step-up is refused and recorded, never
+bypassed.
