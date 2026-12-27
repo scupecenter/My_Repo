@@ -9,7 +9,8 @@
  * providers, never by the device. OFF by default on the server; while off
  * this surface shows the off state and refuses test on the device, and the
  * server refuses again and re-checks admin.settings, the sealed secrets
- * and the fingerprint-matched test on every door. No secret ever reaches
+ * and the fingerprint-matched test on every door. SMPP may run over TLS
+ * (Settings smpp_tls, certificate verified server-side). No secret ever reaches
  * the device: channel secrets are sealed write-only in Settings and the
  * request builders below carry no secret field at all.
  */
@@ -48,6 +49,7 @@ export type InboundMessagingLanguage = keyof typeof INBOUND_MESSAGING_LABELS;
 export interface InboundMessagingState {
   enabled: boolean;
   smpp_host: string | null;
+  smpp_tls: boolean;
   whatsapp_phone_number_id: string | null;
   allow_inbound_decisions: boolean;
   has_secret: Record<string, boolean>;
@@ -71,6 +73,20 @@ export interface InboundMessagingRequest {
 
 export type InboundMessagingRefusal = 'inbound_off' | 'test_not_matched' | 'reason_required';
 
+/** Surface descriptor the mobile shell mounts: route, permission, labels, doors. */
+export function inboundMessagingSurface(language: InboundMessagingLanguage = 'en'): {
+  routeId: string; permissionKey: string;
+  labels: (typeof INBOUND_MESSAGING_LABELS)[InboundMessagingLanguage];
+  endpoints: typeof INBOUND_MESSAGING_ENDPOINTS;
+} {
+  return {
+    routeId: INBOUND_MESSAGING_ROUTE_ID,
+    permissionKey: INBOUND_MESSAGING_PERMISSION_KEY,
+    labels: INBOUND_MESSAGING_LABELS[language],
+    endpoints: INBOUND_MESSAGING_ENDPOINTS,
+  };
+}
+
 /** True only when enabled on the server; unknown state is OFF. */
 export function inboundMessagingEnabled(state: InboundMessagingState | null): boolean {
   return state?.enabled === true;
@@ -82,6 +98,11 @@ export function evaluateInboundTest(
   if (!state) return { allowed: false, refusal: 'inbound_off' };
   // The test runs before activation (configured but off) and after it.
   return { allowed: true };
+}
+
+/** Settings read (config + secret presence only, never a secret value). */
+export function buildInboundSettingsRequest(): InboundMessagingRequest {
+  return { method: 'GET', path: INBOUND_MESSAGING_ENDPOINTS.settings };
 }
 
 export function buildInboundTestRequest(state: InboundMessagingState | null): InboundMessagingRequest {

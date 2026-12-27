@@ -1,1 +1,1 @@
-- Package 45: two-way WhatsApp/Telegram/SMS inbound with signature verification, commands applied to the local ticket/permit, a real SMPP bind client, sealed write-only secrets and a fingerprint-gated real Test Connection, OFF by default (999764).
+- Package 45: two-way WhatsApp/Telegram/SMS inbound with signature verification, commands applied to the local ticket/permit, a real SMPP bind client (optional TLS, certificate verified), secrets sealed write-only in the integration vault and a fingerprint-gated real Test Connection, OFF by default (999764).

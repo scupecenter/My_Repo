@@ -4,8 +4,9 @@
 -- verification in the API before any write, idempotency by provider message
 -- id, commands applied to the local ticket/permit register record.
 -- Activation-only: settings notifications.inbound OFF by default; channel
--- secrets are sealed AES-256-GCM envelopes in inbound_secrets (write-only,
--- never in settings, never returned, zero env); enabling requires a
+-- secrets are sealed in the one integration vault (intfw_connections row
+-- inbound_messaging, 9991; write-only, never in settings, never returned,
+-- zero env); enabling requires a
 -- successful Test Connection whose fingerprint matches the current config.
 -- No parallel register and no second outbox: inbound_messages is the local
 -- inbound entity (FK to register_records), events go to the one
@@ -15,7 +16,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('notifications.inbound',
-   '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"ref_fields":["ref","code","number","ticket_ref","permit_ref"],"sender_map":[],"last_test":null}'::jsonb,
+   '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_tls":false,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"ref_fields":["ref","code","number","ticket_ref","permit_ref"],"sender_map":[],"last_test":null}'::jsonb,
    'Inbound messaging (999764, package 45): WhatsApp/Telegram/SMS replies, commands, statuses + SMPP bind. Sealed secrets, off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -34,11 +35,11 @@ DO $$ BEGIN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('notifications.inbound', 'notifications', 'object',
-       '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"ref_fields":["ref","code","number","ticket_ref","permit_ref"],"sender_map":[],"last_test":null}'::jsonb,
-       'inbound_config_save', '/settings/security/integrations',
-       'Inbound messaging (999764): enable switch, SMPP host/port/system id, WhatsApp phone number id, sender mapping; channel secrets sealed write-only, enabling requires a fingerprint-matched Test Connection.',
+       '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_tls":false,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"ref_fields":["ref","code","number","ticket_ref","permit_ref"],"sender_map":[],"last_test":null}'::jsonb,
+       'inbound_config_save_with_secrets', '/settings/security/integrations',
+       'Inbound messaging (999764): enable switch, SMPP host/port/TLS/system id, WhatsApp phone number id, sender mapping; channel secrets sealed in the integration vault write-only, enabling requires a fingerprint-matched Test Connection.',
        'inbound messaging (999764)', now(), ARRAY['global'],
-       '{"required_keys":["enabled","smpp_host","smpp_port","smpp_system_id","whatsapp_phone_number_id","allow_inbound_decisions","ref_fields","sender_map","last_test"]}'::jsonb,
+       '{"required_keys":["enabled","smpp_host","smpp_port","smpp_tls","smpp_system_id","whatsapp_phone_number_id","allow_inbound_decisions","ref_fields","sender_map","last_test"]}'::jsonb,
        '{"control":"json","section":"notifications/inbound","label_en":"Inbound WhatsApp/Telegram/SMS/SMPP","label_ar":"الوارد WhatsApp وTelegram وSMS وSMPP","order":766}'::jsonb,
        '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
        '[{"surface":"web","route":"/settings/security/integrations","en":"Inbound messaging settings","ar":"إعدادات الرسائل الواردة"},{"surface":"mobile","route":"/approvals","en":"Inbound ACK/APPROVE applied on the same register record the mobile inbox and approvals read","ar":"تطبيق ACK/APPROVE الوارد على سجل السجل نفسه الذي يقرأه صندوق واعتمادات الموبايل"},{"surface":"report","route":"/reports/center","en":"Report Center register reports read the records inbound commands applied on","ar":"تقارير مركز التقارير تقرأ السجلات التي طبقت عليها الأوامر الواردة"}]'::jsonb)
@@ -50,18 +51,15 @@ DO $$ BEGIN
   END IF;
 END $$;
 
--- Sealed secrets: one envelope per name, AES-256-GCM sealed by the API with
--- AAD inbound:<name>. No policy grants a row to the app role; the definer
--- doors below are the only way in or out, and no door returns plaintext.
-CREATE TABLE IF NOT EXISTS public.inbound_secrets (
-  name text PRIMARY KEY CHECK (name IN ('whatsapp_app_secret','whatsapp_verify_token','whatsapp_access_token',
-                                        'telegram_secret_token','telegram_bot_token','sms_secret','smpp_password')),
-  secret_enc text NOT NULL CHECK (secret_enc LIKE 'v1:%' AND char_length(secret_enc) BETWEEN 24 AND 4096),
-  updated_by uuid,
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-ALTER TABLE public.inbound_secrets ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.inbound_secrets FORCE ROW LEVEL SECURITY;
+-- No separate secrets table: the channel secrets live in the one
+-- integration vault (public.intfw_connections, migration 9991) as a single
+-- vault envelope on the inbound_messaging connection row. A pre-vault
+-- inbound_secrets table from an earlier carrier build is dropped, never
+-- carried over: its envelopes cannot be rewrapped in SQL, so the admin
+-- re-enters the secrets through the write-only door (fail closed).
+DROP TABLE IF EXISTS public.inbound_secrets;
+DROP FUNCTION IF EXISTS public.inbound_secret_set(text, text, text);
+DROP FUNCTION IF EXISTS public.inbound_config_save_with_secrets(jsonb, jsonb, text);
 
 -- The local inbound entity: every verified message, deduplicated by
 -- (channel, provider_message_id), linked by FK to the ticket/permit
@@ -141,50 +139,74 @@ BEGIN
   RETURN clean;
 END $$;
 
--- Write-only sealed secret door: the API seals, this stores the envelope.
--- A null envelope clears the secret. Audited by name only.
-CREATE OR REPLACE FUNCTION public.inbound_secret_set(p_name text, p_envelope text, p_reason text) RETURNS jsonb
+-- Write-only vault door: the API seals the whole secret map into one
+-- integration-vault envelope (9991, connection key inbound_messaging as
+-- authenticated data); this stores it on that connection row, creating the
+-- row on first save. A null envelope with p_clear removes the secret;
+-- a null envelope without p_clear keeps the stored envelope untouched.
+-- Audited by presence only, never by value.
+CREATE OR REPLACE FUNCTION public.inbound_vault_secret_set(
+  p_envelope text, p_key_id text, p_clear boolean, p_enabled boolean, p_reason text)
+RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.intfw_connections%ROWTYPE;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  IF p_name NOT IN ('whatsapp_app_secret','whatsapp_verify_token','whatsapp_access_token',
-                    'telegram_secret_token','telegram_bot_token','sms_secret','smpp_password') THEN
+  IF p_envelope IS NOT NULL AND (p_envelope NOT LIKE 'v2:%' OR char_length(p_envelope) > 8192) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/name', 'invalid', 'Unknown inbound secret name.')));
+      public.reg_err_item('/secrets', 'invalid', 'A vault envelope (v2) for the inbound secret map.')));
   END IF;
-  IF p_envelope IS NULL THEN
-    DELETE FROM public.inbound_secrets WHERE name = p_name;
-  ELSE
-    INSERT INTO public.inbound_secrets (name, secret_enc, updated_by, updated_at)
-    VALUES (p_name, p_envelope, public.app_actor(), now())
-    ON CONFLICT (name) DO UPDATE SET secret_enc = EXCLUDED.secret_enc,
-      updated_by = EXCLUDED.updated_by, updated_at = now();
+  SELECT * INTO cur FROM public.intfw_connections WHERE key = 'inbound_messaging' FOR UPDATE;
+  IF coalesce(p_enabled, false)
+     AND coalesce(p_envelope, CASE WHEN coalesce(p_clear, false) THEN NULL ELSE cur.secret_enc END) IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/enabled', 'invalid',
+        'Enabling inbound messaging requires a sealed secret in the vault.')));
   END IF;
-  PERFORM public.log_audit_write('inbound_secret_update', 'inbound_secret', p_name, NULL,
-    jsonb_build_object('name', p_name, 'present', p_envelope IS NOT NULL), btrim(p_reason));
-  RETURN jsonb_build_object('name', p_name, 'present', p_envelope IS NOT NULL);
+  INSERT INTO public.intfw_connections (key, provider, display_name, enabled, auth_type, config,
+      secret_enc, secret_key_id, secret_rotated_at, created_by, updated_by)
+  VALUES ('inbound_messaging', 'inbound-messaging', 'Inbound WhatsApp / Telegram / SMS / SMPP',
+      coalesce(p_enabled, false), 'webhook',
+      '{"direction":"inbound","conflict_policy":"manual"}'::jsonb,
+      CASE WHEN coalesce(p_clear, false) THEN NULL ELSE p_envelope END,
+      CASE WHEN coalesce(p_clear, false) THEN NULL ELSE p_key_id END,
+      CASE WHEN p_envelope IS NOT NULL THEN now() END, public.app_actor(), public.app_actor())
+  ON CONFLICT (key) DO UPDATE SET
+    provider = EXCLUDED.provider, display_name = EXCLUDED.display_name,
+    enabled = CASE WHEN coalesce(p_clear, false) THEN false ELSE EXCLUDED.enabled END,
+    auth_type = EXCLUDED.auth_type,
+    secret_enc = CASE WHEN coalesce(p_clear, false) THEN NULL
+                      WHEN p_envelope IS NOT NULL THEN p_envelope
+                      ELSE public.intfw_connections.secret_enc END,
+    secret_key_id = CASE WHEN coalesce(p_clear, false) THEN NULL
+                         WHEN p_envelope IS NOT NULL THEN p_key_id
+                         ELSE public.intfw_connections.secret_key_id END,
+    secret_rotated_at = CASE WHEN p_envelope IS NOT NULL THEN now()
+                             ELSE public.intfw_connections.secret_rotated_at END,
+    updated_by = public.app_actor();
+  PERFORM public.log_audit_write('inbound_secret_update', 'intfw_connection', 'inbound_messaging', NULL,
+    jsonb_build_object('present',
+      coalesce(p_envelope, CASE WHEN coalesce(p_clear, false) THEN NULL ELSE cur.secret_enc END) IS NOT NULL),
+    btrim(p_reason));
+  RETURN jsonb_build_object('key', 'inbound_messaging', 'present',
+    coalesce(p_envelope, CASE WHEN coalesce(p_clear, false) THEN NULL ELSE cur.secret_enc END) IS NOT NULL);
 END $$;
 
--- Atomic Settings save: config and every sealed-secret change land together
--- or not at all (one transaction, the caller's). The API seals and checks
--- the enabling fingerprint before calling; this door repeats admin/reason
--- and the config door's own guards through inbound_config_save.
+-- Atomic Settings save: config and the vault envelope land together or not
+-- at all (one transaction, the caller's). The API seals and checks the
+-- enabling fingerprint before calling; this door repeats admin/reason and
+-- the config door's own guards through inbound_config_save.
 CREATE OR REPLACE FUNCTION public.inbound_config_save_with_secrets(
-  p_value jsonb, p_secrets jsonb, p_reason text) RETURNS jsonb
+  p_value jsonb, p_envelope text, p_key_id text, p_clear boolean, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE k text; saved jsonb;
+DECLARE saved jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  IF p_secrets IS NOT NULL AND jsonb_typeof(p_secrets) <> 'object' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/secrets', 'invalid', 'Sealed secret envelopes by name.')));
-  END IF;
-  FOR k IN SELECT jsonb_object_keys(coalesce(p_secrets, '{}'::jsonb)) LOOP
-    PERFORM public.inbound_secret_set(k, p_secrets ->> k, p_reason);
-  END LOOP;
   saved := public.inbound_config_save(p_value, p_reason);
+  PERFORM public.inbound_vault_secret_set(p_envelope, p_key_id, p_clear,
+    coalesce((saved ->> 'enabled')::boolean, false), p_reason);
   RETURN saved;
 END $$;
 
@@ -212,26 +234,30 @@ BEGIN
   RETURN next;
 END $$;
 
--- Runtime read for the API process only: envelopes, never plaintext. The
--- API unseals in memory to verify signatures and bind SMPP.
+-- Runtime read for the API process only: the vault envelope, never
+-- plaintext. The API unseals in memory to verify signatures and bind SMPP.
 CREATE OR REPLACE FUNCTION public.inbound_secrets_runtime() RETURNS TABLE (name text, secret_enc text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  RETURN QUERY SELECT s.name, s.secret_enc FROM public.inbound_secrets s;
+  RETURN QUERY SELECT c.key, c.secret_enc FROM public.intfw_connections c
+   WHERE c.key = 'inbound_messaging' AND c.secret_enc IS NOT NULL;
 END $$;
 
--- Full delete: every sealed secret and the config, back to OFF.
+-- Full delete: the vault envelope cleared and the config back to OFF.
 CREATE OR REPLACE FUNCTION public.inbound_wipe(p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE n int;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  DELETE FROM public.inbound_secrets;
+  UPDATE public.intfw_connections
+     SET secret_enc = NULL, secret_key_id = NULL, enabled = false,
+         updated_by = public.app_actor()
+   WHERE key = 'inbound_messaging' AND secret_enc IS NOT NULL;
   GET DIAGNOSTICS n = ROW_COUNT;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('notifications.inbound',
-    '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"ref_fields":["ref","code","number","ticket_ref","permit_ref"],"sender_map":[],"last_test":null}'::jsonb,
+    '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_tls":false,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"ref_fields":["ref","code","number","ticket_ref","permit_ref"],"sender_map":[],"last_test":null}'::jsonb,
     'Inbound messaging (999764, package 45).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now();
   PERFORM public.log_audit_write('inbound_wipe', 'setting', 'notifications.inbound', NULL,
@@ -426,7 +452,7 @@ BEGIN
   IF NEW.key <> 'notifications.inbound' THEN RETURN NEW; END IF;
   IF NEW.value ?| ARRAY['whatsapp_app_secret','whatsapp_verify_token','whatsapp_access_token',
                         'telegram_secret_token','telegram_bot_token','sms_secret','smpp_password'] THEN
-    RAISE EXCEPTION 'inbound secrets are sealed in inbound_secrets, never in settings';
+    RAISE EXCEPTION 'inbound secrets are sealed in the integration vault, never in settings';
   END IF;
   IF coalesce((NEW.value ->> 'enabled')::boolean, false)
      AND (TG_OP = 'INSERT' OR coalesce((OLD.value ->> 'enabled')::boolean, false) IS NOT TRUE)
@@ -468,8 +494,9 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'public.inbound_config_get()', 'public.inbound_config_save(jsonb,text)',
-    'public.inbound_secret_set(text,text,text)', 'public.inbound_secrets_runtime()',
-    'public.inbound_config_save_with_secrets(jsonb,jsonb,text)',
+    'public.inbound_vault_secret_set(text,text,boolean,boolean,text)',
+    'public.inbound_secrets_runtime()',
+    'public.inbound_config_save_with_secrets(jsonb,text,text,boolean,text)',
     'public.inbound_test_result_save(text,boolean)',
     'public.inbound_wipe(text)', 'public.inbound_message_record(jsonb)',
     'public.inbound_apply_result(uuid,boolean,text)',
@@ -484,10 +511,9 @@ BEGIN
     END IF;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'REVOKE ALL ON public.inbound_secrets, public.inbound_messages FROM pmis_app';
+    EXECUTE 'REVOKE ALL ON public.inbound_messages FROM pmis_app';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    EXECUTE 'ALTER TABLE public.inbound_secrets OWNER TO pmis_definer';
     EXECUTE 'ALTER TABLE public.inbound_messages OWNER TO pmis_definer';
   END IF;
 END $$;

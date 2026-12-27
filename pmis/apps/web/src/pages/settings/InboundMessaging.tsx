@@ -28,6 +28,7 @@ export function InboundMessaging() {
   const [allowDecisions, setAllowDecisions] = useState(false);
   const [smppHost, setSmppHost] = useState("");
   const [smppPort, setSmppPort] = useState(2775);
+  const [smppTls, setSmppTls] = useState(false);
   const [smppSystemId, setSmppSystemId] = useState("");
   const [phoneId, setPhoneId] = useState("");
   const [refFields, setRefFields] = useState("ref, code, number, ticket_ref, permit_ref");
@@ -47,6 +48,7 @@ export function InboundMessaging() {
     setAllowDecisions(q.data.allow_inbound_decisions);
     setSmppHost(q.data.smpp_host ?? "");
     setSmppPort(q.data.smpp_port);
+    setSmppTls(q.data.smpp_tls);
     setSmppSystemId(q.data.smpp_system_id ?? "");
     setPhoneId(q.data.whatsapp_phone_number_id ?? "");
     setRefFields((q.data.ref_fields ?? []).join(", "));
@@ -63,7 +65,7 @@ export function InboundMessaging() {
   if (!q.data) return <section className="card p-4" data-testid="inbound-messaging">{t("inboundmsg.note")}</section>;
   const s = q.data;
   const dirty = enabled !== s.enabled || allowDecisions !== s.allow_inbound_decisions
-    || smppHost !== (s.smpp_host ?? "") || smppPort !== s.smpp_port
+    || smppHost !== (s.smpp_host ?? "") || smppPort !== s.smpp_port || smppTls !== s.smpp_tls
     || smppSystemId !== (s.smpp_system_id ?? "") || phoneId !== (s.whatsapp_phone_number_id ?? "")
     || refFields !== (s.ref_fields ?? []).join(", ")
     || JSON.stringify(senderRows) !== JSON.stringify(s.sender_map)
@@ -81,7 +83,7 @@ export function InboundMessaging() {
       reason,
       config: {
         enabled, allow_inbound_decisions: allowDecisions,
-        smpp_host: smppHost || null, smpp_port: smppPort, smpp_system_id: smppSystemId || null,
+        smpp_host: smppHost || null, smpp_port: smppPort, smpp_tls: smppTls, smpp_system_id: smppSystemId || null,
         whatsapp_phone_number_id: phoneId || null,
         ref_fields: refFields.split(",").map((f) => f.trim()).filter(Boolean),
         sender_map: senderRows.filter((r) => r.from.trim() || r.user_id.trim()),
@@ -124,6 +126,10 @@ export function InboundMessaging() {
           <input className="input w-full" value={smppHost} onChange={(e) => setSmppHost(e.target.value)} data-testid="inboundmsg-smpp-host" /></label>
         <label className="text-sm">{t("inboundmsg.smpp_port")}
           <input className="input w-full" type="number" min={1} max={65535} value={smppPort} onChange={(e) => setSmppPort(Number(e.target.value))} data-testid="inboundmsg-smpp-port" /></label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={smppTls} onChange={(e) => setSmppTls(e.target.checked)} data-testid="inboundmsg-smpp-tls" />
+          {t("inboundmsg.smpp_tls")}
+        </label>
         <label className="text-sm">{t("inboundmsg.smpp_system_id")}
           <input className="input w-full" value={smppSystemId} onChange={(e) => setSmppSystemId(e.target.value)} data-testid="inboundmsg-smpp-system" /></label>
         <label className="text-sm">{t("inboundmsg.whatsapp_phone_id")}
@@ -139,7 +145,7 @@ export function InboundMessaging() {
             {t(`inboundmsg.secret_${name}`)}
             {s.has_secret[name] ? ` (${t("inboundmsg.secret_present")})` : ""}
             <input className="input w-full" type="password" autoComplete="new-password"
-              value={secrets[name] ?? ""} placeholder={t("inboundmsg.secret_write_only")}
+              value={secrets[name] ?? ""} aria-label={t("inboundmsg.secret_write_only")}
               onChange={(e) => setSecrets((v) => ({ ...v, [name]: e.target.value }))}
               data-testid={`inboundmsg-secret-${name}`} />
           </label>

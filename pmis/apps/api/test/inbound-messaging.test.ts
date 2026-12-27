@@ -232,7 +232,10 @@ describe("inbound messaging 45 review repairs", () => {
   it("migration: FORCE RLS, one outbox emit door, no direct outbox row, OFF default", () => {
     const sql = readFileSync(
       new URL("../prisma/migrations/999764_inbound_messaging/migration.sql", import.meta.url), "utf8");
-    expect(sql).toContain("ALTER TABLE public.inbound_secrets FORCE ROW LEVEL SECURITY");
+    expect(sql).not.toContain("CREATE TABLE IF NOT EXISTS public.inbound_secrets");
+    expect(sql).toContain("DROP TABLE IF EXISTS public.inbound_secrets");
+    expect(sql).toContain("public.intfw_connections");
+    expect(sql).toContain("inbound_vault_secret_set");
     expect(sql).toContain("ALTER TABLE public.inbound_messages FORCE ROW LEVEL SECURITY");
     expect(sql).toContain("automation_emit_event('notifications', 'inbound_' || v_command");
     expect(sql).not.toContain("INSERT INTO public.automation_event_outbox");
@@ -260,6 +263,30 @@ describe("inbound messaging 45 union repairs", () => {
     const a = inboundFingerprint({ ref_fields: ["ref"] }, {});
     const b = inboundFingerprint({ ref_fields: ["ref", "custom_ticket_no"] }, {});
     expect(a).not.toBe(b);
+  });
+  it("smpp_tls parses, validates and binds the fingerprint", () => {
+    expect(inboundConfig({ smpp_tls: true }).smpp_tls).toBe(true);
+    expect(inboundConfig({}).smpp_tls).toBe(false);
+    expect(inboundConfigError({ smpp_tls: "yes" }, inboundConfig({}))).toMatch(/smpp_tls/);
+    const plain = inboundFingerprint({ smpp_host: "smsc.example", smpp_tls: false }, {});
+    const tls = inboundFingerprint({ smpp_host: "smsc.example", smpp_tls: true }, {});
+    expect(plain).not.toBe(tls);
+  });
+  it("SMPP TLS mode opens with a TLS ClientHello, never a plain bind", async () => {
+    let first = -1;
+    const server = createServer((sock) => {
+      sock.once("data", (chunk: Buffer) => { first = chunk[0] ?? -1; sock.destroy(); });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const client = new SmppClient({
+        host: "127.0.0.1", port, tls: true, systemId: "sys1", password: "pw",
+        allowLoopbackForTest: true, timeoutMs: 3000,
+      });
+      await expect(client.bind()).rejects.toThrow(/TLS|timed out/);
+      expect(first).toBe(0x16); // TLS handshake record, not an SMPP PDU
+    } finally { server.close(); }
   });
   it("WhatsApp button reply title may drive a command", () => {
     const parsed = parseWhatsappWebhook({ entry: [{ changes: [{ value: {

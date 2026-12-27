@@ -52405,7 +52405,7 @@ paths:
       responses: { '200': { description: Settings with has_secret and fingerprint } }
     put:
       operationId: inboundSettingsSave
-      summary: Save inbound settings; secrets are write-only and sealed, enabling requires a fingerprint-matched Test Connection
+      summary: Save inbound settings (SMPP TLS optional, certificate verified); secrets are write-only and sealed in the integration vault, enabling requires a fingerprint-matched Test Connection
       requestBody:
         required: true
         content:
@@ -52430,7 +52430,7 @@ paths:
   /notifications/inbound/test:
     post:
       operationId: inboundTest
-      summary: Real Test Connection (Telegram getMe, WhatsApp Graph read, SMPP bind) stored with its fingerprint; no secret shown
+      summary: Real Test Connection (Telegram getMe, WhatsApp Graph read, SMPP bind, over TLS when smpp_tls is on) stored with its fingerprint; no secret shown
       responses: { '200': { description: Per-channel checks and fingerprint } }
   /notifications/inbound/wipe:
     post:

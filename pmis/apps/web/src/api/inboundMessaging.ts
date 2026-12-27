@@ -2,10 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 
 /** Package 45: inbound WhatsApp/Telegram/SMS/SMPP (OFF by default, sealed write-only secrets). */
-export interface InboundSettings {
+interface InboundSettings {
   enabled: boolean;
   smpp_host: string | null;
   smpp_port: number;
+  smpp_tls: boolean;
   smpp_system_id: string | null;
   whatsapp_phone_number_id: string | null;
   allow_inbound_decisions: boolean;
@@ -67,7 +68,7 @@ export interface InboundMessageRow {
   attempts: number;
   created_at: string;
 }
-export interface InboundMessagesPage {
+interface InboundMessagesPage {
   items: InboundMessageRow[];
   next_cursor: { before: string; before_id: string } | null;
 }

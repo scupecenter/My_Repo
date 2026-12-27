@@ -5,12 +5,15 @@ commands and delivery statuses with X-Hub-Signature-256 verification,
 Telegram updates with secret-token verification, SMS inbound behind its
 sealed gateway secret, and a real SMPP 3.4 `bind_transceiver` client
 (bind, enquire_link, deliver_sm, unbind; host resolved once, pinned,
-loopback/link-local/metadata refused).
+loopback/link-local/metadata refused; `smpp_tls` in Settings switches the
+same pinned socket to TLS 1.2+ with the certificate verified against the
+configured host name, never a silent fall-back to plain SMPP).
 
 Activation-only: settings `notifications.inbound` OFF by default; every
-channel secret is a sealed AES-256-GCM envelope in `inbound_secrets`
-(write-only from the Settings screen, never in settings, never returned,
-zero env). Enabling requires a successful real Test Connection (Telegram
+channel secret map is one sealed envelope in the integration vault
+(`intfw_connections` row `inbound_messaging`, migration 9991; write-only
+from the Settings screen, never in settings, never returned, zero env, no
+separate secrets table). Enabling requires a successful real Test Connection (Telegram
 `getMe`, WhatsApp Graph phone-number read, SMPP bind) whose fingerprint
 matches the current config and sealed-secret set; any change invalidates
 it. Full delete wipes config and every sealed secret back to OFF.
@@ -28,7 +31,7 @@ Unmapped, unmatched or refused commands are recorded with their reason,
 never silently dropped and never applied.
 
 Review repairs (same carrier): the Test fingerprint binds to a SHA-256
-digest of each sealed envelope, so rotating a secret value invalidates the
+digest of the vault envelope per secret name, so rotating a secret value invalidates the
 test; a partially configured channel fails the test instead of hiding
 beside another channel's ok; config + secret changes save through one
 atomic door after the fingerprint check, so a refused enable leaves
@@ -53,7 +56,10 @@ Union with current main (2026-12-27): outbound WhatsApp/Telegram/SMS
 adapters and channel settings are package 16 and already merged
 (`integrations/channels.ts`, OutboundChannelsCard), so the carrier's
 duplicate outbound files are dropped; package 45 keeps inbound + SMPP
-only. The screen mounts in the unified Integrations & Connectors tab
+only. Secret entry is only through the inbound screen below (the catalog
+entry lists/health-checks the same vault row; a framework-entered single
+secret is not a secret map and fails closed as absent). The screen mounts
+in the unified Integrations & Connectors tab
 (Settings > Security > Integrations). Enabling requires a fresh (24h)
 successful Test Connection; the fingerprint gate is also enforced at
 every use door (WhatsApp verify/webhook, Telegram, SMS, SMPP bind), so

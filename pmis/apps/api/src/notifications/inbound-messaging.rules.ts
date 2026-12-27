@@ -141,7 +141,7 @@ export const SMPP_COMMANDS = {
 } as const;
 
 
-/** Sealed secret names (write-only, AES-256-GCM envelopes in inbound_secrets; never in settings, never returned). */
+/** Sealed secret names (write-only, one vault envelope in intfw_connections; never in settings, never returned). */
 export const INBOUND_SECRET_NAMES = [
   "whatsapp_app_secret", "whatsapp_verify_token", "whatsapp_access_token",
   "telegram_secret_token", "telegram_bot_token", "sms_secret", "smpp_password",
@@ -155,6 +155,8 @@ export interface InboundConfig {
   enabled: boolean;
   smpp_host: string | null;
   smpp_port: number;
+  /** TLS to the SMSC (certificate verified against smpp_host); off = plain SMPP. */
+  smpp_tls: boolean;
   smpp_system_id: string | null;
   whatsapp_phone_number_id: string | null;
   allow_inbound_decisions: boolean;
@@ -164,16 +166,10 @@ export interface InboundConfig {
   last_test: { fingerprint: string; ok: boolean; at: string } | null;
 }
 
-export const INBOUND_DEFAULT_REF_FIELDS = ["ref", "code", "number", "ticket_ref", "permit_ref"] as const;
-
-export const INBOUND_DEFAULT_CONFIG: InboundConfig = {
-  enabled: false, smpp_host: null, smpp_port: 2775, smpp_system_id: null,
-  whatsapp_phone_number_id: null, allow_inbound_decisions: false,
-  ref_fields: [...INBOUND_DEFAULT_REF_FIELDS], sender_map: [], last_test: null,
-};
+const INBOUND_DEFAULT_REF_FIELDS = ["ref", "code", "number", "ticket_ref", "permit_ref"] as const;
 
 /** A successful Test Connection stays fresh for 24 hours (the framework gate). */
-export const INBOUND_TEST_MAX_AGE_MS = 24 * 3_600_000;
+const INBOUND_TEST_MAX_AGE_MS = 24 * 3_600_000;
 export function inboundTestFresh(
   lastTest: InboundConfig["last_test"], nowMs: number = Date.now(),
 ): boolean {
@@ -190,6 +186,7 @@ export function inboundConfig(raw: Record<string, unknown> | null | undefined): 
     enabled: r.enabled === true,
     smpp_host: typeof r.smpp_host === "string" && r.smpp_host ? r.smpp_host : null,
     smpp_port: Number.isInteger(r.smpp_port) && Number(r.smpp_port) > 0 && Number(r.smpp_port) < 65536 ? Number(r.smpp_port) : 2775,
+    smpp_tls: r.smpp_tls === true,
     smpp_system_id: typeof r.smpp_system_id === "string" && r.smpp_system_id ? r.smpp_system_id : null,
     whatsapp_phone_number_id: typeof r.whatsapp_phone_number_id === "string" && r.whatsapp_phone_number_id ? r.whatsapp_phone_number_id : null,
     allow_inbound_decisions: r.allow_inbound_decisions === true,
@@ -256,6 +253,9 @@ export function inboundConfigError(raw: Record<string, unknown>, config: Inbound
   if (raw.smpp_port !== undefined
     && (!Number.isInteger(raw.smpp_port) || Number(raw.smpp_port) < 1 || Number(raw.smpp_port) > 65535)) {
     return "smpp_port must be an integer between 1 and 65535.";
+  }
+  if (raw.smpp_tls !== undefined && typeof raw.smpp_tls !== "boolean") {
+    return "smpp_tls must be true or false.";
   }
   if (config.smpp_host && (/[\s/:@]/.test(config.smpp_host) || config.smpp_host.length > 253)) {
     return "smpp_host must be a host name or address without scheme, port or spaces.";

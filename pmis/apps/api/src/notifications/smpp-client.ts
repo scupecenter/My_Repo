@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { connect, isIP, type Socket } from "node:net";
+import { connect as tlsConnect } from "node:tls";
 import {
   parseDeliverSm, smppBindTransceiver, smppParseHeader, smppPdu, SMPP_COMMANDS,
   type InboundMessage,
@@ -15,13 +16,18 @@ import {
  * RFC1918 addresses stay allowed: a customer SMSC commonly sits on the
  * customer's own LAN, and the host is entered by a System Admin in
  * Settings, never by an inbound sender. The password is never logged.
+ * With tls on (Settings smpp_tls) the socket is TLS 1.2+ to the same
+ * pinned address, certificate verified against the configured host name
+ * (SNI + hostname check), never a silent fall-back to plain SMPP.
  */
-export interface SmppClientOptions {
+interface SmppClientOptions {
   host: string;
   port: number;
   systemId: string;
   password: string;
   timeoutMs?: number;
+  /** TLS to the SMSC, certificate verified against host. Default plain. */
+  tls?: boolean;
   /** Unit tests only: a fake SMSC on 127.0.0.1. Never set from Settings. */
   allowLoopbackForTest?: boolean;
   onDeliver?: (msg: InboundMessage) => Promise<void>;
@@ -179,7 +185,14 @@ export class SmppClient {
     const target = await this.pinnedAddress();
     const timeoutMs = this.opts.timeoutMs ?? 10_000;
     await new Promise<void>((resolve, reject) => {
-      const socket = connect({ host: target.address, port: this.opts.port, family: target.family });
+      const hostName = this.opts.host.trim().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+      const socket: Socket = this.opts.tls
+        ? tlsConnect({
+            host: target.address, port: this.opts.port, family: target.family,
+            servername: isIP(hostName) ? undefined : hostName,
+            rejectUnauthorized: true, minVersion: "TLSv1.2",
+          })
+        : connect({ host: target.address, port: this.opts.port, family: target.family });
       this.socket = socket;
       const timer = setTimeout(() => {
         socket.destroy();
@@ -188,9 +201,9 @@ export class SmppClient {
       timer.unref();
       socket.once("error", () => {
         clearTimeout(timer);
-        reject(new Error("SMPP connect failed"));
+        reject(new Error(this.opts.tls ? "SMPP TLS connect failed" : "SMPP connect failed"));
       });
-      socket.once("connect", () => {
+      socket.once(this.opts.tls ? "secureConnect" : "connect", () => {
         clearTimeout(timer);
         socket.on("data", (chunk: Buffer) => this.onData(chunk));
         socket.on("error", () => this.failAll(new Error("SMPP socket error")));

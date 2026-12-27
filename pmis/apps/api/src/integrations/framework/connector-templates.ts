@@ -226,7 +226,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'inbound_messaging', provider: 'inbound-messaging', display_name: 'Inbound WhatsApp / Telegram / SMS / SMPP', auth_type: 'webhook',
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { enabled: false, smpp_port: 2775, allow_inbound_decisions: false, direction: 'inbound', conflict_policy: 'manual' },
+    config_defaults: { enabled: false, smpp_port: 2775, smpp_tls: false, allow_inbound_decisions: false, direction: 'inbound', conflict_policy: 'manual' },
     required_config: [],
     secret_fields: ['whatsapp_app_secret', 'whatsapp_verify_token', 'whatsapp_access_token', 'telegram_secret_token', 'telegram_bot_token', 'sms_secret', 'smpp_password'],
     scopes: [

@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
+import { parseEncKey } from "../common/totp";
+import { makeVault, type Vault } from "../integrations/framework/secret-vault";
 import { problems } from "../common/problem";
 import { APP_CONFIG, type AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
@@ -18,7 +19,8 @@ import { SmppClient } from "./smpp-client";
 /**
  * Package 45 inside carrier #3887 (outbound stays package 16).
  * Activation-only: notifications.inbound OFF by default; channel secrets
- * sealed AES-256-GCM in inbound_secrets (AAD inbound:<name>, write-only,
+ * sealed in the one integration vault (intfw_connections row
+ * inbound_messaging, one vault envelope holding the secret map, write-only,
  * never in settings, never returned, zero env); enabling requires a
  * successful real Test Connection whose fingerprint matches the current
  * config + sealed-secret set. Inbound is signature-verified before any
@@ -57,10 +59,13 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     this.smpp = null;
   }
 
-  private key(): Buffer {
-    const k = parseEncKey(this.config.totpEncKey);
-    if (!k) throw problems.badRequest("The encryption key is not configured.");
-    return k;
+  /** The one integration secret vault (9991), same key ring as every connector. */
+  private vault(): Vault {
+    try {
+      return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey));
+    } catch {
+      throw problems.badRequest("The encryption key is not configured.");
+    }
   }
 
   private async settings(): Promise<InboundConfig> {
@@ -70,10 +75,10 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
   }
 
   /**
-   * Sealed envelopes unsealed in memory only; plaintext never leaves this
-   * service. Also returns a SHA-256 digest of each envelope: the Test
-   * fingerprint binds to those digests, so rotating a secret value (not
-   * only adding/removing one) invalidates a previous test.
+   * The vault envelope unsealed in memory only; plaintext never leaves this
+   * service. Also returns a SHA-256 digest per secret name (bound to the
+   * envelope): the Test fingerprint binds to those digests, so rotating a
+   * secret value (not only adding/removing one) invalidates a previous test.
    */
   private async secretState(): Promise<{
     values: Partial<Record<InboundSecretName, string>>;
@@ -83,14 +88,19 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
       SELECT name, secret_enc FROM inbound_secrets_runtime()`;
     const values: Partial<Record<InboundSecretName, string>> = {};
     const digests: Record<string, string> = {};
-    for (const row of rows) {
-      if (!(INBOUND_SECRET_NAMES as readonly string[]).includes(row.name)) continue;
+    const envelope = rows[0]?.secret_enc;
+    if (envelope) {
       try {
-        values[row.name as InboundSecretName] =
-          decryptSecret(this.key(), `inbound:${row.name}`, row.secret_enc).toString("utf8");
-        digests[row.name] = createHash("sha256").update(row.secret_enc).digest("hex");
+        const parsed = JSON.parse(
+          this.vault().decrypt("inbound_messaging", envelope)) as Record<string, unknown>;
+        for (const name of INBOUND_SECRET_NAMES) {
+          const value = parsed[name];
+          if (typeof value !== "string" || !value) continue;
+          values[name] = value;
+          digests[name] = createHash("sha256").update(`${envelope}:${name}`).digest("hex");
+        }
       } catch {
-        this.log.warn(`inbound secret ${row.name} does not unseal; treated as absent`);
+        this.log.warn("inbound vault envelope does not unseal; treated as absent");
       }
     }
     return { values, digests };
@@ -276,26 +286,34 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     // writing anything: a refused enable must not leave rotated secrets
     // behind under the old (possibly enabled) configuration.
     const state = await this.secretState();
-    const digests = { ...state.digests };
-    const envelopes: Record<string, string | null> = {};
     const secretInput = (raw.secrets ?? {}) as Record<string, unknown>;
+    const nextSecrets: Partial<Record<InboundSecretName, string>> = { ...state.values };
+    let secretsTouched = false;
     for (const name of INBOUND_SECRET_NAMES) {
       const value = secretInput[name];
       if (value === undefined) continue;
+      secretsTouched = true;
       if (value !== null && typeof value !== "string") {
         throw problems.badRequest(`Secret ${name} must be a string or null.`);
       }
       if (typeof value === "string" && value.length > 512) {
         throw problems.badRequest(`Secret ${name} is too long.`);
       }
-      envelopes[name] = typeof value === "string" && value.length > 0
-        ? encryptSecret(this.key(), `inbound:${name}`, Buffer.from(value, "utf8"))
-        : null;
-      if (envelopes[name]) {
-        digests[name] = createHash("sha256").update(envelopes[name]!).digest("hex");
-      } else {
-        delete digests[name];
-      }
+      if (typeof value === "string" && value.length > 0) nextSecrets[name] = value;
+      else delete nextSecrets[name];
+    }
+    // One vault envelope for the whole secret map, or a clear when the map
+    // is empty; untouched secrets keep the stored envelope byte for byte.
+    const vault = secretsTouched ? this.vault() : null;
+    const envelope = vault && Object.keys(nextSecrets).length > 0
+      ? vault.encrypt("inbound_messaging", JSON.stringify(nextSecrets)) : null;
+    const clearSecrets = secretsTouched && envelope === null;
+    const digests: Record<string, string> = {};
+    for (const name of INBOUND_SECRET_NAMES) {
+      if (!nextSecrets[name]) continue;
+      digests[name] = envelope
+        ? createHash("sha256").update(`${envelope}:${name}`).digest("hex")
+        : state.digests[name]!;
     }
     const fingerprint = inboundFingerprint(next, digests);
     if (next.enabled && !(next.last_test?.ok === true && next.last_test.fingerprint === fingerprint
@@ -303,10 +321,12 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
       throw problems.badRequest(
         "Run Test Connection first: enabling requires a fresh (24h) successful test whose fingerprint matches the current configuration.");
     }
-    // One atomic door: config + every sealed secret change, or nothing.
+    // One atomic door: config + the vault envelope change, or nothing.
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
       SELECT inbound_config_save_with_secrets(
-        ${JSON.stringify(next)}::jsonb, ${JSON.stringify(envelopes)}::jsonb, ${reason}::text) AS j`;
+        ${JSON.stringify(next)}::jsonb, ${envelope}::text,
+        ${vault?.activeKeyId ?? null}::text, ${clearSecrets}::boolean,
+        ${reason}::text) AS j`;
     void this.reconcileSmpp().catch(() => undefined);
     const saved = inboundConfig(r[0]?.j);
     const after = await this.secretState();
@@ -414,13 +434,13 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
       // recorded as failed above
     } else if (cfg.smpp_host && cfg.smpp_system_id && secrets.smpp_password) {
       const client = new SmppClient({
-        host: cfg.smpp_host, port: cfg.smpp_port,
+        host: cfg.smpp_host, port: cfg.smpp_port, tls: cfg.smpp_tls,
         systemId: cfg.smpp_system_id, password: secrets.smpp_password,
       });
       try {
         await client.bind();
         await client.enquireLink();
-        checks.smpp = { state: "ok", detail: "bind_transceiver and enquire_link succeeded" };
+        checks.smpp = { state: "ok", detail: `bind_transceiver and enquire_link succeeded${cfg.smpp_tls ? " over TLS" : ""}` };
       } catch (e) {
         checks.smpp = { state: "failed", detail: e instanceof Error ? e.message : "SMPP bind failed" };
       } finally {
@@ -494,7 +514,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     if (Date.now() < this.smppNextAt && this.smppFingerprint === fingerprint) return;
     if (this.smpp) await this.smpp.unbind().catch(() => undefined);
     const client = new SmppClient({
-      host: cfg.smpp_host!, port: cfg.smpp_port,
+      host: cfg.smpp_host!, port: cfg.smpp_port, tls: cfg.smpp_tls,
       systemId: cfg.smpp_system_id!, password: secrets.smpp_password!,
       onDeliver: async (msg) => { await this.record(msg); },
     });
