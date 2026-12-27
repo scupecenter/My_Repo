@@ -94,6 +94,15 @@ describe('erp central framework + OAuth + native protocols + DLQ/outbox/local/mo
     expect(mig).toContain('erp_outbox_enqueue');
     expect(mig).toContain('integration_outbox_enabled()');
     expect(svc).toContain('resendDelivery');
+    // a claimed letter never sticks queued, and resend needs an enabled, test-gated connection
+    expect(svc).toContain('never stick queued');
+    expect(svc).toContain('ERP integration is off');
+    // partial pagination fails closed; OAuth refresh rotation is kept in memory
+    expect(svc).toContain('a partial page set is never applied');
+    expect(svc).toContain('oauthRefreshToken');
+    // delete removes the central registration; conflicts are not re-queued per run
+    expect(mig).toContain('erp_connection_delete');
+    expect(mig).toContain("c.state = 'open'");
     expect(svc).toContain('enqueueOutbox');
     expect(ctl).toContain('deliveries/:id/resend');
   });

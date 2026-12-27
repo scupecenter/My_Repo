@@ -12,7 +12,7 @@
 -- erp_entity_mirror_apply() (the erp_sync job only) under the saved conflict policy.
 -- Adds no trigger, no role, no permission key.
 
-CREATE TABLE public.erp_entity_records (
+CREATE TABLE IF NOT EXISTS public.erp_entity_records (
   entity text NOT NULL CHECK (entity IN ('items','vendors','customers','purchase_requisitions',
     'purchase_orders','goods_receipts','invoices','payments','contracts','assets','warehouses','cost_centers')),
   external_id text NOT NULL,
@@ -38,7 +38,7 @@ ALTER TABLE public.erp_entity_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.erp_entity_records FORCE ROW LEVEL SECURITY;
 
 /** Reads: mirrored records of one entity (or all), capped (admin.settings view). */
-CREATE FUNCTION public.erp_entity_records_json(p_entity text DEFAULT NULL, p_limit int DEFAULT 500) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_entity_records_json(p_entity text DEFAULT NULL, p_limit int DEFAULT 500) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE recs jsonb;
 BEGIN
@@ -58,7 +58,7 @@ END
 $$;
 
 /** The status door: per-entity mirror counts and last sync (admin.settings view). */
-CREATE FUNCTION public.erp_entities_info_json() RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_entities_info_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE info jsonb;
 BEGIN
@@ -74,7 +74,7 @@ $$;
 /** The sync job apply for one entity under the saved conflict policy. Returns counts and the
  * mirror snapshot (capped) the outbound EDI push sends, so a push never carries a raw fetch
  * that the policy refused. An empty record list writes nothing and only reads the snapshot. */
-CREATE FUNCTION public.erp_entity_mirror_apply(p_entity text, p_records jsonb, p_policy text, p_limit int) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_entity_mirror_apply(p_entity text, p_records jsonb, p_policy text, p_limit int) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE e jsonb; cur public.erp_entity_records%ROWTYPE;
   v_stored int := 0; v_skipped int := 0; v_conflicts int := 0; v_snapshot jsonb;
@@ -110,6 +110,9 @@ BEGIN
       AND cur.quantity IS NOT DISTINCT FROM (e ->> 'quantity')::numeric
       AND cur.unit IS NOT DISTINCT FROM (e ->> 'unit')
       AND cur.reference IS NOT DISTINCT FROM (e ->> 'reference')
+      AND cur.document_date IS NOT DISTINCT FROM (e ->> 'document_date')::timestamptz
+      AND cur.due_date IS NOT DISTINCT FROM (e ->> 'due_date')::timestamptz
+      AND cur.company_code IS NOT DISTINCT FROM (e ->> 'company_code')
       AND cur.erp_updated_at IS NOT DISTINCT FROM (e ->> 'erp_updated_at')::timestamptz
       AND cur.custom_fields IS NOT DISTINCT FROM coalesce(e -> 'custom_fields', '{}'::jsonb) THEN
       UPDATE public.erp_entity_records SET synced_at = clock_timestamp()
@@ -162,7 +165,7 @@ BEGIN
     SELECT v.code, v.label, 'both', v.format,
       jsonb_build_object('entities', jsonb_build_array('items','vendors','customers','purchase_requisitions',
         'purchase_orders','goods_receipts','invoices','payments','contracts','assets','warehouses','cost_centers'),
-        'field_mapping', 'custom', 'owner', 'erp_sync')
+        'field_mapping', 'custom', 'owner', 'erp_sync', 'edi_format', v.code)
     FROM (VALUES ('erp_json', 'ERP JSON (custom field mapping)', 'json'),
                  ('erp_csv', 'ERP CSV (custom field mapping)', 'csv'),
                  ('erp_xml', 'ERP XML (custom field mapping)', 'xml'),
@@ -213,7 +216,7 @@ GRANT SELECT, DELETE ON public.erp_entity_records TO pmis_reset_owner;
 /** Test Connection record: binds the result to the configuration fingerprint the API computed
  *  (config + secret hash; the secret itself never reaches the database). A later config or
  *  secret edit changes the fingerprint and invalidates this record at save/run doors. */
-CREATE FUNCTION public.erp_test_record(p_fingerprint text, p_ok boolean) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_test_record(p_fingerprint text, p_ok boolean) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur public.ext_integration_settings%ROWTYPE;
 BEGIN
@@ -240,7 +243,7 @@ END $$;
 
 /** Delivery/dead-letter log for ERP outbound pushes: one sync_events row per idempotency key,
  *  status sent/failed (failed is the dead letter), payload carries entity/count only. */
-CREATE FUNCTION public.erp_delivery_record(p_key text, p_entity text, p_status text, p_payload jsonb)
+CREATE OR REPLACE FUNCTION public.erp_delivery_record(p_key text, p_entity text, p_status text, p_payload jsonb)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ev public.sync_events%ROWTYPE;
 BEGIN
@@ -256,7 +259,10 @@ BEGIN
           coalesce(p_payload, '{}'::jsonb),
           CASE WHEN p_status = 'failed' THEN 'dead letter: ERP push failed after retries' ELSE 'ERP push delivered' END,
           clock_timestamp())
-  ON CONFLICT (dedup_key) DO UPDATE SET status = EXCLUDED.status, payload = EXCLUDED.payload,
+  ON CONFLICT (dedup_key) DO UPDATE SET status = EXCLUDED.status,
+    payload = EXCLUDED.payload || jsonb_build_object('resends',
+      CASE WHEN sync_events.payload ->> 'resends' ~ '^[0-9]+$'
+           THEN (sync_events.payload ->> 'resends')::int ELSE 0 END),
     note = EXCLUDED.note, processed_at = clock_timestamp()
   RETURNING * INTO ev;
   RETURN jsonb_build_object('event_id', ev.id, 'status', ev.status, 'dedup_key', ev.dedup_key);

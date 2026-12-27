@@ -70,6 +70,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private busy: Promise<ErpRunResult> | null = null;
   private oauthToken: ErpOAuthToken | null = null;
   private oauthFingerprint = "";
+  private oauthRefreshToken: string | null = null;
 
   constructor(
     private readonly door: DbDoorService,
@@ -115,10 +116,15 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!cfg.oauth) return cfg.secret;
     if (this.oauthFingerprint !== cfg.testGate.fingerprint) {
       this.oauthToken = null;
+      this.oauthRefreshToken = null;
       this.oauthFingerprint = cfg.testGate.fingerprint;
     }
     if (erpOAuthTokenUsable(this.oauthToken, Date.now())) return this.oauthToken!.accessToken;
-    const req = erpOAuthTokenRequest(cfg.oauth, parseErpOAuthSecret(cfg.secret));
+    const parsedSecret = parseErpOAuthSecret(cfg.secret);
+    // A rotated refresh token from the last exchange wins over the sealed one,
+    // which the provider may have invalidated when it issued the rotation.
+    if (this.oauthRefreshToken) parsedSecret.refreshToken = this.oauthRefreshToken;
+    const req = erpOAuthTokenRequest(cfg.oauth, parsedSecret);
     if (!req) return null;
     const resolved = await resolveWebhookUrl(req.url);
     if ("error" in resolved) return null;
@@ -134,6 +140,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       } catch { return null; }
     });
     this.oauthToken = token;
+    if (token?.refreshToken) this.oauthRefreshToken = token.refreshToken;
     return token?.accessToken ?? null;
   }
 
@@ -195,12 +202,16 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(erpRunSchema, raw);
     void b;
+    const cfg = await this.ext.erpConnection();
+    if (!cfg.enabled || !cfg.testGate.ok) {
+      return { resent: false, reason: cfg.enabled ? cfg.testGate.reason : "ERP integration is off", event_id: id };
+    }
     const claimed = await this.door.doorJ<{ event_id: string; entity: string; dedup_key: string; resends: number }>(
       Prisma.sql`SELECT erp_dlq_claim_resend(${id}::uuid, ${b.reason}::text) AS j`);
     if (!erpDlqCanResend("failed", claimed.resends - 1)) {
+      await this.recordDelivery(claimed.dedup_key, claimed.entity, false, 0);
       return { resent: false, reason: "resend cap reached", ...claimed };
     }
-    const cfg = await this.ext.erpConnection();
     let sent = false;
     if (claimed.entity === "items") {
       const applied = await this.door.jobDoorJ<ErpApplyResult>("erp_sync",
@@ -214,6 +225,9 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         sent = await this.pushEntity(cfg, c, applied.records, claimed.dedup_key);
       }
     }
+    // Any unsent path (missing entity config, unreachable ERP, refused push)
+    // returns the letter to failed; a claimed letter must never stick queued.
+    if (!sent) await this.recordDelivery(claimed.dedup_key, claimed.entity, false, 0);
     return { resent: sent, entity: claimed.entity, event_id: claimed.event_id, resends: claimed.resends };
   }
 
@@ -361,7 +375,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.sync();
   }
 
-  /** DELETE /integrations/erp/connection: removes config and sealed secret, audited. The mirror stays. */
+  /** DELETE /integrations/erp/connection: removes config, sealed secret, mirrors, sync links/events and the central registration, audited. */
   async deleteConnection(raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(erpReasonSchema, raw);
@@ -427,7 +441,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
           return null;
         }
       });
-      if (!page) return all.length > 0 && offset > 0 ? { items: all, companyMismatch } : null;
+      if (!page) return null; // a partial page set is never applied or test-gated as complete
       companyMismatch = companyMismatch || page.companyMismatch;
       all.push(...page.items);
       if (page.items.length < size) break;
@@ -477,7 +491,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
           return parseErpEdi(c.entity, res.body.toString("utf8"), c).slice(0, size);
         } catch { return null; }
       });
-      if (!page) return all.length > 0 && offset > 0 ? all : null;
+      if (!page) return null; // a partial page set is never applied as complete
       all.push(...page);
       if (page.length < size) break;
     }

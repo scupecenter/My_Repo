@@ -50,7 +50,7 @@ BEGIN
 END $$;
 
 /** The central registration + live outbox/DLQ/mirror counts (admin.settings view). */
-CREATE FUNCTION public.erp_framework_json() RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_framework_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_link jsonb; v_connector jsonb; v_outbox int := 0; v_dlq int := 0;
 BEGIN
@@ -76,7 +76,7 @@ BEGIN
 END $$;
 
 -- 2. Outbox enqueue (the erp_sync job only; the global switch still governs).
-CREATE FUNCTION public.erp_outbox_enqueue(p_entity text, p_op text, p_payload jsonb) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_outbox_enqueue(p_entity text, p_op text, p_payload jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_id bigint;
 BEGIN
@@ -102,7 +102,7 @@ BEGIN
 END $$;
 
 -- 3. Dead letters: list + claim one for resend (capped, audited, original key kept).
-CREATE FUNCTION public.erp_dlq_json(p_limit int DEFAULT 200) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_dlq_json(p_limit int DEFAULT 200) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rows jsonb;
 BEGIN
@@ -110,7 +110,7 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'event_id', id, 'entity', external_id, 'dedup_key', dedup_key, 'status', status,
       'payload', payload, 'note', note, 'received_at', received_at, 'processed_at', processed_at,
-      'resends', coalesce((payload ->> 'resends')::int, 0))
+      'resends', CASE WHEN payload ->> 'resends' ~ '^[0-9]+$' THEN (payload ->> 'resends')::int ELSE 0 END)
     ORDER BY received_at DESC), '[]'::jsonb) INTO rows
   FROM (SELECT * FROM public.sync_events
         WHERE system = 'erp' AND event_type = 'erp_delivery' AND status IN ('failed', 'queued')
@@ -119,7 +119,7 @@ BEGIN
   RETURN jsonb_build_object('dead_letters', rows, 'count', jsonb_array_length(rows));
 END $$;
 
-CREATE FUNCTION public.erp_dlq_claim_resend(p_event uuid, p_reason text) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_dlq_claim_resend(p_event uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ev public.sync_events%ROWTYPE; v_resends int;
 BEGIN
@@ -130,7 +130,7 @@ BEGIN
     PERFORM public.wf_err('not_found');
   END IF;
   IF ev.status <> 'failed' THEN PERFORM public.wf_err('conflict'); END IF;
-  v_resends := coalesce((ev.payload ->> 'resends')::int, 0);
+  v_resends := CASE WHEN ev.payload ->> 'resends' ~ '^[0-9]+$' THEN (ev.payload ->> 'resends')::int ELSE 0 END;
   IF v_resends >= 10 THEN PERFORM public.wf_err('conflict'); END IF;
   UPDATE public.sync_events
      SET status = 'queued',
@@ -146,7 +146,7 @@ END $$;
 -- 4. Inbound to the local entity (register). Drafts enter the register approval
 --    chain; an existing differing record queues central conflicts, never a
 --    direct approved write. Config is the admin's saved local mapping.
-CREATE FUNCTION public.erp_local_apply(p_entity text, p_records jsonb, p_config jsonb) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_local_apply(p_entity text, p_records jsonb, p_config jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   e jsonb; v_mode text := coalesce(p_config ->> 'mode', 'off');
@@ -168,6 +168,14 @@ BEGIN
      OR v_mode NOT IN ('draft', 'conflict')
      OR v_register IS NULL OR v_register !~ '^[a-z][a-z0-9_]{1,60}$'
      OR p_records IS NULL OR jsonb_typeof(p_records) <> 'array' THEN
+    PERFORM public.wf_err('validation_failed');
+  END IF;
+  IF p_config ->> 'siteId' IS NOT NULL
+     AND p_config ->> 'siteId' !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' THEN
+    PERFORM public.wf_err('validation_failed');
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.register_definitions
+                  WHERE register_key = v_register AND kind = 'register') THEN
     PERFORM public.wf_err('validation_failed');
   END IF;
   IF to_regclass('public.integration_links') IS NOT NULL THEN
@@ -214,8 +222,13 @@ BEGIN
           IF v_existing_data -> f IS DISTINCT FROM v_mapped -> f THEN
             v_diff := true;
             IF v_link IS NOT NULL AND to_regclass('public.integration_conflicts') IS NOT NULL THEN
-              PERFORM public.integration_conflict_add(v_link, v_register, v_existing, f,
-                v_mapped -> f, v_existing_data -> f, 'inbound', NULL);
+              IF NOT EXISTS (SELECT 1 FROM public.integration_conflicts c
+                              WHERE c.link_id = v_link AND c.record_id = v_existing
+                                AND c.field_code = f AND c.state = 'open'
+                                AND c.incoming IS NOT DISTINCT FROM v_mapped -> f) THEN
+                PERFORM public.integration_conflict_add(v_link, v_register, v_existing, f,
+                  v_mapped -> f, v_existing_data -> f, 'inbound', NULL);
+              END IF;
             END IF;
           END IF;
         END LOOP;
@@ -236,7 +249,7 @@ BEGIN
 END $$;
 
 -- 5. Mobile / Report / relations reads (admin.settings view, counts and links only).
-CREATE FUNCTION public.erp_mobile_summary_json() RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_mobile_summary_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_entities jsonb; v_items int := 0; v_dlq int := 0; v_outbox int := 0;
 BEGIN
@@ -255,7 +268,7 @@ BEGIN
     'dead_letters', v_dlq, 'outbox_pending', v_outbox);
 END $$;
 
-CREATE FUNCTION public.erp_report_json() RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_report_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_entities jsonb; v_deliveries jsonb; v_links int := 0; v_conflicts int := 0;
 BEGIN
@@ -280,7 +293,7 @@ BEGIN
     'generated_at', clock_timestamp());
 END $$;
 
-CREATE FUNCTION public.erp_relations_json(p_limit int DEFAULT 500) RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.erp_relations_json(p_limit int DEFAULT 500) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rows jsonb;
 BEGIN
@@ -308,4 +321,51 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
     END IF;
   END LOOP;
+END $$;
+
+
+-- Delete connection removes the central registration too (12317 removes config,
+-- secret, mirrors, sync links and events): no orphan link, connector, outbox
+-- row or open conflict survives a deleted ERP connection. Same return shape.
+CREATE OR REPLACE FUNCTION public.erp_connection_delete(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.ext_integration_settings%ROWTYPE; v_deleted boolean; v_link uuid;
+  n_items int; n_records int; n_events int; n_links int;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.ext_integration_settings WHERE kind = 'erp' FOR UPDATE;
+  v_deleted := cur.kind IS NOT NULL;
+  IF to_regclass('public.integration_links') IS NOT NULL THEN
+    SELECT id INTO v_link FROM public.integration_links WHERE code = 'erp-sync';
+    IF v_link IS NOT NULL AND to_regclass('public.integration_conflicts') IS NOT NULL THEN
+      DELETE FROM public.integration_conflicts WHERE link_id = v_link;
+    END IF;
+    DELETE FROM public.integration_links WHERE code = 'erp-sync';
+  END IF;
+  IF to_regclass('public.integration_outbox') IS NOT NULL THEN
+    DELETE FROM public.integration_outbox WHERE register_key LIKE 'erp:%';
+  END IF;
+  IF to_regclass('public.integration_connectors') IS NOT NULL THEN
+    DELETE FROM public.integration_connectors WHERE kind = 'erp';
+  END IF;
+  DELETE FROM public.sync_events WHERE system = 'erp';
+  GET DIAGNOSTICS n_events = ROW_COUNT;
+  DELETE FROM public.sync_links WHERE system = 'erp';
+  GET DIAGNOSTICS n_links = ROW_COUNT;
+  DELETE FROM public.erp_entity_records;
+  GET DIAGNOSTICS n_records = ROW_COUNT;
+  DELETE FROM public.erp_items;
+  GET DIAGNOSTICS n_items = ROW_COUNT;
+  DELETE FROM public.ext_integration_settings WHERE kind = 'erp';
+  PERFORM public.ext_audit('erp_connection_delete', 'ext_integration_setting', 'erp',
+    CASE WHEN v_deleted THEN jsonb_build_object('enabled', cur.enabled,
+      'has_secret', cur.secret_enc IS NOT NULL) ELSE NULL END,
+    jsonb_build_object('deleted', v_deleted, 'items_deleted', n_items,
+      'entity_records_deleted', n_records, 'events_deleted', n_events, 'links_deleted', n_links,
+      'central_registration_deleted', true),
+    btrim(p_reason));
+  RETURN jsonb_build_object('kind', 'erp', 'deleted', v_deleted, 'enabled', false,
+    'config', '{}'::jsonb, 'has_secret', false, 'items_deleted', n_items,
+    'entity_records_deleted', n_records, 'events_deleted', n_events, 'links_deleted', n_links);
 END $$;

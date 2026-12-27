@@ -471,5 +471,16 @@ BEGIN
   END LOOP;
   RAISE NOTICE '9998 readers re-tightened: % reader function overload(s) patched, % already carrying the door, % constant locked', patched, skipped, locked;
 END $reader_retighten$;
-REVOKE ALL ON erp_items FROM sham_app, pmis_app;  -- 12316: the ERP mirror is read and written only through its SECURITY DEFINER functions
-REVOKE ALL ON erp_entity_records FROM sham_app, pmis_app;  -- 12317: the ERP entity mirror is read and written only through its SECURITY DEFINER functions
+-- 12316/12317: the ERP mirrors are read and written only through their SECURITY DEFINER functions.
+DO $$ DECLARE tbl text; role_name text;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY['erp_items', 'erp_entity_records'] LOOP
+    IF to_regclass('public.' || tbl) IS NOT NULL THEN
+      FOREACH role_name IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
+          EXECUTE format('REVOKE ALL ON public.%I FROM %I', tbl, role_name);
+        END IF;
+      END LOOP;
+    END IF;
+  END LOOP;
+END $$;

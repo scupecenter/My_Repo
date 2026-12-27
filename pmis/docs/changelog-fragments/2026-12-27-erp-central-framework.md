@@ -9,3 +9,11 @@ local registers as drafts or central conflicts, speaks OAuth2
 QuickBooks query, Xero), and publishes Mobile summary, Report Center
 (`erp_sync_overview`) and relations doors. All off by default, activation
 from Settings only, secret and token never returned.
+
+Review repair (packages 19/20/21/22/31/47): DLQ resend requires an enabled,
+test-gated connection and never leaves a letter stuck queued; the resend
+counter survives a failed resend so the cap holds; partial pagination fails
+closed; OAuth refresh-token rotation is honoured; local apply validates the
+site/register and does not re-queue open conflicts; entity mirror identity
+covers document/due dates and company; delete connection also removes the
+central link/connector/outbox/conflicts.
