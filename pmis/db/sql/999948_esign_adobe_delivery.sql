@@ -525,7 +525,7 @@ VALUES ('esign_adobe_delivery_applied', 'workflow', NULL,
 -- e-signature (DocuSign/Dropbox Sign, package 24) and Adobe Acrobat Sign
 -- (package 48) are declared in settings_registry, OFF by default, Arabic and
 -- English labels, no secret in the declaration. The sealed secret lives only
--- in ext_integration_settings / intfw_connections; zero env/installer.
+-- in ext_integration_settings / intfw_connections only.
 DO $$
 BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
