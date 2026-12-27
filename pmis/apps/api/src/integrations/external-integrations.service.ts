@@ -3618,10 +3618,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const originatePath = pbxStr(s.config.originate_path) || '/calls';
     let providerCallId: string | null = null;
     let error: string | null = null;
-    const resolved = await resolveWebhookUrl(`${baseUrl}${originatePath}`);
-    if ('error' in resolved) {
-      error = `provider URL refused: ${resolved.error}`;
-    } else {
+    let attempts = 0;
+    for (attempts = 1; attempts <= 3; attempts++) {
+      error = null;
+      let transient = false;
+      const resolved = await resolveWebhookUrl(`${baseUrl}${originatePath}`);
+      if ('error' in resolved) {
+        error = `provider URL refused: ${resolved.error}`;
+      } else {
       try {
         const res = await requestPinnedHttpsBody(resolved.target, {
           method: 'POST',
@@ -3640,6 +3644,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         });
         if (res.status < 200 || res.status >= 300) {
           error = `provider answered ${res.status}`;
+          transient = res.status === 429 || res.status >= 500;
         } else {
           try {
             const data = JSON.parse(res.body.toString('utf8')) as Json;
@@ -3650,18 +3655,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       } catch {
         error = 'provider request failed';
+        transient = true;
       }
+      }
+      if (!error || !transient || attempts === 3) break;
+      await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** (attempts - 1)));
     }
     const marked = await this.door(Prisma.sql`SELECT pbx_call_mark(${String(call.id)}::uuid,
-      ${JSON.stringify({ status: error === null ? 'sent' : 'failed', provider_call_id: providerCallId, error })}::jsonb,
+      ${JSON.stringify({ status: error === null ? 'sent' : 'dead_letter', provider_call_id: providerCallId, error, attempts })}::jsonb,
       ${b.reason}::text) AS r`);
     return { ...marked, duplicate: false };
   }
 
   /** Admin call log: every originated and webhook-recorded call, no secrets. */
-  async pbxCalls(): Promise<Json> {
+  async pbxCalls(limitRaw?: string, offsetRaw?: string): Promise<Json> {
     await this.listSettings();
-    return this.door(Prisma.sql`SELECT pbx_calls_list() AS r`);
+    const limit = Math.min(500, Math.max(1, Number(limitRaw ?? 100) || 100));
+    const offset = Math.max(0, Number(offsetRaw ?? 0) || 0);
+    return this.door(Prisma.sql`SELECT pbx_calls_list(${limit}::int, ${offset}::int) AS r`);
   }
 
   /** Inbound PBX webhook (public): x-pbx-signature HMAC over the raw body

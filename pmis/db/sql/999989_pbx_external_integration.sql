@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS public.pbx_calls (
   provider_call_id  text CHECK (provider_call_id IS NULL OR char_length(provider_call_id) BETWEEN 1 AND 200),
   direction         text NOT NULL DEFAULT 'outbound' CHECK (direction IN ('inbound', 'outbound')),
   status            text NOT NULL DEFAULT 'queued'
-                    CHECK (status IN ('queued', 'sent', 'received', 'ringing', 'answered', 'completed', 'failed', 'busy', 'no_answer', 'cancelled')),
+                    CHECK (status IN ('queued', 'sent', 'received', 'ringing', 'answered', 'completed', 'failed', 'dead_letter', 'busy', 'no_answer', 'cancelled')),
   event_type        text CHECK (event_type IS NULL OR char_length(event_type) BETWEEN 1 AND 120),
   from_number       text CHECK (from_number IS NULL OR char_length(from_number) <= 40),
   to_number         text CHECK (to_number IS NULL OR char_length(to_number) <= 40),
@@ -184,12 +184,12 @@ DECLARE call public.pbx_calls%ROWTYPE; v_status text := COALESCE(p_json ->> 'sta
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  IF v_status NOT IN ('sent', 'failed') THEN PERFORM public.wf_err('validation_failed'); END IF;
+  IF v_status NOT IN ('sent', 'failed', 'dead_letter') THEN PERFORM public.wf_err('validation_failed'); END IF;
   UPDATE public.pbx_calls SET
     status = v_status,
     provider_call_id = COALESCE(NULLIF(p_json ->> 'provider_call_id', ''), provider_call_id),
     error = NULLIF(left(COALESCE(p_json ->> 'error', ''), 1000), ''),
-    attempts = attempts + 1,
+    attempts = attempts + greatest(1, least(coalesce((p_json ->> 'attempts')::integer, 1), 3)),
     updated_at = now()
   WHERE id = p_id RETURNING * INTO call;
   IF call.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
@@ -198,16 +198,24 @@ BEGIN
   RETURN public.pbx_call_json(call);
 END $$;
 
-CREATE OR REPLACE FUNCTION public.pbx_calls_list() RETURNS jsonb
+CREATE OR REPLACE FUNCTION public.pbx_calls_list(p_limit integer DEFAULT 100, p_offset integer DEFAULT 0) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
        OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
     PERFORM public.wf_err('action_forbidden');
   END IF;
-  RETURN jsonb_build_object('items', COALESCE((
-    SELECT jsonb_agg(public.pbx_call_json(c) ORDER BY c.created_at DESC)
-    FROM (SELECT * FROM public.pbx_calls ORDER BY created_at DESC LIMIT 200) c), '[]'::jsonb));
+  RETURN jsonb_build_object(
+    'items', COALESCE((
+      SELECT jsonb_agg(public.pbx_call_json(c) ORDER BY c.created_at DESC, c.id DESC)
+      FROM (SELECT * FROM public.pbx_calls ORDER BY created_at DESC, id DESC
+        LIMIT greatest(1, least(coalesce(p_limit, 100), 500)) OFFSET greatest(0, coalesce(p_offset, 0))) c), '[]'::jsonb),
+    'total', (SELECT count(*)::int FROM public.pbx_calls),
+    'limit', greatest(1, least(coalesce(p_limit, 100), 500)),
+    'offset', greatest(0, coalesce(p_offset, 0)),
+    'next_offset', CASE WHEN greatest(0, coalesce(p_offset, 0)) + greatest(1, least(coalesce(p_limit, 100), 500)) <
+        (SELECT count(*) FROM public.pbx_calls)
+      THEN greatest(0, coalesce(p_offset, 0)) + greatest(1, least(coalesce(p_limit, 100), 500)) ELSE NULL END);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pbx_webhook_record(p_json jsonb) RETURNS jsonb
@@ -257,7 +265,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pbx_call_json(pbx_calls)',
       'pbx_connection_record(jsonb,text)', 'pbx_call_begin(jsonb,text)',
-      'pbx_call_mark(uuid,jsonb,text)', 'pbx_calls_list()', 'pbx_webhook_record(jsonb)'] LOOP
+      'pbx_call_mark(uuid,jsonb,text)', 'pbx_calls_list(integer,integer)', 'pbx_webhook_record(jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -265,7 +273,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION pbx_connection_record(jsonb, text),
       pbx_call_begin(jsonb, text), pbx_call_mark(uuid, jsonb, text),
-      pbx_calls_list(), pbx_webhook_record(jsonb) TO pmis_app;
+      pbx_calls_list(integer,integer), pbx_webhook_record(jsonb) TO pmis_app;
   END IF;
 END $$;
 

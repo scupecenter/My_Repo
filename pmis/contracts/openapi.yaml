@@ -4271,7 +4271,10 @@ paths:
       operationId: pbxListCalls
       summary: The PBX call log
       description: |
-        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. The latest 200 originated and webhook-recorded calls; no secrets.
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated originated and webhook-recorded calls with total/next_offset; no secrets.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
       responses:
         '200':
           description: The call log.

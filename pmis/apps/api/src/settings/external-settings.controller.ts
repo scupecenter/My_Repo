@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Post, Put, Query } from '@nestjs/common';
 import { ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
 
@@ -27,8 +27,8 @@ export class ExternalSettingsController {
 
   @Get('pbx/calls')
   @Header('Cache-Control', 'no-store')
-  pbxCalls() {
-    return this.svc.pbxCalls();
+  pbxCalls(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.pbxCalls(limit, offset);
   }
 
   @Put(':kind')

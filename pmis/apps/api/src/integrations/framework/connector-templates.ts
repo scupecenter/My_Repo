@@ -233,6 +233,14 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'oauth_token'],
   }),
   T({
+    key: 'pbx', provider: 'pbx-sip', display_name: 'PBX / SIP telephony', auth_type: 'api_key',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { pbx_provider: 'generic', test_path: '/health', originate_path: '/calls', direction: 'two_way', recording_enabled: false, webhook_enabled: true },
+    required_config: ['base_url', 'extension'], secret_fields: ['api_token', 'webhook_secret'],
+    scopes: [], webhook_events: ['call_completed'], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
     key: 'background_jobs', provider: 'background-jobs', display_name: 'Background jobs / automation', auth_type: 'none',
     deployment_modes: ['embedded'],
     config_defaults: {},

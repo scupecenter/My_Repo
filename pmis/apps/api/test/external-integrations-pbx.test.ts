@@ -122,15 +122,17 @@ describe('pbx integration (999989)', () => {
     const first = await api.call('post', '/settings/integrations/external/pbx/calls',
       { destination: '+218910000000', dedup_key: 'pbx-test-call-1', reason });
     expect(first.status).toBe(200);
-    expect(first.body.status).toBe('failed');
-    expect(first.body.attempts).toBe(1);
+    expect(first.body.status).toBe('dead_letter');
+    expect(first.body.attempts).toBe(3);
     const again = await api.call('post', '/settings/integrations/external/pbx/calls',
       { destination: '+218910000000', dedup_key: 'pbx-test-call-1', reason });
     expect(again.status).toBe(200);
     expect(again.body.id).toBe(first.body.id);
-    expect(again.body.attempts).toBe(1);
+    expect(again.body.attempts).toBe(3);
 
-    const log = await api.call('get', '/settings/integrations/external/pbx/calls');
+    const log = await api.call('get', '/settings/integrations/external/pbx/calls?limit=1&offset=0');
+    expect(log.body.limit).toBe(1);
+    expect(log.body.total).toBeGreaterThanOrEqual(1);
     expect(log.status).toBe(200);
     expect(log.body.items.filter((c: { dedup_key: string }) => c.dedup_key === 'pbx-test-call-1')).toHaveLength(1);
     expect(JSON.stringify(log.body)).not.toContain(API_TOKEN);
