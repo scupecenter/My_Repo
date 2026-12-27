@@ -41971,6 +41971,68 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+    delete:
+      tags: [settings]
+      operationId: deleteWeatherConfig
+      summary: Delete the weather configuration back to OFF defaults (package 12)
+      description: |
+        Complete delete through the same audited door (reason, If-Match):
+        resets weather.config to OFF defaults, stops the refresh job, and
+        the forecast door serves nothing while OFF.
+      x-db-path: admin_save_weather_config
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string}
+      responses:
+        '200':
+          description: The reset setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/weather/test:
+    post:
+      tags: [settings]
+      operationId: testWeatherConnection
+      summary: Test the weather source connection (package 12)
+      description: |
+        Probes the chosen free source (Open-Meteo or MET Norway) on its fixed
+        official host and returns ok, provider and the configuration
+        fingerprint a successful test unlocks. No secret exists.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provider: {type: string, enum: [open_meteo, met_no]}
+      responses:
+        '200':
+          description: Test result with configuration fingerprint.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, provider, fingerprint]
+                properties:
+                  ok: {type: boolean}
+                  provider: {type: string, enum: [open_meteo, met_no]}
+                  fingerprint: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /weather/forecast:
     get:
       tags: [dashboard]
