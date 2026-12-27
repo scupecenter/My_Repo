@@ -15,7 +15,7 @@ import {
   m365DefaultSubfolders, m365DecisionFileName, m365DrivePath, m365Endpoints, m365InviteBody,
   m365GraphUrlAllowed, m365ItemPathRef, m365AuthorizeUrl, m365CodeExchangeBody, m365JoinPath,
   m365CollectPages, m365ConfigFingerprint, m365LibrariesPath, m365RetryDelayMs, m365RetryableStatus, m365TransferUrlAllowed,
-  m365MissingConfig, m365SyncPlan, m365TokenRequest, m365ValidFileName, mapM365Item,
+  m365MissingConfig, m365SyncLinkTarget, m365SyncPlan, m365TokenRequest, m365ValidFileName, mapM365Item,
   mapM365Library, parseM365Secret,
 } from './m365-files-graph';
 
@@ -218,8 +218,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private async accessToken(kind: M365Kind, cfg: M365Config, secret: ReturnType<typeof parseM365Secret>): Promise<string> {
-    const fingerprint = [cfg.tenant_id, cfg.client_id, cfg.auth_mode, cfg.cloud,
-      secret.client_secret ? 's' : '', secret.refresh_token ? 'r' : ''].join('|');
+    const fingerprint = m365ConfigFingerprint(kind, cfg, secret);
     const cached = this.tokens.get(kind);
     if (cached && cached.fingerprint === fingerprint && cached.expiresAt > Date.now() + 60_000) return cached.token;
     const { url, body } = m365TokenRequest(cfg, secret);
@@ -337,7 +336,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         drive_type: typeof data.driveType === 'string' ? data.driveType : null,
         auth_mode: ctx.cfg.auth_mode,
         cloud: ctx.cfg.cloud,
-        fingerprint: m365ConfigFingerprint(ctx.kind, ctx.cfg),
+        fingerprint: m365ConfigFingerprint(ctx.kind, ctx.cfg, ctx.secret),
       };
       return this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_test_record(
         ${kind}::text, true, ${JSON.stringify(detail)}::jsonb, ${b.reason}::text) AS r`);
@@ -918,12 +917,13 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         if ((action.kind === 'link_remote' || action.kind === 'update_link') && remote) {
           const existing = linksByItem.get(action.item_id) ?? [];
           if (existing.length === 0) {
-            await this.saveLinkRow(kind, 'document', remote.path, {
-              id: remote.id, name: remote.name, is_folder: false, size: remote.size,
+            const target = m365SyncLinkTarget(ctx.cfg, remote);
+            await this.saveLinkRow(kind, target.entity_type, target.local_id, {
+              id: remote.id, name: target.name, is_folder: false, size: remote.size,
               web_url: remote.web_url, mime_type: null, created_at: null,
               modified_at: remote.modified_at, drive_id: remote.drive_id,
               download_url: null, child_count: null,
-            }, 'synchronized', reasonText, viaJob);
+            }, target.relation, reasonText, viaJob);
           } else {
             for (const link of existing) {
               await this.saveLinkRow(kind, link.entity_type, link.local_id, {

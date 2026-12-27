@@ -54,6 +54,7 @@ const m365Fields = (target: FieldDef[]): FieldDef[] => [
   { key: 'sync_delete_propagation', label: 'extint.sync_delete_propagation', type: 'bool' },
   { key: 'sync_folder', label: 'extint.sync_folder', type: 'text' },
   { key: 'sync_max_items', label: 'extint.sync_max_items', type: 'number' },
+  { key: 'sync_field_map', label: 'extint.sync_field_map', type: 'map', options: ['entity_type', 'relation', 'local_id_template', 'name_template'].map((v) => ({ value: v, label: v })) },
   { key: 'project_folder_template', label: 'extint.project_folder_template', type: 'text' },
   { key: 'record_folder_template', label: 'extint.record_folder_template', type: 'text' },
   { key: 'register_folder_template', label: 'extint.register_folder_template', type: 'text' },
@@ -215,6 +216,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
 // credential, only the filled parts are sent, and the server merges them over the stored
 // envelope so a partial rotation never drops the other credentials. Values are never shown.
 const SECRET_PARTS: Record<string, string[]> = {
+  sharepoint: ['client_secret', 'refresh_token'],
+  onedrive: ['client_secret', 'refresh_token'],
   jira: ['api_token', 'webhook_secret'],
   teams: ['webhook_url', 'security_token', 'client_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
@@ -837,7 +840,7 @@ function M365Activity({ kind, ar, item }: { kind: string; ar: boolean; item?: Ex
         {status.data?.last_test ? ` · ${t('extint.last_test')}: ${status.data.last_test.ok ? t('extint.test_ok') : t('extint.test_failed')} · ${fmtDateTime(status.data.last_test.tested_at, ar ? 'ar' : 'en')}` : ''}
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <button className="btn" disabled={!enabled || test.isPending} onClick={() => ask(async (reason) => { await test.mutateAsync({ reason }); toast(t('extint.test_ok')); })}>{t('extint.test_connection')}</button>
+        <button className="btn" data-testid={`extint-${kind}-test`} disabled={test.isPending} onClick={() => ask(async (reason) => { await test.mutateAsync({ reason }); toast(t('extint.test_ok')); })}>{t('extint.test_connection')}</button>
         <button className="btn" disabled={!enabled || processQueue.isPending} onClick={() => ask(async (reason) => { const r = await processQueue.mutateAsync({ reason }); toast(`${r.done}/${r.queued}`); })}>{t('extint.process_queue')}</button>
         <button className="btn" disabled={oauthStart.isPending} onClick={() => ask(async (reason) => { const r = await oauthStart.mutateAsync({ reason }); window.open(r.authorize_url, '_blank', 'noopener'); })}>{t('extint.connect_oauth')}</button>
         <button className="btn" data-testid={`extint-${kind}-synchronization`} disabled={!enabled || synchronization.isPending} onClick={() => ask(async (reason) => { const r = await synchronization.mutateAsync({ dry_run: false, reason }); setSyncResult(`${t('extint.sync_result')}: ${r.applied}/${r.scanned} · ${t('extint.sync_conflicts')}: ${r.conflicts.length} · ${t('extint.sync_missing')}: ${r.missing.length}`); toast(t('settings.audited')); })}>{t('extint.synchronization')}</button>

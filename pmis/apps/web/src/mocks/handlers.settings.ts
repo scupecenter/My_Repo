@@ -959,7 +959,7 @@ export const settingsHandlers = [
   }),
   http.put(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { enabled?: boolean; sender?: string; secret?: string; clear_key?: boolean; to_recipient?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
+    const b = (await request.json()) as { enabled?: boolean; provider?: string; sender?: string; secret?: string; clear_key?: boolean; to_recipient?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
     const cur = settingsState.chState.find((c) => c.channel === params.key);
     if (!cur) return problem(404, 'not_found', 'No such channel');
     const errs: { path: string; code: string }[] = [];
@@ -971,13 +971,13 @@ export const settingsHandlers = [
     // successful test of the exact saved configuration; any configuration
     // change in this save invalidates the proof. The mock is exempt, and a
     // no-change save of an already-enabled channel stays allowed.
-    const configChanged = !!b.secret || !!b.clear_key || (b.sender ?? '').trim() !== cur.sender
+    const configChanged = !!b.secret || !!b.clear_key || (b.provider ?? cur.provider) !== cur.provider || (b.sender ?? '').trim() !== cur.sender
       || JSON.stringify(b.templates ?? {}) !== JSON.stringify(cur.templates)
       || (b.max_attempts ?? cur.max_attempts) !== cur.max_attempts
       || JSON.stringify(b.backoff_minutes ?? cur.backoff_minutes) !== JSON.stringify(cur.backoff_minutes);
     if (b.enabled && cur.channel !== 'mock' && (configChanged || !cur.test_fresh) && !(cur.enabled && !configChanged)) errs.push({ path: '/enabled', code: 'test_required' });
     if (errs.length) return fields(...errs);
-    setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, test_fresh: configChanged ? false : c.test_fresh, version: c.version + 1 } : c)));
+    setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, provider: b.provider ?? c.provider, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, test_fresh: configChanged ? false : c.test_fresh, version: c.version + 1 } : c)));
     return HttpResponse.json(chView());
   }),
   http.delete(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {

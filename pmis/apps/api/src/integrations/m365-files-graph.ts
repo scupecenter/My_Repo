@@ -195,6 +195,10 @@ export interface M365Config {
   sync_delete_propagation?: boolean;
   sync_folder?: string;
   sync_max_items?: number;
+  /** Custom inbound field mapping (package 15): local link fields from the remote item.
+   * Keys: entity_type, relation, local_id_template, name_template; placeholders
+   * {name} {path} {item_id} {drive_id}. Absent = document / path / synchronized. */
+  sync_field_map?: Record<string, string>;
   /** Default folder templates per entity; placeholders {name} {local_id} {register} {entity_type} {year}. */
   project_folder_template?: string;
   record_folder_template?: string;
@@ -233,6 +237,12 @@ export function m365Config(raw: Record<string, unknown>): M365Config {
       ? Math.trunc(raw.sync_interval_minutes) : 60,
     sync_delete_propagation: raw.sync_delete_propagation === true,
     sync_folder: str(raw.sync_folder),
+    sync_field_map: (raw.sync_field_map && typeof raw.sync_field_map === 'object' && !Array.isArray(raw.sync_field_map)
+      ? Object.fromEntries(Object.entries(raw.sync_field_map as Record<string, unknown>)
+          .filter(([k, v]) => ['entity_type', 'relation', 'local_id_template', 'name_template'].includes(k)
+            && typeof v === 'string' && v.trim() && v.length <= 300)
+          .map(([k, v]) => [k, (v as string).trim()]))
+      : undefined),
     sync_max_items: typeof raw.sync_max_items === 'number'
       && raw.sync_max_items >= 1 && raw.sync_max_items <= 1000
       ? Math.trunc(raw.sync_max_items) : 200,
@@ -716,9 +726,36 @@ export function m365RetryDelayMs(attempt: number, retryAfterSeconds: number | un
 
 /** Fingerprint of the connection-defining config (package 15): a successful test is
  * bound to it, and enabling requires a fresh successful test with the same fingerprint. */
-export function m365ConfigFingerprint(kind: M365Kind, cfg: M365Config): string {
+export function m365ConfigFingerprint(kind: M365Kind, cfg: M365Config, secret?: M365SecretEnvelope): string {
+  // The sealed secret participates only as its SHA-256 inside this fingerprint:
+  // rotating client_secret/refresh_token after a passed test invalidates it,
+  // and no secret value is ever stored in the test detail.
+  const secretHash = createHash('sha256')
+    .update(JSON.stringify([secret?.client_secret ?? '', secret?.refresh_token ?? ''])).digest('hex');
   return createHash('sha256').update(JSON.stringify([
     kind, cfg.tenant_id ?? '', cfg.client_id ?? '', cfg.auth_mode, cfg.cloud,
-    cfg.site_hostname ?? '', cfg.site_path ?? '', cfg.drive_id ?? '', cfg.user_id ?? '',
+    cfg.site_hostname ?? '', cfg.site_path ?? '', cfg.drive_id ?? '',
+    cfg.user_principal_name ?? '', secretHash,
   ])).digest('hex');
+}
+
+/** Inbound SharePoint/OneDrive item -> local link target through the admin's
+ * custom field mapping (package 15). Invalid entity types fall back to
+ * 'document'; templates are length-capped so a mapping cannot forge a huge id. */
+export function m365SyncLinkTarget(cfg: M365Config, remote: { id: string; name: string; path: string; drive_id: string | null }):
+  { entity_type: string; local_id: string; relation: string; name: string } {
+  const map = cfg.sync_field_map ?? {};
+  const fill = (tpl: string | undefined, fallback: string): string => {
+    if (!tpl) return fallback;
+    const out = tpl.replace(/\{(name|path|item_id|drive_id)\}/g, (_m, k: string) =>
+      k === 'name' ? remote.name : k === 'path' ? remote.path : k === 'item_id' ? remote.id : (remote.drive_id ?? ''));
+    return out.trim() ? out.slice(0, 200) : fallback;
+  };
+  const entities = ['decision', 'document', 'task', 'record', 'site', 'contractor', 'invoice', 'project', 'register'];
+  return {
+    entity_type: entities.includes(map.entity_type ?? '') ? (map.entity_type as string) : 'document',
+    local_id: fill(map.local_id_template, remote.path),
+    relation: (map.relation ?? 'synchronized').slice(0, 60),
+    name: fill(map.name_template, remote.name).slice(0, 512),
+  };
 }

@@ -46,6 +46,7 @@ export function OutboundChannelsCard() {
   const labelOf = (c: OutboundChannel) => isCustom(c) ? ((i18n.language === "ar" ? defOf(c).label_ar : defOf(c).label_en) || c.channel) : t(`outbound.channel_${c.channel}`);
   const [ch, setCh] = useState<OutboundChannel | null>(null);
   const [enabled, setEnabled] = useState(false);
+  const [provider, setProvider] = useState("default");
   const [sender, setSender] = useState("");
   const [secret, setSecret] = useState("");
   const [clearKey, setClearKey] = useState(false);
@@ -60,6 +61,7 @@ export function OutboundChannelsCard() {
   const open = (c: OutboundChannel) => {
     setCh(c);
     setEnabled(c.enabled);
+    setProvider(c.provider ?? "default");
     setSender(c.sender);
     setSecret("");
     setClearKey(false);
@@ -165,7 +167,7 @@ export function OutboundChannelsCard() {
                 body: {
                   reason,
                   enabled,
-                  provider: isCustom(ch) ? "custom" : "default",
+                  provider: isCustom(ch) ? "custom" : ch.channel === "sms" ? provider : "default",
                   sender: sender.trim(),
                   ...(secret ? { secret } : {}),
                   ...(clearKey && !secret ? { clear_key: true } : {}),
@@ -185,6 +187,16 @@ export function OutboundChannelsCard() {
               <input type="checkbox" data-testid="outbound-channel-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
               {t("outbound.channel_enabled")}
             </label>
+            {ch.channel === "sms" && (
+              <label className="block text-sm">
+                {bi("outbound.sms_provider", "SMS provider", "مزوّد الرسائل النصية")}
+                <Select className="input mt-1 w-full" data-testid="outbound-sms-provider" value={provider} onChange={(e) => setProvider(e.target.value)}>
+                  <option value="default">Twilio (default)</option>
+                  <option value="twilio">Twilio</option>
+                  <option value="vonage">Vonage</option>
+                </Select>
+              </label>
+            )}
             {needKey && <p className="text-xs text-danger" data-testid="outbound-channel-needs-key">{t("outbound.channel_needs_key")}</p>}
             {needSender && <p className="text-xs text-danger" data-testid="outbound-channel-needs-sender">{t("outbound.channel_needs_sender")}</p>}
             {enabled && ch.channel !== "mock" && (!ch.test_fresh || secret || clearKey) && (

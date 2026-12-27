@@ -53,7 +53,7 @@ export interface OutboundDelivery {
 export interface OutboundChannel {
   channel: ChannelKey;
   enabled: boolean;
-  provider: "default" | "custom";
+  provider: "default" | "custom" | "twilio" | "vonage";
   definition?: CustomChannelDefinition | Record<string, never>;
   sender: string;
   has_key: boolean;
@@ -82,7 +82,7 @@ export interface OutboundChannels {
 export interface OutboundChannelInput {
   reason: string;
   enabled: boolean;
-  provider?: "default" | "custom";
+  provider?: "default" | "custom" | "twilio" | "vonage";
   sender: string;
   secret?: string;
   clear_key?: boolean;

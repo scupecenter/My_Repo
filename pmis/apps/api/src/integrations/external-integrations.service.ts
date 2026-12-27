@@ -31,6 +31,8 @@ type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
+  sharepoint: ['client_secret', 'refresh_token'],
+  onedrive: ['client_secret', 'refresh_token'],
   jira: ['api_token', 'webhook_secret'],
   slack: ['webhook_url', 'bot_token', 'signing_secret', 'client_secret'],
   zoom: ['client_secret', 'webhook_secret_token'],
@@ -194,6 +196,8 @@ const configSchema = z.object({
   sync_delete_propagation: z.boolean().optional(),
   sync_folder: z.string().trim().max(500).optional(),
   sync_max_items: z.number().int().min(1).max(1000).optional(),
+  sync_field_map: z.record(z.enum(['entity_type', 'relation', 'local_id_template', 'name_template']),
+    z.string().trim().min(1).max(300)).optional(),
   project_folder_template: z.string().trim().min(1).max(300).optional(),
   record_folder_template: z.string().trim().min(1).max(300).optional(),
   register_folder_template: z.string().trim().min(1).max(300).optional(),
@@ -933,7 +937,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (cur.secret) {
       try { merged = { ...this.secretEnvelope(cur.secret) }; } catch {
         // A legacy plain Jira token becomes the envelope api_token, never dropped.
-        merged = kind === 'jira' ? { api_token: cur.secret } : {};
+        merged = kind === 'jira' ? { api_token: cur.secret }
+          : (kind === 'sharepoint' || kind === 'onedrive') ? { client_secret: cur.secret } : {};
       }
     }
     for (const k of keys) {
@@ -967,7 +972,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         effectiveEnv = JSON.parse(secretText) as Json;
       } else {
         const cur = await this.setting(kind);
-        effectiveEnv = cur.secret ? this.secretEnvelope(cur.secret) : {};
+        try {
+          effectiveEnv = cur.secret ? this.secretEnvelope(cur.secret) : {};
+        } catch {
+          // Legacy plain M365 client secret (pre-envelope): still the sealed
+          // secret of record, read as client_secret, never dropped.
+          effectiveEnv = cur.secret && (kind === 'sharepoint' || kind === 'onedrive')
+            ? { client_secret: cur.secret } : {};
+          if (!Object.keys(effectiveEnv).length && cur.secret) throw problems.validation(
+            [{ path: '/secret', code: 'invalid', message: 'The stored integration secret cannot be read; enter it again.' }]);
+        }
       }
     }
     if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
@@ -1031,8 +1045,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         ? last.detail as Json : null;
       const ageMs = last !== null && typeof last.tested_at === 'string' ? Date.now() - Date.parse(last.tested_at) : Number.NaN;
       const fresh = last !== null && last.ok === true && ageMs >= 0 && ageMs < 24 * 60 * 60 * 1000
-        && !b.secret && !b.clear_secret;
-      const fingerprint = m365ConfigFingerprint(kind, m365Config(b.config as Record<string, unknown>));
+        && !b.clear_secret;
+      const fingerprint = m365ConfigFingerprint(kind, m365Config(b.config as Record<string, unknown>),
+        { client_secret: typeof effectiveEnv.client_secret === 'string' ? effectiveEnv.client_secret : undefined,
+          refresh_token: typeof effectiveEnv.refresh_token === 'string' ? effectiveEnv.refresh_token : undefined });
       if (!fresh || detail?.fingerprint !== fingerprint) {
         throw problems.validation([{ path: '/enabled', code: 'invalid',
           message: 'Run Test connection successfully for this exact configuration before enabling.' }]);
@@ -1178,6 +1194,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+    if ((kind === 'sharepoint' || kind === 'onedrive') && !b.enabled && b.clear_secret
+        && Object.keys(b.config).length === 0) {
+      // Full delete from the screen (package 15): links, sync state, OAuth
+      // states, connection tests and the pending decision queue go with the
+      // config and sealed secret; file-event history and audit stay.
+      await this.door(Prisma.sql`SELECT m365_connection_delete(${kind}::text, ${b.reason}::text) AS r`);
+    }
     if (kind === 'zoom') {
       // Any Zoom save invalidates the cached access token, so a rotated or deleted credential
       // never keeps working from memory; a full delete also wipes the stored OAuth token and
