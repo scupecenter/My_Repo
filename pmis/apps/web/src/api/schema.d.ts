@@ -1929,12 +1929,12 @@ export interface paths {
         };
         /**
          * Board pack settings (0.15.11619)
-         * @description Enabled, max sections and the required decisions/exceptions switches. Off by default; while off the board pack is neither offered nor runnable.
+         * @description The one merged reports.board_pack document (12732): enabled, max sections, the required decisions/exceptions switches and the scheduling fields (cadence, day_of_month, hour_utc, format, sections, recipients). Off by default; while off the board pack is neither offered nor runnable.
          */
         get: operations["getReportBoardPackSettings"];
         /**
          * Save board pack settings (0.15.11619)
-         * @description Save board pack settings (0.15.11619). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+         * @description Save board pack settings as a merge over the stored reports.board_pack document (12732), so catalogue fields never wipe scheduling fields and vice versa. Permissions, scope and settings are enforced server-side as described for this surface.
          */
         put: operations["putReportBoardPackSettings"];
         post?: never;
@@ -46615,13 +46615,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Board pack settings (11722)
-         * @description Board pack settings (11722)
+         * Board pack settings (11722, merged document 12732)
+         * @description The one merged reports.board_pack document (12732): scheduling fields plus max_sections and the required-section switches.
          */
         get: operations["getBoardPackSettings"];
         /**
          * Save board pack settings
-         * @description Save board pack settings
+         * @description Merge-save over the stored reports.board_pack document (12732); scheduling fields never wipe catalogue fields and vice versa.
          */
         put: operations["setBoardPackSettings"];
         post?: never;

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-interface BoardPackSettings { enabled?: boolean; cadence?: string; format?: string; day_of_month?: number; hour_utc?: number; sections?: unknown; recipients?: unknown }
+interface BoardPackSettings { enabled?: boolean; cadence?: string; format?: string; day_of_month?: number; hour_utc?: number; sections?: string[]; recipients?: string[];
+  max_sections?: number; require_decisions_section?: boolean; require_exceptions_section?: boolean }
 interface BoardPackItem { id: string; code: string; period: string; generated_at: string }
 interface BoardPackList { schedule?: { next_run_at?: string }; items?: BoardPackItem[] }
 export const useBoardPackSettings = () => useQuery({ queryKey: ["boardPackSettings"], retry: false,

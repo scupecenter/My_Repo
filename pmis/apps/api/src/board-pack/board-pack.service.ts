@@ -12,14 +12,18 @@ const reason = z.string().trim().min(3).max(1000);
 const settingsBody = z.object({ reason, enabled: z.boolean(), cadence: z.enum(["weekly", "monthly"]),
   day_of_month: z.number().int().min(1).max(28), hour_utc: z.number().int().min(0).max(23),
   format: z.enum(["markdown", "html"]), sections: z.array(z.string().trim().min(1).max(60)).max(20),
-  recipients: z.array(z.string().trim().min(1).max(200)).max(100) }).strict();
+  recipients: z.array(z.string().trim().min(1).max(200)).max(100),
+  max_sections: z.number().int().min(1).max(50).optional(),
+  require_decisions_section: z.boolean().optional(),
+  require_exceptions_section: z.boolean().optional() }).strict();
 const packBody = z.object({ reason, code: z.string().trim().min(1).max(60), title_en: z.string().trim().min(1).max(200),
   title_ar: z.string().trim().max(200).nullable().optional(), period: z.string().trim().min(1).max(40),
   sections: z.array(z.object({ key: z.string().trim().min(1).max(60), title_en: z.string().trim().min(1).max(200),
     title_ar: z.string().trim().max(200).nullable().optional(), lines: z.array(z.string().max(1000)).max(200) }).strict()).max(30) }).strict();
 const computeBody = z.object({ scope_key: z.string().trim().min(1).max(100).default("all"), ref_date: z.string().date().optional() }).strict();
 interface BoardPackSettingsConfig { enabled: boolean; cadence: "weekly" | "monthly"; day_of_month: number;
-  hour_utc: number; format: "markdown" | "html"; sections: string[]; recipients: string[] }
+  hour_utc: number; format: "markdown" | "html"; sections: string[]; recipients: string[];
+  max_sections: number; require_decisions_section: boolean; require_exceptions_section: boolean }
 interface BoardPackSettingsResult { settings: BoardPackSettingsConfig; version: number;
   updated_at: string | null; updated_by: string | null }
 interface TelecomComputeResult { scope_key: string; ref_date: string; computed_at: string; inputs_hash: string;
@@ -28,7 +32,9 @@ interface BoardPackRow { id: string; code: string; title_en: string; title_ar: s
   sections: { key: string; title_en: string; title_ar?: string | null; lines: string[] }[];
   rendered: string; generated_at: string; generated_by: string | null }
 
-/** Telecom compute keys + board pack rendering/scheduling (11722), off by default. */
+/** Telecom compute keys + board pack rendering/scheduling (11722), off by default.
+ *  Settings are the one merged reports.board_pack document (12732): a save here
+ *  merges over the stored document and never wipes the catalogue fields. */
 @Injectable()
 export class BoardPackService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}

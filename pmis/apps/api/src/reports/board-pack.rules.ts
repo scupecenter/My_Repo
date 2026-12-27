@@ -8,31 +8,72 @@
  * may not view is reported missing, never silently dropped.
  */
 
+/**
+ * One settings document (reports.board_pack), one save door (item 250): the
+ * catalogue fields (11619) and the scheduling fields (11722) live in the same
+ * document, `enabled` is shared, and every save merges its patch over the
+ * stored document so neither door can wipe the other door's fields.
+ */
 export interface BoardPackSettings {
   enabled: boolean;
   max_sections: number;
   require_decisions_section: boolean;
   require_exceptions_section: boolean;
+  cadence: "weekly" | "monthly";
+  day_of_month: number;
+  hour_utc: number;
+  format: "markdown" | "html";
+  sections: string[];
+  recipients: string[];
 }
 export const BOARD_PACK_SETTINGS: BoardPackSettings & { labels: { en: string; ar: string } } = {
   enabled: false,
   max_sections: 12,
   require_decisions_section: true,
   require_exceptions_section: true,
+  cadence: "monthly",
+  day_of_month: 1,
+  hour_utc: 6,
+  format: "markdown",
+  sections: ["portfolio", "finance", "risk", "benefits", "decisions"],
+  recipients: [],
   labels: { en: "Board pack", ar: "حزمة مجلس الإدارة" },
 };
+
+const clampInt = (v: unknown, lo: number, hi: number, fallback: number): number =>
+  typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.trunc(v))) : fallback;
+const stringList = (v: unknown, fallback: string[]): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : [...fallback];
 
 /** Stored settings (reports.board_pack) over the defaults, clamped to sane bounds. */
 export function boardPackSettings(raw: unknown): BoardPackSettings {
   const r = (raw ?? {}) as Partial<BoardPackSettings>;
-  const max = typeof r.max_sections === "number" && Number.isFinite(r.max_sections)
-    ? Math.min(50, Math.max(1, Math.trunc(r.max_sections))) : BOARD_PACK_SETTINGS.max_sections;
   return {
     enabled: r.enabled === true,
-    max_sections: max,
+    max_sections: clampInt(r.max_sections, 1, 50, BOARD_PACK_SETTINGS.max_sections),
     require_decisions_section: r.require_decisions_section !== false,
     require_exceptions_section: r.require_exceptions_section !== false,
+    cadence: r.cadence === "weekly" ? "weekly" : "monthly",
+    day_of_month: clampInt(r.day_of_month, 1, 28, BOARD_PACK_SETTINGS.day_of_month),
+    hour_utc: clampInt(r.hour_utc, 0, 23, BOARD_PACK_SETTINGS.hour_utc),
+    format: r.format === "html" ? "html" : "markdown",
+    sections: stringList(r.sections, BOARD_PACK_SETTINGS.sections),
+    recipients: stringList(r.recipients, BOARD_PACK_SETTINGS.recipients),
   };
+}
+
+/**
+ * The one merge save: a patch from either door (catalogue or scheduling)
+ * over the current document, preserving every field the patch does not name.
+ * Unknown keys are dropped; named keys are validated by boardPackSettings.
+ */
+export function mergeBoardPackSettings(current: unknown, patch: Partial<BoardPackSettings>): BoardPackSettings {
+  const base = boardPackSettings(current);
+  const merged: Record<string, unknown> = { ...base };
+  for (const key of Object.keys(BOARD_PACK_SETTINGS) as (keyof BoardPackSettings)[]) {
+    if (patch[key] !== undefined) merged[key] = patch[key];
+  }
+  return boardPackSettings(merged);
 }
 
 /** The sections one pack carries under the settings: the decisions/exceptions

@@ -35,3 +35,18 @@ describe("board pack settings", () => {
     expect(relaxed.find((s) => s.key === "exceptions")!.required).toBe(false);
   });
 });
+
+describe("board pack one-door merge save (item 250)", () => {
+  it("saving the catalogue fields never wipes the scheduling fields, and vice versa", async () => {
+    const { mergeBoardPackSettings } = await import("../src/reports/board-pack.rules");
+    const scheduled = mergeBoardPackSettings(null, { enabled: true, cadence: "weekly", day_of_month: 5, hour_utc: 9, format: "html", sections: ["portfolio"], recipients: ["board@example.com"] });
+    const catalogued = mergeBoardPackSettings(scheduled, { max_sections: 4, require_decisions_section: false, require_exceptions_section: true });
+    expect(catalogued).toMatchObject({ enabled: true, cadence: "weekly", day_of_month: 5, hour_utc: 9, format: "html", sections: ["portfolio"], recipients: ["board@example.com"], max_sections: 4, require_decisions_section: false });
+    const rescheduled = mergeBoardPackSettings(catalogued, { cadence: "monthly", recipients: [] });
+    expect(rescheduled).toMatchObject({ max_sections: 4, require_decisions_section: false, cadence: "monthly", recipients: [], enabled: true });
+  });
+  it("defaults carry the full union of both doors, off by default", async () => {
+    const { boardPackSettings } = await import("../src/reports/board-pack.rules");
+    expect(boardPackSettings(null)).toMatchObject({ enabled: false, max_sections: 12, require_decisions_section: true, require_exceptions_section: true, cadence: "monthly", day_of_month: 1, hour_utc: 6, format: "markdown", recipients: [] });
+  });
+});

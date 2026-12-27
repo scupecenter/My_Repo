@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999997
+  version: 0.15.12732
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.999695 (2026-12-25, migration 999695, mirror `db/sql/999695_change_control_loop.sql`): change_control loop closure (gap 1 of 6). Submit/approve of a change_control record evaluates the Authority & Tolerance Matrix in the database; inside tolerance the L2 approval stands, outside it a steering submission linked to the record opens at submit and final approval waits for the approved signed steering decision with its existing baseline effect delivered. Final approval applies the change in the same transaction: PMO projection folded onto the one register record, a draft baseline opened from the approved one (or the steering-frozen baseline linked; the loop never approves a baseline itself), planned costs with the cost impact for EVM, one linked risks entry, and one transactional Outbox event; the transition response carries `change_control_loop`. CCB holes closed: gate enforcement only on the project/gate the change names by a board chair/member, no direct approved/rejected/implemented minting through the save door, deciding requires board chair/member membership, What-If governance links require project/site belonging, and AI record reads require the record module permission on top of the ai_read scope. No new path, table, engine or committee.
@@ -3032,7 +3032,7 @@ paths:
       tags: [reports]
       operationId: getReportBoardPackSettings
       summary: Board pack settings (0.15.11619)
-      description: Enabled, max sections and the required decisions/exceptions switches. Off by default; while off the board pack is neither offered nor runnable.
+      description: The one merged reports.board_pack document (12732): enabled, max sections, the required decisions/exceptions switches and the scheduling fields (cadence, day_of_month, hour_utc, format, sections, recipients). Off by default; while off the board pack is neither offered nor runnable.
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -3040,7 +3040,7 @@ paths:
       tags: [reports]
       operationId: putReportBoardPackSettings
       summary: Save board pack settings (0.15.11619)
-      description: Save board pack settings (0.15.11619). Permissions, scope and settings are enforced server-side as described for this surface; nothing is written beyond this operation's own door.
+      description: Save board pack settings as a merge over the stored reports.board_pack document (12732), so catalogue fields never wipe scheduling fields and vice versa. Permissions, scope and settings are enforced server-side as described for this surface.
       parameters:
       - {name: If-Match, in: header, required: false, schema: {type: string}}
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -61066,8 +61066,8 @@ paths:
       tags:
       - pmo
       operationId: getBoardPackSettings
-      summary: Board pack settings (11722)
-      description: Board pack settings (11722)
+      summary: Board pack settings (11722, merged document 12732)
+      description: The one merged reports.board_pack document (12732): scheduling fields plus max_sections and the required-section switches.
       responses:
         '200':
           description: OK
@@ -61085,7 +61085,7 @@ paths:
       - pmo
       operationId: setBoardPackSettings
       summary: Save board pack settings
-      description: Save board pack settings
+      description: Merge-save over the stored reports.board_pack document (12732); scheduling fields never wipe catalogue fields and vice versa.
       requestBody:
         required: true
         content:
