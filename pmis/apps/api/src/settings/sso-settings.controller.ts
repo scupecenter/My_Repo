@@ -75,6 +75,18 @@ export class SsoSettingsController {
     return this.svc.deleteAaa(auth, body);
   }
 
+  /** GET /settings/sso/catalogue: central catalogue tab 3, report + mobile (10/57). */
+  @Get('catalogue')
+  catalogue(): Promise<Record<string, unknown>> {
+    return this.svc.catalogue();
+  }
+
+  @HttpCode(200)
+  @Post('inbound')
+  inbound(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.inboundApply(auth, body);
+  }
+
   /** GET /settings/sso/identity: Settings > Security > Identity, the four panels in one read. */
   @Get('identity')
   async identity(): Promise<Record<string, unknown>> {

@@ -25,6 +25,7 @@ import { loginLimits } from '../common/ops-limits';
 import { createSocket } from 'node:dgram';
 import { connect as netConnect } from 'node:net';
 import { ssoActivationVerdict, ssoFingerprint, type SsoGateConfig } from './sso-activation-gate';
+import { SSO_CATALOG, mapSsoInboundRow, ssoReportRows, ssoMobileStatus } from './sso-inbound';
 import {
   aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaFingerprint, aaaRetryPlan, AAA_CONNECTOR_REGISTRATION,
   buildRadiusAccessRequest, buildTacacsAuthenStart, parseTacacsReply,
@@ -1686,6 +1687,54 @@ export class SsoService {
   // ---- Identity completion (9633): preset, multiple SAML IdPs, consent linking, Identity page ----
 
   /** GET /settings/sso/identity: the four Identity panels in one read (preset, OIDC/SAML settings, SP + IdPs, SCIM). */
+  /** Central catalogue tab 3 + report rows + mobile status (packages 10/57). */
+  async catalogue(): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT sso_report_json() AS r`);
+    const report = rows[0]?.r ?? {};
+    const states = (report.states ?? {}) as Record<string, { enabled?: boolean; deadLetters?: number }>;
+    return { tab: 3, tab_key: 'identity_security',
+      tab_label_en: 'Identity & security', tab_label_ar: 'الهوية والأمن',
+      packages: SSO_CATALOG, report_rows: ssoReportRows(states),
+      mobile_status: ssoMobileStatus(states, 'en'), mobile_status_ar: ssoMobileStatus(states, 'ar'),
+      report };
+  }
+
+  /** Inbound identity row: custom field map + FK links + conflict policy,
+   * applied through the database door on the one outbox. */
+  async inboundApply(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(500),
+      protocol: z.enum(['oidc', 'saml', 'ldap', 'entra', 'radius', 'tacacs']),
+      external_id: z.string().trim().min(1).max(200),
+      row: z.record(z.string().max(80), z.unknown()),
+      field_map: z.array(z.object({
+        source: z.string().trim().min(1).max(200), target: z.string().trim().min(1).max(120),
+        required: z.boolean().optional(), transform: z.enum(['trim', 'lower', 'upper']).optional(),
+        fk_entity: z.string().trim().min(1).max(80).optional(),
+        default_value: z.unknown().optional(),
+      }).strict()).min(1).max(100),
+      conflict_policy: z.enum(['manual', 'external_wins', 'local_wins', 'newest_wins']).default('manual'),
+      local: z.record(z.string().max(80), z.unknown()).nullable().optional(),
+      provider_updated_at: z.string().datetime().nullable().optional(),
+      local_updated_at: z.string().datetime().nullable().optional(),
+      fk_links: z.record(z.string().max(80), z.record(z.string().max(200), z.string().max(200))).default({}),
+      user_id: z.string().uuid().nullable().optional(),
+    }).strict(), raw);
+    const { mapped, warnings, error } = mapSsoInboundRow(b.field_map, b.row,
+      (entity, externalId) => b.fk_links[entity]?.[externalId] ?? null);
+    if (error) throw problems.validation([{ path: '/field_map', code: 'invalid', message: error }]);
+    const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`
+      SELECT sso_inbound_apply(${b.protocol}::text, ${b.external_id}::text,
+        ${JSON.stringify(mapped)}::jsonb, ${b.conflict_policy}::text,
+        ${b.local ? JSON.stringify(b.local) : null}::jsonb,
+        ${b.provider_updated_at ?? null}::timestamptz, ${b.local_updated_at ?? null}::timestamptz,
+        ${b.user_id ?? null}::uuid, ${b.reason}::text) AS r`);
+    return { ...(rows[0]?.r ?? {}), mapped, warnings };
+  }
+
   async identityState(): Promise<Json> {
     await this.access.requireAdmin('settings', 'view');
     const rows = await this.doorSvc.doorRows<{ r: Json }>(Prisma.sql`SELECT sso_identity_state() AS r`);

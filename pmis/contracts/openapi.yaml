@@ -10085,6 +10085,30 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/sso/catalogue:
+    get:
+      tags: [settings]
+      operationId: ssoCatalogue
+      summary: Central catalogue tab 3 SSO/RADIUS/TACACS entries, report rows and mobile status (packages 10/57, OFF by default)
+      responses:
+        '200': {description: Catalogue, report rows and mobile status, no secret material., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/sso/inbound:
+    post:
+      tags: [settings]
+      operationId: ssoInboundApply
+      summary: Apply one inbound identity row (custom field map, FK links, conflict policy; packages 10/57)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason, protocol, external_id, row, field_map], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}, protocol: {type: string, enum: [oidc, saml, ldap, entra, radius, tacacs]}, external_id: {type: string}, row: {type: object, additionalProperties: true}, field_map: {type: array, items: {type: object, additionalProperties: true}}, conflict_policy: {type: string, enum: [manual, external_wins, local_wins, newest_wins]}, local: {type: object, nullable: true, additionalProperties: true}, provider_updated_at: {type: string, format: date-time, nullable: true}, local_updated_at: {type: string, format: date-time, nullable: true}, fk_links: {type: object, additionalProperties: true}, user_id: {type: string, format: uuid, nullable: true}}}
+      responses:
+        '200': {description: Applied/conflict/skipped result with mapped row, no secret material., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/sso/identity:
     get:
       tags: [settings]

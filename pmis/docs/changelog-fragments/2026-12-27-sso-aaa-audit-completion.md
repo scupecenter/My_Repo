@@ -1,0 +1,1 @@
+SSO and RADIUS/TACACS+ (packages 10/57): central catalogue tab 3 in Settings (Arabic/English, off by default), OIDC userinfo/refresh/back-channel logout, LDAP paged results, inbound field mapping with conflict policies, report and mobile status, and all events on the one automation outbox.

@@ -179,6 +179,26 @@ class LdapConnection {
     }
   }
 
+  /** Paged Results search (RFC 2696 via ldapts `paged`): follows the cookie
+   * to exhaustion, no entry cap; used for group sync. */
+  async searchPaged(
+    baseDn: string, filterText: string, attributes: string[], pageSize = 500,
+  ): Promise<{ entries: LdapEntry[]; code: number }> {
+    try {
+      const { searchEntries } = await this.client!.search(baseDn, {
+        scope: 'sub', derefAliases: 'never', filter: filterText, attributes,
+        timeLimit: Math.ceil(this.target.timeout / 1000),
+        explicitBufferAttributes: ['objectGUID'],
+        paged: { pageSize: Math.max(1, Math.min(pageSize, 1000)) },
+      } as Parameters<Client['search']>[1]);
+      return { entries: searchEntries.map((e) => this.entryOf(e)), code: 0 };
+    } catch (e) {
+      const code = resultCode(e);
+      if (code !== null) return { entries: [], code };
+      throw e instanceof Error ? e : new Error('The LDAP server cannot be reached.');
+    }
+  }
+
   private entryOf(entry: Entry): LdapEntry {
     const attributes: Record<string, string[]> = {};
     for (const [name, value] of Object.entries(entry)) {
@@ -318,7 +338,7 @@ export async function ldapAuthenticate(cfg: LdapAuthConfig, username: string, pa
           const nameAttr = (cfg.group_name_attribute || 'cn').trim() || 'cn';
           // Group sync is on: a failed group search must not pass as "no groups" (that would
           // silently strip group-derived access). Fail closed as unavailable instead.
-          const found = await conn.search(groupBase, 'sub', filter, [nameAttr], 1000);
+          const found = await conn.searchPaged(groupBase, filter, [nameAttr], 500);
           if (found.code !== 0 && found.code !== 4) {
             return { ok: false, reason: 'unavailable', detail: `The LDAP group search failed (result code ${found.code}). Check the LDAP settings.` };
           }
@@ -328,7 +348,7 @@ export async function ldapAuthenticate(cfg: LdapAuthConfig, username: string, pa
           }
         }
       }
-      return { ok: true, dn, attributes: entry?.attributes ?? {}, groups: [...groups].slice(0, 100) };
+      return { ok: true, dn, attributes: entry?.attributes ?? {}, groups: [...groups] };
     } finally {
       await conn.close();
     }

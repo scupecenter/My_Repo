@@ -42,6 +42,7 @@ export interface OidcDiscovery {
   token_endpoint: string;
   jwks_uri: string;
   end_session_endpoint?: string;
+  userinfo_endpoint?: string;
   /** The rest of the validated discovery document, handed to the library as server metadata. */
   metadata: Record<string, unknown>;
 }
@@ -485,3 +486,56 @@ export async function newPkce(): Promise<{ verifier: string; challenge: string }
 
 export const newState = (): string => client.randomState();
 export const newNonce = (): string => client.randomNonce();
+
+/** OIDC UserInfo (pinned https): claims for the access token; sub must match. */
+export async function fetchOidcUserinfo(discovery: OidcDiscovery, accessToken: string,
+  expectedSub: string): Promise<Record<string, unknown>> {
+  const endpoint = discovery.userinfo_endpoint
+    ?? (typeof discovery.metadata.userinfo_endpoint === 'string' ? discovery.metadata.userinfo_endpoint : '');
+  if (!endpoint || !isHttpsPublicUrl(endpoint)) throw new Error('The identity provider has no usable userinfo endpoint.');
+  const res = await pinnedOidcRequest(endpoint, {
+    method: 'GET', headers: { Accept: 'application/json', authorization: `Bearer ${accessToken}` },
+  });
+  if (res.status < 200 || res.status >= 300 || !res.body) {
+    throw new Error(`The identity provider answered ${res.status} at userinfo.`);
+  }
+  if (expectedSub && res.body.sub !== expectedSub) throw new Error('The userinfo subject does not match the id token.');
+  return res.body;
+}
+/** OIDC refresh-token grant (pinned https, client_secret_post). */
+export async function refreshOidcToken(discovery: OidcDiscovery, opts: {
+  clientId: string; clientSecret: string; refreshToken: string;
+}): Promise<{ accessToken: string; refreshToken: string | null; expiresIn: number | null; idToken: string | null }> {
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token', refresh_token: opts.refreshToken,
+    client_id: opts.clientId, client_secret: opts.clientSecret,
+  }).toString();
+  const res = await pinnedOidcRequest(discovery.token_endpoint, {
+    method: 'POST', headers: { Accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' }, body,
+  });
+  if (res.status < 200 || res.status >= 300 || !res.body || typeof res.body.access_token !== 'string') {
+    throw new Error(`The identity provider answered ${res.status} at the token endpoint.`);
+  }
+  return {
+    accessToken: res.body.access_token,
+    refreshToken: typeof res.body.refresh_token === 'string' ? res.body.refresh_token : null,
+    expiresIn: typeof res.body.expires_in === 'number' ? res.body.expires_in : null,
+    idToken: typeof res.body.id_token === 'string' ? res.body.id_token : null,
+  };
+}
+export const OIDC_BACKCHANNEL_LOGOUT_EVENT = 'http://schemas.openid.net/event/backchannel-logout';
+/** Back-channel logout token claims check (signature verified by caller JWKS). */
+export function backchannelLogoutClaimsOk(claims: Record<string, unknown>, issuer: string,
+  clientId: string, nowSeconds: number): { ok: boolean; sid: string | null; sub: string | null; reason: string } {
+  const sid = typeof claims.sid === 'string' ? claims.sid : null;
+  const sub = typeof claims.sub === 'string' ? claims.sub : null;
+  if (claims.iss !== issuer) return { ok: false, sid, sub, reason: 'issuer_mismatch' };
+  const aud = claims.aud;
+  if (aud !== clientId && !(Array.isArray(aud) && aud.includes(clientId))) return { ok: false, sid, sub, reason: 'audience_mismatch' };
+  if (typeof claims.exp !== 'number' || claims.exp <= nowSeconds) return { ok: false, sid, sub, reason: 'expired' };
+  if ('nonce' in claims) return { ok: false, sid, sub, reason: 'nonce_present' };
+  const events = claims.events as Record<string, unknown> | undefined;
+  if (!events || !(OIDC_BACKCHANNEL_LOGOUT_EVENT in events)) return { ok: false, sid, sub, reason: 'event_missing' };
+  if (!sid && !sub) return { ok: false, sid, sub, reason: 'no_sid_or_sub' };
+  return { ok: true, sid, sub, reason: 'ok' };
+}
