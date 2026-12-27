@@ -1,4 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
+import { APP_CONFIG, type AppConfig } from "../config/config";
+import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { Prisma } from "../../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { ProblemException } from "../common/problem";
@@ -19,7 +21,8 @@ import { UPDATER_PACKAGE, updaterDeliveryStatus, updaterMobileSummary, updaterRe
  */
 @Injectable()
 export class UpdaterMarketplaceRemoteService {
-  constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
+  constructor(private readonly door: DbDoorService, private readonly access: AccessService,
+    @Optional() @Inject(APP_CONFIG) private readonly config?: AppConfig) {}
 
   private async settings(key: string): Promise<Record<string, unknown>> {
     const rows = await this.door.queryRows<{ value: Record<string, unknown> }[]>(
@@ -40,14 +43,26 @@ export class UpdaterMarketplaceRemoteService {
       ${status}::text, ${attempt}::int, ${error ?? null}::text) AS j`).catch(() => null);
   }
 
-  private async pinnedJson(url: string): Promise<unknown> {
+  private secretKey(): Buffer {
+    const key = this.config ? parseEncKey(this.config.totpEncKey) : null;
+    if (!key) throw new ProblemException(500, "internal_error", { detail: "The secret key is not configured." });
+    return key;
+  }
+  /** Sealed feed secret (AAD updater.feed), write-only, never returned. */
+  private feedSecret(s: Record<string, unknown>): string {
+    const enc = String(s.secret_enc ?? "");
+    if (!enc) return "";
+    try { return decryptSecret(this.secretKey(), "updater.feed", enc).toString("utf8"); } catch { return ""; }
+  }
+
+  private async pinnedJson(url: string, secret = ""): Promise<unknown> {
     const resolved = await resolveWebhookUrl(url);
     if ("error" in resolved) throw new ProblemException(422, "validation_failed", { detail: resolved.error });
     let lastStatus = 0;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       try {
         const out = await requestPinnedHttpsBody(resolved.target, {
-          method: "GET", headers: { accept: "application/json" }, timeoutMs: 30000, maxResponseBytes: 2097152,
+          method: "GET", headers: { accept: "application/json", ...(secret ? { authorization: `Bearer ${secret}` } : {}) }, timeoutMs: 30000, maxResponseBytes: 2097152,
         });
         lastStatus = out.status;
         await this.recordDelivery("feed_fetch", out.status, attempt);
@@ -84,7 +99,7 @@ export class UpdaterMarketplaceRemoteService {
     const host = String(s.host ?? "");
     const feedUrl = String(s.feed_url ?? "");
     if (!host || !feedUrl) return { ok: false, detail: "feed host/url not configured in Settings", fingerprint: feedConfigFingerprint(s) };
-    const raw = await this.pinnedJson(this.feedUrlOrThrow(s)) as Record<string, unknown>;
+    const raw = await this.pinnedJson(this.feedUrlOrThrow(s), this.feedSecret(s)) as Record<string, unknown>;
     const parsed = parseUpdateFeed(raw, host);
     return { ok: parsed.ok, detail: parsed.error ?? `feed ${parsed.feed?.version} ok`, fingerprint: feedConfigFingerprint(s), feed: parsed.feed };
   }
@@ -97,7 +112,7 @@ export class UpdaterMarketplaceRemoteService {
     if (String(s.tested_fingerprint ?? "") !== feedConfigFingerprint(s)) {
       throw new ProblemException(422, "validation_failed", { detail: "updater.feed config changed since its connection test; re-test before checking updates." });
     }
-    const feedRaw = await this.pinnedJson(this.feedUrlOrThrow(s)) as Record<string, unknown>;
+    const feedRaw = await this.pinnedJson(this.feedUrlOrThrow(s), this.feedSecret(s)) as Record<string, unknown>;
     const parsed = parseUpdateFeed(feedRaw, String(s.host ?? ""));
     if (!parsed.ok || !parsed.feed) throw new ProblemException(422, "validation_failed", { detail: parsed.error ?? "bad feed" });
     return { ...remoteUpdateVerdict(String(raw.current_version ?? "0.0.0"), parsed.feed.version), feed: parsed.feed };
@@ -111,10 +126,11 @@ export class UpdaterMarketplaceRemoteService {
     return {
       updater_feed: { enabled: feed.enabled === true, host: String(feed.host ?? ""),
         feed_url: String(feed.feed_url ?? ""), support_centre_url: String(feed.support_centre_url ?? ""),
-        fingerprint: feedConfigFingerprint(feed) },
+        secret_configured: Boolean(feed.secret_enc), fingerprint: feedConfigFingerprint(feed) },
       remote_catalog: { enabled: catalog.enabled === true, host: String(catalog.host ?? ""),
         catalog_url: String(catalog.catalog_url ?? ""),
         vendor_key_configured: String(catalog.vendor_public_key_pem ?? "").length > 0,
+        secret_configured: Boolean(catalog.secret_enc),
         fingerprint: feedConfigFingerprint(catalog) },
     };
   }
@@ -129,13 +145,16 @@ export class UpdaterMarketplaceRemoteService {
     };
     if (raw.updater_feed) {
       const f = raw.updater_feed;
+      const currentFeed = await this.settings("updater.feed");
+      const feedSecret = f.clear_secret === true ? "" : (String(f.secret ?? "") || this.feedSecret(currentFeed));
       const value: Record<string, unknown> = { enabled: f.enabled === true, host: String(f.host ?? "") || null,
-        feed_url: String(f.feed_url ?? "") || null, support_centre_url: String(f.support_centre_url ?? "") || null };
+        feed_url: String(f.feed_url ?? "") || null, support_centre_url: String(f.support_centre_url ?? "") || null,
+        secret_enc: feedSecret ? encryptSecret(this.secretKey(), "updater.feed", Buffer.from(feedSecret, "utf8")) : "" };
       if (value.enabled) {
         if (!value.host || !value.feed_url || !httpsOnHost(value.feed_url, value.host)) {
           throw new ProblemException(422, "validation_failed", { detail: "updater.feed needs an https feed_url on the pinned host before it can be enabled" });
         }
-        const parsed = parseUpdateFeed(await this.pinnedJson(String(value.feed_url)) as Record<string, unknown>, String(value.host));
+        const parsed = parseUpdateFeed(await this.pinnedJson(String(value.feed_url), feedSecret) as Record<string, unknown>, String(value.host));
         if (!parsed.ok) throw new ProblemException(422, "validation_failed", { detail: `updater.feed was not enabled: its connection test failed (${parsed.error}).` });
         value.tested_fingerprint = feedConfigFingerprint(value);
       }
@@ -148,6 +167,7 @@ export class UpdaterMarketplaceRemoteService {
       const vendorKey = String(c.vendor_public_key_pem ?? "") || String(current.vendor_public_key_pem ?? "");
       const value = { enabled: c.enabled === true, host: String(c.host ?? "") || null,
         catalog_url: String(c.catalog_url ?? "") || null,
+        secret_enc: String(current.secret_enc ?? ""),
         ...(vendorKey ? { vendor_public_key_pem: vendorKey } : {}) };
       if (value.enabled) {
         if (!value.host || !value.catalog_url || !httpsOnHost(value.catalog_url, value.host) || !vendorKey) {

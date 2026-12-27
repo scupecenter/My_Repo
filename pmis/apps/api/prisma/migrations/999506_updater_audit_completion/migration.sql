@@ -62,3 +62,66 @@ END $$;
 
 ALTER TABLE public.automation_event_outbox ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_event_outbox FORCE ROW LEVEL SECURITY;
+
+/** Incoming FKs for installed packages: the settings registry stays the
+ *  owner, this link table gives real foreign keys into register_definitions,
+ *  users and marketplace_releases (never a parallel package store). */
+CREATE TABLE IF NOT EXISTS public.marketplace_package_links (
+  package_key  text PRIMARY KEY CHECK (package_key ~ '^[a-z][a-z0-9_-]{1,60}$'),
+  register_key text REFERENCES public.register_definitions (register_key) ON UPDATE CASCADE ON DELETE SET NULL,
+  installed_by uuid REFERENCES public.users (id) ON UPDATE CASCADE ON DELETE SET NULL,
+  release_id   uuid REFERENCES public.marketplace_releases (id) ON UPDATE CASCADE ON DELETE SET NULL,
+  version      text,
+  enabled      boolean NOT NULL DEFAULT false,
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS marketplace_package_links_register
+  ON public.marketplace_package_links (register_key);
+CREATE INDEX IF NOT EXISTS marketplace_package_links_release
+  ON public.marketplace_package_links (release_id);
+ALTER TABLE public.marketplace_package_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.marketplace_package_links FORCE ROW LEVEL SECURITY;
+
+/** Sync links from the registry items; unknown register keys link as NULL
+ *  (the FK is never violated) and removed packages lose their link row. */
+CREATE OR REPLACE FUNCTION public.marketplace_package_links_sync(p_items jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE item jsonb; v_count int := 0;
+BEGIN
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'array' THEN PERFORM public.wf_err('validation_failed'); END IF;
+  DELETE FROM public.marketplace_package_links l
+   WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(p_items) x WHERE x ->> 'key' = l.package_key);
+  FOR item IN SELECT * FROM jsonb_array_elements(p_items) LOOP
+    INSERT INTO public.marketplace_package_links
+      (package_key, register_key, installed_by, release_id, version, enabled, updated_at)
+    VALUES (
+      item ->> 'key',
+      (SELECT register_key FROM public.register_definitions WHERE register_key = item ->> 'register_key'),
+      public.app_actor(),
+      (SELECT id FROM public.marketplace_releases
+        WHERE card_key = 'package:' || (item ->> 'key') AND version = item ->> 'version'
+        ORDER BY released_at DESC LIMIT 1),
+      item ->> 'version',
+      coalesce((item ->> 'enabled')::boolean, false),
+      clock_timestamp())
+    ON CONFLICT (package_key) DO UPDATE SET
+      register_key = EXCLUDED.register_key,
+      installed_by = coalesce(public.marketplace_package_links.installed_by, EXCLUDED.installed_by),
+      release_id = EXCLUDED.release_id,
+      version = EXCLUDED.version,
+      enabled = EXCLUDED.enabled,
+      updated_at = EXCLUDED.updated_at;
+    v_count := v_count + 1;
+  END LOOP;
+  RETURN jsonb_build_object('links', v_count);
+END $$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION public.marketplace_package_links_sync(jsonb) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION public.marketplace_package_links_sync(jsonb) FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.marketplace_package_links_sync(jsonb) TO pmis_app;
+    GRANT SELECT ON public.marketplace_package_links TO pmis_app;
+  END IF;
+END $$;

@@ -92,4 +92,12 @@ describe("updater + marketplace remote 34/41", () => {
     expect(signedFeedVerdict({ ...raw, package_size: 124 }, feed, pem).ok).toBe(false);
     expect(signedFeedVerdict(raw, feed, "").ok).toBe(false);
   });
+  it("feed secret presence binds the fingerprint; stored config matches tested candidate", () => {
+    const base = { enabled: true, host: "updates.example", feed_url: "https://updates.example/feed.json", support_centre_url: null };
+    const withSecret = feedConfigFingerprint({ ...base, secret_enc: "v1:sealed" });
+    expect(withSecret).not.toBe(feedConfigFingerprint({ ...base }));
+    // tested_fingerprint stored beside the config never changes its fingerprint
+    expect(feedConfigFingerprint({ ...base, secret_enc: "v1:sealed", tested_fingerprint: withSecret })).toBe(withSecret);
+    expect(feedConfigFingerprint({ ...base, secret_configured: true })).toBe(withSecret);
+  });
 });

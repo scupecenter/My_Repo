@@ -3,8 +3,8 @@ import { api } from "./client";
 
 /** Packages 34/41: updater feed + signed remote marketplace catalog (OFF default). */
 export interface UpdaterRemoteConfig {
-  updater_feed: { enabled: boolean; host: string; feed_url: string; support_centre_url: string; fingerprint: string };
-  remote_catalog: { enabled: boolean; host: string; catalog_url: string; vendor_key_configured: boolean; fingerprint: string };
+  updater_feed: { enabled: boolean; host: string; feed_url: string; support_centre_url: string; secret_configured: boolean; support_link?: string | null; fingerprint: string };
+  remote_catalog: { enabled: boolean; host: string; catalog_url: string; vendor_key_configured: boolean; secret_configured: boolean; fingerprint: string };
 }
 export const useUpdaterRemoteConfig = () =>
   useQuery({ queryKey: ["updater-remote-config"], retry: false, queryFn: () => api.get<UpdaterRemoteConfig>("/settings/updater/config") });

@@ -332,6 +332,8 @@ export class MarketplaceService {
   private async savePackages(items: PackageRecord[], reason: string, version: number): Promise<{ items: PackageRecord[]; version: number }> {
     const rows = await this.door.queryRows<{ j: { items: PackageRecord[]; version: number } }[]>(Prisma.sql`
       SELECT admin_save_marketplace_packages(${JSON.stringify(items)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    // Incoming FKs: keep marketplace_package_links in step (register/users/release).
+    await this.door.queryRows(Prisma.sql`SELECT marketplace_package_links_sync(${JSON.stringify(items)}::jsonb) AS j`);
     return rows[0]!.j;
   }
 

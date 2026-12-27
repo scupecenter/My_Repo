@@ -78,7 +78,12 @@ export function catalogEntryVerdict(
 }
 
 export function feedConfigFingerprint(config: Record<string, unknown>): string {
-  const stable = JSON.stringify(Object.fromEntries(Object.entries(config).sort(([a], [b]) => a.localeCompare(b))));
+  // Normalised shape only: tested_fingerprint/secret_enc never enter, secret
+  // presence does, so a stored config fingerprints like the tested candidate.
+  const n = normaliseFeedConfig(config);
+  const stable = JSON.stringify({ ...n, secret_configured: Boolean(config.secret_enc) || config.secret_configured === true,
+    catalog_url: String(config.catalog_url ?? "") || null,
+    vendor_key_configured: Boolean(config.vendor_public_key_pem) || config.vendor_key_configured === true });
   return createHash("sha256").update(stable).digest("hex");
 }
 

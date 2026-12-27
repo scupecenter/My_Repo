@@ -25,7 +25,7 @@ export function UpdaterRemote() {
     feed_enabled: cur.updater_feed.enabled, feed_host: cur.updater_feed.host,
     feed_url: cur.updater_feed.feed_url, support_centre_url: cur.updater_feed.support_centre_url,
     catalog_enabled: catalogConfig.data?.enabled ?? false,
-    catalog_url: catalogConfig.data?.catalog_url ?? "", catalog_secret: "",
+    catalog_url: catalogConfig.data?.catalog_url ?? "", catalog_secret: "", feed_secret: "",
   };
   const set = (k: string, v: string | boolean) => { setDraft({ ...f, [k]: v }); setTestedFingerprint(null); };
   const feedDraft = { enabled: f.feed_enabled, host: f.feed_host, feed_url: f.feed_url, support_centre_url: f.support_centre_url };
@@ -51,6 +51,9 @@ export function UpdaterRemote() {
           onChange={(e) => set("feed_enabled", e.target.checked)} />{t("updremote.feed_enabled")}</label>
       <div className="grid gap-2 sm:grid-cols-2">
         {field("feed_host", "updremote.feed_host")}{field("feed_url", "updremote.feed_url")}
+        <label className="block text-sm">{t(cur.updater_feed.secret_configured ? "updremote.feed_secret_set" : "updremote.feed_secret")}
+          <input type="password" className="input mt-1 w-full font-mono" dir="ltr" data-testid="updremote-feed-secret"
+            value={String(f.feed_secret ?? "")} onChange={(e) => set("feed_secret", e.target.value)} autoComplete="new-password" /></label>
         {field("support_centre_url", "updremote.support_centre_url")}
       </div>
       <label className="flex items-center gap-2 text-sm">
@@ -72,7 +75,7 @@ export function UpdaterRemote() {
         <button type="button" className="btn btn-accent" data-testid="updremote-save"
           disabled={save.isPending || reason.trim().length < 3 || (f.feed_enabled === true && !effectiveFingerprint)}
           onClick={() => save.mutate({
-            updater_feed: { enabled: f.feed_enabled, host: f.feed_host, feed_url: f.feed_url, support_centre_url: f.support_centre_url },
+            updater_feed: { enabled: f.feed_enabled, host: f.feed_host, feed_url: f.feed_url, support_centre_url: f.support_centre_url, ...(String(f.feed_secret ?? "") ? { secret: String(f.feed_secret) } : {}) },
             ...(effectiveFingerprint ? { tested_fingerprint: effectiveFingerprint } : {}),
             reason,
           }, { onSuccess: () => { setDraft(null); setReason(""); setResult(t("updremote.saved")); }, onError: err })}>
