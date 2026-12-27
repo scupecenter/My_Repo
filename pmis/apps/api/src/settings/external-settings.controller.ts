@@ -31,6 +31,41 @@ export class ExternalSettingsController {
     return this.svc.pbxCalls(limit, offset);
   }
 
+  @Get('pbx/extensions')
+  @Header('Cache-Control', 'no-store')
+  pbxExtensions(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.pbxExtensions(limit, offset);
+  }
+
+  @Get('pbx/recordings')
+  @Header('Cache-Control', 'no-store')
+  pbxRecordings(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.pbxRecordings(limit, offset);
+  }
+
+  @Get('pbx/cdr')
+  @Header('Cache-Control', 'no-store')
+  pbxCdr(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.pbxCdr(limit, offset);
+  }
+
+  @Get('pbx/report')
+  @Header('Cache-Control', 'no-store')
+  pbxReport() {
+    return this.svc.pbxReport();
+  }
+
+  @ExternalCall()
+  @Post('pbx/sync')
+  pbxSync(@Body() body: unknown) {
+    return this.svc.pbxSync(body);
+  }
+
+  @Post('pbx/delete')
+  pbxDelete(@Body() body: unknown) {
+    return this.svc.pbxDelete(body);
+  }
+
   @Put(':kind')
   save(@Param('kind') kind: string, @Body() body: unknown) {
     return this.svc.saveSetting(kind, body);

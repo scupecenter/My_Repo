@@ -2257,6 +2257,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/pbx/test-connection'],
   ['post', '/settings/integrations/external/pbx/calls'],
   ['get', '/settings/integrations/external/pbx/calls'],
+  ['get', '/settings/integrations/external/pbx/extensions'],
+  ['get', '/settings/integrations/external/pbx/recordings'],
+  ['get', '/settings/integrations/external/pbx/cdr'],
+  ['get', '/settings/integrations/external/pbx/report'],
+  ['post', '/settings/integrations/external/pbx/sync'],
+  ['post', '/settings/integrations/external/pbx/delete'],
   ['post', '/integrations/pbx/webhook'],
   // Team chat (migration 9619).
   ['get', '/integrations/teams/webhook'],

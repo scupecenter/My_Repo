@@ -4283,13 +4283,134 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/extensions:
+    get:
+      tags: [settings]
+      operationId: pbxListExtensions
+      summary: Local PBX SIP extensions
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated local extension entities applied from webhook/sync; no secrets.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The extensions.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/recordings:
+    get:
+      tags: [settings]
+      operationId: pbxListRecordings
+      summary: Local PBX recording metadata
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated recording metadata by call FK; never a signed URL or secret.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The recordings.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/cdr:
+    get:
+      tags: [settings]
+      operationId: pbxListCdr
+      summary: Local PBX CDR rows
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Paginated call detail records by call/extension FK.
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200':
+          description: The CDR rows.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/report:
+    get:
+      tags: [settings]
+      operationId: pbxReport
+      summary: PBX CDR report
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`. Totals by status/direction, billed seconds, conflicts and dead letters over the local entities; no numbers, no secrets. Same REST surface serves web and mobile clients.
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/sync:
+    post:
+      tags: [settings]
+      operationId: pbxSync
+      summary: Pull PBX extensions, recordings and CDR (reason, audited)
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise, and while PBX is off). Paginated pinned-https GET pages (page/limit, SSRF-checked) from the configured extensions/recordings/cdr paths with retry/backoff; final failure is recorded dead-letter and answers ok false. Rows are field-mapped (pbx_field_map) and applied to the local entities under the conflict policy. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Applied/duplicate/conflict counts, or ok false with the reason.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/pbx/delete:
+    post:
+      tags: [settings]
+      operationId: pbxDelete
+      summary: Delete the PBX connection completely (reason, audited)
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). Wipes config, sealed secret, activation proof and every local PBX row (calls, extensions, recordings, CDR, connection tests); nothing revives. `reason` 3 to 1000 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted with wiped counts.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /integrations/pbx/webhook:
     post:
       tags: [integrations]
       operationId: pbxWebhook
       summary: Signed PBX inbound call-event webhook
       description: |
-        0.15.999989. Public. x-pbx-signature is sha256=<HMAC-SHA256 of the raw body with the sealed webhook secret>; refused 401 while PBX or its webhook is off, no secret is stored, or the signature does not match. A verified event is deduped by provider event id (else a hash of the signed bytes) into the call log; a replay answers duplicate true and writes nothing twice.
+        0.15.999989. Public. x-pbx-signature is sha256=<HMAC-SHA256 of the raw body with the sealed webhook secret>; refused 401 while PBX or its webhook is off, no secret is stored, or the signature does not match. A verified event is field-mapped (pbx_field_map) and applied to the local call/extension/recording/CDR entities under the conflict policy, deduped by provider event id (else a hash of the signed bytes) and by provider call id; a replay answers duplicate true, a manual-policy difference answers conflict true and keeps the local row. Every applied status enters the one automation outbox.
       parameters:
       - {name: x-pbx-signature, in: header, required: true, schema: {type: string}}
       requestBody:

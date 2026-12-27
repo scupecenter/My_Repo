@@ -4,9 +4,10 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import {
-  extActivationProof, extActivationProofValid, integrationEncKeys, pbxFingerprint,
+  extActivationProof, extActivationProofValid, integrationEncKeys, pbxFingerprint, pbxMapEvent,
   EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS,
 } from '../src/integrations/external-integrations.service';
+import { connectorTemplate } from '../src/integrations/framework/connector-templates';
 
 /** PBX telephony (migration 999989, point 53): off by default, activation only
  *  after a fresh successful connection test of exactly the saved values, sealed
@@ -36,6 +37,14 @@ const CONFIG = {
   caller_id: '+218210000000',
   trunk: 'main-trunk',
   direction: 'two_way',
+  extensions_path: '/extensions',
+  recordings_path: '/recordings',
+  cdr_path: '/cdr',
+  sip_domain: 'pbx.example.com',
+  sip_transport: 'tls',
+  sip_port: 5061,
+  conflict_policy: 'manual',
+  pbx_field_map: { provider_call_id: 'uniqueid', from_number: 'src', to_number: 'dst', bill_seconds: 'billsec' },
   recording_enabled: false,
   webhook_enabled: true,
   timezone: 'Africa/Tripoli',
@@ -69,12 +78,30 @@ describe('pbx integration (999989)', () => {
     expect(extActivationProofValid(key, proof, 'pbx', pbxFingerprint({ ...CONFIG, extension: '101' }, API_TOKEN, WEBHOOK_SECRET))).toBe(false);
     expect(extActivationProofValid(key, proof, 'calendar', fp)).toBe(false);
     expect(extActivationProofValid(key, proof, 'pbx', fp, Date.now() + EXT_ACTIVATION_PROOF_TTL_MS + 1)).toBe(false);
+    // Catalog: native scopes and webhook events are registered, defaults off-safe.
+    const template = connectorTemplate('pbx');
+    expect(template?.scopes.map((s) => s.name)).toContain('cdr:read');
+    expect(template?.webhook_events).toContain('call_completed');
+    expect(template?.secret_fields).toEqual(['api_token', 'webhook_secret']);
+    // Field Mapping: admin names win, aliases fill the rest, secrets never map.
+    const mapped = pbxMapEvent(CONFIG, {
+      uniqueid: 'call-9', src: '+218920000001', dst: '100', extension: '100',
+      disposition: 'ANSWERED', billsec: 42, recording_id: 'rec-9', api_token: 'must-drop',
+    });
+    expect(mapped.provider_call_id).toBe('call-9');
+    expect(mapped.from_number).toBe('+218920000001');
+    expect(mapped.status).toBe('completed');
+    expect((mapped.cdr as { bill_seconds: number }).bill_seconds).toBe(42);
+    expect((mapped.recording as { provider_recording_id: string }).provider_recording_id).toBe('rec-9');
+    expect(JSON.stringify(mapped)).not.toContain('must-drop');
   });
 
   it('off refuses calls; enabling without a test is 422; a failed test leaves no proof; delete wipes all', async () => {
     const { api } = await adminApi(app, db);
     const v = await viewer();
     expect((await v.call('get', '/settings/integrations/external/pbx/calls')).status).toBe(403);
+    expect((await v.call('get', '/settings/integrations/external/pbx/extensions')).status).toBe(403);
+    expect((await v.call('get', '/settings/integrations/external/pbx/report')).status).toBe(403);
     expect((await v.call('post', '/settings/integrations/external/pbx/test-connection', { reason })).status).toBe(403);
     expect((await api.call('post', '/settings/integrations/external/pbx/calls',
       { destination: '+218910000000', dedup_key: 'pbx-test-off-1', reason })).status).toBe(403);
@@ -138,8 +165,11 @@ describe('pbx integration (999989)', () => {
     expect(JSON.stringify(log.body)).not.toContain(API_TOKEN);
 
     const payload = JSON.stringify({
-      event_id: 'evt-1', provider_call_id: 'call-1', event_type: 'call_completed',
-      direction: 'inbound', from: '+218920000000', to: '100', status: 'completed', duration_seconds: 42,
+      event_id: 'evt-1', uniqueid: 'call-1', event_type: 'call_completed',
+      direction: 'inbound', src: '+218920000000', dst: '100', extension: '100',
+      extension_name: 'Reception', sip_username: 'sip100', extension_status: 'registered',
+      status: 'completed', duration_seconds: 42, disposition: 'ANSWERED', billsec: 40, ring_seconds: 2,
+      recording: { id: 'rec-1', format: 'wav', duration_seconds: 40, status: 'ready' },
     });
     const signature = `sha256=${createHmac('sha256', WEBHOOK_SECRET).update(payload).digest('hex')}`;
     const hook = (sig: string) => fetch(`${app.getUrl()}/integrations/pbx/webhook`, {
@@ -160,6 +190,52 @@ describe('pbx integration (999989)', () => {
     const inbound = log2.body.items.filter((c: { provider_call_id: string }) => c.provider_call_id === 'call-1');
     expect(inbound).toHaveLength(1);
     expect(inbound[0].duration_seconds).toBe(42);
+    expect(inbound[0].extension_id).toBeTruthy();
+
+    // Applied locally: extension, recording and CDR entities with FKs, report.
+    const extensions = await api.call('get', '/settings/integrations/external/pbx/extensions?limit=1&offset=0');
+    expect(extensions.status).toBe(200);
+    expect(extensions.body.total).toBeGreaterThanOrEqual(1);
+    expect(extensions.body.items[0].extension).toBe('100');
+    const recordings = await api.call('get', '/settings/integrations/external/pbx/recordings');
+    expect(recordings.body.items.filter((r: { provider_recording_id: string }) => r.provider_recording_id === 'rec-1')).toHaveLength(1);
+    const cdr = await api.call('get', '/settings/integrations/external/pbx/cdr');
+    expect(cdr.body.items.filter((r: { bill_seconds: number }) => r.bill_seconds === 40)).toHaveLength(1);
+    const report = await api.call('get', '/settings/integrations/external/pbx/report');
+    expect(report.body.cdr_total).toBeGreaterThanOrEqual(1);
+    expect(report.body.bill_seconds_total).toBeGreaterThanOrEqual(40);
+    expect(JSON.stringify(report.body)).not.toContain(WEBHOOK_SECRET);
+
+    // The one outbox carries the applied status, ids only, no secret/numbers.
+    const outbox = await db.query(
+      "SELECT subject FROM automation_event_outbox WHERE source = 'pbx' ORDER BY created_at DESC LIMIT 5");
+    expect(outbox.rows.length).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(outbox.rows)).not.toContain(API_TOKEN);
+    expect(JSON.stringify(outbox.rows)).not.toContain('+218920000000');
+
+    // Conflict (manual): same provider call, different status/duration keeps
+    // the local row and flags conflict, never silently overwrites.
+    const conflictPayload = JSON.stringify({
+      event_id: 'evt-2', uniqueid: 'call-1', event_type: 'call_answered',
+      direction: 'inbound', src: '+218920000000', dst: '100', extension: '100',
+      status: 'answered', duration_seconds: 99,
+    });
+    const conflictSig = `sha256=${createHmac('sha256', WEBHOOK_SECRET).update(conflictPayload).digest('hex')}`;
+    const conflictRes = await fetch(`${app.getUrl()}/integrations/pbx/webhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-pbx-signature': conflictSig },
+      body: conflictPayload,
+    });
+    expect(conflictRes.status).toBe(200);
+    const conflictBody = await conflictRes.json() as { conflict?: boolean; call?: { status: string; duration_seconds: number } };
+    expect(conflictBody.conflict).toBe(true);
+    expect(conflictBody.call?.status).toBe('completed');
+    expect(conflictBody.call?.duration_seconds).toBe(42);
+
+    // Sync against the unreachable provider dead-letters visibly, ok:false.
+    const sync = await api.call('post', '/settings/integrations/external/pbx/sync', { reason });
+    expect(sync.status).toBe(200);
+    expect(sync.body.ok).toBe(false);
   });
 
   it('delete wipes config, secret and proof; nothing revives', async () => {
@@ -169,6 +245,16 @@ describe('pbx integration (999989)', () => {
     expect(deleted.status).toBe(200);
     expect(deleted.body.has_secret).toBe(false);
     expect(deleted.body.config).toEqual({});
+    // Full delete: every local PBX row is gone, report is zero.
+    expect(deleted.body.deleted).toBe(true);
+    expect(deleted.body.wiped.calls).toBeGreaterThanOrEqual(1);
+    const report = await api.call('get', '/settings/integrations/external/pbx/report');
+    expect(report.body.calls_total).toBe(0);
+    expect(report.body.extensions_total).toBe(0);
+    expect(report.body.recordings_total).toBe(0);
+    expect(report.body.cdr_total).toBe(0);
+    const calls = await api.call('get', '/settings/integrations/external/pbx/calls');
+    expect(calls.body.total).toBe(0);
     expect((await api.call('put', '/settings/integrations/external/pbx',
       { enabled: true, config: CONFIG, reason })).status).toBe(422);
     expect((await api.call('post', '/settings/integrations/external/pbx/calls',

@@ -210,9 +210,26 @@ const configSchema = z.object({
   // api_token/webhook_secret live in the sealed envelope, never in config.
   pbx_provider: z.enum(['generic', 'asterisk', 'freepbx', '3cx']).optional(),
   originate_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  extensions_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  recordings_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  cdr_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
+  sip_domain: z.string().trim().regex(/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/).optional(),
+  sip_transport: z.enum(['udp', 'tcp', 'tls']).optional(),
+  sip_port: z.number().int().min(1).max(65535).optional(),
   extension: z.string().trim().regex(/^[0-9*#]{2,20}$/).optional(),
   caller_id: z.string().trim().regex(/^\+?[0-9]{3,20}$/).optional(),
   trunk: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,80}$/).optional(),
+  // Field Mapping (point 53): local field -> the provider's field name in
+  // webhook/sync payloads. Names only, never a prototype walk; unmapped
+  // fields use the built-in aliases. conflict_policy/direction come from
+  // adoptedConfigShape above.
+  pbx_field_map: z.partialRecord(z.enum(['event_id', 'provider_call_id', 'event_type', 'direction',
+    'from_number', 'to_number', 'extension', 'extension_name', 'sip_username', 'extension_status',
+    'status', 'duration_seconds', 'provider_recording_id', 'recording_format',
+    'recording_duration_seconds', 'disposition', 'bill_seconds', 'ring_seconds',
+    'started_at', 'answered_at', 'ended_at']),
+    z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z][A-Za-z0-9_-]{0,80}$/))
+    .refine((m) => Object.keys(m).length <= 21).optional(),
 }).strict();
 const settingBody = z.object({
   enabled: z.boolean(),
@@ -494,11 +511,122 @@ export function pbxFingerprint(config: Json, apiToken: string, webhookSecret: st
   return JSON.stringify([
     pbxStr(config.pbx_provider), pbxBaseUrl(config.base_url),
     pbxStr(config.test_path) || '/', pbxStr(config.originate_path) || '/calls',
+    pbxStr(config.extensions_path) || '/extensions',
+    pbxStr(config.recordings_path) || '/recordings', pbxStr(config.cdr_path) || '/cdr',
+    pbxStr(config.sip_domain), pbxStr(config.sip_transport) || 'udp',
+    typeof config.sip_port === 'number' ? config.sip_port : 5060,
     pbxStr(config.extension), pbxStr(config.caller_id), pbxStr(config.trunk),
-    pbxStr(config.direction) || 'two_way',
+    pbxStr(config.direction) || 'two_way', pbxStr(config.conflict_policy) || 'manual',
+    config.pbx_field_map && typeof config.pbx_field_map === 'object'
+      ? JSON.stringify(Object.entries(config.pbx_field_map as Json).sort()) : '',
     config.recording_enabled === true, config.webhook_enabled === true,
     apiToken, webhookSecret,
   ]);
+}
+
+/** Built-in provider aliases per local field; the admin pbx_field_map name
+ *  wins over every alias. Values are read by name only (no path walk). */
+const PBX_FIELD_ALIASES: Record<string, string[]> = {
+  event_id: ['event_id', 'id'],
+  provider_call_id: ['provider_call_id', 'call_id', 'uniqueid', 'linkedid'],
+  event_type: ['event_type', 'type', 'event'],
+  direction: ['direction'],
+  from_number: ['from_number', 'from', 'src', 'caller', 'caller_id_number'],
+  to_number: ['to_number', 'to', 'dst', 'callee', 'destination'],
+  extension: ['extension', 'exten', 'extension_number'],
+  extension_name: ['extension_name', 'display_name', 'name'],
+  sip_username: ['sip_username', 'sip_user', 'username'],
+  extension_status: ['extension_status', 'registration_status', 'presence'],
+  status: ['status', 'call_status', 'state'],
+  duration_seconds: ['duration_seconds', 'duration', 'billsec'],
+  provider_recording_id: ['provider_recording_id', 'recording_id'],
+  recording_format: ['recording_format', 'format'],
+  recording_duration_seconds: ['recording_duration_seconds'],
+  disposition: ['disposition'],
+  bill_seconds: ['bill_seconds', 'billsec'],
+  ring_seconds: ['ring_seconds', 'ringsec', 'ring_duration'],
+  started_at: ['started_at', 'start_time', 'calldate'],
+  answered_at: ['answered_at', 'answer_time'],
+  ended_at: ['ended_at', 'end_time', 'hangup_time'],
+};
+
+/** Map one provider payload (webhook or sync row) to the local PBX entities
+ *  through the admin field map: call + extension + recording + CDR. Pure and
+ *  secret-free; unknown provider fields are dropped, never stored raw. */
+export function pbxMapEvent(config: Json, body: Json): Json {
+  const map = (config.pbx_field_map && typeof config.pbx_field_map === 'object'
+    && !Array.isArray(config.pbx_field_map)) ? config.pbx_field_map as Json : {};
+  const raw = (field: string): unknown => {
+    const mapped = map[field];
+    if (typeof mapped === 'string' && mapped in body) return body[mapped];
+    for (const alias of PBX_FIELD_ALIASES[field] ?? [field]) {
+      if (alias in body) return body[alias];
+    }
+    return undefined;
+  };
+  const str = (field: string, max: number): string | null => {
+    const v = raw(field);
+    return (typeof v === 'string' && v.trim() ? v.trim().slice(0, max)
+      : typeof v === 'number' && Number.isFinite(v) ? String(v).slice(0, max) : null);
+  };
+  const num = (field: string): number | null => {
+    const v = raw(field);
+    const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
+    return Number.isFinite(n) ? Math.max(0, Math.min(86400, Math.round(n))) : null;
+  };
+  const nested = (key: string): Json => (body[key] && typeof body[key] === 'object'
+    && !Array.isArray(body[key])) ? body[key] as Json : {};
+  const rec = nested('recording');
+  const cdr = nested('cdr');
+  const disposition = str('disposition', 60)
+    ?? (typeof cdr.disposition === 'string' ? cdr.disposition.slice(0, 60) : null);
+  const statusRaw = (str('status', 60) ?? '').toLowerCase().replace(/[\s-]+/g, '_');
+  const status = ['received', 'ringing', 'answered', 'completed', 'failed', 'busy', 'no_answer', 'cancelled', 'sent'].includes(statusRaw)
+    ? statusRaw
+    : disposition?.toUpperCase() === 'ANSWERED' ? 'completed'
+    : disposition?.toUpperCase() === 'NO ANSWER' ? 'no_answer'
+    : disposition?.toUpperCase() === 'BUSY' ? 'busy'
+    : disposition ? 'failed' : 'received';
+  const recordingId = str('provider_recording_id', 200)
+    ?? (typeof rec.provider_recording_id === 'string' ? rec.provider_recording_id.slice(0, 200)
+      : typeof rec.id === 'string' ? rec.id.slice(0, 200) : null);
+  const ts = (field: string, from: Json): string | null => {
+    const v = str(field, 60) ?? (typeof from[field] === 'string' ? (from[field] as string).slice(0, 60) : null);
+    return v && Number.isFinite(Date.parse(v)) ? new Date(v).toISOString() : null;
+  };
+  return {
+    event_id: str('event_id', 200),
+    provider_call_id: str('provider_call_id', 200),
+    event_type: str('event_type', 120) ?? 'call_event',
+    direction: str('direction', 20) === 'outbound' ? 'outbound' : 'inbound',
+    from_number: str('from_number', 40),
+    to_number: str('to_number', 40),
+    extension: str('extension', 20),
+    extension_name: str('extension_name', 200),
+    sip_username: str('sip_username', 120),
+    extension_status: (str('extension_status', 40) ?? '').toLowerCase() || null,
+    status,
+    duration_seconds: num('duration_seconds'),
+    recording: recordingId ? {
+      provider_recording_id: recordingId,
+      format: str('recording_format', 20)
+        ?? (typeof rec.format === 'string' ? rec.format.slice(0, 20) : null),
+      duration_seconds: num('recording_duration_seconds')
+        ?? (typeof rec.duration_seconds === 'number' ? Math.max(0, Math.min(86400, Math.round(rec.duration_seconds))) : null),
+      size_bytes: typeof rec.size_bytes === 'number' && rec.size_bytes >= 0 ? Math.round(rec.size_bytes) : null,
+      status: typeof rec.status === 'string' ? rec.status.toLowerCase().slice(0, 20) : 'ready',
+    } : null,
+    cdr: (disposition || num('bill_seconds') !== null || ts('started_at', cdr)) ? {
+      disposition,
+      bill_seconds: num('bill_seconds')
+        ?? (typeof cdr.bill_seconds === 'number' ? Math.max(0, Math.min(86400, Math.round(cdr.bill_seconds))) : null),
+      ring_seconds: num('ring_seconds')
+        ?? (typeof cdr.ring_seconds === 'number' ? Math.max(0, Math.min(86400, Math.round(cdr.ring_seconds))) : null),
+      started_at: ts('started_at', cdr),
+      answered_at: ts('answered_at', cdr),
+      ended_at: ts('ended_at', cdr),
+    } : null,
+  };
 }
 
 /** PBX credentials from the sealed envelope {api_token, webhook_secret}. */
@@ -1312,6 +1440,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (b.clear_secret) {
         await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
       }
+    }
+    if (kind === 'pbx' && !b.enabled && b.clear_secret
+      && Object.keys(b.config).length === 0) {
+      // Full delete (point 53): config/secret/proof are already wiped by the
+      // save above; every local PBX row goes too, so nothing revives.
+      const wiped = await this.door(Prisma.sql`SELECT pbx_delete_all(${b.reason}::text) AS r`);
+      return { ...saved, config: {}, has_secret: false, deleted: true, wiped };
     }
     if (kind === 'jira') return { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) };
     return { ...saved, config: withoutExtActivationProof((saved.config as Json) ?? {}) };
@@ -3637,6 +3772,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
             from: fromExtension, to: b.destination,
             caller_id: pbxStr(s.config.caller_id) || undefined,
             trunk: pbxStr(s.config.trunk) || undefined,
+            sip_domain: pbxStr(s.config.sip_domain) || undefined,
+            sip_transport: pbxStr(s.config.sip_transport) || 'udp',
+            sip_port: typeof s.config.sip_port === 'number' ? s.config.sip_port : 5060,
             recording_enabled: s.config.recording_enabled === true,
             dedup_key: b.dedup_key,
           }),
@@ -3675,6 +3813,138 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT pbx_calls_list(${limit}::int, ${offset}::int) AS r`);
   }
 
+  private pbxPage(limitRaw?: string, offsetRaw?: string): { limit: number; offset: number } {
+    return {
+      limit: Math.min(500, Math.max(1, Number(limitRaw ?? 100) || 100)),
+      offset: Math.max(0, Number(offsetRaw ?? 0) || 0),
+    };
+  }
+
+  /** Local SIP extensions, paginated, no secrets. */
+  async pbxExtensions(limitRaw?: string, offsetRaw?: string): Promise<Json> {
+    await this.listSettings();
+    const { limit, offset } = this.pbxPage(limitRaw, offsetRaw);
+    return this.door(Prisma.sql`SELECT pbx_extensions_list(${limit}::int, ${offset}::int) AS r`);
+  }
+
+  /** Local recording metadata, paginated, never a signed URL. */
+  async pbxRecordings(limitRaw?: string, offsetRaw?: string): Promise<Json> {
+    await this.listSettings();
+    const { limit, offset } = this.pbxPage(limitRaw, offsetRaw);
+    return this.door(Prisma.sql`SELECT pbx_recordings_list(${limit}::int, ${offset}::int) AS r`);
+  }
+
+  /** Local CDR rows, paginated. */
+  async pbxCdr(limitRaw?: string, offsetRaw?: string): Promise<Json> {
+    await this.listSettings();
+    const { limit, offset } = this.pbxPage(limitRaw, offsetRaw);
+    return this.door(Prisma.sql`SELECT pbx_cdr_list(${limit}::int, ${offset}::int) AS r`);
+  }
+
+  /** CDR report over the local entities. */
+  async pbxReport(): Promise<Json> {
+    await this.listSettings();
+    return this.door(Prisma.sql`SELECT pbx_report() AS r`);
+  }
+
+  /** Full delete: config, sealed secret, proof and every local PBX row. */
+  async pbxDelete(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.saveSetting('pbx', { enabled: false, config: {}, clear_secret: true, reason: b.reason });
+  }
+
+  /** Paginated provider pull: extensions/recordings/CDR pages over pinned
+   *  https (SSRF-checked, retry with backoff, dead-letter recorded on final
+   *  failure), field-mapped and applied to the local entities page by page. */
+  async pbxSync(raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(z.object({ reason }).strict(), raw);
+    const s = await this.setting('pbx');
+    if (!s.enabled) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'PBX is off. A System Admin enables it in Settings first.' });
+    }
+    const { apiToken } = pbxSecrets(s.secret);
+    const baseUrl = pbxBaseUrl(s.config.base_url);
+    if (!baseUrl || !apiToken) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'PBX is not configured. A System Admin enters the base URL and API token in Settings first.' });
+    }
+    const resources: { name: string; path: string }[] = [
+      { name: 'extensions', path: pbxStr(s.config.extensions_path) || '/extensions' },
+      { name: 'recordings', path: pbxStr(s.config.recordings_path) || '/recordings' },
+      { name: 'cdr', path: pbxStr(s.config.cdr_path) || '/cdr' },
+    ];
+    const totals: Json = { ok: true, applied: 0, duplicates: 0, conflicts: 0, pages: 0 };
+    for (const resource of resources) {
+      for (let page = 1; page <= 20; page++) {
+        const url = `${baseUrl}${resource.path}?page=${page}&limit=100`;
+        let rows: Json[] | null = null;
+        let error: string | null = null;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          error = null;
+          let transient = false;
+          const resolved = await resolveWebhookUrl(url);
+          if ('error' in resolved) {
+            error = `provider URL refused: ${resolved.error}`;
+          } else {
+            try {
+              const res = await requestPinnedHttpsBody(resolved.target, {
+                method: 'GET',
+                headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
+                timeoutMs: 15_000, maxResponseBytes: 2_000_000,
+              });
+              if (res.status < 200 || res.status >= 300) {
+                error = `provider answered ${res.status}`;
+                transient = res.status === 429 || res.status >= 500;
+              } else {
+                const data: unknown = JSON.parse(res.body.toString('utf8'));
+                const list = Array.isArray(data) ? data
+                  : (data as Json)?.items ?? (data as Json)?.data ?? (data as Json)?.results;
+                rows = Array.isArray(list)
+                  ? list.filter((r): r is Json => !!r && typeof r === 'object' && !Array.isArray(r))
+                  : [];
+              }
+            } catch {
+              error = 'provider request failed';
+              transient = true;
+            }
+          }
+          if (!error || !transient || attempt === 3) break;
+          await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** (attempt - 1)));
+        }
+        if (error !== null || rows === null) {
+          await this.door(Prisma.sql`SELECT pbx_connection_record(${JSON.stringify({
+            ok: false, provider: s.config.pbx_provider, status: null,
+            error: `sync ${resource.name} dead-letter: ${error ?? 'no rows'}`,
+          })}::jsonb, ${b.reason}::text) AS r`);
+          return { ...totals, ok: false, resource: resource.name, error };
+        }
+        totals.pages = Number(totals.pages) + 1;
+        if (rows.length) {
+          const items = rows.map((row) => {
+            const mapped = pbxMapEvent(s.config, row);
+            if (resource.name === 'extensions') return { kind: 'extension', ...mapped };
+            const providerId = typeof mapped.provider_call_id === 'string' ? mapped.provider_call_id : null;
+            return {
+              ...mapped,
+              dedup_key: providerId ? `pbx-sync:${resource.name}:${providerId}`
+                : `pbx-sync:${resource.name}:${createHash('sha256').update(JSON.stringify(row)).digest('hex')}`,
+            };
+          });
+          const applied = await this.door(Prisma.sql`SELECT pbx_sync_apply(${JSON.stringify({
+            items, conflict_policy: pbxStr(s.config.conflict_policy) || 'manual',
+          })}::jsonb, ${b.reason}::text) AS r`);
+          totals.applied = Number(totals.applied) + Number(applied.applied ?? 0);
+          totals.duplicates = Number(totals.duplicates) + Number(applied.duplicates ?? 0);
+          totals.conflicts = Number(totals.conflicts) + Number(applied.conflicts ?? 0);
+        }
+        if (rows.length < 100) break;
+      }
+    }
+    return totals;
+  }
+
   /** Inbound PBX webhook (public): x-pbx-signature HMAC over the raw body
    *  with the sealed webhook secret. Fail closed when PBX or its webhook is
    *  off, no secret is stored, or the signature does not match. Replay-safe:
@@ -3691,20 +3961,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!pbxWebhookSignatureValid(webhookSecret, rawBody, signature)) {
       throw problems.unauthenticated('The webhook signature does not match.');
     }
-    const str = (v: unknown, max: number): string | null =>
-      (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : typeof v === 'number' ? String(v) : null);
-    const eventId = str(body.event_id ?? body.id, 200);
+    const mapped = pbxMapEvent(s.config, body);
+    const eventId = typeof mapped.event_id === 'string' ? mapped.event_id : null;
     const payload = {
+      ...mapped,
       dedup_key: eventId ? `pbx-event:${eventId}`
         : `pbx-hash:${createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex')}`,
-      provider_call_id: str(body.provider_call_id ?? body.call_id, 200),
-      event_type: str(body.event_type ?? body.type, 120) ?? 'call_event',
-      direction: body.direction === 'outbound' ? 'outbound' : 'inbound',
-      from_number: str(body.from ?? body.from_number, 40),
-      to_number: str(body.to ?? body.to_number, 40),
-      status: str(body.status, 60) ?? 'received',
-      duration_seconds: typeof body.duration_seconds === 'number' && Number.isFinite(body.duration_seconds)
-        ? Math.max(0, Math.min(86400, Math.round(body.duration_seconds))) : null,
+      conflict_policy: pbxStr(s.config.conflict_policy) || 'manual',
     };
     return this.doorJob(Prisma.sql`SELECT pbx_webhook_record(${JSON.stringify(payload)}::jsonb) AS r`, 'pbx_webhook');
   }

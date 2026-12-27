@@ -1187,6 +1187,21 @@ export const usePbxOriginate = () => {
     onSettled: () => refresh(qc, 'pbx-calls'),
   });
 };
+export type PbxExtension = { id: string; extension: string; display_name: string | null; sip_username: string | null; status: string; user_id: string | null };
+export type PbxRecording = { id: string; call_id: string; provider_recording_id: string; format: string | null; duration_seconds: number | null; status: string };
+export type PbxCdr = { id: string; call_id: string; disposition: string | null; bill_seconds: number | null; ring_seconds: number | null };
+export type PbxReport = { calls_total: number; extensions_total: number; recordings_total: number; cdr_total: number; conflicts: number; dead_letter: number; bill_seconds_total: number };
+export const usePbxExtensions = () => useQuery({ queryKey: ['pbx-extensions'], retry: false, queryFn: () => api.get<{ items: PbxExtension[]; total: number }>('/settings/integrations/external/pbx/extensions') });
+export const usePbxRecordings = () => useQuery({ queryKey: ['pbx-recordings'], retry: false, queryFn: () => api.get<{ items: PbxRecording[]; total: number }>('/settings/integrations/external/pbx/recordings') });
+export const usePbxCdr = () => useQuery({ queryKey: ['pbx-cdr'], retry: false, queryFn: () => api.get<{ items: PbxCdr[]; total: number }>('/settings/integrations/external/pbx/cdr') });
+export const usePbxReport = () => useQuery({ queryKey: ['pbx-report'], retry: false, queryFn: () => api.get<PbxReport>('/settings/integrations/external/pbx/report') });
+export const usePbxSync = () => {
+  const qc = useQueryClient();
+  return useMutation<{ ok: boolean; applied: number; duplicates: number; conflicts: number; error?: string }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/pbx/sync', { body }),
+    onSettled: () => { refresh(qc, 'pbx-calls'); refresh(qc, 'pbx-extensions'); refresh(qc, 'pbx-recordings'); refresh(qc, 'pbx-cdr'); refresh(qc, 'pbx-report'); },
+  });
+};
 export const useJiraSyncNow = () => {
   const qc = useQueryClient();
   return useMutation<{ id: string; status: string; counts: Record<string, number> }, ApiError, { reason: string }>({
