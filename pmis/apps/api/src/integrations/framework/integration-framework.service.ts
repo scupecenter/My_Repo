@@ -172,6 +172,48 @@ const configSchema = z.object({
   transcript_enabled: z.boolean().optional(),
   waiting_room: z.boolean().optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
+  retry: z.object({
+    max_attempts: z.number().int().min(1).max(20),
+    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(10),
+  }).strict().optional(),
+  dead_letter: z.boolean().optional(),
+  outbox: z.literal('automation_event_outbox').optional(),
+  pagination: z.object({
+    page_size: z.number().int().min(1).max(1000).optional(),
+    cursor_field: z.string().trim().max(120).optional(),
+  }).strict().optional(),
+  max_file_mb: z.number().int().min(1).max(10240).optional(),
+  retention_days: z.number().int().min(0).max(36500).optional(),
+  link_previews: z.boolean().optional(),
+  push_notifications: z.boolean().optional(),
+  scope: z.string().trim().min(1).max(200).optional(),
+  site_hostname: z.string().trim().min(1).max(300).optional(),
+  site_path: z.string().trim().max(500).optional(),
+  drive_id: z.string().trim().max(300).optional(),
+  user_principal_name: z.string().trim().max(320).optional(),
+  account: z.string().trim().max(300).optional(),
+  app_id: z.string().trim().max(300).optional(),
+  brokers: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
+  bucket: z.string().trim().max(300).optional(),
+  bundle_id: z.string().trim().max(300).optional(),
+  container: z.string().trim().max(300).optional(),
+  database: z.string().trim().max(300).optional(),
+  domain: z.string().trim().max(300).optional(),
+  extension: z.string().trim().max(100).optional(),
+  host: z.string().trim().max(300).optional(),
+  key_id: z.string().trim().max(300).optional(),
+  oracle_organization_code: z.string().trim().max(300).optional(),
+  partner_id: z.string().trim().max(300).optional(),
+  phone_number_id: z.string().trim().max(300).optional(),
+  port: z.number().int().min(1).max(65535).optional(),
+  project: z.string().trim().max(300).optional(),
+  project_id: z.string().trim().max(300).optional(),
+  region: z.string().trim().max(100).optional(),
+  repository: z.string().trim().max(500).optional(),
+  sender: z.string().trim().max(320).optional(),
+  system_id: z.string().trim().max(300).optional(),
+  username: z.string().trim().max(300).optional(),
+  workspace_id: z.string().trim().max(300).optional(),
   ...adoptedConfigShape,
 }).strict();
 const saveBody = z.object({
@@ -266,12 +308,15 @@ export class IntegrationFrameworkService {
     const b = parse(z.object({
       event: z.string().trim().min(1).max(120),
       subject: z.record(z.string(), z.unknown()).default({}),
-      dedupe_key: z.string().trim().min(1).max(300),
+      dedupe_key: z.string().trim().min(1).max(200),
       reason,
     }).strict(), raw);
+    if (JSON.stringify(b.subject).length > 10_000) {
+      throw problems.validation([{ path: '/subject', code: 'invalid', message: 'The delivery subject is too large.' }]);
+    }
     const c = await this.connectionFor(key);
     const policy = retryPolicyOf((c.config as Json | null) ?? {});
-    const event = outboxEvent(key, b.event, b.subject, b.dedupe_key);
+    const event = outboxEvent(key, b.event, { ...b.subject, retry_policy: policy }, b.dedupe_key);
     const queued = await this.door(Prisma.sql`SELECT intfw_delivery_enqueue(${key}::text,
       ${b.event}::text, ${JSON.stringify(event.subject)}::jsonb,
       ${b.dedupe_key}::text, ${b.reason}::text) AS j`);
@@ -340,9 +385,11 @@ export class IntegrationFrameworkService {
       throw problems.validation([{ path: '/config/template', code: 'invalid',
         message: `${explicitEntry.display_name} is declared in the catalog and lands with package ${explicitEntry.package}; it cannot be configured yet.` }]);
     }
-    const pinError = pinnedHostError(entry, (config as Json).base_url);
-    if (pinError) {
-      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: pinError }]);
+    for (const field of ['base_url', 'api_base_url', 'oauth_base_url', 'authorize_url', 'token_url'] as const) {
+      const pinError = pinnedHostError(entry, (config as Json)[field]);
+      if (pinError) {
+        throw problems.validation([{ path: `/config/${field}`, code: 'invalid', message: pinError }]);
+      }
     }
     const embedded = (config as Json).hosting_mode === 'embedded';
     if (b.enabled && b.auth_type !== 'none' && !embedded && !config.base_url) {
@@ -477,6 +524,11 @@ export class IntegrationFrameworkService {
       await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${false}::boolean,
         ${JSON.stringify(ext.config ?? {})}::jsonb, ${rotated}::text, ${false}::boolean, ${b.reason}::text) AS j`);
       await this.adoptExt(key, b.reason);
+      const mirror = await this.connectionFor(key);
+      await this.door(Prisma.sql`SELECT intfw_connection_save(
+        ${JSON.stringify({ key, provider: mirror.provider, display_name: mirror.display_name ?? key,
+          enabled: false, auth_type: mirror.auth_type, config: mirror.config ?? {} })}::jsonb,
+        ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
       return this.door(Prisma.sql`SELECT intfw_secret_rotated(${key}::text, ${rotated}::text, ${null}::text,
         ${null}::text, ${this.vault().activeKeyId}::text, ${b.reason}::text) AS j`);
     }
@@ -522,10 +574,10 @@ export class IntegrationFrameworkService {
     if (found.found !== true && !this.extConfigured(ext)) throw problems.notFound();
     // Destructive: step-up where it is needed (point 11), after permission.
     if (auth) await this.stepUp.require(auth);
-    if (ext && this.extConfigured(ext)) {
+    if (found.found !== true) {
       await this.door(Prisma.sql`SELECT ext_setting_delete(${key}::text, ${b.reason}::text) AS j`);
+      return { key, deleted: true };
     }
-    if (found.found !== true) return { key, deleted: true };
     return this.door(Prisma.sql`SELECT intfw_connection_delete(${key}::text, ${b.reason}::text) AS j`);
   }
 
@@ -776,6 +828,33 @@ export class IntegrationFrameworkService {
       checks.push({ name: 'oauth_token', ok: test.status === 'ok',
         detail: test.status === 'ok' ? 'provider accepted the credential' : String(test.detail ?? '') });
     }
+    if (template) {
+      const granted = new Set([
+        ...(typeof c.oauth_scope === 'string' ? c.oauth_scope.split(/\s+/) : []),
+        ...(Array.isArray(cfg.granted_scopes) ? cfg.granted_scopes.filter((x): x is string => typeof x === 'string') : []),
+        ...(Array.isArray(cfg.scopes) ? cfg.scopes.filter((x): x is string => typeof x === 'string') : []),
+      ]);
+      for (const name of template.smoke_checks) {
+        if (checks.some((x) => x.name === name)) continue;
+        if (name.startsWith('scope:')) {
+          const scope = name.slice('scope:'.length);
+          checks.push({ name, ok: test.status === 'ok' && granted.has(scope),
+            detail: granted.has(scope) ? scope : `missing scope ${scope}` });
+        } else if (name === 'account') {
+          checks.push({ name, ok: test.status === 'ok' && Boolean(cfg.account_id),
+            detail: cfg.account_id ? String(cfg.account_id) : 'account_id missing' });
+        } else if (name === 'webhook_secret') {
+          checks.push({ name, ok: test.status === 'ok' && Boolean(c.secret_enc),
+            detail: c.secret_enc ? 'sealed secret present' : 'sealed secret missing' });
+        } else if (name === 'calendar') {
+          checks.push({ name, ok: test.status === 'ok' && Boolean(cfg.calendar_id),
+            detail: cfg.calendar_id ? String(cfg.calendar_id) : 'calendar_id missing' });
+        } else if (name === 'policies_valid') {
+          checks.push({ name, ok: checks.find((x) => x.name === 'settings_complete')?.ok === true,
+            detail: 'connector policies are complete' });
+        }
+      }
+    }
     const expiry = expiryState(typeof cfg.secret_expires_at === 'string' ? cfg.secret_expires_at : null);
     checks.push({ name: 'expiry', ok: expiry !== 'expired', detail: expiry });
     const gate = template
@@ -834,6 +913,21 @@ export class IntegrationFrameworkService {
     const cfg = (c.config as Json) ?? {};
     const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
     const template = templateById(cfg.template) ?? templateForProvider(c.provider);
+    const entry = catalogById(cfg.template) ?? catalogById(cfg.template_key) ?? catalogById(c.provider) ?? catalogById(key);
+    const testPath = typeof cfg.test_path === 'string' ? cfg.test_path : '/';
+    const pinError = pinnedHostError(entry, cfg.base_url)
+      ?? (/^[a-z][a-z0-9+.-]*:/i.test(testPath) || testPath.startsWith('//')
+        ? 'The test path must stay on the pinned base URL.' : null);
+    if (pinError && cfg.hosting_mode !== 'embedded') {
+      const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'provider_error'::text,
+        ${pinError}::text, ${b.reason}::text) AS j`);
+      if (ext && this.extConfigured(ext)) {
+        await this.door(Prisma.sql`SELECT ext_test_record(${key}::text, 'provider_error'::text,
+          ${pinError}::text, ${b.reason}::text) AS j`);
+      }
+      return { status: 'provider_error', httpStatus: null, latencyMs: 0, detail: pinError,
+        checkedAt: new Date().toISOString(), connection: saved };
+    }
     // Embedded / credential-free connectors test internally: ready means the
     // settings are stored; there is no external endpoint to probe.
     if (cfg.hosting_mode === 'embedded' || (authType === 'none' && !cfg.base_url)) {
@@ -841,7 +935,7 @@ export class IntegrationFrameworkService {
         ${'Embedded connector is configured and ready.'}::text, ${b.reason}::text) AS j`);
       if (ext && this.extConfigured(ext)) {
         await this.door(Prisma.sql`SELECT ext_test_record(${key}::text, 'ok'::text,
-          ${'Embedded connector is configured and ready.'}::text, ${b.reason}::text) AS j`).catch(() => undefined);
+          ${'Embedded connector is configured and ready.'}::text, ${b.reason}::text) AS j`);
       }
       return { status: 'ok', httpStatus: null, latencyMs: 0,
         detail: 'Embedded connector is configured and ready.',
@@ -853,8 +947,13 @@ export class IntegrationFrameworkService {
     const gate = await this.door(Prisma.sql`SELECT integration_circuit_allow(${'intfw:' + key}::text,
       ${JSON.stringify(circuitCfg)}::jsonb) AS j`).catch(() => ({ allowed: true } as Json));
     if (gate.allowed !== true) {
+      const detail = 'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.';
       const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'unreachable'::text,
-        ${'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.'}::text, ${b.reason}::text) AS j`);
+        ${detail}::text, ${b.reason}::text) AS j`);
+      if (ext && this.extConfigured(ext)) {
+        await this.door(Prisma.sql`SELECT ext_test_record(${key}::text, 'unreachable'::text,
+          ${detail}::text, ${b.reason}::text) AS j`);
+      }
       return { status: 'unreachable', httpStatus: null, latencyMs: 0,
         detail: 'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.',
         checkedAt: new Date().toISOString(), circuit: gate, connection: saved };
@@ -877,7 +976,7 @@ export class IntegrationFrameworkService {
       ${result.detail}::text, ${b.reason}::text) AS j`);
     if (ext && this.extConfigured(ext)) {
       await this.door(Prisma.sql`SELECT ext_test_record(${key}::text, ${result.status}::text,
-        ${result.detail}::text, ${b.reason}::text) AS j`).catch(() => undefined);
+        ${result.detail}::text, ${b.reason}::text) AS j`);
     }
     if (result.status === 'ok') await this.touchConnectorSeen(key);
     return { ...result, connection: saved };
@@ -937,8 +1036,9 @@ export class IntegrationFrameworkService {
     const connection = await this.listedConnection(key);
     const ext = await this.extSetting(key);
     if (ext && this.extConfigured(ext)) {
-      await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${true}::boolean,
-        ${JSON.stringify(ext.config ?? {})}::jsonb, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
+      const saved = await this.door(Prisma.sql`SELECT intfw_enable_with_ext(${key}::text, ${b.reason}::text) AS j`);
+      const health = await this.health(key);
+      return { key, enabled: true, effective: 'immediate', connection: saved, health };
     }
     const saved = await this.door(Prisma.sql`SELECT intfw_connection_save(
       ${JSON.stringify({
@@ -982,6 +1082,11 @@ export class IntegrationFrameworkService {
         path: '/config/webhook', code: 'invalid',
         message: 'A base URL and a stored credential are required to register the webhook subscription.',
       }]);
+    }
+    const entry = catalogById(cfg.template) ?? catalogById(cfg.template_key) ?? catalogById(c.provider) ?? catalogById(key);
+    const pinError = pinnedHostError(entry, baseUrl);
+    if (pinError) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: pinError }]);
     }
     const subscriptionId = typeof webhookCfg.subscription_id === 'string' ? webhookCfg.subscription_id : '';
     const renewing = Boolean(subscriptionId) && template?.webhook?.renewMethod === 'PATCH';

@@ -5856,7 +5856,7 @@ paths:
       operationId: enqueueConnectorDelivery
       summary: Queue one connector delivery on the one outbox (reason, audited)
       description: |
-        Package 1 central connector framework (12732). System Admin. Queues one delivery for an enabled, fingerprint-tested connection on automation_event_outbox (the one outbox; dedupe_key makes the enqueue idempotent) and writes the delivery-log row. A disabled connection is 422. `reason` 3 to 1000 characters.
+        Package 1 central connector framework (999995). System Admin. Queues one delivery for an enabled, fingerprint-tested connection on automation_event_outbox (the one outbox; dedupe_key makes the enqueue idempotent) and writes the delivery-log row. A disabled connection is 422. A repeated dedupe_key returns enqueued=false. The subject carries the connector retry policy for the outbox drain. `reason` 3 to 1000 characters.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -5872,7 +5872,7 @@ paths:
               properties:
                 event: {type: string, minLength: 1, maxLength: 120}
                 subject: {type: object, additionalProperties: true}
-                dedupe_key: {type: string, minLength: 1, maxLength: 300}
+                dedupe_key: {type: string, minLength: 1, maxLength: 200}
                 reason: {type: string, minLength: 3, maxLength: 1000}
               additionalProperties: false
       responses:

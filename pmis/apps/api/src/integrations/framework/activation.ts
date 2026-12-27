@@ -8,7 +8,7 @@
  * fingerprint of the exact current configuration (fingerprint.ts). Any
  * edit changes the fingerprint and re-arms the gate. There is no
  * gate-off switch. This module is pure; writes stay in the audited
- * database doors, which enforce the same gate (migration 12732).
+ * database doors, which enforce the same gate (migration 999995).
  */
 import { CONNECTOR_CATALOG, catalogById, type CatalogEntry, type HostingMode } from './catalog';
 import { configFingerprint, evaluateTestGate } from './fingerprint';
@@ -17,6 +17,7 @@ export type { HostingMode };
 
 export interface ConnectorTemplate {
   id: string;
+  key: string;
   provider: string;
   displayName: string;
   authType: CatalogEntry['auth_type'];
@@ -38,7 +39,7 @@ export interface ConnectorTemplate {
 }
 
 const toTemplate = (e: CatalogEntry): ConnectorTemplate => ({
-  id: e.id, provider: e.provider, displayName: e.display_name,
+  id: e.id, key: e.key, provider: e.provider, displayName: e.display_name,
   authType: e.auth_type, hostingModes: e.hosting_modes,
   defaultHostingMode: e.default_hosting_mode, baseUrl: e.base_url,
   testPath: e.test_path, testMethod: e.test_method, authHeader: e.auth_header,

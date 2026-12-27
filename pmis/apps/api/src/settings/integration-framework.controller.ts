@@ -139,4 +139,6 @@ export class IntegrationFrameworkController {
   @Post(':key/oauth/refresh')
   @HttpCode(200)
   oauthRefresh(@Param('key') key: string, @Body() body: unknown) {
-    return thi
+    return this.svc.oauthRefresh(key, body);
+  }
+}

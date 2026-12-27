@@ -109,7 +109,8 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
   ],
   "base_url": "https://graph.microsoft.com",
   "allowed_hosts": [
-   "graph.microsoft.com"
+   "graph.microsoft.com",
+   "login.microsoftonline.com"
   ],
   "test_path": "/v1.0/me",
   "test_method": "GET",
@@ -248,7 +249,9 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
   ],
   "base_url": "https://www.googleapis.com",
   "allowed_hosts": [
-   "www.googleapis.com"
+   "www.googleapis.com",
+   "accounts.google.com",
+   "oauth2.googleapis.com"
   ],
   "test_path": "/oauth2/v3/userinfo",
   "test_method": "GET",
@@ -456,7 +459,10 @@ export const CONNECTOR_CATALOG: readonly CatalogEntry[] = [
   "base_url": "https://www.googleapis.com",
   "allowed_hosts": [
    "www.googleapis.com",
-   "graph.microsoft.com"
+   "graph.microsoft.com",
+   "accounts.google.com",
+   "oauth2.googleapis.com",
+   "login.microsoftonline.com"
   ],
   "test_path": "/calendar/v3/users/me/calendarList",
   "test_method": "GET",
@@ -2861,6 +2867,8 @@ export function pinnedHostError(entry: CatalogEntry | null, baseUrl: unknown): s
   let url: URL;
   try { url = new URL(baseUrl); } catch { return 'The base URL is not a valid URL.'; }
   if (url.protocol !== 'https:') return 'Only an https base URL is allowed.';
+  if (url.username || url.password) return 'A pinned provider URL must not carry credentials.';
+  if (url.port && url.port !== '443') return 'A pinned provider URL must use the standard https port.';
   const host = url.hostname.toLowerCase();
   const ok = entry.allowed_hosts.some((h) => host === h || host.endsWith(`.${h}`));
   return ok ? null
@@ -2869,8 +2877,10 @@ export function pinnedHostError(entry: CatalogEntry | null, baseUrl: unknown): s
 
 /* ---- Acceptance verdict (folded from #4319 connector-acceptance) ---- */
 
-export type AcceptancePhase = 'cold_start' | 'live_test' | 'round_trip';
-export const ACCEPTANCE_PHASES: readonly AcceptancePhase[] = ['cold_start', 'live_test', 'round_trip'];
+export type AcceptancePhase = 'cold_start' | 'live_test' | 'round_trip' | 'diff_review' | 'heartbeat' | 'restore_drill';
+export const ACCEPTANCE_PHASES: readonly AcceptancePhase[] = [
+  'cold_start', 'live_test', 'round_trip', 'diff_review', 'heartbeat', 'restore_drill',
+];
 export const EVIDENCE_MAX_AGE_DAYS = 30;
 
 export interface AcceptanceEvidence {
@@ -2883,9 +2893,11 @@ export interface AcceptanceVerdict {
 }
 
 /**
- * Fail-closed acceptance over the one catalog: a connector is accepted
- * only when cold_start, live_test and round_trip evidence all passed, in
- * order, fresh. Missing, failed, out-of-order, stale or unknown-connector
+ * Fail-closed acceptance over the one catalog (#4319): a connector is
+ * accepted only when cold_start, live_test, round_trip, diff_review,
+ * heartbeat and restore_drill evidence all passed, in order, fresh, with
+ * a named recorder and a concrete detail. Missing, failed, future,
+ * out-of-order, stale, secret-bearing, generic or unknown-connector
  * evidence blocks acceptance and names the blocker.
  */
 export function evaluateAcceptance(
@@ -2909,6 +2921,13 @@ export function evaluateAcceptance(
       const at = Date.parse(latest.at);
       if (!Number.isFinite(at)) { blockers.push(`${phase}:invalid_timestamp`); continue; }
       if (!latest.ok) { blockers.push(`${phase}:failed`); continue; }
+      if (!latest.detail?.trim() || latest.detail.trim().length < 20
+        || !latest.recordedBy?.trim()) { blockers.push(`${phase}:incomplete_evidence`); continue; }
+      if (/(sk-[A-Za-z0-9]{16,}|-----BEGIN|password\s*[:=]\s*\S+|api[_-]?key\s*[:=]\s*\S+)/i.test(latest.detail)
+        || /POST\s+\/sync\b|generic sync|fake webhook|mock response/i.test(latest.detail)) {
+        blockers.push(`${phase}:invalid_evidence`); continue;
+      }
+      if (at > now.getTime() + 5 * 60_000) { blockers.push(`${phase}:future`); continue; }
       if (now.getTime() - at > maxAgeMs) { blockers.push(`${phase}:stale`); continue; }
       if (at < previousAt) { blockers.push(`${phase}:out_of_order`); continue; }
       previousAt = at;
@@ -2916,7 +2935,7 @@ export function evaluateAcceptance(
     return { key: connector.id, accepted: blockers.length === 0, blockers };
   });
   return {
-    accepted: unknownConnectors.length === 0 && connectors.every((c) => c.accepted),
+    accepted: registry.length > 0 && unknownConnectors.length === 0 && connectors.every((c) => c.accepted),
     connectors, unknownConnectors,
   };
 }

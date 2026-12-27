@@ -176,12 +176,12 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     return raw as M365Kind;
   }
 
-  private async context(rawKind: string, viaJob = false): Promise<{ kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> }> {
+  private async context(rawKind: string, viaJob = false, allowDraft = false): Promise<{ kind: M365Kind; cfg: M365Config; secret: ReturnType<typeof parseM365Secret> }> {
     const kind = this.kind(rawKind);
     const s = viaJob
       ? await this.ext.integrationSettingForJob(kind, 'm365_files')
       : await this.ext.integrationSetting(kind);
-    if (!s.enabled) {
+    if (!s.enabled && !allowDraft) {
       throw new ProblemException(403, 'action_forbidden', {
         detail: `${kind === 'sharepoint' ? 'SharePoint' : 'OneDrive'} is off. A System Admin enables it in Settings first.`,
       });
@@ -289,7 +289,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     const b = parse(testBody, raw);
     const kind = this.kind(rawKind);
     try {
-      const ctx = await this.context(rawKind);
+      const ctx = await this.context(rawKind, false, true);
       const { data } = await this.graph(ctx, 'GET', `${this.drive(ctx)}?$select=id,driveType,owner,quota`);
       const detail = {
         drive_id: typeof data.id === 'string' ? data.id : null,
@@ -297,13 +297,18 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         auth_mode: ctx.cfg.auth_mode,
         cloud: ctx.cfg.cloud,
       };
-      return this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_test_record(
+      const recorded = await this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_test_record(
         ${kind}::text, true, ${JSON.stringify(detail)}::jsonb, ${b.reason}::text) AS r`);
+      await this.ext.integrationDoor(Prisma.sql`SELECT ext_test_record(${kind}::text, 'ok'::text,
+        ${'SharePoint / OneDrive connection test passed.'}::text, ${b.reason}::text) AS r`);
+      return recorded;
     } catch (e) {
       const detail = e instanceof ProblemException ? e.opts.detail ?? e.message : 'connection test failed';
       await this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_test_record(
         ${kind}::text, false, ${JSON.stringify({ error: detail })}::jsonb, ${b.reason}::text) AS r`)
         .catch(() => undefined);
+      await this.ext.integrationDoor(Prisma.sql`SELECT ext_test_record(${kind}::text, 'provider_error'::text,
+        ${detail}::text, ${b.reason}::text) AS r`);
       throw e;
     }
   }

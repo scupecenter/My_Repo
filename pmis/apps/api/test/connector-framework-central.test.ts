@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  CONNECTOR_CATALOG, CONNECTOR_TABS, FORM_SECTIONS, catalogById, evaluateAcceptance,
+  CONNECTOR_CATALOG, CONNECTOR_TABS, FORM_SECTIONS, catalogById, evaluateAcceptance, pinnedHostError,
 } from '../src/integrations/framework/catalog';
 import { CONNECTOR_TEMPLATES as ACTIVATION_TEMPLATES } from '../src/integrations/framework/activation';
 import { CONNECTOR_TEMPLATES as LEGACY_TEMPLATES } from '../src/integrations/framework/connector-templates';
@@ -10,13 +10,13 @@ import {
   configFingerprint, evaluateTestGate, stripVolatileConfig,
 } from '../src/integrations/framework/fingerprint';
 import {
-  deliveryDecision, outboxEvent, retryDelayMinutes,
+  deliveryDecision, deliveryLogEntry, dispatchEventCode, outboxEvent, retryDelayMinutes,
 } from '../src/integrations/framework/delivery';
 
 const root = join(__dirname, '..', '..', '..');
 const migration = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
-  '12732_connector_framework_central', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '12732_connector_framework_central.sql'), 'utf8');
+  '999995_connector_framework_central', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '999995_connector_framework_central.sql'), 'utf8');
 const service = readFileSync(join(__dirname, '..', 'src', 'integrations', 'framework',
   'integration-framework.service.ts'), 'utf8');
 const external = readFileSync(join(__dirname, '..', 'src', 'integrations',
@@ -65,14 +65,16 @@ describe('one catalog, nine tabs, five sections (package 1)', () => {
     const now = new Date('2026-12-27T00:00:00Z');
     expect(evaluateAcceptance([], now).accepted).toBe(false);
     const one = CONNECTOR_CATALOG[0]!;
-    const ev = (['cold_start', 'live_test', 'round_trip'] as const).map((phase, i) => ({
+    const ev = (['cold_start', 'live_test', 'round_trip', 'diff_review', 'heartbeat', 'restore_drill'] as const).map((phase, i) => ({
       connector: one.id, phase, ok: true,
-      at: new Date(now.getTime() - (3 - i) * 3600_000).toISOString(),
-      detail: 'proved', recordedBy: 'test',
+      at: new Date(now.getTime() - (6 - i) * 3600_000).toISOString(),
+      detail: 'proved with recorded evidence', recordedBy: 'test',
     }));
     const v = evaluateAcceptance(ev, now, [one]);
     expect(v.accepted).toBe(true);
     expect(evaluateAcceptance([...ev, { ...ev[0]!, connector: 'nope' }], now, [one]).accepted).toBe(false);
+    expect(evaluateAcceptance(ev, now, []).accepted).toBe(false);
+    expect(evaluateAcceptance(ev.map((e) => ({ ...e, at: '2027-01-01T00:00:00Z' })), now, [one]).accepted).toBe(false);
   });
 });
 
@@ -101,6 +103,7 @@ describe('test fingerprint gate', () => {
     expect(evaluateTestGate({ ...ok, at: '2026-12-25T11:00:00Z' }, fp, now).allowed).toBe(false);
     expect(evaluateTestGate({ ...ok, status: 'auth_failed' }, fp, now).allowed).toBe(false);
     expect(evaluateTestGate(null, fp, now).allowed).toBe(false);
+    expect(evaluateTestGate({ ...ok, at: '2026-12-27T13:00:00Z' }, fp, now).allowed).toBe(false);
   });
   it('no smoke_gate off bypass remains in the framework doors', () => {
     expect(service).not.toContain("smoke_gate === 'enforce'");
@@ -125,19 +128,27 @@ describe('retry, dead-letter, outbox, delivery log primitives', () => {
     expect(deliveryDecision(policy, 1, 200).action).toBe('delivered');
   });
   it('outbox event targets automation_event_outbox only, with dedupe key', () => {
-    const e = outboxEvent('zoom', 'meeting.created', { id: 'm1' }, 'zoom:m1:created');
+    const e = outboxEvent('zoom', 'meeting.created', { id: 'm1', connection_key: 'evil' }, 'zoom:m1:created');
     expect(e.table).toBe('automation_event_outbox');
+    expect(e.source).toBe('connector');
+    expect(e.event).toBe('meeting_created');
+    expect(dispatchEventCode('123 bad-event')).toBe('connector_123_bad_event');
     expect(e.dedupe_key).toBe('zoom:m1:created');
     expect(e.subject_key).toContain('zoom');
+    expect(e.subject.connection_key).toBe('zoom');
+    expect(deliveryLogEntry('zoom', 'x', deliveryDecision({ max_attempts: 1, backoff_minutes: [1] }, 1, 200),
+      { action: 'evil' }).detail.action).toBe('delivered');
   });
 });
 
-describe('migration 12732 contract', () => {
+describe('migration 999995 contract', () => {
   it('mirror is byte-identical', () => { expect(mirror).toBe(migration); });
   it('fingerprint gate lives in the database doors, not only the API', () => {
     for (const s of ['intfw_config_fingerprint', 'intfw_connection_save', 'intfw_test_record',
       'intfw_smoke_record', 'ext_setting_save', 'ext_test_record', 'ext_setting_delete',
       'intfw_connection_delete', 'intfw_delivery_enqueue', 'automation_event_outbox',
+      'intfw_oauth_state_save', 'intfw_test_record_auto', 'intfw_enable_with_ext',
+      'integration_circuit_breakers', 'zoom_oauth_tokens', 'm365_oauth_states',
       'FORCE ROW LEVEL SECURITY', 'settings_registry', 'integrations.framework']) {
       expect(migration, s).toContain(s);
     }
@@ -157,5 +168,21 @@ describe('settings screen: one place, nine tabs, five sections', () => {
     expect(ui).toContain('data-testid="intfw-tabs"');
     expect(ui).toContain('data-testid="intfw-sections"');
     expect(ui).toContain('catalog');
+    expect(ui).toContain('intfw-delivery-log');
+    expect(ui).toContain('e.ext_kind ?? e.key');
+    const teams = catalogById('microsoft-teams');
+    expect(pinnedHostError(teams, 'https://login.microsoftonline.com')).toBeNull();
+    expect(pinnedHostError(teams, 'https://evil.example')).not.toBeNull();
+    expect(pinnedHostError(teams, 'https://graph.microsoft.com:8443')).not.toBeNull();
+    const acceptance = readFileSync(join(root, 'tools', 'quality', 'acceptance', 'connector-acceptance.mjs'), 'utf8');
+    expect(acceptance).toContain('catalog.ts');
+    expect(acceptance).not.toContain("id: 'teams', point:");
+    const controller = readFileSync(join(__dirname, '..', 'src', 'settings', 'integration-framework.controller.ts'), 'utf8');
+    expect(controller).toContain('return this.svc.oauthRefresh(key, body);');
+    const m365 = readFileSync(join(__dirname, '..', 'src', 'integrations', 'm365-files.service.ts'), 'utf8');
+    expect(m365).toContain('allowDraft');
+    expect(m365).toContain('ext_test_record');
+    expect(external).toContain("ext_test_record('slack'");
+    expect(service).not.toContain('ext_test_record(${key}::text, ${result.status}::text,\n        ${result.detail}::text, ${b.reason}::text) AS j`).catch');
   });
 });

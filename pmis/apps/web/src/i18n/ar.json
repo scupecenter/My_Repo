@@ -19003,6 +19003,13 @@
     "webhook_secret": "سر Webhook في Jira"
   },
   "intfw": {
+    "sync_interval": "فاصل المزامنة (دقائق)",
+    "pagination": "حجم صفحة التصفح",
+    "retry_max_attempts": "أقصى محاولات إعادة",
+    "retry_backoff": "دقائق التراجع بين المحاولات (مفصولة بفواصل)",
+    "direction": "اتجاه المزامنة",
+    "conflict_policy": "سياسة التعارض",
+    "delivery_log": "سجل الاختبار والتسليم",
     "package": "حزمة",
     "health": "الصحة",
     "template": "قالب الموصل",

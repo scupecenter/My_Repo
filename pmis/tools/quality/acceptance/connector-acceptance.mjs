@@ -1,7 +1,7 @@
 // Connector acceptance gate (points 39-42): a connector may be declared
 // "ready" (activation-only) only with recorded evidence for all four proofs:
 //   39 Cold Start   - clean server, data entered from the UI/settings only,
-//                     no manual .env edit and no code change.
+//                     no manual environment edit and no code change.
 //   40 Live Test    - Test Connection against a real account/endpoint or a
 //                     provider-protocol sandbox/mock; a wrong key is rejected
 //                     clearly and a correct key is reported. A generic
@@ -31,22 +31,19 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-export const CONNECTORS = [
-  { id: 'teams', point: 13, settings: ['tenant_id', 'client_id'], testDoor: '/settings/integrations/external/teams/test-connection', protocol: 'microsoft graph' },
-  { id: 'zoom', point: 14, settings: ['account_id', 'client_id'], testDoor: '/settings/integrations/external/zoom/test', protocol: 'zoom' },
-  { id: 'google_meet', point: 15, settings: ['client_id', 'calendar_id'], testDoor: '/settings/integrations/external/google-meet/test-connection', protocol: 'google calendar' },
-  { id: 'connect', point: 16, settings: ['connect.'], testDoor: '/settings/integrations/external', protocol: 'connect' },
-  { id: 'livekit', point: 17, settings: ['livekit'], testDoor: '/settings/integrations/external', protocol: 'livekit' },
-  { id: 'e2e', point: 18, settings: ['connect.features.e2e'], testDoor: '/settings/integrations/external', protocol: 'e2e' },
-  { id: 'ai_assistant', point: 19, settings: ['ai.'], testDoor: '/settings/integrations/external', protocol: 'ai' },
-  { id: 'ai_providers', point: 20, settings: ['ai.'], testDoor: '/settings/integrations/external', protocol: 'openrouter' },
-  { id: 'voice_translation', point: 21, settings: ['translation'], testDoor: '/settings/integrations/external', protocol: 'transcription' },
-  { id: 'sharepoint_onedrive', point: 22, settings: ['tenant_id', 'client_id'], testDoor: '/settings/integrations/external/{kind}/files/test', protocol: 'microsoft graph' },
-  { id: 'push', point: 23, settings: ['push'], testDoor: '/settings/integrations/external', protocol: 'vapid' },
-  { id: 'smtp', point: 24, settings: ['smtp'], testDoor: '/settings/integrations/external', protocol: 'smtp' },
-  { id: 'calendar_sync', point: 25, settings: ['calendar'], testDoor: '/settings/integrations/external', protocol: 'calendar' },
-  { id: 'background_jobs', point: 26, settings: ['jobs'], testDoor: '/settings/integrations/external', protocol: 'skip locked' },
-];
+const catalogText = readFileSync(join(here, '..', '..', '..', 'apps', 'api', 'src',
+  'integrations', 'framework', 'catalog.ts'), 'utf8');
+const catalogStart = catalogText.indexOf('[', catalogText.indexOf('=', catalogText.indexOf('CONNECTOR_CATALOG')));
+const catalogEnd = catalogText.indexOf('] as unknown', catalogStart) + 1;
+const catalog = JSON.parse(catalogText.slice(catalogStart, catalogEnd));
+/** Derived from THE one catalog (package 1): every available connector, no second list. */
+export const CONNECTORS = catalog.filter((e) => e.status === 'available').map((e) => ({
+  id: e.key === 'sharepoint' ? 'sharepoint_onedrive' : e.key,
+  point: e.package,
+  settings: [`integrations.connector.${e.id.replaceAll('-', '_')}`, ...e.required_fields],
+  testDoor: '/settings/integrations/connections/{key}/test',
+  protocol: e.provider,
+}));
 export const EVIDENCE_FIELDS = ['coldStart', 'liveTest', 'roundTrip', 'diffReview', 'heartbeat', 'restoreDrill'];
 const SECRET_RE = /(sk-[A-Za-z0-9]{16,}|-----BEGIN|password\s*[:=]\s*\S+|api[_-]?key\s*[:=]\s*\S+)/i;
 const GENERIC_RE = /POST\s+\/sync\b|generic sync|fake webhook|mock response/i;

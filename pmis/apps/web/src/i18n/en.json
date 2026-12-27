@@ -19003,6 +19003,13 @@
     "webhook_secret": "Jira webhook secret"
   },
   "intfw": {
+    "sync_interval": "Sync interval (minutes)",
+    "pagination": "Pagination page size",
+    "retry_max_attempts": "Retry max attempts",
+    "retry_backoff": "Retry backoff minutes (comma separated)",
+    "direction": "Sync direction",
+    "conflict_policy": "Conflict policy",
+    "delivery_log": "Test & delivery log",
     "package": "Package",
     "health": "Health",
     "template": "Connector template",

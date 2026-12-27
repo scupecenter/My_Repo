@@ -1790,8 +1790,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       // The ext row carries the same fingerprint proof the DB gate reads.
       await this.door(Prisma.sql`SELECT ext_test_record(${kind}::text,
         ${gate.ok ? 'ok' : 'provider_error'}::text,
-        ${gate.ok ? 'smoke gate passed' : 'smoke gate failed'}::text, ${reasonText}::text) AS r`)
-        .catch(() => undefined);
+        ${gate.ok ? 'smoke gate passed' : 'smoke gate failed'}::text, ${reasonText}::text) AS r`);
       const recorded = await this.door(Prisma.sql`SELECT intfw_smoke_record(${kind}::text,
         ${gate.ok}::boolean, ${JSON.stringify({ checks, missing_checks: gate.missing_checks,
           failed_checks: gate.failed_checks,
@@ -1800,9 +1799,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       return { ok: gate.ok, checks, missing_checks: gate.missing_checks,
         failed_checks: gate.failed_checks, connection: recorded };
     } catch {
-      // The provider test result stands even if the framework mirror is not
-      // adopted yet; the gate outcome is still returned, never hidden.
-      return { ok: gate.ok, checks, missing_checks: gate.missing_checks, failed_checks: gate.failed_checks };
+      // A proof that could not be recorded never activates the connector.
+      return { ok: false, checks, missing_checks: gate.missing_checks,
+        failed_checks: [...gate.failed_checks, 'test_proof_record'] };
     }
   }
 
@@ -3408,8 +3407,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       try {
         // Persist the proof against the freshest stored row, preserving its enabled state,
         // config and sealed secret; only the server-only proof entry changes.
-        await this.door(Prisma.sql`SELECT ext_test_record('jira'::text, 'ok'::text,
-          ${'Jira connection test passed.'}::text, ${b.reason}::text) AS r`).catch(() => undefined);
+        if (JSON.stringify(config) === JSON.stringify(s.config) && secret === s.secret) {
+          await this.door(Prisma.sql`SELECT ext_test_record('jira'::text, 'ok'::text,
+            ${'Jira connection test passed.'}::text, ${b.reason}::text) AS r`);
+        }
         const fresh = await this.setting('jira');
         const freshConfig = { ...withoutJiraActivationProof(fresh.config),
           [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, jiraSecrets(secret).apiToken, proofExpiresAt) };
@@ -3435,9 +3436,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const fresh = await this.setting('jira');
       const proof = fresh.config[JIRA_ACTIVATION_PROOF_KEY];
       if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, jiraSecrets(secret).apiToken)) return;
+      await this.door(Prisma.sql`SELECT ext_test_record('jira'::text, 'provider_error'::text,
+        ${'Jira connection test failed.'}::text, ${reason}::text) AS r`);
       await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
         ${JSON.stringify(withoutJiraActivationProof(fresh.config))}::jsonb, ${null}::text, false::boolean, ${reason}::text) AS r`);
-    } catch { /* the failed test result stands; no proof is created here */ }
+    } catch (e) { throw e; }
   }
 
   /** Native Jira webhook delivery (public): X-Hub-Signature verified against the
@@ -4048,6 +4051,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       status: result.ok ? 'sent' : 'failed', note: String(result.detail ?? ''),
       detail: { mode: result.mode, ok: result.ok === true },
     })}::jsonb, ${b.reason}::text) AS r`);
+    await this.door(Prisma.sql`SELECT ext_test_record('slack'::text,
+      ${result.ok ? 'ok' : 'provider_error'}::text,
+      ${String(result.detail ?? 'Slack connection test.')}::text, ${b.reason}::text) AS r`);
     return result;
   }
 
@@ -4097,6 +4103,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       status: error ? 'failed' : 'sent', note: error ?? 'connection test ok',
       detail: { mode, ok: error === null },
     })}::jsonb, ${b.reason}::text) AS r`);
+    await this.door(Prisma.sql`SELECT ext_test_record('slack'::text,
+      ${error === null ? 'ok' : 'provider_error'}::text,
+      ${error ?? 'Slack connection test passed.'}::text, ${b.reason}::text) AS r`);
     if (error === null) await this.touchConnectorSeen('slack');
     return {
       ok: error === null, mode, enabled: s.enabled, message_id: recorded.id ?? null, team,

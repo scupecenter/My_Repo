@@ -6,7 +6,7 @@
  * recorded against the fingerprint of the exact configuration being
  * enabled. Any edit to provider, auth type or config changes the
  * fingerprint, and any secret/token change invalidates the stored proof
- * in the database door itself (migration 12732), so a changed connection
+ * in the database door itself (migration 999995), so a changed connection
  * must be saved as a draft, tested, then enabled — Draft -> Test -> Enable.
  * There is no gate-off switch and no environment bypass.
  *
@@ -112,7 +112,8 @@ export function evaluateTestGate(
       detail: 'The settings changed after the successful test; run Test Connection on this exact configuration, then enable.' };
   }
   const at = Date.parse(recorded.at);
-  if (!Number.isFinite(at) || now.getTime() - at > maxAgeHours * 3_600_000) {
+  if (!Number.isFinite(at) || at > now.getTime() + 5 * 60_000
+    || now.getTime() - at > maxAgeHours * 3_600_000) {
     return { allowed: false, reason: 'test_stale',
       detail: `The successful Test Connection is older than ${maxAgeHours} hours; run it again, then enable.` };
   }

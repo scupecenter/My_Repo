@@ -3,7 +3,7 @@
  * dead-letter policy, ONE outbox (automation_event_outbox) and ONE
  * delivery-log shape for every connector. Each connector package adopts
  * these instead of building a parallel queue, table or retry loop.
- * Pure functions: the database door intfw_delivery_enqueue (12732) is
+ * Pure functions: the database door intfw_delivery_enqueue (999995) is
  * the only writer, and it writes automation_event_outbox + intfw_events.
  */
 
@@ -31,9 +31,19 @@ export function retryPolicyOf(config: Record<string, unknown> | null | undefined
 
 /** Delay before the next attempt (attempt is 1-based, the attempt that just failed). */
 export function retryDelayMinutes(policy: RetryPolicy, attempt: number): number {
-  const ladder = policy.backoff_minutes.length ? policy.backoff_minutes : DEFAULT_RETRY_POLICY.backoff_minutes;
-  const idx = Math.min(Math.max(attempt, 1) - 1, ladder.length - 1);
+  const safePolicy = retryPolicyOf({ retry: policy });
+  const ladder = safePolicy.backoff_minutes;
+  const safeAttempt = Number.isFinite(attempt) ? Math.max(1, Math.trunc(attempt)) : 1;
+  const idx = Math.min(safeAttempt - 1, ladder.length - 1);
   return ladder[idx]!;
+}
+
+/** automation_emit_dispatch event code: [a-z][a-z0-9_]{1,60}. */
+export function dispatchEventCode(event: string): string {
+  const normalized = event.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  const code = /^[a-z]/.test(normalized) ? normalized : `connector_${normalized}`;
+  return (code.length >= 2 ? code : 'connector_event').slice(0, 61).replace(/_+$/g, '') || 'connector_event';
 }
 
 export type DeliveryAction = 'delivered' | 'retry' | 'dead_letter';
@@ -57,18 +67,20 @@ export function deliveryDecision(
   if (http !== null && http >= 200 && http < 300) {
     return { action: 'delivered', delay_minutes: 0, detail: `Delivered (HTTP ${http}).` };
   }
+  const safePolicy = retryPolicyOf({ retry: policy });
+  const safeAttempt = Number.isFinite(attempt) ? Math.max(1, Math.trunc(attempt)) : 1;
   const retryable = http === null || http === 429 || http >= 500;
   if (!retryable) {
     return { action: 'dead_letter', delay_minutes: 0,
       detail: `Permanent provider refusal (HTTP ${http}); moved to dead-letter for review and replay.` };
   }
-  if (attempt >= policy.max_attempts) {
+  if (safeAttempt >= safePolicy.max_attempts) {
     return { action: 'dead_letter', delay_minutes: 0,
-      detail: `Failed ${attempt} attempt(s); moved to dead-letter for review and replay.` };
+      detail: `Failed ${safeAttempt} attempt(s); moved to dead-letter for review and replay.` };
   }
-  const delay = retryDelayMinutes(policy, attempt);
+  const delay = retryDelayMinutes(safePolicy, safeAttempt);
   return { action: 'retry', delay_minutes: delay,
-    detail: `Attempt ${attempt} failed${http ? ` (HTTP ${http})` : ''}; retrying in ${delay} minute(s).` };
+    detail: `Attempt ${safeAttempt} failed${http ? ` (HTTP ${http})` : ''}; retrying in ${delay} minute(s).` };
 }
 
 export interface OutboxEvent {
@@ -89,9 +101,9 @@ export function outboxEvent(
 ): OutboxEvent {
   return {
     table: 'automation_event_outbox',
-    source: `connector:${connectionKey}`,
-    event,
-    subject: { connection_key: connectionKey, ...subject },
+    source: 'connector',
+    event: dispatchEventCode(event),
+    subject: { ...subject, connection_key: connectionKey, original_event: event },
     subject_key: `connector:${connectionKey}`,
     dedupe_key: dedupeKey,
     status: 'pending',
@@ -114,7 +126,7 @@ export function deliveryLogEntry(
     connection_key: connectionKey,
     event_type: eventType,
     status: decision.action === 'delivered' ? 'ok' : 'failed',
-    detail: { action: decision.action, delay_minutes: decision.delay_minutes,
-      detail: decision.detail, ...extra },
+    detail: { ...extra, action: decision.action, delay_minutes: decision.delay_minutes,
+      detail: decision.detail },
   };
 }
