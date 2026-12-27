@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KIND_FIELDS, pruneConfig } from './ExternalIntegrations';
+import { KIND_FIELDS, jiraProjectRows, jiraProjectsConfig, pruneConfig } from './ExternalIntegrations';
 
 /** Activation-only: every kind exposes its full config surface on the settings screen. */
 describe('External integrations settings fields', () => {
@@ -54,6 +54,25 @@ describe('External integrations settings fields', () => {
       .toEqual(['organizer', 'organization', 'organizationAndFederated', 'everyone', 'invited']);
     expect(field('teams', 'notify_on')?.options?.map((o) => o.value))
       .toEqual(expect.arrayContaining(['meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready']));
+  });
+
+  it('round-trips the multi-project Jira editor rows through config', () => {
+    expect(jiraProjectRows({ project_key: 'OPS' })).toEqual([{ project_key: 'OPS' }]);
+    expect(jiraProjectRows({ project_keys: ['OPS', 'DEV'] })).toEqual([{ project_key: 'OPS' }, { project_key: 'DEV' }]);
+    const rows = [
+      { project_key: ' ops ', direction: 'two_way', status_map: { Done: 'closed' } },
+      { project_key: 'dev', direction: 'inbound', field_mapping: { summary: 'title' } },
+      { project_key: '  ' },
+    ];
+    expect(jiraProjectsConfig(rows)).toEqual({
+      projects: [
+        { project_key: 'OPS', direction: 'two_way', status_map: { Done: 'closed' } },
+        { project_key: 'DEV', direction: 'inbound', field_mapping: { summary: 'title' } },
+      ],
+      project_key: 'OPS',
+      project_keys: ['OPS', 'DEV'],
+    });
+    expect(jiraProjectsConfig([])).toEqual({ projects: undefined, project_keys: undefined });
   });
 
   it('omits empty fields so the server schema never sees an empty URL or enum', () => {

@@ -1122,7 +1122,7 @@ type JiraSyncRun = { id: string; trigger: string; direction: string; status: str
 export const useJiraLinks = () => useQuery({ queryKey: ['jira-links'], queryFn: () => api.get<{ items: SyncLink[]; events: unknown[] }>('/settings/integrations/external/jira/sync/links') });
 export const useSaveJiraLink = () => {
   const qc = useQueryClient();
-  return useMutation<SyncLink, ApiError, { entity_type: string; local_id: string; external_id: string; external_key?: string; direction?: string; local_version?: string; external_version?: string; payload?: Record<string, unknown>; reason: string }>({
+  return useMutation<SyncLink, ApiError, { entity_type: string; local_id: string; external_id?: string; external_key?: string; direction?: string; local_version?: string; external_version?: string; payload?: Record<string, unknown>; reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/jira/sync/links', { body }),
     onSettled: () => refresh(qc, 'jira-links'),
   });
