@@ -57205,6 +57205,23 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /mailbox/messages/{id}/attachments:
+    get:
+      operationId: mailboxAttachments
+      summary: Downloaded attachment metadata for one message (owner only)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Attachments } }
+  /mailbox/attachments/{id}/download:
+    get:
+      operationId: mailboxAttachmentDownload
+      summary: One attachment's bytes as base64 (owner only)
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Attachment bytes } }
+  /mailbox/gmail/push:
+    post:
+      operationId: mailboxGmailPush
+      summary: Gmail Pub/Sub push receiver (public; Google OIDC token verified)
+      responses: { '200': { description: Recorded } }
   /mailbox/sync-log:
     get:
       tags: [mailbox]

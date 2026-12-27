@@ -30,3 +30,27 @@ describe('mail IMAP attachments + Gmail watch/history (17+49)', () => {
     expect(sql).toContain('"enabled":false');
   });
 });
+
+import { decodeImapPart, parseImapAttachments, parsePubSubPush } from '../src/mailbox/providers';
+
+describe('IMAP attachment bytes + Gmail Pub/Sub receiver (17+49 completion)', () => {
+  const structure = '(("text" "plain" NIL NIL NIL "7bit" 100 5)("application" "pdf" ("name" "a.pdf") NIL NIL "base64" 200 NIL ("attachment" ("filename" "a.pdf")) NIL) "mixed" ("boundary" "x") NIL NIL)';
+  it('parses attachment parts with section, filename, encoding; inline images are not attachments', () => {
+    expect(parseImapAttachments(structure)).toEqual([
+      { section: '2', filename: 'a.pdf', content_type: 'application/pdf', encoding: 'base64', size: 200 }]);
+    const inline = '(("text" "html" NIL NIL NIL "7bit" 100 5)("image" "png" ("name" "logo.png") NIL "<cid>" "base64" 300 NIL ("inline" ("filename" "logo.png")) NIL) "related" NIL NIL NIL)';
+    expect(parseImapAttachments(inline)).toEqual([]);
+    expect(imapHasAttachments(inline)).toBe(false);
+  });
+  it('decodes base64 and quoted-printable part bytes', () => {
+    expect(decodeImapPart(Buffer.from('hello').toString('base64'), 'base64').toString()).toBe('hello');
+    expect(decodeImapPart('caf=C3=A9', 'quoted-printable').toString()).toBe('café');
+  });
+  it('parses a Pub/Sub push envelope and refuses junk', () => {
+    const data = Buffer.from(JSON.stringify({ emailAddress: 'a@example.com', historyId: '987' })).toString('base64');
+    expect(parsePubSubPush({ message: { data, messageId: 'm1' }, subscription: 'projects/p/subscriptions/s' }))
+      .toEqual({ email: 'a@example.com', historyId: '987', messageId: 'm1' });
+    expect(parsePubSubPush({ message: { data: '!!!' } })).toBeNull();
+    expect(parsePubSubPush(null)).toBeNull();
+  });
+});

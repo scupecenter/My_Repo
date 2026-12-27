@@ -334,9 +334,22 @@ export function gmailRawMessage(input: {
 
 interface GmailPart {
   mimeType?: string;
-  body?: { data?: string };
+  body?: { data?: string; attachmentId?: string; size?: number };
   parts?: GmailPart[];
   filename?: string;
+}
+
+export interface GmailAttachmentRef { filename: string; content_type: string; attachment_id: string; size: number }
+/** Attachment parts of a Gmail payload (filename + attachmentId), for byte download. */
+export function gmailAttachmentRefs(part: GmailPart | undefined): GmailAttachmentRef[] {
+  if (!part) return [];
+  const out: GmailAttachmentRef[] = [];
+  if (part.filename && part.body?.attachmentId) {
+    out.push({ filename: part.filename, content_type: part.mimeType ?? 'application/octet-stream',
+      attachment_id: part.body.attachmentId, size: part.body.size ?? 0 });
+  }
+  for (const child of part.parts ?? []) out.push(...gmailAttachmentRefs(child));
+  return out;
 }
 
 function gmailBodyText(part: GmailPart | undefined, mime: string): string {

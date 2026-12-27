@@ -17,10 +17,10 @@
  */
 
 import { request as httpsRequest } from 'node:https';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
 import { isBlockedAddress, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
-import { gmailRawMessage, parseGmailMessage, scrubMailSecrets } from './mail-connector';
+import { gmailAttachmentRefs, gmailRawMessage, parseGmailMessage, scrubMailSecrets } from './mail-connector';
 
 export interface MailboxAccountShape {
   id: string;
@@ -42,6 +42,7 @@ export interface ProviderMessage {
   received_at?: string;
   is_read?: boolean;
   has_attachments?: boolean;
+  attachments?: ProviderAttachment[];
   thread_id?: string;
   labels?: string[];
   custom_fields?: Record<string, unknown>;
@@ -56,7 +57,7 @@ interface ProviderFetch {
 
 export interface MailProvider {
   /** A cheap reachability + credential check (connect). Throws with a one-line reason. */
-  check(): Promise<void>;
+  check(): Promise<{ historyId?: string } | void>;
   fetch(cursor: string | null, limit: number): Promise<ProviderFetch>;
   send(to: string, subject: string, bodyText: string, idempotencyKey?: string): Promise<string>;
 }
@@ -64,10 +65,165 @@ export interface MailProvider {
 
 /** IMAP BODYSTRUCTURE carries an attachment part (disposition attachment or a named non-text part). */
 export function imapHasAttachments(structure: string): boolean {
-  const t = structure.toLowerCase();
-  if (t.includes('"attachment"')) return true;
-  // multipart with a named part that is not text/plain|html
-  return t.includes('"mixed"') && /"(application|image|audio|video|message)"/.test(t) && t.includes('"name"');
+  return parseImapAttachments(structure).length > 0;
+}
+
+
+export interface ProviderAttachment {
+  filename: string;
+  content_type: string;
+  size: number;
+  sha256: string;
+  content_b64: string;
+}
+
+/** One attachment part of an IMAP BODYSTRUCTURE, with its fetch section. */
+export interface ImapAttachmentPart {
+  section: string;
+  filename: string;
+  content_type: string;
+  encoding: string;
+  size: number;
+}
+
+type SExpr = string | null | SExpr[];
+
+/** Minimal BODYSTRUCTURE s-expression parser (quoted strings, NIL, numbers, lists). */
+function parseSExpr(src: string): SExpr {
+  let i = 0;
+  const skip = () => { while (i < src.length && /\s/.test(src[i]!)) i += 1; };
+  const parse = (): SExpr => {
+    skip();
+    if (src[i] === '(') {
+      i += 1;
+      const out: SExpr[] = [];
+      for (;;) {
+        skip();
+        if (i >= src.length || src[i] === ')') { i += 1; return out; }
+        out.push(parse());
+      }
+    }
+    if (src[i] === '"') {
+      i += 1;
+      let s = '';
+      while (i < src.length && src[i] !== '"') {
+        if (src[i] === '\\' && i + 1 < src.length) i += 1;
+        s += src[i]; i += 1;
+      }
+      i += 1;
+      return s;
+    }
+    const start = i;
+    while (i < src.length && !/[\s()]/.test(src[i]!)) i += 1;
+    const atom = src.slice(start, i);
+    return atom === 'NIL' || atom === '' ? null : atom;
+  };
+  return parse();
+}
+
+const strAt = (v: SExpr, idx: number): string => {
+  const x = Array.isArray(v) ? v[idx] : null;
+  return typeof x === 'string' ? x : '';
+};
+function paramOf(params: SExpr, key: string): string {
+  if (!Array.isArray(params)) return '';
+  for (let i = 0; i + 1 < params.length; i += 2) {
+    if (typeof params[i] === 'string' && (params[i] as string).toLowerCase() === key
+      && typeof params[i + 1] === 'string') return params[i + 1] as string;
+  }
+  return '';
+}
+
+/**
+ * Attachment parts of a BODYSTRUCTURE: disposition "attachment", or a
+ * filename/name on a non-text part that is not inline. Inline images
+ * (disposition inline) are not attachments — that was the false positive.
+ * Section numbers follow IMAP part numbering (multipart children 1..n,
+ * nested multipart 1.1, 1.2, ...; a single-part message is section 1).
+ */
+export function parseImapAttachments(structure: string): ImapAttachmentPart[] {
+  const root = parseSExpr(structure);
+  const out: ImapAttachmentPart[] = [];
+  const walk = (node: SExpr, section: string): void => {
+    if (!Array.isArray(node) || node.length === 0) return;
+    if (Array.isArray(node[0])) {
+      // multipart: children until the subtype string
+      let child = 0;
+      for (const part of node) {
+        if (!Array.isArray(part)) break;
+        child += 1;
+        walk(part, section === '' ? String(child) : `${section}.${child}`);
+      }
+      return;
+    }
+    const type = strAt(node, 0).toLowerCase();
+    const subtype = strAt(node, 1).toLowerCase();
+    if (!type || type === 'multipart') return;
+    const params = node[2] ?? null;
+    const encoding = (strAt(node, 5) || '7bit').toLowerCase();
+    const size = Number(strAt(node, 6)) || 0;
+    // disposition is the first list/string after size (text parts carry a
+    // line count first); scan the tail for ("attachment"|"inline" ...)
+    let disposition = '';
+    let filename = '';
+    for (let i = 7; i < node.length; i += 1) {
+      const el = node[i];
+      if (Array.isArray(el) && typeof el[0] === 'string'
+        && ['attachment', 'inline'].includes((el[0] as string).toLowerCase())) {
+        disposition = (el[0] as string).toLowerCase();
+        filename = paramOf(el[1] ?? null, 'filename');
+        break;
+      }
+      if (typeof el === 'string' && ['attachment', 'inline'].includes(el.toLowerCase())) {
+        disposition = el.toLowerCase();
+        break;
+      }
+    }
+    filename = filename || paramOf(params, 'name');
+    const isAttachment = disposition === 'attachment'
+      || (disposition !== 'inline' && filename !== '' && type !== 'text');
+    if (isAttachment) {
+      out.push({ section: section === '' ? '1' : section,
+        filename: filename || `attachment-${section || '1'}`,
+        content_type: `${type}/${subtype || 'octet-stream'}`, encoding, size });
+    }
+  };
+  walk(root, '');
+  return out;
+}
+
+/** Decode one fetched IMAP part body to its real bytes. */
+export function decodeImapPart(raw: string, encoding: string): Buffer {
+  const enc = encoding.toLowerCase();
+  if (enc === 'base64') return Buffer.from(raw.replace(/[^A-Za-z0-9+/=]/g, ''), 'base64');
+  if (enc === 'quoted-printable') {
+    const bytes: number[] = [];
+    const text = raw.replace(/=\r?\n/g, '');
+    for (let i = 0; i < text.length; i += 1) {
+      if (text[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(text.slice(i + 1, i + 3))) {
+        bytes.push(Number.parseInt(text.slice(i + 1, i + 3), 16));
+        i += 2;
+      } else bytes.push(text.charCodeAt(i) & 0xff);
+    }
+    return Buffer.from(bytes);
+  }
+  return Buffer.from(raw, 'utf8');
+}
+
+/** Gmail Pub/Sub push envelope: {message:{data:base64({emailAddress,historyId}),messageId}}. */
+export function parsePubSubPush(body: unknown): { email: string; historyId: string; messageId: string } | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const message = (body as Record<string, unknown>).message as Record<string, unknown> | undefined;
+  if (!message || typeof message.data !== 'string') return null;
+  try {
+    const decoded = JSON.parse(Buffer.from(message.data, 'base64').toString('utf8')) as Record<string, unknown>;
+    const email = typeof decoded.emailAddress === 'string' ? decoded.emailAddress.trim().toLowerCase() : '';
+    const historyId = typeof decoded.historyId === 'string' || typeof decoded.historyId === 'number'
+      ? String(decoded.historyId) : '';
+    if (!email.includes('@') || !/^\d+$/.test(historyId)) return null;
+    return { email, historyId,
+      messageId: typeof message.messageId === 'string' ? message.messageId : `gmail-push:${email}:${historyId}` };
+  } catch { return null; }
 }
 
 /** Gmail history.list path (watch/history sync, package 49), page-token paginated. */
@@ -466,6 +622,37 @@ class ImapProvider implements MailProvider {
         const body = /BODY\[TEXT\]<0>\s*\{?\d*\}?\r?\n([\s\S]*)/i.exec(p)?.[1] ?? '';
         const flags = /FLAGS \(([^)]*)\)/i.exec(p)?.[1] ?? '';
         const uid = /\bUID (\d+)/i.exec(p)?.[1] ?? (/^\s*(\d+)/.exec(p)?.[1] ?? `${total}`);
+        // Real attachment bytes: parse BODYSTRUCTURE, then BODY.PEEK each
+        // attachment section (bounded count/size) and decode it. The flag
+        // below is true only when bytes actually arrived.
+        const attachments: ProviderAttachment[] = [];
+        const bsAt = p.toUpperCase().indexOf('BODYSTRUCTURE ');
+        if (bsAt >= 0 && /^\d+$/.test(uid)) {
+          let depth = 0; let end = -1;
+          for (let i = bsAt + 'BODYSTRUCTURE '.length; i < p.length; i += 1) {
+            if (p[i] === '(') depth += 1;
+            else if (p[i] === ')') { depth -= 1; if (depth === 0) { end = i + 1; break; } }
+          }
+          const structure = end > 0 ? p.slice(bsAt + 'BODYSTRUCTURE '.length, end) : '';
+          for (const part of parseImapAttachments(structure).slice(0, 20)) {
+            if (part.size > 10 * 1024 * 1024) continue;
+            const fetched = await talk(`UID FETCH ${uid} (BODY.PEEK[${part.section}])`);
+            const literal = /\{(\d+)\}\r?\n/.exec(fetched);
+            let rawPart = '';
+            if (literal) {
+              const start = (literal.index ?? 0) + literal[0].length;
+              rawPart = fetched.slice(start, start + Number(literal[1]));
+            } else {
+              rawPart = fetched.split(/\r?\n/).filter((l) => !l.startsWith('*') && !/^A\d+ /.test(l)).join('\n');
+            }
+            const bytes = decodeImapPart(rawPart, part.encoding);
+            if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) continue;
+            attachments.push({ filename: part.filename.slice(0, 255),
+              content_type: part.content_type, size: bytes.length,
+              sha256: createHash('sha256').update(bytes).digest('hex'),
+              content_b64: bytes.toString('base64') });
+          }
+        }
         messages.push({
           id: `imap:uid:${uid}`,
           folder: 'inbox',
@@ -478,7 +665,8 @@ class ImapProvider implements MailProvider {
           body_html: null,
           received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,
           is_read: flags.includes('\\Seen'),
-          has_attachments: imapHasAttachments(p),
+          has_attachments: attachments.length > 0,
+          attachments,
         });
       }
       return { messages, cursor: from > 1 ? `imap:${from - 1}` : null };
@@ -642,7 +830,7 @@ class GmailProvider implements MailProvider {
     });
   }
 
-  async check(): Promise<void> {
+  async check(): Promise<{ historyId?: string }> {
     const profile = await this.api('/users/me/profile');
     const email = typeof profile.emailAddress === 'string' ? profile.emailAddress.toLowerCase() : '';
     if (email !== '' && email !== this.acc.email_address.trim().toLowerCase()) {
@@ -652,7 +840,9 @@ class GmailProvider implements MailProvider {
     // the Gmail watch so history sync is push-notified; expiry is ~7 days and every
     // check renews it. Without a topic, history/list polling below still syncs.
     const topic = typeof this.acc.config.pubsub_topic === 'string' ? this.acc.config.pubsub_topic.trim() : '';
-    if (topic) await this.watch(topic);
+    const historyId = topic ? await this.watch(topic)
+      : (typeof profile.historyId === 'string' ? profile.historyId : '');
+    return historyId ? { historyId } : {};
   }
 
   /** POST /users/me/watch — returns the historyId the next history sync starts from. */
@@ -665,21 +855,49 @@ class GmailProvider implements MailProvider {
     return typeof r.historyId === 'string' ? r.historyId : '';
   }
 
-  /** History sync: every message added since startHistoryId, page-token paginated to the end. */
-  async historyFetch(startHistoryId: string, limit: number): Promise<ProviderFetch> {
+  /** One full message plus its real attachment bytes (bounded count/size). */
+  private async fullMessage(id: string): Promise<ProviderMessage> {
+    const full = await this.api(`/users/me/messages/${encodeURIComponent(id)}?format=full`);
+    const msg = parseGmailMessage(full) as ProviderMessage;
+    const payload = (full.payload ?? {}) as Parameters<typeof gmailAttachmentRefs>[0];
+    const attachments: ProviderAttachment[] = [];
+    for (const ref of gmailAttachmentRefs(payload).slice(0, 20)) {
+      if (ref.size > 10 * 1024 * 1024) continue;
+      const got = await this.api(
+        `/users/me/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(ref.attachment_id)}`);
+      if (typeof got.data !== 'string' || !got.data) continue;
+      const bytes = Buffer.from(got.data, 'base64url');
+      if (bytes.length === 0 || bytes.length > 10 * 1024 * 1024) continue;
+      attachments.push({ filename: ref.filename.slice(0, 255), content_type: ref.content_type,
+        size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
+        content_b64: bytes.toString('base64') });
+    }
+    msg.attachments = attachments;
+    msg.has_attachments = attachments.length > 0;
+    return msg;
+  }
+
+  /**
+   * History sync: EVERY message added since startHistoryId, page-token
+   * paginated to the end. The page size is not a sync ceiling: limit is a
+   * page hint only and nothing above it is dropped — the cursor advances
+   * to the newest historyId only after all pages are read.
+   */
+  async historyFetch(startHistoryId: string, _limit: number): Promise<ProviderFetch> {
     const messages: ProviderMessage[] = [];
+    const seen = new Set<string>();
     let pageToken: string | null = null;
     let lastHistoryId = startHistoryId;
     do {
       const page = await this.api(gmailHistoryPath(startHistoryId, pageToken));
       if (typeof page.historyId === 'string' && page.historyId) lastHistoryId = page.historyId;
       for (const id of parseGmailHistoryIds(page)) {
-        if (messages.length >= Math.max(limit, 1)) break;
-        const full = await this.api(`/users/me/messages/${encodeURIComponent(id)}?format=full`);
-        messages.push(parseGmailMessage(full) as ProviderMessage);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        messages.push(await this.fullMessage(id));
       }
       pageToken = typeof page.nextPageToken === 'string' && page.nextPageToken !== '' ? page.nextPageToken : null;
-    } while (pageToken && messages.length < Math.max(limit, 1));
+    } while (pageToken);
     return { messages, cursor: `gmail-history:${lastHistoryId}`, more: false };
   }
 
@@ -698,11 +916,17 @@ class GmailProvider implements MailProvider {
     const messages: ProviderMessage[] = [];
     for (const ref of refs) {
       if (typeof ref.id !== 'string' || ref.id === '') continue;
-      const full = await this.api(`/users/me/messages/${encodeURIComponent(ref.id)}?format=full`);
-      messages.push(parseGmailMessage(full) as ProviderMessage);
+      messages.push(await this.fullMessage(ref.id));
     }
     const next = typeof list.nextPageToken === 'string' && list.nextPageToken !== '' ? list.nextPageToken : null;
-    return { messages, cursor: next };
+    if (next) return { messages, cursor: next };
+    // List exhausted: hand the next sync a history cursor so it reads only
+    // what changed (watch/Pub/Sub then advances it), never a full re-list.
+    const profile = await this.api('/users/me/profile').catch(() => ({} as Record<string, unknown>));
+    const historyId = typeof profile.historyId === 'string' ? profile.historyId : '';
+    return historyId
+      ? { messages, cursor: `gmail-history:${historyId}`, more: false }
+      : { messages, cursor: null };
   }
 
   async send(to: string, subject: string, bodyText: string, idempotencyKey?: string): Promise<string> {

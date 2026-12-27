@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { ExternalCall } from '../common/decorators';
+import { Public } from '../auth/decorators';
 import { MailboxService } from './mailbox.service';
 
 /**
@@ -63,6 +64,24 @@ export class MailboxController {
   @Get('messages/:id')
   message(@Param('id') id: string) {
     return this.svc.message(id);
+  }
+
+  @Get('messages/:id/attachments')
+  attachments(@Param('id') id: string) {
+    return this.svc.attachments(id);
+  }
+
+  @Get('attachments/:id/download')
+  attachmentDownload(@Param('id') id: string) {
+    return this.svc.attachmentDownload(id);
+  }
+
+  /** Gmail Pub/Sub push (public; Google OIDC token is the gate). */
+  @Public()
+  @Post('gmail/push')
+  @HttpCode(200)
+  gmailPush(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
+    return this.svc.gmailPush(body, authorization);
   }
 
   @Post('messages/:id/read')

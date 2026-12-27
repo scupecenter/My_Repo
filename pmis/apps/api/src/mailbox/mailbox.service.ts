@@ -7,7 +7,8 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { sanitizeHtml } from '../library/sanitize';
-import { mailProviderFor, type MailboxAccountShape, type ProviderMessage } from './providers';
+import { mailProviderFor, parsePubSubPush, type MailboxAccountShape, type ProviderMessage } from './providers';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import {
   applyMailFieldMapping, collectAllPages, mailCatalogEntry, mailConfigFingerprint,
   mailConflictPolicyOf, mailIdempotencyKey, mailTestGate, scrubMailSecrets,
@@ -122,7 +123,7 @@ export class MailboxService {
     const candidate: MailboxAccountShape = { id: 'candidate', provider, email_address: address, config };
     const probe = mailProviderFor(candidate, secret, smtpSecret, await this.hostAllowlist(), clientSecret);
     try {
-      await withMailRetry(() => probe.check());
+      const probeResult = await withMailRetry(() => probe.check());
     } catch (e) {
       const detail = scrubMailSecrets(e instanceof Error ? e.message : 'test failed', [secret, smtpSecret, clientSecret]);
       throw problems.validation([{ path: '/', code: 'test_connection_failed', message: `Test Connection failed: ${detail}` }]);
@@ -134,7 +135,11 @@ export class MailboxService {
     const enc = encryptSecret(this.encKey(), id, Buffer.from(JSON.stringify({ main: secret, smtp: smtpSecret, client_secret: clientSecret }), 'utf8'));
     await this.call<null>(Prisma.sql`SELECT public.mail_secret_put(${id}::uuid, ${enc}::text) AS j`);
     await this.call<J>(Prisma.sql`SELECT public.mail_connector_test_record(${id}::uuid, ${fingerprint}::text, 'ok'::text) AS j`);
-    return this.call<J>(Prisma.sql`SELECT public.mail_account_activate(${id}::uuid, ${fingerprint}::text) AS j`);
+    const activated = await this.call<J>(Prisma.sql`SELECT public.mail_account_activate(${id}::uuid, ${fingerprint}::text) AS j`);
+    if (provider === 'gmail' && probeResult?.historyId) {
+      await this.call<J>(Prisma.sql`SELECT public.mail_watch_emit(${id}::uuid, ${probeResult.historyId}::text) AS j`).catch(() => undefined);
+    }
+    return activated;
   }
 
   /** Re-run Test Connection on the saved settings and re-activate on success. */
@@ -142,8 +147,9 @@ export class MailboxService {
     const { acc, secret, smtpSecret, clientSecret } = await this.accountWithSecret();
     const fingerprint = this.fingerprintOf(acc, secret, smtpSecret, clientSecret);
     const provider = mailProviderFor(acc, secret, smtpSecret, await this.hostAllowlist(), clientSecret);
+    let checkResult: { historyId?: string } | void;
     try {
-      await withMailRetry(() => provider.check());
+      checkResult = await withMailRetry(() => provider.check());
     } catch (e) {
       const detail = scrubMailSecrets(e instanceof Error ? e.message : 'test failed', [secret, smtpSecret, clientSecret]);
       await this.call<J>(Prisma.sql`SELECT public.mail_connector_test_record(${acc.id}::uuid, ${fingerprint}::text, 'error'::text) AS j`)
@@ -151,7 +157,11 @@ export class MailboxService {
       throw problems.validation([{ path: '/', code: 'test_connection_failed', message: `Test Connection failed: ${detail}` }]);
     }
     await this.call<J>(Prisma.sql`SELECT public.mail_connector_test_record(${acc.id}::uuid, ${fingerprint}::text, 'ok'::text) AS j`);
-    return this.call<J>(Prisma.sql`SELECT public.mail_account_activate(${acc.id}::uuid, ${fingerprint}::text) AS j`);
+    const activated = await this.call<J>(Prisma.sql`SELECT public.mail_account_activate(${acc.id}::uuid, ${fingerprint}::text) AS j`);
+    if (acc.provider === 'gmail' && checkResult?.historyId) {
+      await this.call<J>(Prisma.sql`SELECT public.mail_watch_emit(${acc.id}::uuid, ${checkResult.historyId}::text) AS j`).catch(() => undefined);
+    }
+    return activated;
   }
 
   private fingerprintOf(acc: MailboxAccountShape, secret: string, smtpSecret: string | null, clientSecret: string | null): string {
@@ -221,7 +231,7 @@ export class MailboxService {
         ? ((acc as unknown as J).sync_cursor as string) : null;
       const collected = await withMailRetry(() => collectAllPages(
         (cursor) => provider.fetch(cursor, 50),
-        acc.provider === 'graph' ? startCursor : null,
+        acc.provider === 'graph' || acc.provider === 'gmail' ? startCursor : null,
       ));
       const win = Number(acc.config?.sync_window_days ?? 0);
       const cutoff = Number.isInteger(win) && win >= 1 && win <= 365 ? Date.now() - win * 86400000 : null;
@@ -231,8 +241,17 @@ export class MailboxService {
         .map((m) => applyMailFieldMapping(this.sanitizeMessage(m) as MappableMessage, mapping));
       const policy = mailConflictPolicyOf(acc.config?.conflict_policy);
       const written = await this.call<J>(
-        Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'sync', 'ok', ${`stored ${messages.length} in ${collected.pages} page(s)`}::text, ${JSON.stringify(messages)}::jsonb, ${collected.cursor}::text, NULL::text, ${policy}::text) AS j`,
+        Prisma.sql`SELECT public.mail_sync_write_v2(${acc.id}::uuid, 'sync', 'ok', ${`stored ${messages.length} in ${collected.pages} page(s)`}::text, ${JSON.stringify(messages.map(({ attachments, ...m }) => m))}::jsonb, ${collected.cursor}::text, NULL::text, ${policy}::text) AS j`,
       );
+      // Real attachment bytes land in mail_attachments (owner door), keyed
+      // by provider message id + sha256; a repeat sync stores nothing twice.
+      for (const m of messages) {
+        for (const a of m.attachments ?? []) {
+          await this.call<J>(Prisma.sql`
+            SELECT public.mail_attachment_store(${acc.id}::uuid, ${m.id}::text, ${a.filename}::text,
+              ${a.content_type}::text, ${a.sha256}::text, ${a.content_b64}::text) AS j`);
+        }
+      }
       // Gmail watch/history (49): persist the history cursor + watch expiry
       // and emit on the one automation_event_outbox (dedupe per historyId).
       const historyId = typeof collected.cursor === 'string'
@@ -326,6 +345,54 @@ export class MailboxService {
         .catch(() => undefined);
       throw problems.validation([{ path: '/', code: 'send_failed', message: `The send failed: ${detail}` }]);
     }
+  }
+
+
+  attachments(messageId: string) {
+    uuid(messageId);
+    return this.call<J[]>(Prisma.sql`SELECT public.mail_attachments_json(${messageId}::uuid) AS j`);
+  }
+
+  attachmentDownload(id: string) {
+    uuid(id);
+    return this.call<J>(Prisma.sql`SELECT public.mail_attachment_download(${id}::uuid) AS j`);
+  }
+
+  /**
+   * Gmail Pub/Sub push receiver (public): Google signs the push with an
+   * OIDC token for the admin-configured audience/service account
+   * (mail.pubsub_audience / mail.pubsub_service_account settings, OFF when
+   * unset). The token is verified through Google's tokeninfo endpoint over
+   * pinned https; only then does the door record + emit on the outbox.
+   */
+  async gmailPush(raw: unknown, authorization: string | undefined) {
+    const push = parsePubSubPush(raw);
+    if (!push) throw problems.validation([{ path: '/', code: 'invalid', message: 'Not a Gmail Pub/Sub push.' }]);
+    const cfgRows = await this.call<J>(Prisma.sql`
+      SELECT jsonb_build_object(
+        'audience', (SELECT value ->> 'audience' FROM public.settings WHERE key = 'mail.pubsub'),
+        'service_account', (SELECT value ->> 'service_account' FROM public.settings WHERE key = 'mail.pubsub')) AS j`)
+      .catch(() => ({}) as J);
+    const audience = typeof cfgRows.audience === 'string' ? cfgRows.audience : '';
+    const serviceAccount = typeof cfgRows.service_account === 'string' ? cfgRows.service_account : '';
+    if (!audience || !serviceAccount) {
+      throw new ProblemException(503, 'mail_not_configured', { detail: 'Gmail Pub/Sub receiver is off (mail.pubsub audience/service_account unset).' });
+    }
+    const token = (authorization ?? '').replace(/^Bearer\s+/i, '').trim();
+    if (!token) throw new ProblemException(401, 'unauthenticated', { detail: 'Missing Pub/Sub OIDC token.' });
+    const url = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`;
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new ProblemException(401, 'unauthenticated', { detail: 'Pub/Sub token check refused.' });
+    const res = await requestPinnedHttpsBody(resolved.target,
+      { method: 'GET', headers: { accept: 'application/json' }, timeoutMs: 15_000, maxResponseBytes: 65536 });
+    let info: J = {};
+    try { info = JSON.parse(res.body.toString('utf8')) as J; } catch { /* refused below */ }
+    if (res.status >= 300 || info.aud !== audience || info.email !== serviceAccount
+      || info.email_verified !== 'true') {
+      throw new ProblemException(401, 'unauthenticated', { detail: 'Bad Pub/Sub OIDC token.' });
+    }
+    return this.call<J>(Prisma.sql`
+      SELECT public.mail_gmail_push_receive(${push.email}::text, ${push.historyId}::text, ${push.messageId}::text) AS j`);
   }
 
   syncLog(q: Query) {
