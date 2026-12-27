@@ -23520,6 +23520,15 @@
     "attempts": "Attempts: {{n}}",
     "requeue": "Requeue",
     "no_dead": "No dead letters.",
-    "empty": "No repositories yet; everything stays off until added and tested."
+    "empty": "No repositories yet; everything stays off until added and tested.",
+    "region_id": "Region id (link scope)",
+    "region_note": "Links attach only to tasks/records in this region; empty links none.",
+    "delete_confirm": "Delete this repository with its links and events? This cannot be undone.",
+    "release_name": "Release name",
+    "release_notes": "Release notes",
+    "prerelease": "Prerelease",
+    "comment": "Comment",
+    "comment_text": "Comment text",
+    "comment_done": "Comment posted."
   }
 }

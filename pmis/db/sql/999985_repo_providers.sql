@@ -28,13 +28,33 @@ ALTER TABLE public.github_repos
   ADD COLUMN IF NOT EXISTS last_test_at timestamptz,
   ADD COLUMN IF NOT EXISTS last_test_fingerprint text;
 ALTER TABLE public.github_repos DROP CONSTRAINT IF EXISTS github_repos_full_name_key;
+-- OFF by default at the table too (4263 defaulted active true), and GitLab
+-- subgroup paths (group/sub/project) are valid full names.
+ALTER TABLE public.github_repos ALTER COLUMN active SET DEFAULT false;
+DO $$ DECLARE c text; BEGIN
+  FOR c IN SELECT conname FROM pg_constraint
+           WHERE conrelid = 'public.github_repos'::regclass AND contype = 'c'
+             AND pg_get_constraintdef(oid) LIKE '%full_name%' LOOP
+    EXECUTE format('ALTER TABLE public.github_repos DROP CONSTRAINT %I', c);
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'github_repos_full_name_segments_check'
+                 AND conrelid = 'public.github_repos'::regclass) THEN
+    ALTER TABLE public.github_repos ADD CONSTRAINT github_repos_full_name_segments_check
+      CHECK (full_name ~ '^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+$');
+  END IF;
+END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS github_repos_provider_name_key
   ON public.github_repos (provider, full_name);
 
-CREATE OR REPLACE FUNCTION public.repo_config_fingerprint(p_provider text, p_full_name text, p_secret_sealed boolean)
+-- Exact-config fingerprint over the sealed ciphertexts: rotating the
+-- webhook secret or the API token changes it, so a test recorded for the
+-- old pair never activates the new one (the API reuses the stored envelope
+-- for an unchanged plaintext, keeping the fingerprint stable across the
+-- save-off -> test/ping -> activate flow).
+CREATE OR REPLACE FUNCTION public.repo_config_fingerprint(p_provider text, p_full_name text, p_secret_enc text, p_token_enc text)
 RETURNS text LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
   SELECT encode(sha256(convert_to(concat_ws('|', coalesce(p_provider, ''),
-    lower(coalesce(p_full_name, '')), CASE WHEN coalesce(p_secret_sealed, false) THEN '1' ELSE '0' END), 'UTF8')), 'hex')
+    lower(coalesce(p_full_name, '')), coalesce(p_secret_enc, ''), coalesce(p_token_enc, '')), 'UTF8')), 'hex')
 $$;
 
 CREATE OR REPLACE FUNCTION public.github_repo_json(p public.github_repos)
@@ -73,7 +93,9 @@ BEGIN
     RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/webhook_secret","code":"invalid","message":"A webhook secret is required."}]}';
   END IF;
   SELECT * INTO v_old FROM public.github_repos WHERE provider = v_provider AND full_name = v_name FOR UPDATE;
-  v_fp := public.repo_config_fingerprint(v_provider, v_name, true);
+  v_fp := public.repo_config_fingerprint(v_provider, v_name, p_json->>'webhook_secret_enc',
+    CASE WHEN p_json ? 'api_token_enc' THEN NULLIF(p_json->>'api_token_enc', '')
+         ELSE v_old.api_token_enc END);
   -- Test-before-activate gate: a new repository, a re-activation, or a
   -- secret/token rotation while active needs a fresh successful recorded
   -- test or verified ping for this exact fingerprint.
@@ -144,7 +166,8 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_cata
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   RETURN (SELECT jsonb_build_object('id', r.id, 'provider', r.provider, 'full_name', r.full_name,
-            'active', r.active, 'api_token_enc', r.api_token_enc)
+            'active', r.active, 'api_token_enc', r.api_token_enc,
+            'webhook_secret_enc', r.webhook_secret_enc)
           FROM public.github_repos r WHERE r.id = p_id);
 END;
 $$;
@@ -155,6 +178,12 @@ DECLARE v_row public.github_repos;
 BEGIN
   PERFORM public.calc_require_reason(p_reason);
   PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT * INTO v_row FROM public.github_repos WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'wf:not_found:{}'; END IF;
+  IF p_fingerprint IS DISTINCT FROM public.repo_config_fingerprint(
+       v_row.provider, v_row.full_name, v_row.webhook_secret_enc, v_row.api_token_enc) THEN
+    RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/fingerprint","code":"stale","message":"The repository configuration changed since the test started; run Test Connection again."}]}';
+  END IF;
   UPDATE public.github_repos SET last_test_status = CASE WHEN p_ok THEN 'ok' ELSE 'failed' END,
     last_test_at = clock_timestamp(), last_test_fingerprint = p_fingerprint, updated_at = now()
   WHERE id = p_id RETURNING * INTO v_row;
@@ -172,7 +201,7 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pub
 BEGIN
   PERFORM public.github_require_webhook();
   UPDATE public.github_repos SET last_test_status = 'ok', last_test_at = clock_timestamp(),
-    last_test_fingerprint = public.repo_config_fingerprint(provider, full_name, true), updated_at = now()
+    last_test_fingerprint = public.repo_config_fingerprint(provider, full_name, webhook_secret_enc, api_token_enc), updated_at = now()
   WHERE id = p_id;
 END;
 $$;
@@ -205,10 +234,39 @@ BEGIN
 END;
 $$;
 
+-- The GitHub webhook lookup is provider-scoped now that one full_name may
+-- exist once per provider (9399 door, same signed lookup context).
+CREATE OR REPLACE FUNCTION public.github_repo_for_full_name(p_full_name text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx() ->> 'job' IS DISTINCT FROM 'github_webhook_lookup' THEN
+    RAISE EXCEPTION 'github repository lookup: a verified webhook lookup context is required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN (SELECT jsonb_build_object('id', r.id, 'full_name', r.full_name, 'active', r.active)
+          FROM public.github_repos r
+          WHERE r.provider = 'github' AND r.full_name = lower(trim(p_full_name)));
+END;
+$$;
+
+-- Admin door: the stored sealed envelopes for one provider+name, so the API
+-- can reuse an envelope whose plaintext is unchanged (stable fingerprint).
+CREATE OR REPLACE FUNCTION public.github_repo_by_provider_name(p_provider text, p_full_name text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  RETURN (SELECT jsonb_build_object('id', r.id, 'webhook_secret_enc', r.webhook_secret_enc,
+            'api_token_enc', r.api_token_enc)
+          FROM public.github_repos r
+          WHERE r.provider = p_provider AND r.full_name = lower(trim(p_full_name)));
+END;
+$$;
+
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['repo_config_fingerprint(text,text,boolean)',
+  FOREACH f IN ARRAY ARRAY['repo_config_fingerprint(text,text,text,text)', 'github_repo_for_full_name(text)',
+      'github_repo_by_provider_name(text,text)',
       'github_repo_json(github_repos)', 'github_repo_save(jsonb,text)',
       'github_repo_delete(uuid,text)', 'github_repo_for_provider(text,text)',
       'github_repo_for_test(uuid)', 'repo_record_test(uuid,text,boolean,text)',

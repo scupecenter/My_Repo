@@ -15,7 +15,7 @@ export interface RepoSaveInput {
   provider: RepoProvider; full_name: string; webhook_secret: string;
   api_token?: string; clear_api_token?: boolean; active: boolean;
   field_mapping: Record<string, string>; conflict_policy: string;
-  sync_direction: string; reason: string;
+  sync_direction: string; region_id?: number | null; reason: string;
 }
 const KEY = ["repoProviders"];
 export const useRepoProviders = () =>
@@ -44,6 +44,10 @@ export const usePublishRelease = () =>
   useRepoMutation((v: { id: string; tag: string; name: string; notes: string; prerelease: boolean; reason: string }) =>
     api.post<{ ok: boolean; alreadyExists: boolean }>(`/settings/integrations/github/repos/${v.id}/release`,
       { body: { tag: v.tag, name: v.name, notes: v.notes, prerelease: v.prerelease, reason: v.reason } }));
+export const useCommentRepoProvider = () =>
+  useRepoMutation((v: { id: string; external_id: string; text: string; reason: string }) =>
+    api.post<{ ok: boolean; duplicate?: boolean }>(`/settings/integrations/github/repos/${v.id}/comment`,
+      { body: { external_id: v.external_id, text: v.text, reason: v.reason } }));
 export const useRepoDeadLetters = (id: string | null) =>
   useQuery({
     enabled: !!id, queryKey: [...KEY, "dead", id],

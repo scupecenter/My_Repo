@@ -19351,7 +19351,7 @@ paths:
     post:
       tags: [settings]
       operationId: commentRepoProvider
-      summary: Write-back comment on the linked issue or pull request
+      summary: Write-back comment on the linked issue or pull request (dedupe by content hash)
       x-db-path: repo_delivery_record
       parameters:
       - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -19442,7 +19442,7 @@ paths:
     post:
       tags: [settings]
       operationId: requeueRepoDeadLetter
-      summary: Requeue one dead-letter delivery (reason, audited)
+      summary: Requeue one dead-letter delivery and replay its stored payload (reason, audited)
       x-db-path: repo_dead_letter_requeue
       parameters:
       - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}

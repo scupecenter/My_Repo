@@ -100,6 +100,11 @@ describe('github inbound (4263)', () => {
     const on = await api.call('post', '/settings/integrations/github/repos', { full_name: REPO, webhook_secret: SECRET, region_id: 1, active: true, reason: 'github test' });
     expect(on.status).toBe(201);
     expect((on.body as Record<string, unknown>).active).toBe(true);
+    // rotating the webhook secret while active changes the exact fingerprint:
+    // the earlier ping no longer activates the new secret
+    const rotated = await api.call('post', '/settings/integrations/github/repos',
+      { full_name: REPO, webhook_secret: 'rotated-secret-0123456789', region_id: 1, active: true, reason: 'github test' });
+    expect(rotated.status).toBe(422);
   });
 
   it('a signed PR-opened links the task; a redelivery is a duplicate; a bad signature is 200 ignored (REP1-P-M4)', async () => {
@@ -259,7 +264,8 @@ describe('github inbound (4263)', () => {
     // testRepo writes after a successful provider probe), then activate
     await db.query('BEGIN');
     await beginAs(db, admin.id, {});
-    await db.query(`SELECT repo_record_test($1::uuid, repo_config_fingerprint('gitlab', 'test-org/sync-repo', true), true, 'github test')`, [repoId]);
+    await db.query(`SELECT repo_record_test($1::uuid, repo_config_fingerprint('gitlab', 'test-org/sync-repo',
+      (SELECT webhook_secret_enc FROM github_repos WHERE id = $1), (SELECT api_token_enc FROM github_repos WHERE id = $1)), true, 'github test')`, [repoId]);
     await db.query('COMMIT');
     const on = await api.call('post', '/settings/integrations/github/repos', {
       provider: 'gitlab', full_name: 'test-org/sync-repo', webhook_secret: SECRET,

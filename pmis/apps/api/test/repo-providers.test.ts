@@ -32,7 +32,11 @@ describe('repo providers', () => {
     expect(mr).toMatchObject({ kind: 'pull_request', repoFullName: 'g/p' });
     const bb = parseRepoEvent('bitbucket', 'pullrequest:created',
       { repository: { full_name: 'w/r' }, pullrequest: { id: 9, title: 'PR' } });
-    expect(bb).toMatchObject({ kind: 'pull_request', externalId: '9' });
+    expect(bb).toMatchObject({ kind: 'pull_request', externalId: '9', url: 'https://bitbucket.org/w/r/pull-requests/9' });
+    expect(parseRepoEvent('bitbucket', 'repo:ping', { repository: { full_name: 'w/r' } }).kind).toBe('ping');
+    const mrClosed = parseRepoEvent('gitlab', 'Merge Request Hook',
+      { project: { path_with_namespace: 'g/sub/p' }, object_attributes: { iid: 3, title: 'MR', state: 'merged' } });
+    expect(mrClosed).toMatchObject({ state: 'merged', url: 'https://gitlab.com/g/sub/p/-/merge_requests/3' });
     const rel = parseRepoEvent('github', 'release',
       { release: { tag_name: 'v1.0', name: 'One' }, repository: { full_name: 'o/r' } });
     expect(rel).toMatchObject({ kind: 'release', localEntity: 'release' });
@@ -56,6 +60,10 @@ describe('repo providers', () => {
     // a next-page URL off the official host is refused (token never leaves it)
     expect(repoNextPage('github', { link: '<https://evil.example/x?page=2>; rel="next"' }, [])).toBe(null);
     expect(repoNextPage('bitbucket', {}, { next: 'https://evil.example/2.0/x' })).toBe(null);
+    // exceeding the page bound fails loudly, never silently truncates
+    await expect(pullAllPages('github', 'https://api.github.com/x?page=1',
+      async () => ({ headers: { link: '<https://api.github.com/x?page=2>; rel="next"' }, body: [], items: [1] }), 2))
+      .rejects.toThrow('pagination exceeded');
   });
   it('builds write-back and probe calls on fixed official hosts', () => {
     expect(new URL(repoCommentCall('github', 'o/r', '5', 'tok', 'done').url).host).toBe('api.github.com');
@@ -76,7 +84,11 @@ describe('repo providers', () => {
     expect(parseReleaseResult(503, {}).retryable).toBe(true);
   });
   it('locks activation until ping/test passes for the exact fingerprint', () => {
-    const fp = repoFingerprint({ provider: 'gitlab', repoFullName: 'G/P', secretSealed: true });
+    const fp = repoFingerprint({ provider: 'gitlab', repoFullName: 'G/P', secretEnc: 'enc-a', tokenEnc: 'tok-a' });
+    // rotating either sealed secret changes the exact fingerprint
+    expect(repoFingerprint({ provider: 'gitlab', repoFullName: 'g/p', secretEnc: 'enc-b', tokenEnc: 'tok-a' })).not.toBe(fp);
+    expect(repoFingerprint({ provider: 'gitlab', repoFullName: 'g/p', secretEnc: 'enc-a', tokenEnc: null })).not.toBe(fp);
+    expect(repoFingerprint({ provider: 'gitlab', repoFullName: 'g/p', secretEnc: 'enc-a', tokenEnc: 'tok-a' })).toBe(fp);
     expect(repoActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: null, testOk: false }).allowed).toBe(false);
     expect(repoActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: fp, testOk: true }).allowed).toBe(true);
     expect(repoDeletePlan('bitbucket')).toHaveLength(4);

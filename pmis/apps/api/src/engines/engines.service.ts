@@ -1,0 +1,293 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { problems } from '../common/problem';
+import { oneParam, type Query } from '../common/query';
+import { parse, uuidSchema } from '../common/zod';
+import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
+import {
+  attachmentDownloadAuditSchema,
+  attachmentProfileSaveSchema,
+  attachmentRegisterSchema,
+  attachmentStatusSchema,
+  contractSchemaSaveSchema,
+  contractValidateSchema,
+  corpusRegisterSchema,
+  labelDraftReviewSchema,
+  labelDraftSaveSchema,
+  labelResolveBatchSchema,
+  labelUpsertSchema,
+  scoreEvaluateSchema,
+  scoreProfileSaveSchema,
+  scoreSchemaProposeSchema,
+  searchIndexRemoveSchema,
+  searchIndexUpsertSchema,
+} from './engines.schema';
+import {
+  expandSearchTerm,
+  mergeUnifiedSearchHits,
+  unifiedSearchCoverage,
+  type CorpusRegistration,
+  type SearchCoverage,
+  type UnifiedSearchCompletionSettings,
+  type UnifiedSearchHit,
+} from './unified-search-completion';
+import {
+  matrixCoverage,
+  matrixRunResult,
+  type MatrixRunResult,
+  requiredMatrixCases,
+  type MatrixCoverage,
+  type PlatformIntegrationTestMatrixSettings,
+} from './platform-integration-test-matrix';
+
+/**
+ * Engine package H (migrations 9930-9934, contracts 0.15.9930-0.15.9934): the one API door
+ * of the search, scoring, validation/contract, labels and attachment engines. Each engine's
+ * core is its database function family (registry + guarded doors + audit); this service only
+ * validates the request shape and calls the door, so permission, region, ranking, banding,
+ * validation, label fallback and attachment profile rules live in exactly one place.
+ * Consumers above (global/list/chat/settings/mobile search, dashboard RAG and data quality,
+ * web/mobile/Connect labels and validators, documents/media/QC/message attachments) register
+ * a corpus, profile, schema or label here instead of re-implementing the rule.
+ */
+@Injectable()
+export class EnginesService extends DoorService {
+  constructor(db: DbService) {
+    super(db);
+  }
+
+
+  /** Counters and settings of all five engines, for the settings screens and health checks. */
+  async status(): Promise<unknown> {
+    return this.callJ(Prisma.sql`SELECT jsonb_build_object(
+      'search', jsonb_build_object('settings', search_engine_cfg(),
+        'corpora', (SELECT count(*) FROM search_corpora), 'entries', (SELECT count(*) FROM search_index_entries)),
+      'scoring', jsonb_build_object('settings', scoring_engine_cfg(),
+        'profiles', (SELECT count(*) FROM score_profiles), 'history', (SELECT count(*) FROM score_history)),
+      'contract', jsonb_build_object('settings', contract_engine_cfg(),
+        'schemas', (SELECT count(*) FROM contract_schemas)),
+      'labels', jsonb_build_object('settings', label_engine_cfg(),
+        'labels', (SELECT count(*) FROM label_catalogue),
+        'missing_arabic', (SELECT count(*) FROM label_catalogue WHERE enabled AND btrim(ar) = '')),
+      'attachments', jsonb_build_object('settings', attachment_engine_cfg(),
+        'profiles', (SELECT count(*) FROM attachment_profiles), 'attachments', (SELECT count(*) FROM attachments)),
+      'can_write', app_user_is_system_admin(app_actor())) AS j`);
+  }
+
+  // Search (9930)
+  searchCorpora() {
+    return this.callJ(Prisma.sql`SELECT search_corpora_json() AS j`);
+  }
+  registerCorpus(body: unknown) {
+    const b = parse(corpusRegisterSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT search_corpus_register(${b.key}, ${b.label_en}, ${b.label_ar}, ${b.module}, ${b.scope_kind},
+        ${b.owner_package ?? null}, ${b.weight ?? null}, ${b.enabled ?? null}, ${b.reason}) AS j`,
+    );
+  }
+  search(q: Query) {
+    const text = oneParam(q, 'q') ?? '';
+    const corpora = (oneParam(q, 'corpora') ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const limit = Number(oneParam(q, 'limit') ?? '10');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
+      throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is 1 to 200.' }]);
+    }
+    return this.callJ(
+      Prisma.sql`SELECT search_engine_query(${text}, ${corpora.length ? corpora : null}::text[], ${limit}) AS j`,
+    );
+  }
+  indexUpsert(body: unknown) {
+    const b = parse(searchIndexUpsertSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT search_index_upsert(${b.corpus_key}, ${b.entity_id}, ${b.title}, ${b.subtitle ?? null},
+        ${b.href}, ${b.region_id ?? null}, ${b.body ?? ''}) AS j`,
+    );
+  }
+  indexRemove(body: unknown) {
+    const b = parse(searchIndexRemoveSchema, body);
+    return this.callJ(Prisma.sql`SELECT search_index_remove(${b.corpus_key}, ${b.entity_id}) AS j`);
+  }
+
+  // Scoring (9931)
+  scoreProfiles() {
+    return this.callJ(Prisma.sql`SELECT score_profiles_json() AS j`);
+  }
+  saveScoreProfile(body: unknown) {
+    const b = parse(scoreProfileSaveSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT score_profile_save(${JSON.stringify(b.profile)}::jsonb, ${b.reason}) AS j`,
+    );
+  }
+  evaluateScore(body: unknown) {
+    const b = parse(scoreEvaluateSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT score_evaluate(${b.profile_key}, ${b.subject_type}, ${b.subject_id},
+        ${b.region_id ?? null}, ${JSON.stringify(b.inputs)}::jsonb) AS j`,
+    );
+  }
+  scoreHistory(q: Query) {
+    const limit = Number(oneParam(q, 'limit') ?? '50');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+      throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is 1 to 500.' }]);
+    }
+    return this.callJ(
+      Prisma.sql`SELECT score_history_json(${oneParam(q, 'profile_key') ?? null},
+        ${oneParam(q, 'subject_type') ?? null}, ${oneParam(q, 'subject_id') ?? null}, ${limit}) AS j`,
+    );
+  }
+
+  // Validation / contract (9932)
+  contractSchemas() {
+    return this.callJ(Prisma.sql`SELECT contract_schemas_json() AS j`);
+  }
+  saveContractSchema(body: unknown) {
+    const b = parse(contractSchemaSaveSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT contract_schema_save(${b.key}, ${b.title}, ${JSON.stringify(b.definition)}::jsonb, ${b.reason}) AS j`,
+    );
+  }
+  validateContract(body: unknown) {
+    const b = parse(contractValidateSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT contract_validate(${b.key}, ${JSON.stringify(b.payload)}::jsonb) AS j`,
+    );
+  }
+
+  // Labels (9933)
+  labels(q: Query) {
+    return this.callJ(
+      Prisma.sql`SELECT labels_json(${oneParam(q, 'namespace') ?? null}, ${oneParam(q, 'prefix') ?? null}) AS j`,
+    );
+  }
+  upsertLabel(body: unknown) {
+    const b = parse(labelUpsertSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT label_upsert(${b.key}, ${b.namespace}, ${b.en}, ${b.ar ?? ''}, ${b.source ?? null},
+        ${b.description ?? null}, ${b.reason}) AS j`,
+    );
+  }
+  resolveLabel(q: Query) {
+    const key = oneParam(q, 'key') ?? '';
+    if (!key) {
+      throw problems.validation([{ path: '/key', code: 'required', message: 'key is required.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT label_resolve(${key}, ${oneParam(q, 'locale') ?? 'en'}) AS j`);
+  }
+  resolveLabelsBatch(body: unknown) {
+    const b = parse(labelResolveBatchSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT label_resolve_batch(${b.keys}::text[], ${b.locale ?? 'en'}) AS j`,
+    );
+  }
+
+  // Arabic label drafts + score schema generation (10970), both off by default in Settings
+  labelDrafts(q: Query) {
+    const limit = Number(oneParam(q, 'limit') ?? 100);
+    return this.callJ(Prisma.sql`SELECT label_draft_queue(${Number.isInteger(limit) ? limit : 100}::int) AS j`);
+  }
+  saveLabelDraft(body: unknown) {
+    const b = parse(labelDraftSaveSchema, body);
+    return this.callJ(Prisma.sql`SELECT label_draft_save(${b.key}, ${b.draft_ar}, ${b.source ?? null}, ${b.reason}) AS j`);
+  }
+  reviewLabelDraft(id: string, body: unknown) {
+    const ref = parse(uuidSchema, id);
+    const b = parse(labelDraftReviewSchema, body);
+    return this.callJ(Prisma.sql`SELECT label_draft_review(${ref}::uuid, ${b.approve}::boolean, ${b.reason}) AS j`);
+  }
+  proposeScoreSchema(body: unknown) {
+    const b = parse(scoreSchemaProposeSchema, body);
+    return this.callJ(Prisma.sql`SELECT score_schema_propose(${b.profile_key}, ${b.subject_type ?? null}) AS j`);
+  }
+
+  // Attachments (9934)
+  attachmentProfiles() {
+    return this.callJ(Prisma.sql`SELECT attachment_profiles_json() AS j`);
+  }
+  saveAttachmentProfile(body: unknown) {
+    const b = parse(attachmentProfileSaveSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT attachment_profile_save(${JSON.stringify(b.profile)}::jsonb, ${b.reason}) AS j`,
+    );
+  }
+  registerAttachment(body: unknown) {
+    const b = parse(attachmentRegisterSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT attachment_register(${b.profile_key}, ${b.owner_type}, ${b.owner_id},
+        ${b.region_id ?? null}, ${b.storage_key}, ${b.original_name}, ${b.mime_type},
+        ${b.size_bytes}::bigint, ${b.sha256 ?? null}) AS j`,
+    );
+  }
+  listAttachments(q: Query) {
+    const ownerType = oneParam(q, 'owner_type') ?? '';
+    const ownerId = oneParam(q, 'owner_id') ?? '';
+    if (!ownerType || !ownerId) {
+      throw problems.validation([
+        { path: '/owner_type', code: 'required', message: 'owner_type and owner_id are required.' },
+      ]);
+    }
+    return this.callJ(Prisma.sql`SELECT attachment_list_json(${ownerType}, ${ownerId}) AS j`);
+  }
+  downloadAudit(id: string, body: unknown) {
+    const parsedId = parse(uuidSchema, id);
+    const b = parse(attachmentDownloadAuditSchema, body ?? {});
+    return this.callJ(
+      Prisma.sql`SELECT attachment_download_audit(${parsedId}::uuid, ${b.purpose ?? null}) AS j`,
+    );
+  }
+  setAttachmentStatus(id: string, body: unknown) {
+    const parsedId = parse(uuidSchema, id);
+    const b = parse(attachmentStatusSchema, body);
+    return this.callJ(
+      Prisma.sql`SELECT attachment_set_status(${parsedId}::uuid, ${b.status}, ${b.scan_status ?? null}, ${b.reason}) AS j`,
+    );
+  }
+
+  /** Unified search completion (off by default): required-corpus coverage by name; the corpus
+   *  registry and index doors stay with the search engine above. */
+  searchCoverage(
+    settings: Partial<UnifiedSearchCompletionSettings> | null | undefined,
+    registered: CorpusRegistration[],
+  ): SearchCoverage {
+    return unifiedSearchCoverage(settings, registered);
+  }
+
+  /** Admin synonym expansion for one query term (identity while the setting is off). */
+  expandSearchTerm(settings: Partial<UnifiedSearchCompletionSettings> | null | undefined, term: string): string[] {
+    return expandSearchTerm(settings, term);
+  }
+
+  /** One cross-corpus merge: weights, de-duplication and region scope (input order while off). */
+  mergeSearchHits(
+    settings: Partial<UnifiedSearchCompletionSettings> | null | undefined,
+    hits: UnifiedSearchHit[],
+    callerRegions: number[] | null,
+  ): UnifiedSearchHit[] {
+    return mergeUnifiedSearchHits(settings, hits, callerRegions);
+  }
+
+  /** Platform integration test matrix: required case ids (none while the setting is off). */
+  integrationTestMatrixCases(settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined): string[] {
+    return requiredMatrixCases(settings);
+  }
+
+  /** Platform integration test matrix coverage over executed case ids; runs nothing itself. */
+  integrationTestMatrixCoverage(
+    settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
+    executedCaseIds: string[],
+  ): MatrixCoverage {
+    return matrixCoverage(settings, executedCaseIds);
+  }
+
+  /** Matrix entry/exit decision for one run on an exact head; runs nothing itself. */
+  integrationTestMatrixResult(
+    settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
+    executedCaseIds: string[],
+    exactHead: string | null | undefined,
+  ): MatrixRunResult {
+    return matrixRunResult(settings, executedCaseIds, exactHead);
+  }
+}

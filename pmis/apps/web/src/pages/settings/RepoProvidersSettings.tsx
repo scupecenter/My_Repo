@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  useDeleteRepoProvider, usePublishRelease, useRepoDeadLetters, useRepoProviders,
+  useCommentRepoProvider, useDeleteRepoProvider, usePublishRelease, useRepoDeadLetters, useRepoProviders,
   useRequeueDeadLetter, useSaveRepoProvider, useSyncRepoProvider, useTestRepoProvider,
   type RepoProvider, type RepoRow,
 } from "@/api/repoProviders";
@@ -32,6 +32,7 @@ export function RepoProvidersSettings() {
   const sync = useSyncRepoProvider();
   const release = usePublishRelease();
   const requeue = useRequeueDeadLetter();
+  const comment = useCommentRepoProvider();
   const [provider, setProvider] = useState<RepoProvider>("github");
   const [fullName, setFullName] = useState("");
   const [secret, setSecret] = useState("");
@@ -42,12 +43,18 @@ export function RepoProvidersSettings() {
   const [direction, setDirection] = useState("inbound");
   const [reason, setReason] = useState("");
   const [tag, setTag] = useState("");
+  const [regionId, setRegionId] = useState("");
+  const [releaseName, setReleaseName] = useState("");
+  const [releaseNotes, setReleaseNotes] = useState("");
+  const [prerelease, setPrerelease] = useState(false);
+  const [commentId, setCommentId] = useState("");
+  const [commentText, setCommentText] = useState("");
   const [deadFor, setDeadFor] = useState<string | null>(null);
   const dead = useRepoDeadLetters(deadFor);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="repo-providers-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="repo-providers-loading" />;
   const rows: RepoRow[] = q.data.items;
-  const busy = save.isPending || del.isPending || test.isPending || sync.isPending || release.isPending;
+  const busy = save.isPending || del.isPending || test.isPending || sync.isPending || release.isPending || comment.isPending;
   const reasonOk = reason.trim().length >= 3;
   const onSave = () => {
     let fieldMapping: Record<string, string>;
@@ -57,7 +64,7 @@ export function RepoProvidersSettings() {
       provider, full_name: fullName.trim(), webhook_secret: secret,
       ...(token ? { api_token: token } : {}), active,
       field_mapping: fieldMapping, conflict_policy: policy,
-      sync_direction: direction, reason: reason.trim(),
+      sync_direction: direction, region_id: regionId.trim() ? Number(regionId) : null, reason: reason.trim(),
     }, {
       onSuccess: () => { toast(t("settings.audited")); setSecret(""); setToken(""); },
       onError: (e) => toast(errText(e, t)),
@@ -117,6 +124,12 @@ export function RepoProvidersSettings() {
             <option value="outbound">{t("repoProviders.direction_outbound")}</option>
           </Select>
         </label>
+        <label className="block text-sm">
+          <span className="font-semibold">{t("repoProviders.region_id")}</span>
+          <input className="input mt-1 w-full" dir="ltr" inputMode="numeric" data-testid="repo-region-id"
+            value={regionId} onChange={(e) => setRegionId(e.target.value)} />
+          <span className="block text-xs text-mute">{t("repoProviders.region_note")}</span>
+        </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="repo-active" checked={active}
             onChange={(e) => setActive(e.target.checked)} />
@@ -128,7 +141,7 @@ export function RepoProvidersSettings() {
             onChange={(e) => setReason(e.target.value)} />
         </label>
       </div>
-      <button type="button" className="btn btn-accent" data-testid="repo-save" disabled={busy || !reasonOk || !fullName.trim() || secret.length < 8}
+      <button type="button" className="btn btn-accent" data-testid="repo-save" disabled={busy || !reasonOk || !fullName.trim() || secret.length < 16}
         onClick={onSave}>{t("common.save")}</button>
       <ul className="space-y-2">
         {rows.map((r) => (
@@ -157,18 +170,42 @@ export function RepoProvidersSettings() {
                 <>
                   <input className="input w-32" dir="ltr" data-testid="repo-release-tag" value={tag}
                     placeholder="v1.0.0" onChange={(e) => setTag(e.target.value)} />
+                  <input className="input w-40" data-testid="repo-release-name" value={releaseName}
+                    placeholder={t("repoProviders.release_name")} onChange={(e) => setReleaseName(e.target.value)} />
+                  <input className="input w-56" data-testid="repo-release-notes" value={releaseNotes}
+                    placeholder={t("repoProviders.release_notes")} onChange={(e) => setReleaseNotes(e.target.value)} />
+                  <label className="flex items-center gap-1 text-sm">
+                    <input type="checkbox" data-testid="repo-release-prerelease" checked={prerelease}
+                      onChange={(e) => setPrerelease(e.target.checked)} />
+                    {t("repoProviders.prerelease")}
+                  </label>
                   <button type="button" className="btn" disabled={busy || !reasonOk || !r.active || !tag.trim()}
                     onClick={() => release.mutate(
-                      { id: r.id, tag: tag.trim(), name: tag.trim(), notes: "", prerelease: false, reason: reason.trim() },
+                      { id: r.id, tag: tag.trim(), name: releaseName.trim() || tag.trim(), notes: releaseNotes, prerelease, reason: reason.trim() },
                       { onSuccess: () => toast(t("repoProviders.release_done")), onError: (e) => toast(errText(e, t)) })}>
                     {t("repoProviders.release")}</button>
                 </>
               )}
+              <input className="input w-24" dir="ltr" data-testid="repo-comment-id" value={commentId}
+                placeholder="#" onChange={(e) => setCommentId(e.target.value)} />
+              <input className="input w-56" data-testid="repo-comment-text" value={commentText}
+                placeholder={t("repoProviders.comment_text")} onChange={(e) => setCommentText(e.target.value)} />
+              <button type="button" className="btn" disabled={busy || !reasonOk || !r.active || !commentId.trim() || !commentText.trim()}
+                onClick={() => comment.mutate({ id: r.id, external_id: commentId.trim(), text: commentText.trim(), reason: reason.trim() },
+                  { onSuccess: () => toast(t("repoProviders.comment_done")), onError: (e) => toast(errText(e, t)) })}>
+                {t("repoProviders.comment")}</button>
               <button type="button" className="btn" onClick={() => setDeadFor(deadFor === r.id ? null : r.id)}>
                 {t("repoProviders.dead_letters")}</button>
+              <button type="button" className="btn" data-testid="repo-edit"
+                onClick={() => {
+                  setProvider(r.provider); setFullName(r.full_name); setActive(r.active);
+                  setMapping(JSON.stringify(r.field_mapping ?? {}));
+                  setPolicy(r.conflict_policy); setDirection(r.sync_direction);
+                  setRegionId(r.region_id != null ? String(r.region_id) : "");
+                }}>{t("common.edit")}</button>
               <button type="button" className="btn" disabled={busy || !reasonOk}
-                onClick={() => del.mutate({ id: r.id, reason: reason.trim() },
-                  { onSuccess: () => toast(t("settings.audited")), onError: (e) => toast(errText(e, t)) })}>
+                onClick={() => { if (window.confirm(t("repoProviders.delete_confirm"))) del.mutate({ id: r.id, reason: reason.trim() },
+                  { onSuccess: () => toast(t("settings.audited")), onError: (e) => toast(errText(e, t)) }); }}>
                 {t("common.delete")}</button>
             </div>
             {deadFor === r.id && (

@@ -48,6 +48,9 @@ export interface RepoEvent {
   repoFullName: string | null;
   externalId: string | null;
   title: string | null;
+  state: 'open' | 'closed' | 'merged';
+  /** Canonical provider URL of the issue/PR/MR (never just the repo root). */
+  url: string | null;
   /** Local entity the event applies to (point 6), never a parallel table. */
   localEntity: 'task' | 'release' | 'none';
   dedupeKey: string;
@@ -57,13 +60,14 @@ function str(v: unknown): string | null {
   return typeof v === 'string' && v.trim() ? v.trim() : null;
 }
 function finish(provider: RepoProvider, kind: RepoEvent['kind'],
-  repo: string | null, id: string | null, title: string | null): RepoEvent {
+  repo: string | null, id: string | null, title: string | null,
+  eventName = '', state: RepoEvent['state'] = 'open', url: string | null = null): RepoEvent {
   return {
-    provider, kind, repoFullName: repo, externalId: id, title,
+    provider, kind, repoFullName: repo, externalId: id, title, state, url,
     localEntity: kind === 'release' ? 'release'
       : kind === 'issue' || kind === 'pull_request' ? 'task' : 'none',
     dedupeKey: createHash('sha256')
-      .update([provider, kind, repo ?? '', id ?? ''].join('|')).digest('hex'),
+      .update([provider, eventName, kind, repo ?? '', id ?? '', title ?? ''].join('|')).digest('hex'),
   };
 }
 
@@ -74,21 +78,25 @@ export function parseRepoEvent(
   const o = (payload ?? {}) as Record<string, unknown>;
   if (provider === 'github') {
     const repo = str((o.repository as Record<string, unknown>)?.full_name);
-    if (eventName === 'ping') return finish(provider, 'ping', repo, str(o.hook_id), null);
-    if (eventName === 'push') return finish(provider, 'push', repo, str(o.after), null);
+    if (eventName === 'ping') return finish(provider, 'ping', repo, o.hook_id !== undefined ? String(o.hook_id) : null, null, eventName);
+    if (eventName === 'push') return finish(provider, 'push', repo, str(o.after), null, eventName);
     if (eventName === 'pull_request') {
       const pr = (o.pull_request ?? {}) as Record<string, unknown>;
-      return finish(provider, 'pull_request', repo, String(pr.number ?? ''), str(pr.title));
+      const st = pr.merged === true ? 'merged' : pr.state === 'closed' ? 'closed' : 'open';
+      return finish(provider, 'pull_request', repo, String(pr.number ?? ''), str(pr.title), eventName, st,
+        repo && pr.number !== undefined ? `https://github.com/${repo}/pull/${String(pr.number)}` : null);
     }
     if (eventName === 'issues') {
       const issue = (o.issue ?? {}) as Record<string, unknown>;
-      return finish(provider, 'issue', repo, String(issue.number ?? ''), str(issue.title));
+      return finish(provider, 'issue', repo, String(issue.number ?? ''), str(issue.title), eventName,
+        issue.state === 'closed' ? 'closed' : 'open',
+        repo && issue.number !== undefined ? `https://github.com/${repo}/issues/${String(issue.number)}` : null);
     }
     if (eventName === 'release') {
       const rel = (o.release ?? {}) as Record<string, unknown>;
-      return finish(provider, 'release', repo, str(rel.tag_name), str(rel.name));
+      return finish(provider, 'release', repo, str(rel.tag_name), str(rel.name), eventName);
     }
-    return finish(provider, 'unknown', repo, null, null);
+    return finish(provider, 'unknown', repo, null, null, eventName);
   }
   if (provider === 'gitlab') {
     const project = (o.project ?? {}) as Record<string, unknown>;
@@ -99,17 +107,25 @@ export function parseRepoEvent(
       : eventName.includes('Pipeline') ? 'pipeline'
       : eventName.includes('Push') ? 'push'
       : eventName.includes('Release') ? 'release' : 'unknown';
+    const gst = attrs.state === 'merged' ? 'merged' : attrs.state === 'closed' ? 'closed' : 'open';
+    const gurl = repo && attrs.iid !== undefined
+      ? `https://gitlab.com/${repo}/-/${kind === 'pull_request' ? 'merge_requests' : 'issues'}/${String(attrs.iid)}` : null;
     return finish(provider, kind, repo,
-      attrs.iid !== undefined ? String(attrs.iid) : str(o.checkout_sha), str(attrs.title));
+      attrs.iid !== undefined ? String(attrs.iid) : str(o.checkout_sha), str(attrs.title), eventName, gst, gurl);
   }
   const repo = str((o.repository as Record<string, unknown>)?.full_name);
-  const kind = eventName.startsWith('pullrequest:') ? 'pull_request'
+  const kind = eventName === 'repo:ping' ? 'ping'
+    : eventName.startsWith('pullrequest:') ? 'pull_request'
     : eventName.startsWith('issue:') ? 'issue'
     : eventName.startsWith('repo:push') ? 'push'
     : eventName.startsWith('repo:commit_status') ? 'pipeline' : 'unknown';
   const pr = (o.pullrequest ?? o.issue ?? {}) as Record<string, unknown>;
+  const bst = pr.state === 'MERGED' ? 'merged'
+    : pr.state === 'DECLINED' || pr.state === 'SUPERSEDED' || pr.state === 'CLOSED' ? 'closed' : 'open';
+  const burl = repo && pr.id !== undefined
+    ? `https://bitbucket.org/${repo}/${kind === 'issue' ? 'issues' : 'pull-requests'}/${String(pr.id)}` : null;
   return finish(provider, kind, repo,
-    pr.id !== undefined ? String(pr.id) : null, str(pr.title));
+    pr.id !== undefined ? String(pr.id) : null, str(pr.title), eventName, bst, burl);
 }
 
 /**
@@ -154,7 +170,8 @@ export async function pullAllPages<T>(
 ): Promise<T[]> {
   const out: T[] = [];
   let url: string | null = firstUrl;
-  for (let page = 0; url && page < maxPages; page++) {
+  for (let page = 0; url; page++) {
+    if (page >= maxPages) throw new Error(`pagination exceeded ${maxPages} pages`);
     const res = await fetchPage(url);
     out.push(...res.items);
     url = repoNextPage(provider, res.headers, res.body);
@@ -258,11 +275,17 @@ export function parseReleaseResult(status: number, payload: unknown): {
 
 // ------------------------------------------------------------- gate/delete
 export function repoFingerprint(cfg: {
-  provider: RepoProvider; repoFullName: string; secretSealed: boolean;
+  provider: RepoProvider; repoFullName: string;
+  secretEnc: string; tokenEnc: string | null;
 }): string {
-  // Canonical form shared with repo_config_fingerprint in migration 999985.
+  // Exact-config fingerprint over the sealed ciphertexts: rotating the
+  // webhook secret or the API token changes it, so a test recorded for the
+  // old pair never activates the new one. Canonical form shared with
+  // repo_config_fingerprint in migration 999985. Ciphertexts are stable for
+  // an unchanged plaintext (saveRepo reuses the stored envelope), so the
+  // save-off -> test/ping -> activate flow keeps one fingerprint.
   return createHash('sha256')
-    .update([cfg.provider, cfg.repoFullName.toLowerCase(), cfg.secretSealed ? '1' : '0'].join('|'))
+    .update([cfg.provider, cfg.repoFullName.toLowerCase(), cfg.secretEnc, cfg.tokenEnc ?? ''].join('|'))
     .digest('hex');
 }
 
@@ -283,7 +306,7 @@ export function repoDeletePlan(provider: RepoProvider): string[] {
     `delete ${provider} repository configuration`,
     `delete sealed ${provider} token and webhook secret`,
     `unregister ${provider} webhook and remove record links`,
-    'keep historical delivery log read-only',
+    'delete links and delivery events with the repository (audited counts)',
   ];
 }
 

@@ -3,7 +3,7 @@
  * It never stores a password, a token or anything that signs in, and it does not touch the session, its cookie, the idle and absolute limits or two-factor.
  */
 export const REMEMBER_KEY = 'sham.login.remember';
-export const REMEMBER_DAYS = 30;
+const REMEMBER_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 interface Saved { id: string; until: number }

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { login, signOutViaMenu } from './helpers';
+import { pickSelect } from './select';
 
 // Run with: SHOTS=1 SHOTS_DIR=/some/dir npx playwright test e2e/screenshotsMsg.spec.ts
 const OUT = path.resolve(process.env.SHOTS_DIR ?? 'test-results/shots');
@@ -27,7 +28,7 @@ for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
     await expect(page.getByTestId('reply-list')).toContainText('Noted, thanks.');
     await shot('messages-thread');
     await page.getByTestId('messages-new').click();
-    await page.getByTestId('new-message-to').selectOption({ index: 1 });
+    await pickSelect(page, page.getByTestId('new-message-to'), { index: 1 });
     await shot('messages-new');
     await page.keyboard.press('Escape');
     await signOutViaMenu(page);

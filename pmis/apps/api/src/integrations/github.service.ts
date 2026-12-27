@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -16,7 +16,7 @@ import {
   applyRepoFieldMapping, githubReleaseCall, parseReleaseResult, parseRepoEvent,
   pullAllPages, releaseIdempotencyKey, repoCommentCall, repoFingerprint,
   repoProbeCall, repoRetryable, repoRetryDelayMs, REPO_MAX_ATTEMPTS,
-  validateRepoFieldMapping, verifyRepoWebhook,
+  validateRepoFieldMapping, verifyRepoWebhook, REPO_HOSTS,
   type RepoConflictPolicy, type RepoFieldMapping, type RepoProvider,
 } from './repo-providers';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from './pinned-https';
@@ -96,6 +96,7 @@ export class GithubService {
 
   /** GET /settings/integrations/github/repos (System Admin): every repository, with its link count. */
   async listRepos(): Promise<Json> {
+    await this.access.requireAdmin('admin.settings', 'view');
     const rows = await this.db.tx.$queryRaw<{ r: Json[] }[]>(Prisma.sql`SELECT github_repos_json() AS r`);
     return { items: rows[0]?.r ?? [] };
   }
@@ -107,12 +108,28 @@ export class GithubService {
     const b = parse(saveRepoBody, raw);
     const provider = b.provider ?? 'github';
     const fullName = b.full_name.trim().toLowerCase();
-    const enc = encryptSecret(this.encKey(), fullName, Buffer.from(b.webhook_secret, 'utf8'));
+    // Reuse the stored sealed envelope when the plaintext is unchanged, so
+    // the exact-config fingerprint (over the ciphertexts) survives the
+    // save-off -> test/ping -> activate flow; a real rotation re-seals and
+    // changes the fingerprint, which the database gate then refuses until
+    // the new pair is tested.
+    const existingRows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(
+      Prisma.sql`SELECT github_repo_by_provider_name(${provider}::text, ${fullName}::text) AS r`);
+    const existing = existingRows[0]?.r ?? null;
+    const reuse = (aad: string, plain: string, stored: unknown): string | null => {
+      if (typeof stored !== 'string' || !stored) return null;
+      try {
+        return decryptSecret(this.encKey(), aad, stored).toString('utf8') === plain ? stored : null;
+      } catch { return null; }
+    };
+    const enc = reuse(fullName, b.webhook_secret, existing?.webhook_secret_enc)
+      ?? encryptSecret(this.encKey(), fullName, Buffer.from(b.webhook_secret, 'utf8'));
     // OFF by default (point 2/4): activation needs a recorded test/ping for
     // the exact fingerprint, enforced again in github_repo_save (999985).
     const payload: Json = { provider, full_name: fullName, webhook_secret_enc: enc, active: b.active ?? false };
     if (b.api_token) {
-      payload.api_token_enc = encryptSecret(this.encKey(), `repo-token:${provider}:${fullName}`, Buffer.from(b.api_token, 'utf8'));
+      payload.api_token_enc = reuse(`repo-token:${provider}:${fullName}`, b.api_token, existing?.api_token_enc)
+        ?? encryptSecret(this.encKey(), `repo-token:${provider}:${fullName}`, Buffer.from(b.api_token, 'utf8'));
     } else if (b.clear_api_token) payload.api_token_enc = null;
     if (b.region_id !== undefined) payload.region_id = b.region_id;
     if (b.field_mapping !== undefined) {
@@ -273,7 +290,7 @@ export class GithubService {
 
 
   /** Admin read of one repository with its sealed token (server only). */
-  private async repoForTest(id: string): Promise<{ id: string; provider: RepoProvider; full_name: string; active: boolean; token: string | null; field_mapping: RepoFieldMapping; conflict_policy: RepoConflictPolicy; sync_direction: string }> {
+  private async repoForTest(id: string): Promise<{ id: string; provider: RepoProvider; full_name: string; active: boolean; token: string | null; secretEnc: string; tokenEnc: string | null; field_mapping: RepoFieldMapping; conflict_policy: RepoConflictPolicy; sync_direction: string }> {
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
     const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(Prisma.sql`SELECT github_repo_for_test(${id}::uuid) AS r`);
     const r = rows[0]?.r;
@@ -286,30 +303,53 @@ export class GithubService {
     }
     const checked = validateRepoFieldMapping(r.field_mapping ?? {});
     return { id, provider, full_name: fullName, active: r.active === true, token,
+      secretEnc: typeof r.webhook_secret_enc === 'string' ? r.webhook_secret_enc : '',
+      tokenEnc: typeof r.api_token_enc === 'string' && r.api_token_enc ? r.api_token_enc : null,
       field_mapping: checked.mapping,
       conflict_policy: (r.conflict_policy as RepoConflictPolicy) ?? 'manual',
       sync_direction: typeof r.sync_direction === 'string' ? r.sync_direction : 'inbound' };
   }
 
   /** One pinned-https call to a fixed official provider host; never a redirect, never the token in a log. */
-  private async providerCall(call: { method?: string; url: string; headers: Record<string, string>; body?: string }):
+  private async providerCall(call: { method?: string; url: string; headers: Record<string, string>; body?: string },
+    opts: { idempotent?: boolean } = {}):
     Promise<{ status: number; headers: Record<string, string>; body: string }> {
+    // The sealed token only ever leaves to a fixed official provider host.
+    let host = '';
+    try { host = new URL(call.url).host; } catch { host = ''; }
+    if (!Object.values(REPO_HOSTS).includes(host)) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'The provider address is not an official repository host.' });
+    }
     const resolved = await resolveWebhookUrl(call.url);
     if ('error' in resolved) throw new ProblemException(422, 'validation_failed', { detail: 'The provider address is not a public https address.' });
     // Bounded retry (point 7): 429/5xx only, Retry-After honoured, the
     // sealed token never leaves the Authorization header of the pinned call.
     let last: { status: number; headers: Record<string, string>; body: string } | null = null;
-    for (let attempt = 0; attempt < REPO_MAX_ATTEMPTS; attempt++) {
+    const attempts = (call.method ?? 'GET') === 'GET' || opts.idempotent ? REPO_MAX_ATTEMPTS : 1;
+    for (let attempt = 0; attempt < attempts; attempt++) {
       const res = await requestPinnedHttpsBody(resolved.target, {
         method: call.method ?? 'GET', headers: call.headers, body: call.body,
         timeoutMs: 15_000, maxResponseBytes: 1_000_000,
       });
       last = { status: res.status, headers: res.headers, body: res.body.toString('utf8') };
-      if (!repoRetryable(res.status) || attempt === REPO_MAX_ATTEMPTS - 1) return last;
+      if (!repoRetryable(res.status) || attempt === attempts - 1) return last;
       const retryAfter = Number(res.headers['retry-after']);
       await new Promise((r) => setTimeout(r, repoRetryDelayMs(attempt, Number.isFinite(retryAfter) ? retryAfter : null)));
     }
     return last!;
+  }
+
+  /** Record a delivery outcome with its replay payload (DLQ requeue replays it). */
+  private async recordDelivery(id: string, deliveryId: string, event: string, note: string,
+    ok: boolean, payload: Json): Promise<Json> {
+    return this.door(Prisma.sql`SELECT repo_delivery_record_payload(${id}::uuid, ${deliveryId}::text, ${event}::text, ${note}::text, ${ok}::boolean, ${JSON.stringify(payload)}::jsonb) AS r`);
+  }
+
+  /** True when this exact delivery already succeeded (dedupe before calling out). */
+  private async deliveryDone(id: string, deliveryId: string): Promise<boolean> {
+    const rows = await this.db.tx.$queryRaw<{ r: boolean }[]>(
+      Prisma.sql`SELECT repo_delivery_done(${id}::uuid, ${deliveryId}::text) AS r`);
+    return rows[0]?.r === true;
   }
 
   /**
@@ -322,7 +362,7 @@ export class GithubService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(testRepoBody, raw);
     const repo = await this.repoForTest(id);
-    const fingerprint = repoFingerprint({ provider: repo.provider, repoFullName: repo.full_name, secretSealed: true });
+    const fingerprint = repoFingerprint({ provider: repo.provider, repoFullName: repo.full_name, secretEnc: repo.secretEnc, tokenEnc: repo.tokenEnc });
     let ok = false;
     let detail = 'No API token is stored; receive a verified ping or store a token first.';
     if (repo.token) {
@@ -346,9 +386,16 @@ export class GithubService {
     if (!repo.active) throw new ProblemException(409, 'invalid_transition', { detail: 'The repository is not active.' });
     if (repo.sync_direction === 'inbound') throw new ProblemException(409, 'invalid_transition', { detail: 'The sync direction is inbound only; set it to two-way or outbound to write back.' });
     if (!repo.token) throw new ProblemException(409, 'invalid_transition', { detail: 'No API token is stored for this repository.' });
+    const deliveryId = 'comment:' + createHash('sha256')
+      .update([repo.provider, repo.full_name, b.external_id, b.text].join('|')).digest('hex');
+    if (await this.deliveryDone(id, deliveryId)) {
+      return { ok: true, duplicate: true, provider: repo.provider, external_id: b.external_id };
+    }
     const res = await this.providerCall(repoCommentCall(repo.provider, repo.full_name, b.external_id, repo.token, b.text));
     const ok = res.status >= 200 && res.status < 300;
-    await this.door(Prisma.sql`SELECT repo_delivery_record(${id}::uuid, ${`comment:${repo.provider}:${repo.full_name}:${b.external_id}:${Date.now()}`}::text, ${'comment'}::text, ${`comment ${ok ? 'posted' : `refused ${res.status}`}`}::text, ${ok}::boolean) AS r`);
+    await this.recordDelivery(id, deliveryId, 'comment',
+      `comment ${ok ? 'posted' : `refused ${res.status}`}`, ok,
+      { external_id: b.external_id, text: b.text });
     return { ok, status: res.status, provider: repo.provider, external_id: b.external_id };
   }
 
@@ -361,14 +408,19 @@ export class GithubService {
     if (!repo.active || !repo.token) throw new ProblemException(409, 'invalid_transition', { detail: 'The repository must be active with a stored API token.' });
     if (repo.sync_direction === 'inbound') throw new ProblemException(409, 'invalid_transition', { detail: 'The sync direction is inbound only; set it to two-way or outbound to publish.' });
     const idempotencyKey = releaseIdempotencyKey(repo.full_name, b.tag);
+    if (await this.deliveryDone(id, idempotencyKey)) {
+      return { ok: true, alreadyExists: true, duplicate: true, tag: b.tag, idempotency_key: idempotencyKey };
+    }
     const res = await this.providerCall(githubReleaseCall(repo.token, {
       repoFullName: repo.full_name, tag: b.tag, name: b.name,
       notes: b.notes ?? '', prerelease: b.prerelease ?? false, idempotencyKey,
-    }));
+    }), { idempotent: true });
     let payload: unknown = null;
     try { payload = JSON.parse(res.body); } catch { payload = null; }
     const out = parseReleaseResult(res.status, payload);
-    await this.door(Prisma.sql`SELECT repo_delivery_record(${id}::uuid, ${idempotencyKey}::text, ${'release'}::text, ${`release ${b.tag} ${out.ok ? (out.alreadyExists ? 'already exists' : 'published') : `refused ${res.status}`}`}::text, ${out.ok}::boolean) AS r`);
+    await this.recordDelivery(id, idempotencyKey, 'release',
+      `release ${b.tag} ${out.ok ? (out.alreadyExists ? 'already exists' : 'published') : `refused ${res.status}`}`,
+      out.ok, { tag: b.tag, name: b.name, notes: b.notes ?? '', prerelease: b.prerelease ?? false });
     return { ...out, status: res.status, tag: b.tag, idempotency_key: idempotencyKey };
   }
 
@@ -386,11 +438,12 @@ export class GithubService {
     const repo = await this.repoForTest(id);
     if (!repo.active || !repo.token) throw new ProblemException(409, 'invalid_transition', { detail: 'The repository must be active with a stored API token.' });
     if (repo.sync_direction === 'outbound') throw new ProblemException(409, 'invalid_transition', { detail: 'The sync direction is outbound only; set it to inbound or two-way to pull.' });
+    const seg = repo.full_name.split('/').map(encodeURIComponent).join('/');
     const first = repo.provider === 'github'
-      ? `https://api.github.com/repos/${repo.full_name}/issues?state=all&per_page=100`
+      ? `https://api.github.com/repos/${seg}/issues?state=all&per_page=100`
       : repo.provider === 'gitlab'
         ? `https://gitlab.com/api/v4/projects/${encodeURIComponent(repo.full_name)}/issues?per_page=100`
-        : `https://api.bitbucket.org/2.0/repositories/${repo.full_name}/issues?pagelen=100`;
+        : `https://api.bitbucket.org/2.0/repositories/${seg}/issues?pagelen=100`;
     const auth = repo.provider === 'gitlab'
       ? { 'private-token': repo.token } : { authorization: `Bearer ${repo.token}` };
     let items: Json[];
@@ -406,11 +459,17 @@ export class GithubService {
       });
     } catch (e) {
       const detail = e instanceof Error ? e.message.slice(0, 200) : 'sync failed';
-      await this.door(Prisma.sql`SELECT repo_delivery_record(${id}::uuid, ${`sync:${repo.provider}:${repo.full_name}`}::text, ${'sync'}::text, ${`sync failed: ${detail}`}::text, ${false}::boolean) AS r`);
+      await this.recordDelivery(id, `sync:${repo.provider}:${repo.full_name}`, 'sync',
+        `sync failed: ${detail}`, false, {});
       throw new ProblemException(502, 'upstream_error', { detail: `The provider sync failed and was recorded for retry: ${detail}` });
     }
-    const mapped = items.map((item) => ({ mapped: applyRepoFieldMapping(item, repo.field_mapping) }));
+    const mapped = items.map((item) => ({
+      kind: item.pull_request ? 'pull_request' : 'issue',
+      mapped: applyRepoFieldMapping(item, repo.field_mapping),
+    }));
     const applied = await this.door(Prisma.sql`SELECT repo_sync_apply(${id}::uuid, ${JSON.stringify(mapped)}::jsonb, ${`sync:${repo.provider}:${repo.full_name}:${Date.now()}`}::text, ${b.reason}::text) AS r`);
+    // A successful pull clears the standing sync failure/DLQ row.
+    await this.recordDelivery(id, `sync:${repo.provider}:${repo.full_name}`, 'sync', 'sync ok', true, {});
     return { ...applied, provider: repo.provider, full_name: repo.full_name, pulled: items.length };
   }
 
@@ -427,7 +486,23 @@ export class GithubService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(requeueRepoBody, raw);
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
-    return this.door(Prisma.sql`SELECT repo_dead_letter_requeue(${id}::uuid, ${b.delivery_id}::text, ${b.reason}::text) AS r`);
+    const queued = await this.door(Prisma.sql`SELECT repo_dead_letter_requeue(${id}::uuid, ${b.delivery_id}::text, ${b.reason}::text) AS r`);
+    // Requeue replays the stored payload now (comment/release/sync); a
+    // delivery with no replayable payload only resets its markers.
+    const payload = (queued.payload ?? {}) as Json;
+    let replay: Json | null = null;
+    if (queued.event === 'comment' && typeof payload.external_id === 'string' && typeof payload.text === 'string') {
+      replay = await this.commentRepo(id, { external_id: payload.external_id, text: payload.text, reason: b.reason });
+    } else if (queued.event === 'release' && typeof payload.tag === 'string') {
+      replay = await this.publishRelease(id, {
+        tag: payload.tag, name: typeof payload.name === 'string' ? payload.name : payload.tag,
+        notes: typeof payload.notes === 'string' ? payload.notes : '',
+        prerelease: payload.prerelease === true, reason: b.reason,
+      });
+    } else if (queued.event === 'sync') {
+      replay = await this.syncRepo(id, { reason: b.reason });
+    }
+    return { ...queued, replayed: replay !== null, replay };
   }
 
   /**
@@ -481,13 +556,18 @@ export class GithubService {
           await this.db.tx.$executeRaw(Prisma.sql`SELECT repo_ping_record(${found.repo.id}::uuid)`);
           note = 'ping';
         } else if ((ev.kind === 'pull_request' || ev.kind === 'issue') && ev.externalId && /^\d+$/.test(ev.externalId)) {
+          const attrs = (body.object_attributes ?? {}) as Record<string, unknown>;
+          const prObj = (body.pullrequest ?? body.issue ?? {}) as Record<string, unknown>;
+          const desc = typeof attrs.description === 'string' ? attrs.description
+            : typeof (prObj.content as Record<string, unknown> | undefined)?.raw === 'string'
+              ? String((prObj.content as Record<string, unknown>).raw) : '';
           const text = ev.title ?? '';
-          const taskRef = TASK_REF.exec(text)?.[1] ?? null;
-          const recordMatch = RECORD_REF.exec(text);
-          const host = provider === 'gitlab' ? 'gitlab.com' : 'bitbucket.org';
+          const refs = `${text}\n${desc}`;
+          const taskRef = TASK_REF.exec(refs)?.[1] ?? null;
+          const recordMatch = RECORD_REF.exec(refs);
           const saved = await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({
             repo_id: found.repo.id, pr_number: Number(ev.externalId), pr_title: text,
-            pr_url: `https://${host}/${found.repo.full_name}`, state: 'open',
+            external_kind: ev.kind, pr_url: ev.url ?? '', state: ev.state,
             task_id: taskRef, record_register: recordMatch?.[1] ?? null, record_id: recordMatch?.[2] ?? null,
           })}::jsonb) AS r`);
           note = `linked ${ev.kind} #${ev.externalId}` + (saved.task_id ? ` to task ${String(saved.task_id)}` : '');
@@ -518,10 +598,26 @@ export class GithubService {
       // The references are validated inside github_link_upsert (an unknown reference is nulled there);
       // the saved link row says whether the task and the record were kept, so dispatch reads no
       // task_instances or register_records itself (the webhook has no session context for row-level security).
-      const saved = await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({ repo_id: repo.id, pr_number: pr.number, pr_title: pull.title ?? '', pr_url: prUrl, state, task_id: taskRef, record_register: recordRef?.register ?? null, record_id: recordRef?.id ?? null })}::jsonb) AS r`);
+      const saved = await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({ repo_id: repo.id, pr_number: pr.number, pr_title: pull.title ?? '', pr_url: prUrl, state, external_kind: 'pull_request', task_id: taskRef, record_register: recordRef?.register ?? null, record_id: recordRef?.id ?? null })}::jsonb) AS r`);
       const taskId = saved.task_id ? String(saved.task_id) : null;
       const record = saved.record_register && saved.record_id ? { register: String(saved.record_register), id: String(saved.record_id) } : null;
       note = `linked PR #${pr.number} (${state})` + (taskId ? ` to task ${taskId}` : '') + (record ? ` to ${record.register} ${record.id}` : '') + (!taskId && taskRef ? ' (unknown task ref)' : '') + (!record && recordRef ? ' (unknown record ref)' : '');
+    } else if (event === 'issues') {
+      const issue = (body.issue ?? {}) as Record<string, unknown>;
+      const num = typeof issue.number === 'number' ? issue.number : null;
+      if (num !== null && !issue.pull_request) {
+        const text = `${String(issue.title ?? '')}\n${String(issue.body ?? '')}`;
+        const taskRef = TASK_REF.exec(text)?.[1] ?? null;
+        const recordMatch = RECORD_REF.exec(text);
+        const state = issue.state === 'closed' ? 'closed' : 'open';
+        const expectUrl = `https://github.com/${repo.full_name}/issues/${num}`;
+        const saved = await this.door(Prisma.sql`SELECT github_link_upsert(${JSON.stringify({
+          repo_id: repo.id, pr_number: num, pr_title: issue.title ?? '', external_kind: 'issue',
+          pr_url: issue.html_url === expectUrl ? expectUrl : '', state,
+          task_id: taskRef, record_register: recordMatch?.[1] ?? null, record_id: recordMatch?.[2] ?? null,
+        })}::jsonb) AS r`);
+        note = `linked issue #${num} (${state})` + (saved.task_id ? ` to task ${String(saved.task_id)}` : '');
+      }
     } else if ((event === 'check_run' || event === 'check_suite' || event === 'workflow_run') && pr) {
       const status = this.ciStatus(pr);
       const pulls = (pr.pull_requests as { number?: unknown }[] | undefined) ?? [];

@@ -27,7 +27,21 @@ ALTER TABLE public.github_links
   ADD COLUMN IF NOT EXISTS sync_status text NOT NULL DEFAULT 'applied'
     CHECK (sync_status IN ('applied', 'conflict', 'skipped')),
   ADD COLUMN IF NOT EXISTS conflict jsonb;
+-- Issue and pull/merge-request numbers are separate spaces on GitLab and
+-- Bitbucket (one space on GitHub): the link identity carries the kind.
+ALTER TABLE public.github_links
+  ADD COLUMN IF NOT EXISTS external_kind text NOT NULL DEFAULT 'pull_request'
+    CHECK (external_kind IN ('pull_request', 'issue'));
+DO $$ BEGIN
+  ALTER TABLE public.github_links DROP CONSTRAINT IF EXISTS github_links_repo_id_pr_number_key;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'github_links_repo_kind_number_key'
+                 AND conrelid = 'public.github_links'::regclass) THEN
+    ALTER TABLE public.github_links ADD CONSTRAINT github_links_repo_kind_number_key
+      UNIQUE (repo_id, external_kind, pr_number);
+  END IF;
+END $$;
 ALTER TABLE public.github_events
+  ADD COLUMN IF NOT EXISTS payload jsonb,
   ADD COLUMN IF NOT EXISTS attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   ADD COLUMN IF NOT EXISTS next_retry_at timestamptz,
   ADD COLUMN IF NOT EXISTS dead_at timestamptz;
@@ -41,6 +55,17 @@ DO $$ BEGIN
     ALTER TABLE public.github_links
       ADD CONSTRAINT github_links_task_fk FOREIGN KEY (task_id)
       REFERENCES public.task_instances (id) ON DELETE SET NULL NOT VALID;
+  END IF;
+END $$;
+-- Dangling pre-FK references are nulled (the link row and its history stay),
+-- then the constraint is validated: a real FK for every row, not only new ones.
+UPDATE public.github_links l SET task_id = NULL
+ WHERE l.task_id IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM public.task_instances t WHERE t.id = l.task_id);
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'github_links_task_fk'
+             AND conrelid = 'public.github_links'::regclass AND NOT convalidated) THEN
+    ALTER TABLE public.github_links VALIDATE CONSTRAINT github_links_task_fk;
   END IF;
 END $$;
 
@@ -98,7 +123,9 @@ BEGIN
     RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/webhook_secret","code":"invalid","message":"A webhook secret is required."}]}';
   END IF;
   SELECT * INTO v_old FROM public.github_repos WHERE provider = v_provider AND full_name = v_name FOR UPDATE;
-  v_fp := public.repo_config_fingerprint(v_provider, v_name, true);
+  v_fp := public.repo_config_fingerprint(v_provider, v_name, p_json->>'webhook_secret_enc',
+    CASE WHEN p_json ? 'api_token_enc' THEN NULLIF(p_json->>'api_token_enc', '')
+         ELSE v_old.api_token_enc END);
   IF v_active AND (v_old.id IS NULL OR NOT v_old.active
       OR v_old.webhook_secret_enc IS DISTINCT FROM (p_json->>'webhook_secret_enc')
       OR (p_json ? 'api_token_enc' AND v_old.api_token_enc IS DISTINCT FROM NULLIF(p_json->>'api_token_enc', ''))) THEN
@@ -140,7 +167,7 @@ DECLARE r public.github_links; v_payload jsonb;
 BEGIN
   IF NOT public.integration_outbox_enabled() THEN RETURN coalesce(NEW, OLD); END IF;
   r := coalesce(NEW, OLD);
-  v_payload := jsonb_build_object('repo_id', r.repo_id, 'pr_number', r.pr_number,
+  v_payload := jsonb_build_object('repo_id', r.repo_id, 'pr_number', r.pr_number, 'external_kind', r.external_kind,
     'state', r.state, 'sync_status', r.sync_status, 'task_id', r.task_id,
     'record_register', r.record_register, 'record_id', r.record_id,
     'deleted', TG_OP = 'DELETE');
@@ -164,7 +191,7 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pu
 DECLARE
   v_repo public.github_repos; v_item jsonb; v_mapped jsonb; v_num integer;
   v_old public.github_links; v_applied integer := 0; v_conflicts integer := 0; v_skipped integer := 0;
-  v_state text; v_title text; v_ext_at timestamptz; v_decision text; v_ci text;
+  v_state text; v_title text; v_ext_at timestamptz; v_decision text; v_ci text; v_kind text;
 BEGIN
   PERFORM public.calc_require_reason(p_reason);
   PERFORM public.calc_require_admin('admin.settings', true);
@@ -178,23 +205,31 @@ BEGIN
   END IF;
   FOR v_item IN SELECT value FROM jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) LOOP
     v_mapped := coalesce(v_item->'mapped', '{}'::jsonb);
-    v_num := NULLIF(regexp_replace(coalesce(v_mapped->>'external_id', ''), '[^0-9]', '', 'g'), '')::integer;
+    v_kind := CASE WHEN v_item->>'kind' = 'pull_request' THEN 'pull_request' ELSE 'issue' END;
+    v_num := CASE WHEN coalesce(v_mapped->>'external_id', '') ~ '^[0-9]+$'
+                  THEN (v_mapped->>'external_id')::integer END;
     IF v_num IS NULL OR v_num <= 0 THEN v_skipped := v_skipped + 1; CONTINUE; END IF;
     v_title := left(coalesce(v_mapped->>'title', ''), 1000);
-    v_state := CASE WHEN lower(coalesce(v_mapped->>'state', 'open')) IN ('closed', 'merged')
-                    THEN lower(v_mapped->>'state') ELSE 'open' END;
+    v_state := CASE lower(coalesce(v_mapped->>'state', 'open'))
+                 WHEN 'closed' THEN 'closed' WHEN 'merged' THEN 'merged'
+                 WHEN 'declined' THEN 'closed' WHEN 'superseded' THEN 'closed'
+                 ELSE 'open' END;
     v_ci := CASE WHEN lower(coalesce(v_mapped->>'ci_status', '')) IN ('pending', 'success', 'failure')
                  THEN lower(v_mapped->>'ci_status') ELSE NULL END;
     BEGIN v_ext_at := NULLIF(v_mapped->>'updated_at', '')::timestamptz;
     EXCEPTION WHEN others THEN v_ext_at := NULL; END;
-    SELECT * INTO v_old FROM public.github_links WHERE repo_id = p_id AND pr_number = v_num FOR UPDATE;
+    SELECT * INTO v_old FROM public.github_links WHERE repo_id = p_id AND external_kind = v_kind AND pr_number = v_num FOR UPDATE;
     IF v_old.id IS NULL THEN
-      INSERT INTO public.github_links (repo_id, pr_number, pr_title, pr_url, state, ci_status,
+      INSERT INTO public.github_links (repo_id, pr_number, external_kind, pr_title, pr_url, state, ci_status,
           external_state, external_updated_at, mapped, sync_status)
-      VALUES (p_id, v_num, v_title,
-          CASE v_repo.provider WHEN 'github' THEN 'https://github.com/' || v_repo.full_name
-               WHEN 'gitlab' THEN 'https://gitlab.com/' || v_repo.full_name
-               ELSE 'https://bitbucket.org/' || v_repo.full_name END,
+      VALUES (p_id, v_num, v_kind, v_title,
+          CASE v_repo.provider
+               WHEN 'github' THEN 'https://github.com/' || v_repo.full_name
+                    || CASE WHEN v_kind = 'pull_request' THEN '/pull/' ELSE '/issues/' END || v_num
+               WHEN 'gitlab' THEN 'https://gitlab.com/' || v_repo.full_name || '/-/'
+                    || CASE WHEN v_kind = 'pull_request' THEN 'merge_requests/' ELSE 'issues/' END || v_num
+               ELSE 'https://bitbucket.org/' || v_repo.full_name
+                    || CASE WHEN v_kind = 'pull_request' THEN '/pull-requests/' ELSE '/issues/' END || v_num END,
           v_state, coalesce(v_ci, 'unknown'), v_mapped->>'state', v_ext_at, v_mapped, 'applied');
       v_applied := v_applied + 1;
     ELSE
@@ -284,16 +319,19 @@ END;
 $$;
 CREATE OR REPLACE FUNCTION public.repo_dead_letter_requeue(p_id uuid, p_delivery_id text, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_event text; v_payload jsonb;
 BEGIN
   PERFORM public.calc_require_reason(p_reason);
   PERFORM public.calc_require_admin('admin.settings', true);
   UPDATE public.github_events SET attempts = 0, dead_at = NULL, next_retry_at = now()
-  WHERE repo_id = p_id AND delivery_id = left(p_delivery_id, 500) AND NOT processed;
+  WHERE repo_id = p_id AND delivery_id = left(p_delivery_id, 500) AND NOT processed
+  RETURNING event, payload INTO v_event, v_payload;
   IF NOT FOUND THEN RAISE EXCEPTION 'wf:not_found:{}'; END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, actor_id)
   VALUES ('repo_dead_letter_requeued', 'github_repo', p_id::text,
     jsonb_build_object('delivery_id', left(p_delivery_id, 500)), p_reason, public.app_actor());
-  RETURN jsonb_build_object('requeued', true, 'delivery_id', left(p_delivery_id, 500));
+  RETURN jsonb_build_object('requeued', true, 'delivery_id', left(p_delivery_id, 500),
+    'event', v_event, 'payload', coalesce(v_payload, '{}'::jsonb));
 END;
 $$;
 
@@ -303,9 +341,83 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   RETURN (SELECT jsonb_build_object('id', r.id, 'provider', r.provider, 'full_name', r.full_name,
             'active', r.active, 'api_token_enc', r.api_token_enc,
+            'webhook_secret_enc', r.webhook_secret_enc,
             'field_mapping', r.field_mapping, 'conflict_policy', r.conflict_policy,
             'sync_direction', r.sync_direction)
           FROM public.github_repos r WHERE r.id = p_id);
+END;
+$$;
+
+-- Delivery outcome with its replay payload, and the dedupe pre-check.
+CREATE OR REPLACE FUNCTION public.repo_delivery_record_payload(p_id uuid, p_delivery_id text,
+  p_event text, p_note text, p_processed boolean, p_payload jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  v := public.repo_delivery_record(p_id, p_delivery_id, p_event, p_note, p_processed);
+  UPDATE public.github_events SET payload = coalesce(p_payload, payload)
+   WHERE delivery_id = left(p_delivery_id, 500) AND repo_id = p_id;
+  RETURN v;
+END;
+$$;
+CREATE OR REPLACE FUNCTION public.repo_delivery_done(p_id uuid, p_delivery_id text)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  RETURN EXISTS (SELECT 1 FROM public.github_events
+                 WHERE repo_id = p_id AND delivery_id = left(p_delivery_id, 500) AND processed);
+END;
+$$;
+
+-- Kind-aware link upsert/CI (4263/9398 bodies + external_kind identity).
+CREATE OR REPLACE FUNCTION public.github_link_upsert(p_json jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_row public.github_links;
+  v_register text := NULLIF(p_json->>'record_register', '');
+  v_record_id uuid := NULLIF(p_json->>'record_id', '')::uuid;
+  v_task_id uuid := NULLIF(p_json->>'task_id', '')::uuid;
+  v_kind text := CASE WHEN p_json->>'external_kind' = 'issue' THEN 'issue' ELSE 'pull_request' END;
+  v_known boolean := true;
+  v_repo_region integer;
+BEGIN
+  PERFORM public.github_require_webhook();
+  SELECT region_id INTO v_repo_region FROM public.github_repos WHERE id = (p_json->>'repo_id')::uuid;
+  IF v_task_id IS NOT NULL THEN
+    SELECT EXISTS (SELECT 1 FROM public.task_instances WHERE id = v_task_id AND region_id = v_repo_region) INTO v_known;
+    IF NOT v_known THEN v_task_id := NULL; END IF;
+  END IF;
+  IF v_register IS NOT NULL AND v_record_id IS NOT NULL THEN
+    SELECT EXISTS (SELECT 1 FROM public.register_records WHERE register_key = v_register AND id = v_record_id AND is_current AND region_id = v_repo_region) INTO v_known;
+    IF NOT v_known THEN v_register := NULL; v_record_id := NULL; END IF;
+  END IF;
+  INSERT INTO public.github_links (repo_id, pr_number, external_kind, pr_title, pr_url, state, task_id, record_register, record_id)
+  VALUES ((p_json->>'repo_id')::uuid, (p_json->>'pr_number')::integer, v_kind,
+    left(COALESCE(p_json->>'pr_title', ''), 500), p_json->>'pr_url',
+    COALESCE(p_json->>'state', 'open'), v_task_id, v_register, v_record_id)
+  ON CONFLICT (repo_id, external_kind, pr_number) DO UPDATE
+    SET pr_title = left(COALESCE(EXCLUDED.pr_title, public.github_links.pr_title), 500),
+        pr_url = EXCLUDED.pr_url, state = EXCLUDED.state, last_seen_at = now(),
+        task_id = COALESCE(EXCLUDED.task_id, public.github_links.task_id),
+        record_register = COALESCE(EXCLUDED.record_register, public.github_links.record_register),
+        record_id = COALESCE(EXCLUDED.record_id, public.github_links.record_id)
+  RETURNING * INTO v_row;
+  RETURN public.github_link_json(v_row);
+END;
+$$;
+CREATE OR REPLACE FUNCTION public.github_link_ci(p_repo_id uuid, p_pr_number integer, p_ci_status text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_row public.github_links;
+BEGIN
+  PERFORM public.github_require_webhook();
+  IF p_ci_status NOT IN ('pending', 'success', 'failure', 'unknown') THEN
+    RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/ci_status","code":"invalid","message":"The CI status is not one of pending, success, failure, unknown."}]}';
+  END IF;
+  UPDATE public.github_links SET ci_status = p_ci_status, last_seen_at = now()
+  WHERE repo_id = p_repo_id AND external_kind = 'pull_request' AND pr_number = p_pr_number
+  RETURNING * INTO v_row;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  RETURN public.github_link_json(v_row);
 END;
 $$;
 
@@ -315,7 +427,10 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['github_repo_json(github_repos)', 'github_repo_save(jsonb,text)',
       'repo_link_outbox_track()', 'repo_sync_apply(uuid,jsonb,text,text)',
       'repo_delivery_record(uuid,text,text,text,boolean)', 'repo_dead_letters(uuid)',
-      'repo_dead_letter_requeue(uuid,text,text)', 'github_repo_for_test(uuid)'] LOOP
+      'repo_dead_letter_requeue(uuid,text,text)', 'github_repo_for_test(uuid)',
+      'repo_delivery_record_payload(uuid,text,text,text,boolean,jsonb)',
+      'repo_delivery_done(uuid,text)', 'github_link_upsert(jsonb)',
+      'github_link_ci(uuid,integer,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
