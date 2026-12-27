@@ -15,6 +15,7 @@ import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-file
 import { MaintenanceService } from './maintenance.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { StorageConnectorService } from '../integrations/storage/storage-connector.service';
+import type { StorageDriver } from '../integrations/storage/storage-connector';
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
@@ -79,13 +80,14 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   /**
-   * Package 27 (12732): the reset works on both stores. When an s3_storage
-   * connection claims the document store, files are quarantined inside the
-   * bucket through the storage client; otherwise on local disk.
+   * Packages 27/50/59: the reset works on every store. When a storage
+   * connection (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or
+   * SFTP) claims the document store, files are quarantined inside its
+   * container through the storage client; otherwise on local disk.
    */
-  private async storage(): Promise<{ driver: 'local' | 's3'; supported: boolean }> {
+  private async storage(): Promise<{ driver: StorageDriver | 'local'; supported: boolean }> {
     const resolved = await this.storageConnector?.resolveDocumentStore().catch(() => null);
-    return { driver: resolved ? 's3' : 'local', supported: true };
+    return { driver: resolved ? resolved.driver : 'local', supported: true };
   }
 
   /** If-Match with a real version: `*` is not accepted on these doors (a decision is about the request as it was read). */
@@ -208,14 +210,15 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     await this.stepUp.require(auth);
     const resolved = await this.storageConnector?.resolveDocumentStore().catch((e: unknown) => {
       throw new ProblemException(409, 'storage_not_supported', {
-        detail: `The S3/MinIO storage connection cannot serve the reset: ${e instanceof Error ? e.message : 'unknown error'}. Nothing was changed.`,
+        detail: `The storage connection cannot serve the reset: ${e instanceof Error ? e.message : 'unknown error'}. Nothing was changed.`,
       });
     });
     let qdir: string;
     try {
-      // S3/MinIO: the quarantine is a bucket prefix (.pre-reset-<stamp>/),
-      // recorded in the same quarantine_dir field; local: a directory.
-      qdir = resolved ? `s3://${resolved.config.bucketLabel}/.pre-reset-pending`
+      // Storage connector: the quarantine is a container prefix
+      // (.pre-reset-<stamp>/), recorded in the same quarantine_dir field;
+      // local: a directory.
+      qdir = resolved ? `${resolved.driver}://${resolved.container}/.pre-reset-pending`
         : await makeQuarantine(this.config.storage.localDir);
     } catch (e) {
       throw new ProblemException(409, 'quarantine_unavailable', {
@@ -307,8 +310,8 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       const resolved = await this.storageConnector?.resolveDocumentStore().catch(() => null);
       let results: { storage_key: string; outcome: string; detail: string | null }[];
       if (resolved) {
-        // S3/MinIO quarantine through the storage client: copy under
-        // .pre-reset-<stamp>/ then delete the original (12732).
+        // Storage-connector quarantine through the driver client: copy
+        // under .pre-reset-<stamp>/ then delete the original.
         const out = await this.storageConnector!.quarantine(
           resolved, keys, `data reset ${id} file quarantine`);
         results = out.results;

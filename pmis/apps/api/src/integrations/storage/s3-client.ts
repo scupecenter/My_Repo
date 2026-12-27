@@ -16,6 +16,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { requestPinnedHttpsBody, resolveWebhookUrl, retryAfterOf } from '../pinned-https';
 import type { S3ConnectorConfig, S3Credential } from './storage-connector';
 import { isSafeObjectKey } from './storage-connector';
+import { StorageError, type StorageClient } from './storage-driver';
 
 export interface S3ObjectSummary {
   key: string;
@@ -33,16 +34,10 @@ export interface S3HeadResult {
   metadata: Record<string, string>;
 }
 
-export class S3Error extends Error {
-  readonly status: number | null;
-  readonly code: string;
-  readonly retryable: boolean;
+export class S3Error extends StorageError {
   constructor(status: number | null, code: string, message: string, retryable: boolean) {
-    super(message);
+    super('s3', status, code, message, retryable);
     this.name = 'S3Error';
-    this.status = status;
-    this.code = code;
-    this.retryable = retryable;
   }
 }
 
@@ -158,7 +153,9 @@ export function parseListPage(xml: string): {
 const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
 const MAX_ATTEMPTS = 4;
 
-export class S3Client {
+export class S3Client implements StorageClient {
+  readonly driver = 's3' as const;
+  readonly container: string;
   private readonly cfg: S3ConnectorConfig;
   private readonly credential: S3Credential;
   private readonly transport?: Transport;
@@ -171,6 +168,7 @@ export class S3Client {
       (ms) => new Promise((r) => { setTimeout(r, ms); }),
   ) {
     this.cfg = cfg;
+    this.container = cfg.bucket;
     this.credential = credential;
     this.transport = transport;
     this.sleep = sleep;
@@ -244,6 +242,14 @@ export class S3Client {
     return requestPinnedHttpsBody(resolved.target, {
       method, headers: signed.headers, body, timeoutMs: 30_000, maxResponseBytes,
     });
+  }
+
+  async test(): Promise<{ container: string; detail: string }> {
+    const out = await this.headBucket();
+    return {
+      container: out.bucket,
+      detail: `HeadBucket accepted the sealed credential for bucket ${out.bucket}.`,
+    };
   }
 
   /** Test Connection probe: the provider's own HeadBucket, signed. */

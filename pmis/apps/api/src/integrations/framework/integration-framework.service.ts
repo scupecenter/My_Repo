@@ -20,10 +20,12 @@ import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
-import { createHash } from 'node:crypto';
-import { S3Error } from '../storage/s3-client';
-import { parseStorageConfig, parseStorageSecret, STORAGE_TEMPLATE_KEYS } from '../storage/storage-connector';
-import { buildStorageClient } from '../storage/storage-client-factory';
+import { buildStorageClient } from '../storage/storage-clients';
+import { StorageError } from '../storage/storage-driver';
+import {
+  STORAGE_SECRET_HINTS, configFingerprint, isStorageTemplate,
+  parseStorageConfig, parseStorageSecret,
+} from '../storage/storage-connector';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -174,21 +176,24 @@ const configSchema = z.object({
   waiting_room: z.boolean().optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
   // Package 27 (12732): S3 / MinIO storage connector fields.
-  bucket: z.string().trim().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/).optional(),
+  bucket: z.string().trim().regex(/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/).optional(),
   region: z.string().trim().regex(/^[a-z0-9-]{2,32}$/).optional(),
   variant: z.enum(['aws-s3', 'minio', 's3-compatible']).optional(),
   prefix: z.string().trim().max(512).optional(),
   path_style: z.boolean().optional(),
   inbound_enabled: z.boolean().optional(),
   document_store: z.boolean().optional(),
-  // Package 50: Azure Blob / GCS / WebDAV fields.
-  account: z.string().trim().regex(/^[a-z0-9]{3,24}$/).optional(),
+  // Package 50: Azure Blob / Google Cloud Storage fields.
+  account_name: z.string().trim().regex(/^[a-z0-9]{3,24}$/).optional(),
   container: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/).optional(),
-  project: z.string().trim().regex(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/).optional(),
-  root_path: z.string().trim().max(512).optional(),
-  // Package 59: FTP/FTPS fields (explicit TLS only).
-  host: z.string().trim().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
+  project_id: z.string().trim().regex(/^[a-z][a-z0-9-]{4,62}$/).optional(),
+  // Package 59: FTP / SFTP fields (host-key fingerprint pinned for SFTP).
+  host: z.string().trim().min(1).max(253).optional(),
   port: z.number().int().min(1).max(65535).optional(),
+  username: z.string().trim().min(1).max(256).optional(),
+  base_path: z.string().trim().max(512).optional(),
+  host_key_fingerprint: z.string().trim().max(200).optional(),
+  ftp_tls: z.enum(['explicit', 'implicit', 'none']).optional(),
   ...adoptedConfigShape,
 }).strict();
 const saveBody = z.object({
@@ -332,7 +337,7 @@ export class IntegrationFrameworkService {
     // a pass re-arms the gate, so a broken edit never goes live silently.
     if (b.enabled && typeof b.config.template_key === 'string') {
       const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`).catch(() => ({} as Json));
-      const hash = createHash('sha256').update(JSON.stringify(b.config)).digest('hex');
+      const hash = configFingerprint(b.config as Json);
       const health = existing.found === true
         ? await this.door(Prisma.sql`SELECT intfw_health_json(${b.key}::text) AS j`).catch(() => ({} as Json)) : {};
       const conn = (health.connection as Json | undefined) ?? {};
@@ -343,8 +348,19 @@ export class IntegrationFrameworkService {
       }
     }
     const config = applyTemplateDefaults(b.config as Json) as typeof b.config;
+    // Storage connections (packages 27/50/59): the smoke gate is always
+    // enforced, and a secret edit in the same save can never ride on an old
+    // pass — save disabled, run Test Connection, then enable.
+    if (isStorageTemplate((config as Json).template_key)) {
+      (config as Json).smoke_gate = 'enforce';
+      if (b.enabled && (b.secret || b.clear_secret)) {
+        throw problems.validation([{ path: '/secret', code: 'smoke_gate',
+          message: 'The secret changed: save disabled, run Test Connection on the new secret, then enable.' }]);
+      }
+    }
     const embedded = (config as Json).hosting_mode === 'embedded';
-    if (b.enabled && b.auth_type !== 'none' && !embedded && !config.base_url) {
+    if (b.enabled && b.auth_type !== 'none' && !embedded && !config.base_url
+      && !isStorageTemplate((config as Json).template_key)) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this connection.' }]);
     }
     if (b.config.field_map) previewFieldMap(b.config.field_map, []);
@@ -720,7 +736,7 @@ export class IntegrationFrameworkService {
       key, provider: template.provider, display_name: template.display_name,
       enabled: false, auth_type: template.auth_type,
       config: { ...template.config_defaults, ...b.config, template_key: template.key,
-        template: ({ teams: 'microsoft-teams', google_meet: 'google-meet', s3_storage: 's3-storage', azure_blob: 'azure-blob', gcs_storage: 'gcs-storage', webdav_storage: 'webdav-storage', ftp_storage: 'ftp-storage' } as Record<string, string>)[template.key] ?? template.key.replace(/_/g, '-'),
+        template: ({ teams: 'microsoft-teams', google_meet: 'google-meet', s3_storage: 's3-storage', azure_blob_storage: 'azure-blob-storage', gcs_storage: 'gcs-storage', webdav_storage: 'webdav-storage', ftp_storage: 'ftp-storage', sftp_storage: 'sftp-storage' } as Record<string, string>)[template.key] ?? template.key.replace(/_/g, '-'),
         deployment_mode: mode, hosting_mode: mode, smoke_gate: 'enforce' },
       ...(b.secret ? { secret: b.secret } : {}),
       reason: b.reason,
@@ -770,13 +786,17 @@ export class IntegrationFrameworkService {
       checks.push({ name: 'bucket_access', ok: test.status === 'ok',
         detail: test.status === 'ok' ? 'HeadBucket accepted the sealed credential' : String(test.detail ?? '') });
     }
+    if (template?.smoke_checks.includes('container_access')) {
+      checks.push({ name: 'container_access', ok: test.status === 'ok',
+        detail: test.status === 'ok' ? 'The storage driver accepted the sealed credential' : String(test.detail ?? '') });
+    }
     const expiry = expiryState(typeof cfg.secret_expires_at === 'string' ? cfg.secret_expires_at : null);
     checks.push({ name: 'expiry', ok: expiry !== 'expired', detail: expiry });
     const gate = template
       ? evaluateSmokeGate(template, checks.filter((x) => x.name !== 'expiry'))
       : { ok: checks.every((x) => x.ok), checks, missing_checks: [] as string[], failed_checks: checks.filter((x) => !x.ok).map((x) => x.name) };
     const ok = gate.ok && expiry !== 'expired';
-    const hash = createHash('sha256').update(JSON.stringify(cfg)).digest('hex');
+    const hash = configFingerprint(cfg);
     const recorded = await this.door(Prisma.sql`SELECT intfw_smoke_record(${key}::text,
       ${ok}::boolean, ${JSON.stringify({ checks, missing_checks: gate.missing_checks,
         failed_checks: gate.failed_checks, expiry,
@@ -848,41 +868,44 @@ export class IntegrationFrameworkService {
         detail: 'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.',
         checkedAt: new Date().toISOString(), circuit: gate, connection: saved };
     }
-    // Packages 27/50/59: Test Connection for storage connectors is the
-    // provider's own signed/authenticated bucket probe with the sealed
-    // credential (HeadBucket / container HEAD / bucket GET / PROPFIND /
-    // FTPS login), over pinned https or explicit FTPS.
-    if (typeof cfg.template_key === 'string'
-      && (STORAGE_TEMPLATE_KEYS as readonly string[]).includes(cfg.template_key)) {
+    // Packages 27/50/59: Test Connection for a storage connection is the
+    // driver's own probe (HeadBucket / Get Container Properties / Get
+    // Bucket / PROPFIND / FTP login / SFTP login with pinned host key) with
+    // the sealed credential, over the pinned transport.
+    if (isStorageTemplate(cfg.template_key)) {
       const parsed = parseStorageConfig(cfg);
-      const secret = 'error' in parsed ? null
-        : parseStorageSecret(parsed.config.templateKey, this.decrypt(key, c.secret_enc));
       const started = Date.now();
       let result: { status: string; httpStatus: number | null; latencyMs: number; detail: string; checkedAt: string };
       if ('error' in parsed) {
         result = { status: 'not_configured', httpStatus: null, latencyMs: 0,
           detail: parsed.error, checkedAt: new Date().toISOString() };
-      } else if (!secret) {
-        result = { status: 'not_configured', httpStatus: null, latencyMs: 0,
-          detail: 'No sealed storage credential is stored for this connection yet.',
-          checkedAt: new Date().toISOString() };
       } else {
-        try {
-          const client = buildStorageClient(parsed.config, secret);
-          const probed = await client.headBucket();
-          result = { status: 'ok', httpStatus: 200, latencyMs: Date.now() - started,
-            detail: `The provider accepted the sealed credential for ${probed.bucket}.`,
+        const credential = parseStorageSecret(
+          parsed.config.driver, this.decrypt(key, c.secret_enc));
+        if (!credential) {
+          result = { status: 'not_configured', httpStatus: null, latencyMs: 0,
+            detail: 'No sealed storage credential is stored for this connection yet: '
+              + STORAGE_SECRET_HINTS[parsed.config.driver],
             checkedAt: new Date().toISOString() };
-        } catch (e) {
-          const err = e instanceof S3Error ? e : null;
-          result = {
-            status: err?.status === 401 || err?.status === 403 || err?.status === 530 ? 'auth_failed'
-              : err?.code === 'AddressNotAllowed' || err?.code === 'Unreachable' ? 'unreachable'
-              : 'provider_error',
-            httpStatus: err?.status ?? null, latencyMs: Date.now() - started,
-            detail: err?.message ?? 'The storage provider could not be reached.',
-            checkedAt: new Date().toISOString(),
-          };
+        } else {
+          try {
+            const out = await buildStorageClient(parsed.config, credential).test();
+            result = { status: 'ok', httpStatus: 200, latencyMs: Date.now() - started,
+              detail: out.detail, checkedAt: new Date().toISOString() };
+          } catch (e) {
+            const err = e instanceof StorageError ? e : null;
+            result = {
+              status: err?.status === 401 || err?.status === 403
+                  || err?.code === 'AuthFailed' || err?.code === 'HostKeyMismatch'
+                ? 'auth_failed'
+                : err?.code === 'AddressNotAllowed' || err?.code === 'Unreachable'
+                  ? 'unreachable'
+                  : 'provider_error',
+              httpStatus: err?.status ?? null, latencyMs: Date.now() - started,
+              detail: err?.message ?? 'The storage provider could not be reached.',
+              checkedAt: new Date().toISOString(),
+            };
+          }
         }
       }
       const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,

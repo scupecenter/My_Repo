@@ -4,8 +4,9 @@ import { parse } from '../../common/zod';
 import { StorageConnectorService } from './storage-connector.service';
 
 /**
- * Storage connector operations (package 27: S3 / MinIO, migration 12732),
- * under the central framework routes. Every operation re-proves the smoke
+ * Storage connector operations (package 27: S3 / MinIO; package 50: Azure
+ * Blob / Google Cloud Storage / WebDAV; package 59: FTP / SFTP), under the
+ * central framework routes. The same routes serve every driver. Every operation re-proves the smoke
  * gate fingerprint + freshness in the service and is delivery-logged; the
  * database doors enforce admin.settings and forced RLS.
  */

@@ -1,13 +1,16 @@
 /**
  * Storage connectors under the central framework (package 27: S3 / MinIO,
- * migration 12732). Pure helpers shared by the framework test probe, the
- * native client, the document store and data-reset: configuration parsing,
- * the sealed-secret envelope shape, the configuration fingerprint the smoke
- * gate proves, the freshness rule every use door enforces, field mapping
- * (custom fields included) and the conflict policy for inbound sync.
+ * migration 12732; package 50: Azure Blob / Google Cloud Storage / WebDAV;
+ * package 59: FTP / SFTP). Pure helpers shared by the framework test probe,
+ * the native clients, the document store and data-reset: configuration
+ * parsing, the sealed-secret envelope shape, the configuration fingerprint
+ * the smoke gate proves, the freshness rule every use door enforces, field
+ * mapping (custom fields included) and the conflict policy for inbound sync.
  *
  * No secret value is ever returned by these helpers except the parsed
- * credential object handed to the signing client inside the process.
+ * credential object handed to the driver client inside the process. Every
+ * setting comes from Settings -> Integrations and the sealed vault secret;
+ * no driver reads an environment variable.
  */
 import { createHash } from 'node:crypto';
 
@@ -100,7 +103,7 @@ export function canonicalJson(v: unknown): string {
  * fingerprint with the live config, so any edit after a pass re-arms the gate.
  */
 export function configFingerprint(cfg: Json | null | undefined): string {
-  return createHash('sha256').update(JSON.stringify(cfg ?? {})).digest('hex');
+  return createHash('sha256').update(canonicalJson(cfg ?? {})).digest('hex');
 }
 
 /** How long a passed smoke test stays fresh for the use doors (hours). */
@@ -203,89 +206,316 @@ export function isSafeObjectKey(key: string): boolean {
     && !/[\u0000-\u001f\u007f]/.test(key);
 }
 
-/* ------------------------------------------------------ package 50/59 */
+/* ------------------------------------------------------------------ */
+/* Packages 50 + 59: Azure Blob, Google Cloud Storage, WebDAV, FTP,    */
+/* SFTP under the same framework, gate, mirror and delivery log.       */
+/* ------------------------------------------------------------------ */
 
-export const STORAGE_TEMPLATE_KEYS = [
-  's3_storage', 'azure_blob', 'gcs_storage', 'webdav_storage', 'ftp_storage',
-] as const;
-export type StorageTemplateKey = (typeof STORAGE_TEMPLATE_KEYS)[number];
+export type StorageDriver = 's3' | 'azure' | 'gcs' | 'webdav' | 'ftp' | 'sftp';
 
-export interface GenericStorageConfig {
-  templateKey: StorageTemplateKey;
-  bucketLabel: string;
+/** Template key -> driver. One catalogue entry per driver, OFF by default. */
+export const STORAGE_TEMPLATES: Record<string, StorageDriver> = {
+  s3_storage: 's3',
+  azure_blob_storage: 'azure',
+  gcs_storage: 'gcs',
+  webdav_storage: 'webdav',
+  ftp_storage: 'ftp',
+  sftp_storage: 'sftp',
+};
+
+export function storageDriverForTemplate(templateKey: unknown): StorageDriver | null {
+  return typeof templateKey === 'string' ? (STORAGE_TEMPLATES[templateKey] ?? null) : null;
+}
+
+export function isStorageTemplate(templateKey: unknown): boolean {
+  return storageDriverForTemplate(templateKey) !== null;
+}
+
+/** Fields every storage connection shares, whatever the driver. */
+export interface StorageCommonConfig {
+  driver: StorageDriver;
+  templateKey: string;
+  /** Bucket / container / collection / base-path label (never a secret). */
+  container: string;
   prefix: string;
   conflictPolicy: ConflictPolicy;
   inboundEnabled: boolean;
   documentStore: boolean;
-  raw: Json;
 }
 
-const policyOf = (c: Json): ConflictPolicy => {
-  const raw = str(c.conflict_policy);
-  return raw === 'external_wins' || raw === 'local_wins' ? raw : 'manual';
-};
-const prefixOf = (c: Json): string => str(c.prefix).replace(/^\/+|\/+$/g, '');
+export interface AzureConnectorConfig extends StorageCommonConfig {
+  driver: 'azure';
+  endpoint: string;
+  accountName: string;
+}
 
-/** Parse + validate any storage connector config (packages 27/50/59). */
+export interface GcsConnectorConfig extends StorageCommonConfig {
+  driver: 'gcs';
+  endpoint: string;
+  bucket: string;
+  projectId: string;
+}
+
+export interface WebDavConnectorConfig extends StorageCommonConfig {
+  driver: 'webdav';
+  /** https collection URL objects live under. */
+  baseUrl: string;
+}
+
+export type FtpTlsMode = 'explicit' | 'implicit' | 'none';
+
+export interface FtpConnectorConfig extends StorageCommonConfig {
+  driver: 'ftp';
+  host: string;
+  port: number;
+  username: string;
+  basePath: string;
+  tlsMode: FtpTlsMode;
+}
+
+export interface SftpConnectorConfig extends StorageCommonConfig {
+  driver: 'sftp';
+  host: string;
+  port: number;
+  username: string;
+  basePath: string;
+  /** Pinned SHA256 host-key fingerprint (base64 or hex); required. */
+  hostKeyFingerprint: string;
+}
+
+export type AnyStorageConfig =
+  | (StorageCommonConfig & { driver: 's3'; s3: S3ConnectorConfig })
+  | AzureConnectorConfig | GcsConnectorConfig | WebDavConnectorConfig
+  | FtpConnectorConfig | SftpConnectorConfig;
+
+export interface AzureCredential { accountKey?: string; sasToken?: string }
+export interface GcsCredential { clientEmail: string; privateKey: string; tokenUri: string }
+export interface WebDavCredential { username?: string; password?: string; bearerToken?: string }
+export interface FtpCredential { password: string }
+export interface SftpCredential { password?: string; privateKey?: string; passphrase?: string }
+export type AnyStorageCredential =
+  | S3Credential | AzureCredential | GcsCredential | WebDavCredential
+  | FtpCredential | SftpCredential;
+
+function commonConfig(driver: StorageDriver, templateKey: string, container: string,
+  c: Json): { config: StorageCommonConfig } | { error: string } {
+  const prefix = str(c.prefix).replace(/^\/+|\/+$/g, '');
+  if (prefix && !/^[A-Za-z0-9][A-Za-z0-9/_-]*$/.test(prefix)) {
+    return { error: 'The key prefix is not valid.' };
+  }
+  const policyRaw = str(c.conflict_policy);
+  return {
+    config: {
+      driver, templateKey, container, prefix,
+      conflictPolicy: policyRaw === 'external_wins' || policyRaw === 'local_wins'
+        ? policyRaw : 'manual',
+      inboundEnabled: c.inbound_enabled === true,
+      documentStore: c.document_store !== false,
+    },
+  };
+}
+
+const HOST_RE = /^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/;
+
+function parseHost(c: Json): string | null {
+  const host = str(c.host).replace(/\.$/, '');
+  if (!host || host.includes('/') || host.includes('@') || /[\s\u0000-\u001f]/.test(host)) return null;
+  const lower = host.toLowerCase();
+  if (lower === 'localhost' || lower.endsWith('.localhost')
+    || lower.endsWith('.local') || lower.endsWith('.internal')) return null;
+  return HOST_RE.test(host) || /^[0-9a-fA-F:]+$/.test(host) ? host : null;
+}
+
+function parsePort(c: Json, fallback: number): number | null {
+  if (c.port === undefined || c.port === null || c.port === '') return fallback;
+  const n = typeof c.port === 'number' ? c.port : Number(str(c.port));
+  return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : null;
+}
+
+function parseBasePath(c: Json): string | null {
+  const raw = str(c.base_path).replace(/\/+$/, '');
+  if (!raw) return '';
+  const path = raw.startsWith('/') ? raw : `/${raw}`;
+  if (path.length > 512 || /[\u0000-\u001f\\]/.test(path)
+    || path.split('/').some((seg) => seg === '.' || seg === '..')) return null;
+  return path;
+}
+
+function parseUsername(c: Json): string | null {
+  const username = str(c.username);
+  return username && username.length <= 256 && !/[\s\u0000-\u001f]/.test(username)
+    ? username : null;
+}
+
+/** Parse + validate the framework config of any storage connection. */
 export function parseStorageConfig(
   cfg: Json | null | undefined,
-): { config: GenericStorageConfig } | { error: string } {
+): { config: AnyStorageConfig } | { error: string } {
   const c = cfg ?? {};
-  const templateKey = str(c.template_key) as StorageTemplateKey;
-  if (!STORAGE_TEMPLATE_KEYS.includes(templateKey)) {
-    return { error: 'This connection is not a storage connection.' };
-  }
-  const base = {
-    templateKey, prefix: prefixOf(c), conflictPolicy: policyOf(c),
-    inboundEnabled: c.inbound_enabled === true,
-    documentStore: c.document_store !== false, raw: c,
-  };
-  if (templateKey === 's3_storage') {
+  const templateKey = str(c.template_key);
+  const driver = storageDriverForTemplate(templateKey);
+  if (!driver) return { error: 'This connection is not a storage connection.' };
+  if (driver === 's3') {
     const parsed = parseS3Config(c);
-    return 'error' in parsed ? parsed : { config: { ...base, bucketLabel: parsed.config.bucket } };
+    if ('error' in parsed) return parsed;
+    const common = commonConfig(driver, templateKey, parsed.config.bucket, c);
+    if ('error' in common) return common;
+    return { config: { ...common.config, driver: 's3', s3: parsed.config } };
   }
-  if (templateKey === 'azure_blob') {
-    if (!/^https:\/\/[^/\s]+/.test(str(c.base_url))) return { error: 'An https endpoint (base URL) is required.' };
-    if (!/^[a-z0-9]{3,24}$/.test(str(c.account))) return { error: 'A valid storage account name is required.' };
-    if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(str(c.container))) return { error: 'A valid container name is required.' };
-    return { config: { ...base, bucketLabel: str(c.container) } };
+  if (driver === 'azure') {
+    const accountName = str(c.account_name).toLowerCase();
+    if (!/^[a-z0-9]{3,24}$/.test(accountName)) {
+      return { error: 'A valid Azure storage account name is required.' };
+    }
+    const container = str(c.container).toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(container) || container.includes('--')) {
+      return { error: 'A valid Azure container name is required.' };
+    }
+    const endpoint = (str(c.base_url) || `https://${accountName}.blob.core.windows.net`)
+      .replace(/\/+$/, '');
+    if (!/^https:\/\/[^/\s]+/.test(endpoint)) {
+      return { error: 'An https endpoint (base URL) is required.' };
+    }
+    const common = commonConfig(driver, templateKey, container, c);
+    if ('error' in common) return common;
+    return { config: { ...common.config, driver, endpoint, accountName } };
   }
-  if (templateKey === 'gcs_storage') {
-    if (!/^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$/.test(str(c.bucket))) return { error: 'A valid bucket name is required.' };
-    if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(str(c.project))) return { error: 'A valid project id is required.' };
-    return { config: { ...base, bucketLabel: str(c.bucket) } };
+  if (driver === 'gcs') {
+    const bucket = str(c.bucket);
+    if (!/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/.test(bucket)) {
+      return { error: 'A valid Google Cloud Storage bucket name is required.' };
+    }
+    const endpoint = (str(c.base_url) || 'https://storage.googleapis.com').replace(/\/+$/, '');
+    if (!/^https:\/\/[^/\s]+/.test(endpoint)) {
+      return { error: 'An https endpoint (base URL) is required.' };
+    }
+    const projectId = str(c.project_id);
+    if (projectId && !/^[a-z][a-z0-9-]{4,62}$/.test(projectId)) {
+      return { error: 'The Google Cloud project id is not valid.' };
+    }
+    const common = commonConfig(driver, templateKey, bucket, c);
+    if ('error' in common) return common;
+    return { config: { ...common.config, driver, endpoint, bucket, projectId } };
   }
-  if (templateKey === 'webdav_storage') {
-    if (!/^https:\/\/[^/\s]+/.test(str(c.base_url))) return { error: 'An https endpoint (base URL) is required.' };
-    return { config: { ...base, bucketLabel: str(c.root_path) || '/' } };
+  if (driver === 'webdav') {
+    const baseUrl = str(c.base_url).replace(/\/+$/, '');
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(baseUrl);
+    } catch {
+      return { error: 'An https WebDAV collection URL (base URL) is required.' };
+    }
+    if (parsedUrl.protocol !== 'https:' || parsedUrl.username || parsedUrl.password
+      || parsedUrl.search || parsedUrl.hash) {
+      return { error: 'The WebDAV base URL must be a plain https collection URL.' };
+    }
+    const common = commonConfig(driver, templateKey, parsedUrl.pathname || '/', c);
+    if ('error' in common) return common;
+    return { config: { ...common.config, driver, baseUrl } };
   }
-  // ftp_storage (package 59): FTPS explicit TLS only, host + port + root.
-  if (!/^[A-Za-z0-9.-]{1,253}$/.test(str(c.host))) return { error: 'A valid FTP host is required.' };
-  return { config: { ...base, bucketLabel: str(c.root_path) || '/' } };
+  const host = parseHost(c);
+  if (!host) return { error: 'A public host name is required.' };
+  const username = parseUsername(c);
+  if (!username) return { error: 'A username is required.' };
+  const basePath = parseBasePath(c);
+  if (basePath === null) return { error: 'The base path is not valid.' };
+  if (driver === 'ftp') {
+    const tlsRaw = str(c.ftp_tls);
+    const tlsMode: FtpTlsMode = tlsRaw === 'implicit' || tlsRaw === 'none' ? tlsRaw : 'explicit';
+    const port = parsePort(c, tlsMode === 'implicit' ? 990 : 21);
+    if (port === null) return { error: 'A valid port is required.' };
+    const common = commonConfig(driver, templateKey, basePath || '/', c);
+    if ('error' in common) return common;
+    return { config: { ...common.config, driver, host, port, username, basePath, tlsMode } };
+  }
+  const port = parsePort(c, 22);
+  if (port === null) return { error: 'A valid port is required.' };
+  const hostKeyFingerprint = str(c.host_key_fingerprint).replace(/^SHA256:/i, '');
+  if (!/^[A-Za-z0-9+/]{43}=?$/.test(hostKeyFingerprint)
+    && !/^[0-9a-fA-F]{64}$/.test(hostKeyFingerprint)
+    && !/^([0-9a-fA-F]{2}:){31}[0-9a-fA-F]{2}$/.test(hostKeyFingerprint)) {
+    return {
+      error: 'The pinned SSH host-key fingerprint (SHA256) is required; '
+        + 'read it from the server console (ssh-keygen -lf) and paste it here.',
+    };
+  }
+  const common = commonConfig(driver, templateKey, basePath || '/', c);
+  if ('error' in common) return common;
+  return {
+    config: { ...common.config, driver, host, port, username, basePath, hostKeyFingerprint },
+  };
 }
 
-/** Sealed-secret parsers per storage template (one JSON envelope each). */
-export function parseStorageSecret(
-  templateKey: StorageTemplateKey, plaintext: string | null | undefined,
-): Record<string, string> | null {
+function secretJson(plaintext: string | null | undefined): Json | null {
   if (!plaintext) return null;
-  let o: Json;
-  try { o = JSON.parse(plaintext) as Json; } catch { return null; }
-  const need = (fields: string[]): Record<string, string> | null => {
-    const out: Record<string, string> = {};
-    for (const f of fields) {
-      const v = str(o[f]);
-      if (!v) return null;
-      out[f] = v;
-    }
-    return out;
-  };
-  switch (templateKey) {
-    case 's3_storage': return need(['access_key_id', 'secret_access_key']);
-    case 'azure_blob': return need(['account_key']);
-    case 'gcs_storage': return need(['client_email', 'private_key']);
-    case 'webdav_storage': return need(['username', 'password']);
-    case 'ftp_storage': return need(['username', 'password']);
-    default: return null;
+  try {
+    const o = JSON.parse(plaintext) as unknown;
+    return o && typeof o === 'object' && !Array.isArray(o) ? (o as Json) : null;
+  } catch {
+    return null;
   }
 }
+
+/**
+ * Parse the sealed secret envelope of a storage connection. One JSON
+ * credential per driver, sealed in the vault and never displayed:
+ * azure {account_key} or {sas_token}; gcs the service-account fields
+ * {client_email, private_key, token_uri?}; webdav {username, password} or
+ * {bearer_token}; ftp {password}; sftp {password} or
+ * {private_key, passphrase?}.
+ */
+export function parseStorageSecret(
+  driver: StorageDriver, plaintext: string | null | undefined,
+): AnyStorageCredential | null {
+  if (driver === 's3') return parseS3Secret(plaintext);
+  const o = secretJson(plaintext);
+  if (!o) return null;
+  if (driver === 'azure') {
+    const accountKey = str(o.account_key);
+    const sasToken = str(o.sas_token).replace(/^\?/, '');
+    if (accountKey) {
+      return /^[A-Za-z0-9+/]{40,}={0,2}$/.test(accountKey) ? { accountKey } : null;
+    }
+    return sasToken && sasToken.includes('sig=') && !/[\s]/.test(sasToken)
+      ? { sasToken } : null;
+  }
+  if (driver === 'gcs') {
+    const clientEmail = str(o.client_email);
+    const privateKey = typeof o.private_key === 'string' ? o.private_key : '';
+    const tokenUri = str(o.token_uri) || 'https://oauth2.googleapis.com/token';
+    if (!/^[^@\s]+@[^@\s]+$/.test(clientEmail)
+      || !privateKey.includes('BEGIN PRIVATE KEY')
+      || !/^https:\/\/[^/\s]+/.test(tokenUri)) return null;
+    return { clientEmail, privateKey, tokenUri };
+  }
+  if (driver === 'webdav') {
+    const bearerToken = str(o.bearer_token);
+    if (bearerToken) return /[\s\u0000-\u001f]/.test(bearerToken) ? null : { bearerToken };
+    const username = str(o.username);
+    const password = typeof o.password === 'string' ? o.password : '';
+    if (!username || !password || /[\u0000-\u001f]/.test(username)) return null;
+    return { username, password };
+  }
+  if (driver === 'ftp') {
+    const password = typeof o.password === 'string' ? o.password : '';
+    return password && !/[\r\n]/.test(password) ? { password } : null;
+  }
+  const password = typeof o.password === 'string' ? o.password : '';
+  const privateKey = typeof o.private_key === 'string' ? o.private_key : '';
+  const passphrase = typeof o.passphrase === 'string' ? o.passphrase : '';
+  if (privateKey) {
+    if (!privateKey.includes('PRIVATE KEY')) return null;
+    return { privateKey, ...(passphrase ? { passphrase } : {}) };
+  }
+  return password && !/[\r\n]/.test(password) ? { password } : null;
+}
+
+/** Plain-language sealed-secret hint per driver (names only, no values). */
+export const STORAGE_SECRET_HINTS: Record<StorageDriver, string> = {
+  s3: '{"access_key_id":"...","secret_access_key":"..."}',
+  azure: '{"account_key":"..."} or {"sas_token":"sv=...&sig=..."}',
+  gcs: '{"client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----..."}',
+  webdav: '{"username":"...","password":"..."} or {"bearer_token":"..."}',
+  ftp: '{"password":"..."}',
+  sftp: '{"password":"..."} or {"private_key":"-----BEGIN OPENSSH PRIVATE KEY-----..."}',
+};

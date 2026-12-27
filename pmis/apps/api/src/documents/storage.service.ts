@@ -11,6 +11,7 @@ import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { StorageConnectorService, type ResolvedStorage } from '../integrations/storage/storage-connector.service';
+import type { StorageDriver } from '../integrations/storage/storage-connector';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
@@ -25,7 +26,7 @@ import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha2
 
 /** The things the documents module needs from object storage. Keys are opaque and random; nothing in a key comes from a user. */
 export interface ObjectStorage {
-  readonly driver: 's3' | 'local';
+  readonly driver: StorageDriver | 'local';
   put(key: string, body: Buffer): Promise<void>;
   putFile(key: string, path: string, size: number): Promise<void>;
   get(key: string): Promise<Readable>;
@@ -83,13 +84,14 @@ export class LocalStorage implements ObjectStorage {
 }
 
 /**
- * Package 27 (12732): document objects live in the s3_storage connector
- * (Settings data + sealed secret + fresh smoke gate) when one is enabled,
- * through the native signed client; otherwise on local disk. Resolution is
- * per operation (cached 30 s), so enabling, disabling or re-testing the
- * connection in Settings takes effect without a restart and without any
- * environment variable. A connection that claims the document store but
- * fails its gate refuses the operation instead of silently falling back.
+ * Packages 27/50/59: document objects live in the enabled storage
+ * connector (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or
+ * SFTP; Settings data + sealed secret + fresh smoke gate) through its
+ * native client; otherwise on local disk. Resolution is per operation
+ * (cached 30 s), so enabling, disabling or re-testing the connection in
+ * Settings takes effect without a restart and without any environment
+ * variable. A connection that claims the document store but fails its gate
+ * refuses the operation instead of silently falling back.
  */
 export class ConnectorStorage implements ObjectStorage {
   private cached: { at: number; resolved: ResolvedStorage | null } | null = null;
@@ -97,8 +99,8 @@ export class ConnectorStorage implements ObjectStorage {
     private readonly local: LocalStorage,
     private readonly connector?: StorageConnectorService,
   ) {}
-  get driver(): 's3' | 'local' {
-    return this.cached?.resolved ? 's3' : 'local';
+  get driver(): StorageDriver | 'local' {
+    return this.cached?.resolved ? this.cached.resolved.driver : 'local';
   }
   private async resolve(): Promise<ResolvedStorage | null> {
     if (!this.connector) return null;
@@ -153,7 +155,7 @@ export function newObjectKey(prefix: 'docs' | 'forms' | 'exports' | 'imports' | 
 /** The envelope row of an encrypted object (stored_object_meta). Binary fields are Buffers. */
 export interface Envelope {
   storage_key: string;
-  driver: 'local' | 's3';
+  driver: StorageDriver | 'local';
   key_id: string;
   wrapped_key: Buffer;
   nonce: Buffer;
@@ -191,7 +193,7 @@ export class DbMetaStore implements MetaStore {
 
   private toEnvelope(r: Record<string, unknown>): Envelope {
     return {
-      storage_key: String(r.storage_key), driver: r.driver as 'local' | 's3', key_id: String(r.key_id),
+      storage_key: String(r.storage_key), driver: r.driver as StorageDriver | 'local', key_id: String(r.key_id),
       wrapped_key: Buffer.from(r.wrapped_key as Uint8Array), nonce: Buffer.from(r.nonce as Uint8Array), tag: Buffer.from(r.tag as Uint8Array),
       plain_sha256: String(r.plain_sha256), size_bytes: Number(r.size_bytes), scan_status: r.scan_status as Envelope['scan_status'],
     };
@@ -254,7 +256,7 @@ export class DbMetaStore implements MetaStore {
 
 /** The encryption, scan and envelope layer over a raw driver. Used by StorageService and by the maintenance jobs. */
 export class ProtectedStorage implements ObjectStorage {
-  get driver(): 's3' | 'local' {
+  get driver(): StorageDriver | 'local' {
     return this.raw.driver;
   }
   private readonly log = new Logger('Storage');

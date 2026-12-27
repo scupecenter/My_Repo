@@ -33,8 +33,9 @@ const schema = z.object({
   // so an existing deployment changes nothing until it opts in. 'api' serves HTTP only (no loop timers); 'worker' runs the loops and
   // opens no HTTP port. An unknown value refuses to start instead of silently running the wrong half.
   PROCESS_ROLE: z.enum(['api', 'worker', 'all']).default('all'),
-  // Document storage (ADR 0008, package 27): S3/MinIO is the s3_storage connector in Settings
-  // (sealed secret, smoke gate), never environment variables. STORAGE_DIR is only the local-disk
+  // Document storage (ADR 0008, packages 27/50/59): S3/MinIO, Azure Blob, Google Cloud
+  // Storage, WebDAV, FTP and SFTP are storage connectors in Settings (sealed secret,
+  // smoke gate), never environment variables. STORAGE_DIR is only the local-disk
   // fallback directory when no storage connection is enabled.
   STORAGE_DIR: z.string().optional(),
   // Encryption at rest (migration 0048, ADR 0008 amendment): the active master key, its id, and the earlier keys kept while data keys are rewrapped.
@@ -94,7 +95,7 @@ export interface ScanConfig {
 
 interface StorageConfig {
   /**
-   * Package 27 (12732): object storage is the s3_storage connector under the
+   * Packages 27/50/59: object storage is a storage connector under the
    * central framework (Settings data + sealed secret + smoke gate), never
    * environment variables. Local disk is the fallback when no storage
    * connection is enabled; the driver reported here is that fallback.

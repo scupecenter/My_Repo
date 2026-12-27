@@ -1,298 +1,541 @@
 /**
- * Package 59 native FTP client: FTPS with explicit TLS only (AUTH TLS,
- * PBSZ 0, PROT P), passive data connections, host resolved once and every
- * address validated public before connecting (the pinned-https SSRF rule
- * applied to FTP), certificate hostname verification by the TLS stack.
- * Plain FTP is refused: credentials never cross the wire in clear.
- * SFTP is not implemented here: it needs an SSH transport, which the
- * platform does not carry yet (no ssh library in the dependency set).
+ * Native FTP / FTPS client (package 59) over node:net + node:tls. Explicit
+ * FTPS (AUTH TLS) is the default, implicit FTPS and plain FTP are explicit
+ * Settings choices; the password comes only from the sealed vault secret
+ * and never reaches an error, a log or a response. The control host is
+ * resolved once, every address validated public, and the socket pinned to
+ * a validated address; a PASV data address is likewise refused when it is
+ * not public, so the server cannot steer the data channel inside (SSRF).
+ *
+ * Operations: login + PWD (Test Connection), recursive MLSD (LIST fallback)
+ * listing, STOR with parent creation, RETR, SIZE/MDTM head, DELE, and copy
+ * as download + upload (FTP has no server-side copy). Each attempt is a
+ * fresh session; transient replies retry with backoff.
  */
-import { connect as netConnect, isIP, type Socket } from 'node:net';
-import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { lookup } from 'node:dns/promises';
+import { connect as netConnect, isIP, type Socket } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
 import { isBlockedAddress } from '../pinned-https';
-import { S3Error, type S3HeadResult, type S3ObjectSummary } from './s3-client';
-import { isSafeObjectKey } from './storage-connector';
-import type { StorageClient } from './storage-clients-50';
+import type { FtpConnectorConfig, FtpCredential } from './storage-connector';
+import {
+  StorageError, defaultSleep, prefixedKey, requireSafeKey, unprefixedKey,
+  withRetry, type Sleep, type StorageClient, type StorageHeadResult,
+  type StorageObjectSummary,
+} from './storage-driver';
 
-export interface FtpConfig {
-  host: string;
-  port: number;
-  rootPath: string;
-  prefix: string;
-  /** Explicit FTPS is the only supported transport. */
-  secure: true;
+export interface FtpSocket {
+  write(data: Buffer | string): void;
+  end(): void;
+  destroy(): void;
+  on(event: 'data', cb: (chunk: Buffer) => void): void;
+  on(event: 'error', cb: (err: Error) => void): void;
+  on(event: 'close', cb: () => void): void;
+  setTimeout?(ms: number, cb: () => void): void;
 }
-export interface FtpCredential { username: string; password: string }
 
-interface Reply { code: number; text: string }
+export type FtpConnect = (input: {
+  host: string; port: number; secure: boolean; servername: string;
+}) => Promise<FtpSocket>;
+export type FtpUpgrade = (socket: FtpSocket, servername: string) => Promise<FtpSocket>;
 
-export class FtpClient implements StorageClient {
-  private readonly cfg: FtpConfig;
+/** Resolve once, validate every address public, connect only to those. */
+async function pinnedAddresses(host: string): Promise<string[]> {
+  if (isIP(host)) {
+    if (isBlockedAddress(host)) {
+      throw new StorageError('ftp', null, 'AddressNotAllowed',
+        'The FTP host is not a public address.', false);
+    }
+    return [host];
+  }
+  const all = await lookup(host, { all: true, verbatim: true }).catch(() => []);
+  const addresses: string[] = [];
+  for (const a of all) {
+    if ((a.family !== 4 && a.family !== 6) || isBlockedAddress(a.address)) {
+      throw new StorageError('ftp', null, 'AddressNotAllowed',
+        'The FTP host is not a public address.', false);
+    }
+    if (!addresses.includes(a.address)) addresses.push(a.address);
+  }
+  if (addresses.length === 0) {
+    throw new StorageError('ftp', null, 'Unreachable',
+      'The FTP host could not be resolved.', true);
+  }
+  return addresses;
+}
+
+const defaultConnect: FtpConnect = async ({ host, port, secure, servername }) => {
+  const addresses = await pinnedAddresses(host);
+  let lastError: Error | null = null;
+  for (const address of addresses) {
+    try {
+      return await new Promise<FtpSocket>((resolve, reject) => {
+        const socket = secure
+          ? tlsConnect({ host: address, port, servername, rejectUnauthorized: true })
+          : netConnect({ host: address, port });
+        const onError = (e: Error) => reject(e);
+        socket.once('error', onError);
+        socket.once(secure ? 'secureConnect' : 'connect', () => {
+          socket.removeListener('error', onError);
+          resolve(socket as unknown as FtpSocket);
+        });
+      });
+    } catch (e) {
+      lastError = e instanceof Error ? e : new Error('connect failed');
+    }
+  }
+  throw lastError ?? new Error('connect failed');
+};
+
+const defaultUpgrade: FtpUpgrade = (socket, servername) => new Promise((resolve, reject) => {
+  const tls = tlsConnect({
+    socket: socket as unknown as Socket, servername, rejectUnauthorized: true,
+  });
+  tls.once('error', reject);
+  tls.once('secureConnect', () => resolve(tls as unknown as FtpSocket));
+});
+
+interface FtpReply { code: number; text: string }
+
+const RETRYABLE_REPLIES = new Set([421, 425, 426, 450, 451, 452]);
+
+class FtpSession {
+  private socket: FtpSocket;
+  private buffer = '';
+  private readonly lines: string[] = [];
+  private waiters: { resolve: (line: string) => void; reject: (e: Error) => void }[] = [];
+  private failure: Error | null = null;
+  private readonly cfg: FtpConnectorConfig;
   private readonly credential: FtpCredential;
-  private readonly timeoutMs: number;
-  constructor(
-    cfg: FtpConfig,
-    credential: FtpCredential,
-    timeoutMs = 30_000,
-  ) {
+  private readonly connectFn: FtpConnect;
+  private readonly upgradeFn: FtpUpgrade;
+  private features = new Set<string>();
+
+  constructor(cfg: FtpConnectorConfig, credential: FtpCredential,
+    connectFn: FtpConnect, upgradeFn: FtpUpgrade, socket: FtpSocket) {
     this.cfg = cfg;
     this.credential = credential;
-    this.timeoutMs = timeoutMs;
+    this.connectFn = connectFn;
+    this.upgradeFn = upgradeFn;
+    this.socket = socket;
+    this.attach(socket);
   }
 
-  private fullKey(key: string): string {
-    if (!isSafeObjectKey(key)) throw new S3Error(null, 'InvalidKey', 'The object key is not valid.', false);
-    const parts = [this.cfg.rootPath.replace(/^\/+|\/+$/g, ''), this.cfg.prefix, key]
-      .filter(Boolean).join('/');
-    return parts;
-  }
-
-  private async resolvePublic(host: string): Promise<string> {
-    if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
-      throw new S3Error(null, 'AddressNotAllowed', 'The FTP host is not a public address.', false);
-    }
-    if (isIP(host)) {
-      if (isBlockedAddress(host)) {
-        throw new S3Error(null, 'AddressNotAllowed', 'The FTP host is not a public address.', false);
-      }
-      return host;
-    }
-    const all = await lookup(host, { all: true, verbatim: true }).catch(() => []);
-    if (all.length === 0 || all.some((a) => isBlockedAddress(a.address))) {
-      throw new S3Error(null, 'AddressNotAllowed', 'The FTP host is not a public address.', false);
-    }
-    return all[0]!.address;
-  }
-
-  /** One control session: connect, AUTH TLS, login, PROT P, run, QUIT. */
-  private async session<T>(fn: (io: {
-    cmd: (line: string) => Promise<Reply>;
-    data: (line: string, send?: Buffer) => Promise<Buffer>;
-  }) => Promise<T>): Promise<T> {
-    const address = await this.resolvePublic(this.cfg.host);
-    let socket: Socket = netConnect({ host: address, port: this.cfg.port, timeout: this.timeoutMs });
-    let buffer = '';
-    const waiters: ((r: Reply) => void)[] = [];
-    const lines: string[] = [];
-    const onData = (chunk: Buffer): void => {
-      buffer += chunk.toString('utf8');
-      let idx = buffer.indexOf('\r\n');
-      while (idx >= 0) {
-        lines.push(buffer.slice(0, idx));
-        buffer = buffer.slice(idx + 2);
-        idx = buffer.indexOf('\r\n');
-      }
-      // A reply ends with "NNN " (continuation lines are "NNN-").
+  private attach(socket: FtpSocket): void {
+    socket.setTimeout?.(30_000, () => socket.destroy());
+    socket.on('data', (chunk) => {
+      this.buffer += chunk.toString('utf8');
       for (;;) {
-        const end = lines.findIndex((l) => /^[0-9]{3} /.test(l));
-        if (end < 0 || waiters.length === 0) return;
-        const replyLines = lines.splice(0, end + 1);
-        const last = replyLines[replyLines.length - 1]!;
-        waiters.shift()!({ code: Number(last.slice(0, 3)), text: replyLines.join('\n') });
+        const idx = this.buffer.indexOf('\n');
+        if (idx < 0) break;
+        const line = this.buffer.slice(0, idx).replace(/\r$/, '');
+        this.buffer = this.buffer.slice(idx + 1);
+        const waiter = this.waiters.shift();
+        if (waiter) waiter.resolve(line);
+        else this.lines.push(line);
       }
-    };
-    const attach = (s: Socket): void => { s.on('data', onData); };
-    attach(socket);
-    const readReply = (): Promise<Reply> => new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new S3Error(
-        null, 'Unreachable', 'The FTP server did not answer in time.', true)), this.timeoutMs);
-      waiters.push((r) => { clearTimeout(timer); resolve(r); });
-      onData(Buffer.alloc(0));
     });
-    const cmd = async (line: string): Promise<Reply> => {
-      socket.write(`${line}\r\n`);
-      return readReply();
-    };
-    const expect = async (line: string, codes: number[]): Promise<Reply> => {
-      const r = await cmd(line);
-      if (!codes.includes(r.code)) {
-        throw new S3Error(r.code >= 400 && r.code < 600 ? r.code : null,
-          `FTP${r.code}`,
-          r.code === 530
-            ? 'The storage provider rejected the stored credential.'
-            : `The FTP server answered ${r.code}.`,
-          r.code >= 400 && r.code < 500);
-      }
-      return r;
-    };
-    try {
-      await new Promise<void>((resolve, reject) => {
-        socket.once('connect', resolve);
-        socket.once('error', () => reject(new S3Error(
-          null, 'Unreachable', 'The FTP server could not be reached.', true)));
-      });
-      const greeting = await readReply();
-      if (greeting.code !== 220) {
-        throw new S3Error(null, 'Unreachable', 'The FTP server refused the connection.', true);
-      }
-      await expect('AUTH TLS', [234]);
-      socket.removeListener('data', onData);
-      const tlsSocket: TLSSocket = tlsConnect({
-        socket, servername: isIP(this.cfg.host) ? undefined : this.cfg.host,
-        rejectUnauthorized: true, timeout: this.timeoutMs,
-      });
-      await new Promise<void>((resolve, reject) => {
-        tlsSocket.once('secureConnect', resolve);
-        tlsSocket.once('error', () => reject(new S3Error(
-          null, 'Unreachable', 'The FTPS TLS handshake failed.', false)));
-      });
-      socket = tlsSocket;
-      buffer = '';
-      lines.length = 0;
-      attach(socket);
-      await expect(`USER ${this.credential.username}`, [230, 331]);
-      await expect(`PASS ${this.credential.password}`, [230]);
-      await expect('PBSZ 0', [200]);
-      await expect('PROT P', [200]);
-      await expect('TYPE I', [200]);
+    socket.on('error', (e) => this.fail(e));
+    socket.on('close', () => this.fail(new Error('connection closed')));
+  }
 
-      const data = async (line: string, send?: Buffer): Promise<Buffer> => {
-        const pasv = await expect('PASV', [227]);
-        const m = /\((\d+),(\d+),(\d+),(\d+),(\d+),(\d+)\)/.exec(pasv.text);
-        if (!m) throw new S3Error(null, 'Protocol', 'The FTP server sent no passive address.', false);
-        const dataHost = `${m[1]}.${m[2]}.${m[3]}.${m[4]}`;
-        if (isBlockedAddress(dataHost)) {
-          throw new S3Error(null, 'AddressNotAllowed',
-            'The FTP server offered a non-public data address.', false);
+  private fail(e: Error): void {
+    if (!this.failure) this.failure = e;
+    const waiters = this.waiters;
+    this.waiters = [];
+    for (const w of waiters) w.reject(this.failure);
+  }
+
+  private nextLine(): Promise<string> {
+    const line = this.lines.shift();
+    if (line !== undefined) return Promise.resolve(line);
+    if (this.failure) return Promise.reject(this.failure);
+    return new Promise((resolve, reject) => {
+      this.waiters.push({ resolve, reject });
+    });
+  }
+
+  async reply(): Promise<FtpReply> {
+    const first = await this.nextLine();
+    const m = /^([0-9]{3})([ -])(.*)$/.exec(first);
+    if (!m) {
+      throw new StorageError('ftp', null, 'Protocol',
+        'The FTP server answered outside the protocol.', true);
+    }
+    const code = Number(m[1]);
+    const parts = [m[3] ?? ''];
+    if (m[2] === '-') {
+      for (;;) {
+        const line = await this.nextLine();
+        const end = new RegExp(`^${code} (.*)$`).exec(line);
+        if (end) {
+          parts.push(end[1] ?? '');
+          break;
         }
-        const dataPort = Number(m[5]) * 256 + Number(m[6]);
-        const raw = netConnect({ host: dataHost, port: dataPort, timeout: this.timeoutMs });
-        await new Promise<void>((resolve, reject) => {
-          raw.once('connect', resolve);
-          raw.once('error', () => reject(new S3Error(
-            null, 'Unreachable', 'The FTP data connection failed.', true)));
-        });
-        const dataTls = tlsConnect({
-          socket: raw, servername: isIP(this.cfg.host) ? undefined : this.cfg.host,
-          rejectUnauthorized: true, timeout: this.timeoutMs,
-        });
-        const chunks: Buffer[] = [];
-        dataTls.on('data', (c: Buffer) => chunks.push(c));
-        const done = new Promise<void>((resolve, reject) => {
-          dataTls.once('end', resolve);
-          dataTls.once('error', () => reject(new S3Error(
-            null, 'Unreachable', 'The FTP data connection failed.', true)));
-        });
-        await new Promise<void>((resolve, reject) => {
-          dataTls.once('secureConnect', resolve);
-          dataTls.once('error', () => reject(new S3Error(
-            null, 'Unreachable', 'The FTPS data TLS handshake failed.', false)));
-        });
-        await expect(line, [125, 150]);
-        if (send) dataTls.end(send);
-        await done;
-        await expect('', [226, 250]).catch(async () => {
-          // Some servers answer the transfer-complete reply only after a
-          // no-op; read one more reply before giving up.
-          const r = await readReply();
-          if (r.code !== 226 && r.code !== 250) {
-            throw new S3Error(r.code, `FTP${r.code}`, `The FTP server answered ${r.code}.`, false);
-          }
-        });
-        return Buffer.concat(chunks);
-      };
+        parts.push(line.replace(/^[0-9]{3}-/, ''));
+      }
+    }
+    return { code, text: parts.join('\n') };
+  }
 
-      const out = await fn({ cmd: expect as never, data });
-      await cmd('QUIT').catch(() => undefined);
-      return out;
-    } finally {
-      socket.destroy();
+  async command(text: string): Promise<FtpReply> {
+    if (/[\r\n]/.test(text)) {
+      throw new StorageError('ftp', null, 'InvalidKey',
+        'The object key is not valid for FTP.', false);
+    }
+    this.socket.write(`${text}\r\n`);
+    return this.reply();
+  }
+
+  private expect(reply: FtpReply, ok: number[], what: string): FtpReply {
+    if (ok.includes(reply.code)) return reply;
+    const auth = reply.code === 530 || reply.code === 332;
+    throw new StorageError('ftp', reply.code, `FTP${reply.code}`,
+      auth ? 'The FTP server rejected the stored credential.'
+        : `The FTP server refused ${what} (${reply.code}).`,
+      RETRYABLE_REPLIES.has(reply.code));
+  }
+
+  async login(): Promise<void> {
+    this.expect(await this.reply(), [220], 'the connection');
+    if (this.cfg.tlsMode === 'explicit') {
+      this.expect(await this.command('AUTH TLS'), [234], 'AUTH TLS');
+      const upgraded = await this.upgradeFn(this.socket, this.cfg.host);
+      this.buffer = '';
+      this.lines.length = 0;
+      this.failure = null;
+      if (upgraded !== this.socket) {
+        this.socket = upgraded;
+        this.attach(this.socket);
+      }
+    }
+    if (this.cfg.tlsMode !== 'none') {
+      this.expect(await this.command('PBSZ 0'), [200], 'PBSZ');
+      this.expect(await this.command('PROT P'), [200], 'PROT P');
+    }
+    const user = await this.command(`USER ${this.cfg.username}`);
+    if (user.code === 331) {
+      this.expect(await this.command(`PASS ${this.credential.password}`), [230], 'login');
+    } else {
+      this.expect(user, [230], 'login');
+    }
+    this.expect(await this.command('TYPE I'), [200], 'TYPE I');
+    const feat = await this.command('FEAT').catch(() => null);
+    if (feat && feat.code === 211) {
+      this.features = new Set(feat.text.toUpperCase().split(/\s+/));
     }
   }
 
-  async headBucket(): Promise<{ bucket: string; region: string }> {
-    await this.session(async ({ cmd }) => {
-      await (cmd as (l: string, c: number[]) => Promise<Reply>)('PWD', [257]);
-    });
-    return { bucket: this.cfg.rootPath || '/', region: 'ftps' };
+  private async openData(): Promise<FtpSocket> {
+    const secure = this.cfg.tlsMode !== 'none';
+    const epsv = await this.command('EPSV');
+    if (epsv.code === 229) {
+      const m = /\((.)\1\1([0-9]{1,5})\1\)/.exec(epsv.text);
+      if (m) {
+        return this.connectFn({
+          host: this.cfg.host, port: Number(m[2]), secure,
+          servername: this.cfg.host,
+        });
+      }
+    }
+    const pasv = this.expect(await this.command('PASV'), [227], 'PASV');
+    const m = /\(([0-9]+),([0-9]+),([0-9]+),([0-9]+),([0-9]+),([0-9]+)\)/
+      .exec(pasv.text);
+    if (!m) {
+      throw new StorageError('ftp', null, 'Protocol',
+        'The FTP server sent no usable passive address.', true);
+    }
+    const ip = `${m[1]}.${m[2]}.${m[3]}.${m[4]}`;
+    if (isIP(ip) !== 4 || isBlockedAddress(ip)) {
+      throw new StorageError('ftp', null, 'AddressNotAllowed',
+        'The FTP server offered a non-public data address, which is refused.', false);
+    }
+    const port = Number(m[5]) * 256 + Number(m[6]);
+    return this.connectFn({ host: ip, port, secure, servername: this.cfg.host });
   }
 
-  async listAll(prefix = ''): Promise<S3ObjectSummary[]> {
-    const start = [this.cfg.rootPath.replace(/^\/+|\/+$/g, ''), this.cfg.prefix, prefix]
-      .filter(Boolean).join('/');
-    return this.session(async ({ data }) => {
-      const out: S3ObjectSummary[] = [];
-      const visited = new Set<string>();
-      const queue: string[] = [start];
+  private collect(socket: FtpSocket, maxBytes: number): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      let total = 0;
+      socket.setTimeout?.(60_000, () => socket.destroy());
+      socket.on('data', (chunk) => {
+        total += chunk.length;
+        if (total > maxBytes) {
+          socket.destroy();
+          reject(new StorageError('ftp', null, 'TooLarge',
+            'The stored object is larger than the allowed size.', false));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      socket.on('error', reject);
+      socket.on('close', () => resolve(Buffer.concat(chunks, total)));
+    });
+  }
+
+  async download(command: string, maxBytes: number): Promise<Buffer> {
+    const data = await this.openData();
+    const collected = this.collect(data, maxBytes);
+    void collected.catch(() => undefined);
+    const preliminary = await this.command(command);
+    this.expect(preliminary, [125, 150], 'the transfer');
+    const body = await collected;
+    this.expect(await this.reply(), [226, 250], 'the transfer');
+    return body;
+  }
+
+  async upload(command: string, body: Buffer): Promise<void> {
+    const data = await this.openData();
+    data.on('error', () => undefined);
+    const preliminary = await this.command(command);
+    this.expect(preliminary, [125, 150], 'the transfer');
+    data.write(body);
+    data.end();
+    this.expect(await this.reply(), [226, 250], 'the transfer');
+  }
+
+  async listDir(path: string): Promise<{ name: string; isDir: boolean;
+    size: number; modified: string | null }[]> {
+    if (this.features.has('MLST') || this.features.size === 0) {
+      try {
+        const body = await this.download(`MLSD ${path}`, 64 * 1024 * 1024);
+        return parseMlsd(body.toString('utf8'));
+      } catch (e) {
+        if (!(e instanceof StorageError) || ![500, 501, 502, 504].includes(e.status ?? 0)) {
+          throw e;
+        }
+      }
+    }
+    const body = await this.download(`LIST ${path}`, 64 * 1024 * 1024);
+    return parseFtpList(body.toString('utf8'));
+  }
+
+  async ensureParents(absolutePath: string): Promise<void> {
+    const segments = absolutePath.split('/').filter(Boolean).slice(0, -1);
+    let current = '';
+    for (const segment of segments) {
+      current += `/${segment}`;
+      const reply = await this.command(`MKD ${current}`);
+      if (![257, 550].includes(reply.code)) this.expect(reply, [257], 'MKD');
+    }
+  }
+
+  async sizeAndMtime(path: string): Promise<{ size: number; mtime: string | null } | null> {
+    const size = await this.command(`SIZE ${path}`);
+    if (size.code === 550) return null;
+    this.expect(size, [213], 'SIZE');
+    const mdtm = await this.command(`MDTM ${path}`).catch(() => null);
+    return {
+      size: Number(size.text.trim()) || 0,
+      mtime: mdtm && mdtm.code === 213 ? mdtm.text.trim() : null,
+    };
+  }
+
+  async remove(path: string): Promise<void> {
+    const reply = await this.command(`DELE ${path}`);
+    if (reply.code !== 550) this.expect(reply, [250], 'DELE');
+  }
+
+  async pwd(): Promise<void> {
+    this.expect(await this.command('PWD'), [257], 'PWD');
+  }
+
+  async close(): Promise<void> {
+    await this.command('QUIT').catch(() => undefined);
+    this.socket.end();
+  }
+
+  destroy(): void {
+    this.socket.destroy();
+  }
+}
+
+/** Parse MLSD lines (pure; the tests prove it). */
+export function parseMlsd(text: string): { name: string; isDir: boolean;
+  size: number; modified: string | null }[] {
+  const out: { name: string; isDir: boolean; size: number;
+    modified: string | null }[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const sep = line.indexOf('; ');
+    if (sep < 0) continue;
+    const facts = new Map<string, string>();
+    for (const fact of line.slice(0, sep + 1).split(';')) {
+      const eq = fact.indexOf('=');
+      if (eq > 0) facts.set(fact.slice(0, eq).toLowerCase(), fact.slice(eq + 1));
+    }
+    const name = line.slice(sep + 2);
+    const type = (facts.get('type') ?? '').toLowerCase();
+    if (!name || name === '.' || name === '..' || type === 'cdir' || type === 'pdir') {
+      continue;
+    }
+    out.push({
+      name,
+      isDir: type === 'dir',
+      size: Number(facts.get('size') ?? 0) || 0,
+      modified: facts.get('modify') ?? null,
+    });
+  }
+  return out;
+}
+
+/** Parse Unix/DOS LIST lines (pure; the tests prove it). */
+export function parseFtpList(text: string): { name: string; isDir: boolean;
+  size: number; modified: string | null }[] {
+  const out: { name: string; isDir: boolean; size: number;
+    modified: string | null }[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const unix = /^([dl-])[rwxstST-]{9}\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\d+\s+\S+\s+(.+)$/
+      .exec(line);
+    if (unix) {
+      const name = (unix[3] ?? '').split(' -> ')[0]!;
+      if (name !== '.' && name !== '..') {
+        out.push({ name, isDir: unix[1] === 'd', size: Number(unix[2]) || 0, modified: null });
+      }
+      continue;
+    }
+    const dos = /^\d{2}-\d{2}-\d{2}\s+\d{2}:\d{2}[AP]M\s+(<DIR>|\d+)\s+(.+)$/.exec(line);
+    if (dos) {
+      const name = dos[2]!;
+      if (name !== '.' && name !== '..') {
+        out.push({
+          name, isDir: dos[1] === '<DIR>',
+          size: dos[1] === '<DIR>' ? 0 : Number(dos[1]) || 0, modified: null,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+export class FtpClient implements StorageClient {
+  readonly driver = 'ftp' as const;
+  readonly container: string;
+  private readonly cfg: FtpConnectorConfig;
+  private readonly credential: FtpCredential;
+  private readonly connectFn: FtpConnect;
+  private readonly upgradeFn: FtpUpgrade;
+  private readonly sleep: Sleep;
+
+  constructor(cfg: FtpConnectorConfig, credential: FtpCredential,
+    connectFn: FtpConnect = defaultConnect,
+    upgradeFn: FtpUpgrade = defaultUpgrade,
+    sleep: Sleep = defaultSleep) {
+    this.cfg = cfg;
+    this.container = cfg.container;
+    this.credential = credential;
+    this.connectFn = connectFn;
+    this.upgradeFn = upgradeFn;
+    this.sleep = sleep;
+  }
+
+  private absolute(key: string): string {
+    const full = prefixedKey(this.cfg.prefix, requireSafeKey('ftp', key));
+    return `${this.cfg.basePath}/${full}`;
+  }
+
+  private absolutePrefix(prefix: string): string {
+    const full = prefixedKey(this.cfg.prefix, prefix).replace(/\/$/, '');
+    return full ? `${this.cfg.basePath}/${full}` : (this.cfg.basePath || '/');
+  }
+
+  private async session<T>(fn: (s: FtpSession) => Promise<T>): Promise<T> {
+    return withRetry('ftp', this.sleep, async () => {
+      const socket = await this.connectFn({
+        host: this.cfg.host, port: this.cfg.port,
+        secure: this.cfg.tlsMode === 'implicit', servername: this.cfg.host,
+      });
+      const session = new FtpSession(
+        this.cfg, this.credential, this.connectFn, this.upgradeFn, socket);
+      try {
+        await session.login();
+        const out = await fn(session);
+        await session.close();
+        return out;
+      } catch (e) {
+        session.destroy();
+        throw e;
+      }
+    });
+  }
+
+  async test(): Promise<{ container: string; detail: string }> {
+    await this.session(async (s) => { await s.pwd(); });
+    return {
+      container: this.container,
+      detail: `FTP server ${this.cfg.host} accepted the sealed credential.`,
+    };
+  }
+
+  async listAll(prefix = ''): Promise<StorageObjectSummary[]> {
+    const root = this.absolutePrefix(prefix);
+    return this.session(async (s) => {
+      const out: StorageObjectSummary[] = [];
+      const visited = new Set<string>([root]);
+      const queue: string[] = [root];
       while (queue.length > 0) {
-        const dir = queue.shift()!;
-        if (visited.has(dir)) continue;
-        visited.add(dir);
-        const listing = await data(`MLSD ${dir ? `/${dir}` : '/'}`);
-        for (const line of listing.toString('utf8').split(/\r?\n/)) {
-          const m = /^([^ ]+) (.*)$/.exec(line.trim());
-          if (!m) continue;
-          const facts = Object.fromEntries(m[1]!.split(';').filter(Boolean)
-            .map((f) => { const i = f.indexOf('='); return [f.slice(0, i).toLowerCase(), f.slice(i + 1)]; }));
-          const name = m[2]!;
-          if (name === '.' || name === '..') continue;
-          const rel = dir ? `${dir}/${name}` : name;
-          if (facts.type === 'dir') { queue.push(rel); continue; }
-          if (facts.type !== 'file') continue;
-          const root = [this.cfg.rootPath.replace(/^\/+|\/+$/g, ''), this.cfg.prefix]
-            .filter(Boolean).join('/');
+        const current = queue.shift()!;
+        for (const entry of await s.listDir(current)) {
+          if (entry.name.includes('/') || entry.name.includes('\\')) continue;
+          const full = current === '/' ? `/${entry.name}` : `${current}/${entry.name}`;
+          if (entry.isDir) {
+            if (!visited.has(full)) {
+              visited.add(full);
+              queue.push(full);
+            }
+            continue;
+          }
+          const relative = full.startsWith(`${this.cfg.basePath}/`)
+            ? full.slice(this.cfg.basePath.length + 1) : full.replace(/^\//, '');
           out.push({
-            key: root && rel.startsWith(`${root}/`) ? rel.slice(root.length + 1) : rel,
-            etag: facts.modify ?? null,
-            size: Number(facts.size ?? 0) || 0,
-            lastModified: facts.modify ?? null, storageClass: null,
+            key: unprefixedKey(this.cfg.prefix, relative),
+            etag: entry.modified ? `${entry.size}-${entry.modified}` : null,
+            size: entry.size,
+            lastModified: entry.modified,
+            storageClass: null,
           });
         }
       }
-      return out;
+      return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
     });
   }
 
   async put(key: string, body: Buffer): Promise<{ etag: string | null }> {
-    const full = this.fullKey(key);
-    await this.session(async ({ cmd, data }) => {
-      const parts = full.split('/').slice(0, -1);
-      let dir = '';
-      for (const part of parts) {
-        dir = dir ? `${dir}/${part}` : part;
-        await (cmd as (l: string, c: number[]) => Promise<Reply>)(`MKD /${dir}`, [257, 550])
-          .catch(() => undefined);
-      }
-      await data(`STOR /${full}`, body);
+    const path = this.absolute(key);
+    await this.session(async (s) => {
+      await s.ensureParents(path);
+      await s.upload(`STOR ${path}`, body);
     });
-    return { etag: null };
+    const head = await this.head(key).catch(() => null);
+    return { etag: head?.etag ?? null };
   }
 
-  async get(key: string, maxBytes = 256 * 1024 * 1024): Promise<{ body: Buffer; etag: string | null }> {
-    const body = await this.session(({ data }) => data(`RETR /${this.fullKey(key)}`));
-    if (body.length > maxBytes) {
-      throw new S3Error(null, 'TooLarge', 'The object is larger than the read limit.', false);
-    }
+  async get(key: string, maxBytes = 256 * 1024 * 1024)
+    : Promise<{ body: Buffer; etag: string | null }> {
+    const path = this.absolute(key);
+    const body = await this.session((s) => s.download(`RETR ${path}`, maxBytes));
     return { body, etag: null };
   }
 
-  async head(key: string): Promise<S3HeadResult | null> {
-    try {
-      return await this.session(async ({ cmd }) => {
-        const size = await (cmd as (l: string, c: number[]) => Promise<Reply>)(
-          `SIZE /${this.fullKey(key)}`, [213]);
-        const mdtm = await (cmd as (l: string, c: number[]) => Promise<Reply>)(
-          `MDTM /${this.fullKey(key)}`, [213]).catch(() => null);
-        return {
-          etag: mdtm?.text.replace(/^[0-9]{3} /, '') ?? null,
-          size: Number(size.text.replace(/^[0-9]{3} /, '')) || 0,
-          contentType: null,
-          lastModified: mdtm?.text.replace(/^[0-9]{3} /, '') ?? null, metadata: {},
-        };
-      });
-    } catch (e) {
-      if (e instanceof S3Error && e.status === 550) return null;
-      throw e;
-    }
+  async head(key: string): Promise<StorageHeadResult | null> {
+    const path = this.absolute(key);
+    const found = await this.session((s) => s.sizeAndMtime(path));
+    if (!found) return null;
+    return {
+      etag: found.mtime ? `${found.size}-${found.mtime}` : String(found.size),
+      size: found.size,
+      contentType: null,
+      lastModified: found.mtime,
+      metadata: {},
+    };
   }
 
   async remove(key: string): Promise<void> {
-    await this.session(async ({ cmd }) => {
-      await (cmd as (l: string, c: number[]) => Promise<Reply>)(`DELE /${this.fullKey(key)}`, [250]);
-    });
+    const path = this.absolute(key);
+    await this.session((s) => s.remove(path));
   }
 
+  /** FTP has no server-side copy: download + upload through this process. */
   async copy(sourceKey: string, targetKey: string): Promise<{ etag: string | null }> {
     const { body } = await this.get(sourceKey);
     return this.put(targetKey, body);

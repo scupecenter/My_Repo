@@ -1,13 +1,16 @@
 /**
- * Storage connector service (package 27: S3 / MinIO, migration 12732).
+ * Storage connector service (package 27: S3 / MinIO, migration 12732;
+ * package 50: Azure Blob / Google Cloud Storage / WebDAV; package 59:
+ * FTP / SFTP).
  *
- * One door for every storage operation: resolve the framework connection,
- * prove the smoke gate passed on this exact configuration fingerprint and
- * is still fresh, decrypt the sealed credential inside the process, run the
- * native signed client, and record the delivery (intfw_events +
- * automation_event_outbox, deduped). A failure after the client's retries
- * is recorded as a failed delivery (dead-letter) and rethrown as a plain
- * problem; secrets, signatures and bodies never reach logs or responses.
+ * One door for every storage operation, whatever the driver: resolve the
+ * framework connection, prove the smoke gate passed on this exact
+ * configuration fingerprint and is still fresh, decrypt the sealed
+ * credential inside the process, run the native driver client, and record
+ * the delivery (intfw_events + automation_event_outbox, deduped). A failure
+ * after the client's retries is recorded as a failed delivery (dead-letter)
+ * and rethrown as a plain problem; secrets, signatures and bodies never
+ * reach logs or responses.
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
@@ -17,19 +20,24 @@ import { ProblemException, problems } from '../../common/problem';
 import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbDoorService } from '../../platform/db-door';
 import { makeVault } from '../framework/secret-vault';
-import { S3Error } from './s3-client';
-import type { StorageClient } from './storage-clients-50';
-import { buildStorageClient } from './storage-client-factory';
+import { buildStorageClient } from './storage-clients';
+import { StorageError, type StorageClient } from './storage-driver';
 import {
-  applyFieldMap, conflictVerdict, parseStorageConfig, parseStorageSecret, quarantineKey,
-  quarantineStamp, storageGateVerdict, type FieldMapEntry, type GenericStorageConfig,
+  STORAGE_SECRET_HINTS, applyFieldMap, conflictVerdict, isStorageTemplate,
+  parseStorageConfig, parseStorageSecret, quarantineKey, quarantineStamp,
+  storageGateVerdict,
+  type AnyStorageConfig, type FieldMapEntry, type StorageDriver,
 } from './storage-connector';
 
 type Json = Record<string, unknown>;
 
 export interface ResolvedStorage {
   key: string;
-  config: GenericStorageConfig;
+  driver: StorageDriver;
+  templateKey: string;
+  config: AnyStorageConfig;
+  /** Bucket / container / collection / base-path label (never a secret). */
+  container: string;
   client: StorageClient;
 }
 
@@ -63,14 +71,22 @@ export class StorageConnectorService {
         });
       }
     }
-    const secret = parseStorageSecret(parsed.config.templateKey, plaintext);
-    if (!secret) {
+    const credential = parseStorageSecret(parsed.config.driver, plaintext);
+    if (!credential) {
       throw problems.validation([{
         path: '/secret', code: 'invalid',
-        message: 'Store the sealed storage credential in Settings first.',
+        message: 'Store the sealed storage credential in Settings first: '
+          + STORAGE_SECRET_HINTS[parsed.config.driver],
       }]);
     }
-    return { key, config: parsed.config, client: buildStorageClient(parsed.config, secret) };
+    return {
+      key,
+      driver: parsed.config.driver,
+      templateKey: parsed.config.templateKey,
+      config: parsed.config,
+      container: parsed.config.container,
+      client: buildStorageClient(parsed.config, credential),
+    };
   }
 
   private gate(row: Json): void {
@@ -87,7 +103,7 @@ export class StorageConnectorService {
   }
 
   /**
-   * The document store connection, or null when no s3_storage connection is
+   * The document store connection, or null when no storage connection is
    * enabled with a fresh passed smoke gate (documents then stay on local
    * disk). Resolution failure is a refusal, never a silent fallback, when a
    * connection claims the document store but its gate is stale.
@@ -105,10 +121,10 @@ export class StorageConnectorService {
     const row = await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
     if (row.found !== true) throw problems.notFound();
     const cfg = (row.config as Json | null) ?? {};
-    const parsedCfg = parseStorageConfig(cfg);
-    if ('error' in parsedCfg) {
+    if (!isStorageTemplate(cfg.template_key)) {
       throw problems.validation([{
-        path: '/config/template_key', code: 'invalid', message: parsedCfg.error,
+        path: '/config/template_key', code: 'invalid',
+        message: 'This connection is not a storage connection.',
       }]);
     }
     const health = await this.door(Prisma.sql`SELECT intfw_health_json(${key}::text) AS j`)
@@ -145,15 +161,15 @@ export class StorageConnectorService {
     try {
       const out = await fn(resolved.client);
       await this.record(resolved.key, op, 'ok',
-        { key: resolved.key, object_key: objectKey, bucket: resolved.config.bucketLabel },
+        { key: resolved.key, driver: resolved.driver, object_key: objectKey, container: resolved.container },
         dedupe, reason);
       return out;
     } catch (e) {
-      const detail = e instanceof S3Error
-        ? { key: resolved.key, object_key: objectKey, code: e.code, status: e.status }
-        : { key: resolved.key, object_key: objectKey, code: 'error' };
+      const detail = e instanceof StorageError
+        ? { key: resolved.key, driver: resolved.driver, object_key: objectKey, code: e.code, status: e.status }
+        : { key: resolved.key, driver: resolved.driver, object_key: objectKey, code: 'error' };
       await this.record(resolved.key, op, 'failed', detail, `${dedupe}:dead`, reason);
-      if (e instanceof S3Error) {
+      if (e instanceof StorageError) {
         throw new ProblemException(e.status === 403 || e.status === 401 ? 422 : 502,
           e.status === 403 || e.status === 401 ? 'validation_failed' : 'internal_error',
           { detail: e.message });
@@ -165,7 +181,7 @@ export class StorageConnectorService {
   async list(key: string, prefix: string, reason: string): Promise<Json> {
     const r = await this.resolveForAdmin(key);
     const objects = await this.run(r, 'list', prefix, reason, (c) => c.listAll(prefix));
-    return { key, bucket: r.config.bucketLabel, count: objects.length, items: objects };
+    return { key, driver: r.driver, container: r.container, bucket: r.container, count: objects.length, items: objects };
   }
 
   async put(key: string, objectKey: string, body: Buffer, contentType: string,
@@ -203,10 +219,10 @@ export class StorageConnectorService {
   }
 
   /**
-   * Inbound sync: list the whole bucket prefix (continuation pagination),
+   * Inbound sync: list the whole container prefix (continuation pagination),
    * map fields (custom metadata included), apply the conflict policy and
    * upsert the local mirror through the audited door. Objects that vanished
-   * from the bucket are stamped deleted, never hard-deleted, so the mirror
+   * from the container are stamped deleted, never hard-deleted, so the mirror
    * stays a read-only history.
    */
   async inboundSync(key: string, reason: string): Promise<Json> {
@@ -267,11 +283,11 @@ export class StorageConnectorService {
           size_bytes: 0, content_type: null, last_modified: null, mapped: {}, metadata: {},
         })}::jsonb, ${reason}::text) AS j`);
     }
-    return { key, bucket: r.config.bucketLabel, listed: objects.length, ...counts, deleted };
+    return { key, driver: r.driver, container: r.container, bucket: r.container, listed: objects.length, ...counts, deleted };
   }
 
   /**
-   * Data-reset quarantine inside the bucket: copy each key under
+   * Data-reset quarantine inside the container: copy each key under
    * .pre-reset-<stamp>/ then delete the original, through the storage
    * client. A missing key is reported missing; a refused key is left in
    * place. Nothing is hard-deleted without its quarantine copy.
@@ -303,7 +319,7 @@ export class StorageConnectorService {
         results.push({ storage_key: key, outcome: 'moved', detail: null });
         lines.push(`MOVED ${key}`);
       } catch (e) {
-        const code = e instanceof S3Error ? e.code : 'error';
+        const code = e instanceof StorageError ? e.code : 'error';
         results.push({ storage_key: key, outcome: 'refused', detail: `the move failed (${code}): left in place` });
         lines.push(`REFUSED ${key} (the move failed): left in place`);
       }

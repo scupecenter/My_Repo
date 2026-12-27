@@ -978,3 +978,30 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
 
 /** A client may sign in and sync only when installed/enabled and the kill switch is off. */
 export const connectMobileAccessAllowed = (s: ConnectMobileSettings): boolean => s.enabled && !s.killSwitch;
+
+/**
+ * Storage drivers (packages 27/50/59): S3/MinIO, Azure Blob, Google Cloud
+ * Storage, WebDAV, FTP and SFTP are configured once in Settings ->
+ * Integrations on the server (sealed secret, smoke gate, OFF by default).
+ * Mobile documents read and write through that same document store; this
+ * catalogue only names the drivers for display, in Arabic and English, and
+ * carries no endpoint, credential or setting.
+ */
+export type StorageDriverKey = 's3' | 'azure' | 'gcs' | 'webdav' | 'ftp' | 'sftp';
+
+export const STORAGE_DRIVERS: readonly {
+  key: StorageDriverKey; labelEn: string; labelAr: string;
+}[] = [
+  { key: 's3', labelEn: 'S3 / MinIO storage', labelAr: 'تخزين S3 / MinIO' },
+  { key: 'azure', labelEn: 'Azure Blob Storage', labelAr: 'تخزين Azure Blob' },
+  { key: 'gcs', labelEn: 'Google Cloud Storage', labelAr: 'تخزين Google Cloud' },
+  { key: 'webdav', labelEn: 'WebDAV storage', labelAr: 'تخزين WebDAV' },
+  { key: 'ftp', labelEn: 'FTP / FTPS storage', labelAr: 'تخزين FTP / FTPS' },
+  { key: 'sftp', labelEn: 'SFTP storage', labelAr: 'تخزين SFTP' },
+];
+
+/** Display label for a storage driver, or the raw key when unknown. */
+export function storageDriverLabel(key: string, lang: 'ar' | 'en'): string {
+  const driver = STORAGE_DRIVERS.find((d) => d.key === key);
+  return driver ? (lang === 'ar' ? driver.labelAr : driver.labelEn) : key;
+}

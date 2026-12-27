@@ -5669,9 +5669,10 @@ paths:
       operationId: storageConnectorList
       summary: List every object under a prefix (continuation pagination, reason, audited)
       description: |
-        Package 27 (12732). System Admin. S3/MinIO native operation through the central
-        framework: sealed secret, smoke-gate fingerprint + freshness re-proved, pinned
-        https, delivery-logged. Secrets are never returned.
+        Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+        (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+        the central framework: sealed secret, smoke-gate fingerprint + freshness
+        re-proved, pinned transport, delivery-logged. Secrets are never returned.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -5695,9 +5696,10 @@ paths:
       operationId: storageConnectorPut
       summary: Put one object with metadata (reason, audited)
       description: |
-        Package 27 (12732). System Admin. S3/MinIO native operation through the central
-        framework: sealed secret, smoke-gate fingerprint + freshness re-proved, pinned
-        https, delivery-logged. Secrets are never returned.
+        Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+        (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+        the central framework: sealed secret, smoke-gate fingerprint + freshness
+        re-proved, pinned transport, delivery-logged. Secrets are never returned.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -5721,9 +5723,10 @@ paths:
       operationId: storageConnectorHead
       summary: Head one object (reason, audited)
       description: |
-        Package 27 (12732). System Admin. S3/MinIO native operation through the central
-        framework: sealed secret, smoke-gate fingerprint + freshness re-proved, pinned
-        https, delivery-logged. Secrets are never returned.
+        Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+        (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+        the central framework: sealed secret, smoke-gate fingerprint + freshness
+        re-proved, pinned transport, delivery-logged. Secrets are never returned.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -5747,9 +5750,10 @@ paths:
       operationId: storageConnectorDelete
       summary: Delete one object (reason, audited)
       description: |
-        Package 27 (12732). System Admin. S3/MinIO native operation through the central
-        framework: sealed secret, smoke-gate fingerprint + freshness re-proved, pinned
-        https, delivery-logged. Secrets are never returned.
+        Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+        (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+        the central framework: sealed secret, smoke-gate fingerprint + freshness
+        re-proved, pinned transport, delivery-logged. Secrets are never returned.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -5771,11 +5775,12 @@ paths:
     post:
       tags: [settings]
       operationId: storageConnectorCopy
-      summary: Copy one object inside the bucket (reason, audited)
+      summary: Copy one object inside the container (reason, audited)
       description: |
-        Package 27 (12732). System Admin. S3/MinIO native operation through the central
-        framework: sealed secret, smoke-gate fingerprint + freshness re-proved, pinned
-        https, delivery-logged. Secrets are never returned.
+        Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+        (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+        the central framework: sealed secret, smoke-gate fingerprint + freshness
+        re-proved, pinned transport, delivery-logged. Secrets are never returned.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -5799,9 +5804,10 @@ paths:
       operationId: storageConnectorInboundSync
       summary: Inbound sync into the local mirror (field map + conflict policy, reason, audited)
       description: |
-        Package 27 (12732). System Admin. S3/MinIO native operation through the central
-        framework: sealed secret, smoke-gate fingerprint + freshness re-proved, pinned
-        https, delivery-logged. Secrets are never returned.
+        Packages 27/50/59 (12732/12733). System Admin. Native storage operation
+        (S3/MinIO, Azure Blob, Google Cloud Storage, WebDAV, FTP or SFTP) through
+        the central framework: sealed secret, smoke-gate fingerprint + freshness
+        re-proved, pinned transport, delivery-logged. Secrets are never returned.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -5825,8 +5831,9 @@ paths:
       operationId: storageConnectorObjects
       summary: Inbound mirror objects (cursor pagination)
       description: |
-        Package 27 (12732). System Admin. The local mirror of bucket objects with
-        field-mapped values and sync state; cursor pagination without a fixed cap.
+        Packages 27/50/59 (12732/12733). System Admin. The local mirror of stored
+        objects with field-mapped values and sync state; cursor pagination
+        without a fixed cap.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       - {name: after, in: query, required: false, schema: {type: string}}
@@ -88729,8 +88736,8 @@ components:
           type: object
           required: [driver, supported]
           properties:
-            driver: {type: string, enum: [local, s3]}
-            supported: {type: boolean, description: 'false with S3/MinIO: a run is refused (409 `storage_not_supported`).'}
+            driver: {type: string, enum: [local, s3, azure, gcs, webdav, ftp, sftp]}
+            supported: {type: boolean, description: 'true on local disk and on every storage connector (quarantine inside the container).'}
     StructuralFreeze:
       type: object
       required: [active, version]

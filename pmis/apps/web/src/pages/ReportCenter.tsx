@@ -15,6 +15,8 @@ import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
 import { Select } from '@/components/ui/Select';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/api/client';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
 const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
@@ -46,6 +48,60 @@ export function reportCsv(run: ReportRun, lang: string, view: View = 'table'): s
  * as a table, cards, groups with totals or a chart. View, download (CSV) and print use what is on screen; every run shows its as-of stamp. Download and print
  * honour the admin export lock. Send by email arrives with the delivery log (step 4).
  */
+const STORAGE_PROVIDERS = new Set([
+  's3-minio', 'azure-blob', 'google-cloud-storage', 'webdav', 'ftp', 'sftp',
+]);
+
+interface StorageConnectionRow {
+  key: string; provider: string; display_name: string; enabled: boolean;
+  smoke_status?: string; last_test_status: string | null; last_test_at: string | null;
+}
+
+/**
+ * Storage connectors in the Report Center (packages 27/50/59): the live
+ * state of every storage connection — driver, on/off, smoke gate and last
+ * Test Connection. Admin data only; the panel stays hidden for anyone the
+ * connections door refuses, and secrets are never part of it.
+ */
+function StorageConnectorsPanel() {
+  const { t } = useTranslation();
+  const query = useQuery({
+    queryKey: ['report-storage-connectors'], retry: false,
+    queryFn: () => api.get<{ items: StorageConnectionRow[] }>(
+      '/settings/integrations/connections'),
+  });
+  const rows = (query.data?.items ?? []).filter((c) => STORAGE_PROVIDERS.has(c.provider));
+  if (query.isError || rows.length === 0) return null;
+  return (
+    <section className="card space-y-3 p-4" data-testid="rc-storage-connectors">
+      <h2 className="font-semibold">{t('reportCenter.storage_title')}</h2>
+      <p className="text-sm text-mute">{t('reportCenter.storage_note')}</p>
+      <table className="w-full text-sm">
+        <thead className="text-mute">
+          <tr>
+            <th className="p-2 text-start">{t('reportCenter.storage_connection')}</th>
+            <th className="p-2 text-start">{t('reportCenter.storage_driver')}</th>
+            <th className="p-2 text-start">{t('reportCenter.storage_state')}</th>
+            <th className="p-2 text-start">{t('reportCenter.storage_smoke')}</th>
+            <th className="p-2 text-start">{t('reportCenter.storage_last_test')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c) => (
+            <tr key={c.key} className="border-t border-line" data-testid={`rc-storage-${c.key}`}>
+              <td className="p-2">{c.display_name}</td>
+              <td className="p-2">{c.provider}</td>
+              <td className="p-2">{c.enabled ? t('reportCenter.storage_on') : t('reportCenter.storage_off')}</td>
+              <td className="p-2">{c.smoke_status ?? 'never'}</td>
+              <td className="p-2">{c.last_test_status ?? '—'}{c.last_test_at ? ` · ${c.last_test_at}` : ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 export function ReportCenter() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
@@ -120,6 +176,7 @@ export function ReportCenter() {
       </section>
 
       <PmiReportingPanel />
+      <StorageConnectorsPanel />
       <ReportExternalSourcesPanel />
       {!!allItems.length && (
         <ReportJoinPanel
