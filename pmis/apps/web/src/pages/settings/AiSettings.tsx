@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useClearAiKey, useSetAiEmbeddingsKey, useClearAiEmbeddingsKey, useTestAiEmbeddings, useDiscoverAiModels, useSetAiSemantic, useSetAiVisual, useTestAiConnection, useDeleteAiConfig, useTestAiSpeech } from '@/api/ai';
+import { useAiCalls, useAiPlatform, useSetAiPlatform, useAiPlatformSimulate, useAiState, useSetAiConfig, useSetAiKey, useClearAiKey, useSetAiEmbeddingsKey, useClearAiEmbeddingsKey, useTestAiEmbeddings, useDiscoverAiModels, useSetAiSemantic, useSetAiVisual, useTestAiConnection, useDeleteAiConfig, useTestAiSpeech, useAiCatalog } from '@/api/ai';
 import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGoldenCase, type AiGoldenSet, type AiGovernance, type AiKnowledgeSource, type AiPromptVersion, type AiProviderKind, type AiRegistryEntry, type AiRoutingRule, type AiSemanticSettings, type AiSemanticState, type AiVisualScopeKind, type AiVisualSettings, type AiVisualState } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -217,6 +217,7 @@ export function AiSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
+  const catalog = useAiCatalog();
   const clearProvKey = useClearAiKey(); const deleteCfg = useDeleteAiConfig(); const testSpeech = useTestAiSpeech(); const [deleteOpen, setDeleteOpen] = useState(false);
   const setEmbKey = useSetAiEmbeddingsKey(), clearEmbKey = useClearAiEmbeddingsKey(), testEmb = useTestAiEmbeddings(), discover = useDiscoverAiModels();
   const calls = useAiCalls(!!q.data?.can_edit);
@@ -383,6 +384,18 @@ export function AiSettings() {
         <h2 className="font-bold">{t('aiset.title')}</h2>
         <p className="text-sm text-mute">{t('aiset.note')}</p>
       </div>
+      {!!catalog.data?.connectors.length && (
+        <div className="rounded border border-line p-3 text-sm" data-testid="aiset-catalog">
+          <p className="font-medium">{i18n.language === 'ar' ? catalog.data.label_ar : catalog.data.label_en}</p>
+          <ul className="mt-1 space-y-1">
+            {catalog.data.connectors.map((c) => (
+              <li key={c.id} data-testid={`aiset-catalog-${c.id}`}>
+                {c.id} · {c.package} · {catalog.data!.enabled ? t('aiset.access_read') : t('aiset.access_off')}
+              </li>))}
+          </ul>
+          <p className="mt-1 text-mute">{catalog.data.provider_presets.map((p) => p.key).join(', ')}</p>
+        </div>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="space-y-1 text-sm font-medium" title={t('aiset.access_tip')}><span>{t('aiset.access')}</span>
           <Select className="input" data-testid="aiset-access" value={cfg.access} onChange={(e) => setC({ access: e.target.value as AiConfig['access'] })}>

@@ -4,6 +4,21 @@ import type { AiSemanticSettings, AiSemanticState, AiVisualInspection, AiVisualS
 
 /** 0.15.1661 (migration 1661): the AI connection (Settings > AI), access off by default; a provider key is write-only; the calls page is the per-use audit. */
 export const useAiState = () => useQuery({ queryKey: ['ai-config'], queryFn: () => api.get<AiState>('/settings/ai') });
+/** Packages 13/38/43 catalog surface: tab 4 entries + every provider preset (Bedrock/Vertex included), presence only. */
+export interface AiCatalog {
+  surface: 'catalog'; tab: 4; label_en: string; label_ar: string;
+  connectors: { id: string; package: number; tab: 4; default_enabled: false; settings_key: string; screen: string }[];
+  provider_presets: { key: string; kind: 'local' | 'external'; style: string; endpoint_url: string; region?: string; vertex_location?: string }[];
+  access: string; enabled: boolean; has_key: { local: boolean; external: boolean };
+}
+export const useAiCatalog = () => useQuery({ queryKey: ['ai-catalog'], queryFn: () => api.get<AiCatalog>('/settings/ai/catalog') });
+/** Packages 13/38/43 Report Center rows: live state and usage, no secret, no prompt text. */
+export interface AiReportCenter {
+  surface: 'report_center';
+  rows: { connector: string; package: number; tab: 4; provider: 'local' | 'external'; access: string; enabled: boolean; has_key: boolean; has_embeddings_key: boolean; fingerprint: string | null }[];
+  usage: unknown; features: Record<string, boolean>;
+}
+export const useAiReportCenter = () => useQuery({ queryKey: ['ai-report-center'], queryFn: () => api.get<AiReportCenter>('/settings/ai/report-center') });
 export const useSetAiConfig = () => {
   const qc = useQueryClient();
   return useMutation<AiState, ApiError, { version: number; config: AiConfig; reason: string }>({

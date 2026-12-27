@@ -15,6 +15,7 @@ import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
 import { Select } from '@/components/ui/Select';
+import { useAiReportCenter } from '@/api/ai';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
 const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
@@ -50,6 +51,7 @@ export function ReportCenter() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
   const lib = useReportLibrary();
+  const aiReport = useAiReportCenter();
   const run = useRunReport();
   const gate = useDownloadGate();
   const [picked, setPicked] = useState('');
@@ -119,6 +121,27 @@ export function ReportCenter() {
         {run.isError && <p className="text-lateInk" role="alert" data-testid="rc-error">{t('reportCenter.failed')}</p>}
       </section>
 
+      {!!aiReport.data?.rows.length && (
+        <section className="card space-y-2 p-4" data-testid="rc-ai-connectors">
+          <h2 className="font-semibold">{ar ? 'موصلات الذكاء الاصطناعي' : 'AI connectors'}</h2>
+          <table className="w-full text-sm">
+            <thead className="text-mute"><tr>
+              <th className="p-2 text-start">{ar ? 'الموصل' : 'Connector'}</th>
+              <th className="p-2 text-start">{ar ? 'الحزمة' : 'Package'}</th>
+              <th className="p-2 text-start">{ar ? 'المزود' : 'Provider'}</th>
+              <th className="p-2 text-start">{ar ? 'الحالة' : 'State'}</th>
+              <th className="p-2 text-start">{ar ? 'المفتاح' : 'Key'}</th>
+            </tr></thead>
+            <tbody>{aiReport.data.rows.map((r) => (
+              <tr key={r.connector} className="border-t border-line">
+                <td className="p-2">{r.connector}</td><td className="p-2">{r.package}</td>
+                <td className="p-2">{r.provider}</td>
+                <td className="p-2">{r.enabled ? (ar ? 'مفعّل' : 'Enabled') : (ar ? 'مغلق' : 'Off')}</td>
+                <td className="p-2">{r.has_key ? (ar ? 'محفوظ' : 'Stored') : (ar ? 'غير محفوظ' : 'Not stored')}</td>
+              </tr>))}</tbody>
+          </table>
+        </section>
+      )}
       <PmiReportingPanel />
       <ReportExternalSourcesPanel />
       {!!allItems.length && (

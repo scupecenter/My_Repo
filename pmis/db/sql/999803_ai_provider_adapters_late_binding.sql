@@ -189,3 +189,34 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Catalog/tab (points 1-2) late binding: 12743 replays before the
+-- settings registry (9639) in lexicographic order, so its guarded seed
+-- is skipped on a fresh install. This migration sorts after 9639 and
+-- declares the three AI connectors in tab 4, OFF by default; the
+-- ON CONFLICT keeps an existing declaration untouched.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NULL THEN RETURN; END IF;
+  IF (SELECT count(*) FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'settings_registry'
+         AND column_name IN ('key','group_name','kind','default_value','owner_door',
+                             'screen','description','source','updated_at')) < 9 THEN
+    RETURN;
+  END IF;
+  INSERT INTO public.settings_registry
+    (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
+    ('integrations.connector.ai_assistant', 'integrations', 'object',
+     '{"enabled": false, "tab": 4, "package": 13}'::jsonb, 'ai_key_change_gate',
+     '/settings/ai', 'AI assistant connector, OFF by default; Draft -> Test fingerprint -> Enable.',
+     'packages 13/38/43 AI providers (999803)', now()),
+    ('integrations.connector.ai_providers', 'integrations', 'object',
+     '{"enabled": false, "tab": 4, "package": 38}'::jsonb, 'ai_key_change_gate',
+     '/settings/ai', 'AI providers connector, OFF by default; Draft -> Test fingerprint -> Enable.',
+     'packages 13/38/43 AI providers (999803)', now()),
+    ('integrations.connector.voice_translation', 'integrations', 'object',
+     '{"enabled": false, "tab": 4, "package": 43}'::jsonb, 'ai_key_change_gate',
+     '/settings/ai', 'Meeting voice, transcription and live translation connector, OFF by default; Draft -> Test fingerprint -> Enable.',
+     'packages 13/38/43 AI providers (999803)', now())
+  ON CONFLICT (key) DO NOTHING;
+END $$;

@@ -124,6 +124,17 @@ describe('speech inbound engine: field map, conflict, pagination (point 6)', () 
     expect(mirror).toBe(migration);
     expect(migration).toContain('ai_key_change_gate');
     expect(migration).toContain('integrations.connector.ai_assistant');
+    // 12743 replays before settings_registry (9639); the 999803 late
+    // binding re-declares the tab-4 connectors so a fresh install has them.
+    const late = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '999803_ai_provider_adapters_late_binding', 'migration.sql'), 'utf8');
+    const lateMirror = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql',
+      '999803_ai_provider_adapters_late_binding.sql'), 'utf8');
+    expect(lateMirror).toBe(late);
+    for (const k of ['integrations.connector.ai_assistant',
+      'integrations.connector.ai_providers', 'integrations.connector.voice_translation'])
+      expect(late, k).toContain(k);
+    expect(late).toContain('ON CONFLICT (key) DO NOTHING');
     expect(migration).toContain('"tab": 4');
     const controller = readFileSync(join(__dirname, '..', 'src', 'settings',
       'ai-settings.controller.ts'), 'utf8');

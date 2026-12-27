@@ -10,6 +10,7 @@ import {
   mobileDraftSavePlan,
   mobileNotificationVerdict,
   MOBILE_AI_SURFACE,
+  mobileAiSummaryView,
   mobileSpeechSavePlan,
   offlineSyncPlan,
   operationsHandoff,
@@ -202,6 +203,13 @@ describe('packages 13/38/43 mobile AI surface', () => {
     assert.equal(MOBILE_AI_SURFACE.transcribe.defaultOff, true);
     assert.deepEqual(MOBILE_AI_SURFACE.transcribe.saveTargets, ['meeting_id', 'voice_note_id']);
     assert.equal(MOBILE_AI_SURFACE.providerSettings.secretsOnDevice, false);
+    assert.equal(MOBILE_AI_SURFACE.summary.path, '/settings/ai/mobile-summary');
+    assert.deepEqual(mobileAiSummaryView({ access: 'read', enabled: true, provider: 'external',
+      features: { speech: true, ask: true, draft_text: false },
+      has_key: { local: false, external: true } }),
+      { access: 'read', enabled: true, provider: 'external',
+        featuresOn: ['ask', 'speech'], hasKey: { local: false, external: true } });
+    assert.equal(mobileAiSummaryView({}).access, 'off');
     assert.deepEqual(mobileSpeechSavePlan({ meetingId: 'm1' }), { save: false, reason: 'consent_required' });
     assert.deepEqual(mobileSpeechSavePlan({ meetingId: 'm1', consentAllParticipants: true }), { save: true });
     assert.deepEqual(mobileSpeechSavePlan({ voiceNoteId: 'v1' }), { save: true });
