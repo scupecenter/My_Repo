@@ -1,0 +1,85 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import {
+  aaaActivationVerdict, aaaAuditEvent, aaaConfigProblems, aaaDeletePlan,
+  buildRadiusAccessRequest, buildTacacsAuthenStart, parseTacacsReply,
+  radiusHidePassword, tacacsObfuscate, verifyRadiusResponse,
+} from '../src/sso/radius-tacacs';
+import {
+  ssoActivationVerdict, ssoCertificateDaysLeft, ssoConfigProblems, ssoDeletePlan,
+} from '../src/sso/sso-activation-gate';
+
+/** Packages 10/57: SSO gate and RADIUS/TACACS+ native packets (mock vectors). */
+describe('sso and aaa packages', () => {
+  it('builds a RADIUS Access-Request with hidden PAP password and Message-Authenticator', () => {
+    const auth = Buffer.alloc(16, 7);
+    const { packet, identifier } = buildRadiusAccessRequest({
+      username: 'noc.ops', password: 's3cret-pass', secret: 'shared',
+      nasIdentifier: 'core-sw-1', identifier: 42, authenticator: auth,
+    });
+    expect(packet[0]).toBe(1);
+    expect(identifier).toBe(42);
+    expect(packet.readUInt16BE(2)).toBe(packet.length);
+    expect(packet.includes(Buffer.from('s3cret-pass'))).toBe(false);
+    expect(radiusHidePassword('s3cret-pass', 'shared', auth)).toHaveLength(16);
+  });
+  it('verifies RADIUS responses and refuses forged ones', () => {
+    const auth = Buffer.alloc(16, 3);
+    const attrs = Buffer.from([18, 4, 111, 107]);
+    const head = Buffer.alloc(20);
+    head[0] = 2; head[1] = 9; head.writeUInt16BE(20 + attrs.length, 2);
+    const mac = createHash('md5').update(Buffer.concat([
+      head.subarray(0, 4), auth, attrs, Buffer.from('shared'),
+    ])).digest();
+    mac.copy(head, 4);
+    const packet = Buffer.concat([head, attrs]);
+    expect(verifyRadiusResponse(packet, auth, 'shared', 9)).toBe(2);
+    expect(verifyRadiusResponse(packet, auth, 'wrong', 9)).toBe(null);
+    expect(verifyRadiusResponse(packet, auth, 'shared', 10)).toBe(null);
+  });
+  it('builds TACACS+ START with obfuscated body and parses replies', () => {
+    const { packet, sessionId } = buildTacacsAuthenStart({
+      username: 'noc.ops', password: 's3cret-pass', secret: 'shared', sessionId: 12345,
+    });
+    expect(packet[0]).toBe(0xc0);
+    expect(packet.includes(Buffer.from('s3cret-pass'))).toBe(false);
+    const body = tacacsObfuscate(packet.subarray(12), sessionId, 'shared', 0xc0, 1);
+    expect(body[0]).toBe(1);
+    expect(body.subarray(8, 8 + body[4]!).toString()).toBe('noc.ops');
+
+    const replyBody = Buffer.concat([
+      Buffer.from([1, 0, 0, 2, 0, 0]), Buffer.from('ok'),
+    ]);
+    const header = Buffer.alloc(12);
+    header[0] = 0xc0; header[1] = 1; header[2] = 2;
+    header.writeUInt32BE(sessionId, 4);
+    header.writeUInt32BE(replyBody.length, 8);
+    const reply = Buffer.concat([
+      header, tacacsObfuscate(replyBody, sessionId, 'shared', 0xc0, 2),
+    ]);
+    expect(parseTacacsReply(reply, 'shared', sessionId)).toEqual({ status: 1, serverMessage: 'ok' });
+    expect(parseTacacsReply(reply, 'shared', 999)).toBe(null);
+  });
+  it('gates AAA activation on allowlist, sealed secret and tested fingerprint', () => {
+    const cfg = { protocol: 'radius' as const, host: '10.0.0.10', port: 1812,
+      secretSealed: true, enabled: true, timeoutMs: 5000 };
+    expect(aaaConfigProblems(cfg, ['10.0.0.10'])).toEqual([]);
+    expect(aaaConfigProblems(cfg, ['10.0.0.11'])).toEqual(['host_not_allowlisted']);
+    expect(aaaActivationVerdict({ cfg, allowlist: ['10.0.0.10'],
+      testedFingerprint: null, testOk: false }).allowed).toBe(false);
+    expect(aaaAuditEvent(cfg, 'noc.ops', true)).toMatchObject({ result: 'accept' });
+    expect(JSON.stringify(aaaAuditEvent(cfg, 'noc.ops', true))).not.toContain('shared');
+    expect(aaaDeletePlan('tacacs')).toHaveLength(4);
+  });
+  it('gates SSO activation: no env, https endpoint, live certificate, tested fingerprint', () => {
+    const cfg = { protocol: 'oidc' as const, enabled: true,
+      endpoint: 'https://login.example.com', clientId: 'client-1',
+      secretSealed: true, envFallback: false, certificateExpiresAt: null };
+    expect(ssoConfigProblems(cfg)).toEqual([]);
+    expect(ssoConfigProblems({ ...cfg, envFallback: true })).toEqual(['env_fallback_refused']);
+    expect(ssoConfigProblems({ ...cfg, endpoint: 'http://login.example.com' })).toEqual(['endpoint_not_https']);
+    expect(ssoActivationVerdict({ cfg, testedFingerprint: null, testOk: false }).allowed).toBe(false);
+    expect(ssoCertificateDaysLeft('2027-01-27T00:00:00Z', new Date('2026-12-27T00:00:00Z'))).toBe(31);
+    expect(ssoDeletePlan('saml')).toHaveLength(4);
+  });
+});
