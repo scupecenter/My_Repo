@@ -494,6 +494,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'esign') base = await this.esignRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -658,6 +659,49 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /**
+   * E-signature envelopes (packages 24 + 48): the Report Center surface of
+   * the one e-sign connector, Adobe Acrobat Sign included. Rows come only
+   * through the audited esign_list door (ext_require_read inside), paged
+   * with limit/offset until the door returns a short page, so no fixed
+   * 100/200-row ceiling hides older envelopes; MAX_ROWS still bounds one
+   * run and truncation is reported, never silent. No secret, signer email
+   * or provider payload is selected.
+   */
+  private async esignRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const columns: Col[] = [
+      { code: 'subject', label_en: 'Subject', label_ar: 'الموضوع', kind: 'text' },
+      { code: 'provider', label_en: 'Provider', label_ar: 'المزود', kind: 'text' },
+      { code: 'state', label_en: 'Status', label_ar: 'الحالة', kind: 'text' },
+      { code: 'signer_count', label_en: 'Signers', label_ar: 'الموقعون', kind: 'number' },
+      { code: 'signed_count', label_en: 'Signed', label_ar: 'وقّع', kind: 'number' },
+      { code: 'landing_status', label_en: 'Landing', label_ar: 'الإيداع', kind: 'text' },
+      { code: 'created_at', label_en: 'Created', label_ar: 'أُنشئ', kind: 'date' },
+    ];
+    const rows: Item[] = [];
+    let truncated = false;
+    for (let offset = 0; ; offset += PAGE) {
+      const page = await this.door.queryRows<{ r: { items?: Item[] } }[]>(Prisma.sql`
+        SELECT esign_list(${PAGE}::integer, ${offset}::integer) AS r`);
+      const items = page[0]?.r.items ?? [];
+      for (const i of items) {
+        const created = String(i.created_at ?? '');
+        const day = created.slice(0, 10);
+        if (p.from && day && day < p.from) continue;
+        if (p.to && day && day > p.to) continue;
+        if (rows.length >= MAX_ROWS) { truncated = true; break; }
+        rows.push({
+          subject: i.subject ?? '', provider: i.provider ?? '',
+          state: i.status ?? '', signer_count: i.signer_count ?? 0,
+          signed_count: i.signed_count ?? 0,
+          landing_status: i.landing_status ?? '', created_at: created,
+        });
+      }
+      if (items.length < PAGE || truncated) break;
+    }
+    return this.finish(def, p, by, columns, rows, truncated);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready

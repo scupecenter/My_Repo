@@ -921,13 +921,22 @@ BEGIN
   RETURN public.esign_envelope_json(public.esign_create_internal(p_json, p_reason, NULL));
 END $$;
 
-CREATE OR REPLACE FUNCTION public.esign_list() RETURNS jsonb
+-- Paged envelope list (packages 24 + 48): limit/offset walk the whole
+-- table, no fixed 100/200-row ceiling; total proves nothing is hidden.
+DROP FUNCTION IF EXISTS public.esign_list();
+CREATE OR REPLACE FUNCTION public.esign_list(p_limit integer DEFAULT 200,
+  p_offset integer DEFAULT 0) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 200), 1), 1000);
+  v_offset integer := GREATEST(COALESCE(p_offset, 0), 0);
 BEGIN
   PERFORM public.ext_require_read();
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(public.esign_envelope_json(e) ORDER BY e.created_at DESC)
-    FROM (SELECT * FROM public.esign_envelopes ORDER BY created_at DESC LIMIT 200) e), '[]'::jsonb));
+    FROM (SELECT * FROM public.esign_envelopes ORDER BY created_at DESC
+          LIMIT v_limit OFFSET v_offset) e), '[]'::jsonb),
+    'total', (SELECT count(*) FROM public.esign_envelopes),
+    'limit', v_limit, 'offset', v_offset);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.esign_get(p_id uuid) RETURNS jsonb
@@ -1863,7 +1872,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['esign_notify(esign_envelopes,text,text,text)',
       'esign_resolve_policy(text,text,text,text)', 'esign_resolve_adapter(text,text,text,text)',
       'esign_signer_json(esign_signers)', 'esign_envelope_json(esign_envelopes)',
-      'esign_create_internal(jsonb,text,uuid)', 'esign_create(jsonb,text)', 'esign_list()',
+      'esign_create_internal(jsonb,text,uuid)', 'esign_create(jsonb,text)', 'esign_list(integer,integer)',
       'esign_get(uuid)', 'esign_mark_sent(uuid,text,text)',
       'esign_land_internal(esign_envelopes,jsonb)', 'esign_land(uuid,jsonb)',
       'esign_callback(jsonb)', 'esign_void(uuid,text,uuid)', 'esign_supersede(uuid,jsonb,text)',
@@ -1886,7 +1895,7 @@ BEGIN
     TO pmis_definer;
   GRANT SELECT, INSERT, UPDATE ON public.document_files, public.document_slots TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.esign_create(jsonb,text), public.esign_list(),
+    GRANT EXECUTE ON FUNCTION public.esign_create(jsonb,text), public.esign_list(integer,integer),
       public.esign_get(uuid), public.esign_mark_sent(uuid,text,text),
       public.esign_land(uuid,jsonb), public.esign_callback(jsonb),
       public.esign_void(uuid,text,uuid), public.esign_supersede(uuid,jsonb,text),

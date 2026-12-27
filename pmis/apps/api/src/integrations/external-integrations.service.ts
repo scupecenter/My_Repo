@@ -1730,8 +1730,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return env;
   }
 
-  async listEnvelopes(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT esign_list() AS r`);
+  /** Paged envelope list: limit/offset walk the whole table (no fixed
+   *  100/200-row ceiling); the door returns total/limit/offset. */
+  async listEnvelopes(limit = 200, offset = 0): Promise<Json> {
+    const l = parse(z.number().int().min(1).max(1000), limit);
+    const o = parse(z.number().int().min(0), offset);
+    return this.door(Prisma.sql`SELECT esign_list(${l}::integer, ${o}::integer) AS r`);
   }
 
   async getEnvelope(id: string): Promise<Json> {
@@ -2710,6 +2714,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async voidEnvelope(id: string, raw: unknown): Promise<Json> {
     parse(z.string().uuid(), id);
     const b = parse(voidBody, raw);
+    // Same fresh-test fingerprint gate as send/sync, checked before any
+    // state moves: voiding a sent envelope calls the provider, so a
+    // signed-in door needs a recent successful test of the exact saved
+    // configuration first. A draft (never sent) voids locally only.
+    const before = await this.getEnvelope(id);
+    if (typeof before.external_id === 'string' && before.external_id) {
+      const s = await this.setting('esign');
+      this.requireEsignProof(s.config, s.secret);
+    }
     const env = await this.door(Prisma.sql`SELECT esign_void(${id}::uuid, ${b.reason}::text,
       ${b.second_approver_id ?? null}::uuid) AS r`);
     let providerVoid: string | null = null;
@@ -2761,6 +2774,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * auto-superseded replacement round is sent at once: no manual middle step anywhere.
    */
   async sweepEnvelopes(job = false): Promise<Json> {
+    if (!job) {
+      // Manual sweep is a signed-in use door (reminders/landings call the
+      // provider): same fresh-test fingerprint gate as send/sync/void. The
+      // hourly signed job cannot run a Settings test, so it stays exempt
+      // and is bounded by the enabled setting + sealed secret instead.
+      const s = await this.setting('esign');
+      if (s.enabled && s.secret) this.requireEsignProof(s.config, s.secret);
+    }
     const q = Prisma.sql`SELECT esign_sweep() AS r`;
     const r = job ? await this.doorJob(q, 'esign_sweep') : await this.door(q);
     const reminders = (r.reminders as Json[]) ?? [];
@@ -2912,8 +2933,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
 
-  async listEsignDelivery(): Promise<Json> {
-    return this.door(Prisma.sql`SELECT esign_delivery_list(${100}::integer) AS r`);
+  /** Paged delivery log: limit/offset walk the whole log (no fixed
+   *  100-row ceiling); the door returns total/limit/offset. */
+  async listEsignDelivery(limit = 100, offset = 0): Promise<Json> {
+    const l = parse(z.number().int().min(1).max(1000), limit);
+    const o = parse(z.number().int().min(0), offset);
+    return this.door(Prisma.sql`SELECT esign_delivery_list(${l}::integer, ${o}::integer) AS r`);
   }
 
   async requeueEsignDelivery(id: string, raw: unknown): Promise<Json> {
@@ -3011,7 +3036,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const maxPages = typeof s.config.esign_max_pages === 'number' ? s.config.esign_max_pages : 20;
     const counts = { pages: 0, seen: 0, applied: 0, held_manual: 0,
       drop_local_wins: 0, terminal_local: 0, unknown_external_id: 0, unknown_status: 0 };
-    let cursor: string | null = null;
+    // Resume where the previous bounded run stopped: the stored cursor is
+    // the continuation, so max_pages bounds one run, never the total.
+    const prior = await this.door(Prisma.sql`SELECT esign_sync_state_json(${provider}::text) AS r`)
+      .catch(() => ({ cursor: null }) as Json);
+    let cursor: string | null = typeof prior.cursor === 'string' && prior.cursor
+      ? prior.cursor : null;
     for (let page = 0; page < maxPages; page += 1) {
       const path = provider === 'adobe_sign'
         ? `/agreements?pageSize=${pageSize}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`

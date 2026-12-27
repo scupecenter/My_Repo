@@ -96150,7 +96150,10 @@ export interface operations {
     };
     listEsignEnvelopes: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -97244,7 +97247,10 @@ export interface operations {
     };
     listEsignDelivery: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

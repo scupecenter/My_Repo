@@ -118,8 +118,10 @@ export class EsignController {
 
   @Get('envelopes')
   @Header('Cache-Control', 'no-store')
-  list() {
-    return this.svc.listEnvelopes();
+  list(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.listEnvelopes(
+      limit === undefined ? 200 : Number(limit),
+      offset === undefined ? 0 : Number(offset));
   }
 
   @Get('envelopes/:id')
@@ -205,8 +207,10 @@ export class EsignController {
 
   @Get('delivery')
   @Header('Cache-Control', 'no-store')
-  delivery() {
-    return this.svc.listEsignDelivery();
+  delivery(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.svc.listEsignDelivery(
+      limit === undefined ? 100 : Number(limit),
+      offset === undefined ? 0 : Number(offset));
   }
 
   @Post('delivery/:id/requeue')

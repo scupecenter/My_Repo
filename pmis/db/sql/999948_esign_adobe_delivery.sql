@@ -162,17 +162,25 @@ BEGIN
   RETURN public.esign_delivery_json(row);
 END $$;
 
-CREATE OR REPLACE FUNCTION public.esign_delivery_list(p_limit integer DEFAULT 100)
+-- Paged delivery log: limit/offset walk the whole log, no fixed
+-- 100-row ceiling; total proves nothing is hidden.
+DROP FUNCTION IF EXISTS public.esign_delivery_list(integer);
+CREATE OR REPLACE FUNCTION public.esign_delivery_list(p_limit integer DEFAULT 100,
+  p_offset integer DEFAULT 0)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 100), 1), 1000);
+  v_offset integer := GREATEST(COALESCE(p_offset, 0), 0);
 BEGIN
   PERFORM public.ext_require_read();
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(public.esign_delivery_json(d) ORDER BY d.created_at DESC)
     FROM (SELECT * FROM public.esign_delivery_log
-          ORDER BY created_at DESC LIMIT LEAST(GREATEST(COALESCE(p_limit, 100), 1), 500)) d
-  ), '[]'::jsonb));
+          ORDER BY created_at DESC LIMIT v_limit OFFSET v_offset) d
+  ), '[]'::jsonb),
+    'total', (SELECT count(*) FROM public.esign_delivery_log),
+    'limit', v_limit, 'offset', v_offset);
 END $$;
 
 -- Admin requeue of a dead-lettered (or failed) operation: back to pending,
@@ -317,6 +325,25 @@ BEGIN
     'last_sync_at', row.last_sync_at, 'counts', row.last_counts);
 END $$;
 
+-- Read back the stored sync cursor so a bounded sync run resumes where
+-- the previous one stopped instead of restarting at the first page:
+-- together with limit/offset paging there is no total-items ceiling.
+CREATE OR REPLACE FUNCTION public.esign_sync_state_json(p_provider text)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE row public.esign_sync_state%ROWTYPE;
+BEGIN
+  PERFORM public.ext_require_read();
+  SELECT * INTO row FROM public.esign_sync_state WHERE provider = p_provider;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('provider', p_provider, 'cursor', NULL,
+      'last_sync_at', NULL, 'counts', '{}'::jsonb);
+  END IF;
+  RETURN jsonb_build_object('provider', row.provider, 'cursor', row.cursor,
+    'last_sync_at', row.last_sync_at, 'counts', row.last_counts);
+END $$;
+
 -- Envelope status changes emit onto the ONE automation outbox (dedupe key per
 -- envelope+status+version); no parallel queue. Guarded so a database without
 -- the automation bus yet still applies cleanly.
@@ -397,9 +424,9 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
       'esign_source_file(uuid)', 'esign_delivery_json(esign_delivery_log)', 'esign_delivery_record(jsonb)',
-      'esign_delivery_list(integer)', 'esign_delivery_requeue(uuid,text)',
+      'esign_delivery_list(integer,integer)', 'esign_delivery_requeue(uuid,text)',
       'esign_delivery_due(integer)',
-      'esign_apply_inbound(jsonb)', 'esign_sync_state_save(jsonb)',
+      'esign_apply_inbound(jsonb)', 'esign_sync_state_save(jsonb)', 'esign_sync_state_json(text)',
       'esign_envelope_outbox_emit()', 'esign_delivery_clear(text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
@@ -408,10 +435,11 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.esign_source_file(uuid),
       public.esign_delivery_record(jsonb),
-      public.esign_delivery_list(integer),
+      public.esign_delivery_list(integer, integer),
       public.esign_delivery_requeue(uuid, text),
       public.esign_delivery_due(integer),
       public.esign_apply_inbound(jsonb), public.esign_sync_state_save(jsonb),
+      public.esign_sync_state_json(text),
       public.esign_delivery_clear(text)
       TO pmis_app;
   END IF;

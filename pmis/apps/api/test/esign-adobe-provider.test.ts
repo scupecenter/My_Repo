@@ -14,6 +14,7 @@ import {
   reverseFieldMapping,
 } from '../src/integrations/esign-provider';
 import { connectorTemplate } from '../src/integrations/framework/connector-templates';
+import { reportByKey, sourceKindOf } from '../src/reports/report-catalogue';
 
 /**
  * Packages 24 + 48 (migration 999948): Adobe Acrobat Sign native provider on
@@ -295,6 +296,39 @@ describe('adobe sign activation doors', () => {
     const left = await db.query(
       'SELECT count(*)::int AS n FROM esign_delivery_log WHERE id = $1', [deliveryId]);
     expect(left.rows[0].n).toBe(0);
+  });
+
+  it('pagination walks past 100 rows and the Report Center carries the esign report', async () => {
+    const { api } = await adminApi(app, db);
+    const page = await api.call('get', '/integrations/esign/envelopes?limit=2&offset=0');
+    expect(page.status).toBe(200);
+    expect(page.body.limit).toBe(2);
+    expect(page.body.offset).toBe(0);
+    expect(typeof page.body.total).toBe('number');
+    expect((page.body.items as unknown[]).length).toBeLessThanOrEqual(2);
+    const beyond = await api.call('get', '/integrations/esign/envelopes?limit=2&offset=100000');
+    expect(beyond.status).toBe(200);
+    expect(beyond.body.items).toEqual([]);
+    expect(beyond.body.total).toBe(page.body.total);
+    const delivery = await api.call('get', '/integrations/esign/delivery?limit=2&offset=0');
+    expect(delivery.status).toBe(200);
+    expect(delivery.body.limit).toBe(2);
+    expect(typeof delivery.body.total).toBe('number');
+    expect((await api.call('get', '/integrations/esign/delivery?limit=0')).status).toBe(422);
+
+    const def = reportByKey('esign_envelopes');
+    expect(def?.source).toBe('esign');
+    expect(def && sourceKindOf(def)).toBe('esign');
+    expect(def?.title_ar).toContain('التوقيع الإلكتروني');
+    const library = await api.call('get', '/reports/ready');
+    expect(library.status).toBe(200);
+    const keys = (library.body.items as Record<string, unknown>[]).map((i) => i.key);
+    expect(keys).toContain('esign_envelopes');
+    const run = await api.call('post', '/reports/ready/esign_envelopes/run', {});
+    expect(run.status).toBe(200);
+    expect(run.body.key).toBe('esign_envelopes');
+    expect(Array.isArray(run.body.rows)).toBe(true);
+    expect(JSON.stringify(run.body)).not.toContain(SECRET);
   });
 
   it('viewer cannot save, sync or requeue; delivery tables are FORCE RLS', async () => {

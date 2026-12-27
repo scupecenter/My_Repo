@@ -36,7 +36,7 @@ describe('External integrations settings fields', () => {
 
   it('exposes provider and sync options exactly as the server schema allows', () => {
     const field = (kind: string, key: string) => KIND_FIELDS[kind].find((f) => f.key === key);
-    expect(field('esign', 'provider')?.options?.map((o) => o.value)).toEqual(['docusign', 'dropbox_sign', 'generic']);
+    expect(field('esign', 'provider')?.options?.map((o) => o.value)).toEqual(['docusign', 'dropbox_sign', 'adobe_sign', 'generic']);
     for (const kind of ['erp', 'jira']) {
       expect(field(kind, 'direction')?.options?.map((o) => o.value)).toEqual(['two_way', 'inbound', 'outbound']);
       expect(field(kind, 'conflict_policy')?.options?.map((o) => o.value)).toEqual(['manual', 'external_wins', 'local_wins']);

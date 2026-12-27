@@ -3,7 +3,7 @@
  * reads (through RegistersService.listRecords, the same read path and grants as the register screen), the way it groups and its default look. Settings can hide
  * a report (step 5); a report whose register the caller may not view is not offered.
  */
-export type ReportGroup = 'projects' | 'procurement' | 'quality' | 'risk' | 'warehouse' | 'finance' | 'equipment';
+export type ReportGroup = 'projects' | 'procurement' | 'quality' | 'risk' | 'warehouse' | 'finance' | 'equipment' | 'documents';
 
 export type ReportBy = 'state' | 'region' | 'record_type' | 'site_code';
 
@@ -12,7 +12,7 @@ export interface ReportDef {
   register: string;
   /** A report that is not a register read: the company ranking reads the scoring engine (K5),
    *  the board pack assembles existing ready reports (board-pack.rules). */
-  source?: 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack';
+  source?: 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'esign';
   /** The real definition version a run may pin to (built-ins are version 1;
    *  an admin catalogue entry carries its own stored version). */
   definition_version?: number;
@@ -33,6 +33,7 @@ export const REPORT_GROUPS: Record<ReportGroup, [string, string]> = {
   warehouse: ['Warehouse', 'المخزن'],
   finance: ['Finance', 'المالية'],
   equipment: ['Tools and equipment', 'الأدوات والمعدات'],
+  documents: ['Documents and signature', 'المستندات والتوقيع'],
 };
 
 export const REPORTS: readonly ReportDef[] = [
@@ -48,6 +49,7 @@ export const REPORTS: readonly ReportDef[] = [
   { key: 'warehouse_stock', register: 'warehouse', group: 'warehouse', title_en: 'Warehouse by region', title_ar: 'المخزن حسب المنطقة', group_by: 'region', default_view: 'grouped' },
   { key: 'equipment_status', register: 'tools_equipment', group: 'equipment', title_en: 'Tools and equipment', title_ar: 'الأدوات والمعدات', group_by: 'state', default_view: 'grouped' },
   { key: 'invoices_overview', register: 'invoices', group: 'finance', title_en: 'Invoices', title_ar: 'الفواتير', group_by: 'state', default_view: 'grouped' },
+  { key: 'esign_envelopes', register: 'esign_envelopes', source: 'esign', group: 'documents', title_en: 'E-signature envelopes (incl. Adobe Acrobat Sign)', title_ar: 'مغلفات التوقيع الإلكتروني (ومنها Adobe Acrobat Sign)', group_by: 'state', default_view: 'table' },
   { key: 'advances_overview', register: 'financial_advances', group: 'finance', title_en: 'Financial advances', title_ar: 'السلف المالية', group_by: 'state', default_view: 'grouped' },
 ];
 
@@ -64,5 +66,5 @@ export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find(
  * reads through (a register read, the scoring engine, the sites rollup or
  * the metrics dictionary), never a private query.
  */
-export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack';
+export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'esign';
 export const sourceKindOf = (r: ReportDef): ReportSourceKind => r.source ?? 'register';
