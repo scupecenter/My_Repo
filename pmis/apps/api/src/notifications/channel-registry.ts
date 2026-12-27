@@ -9,8 +9,8 @@
  * registerMessengerAdapter; this module owns the registry/descriptors/readiness only and implements no provider send itself
  * (the mock is the test double). Merge order: channels carrier first, then this registry carrier.
  */
-export type ChannelKey = "in_app" | "email" | "sms" | "whatsapp" | "telegram" | "web_push" | "webhook" | "chat";
-export const CHANNEL_KEYS: readonly ChannelKey[] = ["in_app", "email", "sms", "whatsapp", "telegram", "web_push", "webhook", "chat"];
+export type ChannelKey = "in_app" | "email" | "sms" | "whatsapp" | "telegram" | "web_push" | "mobile_push" | "expo" | "onesignal" | "webhook" | "chat";
+export const CHANNEL_KEYS: readonly ChannelKey[] = ["in_app", "email", "sms", "whatsapp", "telegram", "web_push", "mobile_push", "expo", "onesignal", "webhook", "chat"];
 
 /** The channels that send through a provider adapter (N-063). `mock` is the test adapter, not a user-facing channel. */
 export type MessengerChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
@@ -121,7 +121,7 @@ export interface ChannelDescriptor {
   needsKey: boolean;
 }
 
-/** The eight channels, all OFF by default. Webhook and email keep working as today (a destination plus the master switch); the messenger
+/** The eleven channels, all OFF by default (push packages 8/23/60 included). Webhook and email keep working as today (a destination plus the master switch); the messenger
  *  channels send only when the master switch is on AND the channel is enabled AND the channel has a key (the mock needs none). */
 export const CHANNEL_DESCRIPTORS: readonly ChannelDescriptor[] = [
   { key: "in_app", settingsRoute: "/admin/settings/alerts/notifications", needsKey: false },
@@ -130,6 +130,9 @@ export const CHANNEL_DESCRIPTORS: readonly ChannelDescriptor[] = [
   { key: "whatsapp", settingsRoute: "/admin/settings/alerts/outbound", adapter: "whatsapp", needsKey: true },
   { key: "telegram", settingsRoute: "/admin/settings/alerts/outbound", adapter: "telegram", needsKey: true },
   { key: "web_push", settingsRoute: "/admin/settings/alerts/web-push", needsKey: false },
+  { key: "mobile_push", settingsRoute: "/admin/settings/alerts/web-push", needsKey: true },
+  { key: "expo", settingsRoute: "/admin/settings/alerts/web-push", needsKey: true },
+  { key: "onesignal", settingsRoute: "/admin/settings/alerts/web-push", needsKey: true },
   { key: "webhook", settingsRoute: "/admin/settings/alerts/outbound", needsKey: false },
   { key: "chat", settingsRoute: "/admin/settings/alerts/outbound", needsKey: false },
 ];

@@ -5,6 +5,7 @@ import { applyContext, jobContext } from '../common/context';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
+import { resolveWebhookUrl, requestPinnedHttpsBody } from '../integrations/pinned-https';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount,
   type FcmServiceAccount, type MobilePushData,
@@ -74,29 +75,34 @@ async function defaultApnsSend(args: Parameters<ApnsSend>[0]): Promise<MobilePus
   });
 }
 
-async function defaultFcmTokenExchange(assertion: string): Promise<string> {
-  const res = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
-    signal: AbortSignal.timeout(15_000),
+async function pinnedGoogle(url: string, headers: Record<string, string>, body: string) {
+  const host = new URL(url).hostname;
+  if (!['oauth2.googleapis.com', 'fcm.googleapis.com'].includes(host)) throw new Error('fcm host not allowed');
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) throw new Error(`fcm host refused: ${resolved.error}`);
+  return requestPinnedHttpsBody(resolved.target, {
+    method: 'POST', headers, body, timeoutMs: 15_000, maxResponseBytes: 1_048_576,
   });
-  if (!res.ok) throw new Error(`FCM token exchange failed (${res.status})`);
-  const v = (await res.json()) as { access_token?: string };
+}
+
+async function defaultFcmTokenExchange(assertion: string): Promise<string> {
+  const res = await pinnedGoogle('https://oauth2.googleapis.com/token',
+    { 'content-type': 'application/x-www-form-urlencoded' },
+    new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }).toString());
+  if (res.status < 200 || res.status >= 300) throw new Error(`FCM token exchange failed (${res.status})`);
+  const v = JSON.parse(res.body.toString('utf8')) as { access_token?: string };
   if (!v.access_token) throw new Error('FCM token exchange returned no access token');
   return v.access_token;
 }
 
 async function defaultFcmSend(args: Parameters<FcmSend>[0]): Promise<MobilePushOutcome> {
   try {
-    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(args.projectId)}/messages:send`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${args.accessToken}`, 'content-type': 'application/json' },
-      body: JSON.stringify(fcmMessage(args.token, args.data)),
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (res.ok) return 'ok';
-    const body = (await res.text()).slice(0, 4096);
+    const res = await pinnedGoogle(
+      `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(args.projectId)}/messages:send`,
+      { authorization: `Bearer ${args.accessToken}`, 'content-type': 'application/json' },
+      JSON.stringify(fcmMessage(args.token, args.data)));
+    if (res.status >= 200 && res.status < 300) return 'ok';
+    const body = res.body.toString('utf8').slice(0, 4096);
     if (res.status === 404 || body.includes('UNREGISTERED') || body.includes('registration-token-not-registered')) return 'gone';
     return 'failed';
   } catch {
@@ -155,14 +161,10 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
         try { apnsKey = openPushKey(this.config.totpEncKey, 'apns', apnsSealed); }
         catch { this.log.warn('the stored APNs key does not unseal; APNs stays off'); }
       }
-      apnsKey ??= this.config.mobilePush?.apnsPrivateKey?.trim() || null;
       const fcmSealed = sealed.get('fcm');
       if (fcmSealed) {
         try { fcmAccount = parseFcmServiceAccount(openPushKey(this.config.totpEncKey, 'fcm', fcmSealed)); }
         catch { this.log.warn('the stored FCM key does not unseal; FCM stays off'); }
-      }
-      if (!fcmAccount && this.config.mobilePush?.fcmServiceAccountJson?.trim()) {
-        fcmAccount = parseFcmServiceAccount(this.config.mobilePush.fcmServiceAccountJson);
       }
       return { cfg: cfgRows[0]!.r, apnsKey, fcmAccount };
     });

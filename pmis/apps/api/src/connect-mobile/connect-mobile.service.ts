@@ -395,8 +395,8 @@ export class ConnectMobileService {
     const r = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_push_keys_state() AS r`);
     return {
       ...r,
-      apns_env_configured: !!this.config.mobilePush?.apnsPrivateKey?.trim(),
-      fcm_env_configured: !!this.config.mobilePush?.fcmServiceAccountJson?.trim(),
+      apns_env_configured: false,
+      fcm_env_configured: false,
     };
   }
 

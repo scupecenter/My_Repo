@@ -33,3 +33,32 @@ export function keyBytes(b64: string): Uint8Array {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 export const pushSupported = (): boolean => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window;
+
+export interface PushProviderState {
+  enabled: boolean; app_id: string; has_secret: boolean;
+  field_mapping: Record<string, string>; conflict_policy: string;
+}
+export type PushProviders = Record<'expo' | 'onesignal', PushProviderState>;
+export const usePushProviders = () => useQuery({
+  queryKey: ['pushProviders'], queryFn: () => api.get<PushProviders>('/admin/push-providers'),
+});
+export const useSavePushProvider = () => {
+  const qc = useQueryClient();
+  return useMutation<PushProviders, ApiError, Record<string, unknown>>({
+    mutationFn: (body) => api.put('/admin/push-providers', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['pushProviders'] }); },
+  });
+};
+export const useTestPushProvider = () => useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
+  mutationFn: (body) => api.post('/admin/push-providers/test', { body }),
+});
+export const useDeletePushProvider = () => {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
+    mutationFn: (body) => api.del('/admin/push-providers', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['pushProviders'] }); },
+  });
+};
+export const useSyncPushProviders = () => useMutation<Record<string, unknown>, ApiError, Record<string, unknown>>({
+  mutationFn: (body) => api.post('/admin/push-providers/sync', { body }),
+});

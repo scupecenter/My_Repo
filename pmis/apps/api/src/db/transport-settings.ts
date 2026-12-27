@@ -1,7 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { encryptSecret, parseEncKey } from '../common/totp';
-import type { AppConfig } from '../config/config';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import type { AppConfig, WebPushConfig } from '../config/config';
 import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
@@ -86,4 +86,45 @@ export async function saveTransport(
       ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret ?? false}::boolean,
       ${b.reason}::text, ${b.version ?? null}::integer) AS j`,
   );
+}
+
+export interface TransportRuntime {
+  enabled: boolean;
+  config: Record<string, unknown>;
+  secret: string | null;
+}
+
+/**
+ * The enabled sealed Settings row for the sender, secret unsealed in-server only.
+ * Null when OFF/incomplete/unreadable. There is NO environment fallback (package 8):
+ * callers stay OFF until the admin saves and switches the row on in Settings.
+ */
+export async function runtimeTransport(
+  db: DbService, config: AppConfig, channel: TransportChannel,
+): Promise<TransportRuntime | null> {
+  try {
+    const rows = await db.client.$queryRaw<{ j: Record<string, unknown> | null }[]>(
+      Prisma.sql`SELECT notification_transport_runtime(${channel}::text) AS j`);
+    const j = rows[0]?.j;
+    if (!j || j.enabled !== true) return null;
+    let secret: string | null = null;
+    if (typeof j.secret_enc === 'string' && j.secret_enc) {
+      const key = parseEncKey(config.totpEncKey);
+      if (!key) return null;
+      secret = decryptSecret(key, `notification-transport:${channel}`, j.secret_enc).toString('utf8');
+    }
+    return { enabled: true, config: (j.config ?? {}) as Record<string, unknown>, secret };
+  } catch { return null; }
+}
+
+const tstr = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** Stored VAPID row -> web-push config, or null when a required field is missing. */
+export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig | null {
+  if (!rt) return null;
+  const publicKey = tstr(rt.config.public_key);
+  const subject = tstr(rt.config.subject);
+  if (!publicKey || !subject || !rt.secret) return null;
+  if (!/^(mailto:[^@\s]+@[^@\s]+|https:\/\/[^\s]+)$/.test(subject)) return null;
+  return { enabled: true, publicKey, privateKey: rt.secret, subject };
 }

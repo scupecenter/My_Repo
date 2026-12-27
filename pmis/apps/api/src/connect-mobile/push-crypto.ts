@@ -5,8 +5,7 @@ import { parseEncKey } from '../common/totp';
  * Connect Mobile push provider keys (migration 9732). An admin enters the APNs .p8 key or the FCM service-account
  * JSON in Settings; the API seals it with AES-256-GCM under a key derived from TOTP_ENC_KEY (HKDF, own label) before
  * it reaches the database, and unseals it only inside the sender. No door returns a key to a person, and the audit
- * row records only that a key was entered or cleared. Environment values (APNS_PRIVATE_KEY,
- * FCM_SERVICE_ACCOUNT_JSON) are the fallback for installs that keep keys out of the database, like the VAPID keys.
+ * row records only that a key was entered or cleared. There is no environment fallback: sealed Settings rows only, OFF by default.
  */
 
 const HKDF_LABEL = 'connect-mobile-push-keys-v1';

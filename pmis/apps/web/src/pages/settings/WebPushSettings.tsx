@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
 
 import { VapidKeyGenerator } from './VapidKeyGenerator';
+import { PushProvidersSettings } from './PushProvidersSettings';
 
 /**
  * Settings > Alerts > Web push (item 13, contract 0.15.105), System Admin. The VAPID public/private keys and
@@ -105,6 +106,7 @@ export function WebPushSettings() {
           </div>
         )}
       </fieldset>
+      <PushProvidersSettings />
     </div>
   );
 }

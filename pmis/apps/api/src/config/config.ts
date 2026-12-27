@@ -47,14 +47,8 @@ const schema = z.object({
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(900000).optional(),
   SCAN_FAILURE: z.enum(['fail_closed', 'fail_open']).optional(),
-  // Web Push (item 13, contract 0.15.156). Off unless all three are set. The keys come only from the environment; the app never creates or stores them.
-  VAPID_PUBLIC_KEY: z.string().optional(),
-  VAPID_PRIVATE_KEY: z.string().optional(),
-  VAPID_SUBJECT: z.string().optional(),
-  // Connect Mobile push (9732). The provider keys are normally entered by an admin in Settings (sealed in the
-  // database); these environment values are the fallback for installs that keep keys out of the database.
-  APNS_PRIVATE_KEY: z.string().optional(),
-  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  // Push provider secrets (packages 8/23/60) are NEVER read from the environment:
+  // VAPID, FCM/APNs and Expo/OneSignal keys live only sealed in Settings (OFF by default).
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -107,14 +101,7 @@ export interface MailConfig {
   heloName: string;
 }
 
-interface MobilePushConfig {
-  /** APNs .p8 private key (PEM), environment fallback only. */
-  apnsPrivateKey: string;
-  /** FCM service-account JSON, environment fallback only. */
-  fcmServiceAccountJson: string;
-}
-
-interface WebPushConfig {
+export interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
   privateKey: string;
@@ -141,8 +128,6 @@ export interface AppConfig {
   /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
   processRole?: ProcessRole;
   webPush: WebPushConfig;
-  /** Connect Mobile push environment fallback keys (9732). Optional: test literals may omit it. */
-  mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
   /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
@@ -172,12 +157,10 @@ function parseFrom(v: string): { address: string; header: string } | null {
   return ADDR_RE.test(t) ? { address: t, header: t } : null;
 }
 
-/** Web Push is on only when the public key, the private key and the contact subject (mailto: or https:) are all set. A half-set configuration stays off. */
-function webPushFrom(v: z.infer<typeof schema>): WebPushConfig {
-  const e = (x: string | undefined): string => (x ?? '').trim();
-  const publicKey = e(v.VAPID_PUBLIC_KEY), privateKey = e(v.VAPID_PRIVATE_KEY), subject = e(v.VAPID_SUBJECT);
-  const ok = publicKey !== '' && privateKey !== '' && /^(mailto:|https:\/\/)/.test(subject);
-  return ok ? { enabled: true, publicKey, privateKey, subject } : { enabled: false, publicKey: '', privateKey: '', subject: '' };
+/** No environment VAPID fallback (package 8): the boot value is always OFF; the sealed
+ * Settings row is read at send time (transport-settings runtimeTransport). */
+function webPushFrom(): WebPushConfig {
+  return { enabled: false, publicKey: '', privateKey: '', subject: '' };
 }
 
 function mailFrom(v: z.infer<typeof schema>): MailConfig {
@@ -264,8 +247,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     fileEnc: fileEncFrom(v),
     scan: scanFrom(v),
     mail: mailFrom(v),
-    webPush: webPushFrom(v),
-    mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
+    webPush: webPushFrom(),
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };

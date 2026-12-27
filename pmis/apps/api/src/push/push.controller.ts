@@ -72,4 +72,16 @@ export class PushController {
   deleteProvider(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.push.deleteProvider(auth, body);
   }
+
+  @Get('admin/push-providers/subscriptions')
+  providerSubscriptions(@Auth() auth: AuthContext, @Query('provider') provider = 'expo',
+    @Query('limit') limit?: string, @Query('cursor') cursor?: string) {
+    return this.push.providerSubscriptions(auth, provider, Number(limit) || 50, cursor);
+  }
+
+  @Post('admin/push-providers/sync')
+  @HttpCode(200)
+  syncProviders(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.syncProviders(auth, body);
+  }
 }

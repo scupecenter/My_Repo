@@ -20296,5 +20296,33 @@
     "generated_ok": "A new key pair was generated and filled into the fields below.",
     "activation": "Enter the subject below, switch on and save; web push then works at once, with no server file, no restart and no more building.",
     "err_generate": "The keys could not be generated in this browser."
+  },
+  "pps": {
+    "title": "Mobile push providers (Expo / OneSignal)",
+    "note": "OFF by default. Save the configuration off, run Test Connection on the exact saved values, then switch on. Secrets are sealed and never shown; no server file is needed. FCM/APNs keys are sealed in Connect Mobile settings.",
+    "expo": "Expo",
+    "onesignal": "OneSignal",
+    "on": "This provider is on.",
+    "off": "This provider is off.",
+    "app_id": "App ID",
+    "secret": "Access token / REST API key",
+    "secret_hint": "Write-only: sealed on save, never displayed.",
+    "secret_set": "A sealed secret is saved. Leave empty to keep it.",
+    "mapping": "Field mapping (from=to, comma separated)",
+    "conflict": "Device-token conflict policy",
+    "policy_newest": "Newest registration wins",
+    "policy_keep": "Keep the first owner",
+    "policy_reject": "Reject a conflicting registration",
+    "enabled": "Enabled (requires a fresh successful test)",
+    "reason": "Reason",
+    "save": "Save",
+    "test": "Test Connection",
+    "sync": "Sync receipts now",
+    "delete": "Delete completely",
+    "saved": "Saved.",
+    "test_ok": "Test succeeded. You can now enable.",
+    "test_fail": "Test failed. Check the saved values.",
+    "synced": "Sync finished.",
+    "deleted": "Deleted completely."
   }
 }

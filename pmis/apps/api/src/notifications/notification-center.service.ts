@@ -88,6 +88,9 @@ export class NotificationCenterService {
       whatsapp: false,
       telegram: false,
       web_push: false,
+      mobile_push: false,
+      expo: false,
+      onesignal: false,
       webhook: false,
       chat: false,
     };
@@ -118,6 +121,9 @@ export class NotificationCenterService {
       web_push: this.push.enabled
         ? { on: true, reason: "VAPID is configured." }
         : { on: false, reason: "VAPID is not configured: web push is dormant." },
+      mobile_push: { on: false, reason: "FCM/APNs are off until configured and tested in Settings." },
+      expo: { on: false, reason: "Expo is off until configured and tested in Settings." },
+      onesignal: { on: false, reason: "OneSignal is off until configured and tested in Settings." },
       webhook: { on: false, reason: "The outbound master switch is off." },
       chat: { on: false, reason: "The outbound master switch is off." },
     };

@@ -119,3 +119,19 @@ export function parseOneSignalResult(payload: unknown): {
     errors,
   };
 }
+
+export interface ExpoReceipt { id: string; ok: boolean; errorCode: string | null }
+
+/** Parse Expo getReceipts payload (point 6): applied locally to prune gone tokens. */
+export function parseExpoReceipts(payload: unknown): ExpoReceipt[] {
+  const data = (payload as { data?: Record<string, unknown> } | null)?.data;
+  if (!data || typeof data !== 'object') return [];
+  return Object.entries(data).map(([id, v]) => {
+    const o = (v ?? {}) as Record<string, unknown>;
+    const details = (o.details ?? {}) as Record<string, unknown>;
+    return {
+      id, ok: o.status === 'ok',
+      errorCode: typeof details.error === 'string' ? details.error : null,
+    };
+  });
+}

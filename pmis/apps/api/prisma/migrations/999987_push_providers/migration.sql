@@ -196,3 +196,180 @@ DO $$ DECLARE f text; BEGIN
     IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sham_app') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app',f); END IF;
   END LOOP;
 END $$;
+
+-- Repair (packages 8/23/60): sealed Settings runtime (no env fallback), field
+-- mapping + conflict policy inside the test fingerprint, Expo receipts applied
+-- locally, cursor-paginated incoming subscriptions. Same doors/RBAC/FORCE RLS.
+ALTER TABLE public.push_subscriptions
+  ADD COLUMN IF NOT EXISTS expo_receipt_id text,
+  ADD COLUMN IF NOT EXISTS expo_receipt_at timestamptz;
+CREATE INDEX IF NOT EXISTS push_subscriptions_receipt_idx
+  ON public.push_subscriptions(expo_receipt_at) WHERE expo_receipt_id IS NOT NULL;
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.push_subscriptions FORCE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.notification_transport_runtime(p_channel text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+  IF p_channel NOT IN ('smtp','vapid') THEN RETURN NULL; END IF;
+  RETURN (SELECT jsonb_build_object('enabled',enabled,'config',config,'secret_enc',secret_enc)
+          FROM public.notification_transport_settings WHERE channel=p_channel);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.push_provider_fingerprint(
+  p_provider text,p_app_id text,p_secret_sealed boolean,p_mapping jsonb,p_policy text)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,public AS $$
+  SELECT encode(sha256(convert_to(concat_ws('|',coalesce(p_provider,''),coalesce(p_app_id,''),
+    CASE WHEN coalesce(p_secret_sealed,false) THEN '1' ELSE '0' END,
+    coalesce((SELECT string_agg(k||'='||v,',' ORDER BY k) FROM jsonb_each_text(coalesce(p_mapping,'{}'::jsonb)) AS e(k,v)),''),
+    coalesce(p_policy,'newest_wins')),'UTF8')),'hex') $$;
+
+CREATE OR REPLACE FUNCTION public.push_provider_config_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE v jsonb; p text; out jsonb:='{}'::jsonb; c jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT value INTO v FROM public.settings WHERE key='push.providers';
+  FOREACH p IN ARRAY ARRAY['expo','onesignal'] LOOP
+    c:=coalesce(v->p,'{}'::jsonb);
+    out:=out||jsonb_build_object(p,jsonb_build_object(
+      'enabled',coalesce((c->>'enabled')::boolean,false),'app_id',coalesce(c->>'app_id',''),
+      'has_secret',NULLIF(c->>'secret_enc','') IS NOT NULL,
+      'field_mapping',coalesce(c->'field_mapping','{}'::jsonb),
+      'conflict_policy',coalesce(c->>'conflict_policy','newest_wins')));
+  END LOOP;
+  RETURN out;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.push_provider_save(p_json jsonb, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE v jsonb; cur jsonb; nxt jsonb; t jsonb; prov text:=p_json->>'provider'; fp text;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF prov NOT IN ('expo','onesignal') THEN RAISE EXCEPTION 'wf:validation_failed:{}'; END IF;
+  IF coalesce(p_json->>'conflict_policy','newest_wins') NOT IN ('newest_wins','keep_first','reject') THEN
+    RAISE EXCEPTION 'wf:validation_failed:{}'; END IF;
+  INSERT INTO public.settings(key,value,description,updated_at,updated_by)
+  VALUES('push.providers','{}'::jsonb,'Packages 60: Expo/OneSignal push provider configuration, OFF by default.',now(),public.app_actor())
+  ON CONFLICT(key) DO NOTHING;
+  SELECT value INTO v FROM public.settings WHERE key='push.providers' FOR UPDATE;
+  cur:=coalesce(v->prov,'{}'::jsonb);
+  nxt:=jsonb_build_object('enabled',coalesce((p_json->>'enabled')::boolean,false),
+    'app_id',coalesce(p_json->>'app_id',''),
+    'field_mapping',coalesce(p_json->'field_mapping','{}'::jsonb),
+    'conflict_policy',coalesce(p_json->>'conflict_policy','newest_wins'),
+    'secret_enc',CASE WHEN p_json ? 'secret_enc' THEN NULLIF(p_json->>'secret_enc','') ELSE cur->>'secret_enc' END);
+  fp:=public.push_provider_fingerprint(prov,nxt->>'app_id',NULLIF(nxt->>'secret_enc','') IS NOT NULL,
+    nxt->'field_mapping',nxt->>'conflict_policy');
+  IF (nxt->>'enabled')::boolean AND (NOT coalesce((cur->>'enabled')::boolean,false)
+      OR public.push_provider_fingerprint(prov,cur->>'app_id',NULLIF(cur->>'secret_enc','') IS NOT NULL,
+           coalesce(cur->'field_mapping','{}'::jsonb),coalesce(cur->>'conflict_policy','newest_wins')) IS DISTINCT FROM fp
+      OR (p_json ? 'secret_enc' AND cur->>'secret_enc' IS DISTINCT FROM nxt->>'secret_enc')) THEN
+    SELECT value->prov INTO t FROM public.settings WHERE key='push.providers.test';
+    IF t IS NULL OR coalesce((t->>'ok')::boolean,false) IS NOT TRUE
+       OR (t->>'fingerprint') IS DISTINCT FROM fp
+       OR coalesce((t->>'at')::timestamptz,'-infinity'::timestamptz) <= now()-interval '24 hours' THEN
+      RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/enabled","code":"test_connection_required","message":"Save off, run Test Connection on this exact provider configuration, then enable."}]}';
+    END IF;
+  END IF;
+  v:=jsonb_set(coalesce(v,'{}'::jsonb),ARRAY[prov],nxt,true);
+  UPDATE public.settings SET value=v,updated_by=public.app_actor(),updated_at=clock_timestamp() WHERE key='push.providers';
+  PERFORM public.log_audit_write('push_provider_save','setting','push.providers',NULL,
+    jsonb_build_object('provider',prov,'enabled',(nxt->>'enabled')::boolean,'app_id',nxt->>'app_id',
+      'has_secret',NULLIF(nxt->>'secret_enc','') IS NOT NULL,
+      'conflict_policy',nxt->>'conflict_policy'),btrim(p_reason));
+  RETURN public.push_provider_config_json();
+END $$;
+
+CREATE OR REPLACE FUNCTION public.push_device_register(p_provider text,p_token text,p_ua text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE v_actor uuid:=public.app_actor(); v_id uuid; v_owner uuid; v_policy text;
+BEGIN
+  IF v_actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE='insufficient_privilege'; END IF;
+  IF p_provider NOT IN ('expo','onesignal') OR length(coalesce(p_token,'')) NOT BETWEEN 8 AND 4096 THEN
+    RAISE EXCEPTION 'wf:validation_failed:{}'; END IF;
+  SELECT user_id INTO v_owner FROM public.push_subscriptions
+   WHERE provider=p_provider AND device_token=p_token;
+  IF v_owner IS NOT NULL AND v_owner IS DISTINCT FROM v_actor THEN
+    SELECT coalesce(value->p_provider->>'conflict_policy','newest_wins') INTO v_policy
+      FROM public.settings WHERE key='push.providers';
+    IF coalesce(v_policy,'newest_wins') IN ('keep_first','reject') THEN
+      RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/token","code":"conflict","message":"This device token belongs to another person."}]}';
+    END IF;
+  END IF;
+  INSERT INTO public.push_subscriptions(user_id,endpoint,p256dh,auth,user_agent,provider,device_token)
+  VALUES(v_actor,'device://'||p_provider||'/'||encode(sha256(convert_to(p_token,'UTF8')),'hex'),
+    'device-token','device-token',left(p_ua,300),p_provider,p_token)
+  ON CONFLICT(provider,device_token) WHERE device_token IS NOT NULL
+  DO UPDATE SET user_id=v_actor,user_agent=EXCLUDED.user_agent,last_notification_at=now(),failed_count=0
+  RETURNING id INTO v_id;
+  RETURN jsonb_build_object('id',v_id,'provider',p_provider,
+    'count',(SELECT count(*) FROM public.push_subscriptions WHERE user_id=v_actor AND provider=p_provider));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.push_expo_receipt_store(p_sub uuid,p_receipt text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
+    RAISE EXCEPTION 'push_expo_receipt_store: signed web_push job required' USING ERRCODE='insufficient_privilege'; END IF;
+  UPDATE public.push_subscriptions SET expo_receipt_id=p_receipt,expo_receipt_at=now() WHERE id=p_sub;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.push_expo_receipts_due(p_limit integer)
+RETURNS TABLE(sub_id uuid,receipt_id text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
+    RAISE EXCEPTION 'push_expo_receipts_due: signed web_push job required' USING ERRCODE='insufficient_privilege'; END IF;
+  RETURN QUERY SELECT id,expo_receipt_id FROM public.push_subscriptions
+   WHERE provider='expo' AND expo_receipt_id IS NOT NULL
+     AND expo_receipt_at <= now()-interval '15 minutes'
+   ORDER BY expo_receipt_at,id LIMIT greatest(1,least(p_limit,100));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.push_expo_receipt_mark(p_sub uuid,p_outcome text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'web_push' THEN
+    RAISE EXCEPTION 'push_expo_receipt_mark: signed web_push job required' USING ERRCODE='insufficient_privilege'; END IF;
+  IF p_outcome='gone' THEN DELETE FROM public.push_subscriptions WHERE id=p_sub;
+  ELSIF p_outcome='ok' THEN
+    UPDATE public.push_subscriptions SET expo_receipt_id=NULL,expo_receipt_at=NULL,failed_count=0 WHERE id=p_sub;
+  ELSE
+    UPDATE public.push_subscriptions SET expo_receipt_id=NULL,expo_receipt_at=NULL,
+      failed_count=failed_count+1 WHERE id=p_sub;
+    DELETE FROM public.push_subscriptions WHERE id=p_sub AND failed_count>=10;
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.push_provider_subscriptions_json(
+  p_provider text,p_limit integer,p_cursor uuid) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE lim integer:=greatest(1,least(coalesce(p_limit,50),200)); items jsonb; nxt uuid;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT coalesce(jsonb_agg(x ORDER BY x->>'id'),'[]'::jsonb) INTO items FROM (
+    SELECT jsonb_build_object('id',id,'provider',provider,'user_id',user_id,
+      'token_hint',CASE WHEN device_token IS NULL THEN NULL ELSE '...'||right(device_token,4) END,
+      'failed_count',failed_count,'last_pushed_at',last_pushed_at,
+      'has_receipt',expo_receipt_id IS NOT NULL) AS x
+    FROM public.push_subscriptions
+    WHERE provider=p_provider AND (p_cursor IS NULL OR id>p_cursor)
+    ORDER BY id LIMIT lim) s;
+  IF jsonb_array_length(items)=lim THEN nxt:=(items->(lim-1)->>'id')::uuid; END IF;
+  RETURN jsonb_build_object('items',items,'next_cursor',nxt,'limit',lim);
+END $$;
+
+DO $$ DECLARE f text; BEGIN
+  FOREACH f IN ARRAY ARRAY['notification_transport_runtime(text)',
+    'push_provider_fingerprint(text,text,boolean,jsonb,text)',
+    'push_expo_receipt_store(uuid,text)','push_expo_receipts_due(integer)',
+    'push_expo_receipt_mark(uuid,text)','push_provider_subscriptions_json(text,integer,uuid)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer',f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer',f);
+    IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='pmis_app') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app',f); END IF;
+    IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='sham_app') THEN EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app',f); END IF;
+  END LOOP;
+END $$;

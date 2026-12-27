@@ -11,10 +11,11 @@ import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
-import { getTransport, saveTransport } from '../db/transport-settings';
+import { getTransport, runtimeTransport, saveTransport, vapidFromTransport } from '../db/transport-settings';
+import { resolveWebhookUrl, requestPinnedHttpsBody } from '../integrations/pinned-https';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { classifyPushOutcome, deviceTokenProblem, pushEndpointProblem, pushProviderFingerprint } from './push-delivery';
-import { chunkExpo, expoSendCall, oneSignalProbeCall, oneSignalSendCall, parseExpoTickets, parseOneSignalResult } from './expo-onesignal';
+import { applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, pushEndpointProblem, pushProviderFingerprint } from './push-delivery';
+import { chunkExpo, expoReceiptCall, expoSendCall, oneSignalProbeCall, oneSignalSendCall, parseExpoReceipts, parseExpoTickets, parseOneSignalResult } from './expo-onesignal';
 
 const PUSH_EVERY_MS = 30_000;
 const PUSH_BATCH = 50;
@@ -37,6 +38,8 @@ const providerSaveSchema = z.object({
   provider: z.enum(['expo', 'onesignal']),
   enabled: z.boolean(),
   app_id: z.string().trim().max(200).optional(),
+  field_mapping: z.record(z.string().max(64), z.string().max(64)).optional(),
+  conflict_policy: z.enum(['newest_wins', 'keep_first', 'reject']).optional(),
   secret: z.string().min(8).max(2000).optional(),
   clear_secret: z.boolean().optional(),
   reason,
@@ -51,7 +54,7 @@ export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: s
  * Web Push for field engineers (item 13, contract 0.15.156). The admin enters the VAPID public/private keys and subject in
  * Settings — or generates a pair in the browser there, which fills the entry fields — switches them on and saves
  * (migrations 12225/12412): web push then works at once, with no server environment file and no restart; the
- * environment keys remain a fallback while the Settings switch is off. A person manages only their own browsers
+ * There is no environment fallback. A person manages only their own browsers
  * (definer doors, own rows). The sender job runs only
  * when JOBS_ENABLED is on and push is configured: it finds browsers with new unread in-app notifications and sends the fixed payload above. The bell and
  * the e-mail are not touched.
@@ -61,6 +64,8 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Push');
   private timer: NodeJS.Timeout | null = null;
   private busy = false;
+  /** VAPID in force: sealed Settings row only, never the environment (package 8). */
+  private effective = { enabled: false, publicKey: '', privateKey: '', subject: '' };
   /** Replaced in tests. */
   send: PushSend;
 
@@ -70,14 +75,36 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly registers: RegistersService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
-    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: config.webPush.subject, publicKey: config.webPush.publicKey, privateKey: config.webPush.privateKey } });
+    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: this.effective.subject, publicKey: this.effective.publicKey, privateKey: this.effective.privateKey } });
   }
 
-  get enabled(): boolean { return this.config.webPush.enabled; }
+  get enabled(): boolean { return this.effective.enabled; }
+
+  /** Re-read the sealed VAPID Settings row; OFF when absent/incomplete. No env fallback. */
+  async refreshTransport() {
+    this.effective = vapidFromTransport(await runtimeTransport(this.db, this.config, 'vapid'))
+      ?? { enabled: false, publicKey: '', privateKey: '', subject: '' };
+    return this.effective;
+  }
+
+  /** Pinned HTTPS to a fixed official provider host only (SSRF/rebinding, point 7). */
+  private async pinnedCall(url: string, init: { method: string; headers: Record<string, string>; body?: string }) {
+    const host = new URL(url).hostname;
+    if (!['exp.host', 'api.onesignal.com'].includes(host)) throw new Error('push host not allowed');
+    const resolved = await resolveWebhookUrl(url);
+    if ('error' in resolved) throw new Error(`push host refused: ${resolved.error}`);
+    const res = await requestPinnedHttpsBody(resolved.target, {
+      method: init.method, headers: init.headers, body: init.body,
+      timeoutMs: 15_000, maxResponseBytes: 1_048_576,
+    });
+    let json: unknown = null;
+    try { json = JSON.parse(res.body.toString('utf8')); } catch { json = null; }
+    return { status: res.status, ok: res.status >= 200 && res.status < 300, headers: res.headers, json };
+  }
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => { void gated(this.db, 'web_push', async () => { await this.sendDue(); await this.sendDueDevices(); }).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
+    this.timer = setInterval(() => { void gated(this.db, 'web_push', async () => { await this.sendDue(); await this.sendDueDevices(); await this.syncExpoReceipts(); }).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
     this.timer.unref();
   }
 
@@ -88,16 +115,18 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** What the browser needs to subscribe. The public key is public by design; the private key never leaves the server. */
   config_(): { enabled: boolean; public_key: string | null } {
-    return { enabled: this.enabled, public_key: this.enabled ? this.config.webPush.publicKey : null };
+    return { enabled: this.enabled, public_key: this.enabled ? this.effective.publicKey : null };
   }
 
   async myStatus(auth: AuthContext, endpoint: string | undefined): Promise<Record<string, unknown>> {
+    await this.refreshTransport();
     const r = await this.registers.call<{ count: number; this_browser: boolean }>(auth, Prisma.sql`SELECT push_my_status(${endpoint ?? null}::text) AS r`);
     return { ...this.config_(), ...r };
   }
 
   async subscribe(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
-    if (!this.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is not configured on this server.' });
+    await this.refreshTransport();
+    if (!this.enabled) throw new ProblemException(409, 'invalid_transition', { detail: 'Web Push is off: enter the VAPID settings in Settings, test, then switch on.' });
     const b = parse(subscribeSchema, raw);
     const problem = pushEndpointProblem(b.endpoint);
     if (problem) throw new ProblemException(422, 'validation_failed', { detail: `The push endpoint is refused (${problem}).` });
@@ -114,6 +143,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   saveTransport(raw: unknown) { return saveTransport(this.db, this.config, 'vapid', raw); }
 
   async adminStatus(auth: AuthContext): Promise<Record<string, unknown>> {
+    await this.refreshTransport();
     const r = await this.registers.call<Record<string, unknown>>(auth, Prisma.sql`SELECT push_admin_status_json() AS r`);
     return { enabled: this.enabled, ...r };
   }
@@ -145,6 +175,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     const b = parse(providerSaveSchema, raw);
     const payload: Record<string, unknown> = {
       provider: b.provider, enabled: b.enabled, app_id: b.app_id ?? '',
+      field_mapping: b.field_mapping ?? {}, conflict_policy: b.conflict_policy ?? 'newest_wins',
     };
     if (b.secret) {
       const key = parseEncKey(this.config.totpEncKey);
@@ -156,7 +187,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async providerForTest(auth: AuthContext, provider: string):
-    Promise<{ enabled: boolean; app_id: string; secret: string | null }> {
+    Promise<{ enabled: boolean; app_id: string; secret: string | null; field_mapping: Record<string, string>; conflict_policy: string }> {
     const cfg = await this.registers.call<Record<string, unknown>>(auth,
       Prisma.sql`SELECT push_provider_for_test(${provider}::text) AS r`);
     let secret: string | null = null;
@@ -165,7 +196,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       if (!key) throw new ProblemException(500, 'internal_error', { detail: 'The encryption key is not configured.' });
       secret = decryptSecret(key, `push-provider:${provider}`, cfg.secret_enc).toString('utf8');
     }
-    return { enabled: cfg?.enabled === true, app_id: String(cfg?.app_id ?? ''), secret };
+    return { enabled: cfg?.enabled === true, app_id: String(cfg?.app_id ?? ''), secret, field_mapping: (cfg?.field_mapping ?? {}) as Record<string, string>, conflict_policy: String(cfg?.conflict_policy ?? 'newest_wins') };
   }
 
   /**
@@ -177,7 +208,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   async testProvider(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(providerTestSchema, raw);
     const cfg = await this.providerForTest(auth, b.provider);
-    const fingerprint = pushProviderFingerprint(b.provider, cfg.app_id, Boolean(cfg.secret));
+    const fingerprint = pushProviderFingerprint(b.provider, cfg.app_id, Boolean(cfg.secret), cfg.field_mapping, cfg.conflict_policy);
     let ok = false;
     let detail = 'Save the provider configuration off first.';
     try {
@@ -185,17 +216,18 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
         if (!cfg.app_id || !cfg.secret) detail = 'OneSignal app id and sealed REST key are required.';
         else {
           const call = oneSignalProbeCall({ appId: cfg.app_id, restApiKey: cfg.secret });
-          const res = await fetch(call.url, { headers: call.headers, signal: AbortSignal.timeout(15_000), redirect: 'error' });
+          const res = await this.pinnedCall(call.url, { method: 'GET', headers: call.headers });
           ok = res.ok;
           detail = ok ? 'OneSignal accepted the sealed key.' : `OneSignal answered ${res.status}.`;
         }
       } else if (!cfg.secret) {
         detail = 'Expo access token is required.';
       } else {
-        const res = await fetch('https://exp.host/--/api/v2/push/getReceipts', {
-          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
-          headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.secret}` },
-          body: JSON.stringify({ ids: [] }),
+        const call = expoReceiptCall([]);
+        const res = await this.pinnedCall(call.url, {
+          method: 'POST',
+          headers: { ...call.headers, authorization: `Bearer ${cfg.secret}` },
+          body: call.body,
         });
         ok = res.ok;
         detail = ok ? 'Expo accepted the sealed access token.' : `Expo answered ${res.status}.`;
@@ -223,7 +255,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   async sendDueDevices(): Promise<{ sent: number; failed: number }> {
     const cfg = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('web_push'));
-      const rows = await tx.$queryRaw<{ r: Record<string, { enabled?: boolean; app_id?: string; secret_enc?: string }> }[]>(
+      const rows = await tx.$queryRaw<{ r: Record<string, { enabled?: boolean; app_id?: string; secret_enc?: string; field_mapping?: Record<string, string> }> }[]>(
         Prisma.sql`SELECT push_provider_config_for_sender() AS r`);
       return rows[0]?.r ?? {};
     });
@@ -251,22 +283,31 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       });
       if (outcome === 'ok') sent++; else failed++;
     };
-    const msg = { title: 'Notification', body: 'You have something new.', data: { type: 'notification', url: '/inbox' } };
+    const base = { title: 'Notification', body: 'You have something new.', data: { type: 'notification', url: '/inbox' } };
+    const msgFor = (provider: string) => ({ ...base, data: applyFieldMapping(base.data, cfg[provider]?.field_mapping ?? {}) });
     if (expoOn) {
-      const due = rows.filter((r) => r.provider === 'expo');
+      const msg = msgFor('expo');
+      const due = dedupeByToken(rows.filter((r) => r.provider === 'expo'));
       for (const chunk of chunkExpo(due.map((r) => ({ token: r.device_token, ...msg })))) {
         const part = due.splice(0, chunk.length);
         try {
           const call = expoSendCall(chunk);
-          const res = await fetch(call.url, {
-            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
+          const res = await this.pinnedCall(call.url, {
+            method: 'POST',
             headers: { ...call.headers, authorization: `Bearer ${expoSecret}` }, body: call.body,
           });
-          const tickets = parseExpoTickets(await res.json().catch(() => null));
+          const tickets = parseExpoTickets(res.json);
           for (let i = 0; i < part.length; i++) {
             const t = tickets[i];
             const cls = t?.ok ? classifyPushOutcome(200)
-              : classifyPushOutcome(res.status, null, t?.errorCode ?? null);
+              : classifyPushOutcome(res.status, res.headers['retry-after'] ?? null, t?.errorCode ?? null);
+            this.log.log(`push expo outcome=${cls.kind} status=${cls.status} reason=${cls.reason}`);
+            if (cls.kind === 'delivered' && t?.receiptId) {
+              await this.db.client.$transaction(async (tx) => {
+                await applyContext(tx, jobContext('web_push'));
+                await tx.$executeRaw(Prisma.sql`SELECT push_expo_receipt_store(${part[i]!.sub_id}::uuid, ${t.receiptId}::text)`);
+              });
+            }
             await mark(part[i]!.sub_id, part[i]!.newest,
               cls.kind === 'delivered' ? 'ok' : cls.kind === 'prune_token' ? 'gone' : 'failed');
           }
@@ -276,17 +317,18 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
       }
     }
     if (oneOn) {
-      for (const r of rows.filter((x) => x.provider === 'onesignal')) {
+      const msg = msgFor('onesignal');
+      for (const r of dedupeByToken(rows.filter((x) => x.provider === 'onesignal'))) {
         try {
           const call = oneSignalSendCall(
             { appId: String(cfg.onesignal?.app_id), restApiKey: oneSecret as string },
             [{ token: r.device_token, ...msg }]);
-          const res = await fetch(call.url, {
-            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
-            headers: call.headers, body: call.body,
+          const res = await this.pinnedCall(call.url, {
+            method: 'POST', headers: call.headers, body: call.body,
           });
-          const out = parseOneSignalResult(await res.json().catch(() => null));
-          const cls = classifyPushOutcome(out.ok ? 200 : res.status, res.headers.get('retry-after'));
+          const out = parseOneSignalResult(res.json);
+          const cls = classifyPushOutcome(out.ok ? 200 : res.status, res.headers['retry-after'] ?? null);
+          this.log.log(`push onesignal outcome=${cls.kind} status=${cls.status} reason=${cls.reason}`);
           await mark(r.sub_id, r.newest,
             cls.kind === 'delivered' ? 'ok' : cls.kind === 'prune_token' ? 'gone' : 'failed');
         } catch {
@@ -297,8 +339,77 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     return { sent, failed };
   }
 
+  /**
+   * Expo receipts sync (point 6): paginated stored receipt ids are fetched from
+   * exp.host through pinned HTTPS and applied locally — DeviceNotRegistered
+   * prunes the subscription, ok clears the receipt, errors count as failures.
+   * No secret or token is logged.
+   */
+  async syncExpoReceipts(): Promise<{ checked: number; pruned: number; failed: number }> {
+    const cfg = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('web_push'));
+      const rows = await tx.$queryRaw<{ r: Record<string, { enabled?: boolean; secret_enc?: string }> }[]>(
+        Prisma.sql`SELECT push_provider_config_for_sender() AS r`);
+      return rows[0]?.r ?? {};
+    }).catch(() => ({} as Record<string, { enabled?: boolean; secret_enc?: string }>));
+    const key = parseEncKey(this.config.totpEncKey);
+    let secret: string | null = null;
+    if (cfg.expo?.secret_enc && key) {
+      try { secret = decryptSecret(key, 'push-provider:expo', cfg.expo.secret_enc).toString('utf8'); } catch { secret = null; }
+    }
+    if (cfg.expo?.enabled !== true || !secret) return { checked: 0, pruned: 0, failed: 0 };
+    let checked = 0; let pruned = 0; let failed = 0;
+    for (let page = 0; page < 10; page++) {
+      const due = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('web_push'));
+        return tx.$queryRaw<{ sub_id: string; receipt_id: string }[]>(
+          Prisma.sql`SELECT sub_id, receipt_id FROM push_expo_receipts_due(100::int)`);
+      });
+      if (due.length === 0) break;
+      const call = expoReceiptCall(due.map((d) => d.receipt_id));
+      const res = await this.pinnedCall(call.url, {
+        method: 'POST',
+        headers: { ...call.headers, authorization: `Bearer ${secret}` }, body: call.body,
+      });
+      const receipts = new Map(parseExpoReceipts(res.json).map((r) => [r.id, r]));
+      for (const d of due) {
+        const r = receipts.get(d.receipt_id);
+        if (!r) continue;
+        checked++;
+        const cls = r.ok ? classifyPushOutcome(200) : classifyPushOutcome(400, null, r.errorCode);
+        const outcome = cls.kind === 'delivered' ? 'ok' : cls.kind === 'prune_token' ? 'gone' : 'failed';
+        if (outcome === 'gone') pruned++; else if (outcome === 'failed') failed++;
+        this.log.log(`push expo receipt outcome=${cls.kind} reason=${cls.reason}`);
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('web_push'));
+          await tx.$executeRaw(Prisma.sql`SELECT push_expo_receipt_mark(${d.sub_id}::uuid, ${outcome}::text)`);
+        });
+      }
+      if (due.length < 100) break;
+    }
+    return { checked, pruned, failed };
+  }
+
+  /** Incoming subscriptions, cursor-paginated, token masked (point 6). */
+  async providerSubscriptions(auth: AuthContext, provider: string, limit: number, cursor?: string) {
+    if (!['web', 'expo', 'onesignal'].includes(provider)) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Unknown push provider.' });
+    }
+    return this.registers.call<Record<string, unknown>>(auth,
+      Prisma.sql`SELECT push_provider_subscriptions_json(${provider}::text, ${Math.max(1, Math.min(limit || 50, 200))}::int, ${cursor ?? null}::uuid) AS r`);
+  }
+
+  /** Admin sync now: Expo receipts applied locally (point 6). */
+  async syncProviders(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    parse(providerTestSchema, raw);
+    await this.providerConfig(auth);
+    const receipts = await this.syncExpoReceipts();
+    return { ok: true, receipts };
+  }
+
   /** One pass of the sender. Returns how many browsers were pushed and how many failed. */
   async sendDue(): Promise<{ sent: number; failed: number }> {
+    await this.refreshTransport();
     if (!this.enabled || this.busy) return { sent: 0, failed: 0 };
     this.busy = true;
     try {

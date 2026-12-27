@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  classifyPushOutcome, deviceTokenProblem, pushActivationVerdict,
-  pushConfigFingerprint, pushDeletePlan, pushEndpointProblem, vapidSubjectProblem,
+  applyFieldMapping, classifyPushOutcome, dedupeByToken, deviceTokenProblem, paginatePush,
+  pushActivationVerdict, pushConfigFingerprint, pushConflictVerdict, pushDeletePlan,
+  pushEndpointProblem, pushProviderFingerprint, vapidSubjectProblem,
 } from '../src/push/push-delivery';
 import {
   chunkExpo, expoReceiptCall, expoSendCall, oneSignalProbeCall,
-  oneSignalSendCall, parseExpoTickets, parseOneSignalResult,
+  oneSignalSendCall, parseExpoReceipts, parseExpoTickets, parseOneSignalResult,
 } from '../src/push/expo-onesignal';
 
 /** Packages 8/23/60: Web Push, FCM/APNs outcomes, Expo/OneSignal (mock payloads). */
@@ -59,7 +60,7 @@ describe('push packages', () => {
       { ok: true, receiptId: 'r1', errorCode: null },
       { ok: false, receiptId: null, errorCode: 'DeviceNotRegistered' },
     ]);
-    expect(classifyPushOutcome(200, null, 'DeviceNotRegistered').kind).toBe('delivered');
+    expect(classifyPushOutcome(200, null, 'DeviceNotRegistered').kind).toBe('prune_token');
     expect(classifyPushOutcome(404, null, 'DeviceNotRegistered').kind).toBe('prune_token');
   });
   it('builds OneSignal send/probe calls on the fixed host and parses results', () => {
@@ -70,5 +71,34 @@ describe('push packages', () => {
     expect(oneSignalProbeCall(cfg).url).toContain('/apps/app-1');
     expect(parseOneSignalResult({ id: 'n1', recipients: 3 })).toMatchObject({ ok: true, recipients: 3 });
     expect(parseOneSignalResult({ errors: ['bad app'] }).ok).toBe(false);
+  });
+  it('applies Expo receipts locally: ok clears, gone prunes', () => {
+    const receipts = parseExpoReceipts({ data: {
+      r1: { status: 'ok' },
+      r2: { status: 'error', details: { error: 'DeviceNotRegistered' } },
+    } });
+    expect(receipts).toEqual([
+      { id: 'r1', ok: true, errorCode: null },
+      { id: 'r2', ok: false, errorCode: 'DeviceNotRegistered' },
+    ]);
+    expect(classifyPushOutcome(400, null, receipts[1]!.errorCode).kind).toBe('prune_token');
+  });
+  it('field mapping, conflict policy, dedupe and pagination', () => {
+    expect(applyFieldMapping({ type: 'notification', url: '/inbox' }, { type: 'kind' }))
+      .toEqual({ kind: 'notification', url: '/inbox' });
+    expect(pushConflictVerdict('keep_first', false).allowed).toBe(false);
+    expect(pushConflictVerdict('newest_wins', false).allowed).toBe(true);
+    expect(pushConflictVerdict('reject', true).allowed).toBe(true);
+    expect(dedupeByToken([{ device_token: 'a' }, { device_token: 'a' }, { device_token: 'b' }]))
+      .toHaveLength(2);
+    const rows = [{ id: '1' }, { id: '2' }, { id: '3' }];
+    expect(paginatePush(rows, 2)).toEqual({ items: rows.slice(0, 2), next_cursor: '2' });
+    expect(paginatePush(rows, 2, '2')).toEqual({ items: rows.slice(2), next_cursor: null });
+  });
+  it('fingerprint covers mapping and policy, never the secret value', () => {
+    const a = pushProviderFingerprint('expo', '', true, { type: 'kind' }, 'newest_wins');
+    expect(a).not.toBe(pushProviderFingerprint('expo', '', true, {}, 'newest_wins'));
+    expect(a).not.toBe(pushProviderFingerprint('expo', '', true, { type: 'kind' }, 'reject'));
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
   });
 });

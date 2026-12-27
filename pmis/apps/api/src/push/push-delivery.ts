@@ -24,12 +24,14 @@ export function classifyPushOutcome(
   const retryAfter = retryAfterHeader && /^\d+$/.test(retryAfterHeader.trim())
     ? Number(retryAfterHeader.trim()) : null;
   const code = (providerCode ?? '').toLowerCase();
+  if (['unregistered', 'invalidregistration', 'notregistered', 'baddevicetoken',
+      'devicenotregistered', 'messaging/registration-token-not-registered'].includes(code)) {
+    return { kind: 'prune_token', status, retryAfterSeconds: null, reason: 'token_gone' };
+  }
   if (status >= 200 && status < 300) {
     return { kind: 'delivered', status, retryAfterSeconds: null, reason: 'accepted' };
   }
-  if (status === 404 || status === 410
-    || ['unregistered', 'invalidregistration', 'notregistered', 'baddevicetoken',
-      'devicenotregistered', 'messaging/registration-token-not-registered'].includes(code)) {
+  if (status === 404 || status === 410) {
     return { kind: 'prune_token', status, retryAfterSeconds: null, reason: 'token_gone' };
   }
   if (status === 429 || status >= 500 || code === 'messaging/server-unavailable') {
@@ -116,6 +118,48 @@ export function pushDeletePlan(provider: string): string[] {
 }
 
 /** Canonical Expo/OneSignal fingerprint shared with push_provider_fingerprint (999987); no secret inside. */
-export function pushProviderFingerprint(provider: string, appId: string, secretSealed: boolean): string {
-  return createHash('sha256').update([provider, appId, secretSealed ? '1' : '0'].join('|')).digest('hex');
+export function pushProviderFingerprint(
+  provider: string, appId: string, secretSealed: boolean,
+  fieldMapping: Record<string, string> = {}, conflictPolicy = 'newest_wins',
+): string {
+  const mapping = Object.entries(fieldMapping).sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`).join(',');
+  return createHash('sha256')
+    .update([provider, appId, secretSealed ? '1' : '0', mapping, conflictPolicy].join('|')).digest('hex');
+}
+
+/** Field mapping (point 6): rename outbound data keys per the saved mapping; unmapped keys pass through. */
+export function applyFieldMapping(
+  data: Record<string, string>, mapping: Record<string, string>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(data)) out[mapping[k] ?? k] = v;
+  return out;
+}
+
+/** Conflict policy (point 6) for a device token re-registering to another person. */
+export function pushConflictVerdict(
+  policy: string, sameOwner: boolean,
+): { allowed: boolean; reason: string } {
+  if (sameOwner) return { allowed: true, reason: 'same_owner' };
+  if (policy === 'keep_first') return { allowed: false, reason: 'conflict_keep_first' };
+  if (policy === 'reject') return { allowed: false, reason: 'conflict_rejected' };
+  return { allowed: true, reason: 'newest_wins' };
+}
+
+/** Dedupe (point 7): one send per device token per pass, first occurrence wins. */
+export function dedupeByToken<T extends { device_token: string }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => (seen.has(r.device_token) ? false : (seen.add(r.device_token), true)));
+}
+
+/** Cursor pagination (point 6) for incoming subscription/receipt lists. */
+export function paginatePush<T extends { id: string }>(
+  rows: T[], limit: number, cursor?: string | null,
+): { items: T[]; next_cursor: string | null } {
+  const lim = Math.max(1, Math.min(limit || 50, 200));
+  const start = cursor ? rows.findIndex((r) => r.id === cursor) + 1 : 0;
+  const items = rows.slice(start, start + lim);
+  const next = start + lim < rows.length ? items[items.length - 1]!.id : null;
+  return { items, next_cursor: next };
 }
