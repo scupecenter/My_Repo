@@ -494,9 +494,9 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     expect(added.status).toBe(201);
     const id = (added.body.destinations as { id: string; label: string }[]).find((d) => d.label === "Ops mailbox")!.id;
     try {
-      const before = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries`);
+      const before = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM automation_event_outbox WHERE delivery_queue = 'outbound'`);
       await q(db, `INSERT INTO notifications (user_id, channel, kind, title) SELECT id, 'in_app', 'task_assigned', 'Outbound test' FROM users LIMIT 1`);
-      const off = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries`);
+      const off = await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM automation_event_outbox WHERE delivery_queue = 'outbound'`);
       expect(off[0]!.n).toBe(before[0]!.n);
       const au = await q<{ a: unknown }>(db, `SELECT after AS a FROM audit_log WHERE action = 'outbound_destination_save' AND entity_id = '${id}'`);
       expect(au.length).toBeGreaterThan(0);
@@ -517,7 +517,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
     const dest = (added.body.destinations as { id: string; label: string; registers: string[] }[]).find((d) => d.label === "Record hook")!;
     expect(dest.registers).toEqual([mine]);
     try {
-      const count = async () => (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM outbound_deliveries WHERE destination_id = '${dest.id}'`))[0]!.n;
+      const count = async () => (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM automation_event_outbox WHERE delivery_queue = 'outbound' AND destination_id = '${dest.id}'`))[0]!.n;
       const seed = async (key: string) => (await q<{ id: string }>(db, `SELECT id FROM register_records WHERE register_key = '${key}' AND is_current LIMIT 1`))[0]?.id;
       const rid = await seed(mine);
       if (rid) {
@@ -525,7 +525,7 @@ describe("F20 dashboard settings (contract 0.15.24)", () => {
         await q(db, `UPDATE register_records SET state = state WHERE id = '${rid}'`);
         expect(await count()).toBe(before);
       }
-      const rows = await q<{ payload: Record<string, unknown> }>(db, `SELECT payload FROM outbound_deliveries WHERE destination_id = '${dest.id}' AND event LIKE 'record_%'`);
+      const rows = await q<{ payload: Record<string, unknown> }>(db, `SELECT payload FROM automation_event_outbox WHERE delivery_queue = 'outbound' AND destination_id = '${dest.id}' AND delivery_event LIKE 'record_%'`);
       for (const r of rows) expect(Object.keys(r.payload).sort()).toEqual(["at", "entity_id", "event", "link", "record_id", "register_key"]);
     } finally {
       await admin.api.call("post", `/settings/integrations/outbound/destinations/${dest.id}/archive`, { reason: "test cleanup", archived: true });

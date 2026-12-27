@@ -374,7 +374,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       key: string; enabled: boolean; last_test_status: string | null;
     }>(Prisma.sql`SELECT key, enabled, last_test_status FROM intfw_connections`).catch(() => []);
     const dead = await this.doorSvc.clientRows<{ n: number }>(
-      Prisma.sql`SELECT count(*)::int AS n FROM outbound_deliveries WHERE status = 'dead'`)
+      Prisma.sql`SELECT count(*)::int AS n FROM automation_event_outbox WHERE delivery_queue = 'outbound' AND status = 'dead'`)
       .then((r) => Number(r[0]?.n ?? 0)).catch(() => 0);
     for (const c of rows) {
       const state = healthState({

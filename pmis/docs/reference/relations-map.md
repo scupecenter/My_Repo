@@ -236,7 +236,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **company_document_types**: `company_documents` (type_code)
 - **company_onboarding_items**: `company_onboarding` (item_code)
 - **connect_meeting_artifacts**: `connect_meeting_action_items` (artifact_id)
-- **connect_meeting_decisions**: `m365_decision_queue` (decision_id)
+- **connect_meeting_decisions**: `automation_event_outbox` (decision_id, delivery_queue = 'm365')
 - **connect_meetings**: `connect_meeting_action_items` (meeting_id), `connect_meeting_artifacts` (meeting_id), `connect_meeting_decisions` (meeting_id), `connect_meeting_participants` (meeting_id), `connect_thread_contexts` (meeting_id), `google_meet_meeting_links` (meeting_id), `steering_meeting_links` (meeting_id), `teams_meeting_links` (meeting_id), `zoom_decision_links` (connect_meeting_id), `zoom_meetings` (connect_meeting_id), `zoom_sync_queue` (connect_meeting_id)
 - **contract_schemas**: `contract_schema_versions` (key)
 - **daily_plan_row_needs**: `pmo_requests` (need_id)
@@ -281,7 +281,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **link_types**: `record_links` (link_type)
 - **list_catalogues**: `list_catalogues` (parent_catalogue), `list_values` (catalogue_code), `master_columns` (list_catalogue), `register_fields` (list_catalogue), `template_task_fields` (list_catalogue)
 - **list_values**: `list_values` (parent_value_id)
-- **m365_file_links**: `m365_decision_queue` (link_id)
+- **m365_file_links**: `automation_event_outbox` (link_id, delivery_queue = 'm365')
 - **mail_accounts**: `mail_account_secrets` (account_id), `mail_messages` (account_id), `mail_sync_log` (account_id)
 - **mail_messages**: `mail_message_attachments` (message_id)
 - **mail_outbox**: `mail_outbox_attachments` (mail_id)
@@ -294,8 +294,8 @@ referencing column(s). Do not hand-edit between the markers.
 - **message_reports**: `connect_moderation_actions` (report_id)
 - **message_threads**: `connect_thread_contexts` (thread_id), `external_channel_invites` (channel_id), `message_attachments` (thread_id), `message_drafts` (thread_id), `message_participants` (thread_id), `message_pins` (thread_id), `message_reports` (thread_id), `message_task_proposals` (thread_id), `message_thread_prefs` (thread_id), `message_threads` (parent_channel_id), `messages` (thread_id)
 - **messages**: `message_attachments` (message_id), `message_link_hides` (message_id), `message_links` (message_id), `message_pins` (message_id), `message_reactions` (message_id), `message_reads` (message_id), `message_reports` (message_id), `message_task_proposals` (message_id), `message_threads` (root_message_id), `message_versions` (message_id), `messages` (forwarded_from), `messages` (system_message_id)
-- **outbound_deliveries**: `steering_connect_alert_deliveries` (delivery_id)
-- **outbound_destinations**: `outbound_deliveries` (destination_id), `steering_connect_alert_deliveries` (destination_id)
+- **automation_event_outbox**: `steering_connect_alert_deliveries` (delivery_id)
+- **outbound_destinations**: `automation_event_outbox` (destination_id, delivery_queue = 'outbound'), `steering_connect_alert_deliveries` (destination_id)
 - **perf57_records**: `perf57_events` (record_id), `perf57_outbox` (record_id)
 - **permission_profiles**: `access_requests` (profile_id), `field_permissions` (profile_id), `permission_grants` (profile_id), `roles` (default_profile_id), `user_role_assignment_profiles` (profile_id)
 - **plan_freezes**: `plan_freeze_rows` (freeze_id)
@@ -473,7 +473,7 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 2026-11-29 (0.15.904, no migration): `GET /entities/{kind}/{id}/related` reads existing links only. site: register_records.site_id, task_instances.site_id, snags.site_id, document_slots.site_id, wh_movements.site_id. company (external_parties): task_instances.external_party_id, snags.responsible_party_id, register fields of type external_team or supplier_party_id. task: register_records.task_id, snags.task_id, document_slots.task_id. snag: its task and its register record (register_entity_id). document: its task. warehouse_item: wh_movement_lines.item_id to wh_movements.
 
 **Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
-**Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+**Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `automation_event_outbox` (delivery_queue = 'outbound') through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
 2026-11-29 (0.15.921, migration 0921, FR-1): `entity_kinds` is the one catalogue of the kinds that links, watches, labels and the related panel point at (`entity_ref(kind, id)` resolves one record as the caller). `watches.entity_type` and `user_label_links.kind` reference it. Settings > Registers > Entity kinds edits names, active flag and order.

@@ -5,7 +5,7 @@ What an operator needs to know when something that leaves the server does not ar
 ## Outbound webhooks (migration 0612)
 
 - A destination is a webhook the System Admin adds in Settings > Alerts > Outbound. The URL must be https and every address its name resolves to must be public (checked again at the moment of the call). Redirects are not followed. The secret signs the body (HMAC) and is stored encrypted, never shown again.
-- Each event makes a row in `outbound_deliveries` (status `queued`). The worker takes up to 10 due rows per pass (`outbound_claim`), one attempt each, 10 seconds at most per call.
+- Each event makes a row in `automation_event_outbox` with delivery_queue = 'outbound' (status `queued`; migration 9999981 retired the parallel outbound_deliveries table). The worker takes up to 10 due rows per pass (`outbound_claim`), one attempt each, 10 seconds at most per call.
 - Attempts: a webhook is tried 3 times. After the 1st failure the next try is in 1 minute, after the 2nd in 5 minutes, after the 3rd the row is marked `dead` and is not tried again. A taken row that the worker never marks (server stopped) comes due again after 2 minutes.
 - Success is any HTTP 2xx. Anything else (4xx, 5xx, timeout, refused address) is a failure; `last_status` and a short `last_error` stay on the row (300 characters at most, no response body).
 - The lock `disable_export` blocks every delivery.

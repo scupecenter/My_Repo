@@ -255,7 +255,13 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
                      AND tablename = t AND policyname = 'rls_seed_write') THEN
-      EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+      EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t,
+        (SELECT string_agg(quote_ident(rolname), ', ' ORDER BY ord)
+           FROM unnest(ARRAY['sham_app', 'pmis_app', 'sham_migrator', 'pmis_migrator',
+                             'sham_reset_owner', 'pmis_reset_owner', 'sham_definer', 'pmis_definer',
+                             'sham_identity_owner', 'pmis_identity_owner'])
+                WITH ORDINALITY AS want(rolname, ord)
+          WHERE EXISTS (SELECT 1 FROM pg_roles WHERE pg_roles.rolname = want.rolname)));
     END IF;
   END LOOP;
 END $$;
