@@ -9,6 +9,9 @@ import { errText } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { Select } from "@/components/ui/Select";
+import {
+  normaliseRepoLinks, repoLinkAttention, repoLinksSummary,
+} from "../../../../connectmobile/src/repo-links";
 
 const PROVIDERS: RepoProvider[] = ["github", "gitlab", "bitbucket"];
 
@@ -237,21 +240,33 @@ export function RepoProvidersSettings() {
           <input className="input mt-1 w-full" dir="ltr" data-testid="repo-links-task-id"
             value={linkTaskId} onChange={(e) => setLinkTaskId(e.target.value)} />
         </label>
-        {taskLinks.data && (
-          <ul className="space-y-1 text-sm" data-testid="repo-task-links">
-            {taskLinks.data.items.map((l) => (
-              <li key={l.id} className="flex flex-wrap gap-2">
-                <span>{t(`repoProviders.p_${l.provider}`)}</span>
-                <span dir="ltr">{l.repo_full_name}#{l.pr_number}</span>
-                <span>{l.pr_title}</span>
-                <span>{l.state}</span>
-                <span>{l.ci_status}</span>
-                <span>{l.sync_status}</span>
-              </li>
-            ))}
-            {taskLinks.data.items.length === 0 && <li>{t("repoProviders.links_empty")}</li>}
-          </ul>
-        )}
+        {taskLinks.data && (() => {
+          const links = normaliseRepoLinks(taskLinks.data.items);
+          const attention = repoLinkAttention(links);
+          const summary = repoLinksSummary(links);
+          const ordered = [...attention, ...links.filter((l) => !attention.includes(l))];
+          return (
+            <div className="space-y-1">
+              <p className="text-sm text-mute" data-testid="repo-task-links-summary">
+                {summary.total} · {summary.open} · {summary.merged} · {summary.ciFailure} · {summary.conflicts}
+              </p>
+              <ul className="space-y-1 text-sm" data-testid="repo-task-links">
+                {ordered.map((l) => (
+                  <li key={l.id} className="flex flex-wrap gap-2">
+                    <span>{t(`repoProviders.p_${l.provider}`)}</span>
+                    <span dir="ltr">{l.repoFullName}#{l.number}</span>
+                    <span>{l.title}</span>
+                    <span>{l.state}</span>
+                    <span>{l.ciStatus}</span>
+                    <span>{l.syncStatus}</span>
+                    {l.url && <a className="underline" href={l.url} target="_blank" rel="noreferrer" dir="ltr">{l.url}</a>}
+                  </li>
+                ))}
+                {links.length === 0 && <li>{t("repoProviders.links_empty")}</li>}
+              </ul>
+            </div>
+          );
+        })()}
       </div>
     </section>
   );
