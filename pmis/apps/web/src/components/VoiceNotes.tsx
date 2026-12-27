@@ -4,6 +4,7 @@ import { useAddVoiceNote, useSetTranscript, useVoiceNotes, useWithdrawVoiceNote,
 import { errText, FormDialog } from './FormDialog';
 import { useAiTranscribe } from '@/api/ai';
 import { useToast } from './Toast';
+import { fetchBlob } from '@/api/client';
 
 const fmt = (ms: number): string => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 const recorderOk = (): boolean => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
@@ -157,8 +158,8 @@ function Note({ n, canEdit, transcriptOn }: { n: VoiceNote; canEdit: boolean; tr
         {canEdit && transcriptOn && !edit && (
           <button type="button" className="underline" data-testid={`voice-ai-transcribe-${n.id}`} disabled={aiTranscribe.isPending}
             onClick={() => {
-              void fetch(voiceAudioUrl(n.id), { credentials: 'include' })
-                .then((r) => { if (!r.ok) throw new Error('audio'); return r.arrayBuffer(); })
+              void fetchBlob(`/voice-notes/${n.id}/audio`)
+                .then((b) => b.arrayBuffer())
                 .then((buf) => {
                   const bytes = new Uint8Array(buf); let bin = '';
                   for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
