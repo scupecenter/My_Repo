@@ -29,6 +29,8 @@ const ADMIN_PERMISSIONS: Record<MobileAdminAction, string> = {
 export interface MobileAdminVerdict {
   allowed: boolean;
   reason?: 'no_permission' | 'wipe_requires_confirmation' | 'cannot_wipe_own_active_device_without_reauth';
+  /** Package 7 mail card, present only on an allowed notification-policy gate with a status read. */
+  mailCard?: MailProviderCard | null;
   /** Admin views show device/session metadata, never record content. */
   exposesRecordContent: false;
   auditRequired: true;
@@ -41,6 +43,8 @@ export function mobileAdminGate(input: {
   confirmed: boolean;
   targetIsOwnActiveDevice?: boolean;
   reauthenticated?: boolean;
+  /** Raw mail-provider status read; shaped into the admin card when the gate allows it. */
+  mailStatusRaw?: unknown;
 }): MobileAdminVerdict {
   const base = { exposesRecordContent: false as const, auditRequired: true as const };
   if (!input.userPermissions.includes(ADMIN_PERMISSIONS[input.action])) {
@@ -51,6 +55,9 @@ export function mobileAdminGate(input: {
     if (input.targetIsOwnActiveDevice && !input.reauthenticated) {
       return { ...base, allowed: false, reason: 'cannot_wipe_own_active_device_without_reauth' };
     }
+  }
+  if (input.action === 'set_notification_policy' && input.mailStatusRaw !== undefined) {
+    return { ...base, allowed: true, mailCard: mobileAdminMailCard(input.mailStatusRaw, input.userPermissions) };
   }
   return { ...base, allowed: true };
 }
