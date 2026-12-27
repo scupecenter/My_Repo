@@ -65,7 +65,7 @@ export function MapSettings() {
         {v.tile_source === 'self_hosted' ? (
           <label className="block text-sm">
             <span className="font-semibold">{t('maps.tile_url')}</span>
-            <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="/tiles/{z}/{x}/{y}.png" data-testid="maps-tile-url" value={v.tile_url}
+            <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} data-testid="maps-tile-url" value={v.tile_url}
               onChange={(e) => setF({ ...v, tile_url: e.target.value.trim() })}  {...fieldAria(errs, '/sections/map/tile_url')}/>
             <span className="block text-xs text-mute">{t('maps.tile_url_note')}</span>
             {urlBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-tile-url-bad">{t('maps.tile_url_bad')}</span>}
@@ -167,7 +167,7 @@ export function MapSettings() {
         </div>
         <label className="block text-sm">
           <span className="font-semibold">{t('maps.route_link')}</span>
-          <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} placeholder="https://www.google.com/maps/dir/{points}" data-testid="maps-route-link" value={v.route_link_url ?? ''} onChange={(e) => setF({ ...v, route_link_url: e.target.value })}  {...fieldAria(errs, '/sections/map/route_link_url')}/>
+          <input type="text" dir="ltr" className="input mt-1 w-full max-w-xl" disabled={!can} maxLength={200} data-testid="maps-route-link" value={v.route_link_url ?? ''} onChange={(e) => setF({ ...v, route_link_url: e.target.value })}  {...fieldAria(errs, '/sections/map/route_link_url')}/>
           <span className="block text-xs text-mute">{t('maps.route_link_note')}</span>
           {routeBad && <span role="alert" className="block text-xs text-lateInk" data-testid="maps-route-link-bad">{t('maps.route_link_bad')}</span>}
           <FieldErr errs={errs} path="/sections/map/route_link_url" />

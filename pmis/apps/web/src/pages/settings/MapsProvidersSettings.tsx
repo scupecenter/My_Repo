@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  activateMapProvider, deactivateMapProvider, deleteMapProvider, testMapProvider,
-  useMapProviders, useSaveMapProvider, type MapProviderState,
+  activateMapProvider, deactivateMapProvider, deleteMapProvider, mapMobileProviderLabel,
+  mapProviderGeocode, mapProviderPlaces, mapProviderRoute, mapProviderTilePath,
+  testMapProvider, useMapProviders, useMobileMapProviders, useSaveMapProvider,
+  type MapProviderState, type MobileMapProvider,
 } from '@/api/mapsProviders';
 
 type Draft = {
@@ -25,7 +27,11 @@ const FEATURES = ['geocoding', 'places', 'routing', 'tiles'] as const;
 export function MapsProvidersSettings({ can }: { can: boolean }) {
   const { t, i18n } = useTranslation();
   const q = useMapProviders();
+  const mobile = useMobileMapProviders();
   const save = useSaveMapProvider();
+  const [doorQuery, setDoorQuery] = useState('');
+  const [doorNote, setDoorNote] = useState('');
+  const [tileSrc, setTileSrc] = useState('');
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [note, setNote] = useState('');
   const ar = i18n.language?.startsWith('ar');
@@ -52,6 +58,39 @@ export function MapsProvidersSettings({ can }: { can: boolean }) {
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     try { await fn(); setNote(ok); void q.refetch(); }
     catch { setNote(t('maps.providers_failed')); }
+  };
+  /** End-to-end check of the mobile doors for one active provider: geocode,
+   * places, route to the first result, and one tile picture, all through
+   * this server exactly as the phone calls them. */
+  const checkDoors = async (p: MobileMapProvider) => {
+    const done: string[] = [];
+    let point: [number, number] | undefined;
+    try {
+      if (p.operations.includes('geocode') && doorQuery.trim()) {
+        const r = await mapProviderGeocode(p.key, doorQuery.trim());
+        done.push(`geocode ${r.results.length}`);
+        const first = r.results[0];
+        if (first) point = [first.lat, first.lon];
+      }
+      if (p.operations.includes('places') && doorQuery.trim()) {
+        const r = await mapProviderPlaces(p.key, doorQuery.trim());
+        done.push(`places ${r.results.length}`);
+      }
+      if (p.operations.includes('route') && point) {
+        const r = await mapProviderRoute(p.key, [[32.9, 13.2], point]);
+        done.push(r.found ? `route ${Math.round(r.distance_m ?? 0)} m` : 'route -');
+      }
+      if (p.operations.includes('tiles')) {
+        const z = 6, n = 2 ** z;
+        const x = Math.floor(((13.2 + 180) / 360) * n);
+        const y = Math.floor(((1 - Math.asinh(Math.tan((32.9 * Math.PI) / 180)) / Math.PI) / 2) * n);
+        setTileSrc(mapProviderTilePath(p.key, z, x, y));
+        done.push('tiles');
+      }
+      setDoorNote(`${mapMobileProviderLabel(p, i18n.language ?? 'en')}: ${done.join(' · ')}`);
+    } catch {
+      setDoorNote(t('maps.providers_failed'));
+    }
   };
   const setDraft = (key: string, patch: Partial<Draft>) =>
     setDrafts((d) => ({ ...d, [key]: { ...d[key]!, ...patch } }));
@@ -147,7 +186,6 @@ export function MapsProvidersSettings({ can }: { can: boolean }) {
                       <span className="font-semibold">{t('maps.provider_secret')}</span>
                       <input type="password" className="input mt-1" autoComplete="off" dir="ltr"
                         aria-label={`${label} ${t('maps.provider_secret')}`}
-                        placeholder={p.has_secret ? '••••••••••••' : t('maps.provider_secret')}
                         value={d.secret} disabled={d.clear_secret}
                         onChange={(e) => setDraft(p.key, { secret: e.target.value })} />
                     </label>
@@ -199,6 +237,31 @@ export function MapsProvidersSettings({ can }: { can: boolean }) {
           </div>
         );
       })}
+      <div className="space-y-2 rounded border p-3" data-testid="maps-mobile-providers">
+        <h3 className="font-semibold">{t('maps.provider_mobile_title')}</h3>
+        <p className="text-sm text-mute">{t('maps.provider_mobile_note')}</p>
+        {(mobile.data ?? []).length === 0
+          ? <p className="text-sm text-mute">{t('maps.provider_mobile_none')}</p>
+          : (
+            <>
+              <label className="block text-sm">
+                <span className="font-semibold">{t('maps.provider_mobile_query')}</span>
+                <input className="input mt-1" data-testid="maps-mobile-query" value={doorQuery}
+                  onChange={(e) => setDoorQuery(e.target.value)} />
+              </label>
+              {(mobile.data ?? []).map((p) => (
+                <div key={p.key} className="flex flex-wrap items-center gap-2" data-testid={`maps-mobile-${p.key}`}>
+                  <span className="font-semibold">{mapMobileProviderLabel(p, i18n.language ?? 'en')}</span>
+                  <span className="text-sm text-mute">{p.operations.join(' · ')}</span>
+                  <button type="button" className="btn" data-testid={`maps-mobile-check-${p.key}`}
+                    onClick={() => void checkDoors(p)}>{t('maps.provider_mobile_check')}</button>
+                </div>
+              ))}
+              {doorNote && <p role="status" className="text-sm">{doorNote}</p>}
+              {tileSrc && <img src={tileSrc} alt="" width={256} height={256} data-testid="maps-mobile-tile" />}
+            </>
+          )}
+      </div>
     </section>
   );
 }

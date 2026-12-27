@@ -733,7 +733,12 @@
     "provider_feature_geocoding": "Geocoding",
     "provider_feature_places": "Places",
     "provider_feature_routing": "Routing",
-    "provider_feature_tiles": "Tiles"
+    "provider_feature_tiles": "Tiles",
+    "provider_mobile_title": "On mobile",
+    "provider_mobile_note": "Active providers the phone sees, with a check of the geocode, places, route and tile doors through this server.",
+    "provider_mobile_none": "No provider is active for mobile yet.",
+    "provider_mobile_query": "Place to look up",
+    "provider_mobile_check": "Check doors"
   },
   "field": {
     "photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.",
