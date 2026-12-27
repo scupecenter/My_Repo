@@ -3616,8 +3616,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const key = encodeURIComponent(project.project_key);
       const projectJson = await probe('project_read', project.project_key, `/rest/api/3/project/${key}`);
       if (!name && typeof projectJson.name === 'string') name = projectJson.name;
-      await probe('issue_read', project.project_key,
-        `/rest/api/3/search?jql=${encodeURIComponent(`project = ${project.project_key}`)}&maxResults=1&fields=key`);
+      try {
+        const page = await jiraSearchPage(call, `project = ${project.project_key}`, 'key', 1);
+        const okCheck = page.status >= 200 && page.status < 300;
+        checks.push({ name: 'issue_read', project_key: project.project_key, ok: okCheck,
+          status: page.status, detail: okCheck ? 'ok' : `provider answered ${page.status}` });
+      } catch (e) {
+        checks.push({ name: 'issue_read', project_key: project.project_key, ok: false, status: null,
+          detail: e instanceof Error ? e.message : 'provider request failed' });
+      }
       const meta = await probe('issue_create', project.project_key,
         `/rest/api/3/issue/createmeta?projectKeys=${key}`);
       const metaTypes = new Set<string>();
