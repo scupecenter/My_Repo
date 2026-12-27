@@ -1,0 +1,312 @@
+# Code quality review tools beside the dependency graph: Structurizr/C4
+# (architecture model validity and drift), Knip (unused files,
+# exports and dependencies), jscpd (copy-paste clones) and Spectral (OpenAPI
+# contract), ast-grep (structural rules) and hadolint (Dockerfile lint)
+# on every pull request and push to main. SonarQube Community lives in
+# sonar.yml since 2026-12-23: it starts after CI completes on main and
+# consumes the lcov artifacts CI uploaded for that exact commit instead of
+# re-running both test suites. Since 2026-12-16 every tool is a shrink-only
+# ratchet gate, not advisory: counts are compared with the baseline measured
+# on main in pmis/tools/quality/ratchet-baseline.json and any growth fails
+# the job. When a fix lowers a count, lower the baseline in the same pull
+# request; never raise a baseline.
+name: Code quality tools
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '43 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-tools-${{ github.event_name }}-${{ github.ref }}
+  # Superseded main runs cancel; the newest main head runs the full gate.
+  cancel-in-progress: true
+
+jobs:
+  tool-pins:
+    name: Tool pin drift gate (images, actions, Semgrep rules)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+      - name: Reject any unpinned image/action/rule reference
+        run: python3 .github/scripts/check-tool-pins.py
+
+  structural-lint:
+    name: ast-grep + hadolint (structural and Dockerfile lint gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - name: Cache the structural-lint CLIs
+        id: structural-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: ~/.cache/structural-lint-tools
+          key: structural-lint-tools-ast-grep-0.51.4-hadolint-2.16.1-${{ runner.os }}-${{ runner.arch }}
+      # Pinned official release binaries, sha256-verified before use
+      # (same pinning discipline as the tool images in tool-pins.json).
+      - name: Download pinned ast-grep 0.51.4 and hadolint 2.16.1
+        if: steps.structural-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/structural-lint-tools"
+          curl -fsSL -o $HOME/.cache/structural-lint-tools/ast-grep.zip \
+            https://github.com/ast-grep/ast-grep/releases/download/0.51.4/app-x86_64-unknown-linux-gnu.zip
+          echo "d45e3e09868fe7feda84a8d3ea507529c651b5a251e4a39b628a4030180b02e1  $HOME/.cache/structural-lint-tools/ast-grep.zip" | sha256sum -c -
+          unzip -o -q "$HOME/.cache/structural-lint-tools/ast-grep.zip" -d "$HOME/.cache/structural-lint-tools"
+          curl -fsSL -o $HOME/.cache/structural-lint-tools/hadolint \
+            https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64
+          echo "a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244  $HOME/.cache/structural-lint-tools/hadolint" | sha256sum -c -
+          chmod +x $HOME/.cache/structural-lint-tools/ast-grep $HOME/.cache/structural-lint-tools/hadolint
+
+      # Self-test fixtures first (bad caught, clean passes for both
+      # tools), then the real scan: ast-grep rules over the API/web
+      # sources and hadolint over every Dockerfile in the tree.
+      - name: ast-grep + hadolint gate (self-test, then real scan)
+        run: bash .github/scripts/check-structural-lint.sh $HOME/.cache/structural-lint-tools/ast-grep $HOME/.cache/structural-lint-tools/hadolint
+
+  quality:
+    name: Knip + jscpd + Spectral (shrink-only ratchet gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            pmis/tools/quality/package-lock.json
+            pmis/apps/api/package-lock.json
+            pmis/apps/web/package-lock.json
+
+      # Zero-baseline gate (C4-20261215-21/22): ADR index complete, every
+      # api folder described in api-folders.json, 0 identical ts/tsx files.
+      - name: Architecture docs gate (ADR index, api folders, duplicates)
+        run: node pmis/tools/quality/check-architecture-docs.mjs
+
+      # Medium architecture gate (C4-20261215-10..19): declared engine,
+      # report and notification folders, shrink-only fetch/mocks/migration
+      # baselines, mobile NodeNext imports, settings doors, the
+      # DashboardShare cycle, and Prisma/SQL object parity.
+      - name: Medium architecture gate (C4 medium items)
+        run: node pmis/tools/quality/check-medium-architecture.mjs
+
+      # High architecture gate (C4-20261215-02/03/04/07/08/09): web->api
+      # imports, shared twins, ARCHITECTURE snapshot, app.module ceiling,
+      # raw-SQL and PMO->Db shrink-only baselines, unresolved imports,
+      # OpenAPI/schema path parity.
+      - name: High architecture gate (C4 high items)
+        run: node pmis/tools/quality/architecture/check-architecture.mjs
+
+      # Architecture audit 12/13/15/16 unit tests: module boundaries, engine
+      # ownership, contract-operation and Prisma/SQL drift (item 15).
+      - name: Architecture boundary and drift tests
+        run: node --test pmis/tools/quality/architecture/module-boundaries.test.mjs
+
+      # Lockfile root-identity gate: every package-lock.json must name
+      # the same package (and version) as the package.json beside it, so
+      # vulnerability scanners never match a stale root name against an
+      # unrelated public package (the forms lockfile false positive).
+      - name: Lockfile identity gate (lockfile root matches package.json)
+        run: |
+          node pmis/tools/quality/check-lockfile-identity.mjs
+          node --test pmis/tools/quality/check-lockfile-identity.test.mjs
+
+      - name: Cache installed dependency trees
+        id: quality-deps-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: |
+            pmis/tools/quality/node_modules
+            pmis/apps/api/node_modules
+            pmis/apps/web/node_modules
+          key: quality-deps-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('pmis/tools/quality/package-lock.json', 'pmis/apps/api/package-lock.json', 'pmis/apps/web/package-lock.json') }}
+      - name: Install quality tools and app dependencies
+        if: steps.quality-deps-cache.outputs.cache-hit != 'true'
+        run: |
+          (cd pmis/tools/quality && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd pmis/apps/api && npm ci --ignore-scripts --no-audit --no-fund)
+          (cd pmis/apps/web && npm ci --ignore-scripts --no-audit --no-fund)
+
+      # Derived-files registry + stale doc-snapshot ratchet
+      # (SKILLS-FIX-20261218-31/36): every generated file many carriers touch
+      # names its source, generator and drift gate; dated status snapshots
+      # in docs may only shrink.
+      - name: Derived files registry and doc snapshot ratchet
+        run: |
+          node pmis/tools/quality/check-derived-files.mjs
+          node pmis/tools/quality/check-realapi-contract.mjs
+          node --test pmis/tools/quality/check-realapi-contract.test.mjs
+          node pmis/tools/quality/check-doc-snapshots.mjs
+
+      # schema.d.ts is generated from contracts/openapi.yaml (gen:api);
+      # regenerating must be a no-op or the committed copy has drifted.
+      - name: Generated API types match the contract (gen:api drift)
+        run: |
+          (cd pmis/apps/web && npm run gen:api)
+          git diff --exit-code -- pmis/apps/web/src/api/schema.d.ts
+
+      - name: Knip (unused files, exports, dependencies)
+        working-directory: pmis/tools/quality
+        run: npm run knip
+
+      - name: jscpd (copy-paste clones)
+        working-directory: pmis/tools/quality
+        run: npm run jscpd
+
+      # Spectral is a gate, not advisory: the contract reached 0 errors and
+      # 0 warnings on 2026-12-15 (TOOLS4-FIND-20261215-03), so any new
+      # finding at warn or above fails the job. Never raise the baseline.
+      - name: Spectral (OpenAPI contract)
+        working-directory: pmis/tools/quality
+        run: |
+          npm run spectral
+          test -s quality-reports/spectral.json
+
+      - name: Ratchet gate tests
+        working-directory: pmis/tools/quality
+        run: node --test check-ratchet.test.mjs
+
+      # Shrink-only ratchet: any Knip/jscpd/Spectral count above the baseline
+      # measured on main (ratchet-baseline.json) fails the job.
+      - name: Ratchet gate (Knip + jscpd + Spectral counts vs baseline)
+        working-directory: pmis/tools/quality
+        run: node check-ratchet.mjs
+
+      # Always publish, even when an architecture gate above failed before
+      # any report was generated: summarize.mjs names missing reports in the
+      # summary instead of throwing, and still exits non-zero for them.
+      - name: Publish the counts on the run page
+        if: always()
+        working-directory: pmis/tools/quality
+        run: npm run summary >> "$GITHUB_STEP_SUMMARY"
+
+      # Guarantee the artifact below always has a summary file to upload,
+      # even if the summary step itself crashed before writing one. An
+      # existing non-empty summary is never overwritten.
+      - name: Ensure the quality reports summary exists
+        if: always()
+        run: |
+          mkdir -p pmis/tools/quality/quality-reports
+          if [ ! -s pmis/tools/quality/quality-reports/summary.md ]; then
+            printf '%s\n' \
+              '## Code quality tools (shrink-only ratchet gate)' \
+              '' \
+              'Summary was not generated: an earlier step failed before the quality reports were produced. See the failed step above for the cause.' \
+              > pmis/tools/quality/quality-reports/summary.md
+          fi
+
+      - name: Upload the full reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: code-quality-reports
+          path: pmis/tools/quality/quality-reports/
+          if-no-files-found: error
+          retention-days: 30
+
+  structurizr-c4:
+    name: Structurizr/C4 model and drift check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Write only so a main push can commit the regenerated C4 exports back
+    # automatically; gate runs commit nothing.
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: ${{ github.event_name == 'push' }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+
+      # Digest-pinned Structurizr image (2026.09.19-noble, the CI variant):
+      # validate the C4 model and export Mermaid and JSON. Checking and
+      # documentation only; this never runs the system.
+      - name: Restore pinned structurizr image cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0, pinned by commit (S-5)
+        with:
+          path: .tool-images/structurizr.tar
+          key: tool-image-structurizr-a8f29550c60d1d03691f0dc474deabf31c1c1d72182c0bb02659b0b1d16dfd84-linux-amd64-v1
+      - name: Load or pull the pinned Structurizr image (digest-verified)
+        run: python3 .github/scripts/tool-image.py ensure structurizr && rm -rf .tool-images
+      - name: Validate and export the C4 model
+        run: |
+          mkdir -p structurizr-c4-reports
+          # tool-image ensure above already loaded or pulled and verified
+          # the pinned image; no second docker pull loop.
+          image="$(python3 -c 'import json; print([i["image_id"] for i in json.load(open(".github/tool-pins.json"))["images"] if i["name"] == "structurizr"][0])')"
+          docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
+            "$image" \
+            validate -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl
+          docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
+            "$image" \
+            export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
+            -format mermaid -output /usr/local/structurizr/structurizr-c4-reports
+          docker run --rm -v "$GITHUB_WORKSPACE:/usr/local/structurizr" \
+            "$image" \
+            export -workspace /usr/local/structurizr/pmis/docs/architecture/c4/workspace.dsl \
+            -format json -output /usr/local/structurizr/structurizr-c4-reports
+          test -n "$(ls -A structurizr-c4-reports)"
+
+      # The generated diagram files are committed in docs
+      # (pmis/docs/architecture/c4/diagrams/, ARCHPLAN-20261214-08), not
+      # only in the run artifact. On a push to main the fresh export is
+      # committed back automatically (directly on main, or through an
+      # auto-merge pull request when branch protection rejects the bot
+      # push), so a merge never leaves main red on C4 export drift. The
+      # inventory/ratchet drift check below still gates every event: a
+      # structural change that is not registered in the C4 model and
+      # inventory, or a grown ratchet, still fails. On schedule and
+      # manual dispatch stale exports fail here and nothing is committed.
+      - name: Commit regenerated C4 exports on main; fail on drift elsewhere
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            rm -rf pmis/docs/architecture/c4/diagrams
+            mkdir -p pmis/docs/architecture/c4/diagrams
+            cp -R structurizr-c4-reports/. pmis/docs/architecture/c4/diagrams/
+            diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports
+            (cd pmis/tools/quality && npm run check:c4)
+            bash .github/scripts/commit-generated.sh \
+              automation/c4-diagrams \
+              "chore(architecture): regenerate C4 diagrams after merge" \
+              pmis/docs/architecture/c4/diagrams
+          else
+            if ! diff -r pmis/docs/architecture/c4/diagrams structurizr-c4-reports; then
+              echo "::error::pmis/docs/architecture/c4/diagrams is stale: regenerate the Mermaid/JSON exports from workspace.dsl in this pull request (see pmis/docs/architecture/c4/README.md)"
+              exit 1
+            fi
+            echo "Committed C4 diagram exports match the fresh export."
+            (cd pmis/tools/quality && npm run check:c4)
+          fi
+
+      - name: Upload the C4 exports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2, pinned by commit (S-5)
+        with:
+          name: structurizr-c4
+          path: structurizr-c4-reports/
+          if-no-files-found: error
+          retention-days: 30
+

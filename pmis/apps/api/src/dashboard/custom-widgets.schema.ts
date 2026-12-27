@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const code = z.string().regex(/^custom_[0-9]{1,6}$/);
 
-export const customWidgetSchema = z
+const customWidgetSchema = z
   .object({
     code,
     name_en: z.string().trim().min(1).max(80),

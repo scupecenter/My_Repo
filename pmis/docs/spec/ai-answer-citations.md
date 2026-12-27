@@ -16,4 +16,4 @@ An answer that cannot show where it came from cannot be checked, and an unchecke
 - The evaluation set (docs/spec/ai-evaluation.md) gains one case per feature: the answer carries the records the prompt was built from.
 
 ## Applies to
-draft_text, summarize, nl_search (the filter shown already names its fields; the matching records are the sources), data_quality (the rows in question), doc_reading (the document read). Each feature PR is incomplete without its sources.
+draft_text, summarize, nl_search (the filter shown already names its fields; the matching records are the sources), data_quality (the rows in question), doc_reading (the document read), doc_pdf (the file and the page: `file, p.N`, one source per page read; the model is told to put `[file, p.N]` after every fact). Each feature PR is incomplete without its sources.

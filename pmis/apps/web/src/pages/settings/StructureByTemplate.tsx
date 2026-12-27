@@ -57,6 +57,7 @@ export function StructureByTemplate() {
         )}
         <input ref={input} type="file" accept=".xlsx" className="hidden" data-testid="struct-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFile(f); e.target.value = ''; }} />
         <table className="w-full text-sm" data-testid="struct-templates">
+          <caption className="sr-only">{t('struct.title')}</caption>
           <thead><tr className="text-mute"><th className="text-start">{t('struct.col_template')}</th><th className="text-start">{t('struct.col_register')}</th><th className="text-start">{t('struct.col_version')}</th><th className="text-start">{t('struct.col_state')}</th><th className="text-end">{t('struct.col_actions')}</th></tr></thead>
           <tbody>
             {regs.map((x) => {
@@ -96,7 +97,7 @@ export function StructureByTemplate() {
  * The structure proposals as a list with the review under it. One component for Settings > Data > Edit through templates (all registers) and for
  * Settings > Registers > Columns (the register shown), so the review exists once.
  */
-export function StructureReviewPanel({ items, openId, setOpenId }: { items: StructureProposal[]; openId: string | null; setOpenId: (id: string | null) => void }) {
+function StructureReviewPanel({ items, openId, setOpenId }: { items: StructureProposal[]; openId: string | null; setOpenId: (id: string | null) => void }) {
   const { t, i18n } = useTranslation();
   const when = (iso: string) => fmtDateTime(iso, i18n.language);
   const open = items.find((p) => p.id === openId) ?? null;
@@ -106,6 +107,7 @@ export function StructureReviewPanel({ items, openId, setOpenId }: { items: Stru
         <h3 className="font-bold">{t('struct.proposals')}</h3>
         {items.length === 0 ? <p className="text-sm text-mute" data-testid="struct-none">{t('struct.no_proposals')}</p> : (
           <table className="w-full text-sm">
+          <caption className="sr-only">{t('struct.proposals')}</caption>
             <thead><tr className="text-mute"><th className="text-start">{t('struct.col_register')}</th><th className="text-start">{t('struct.col_status')}</th><th className="text-start">{t('struct.col_by')}</th><th className="text-start">{t('struct.col_at')}</th><th className="text-start">{t('struct.col_items')}</th><th /></tr></thead>
             <tbody>
               {items.map((p) => (
@@ -148,6 +150,7 @@ function Review({ p, onClose }: { p: StructureProposal; onClose: () => void }) {
       <p className="text-sm"><bdi>{(p.submitted_by as { display_name?: string } | null)?.display_name ?? '-'}</bdi> · <bdi>{fmtDateTime(p.submitted_at, i18n.language)}</bdi> · <bdi>{p.reason}</bdi></p>
       {p.needs_two_people && <p className="rounded bg-waitBg p-2 text-sm text-waitInk" data-testid="struct-two">{t('struct.two_people')}</p>}
       <table className="w-full text-sm" data-testid="struct-items">
+          <caption className="sr-only">{t('struct.review_title')}</caption>
         <thead><tr className="text-mute"><th className="text-start">{t('struct.col_code')}</th><th className="text-start">{t('struct.col_change')}</th><th className="text-start">{t('struct.col_diff')}</th><th className="text-start">{t('struct.col_effect')}</th></tr></thead>
         <tbody>
           {p.items.map((i) => (

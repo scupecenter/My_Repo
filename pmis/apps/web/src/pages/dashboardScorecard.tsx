@@ -110,8 +110,9 @@ export function OpsScorecardCard({ ops }: { ops: Ops }) {
             </span>
           </div>
           {s.worst && s.worst.length > 0 && (
-            <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.ops.scorecard_title")}>
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("dash.ops.scorecard_title")}>
             <table className="w-full text-sm" data-testid="dash-scorecard-worst">
+              <caption className="sr-only">{t('dash.ops.scorecard_title')}</caption>
               <thead className="text-mute">
                 <tr>
                   <th className="p-1 text-start">{t("dash.ops.scorecard_col_party")}</th>

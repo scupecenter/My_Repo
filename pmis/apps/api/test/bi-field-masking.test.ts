@@ -4,7 +4,7 @@ import type { BiDatasetSource } from '../src/bi/bi-dataset-source';
 import { BiFeedService } from '../src/bi/bi-feed.service';
 import { BiODataService } from '../src/bi/bi-odata.service';
 import { BI_METRIC_DICTIONARY } from '../src/bi/bi-metric-dictionary';
-import { maskRun } from '../src/common/masked-fields.service';
+import { maskRun } from '../src/auth/masked-fields.service';
 
 const auth = {} as AuthContext;
 const masked = (fields: string[]) => ({ forScope: async () => new Set<string>(fields) }) as never;

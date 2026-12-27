@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { aiConfig } from '@/mocks/db';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /** AI foundation (migration 1661, contract 0.15.1661): the Settings > AI page, access off by default (no read, no write); a provider key is write-only; saves need a reason and the step-up. */
@@ -24,7 +24,7 @@ describe('Settings > AI', () => {
     renderSettings();
     const access = await screen.findByTestId('aiset-access');
     expect(access).toHaveValue('off');
-    await u.selectOptions(access, 'read');
+    await pickSelect(u, access, 'read');
     await u.type(screen.getByTestId('aiset-endpoint-local'), 'http://gpu-box:11434/v1');
     await u.type(screen.getByTestId('aiset-models-local'), 'qwen3:14b');
     await u.clear(screen.getByTestId('aiset-defmodel-local'));
@@ -49,6 +49,21 @@ describe('Settings > AI', () => {
     expect(screen.queryByDisplayValue('sk-live-123456789')).not.toBeInTheDocument();
     expect(screen.getByTestId('aiset-usage')).toBeInTheDocument();
     expect(screen.getByTestId('aiset-calls')).toBeInTheDocument();
+  });
+
+  it('report feature switches and structured governance editors render instead of JSON (99987)', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    renderSettings();
+    for (const f of ['report_summary', 'report_anomaly', 'report_variance', 'report_nl_query'])
+      expect(await screen.findByTestId(`aiset-f-${f}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('aiset-platform-json')).not.toBeInTheDocument();
+    await u.click(screen.getByTestId('aiset-gov-registry-entries-add'));
+    expect(await screen.findByTestId('aiset-gov-entry-0-model')).toBeInTheDocument();
+    await u.type(screen.getByTestId('aiset-gov-entry-0-model'), 'good-model');
+    await u.click(screen.getByTestId('aiset-gov-routing-rules-add'));
+    expect(await screen.findByTestId('aiset-gov-rule-0-sensitivity')).toBeInTheDocument();
+    expect(screen.getByTestId('aiset-gov-allowed-sources')).toBeInTheDocument();
   });
 
   it('the kill switch puts the mode back to off with a reason', async () => {

@@ -1,3 +1,4 @@
+import { intersectRegions } from './region-scope';
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
@@ -79,7 +80,9 @@ interface ShortageRow {
  *     the five worst parties. No amounts. Needs contractors view, else available false.
  *   - quality (0.15.203, item 6): the open snags and NCRs of the in-scope sites, the average closure age of each and
  *     the first-time acceptance rate (Pass over Pass + Fail of the decided inspections; the data keeps no
- *     re-inspection marker). Needs quality view, else available false.
+ *     re-inspection marker). Needs quality view, else available false. The same card carries the KCP/Smart QC
+ *     control points (ISDP-05, migration 1510): live pass/fail/pending, critical failures, blocking open and the
+ *     Snag/NCR records created at a failure, through field_form_qc_dashboard().
  *   - approvals (0.15.204, item 7): the tasks waiting for review or approval (the same population as the Approvals
  *     inbox), their ages in calendar days since the level opened (falling back to the last update, as the inbox
  *     orders), split review against approve and grouped by the ball-in-court role. Needs the approvals and the sites
@@ -147,20 +150,20 @@ export class DashboardOpsService {
     const finRegions = await this.access.regions("financial_advances", "view");
     const finReader = await this.financeReader();
     const financeOk = finReader && (finRegions === null || finRegions.length > 0);
-    const finScope = intersect(dash, finRegions);
-    const changeScope = intersect(dash, changeRegions);
-    const meetingScope = intersect(dash, meetingRegions);
+    const finScope = intersectRegions(dash, finRegions);
+    const changeScope = intersectRegions(dash, changeRegions);
+    const meetingScope = intersectRegions(dash, meetingRegions);
     const changesOk = changeRegions === null || changeRegions.length > 0;
     const meetingsOk = meetingRegions === null || meetingRegions.length > 0;
-    const procScope = intersect(dash, procRegions);
-    const whScope = intersect(dash, whRegions);
-    const permitScope = intersect(dash, permitRegions);
-    const gecolScope = intersect(dash, gecolRegions);
-    const hlcScope = intersect(dash, hlcRegions);
-    const qualityScope = intersect(dash, qualityRegions);
-    const approvalsScope = intersect(
+    const procScope = intersectRegions(dash, procRegions);
+    const whScope = intersectRegions(dash, whRegions);
+    const permitScope = intersectRegions(dash, permitRegions);
+    const gecolScope = intersectRegions(dash, gecolRegions);
+    const hlcScope = intersectRegions(dash, hlcRegions);
+    const qualityScope = intersectRegions(dash, qualityRegions);
+    const approvalsScope = intersectRegions(
       dash,
-      intersect(approvalsRegions, sitesRegions),
+      intersectRegions(approvalsRegions, sitesRegions),
     );
     const procOk = procRegions === null || procRegions.length > 0;
     const whOk = whRegions === null || whRegions.length > 0;
@@ -200,10 +203,10 @@ export class DashboardOpsService {
       ? await this.approvalsSection(approvalsScope, p.region_id ?? null, phaseFilter)
       : null;
     const asOf = asOfSql(p.ref_date);
-    const invoices = invoicesOk ? await this.invoicesSection(intersect(dash, invoiceRegions), p.region_id ?? null, asOf) : null;
+    const invoices = invoicesOk ? await this.invoicesSection(intersectRegions(dash, invoiceRegions), p.region_id ?? null, asOf) : null;
     const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null, asOf) : null;
     const stale = risksOk || issuesOk
-      ? await this.staleSection(risksOk ? intersect(dash, riskRegions) : [], issuesOk ? intersect(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk, asOf)
+      ? await this.staleSection(risksOk ? intersectRegions(dash, riskRegions) : [], issuesOk ? intersectRegions(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk, asOf)
       : null;
     const changes = changesOk
       ? await this.changesSection(changeScope, p.region_id ?? null, phaseFilter, asOf)
@@ -277,6 +280,7 @@ export class DashboardOpsService {
         snags: quality?.snags ?? null,
         ncrs: quality?.ncrs ?? null,
         first_pass_pct: quality?.first_pass_pct ?? null,
+        qc_points: quality?.qc_points ?? null,
       },
       approvals: {
         available: approvalsOk,
@@ -577,6 +581,11 @@ export class DashboardOpsService {
     snags: { open: number; closed: number; avg_close_days: number | null; returned_open: number };
     ncrs: { open: number; closed: number; avg_close_days: number | null };
     first_pass_pct: number | null;
+    qc_points: {
+      total: number; kcp: number; smart_qc: number; pass: number; fail: number; pending: number;
+      approved: number; rejected: number; rework: number; skipped: number; critical_failed: number; blocking_open: number;
+      snags_created: number; ncrs_created: number; pass_rate: number | null;
+    };
   }> {
     const where = (alias: string) => Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND ${Prisma.raw(alias)}.region_id = ANY(${scope}::int[])`}
@@ -612,6 +621,11 @@ export class DashboardOpsService {
       FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.record_type, r.external_party_id AS party_id, r.data ->> 'record_code' AS record_code, r.data ->> 'stage' AS stage, r.data ->> 'activity' AS activity, r.data ->> 'point_type' AS point_type, r.data ->> 'description' AS description, r.data ->> 'severity' AS severity, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, NULLIF(r.data ->> 'raised_date', '')::date AS raised_date, NULLIF(r.data ->> 'target_date', '')::date AS target_date, r.data ->> 'result' AS result, NULLIF(r.data ->> 'closed_date', '')::date AS closed_date, r.data ->> 'approved_by' AS approved_by, r.data ->> 'root_cause' AS root_cause, r.data ->> 'linked_record' AS linked_record, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'quality' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) q
       JOIN sites s ON s.id = q.site_id AND s.region_id = q.region_id
       WHERE s.is_active AND s.overall_status <> 'cancelled' AND lower(btrim(q.result)) IN ('pass', 'fail') ${where('q')}`);
+    const qcRows = await this.db.tx.$queryRaw<{ r: {
+      total: number; kcp: number; smart_qc: number; pass: number; fail: number; pending: number;
+      approved: number; rejected: number; rework: number; skipped: number; critical_failed: number; blocking_open: number;
+      snags_created: number; ncrs_created: number; pass_rate: number | null;
+    } }[]>(Prisma.sql`SELECT field_form_qc_dashboard(${scope}::int[], ${region}::int, ${phase}::text[]) AS r`);
     const sc = snagCounts[0] ?? { open: 0, closed: 0, returned_open: 0 };
     const nc = ncrCounts[0] ?? { open: 0, closed: 0, avg_close_days: null };
     const dc = decided[0] ?? { pass: 0, fail: 0 };
@@ -630,6 +644,10 @@ export class DashboardOpsService {
         avg_close_days: nc.avg_close_days === null ? null : Math.round(Number(nc.avg_close_days) * 10) / 10,
       },
       first_pass_pct: firstPassPct(dc.pass, dc.fail),
+      qc_points: qcRows[0]?.r ?? {
+        total: 0, kcp: 0, smart_qc: 0, pass: 0, fail: 0, pending: 0, approved: 0, rejected: 0, rework: 0, skipped: 0,
+        critical_failed: 0, blocking_open: 0, snags_created: 0, ncrs_created: 0, pass_rate: null,
+      },
     };
   }
 
@@ -1010,9 +1028,3 @@ function phaseSiteSql(phase: string[] | null, siteIdCol: string): Prisma.Sql {
     : Prisma.empty;
 }
 
-/** The intersection of two region scopes (null = every region), as in dashboard-extras.service.ts. */
-function intersect(a: number[] | null, b: number[] | null): number[] | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return a.filter((r) => b.includes(r)).sort((x, y) => x - y);
-}

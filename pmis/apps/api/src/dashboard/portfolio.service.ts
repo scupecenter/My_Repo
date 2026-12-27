@@ -8,10 +8,58 @@ import { problems } from "../common/problem";
 import { ragColour } from "../common/rag";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { DashboardCacheService } from "./dashboard-cache.service";
-import { portfolioPutSchema } from "./portfolio.schema";
+import { DashboardCacheService, decimalFigureOrNull } from "./dashboard-cache.service";
+import { portfolioAssignSchema, portfolioCreateSchema, portfolioPutSchema } from "./portfolio.schema";
+
+interface PortfolioRow {
+  id: string;
+  code: string;
+  name_en: string;
+  name_ar: string | null;
+  is_active: boolean;
+  project_codes: string[] | null;
+}
 
 type Json = Record<string, unknown>;
+
+
+/** The figure fields of a rollup row, declared number|null in the contract. */
+const FIGURE_KEYS = new Set(["progress_pct", "planned_pct", "spi"]);
+
+/** One figure as the contract declares it: a finite number, or null when nothing was measured. The jsonb answer
+ * can carry a figure as a Prisma Decimal, its stripped {d, e, s} shape, or a numeric string depending on the path
+ * it took (direct read, cache); all are the same figure and must reach the caller as a number, never as an object
+ * or a string. A measured figure is never turned into null by its shape. */
+function figureOrNull(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string") {
+    const n = Number(value);
+    return value.trim() !== "" && Number.isFinite(n) ? n : null;
+  }
+  const decimal = decimalFigureOrNull(value);
+  if (decimal !== null) return decimal;
+  if (typeof value === "object") {
+    const text = String(value).trim();
+    const n = Number(text);
+    return text !== "" && Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+/** Every figure field of a rollup answer (project, region, best/worst site, portfolio, best/worst project)
+ * normalized over a copy, so the project and portfolio layers can never disagree on a figure's type. */
+function normalizeFigures<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((v) => normalizeFigures(v)) as T;
+  if (value !== null && typeof value === "object") {
+    const out: Json = {};
+    for (const [k, v] of Object.entries(value as Json)) {
+      out[k] = FIGURE_KEYS.has(k) ? figureOrNull(v) : normalizeFigures(v);
+    }
+    return out as T;
+  }
+  return value;
+}
 
 interface SettingJson {
   enabled: boolean;
@@ -38,6 +86,11 @@ type RagThresholds = RagContext;
  *
  * The RAG of a project is coloured by the unified RAG engine (ENG-19, context `progress_spi`) and stays null until an
  * admin turns that context on in Settings > RAG thresholds.
+ *
+ * P-03 (contract 0.15.9343): the portfolio layer above the project. A portfolio groups projects; the one
+ * portfolio model is pmo_portfolios (#3913) and project_portfolios is its consumer/adapter (migration 9343/9643); the
+ * portfolio rollup reuses the project figures of portfolio_rollup verbatim and rolls them one layer up, so the dashboard,
+ * the project rollup and the portfolio rollup can never disagree. The grid (#3096) reads GET /project-portfolios/rollup.
  */
 @Injectable()
 export class PortfolioService {
@@ -64,27 +117,180 @@ export class PortfolioService {
     return this.settingDto(r[0]!.j);
   }
 
+  /**
+   * The explicit aggregation contract (12085): reference date and metric
+   * definition version are resolved once, named in the answer, and passed
+   * to the rollup door as values (never NULL). A caller-supplied version
+   * that is not the version in force is not silently honoured: the answer
+   * declares the difference reason, so board and detail for the same user,
+   * membership, date and version always reconcile.
+   */
+  private async rollupContract(refDate?: string, definitionVersion?: number) {
+    if (refDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(refDate)) {
+      throw problems.validation([{ path: "/ref_date", code: "invalid", message: "ref_date is YYYY-MM-DD." }]);
+    }
+    if (definitionVersion !== undefined
+      && (!Number.isInteger(definitionVersion) || definitionVersion < 1)) {
+      throw problems.validation([{ path: "/definition_version", code: "invalid", message: "definition_version is a positive integer." }]);
+    }
+    const rows = await this.db.tx.$queryRaw<{ ref_date: string; definition_version: number }[]>(
+      Prisma.sql`SELECT coalesce(${refDate ?? null}::date, public.cal_today())::text AS ref_date,
+                        public.pmo_metric_definition_version() AS definition_version`,
+    );
+    const current = rows[0]!.definition_version;
+    return {
+      refDate: rows[0]!.ref_date,
+      definitionVersion: current,
+      requestedDefinitionVersion: definitionVersion ?? current,
+      differenceReason: definitionVersion !== undefined && definitionVersion !== current
+        ? `definition_version_mismatch: requested ${definitionVersion}, in force ${current}`
+        : null,
+    };
+  }
+
   /** GET /portfolio/rollup */
-  async rollup() {
+  async rollup(refDate?: string, definitionVersion?: number) {
     const regions = await this.access.requireRegions("dashboard", "view");
-    const s = await this.db.tx.$queryRaw<{ j: SettingJson }[]>`SELECT portfolio_json() AS j`;
-    if (!s[0]!.j.enabled) throw problems.notFound("The portfolio rollup is off.");
+    await this.requireEnabled();
+    const contract = await this.rollupContract(refDate, definitionVersion);
     const key = createHash("sha256")
-      .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds()]))
+      .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds(),
+        contract.refDate, contract.definitionVersion]))
       .digest("hex");
     const { value } = await this.cache.getOrLoad(key, async () => {
       // portfolio_rollup_run builds the dashboard temp tables for the caller's regions, then rolls up (the application role cannot call the builders itself)
       const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
-        Prisma.sql`SELECT portfolio_rollup_run(NULL::date, ${regions}::int[]) AS r`,
+        Prisma.sql`SELECT portfolio_rollup_run(${contract.refDate}::date, ${regions}::int[]) AS r`,
       );
       return rows[0]!.r;
     });
     const rag = await this.ragThresholds();
-    const projects = ((value.projects ?? []) as Json[]).map((p) => ({
-      ...p,
-      rag: this.ragFor(p.spi as number | null, rag),
+    const accountability = await this.accountability();
+    const projects = normalizeFigures((value.projects ?? []) as Json[]).map((p) => {
+      const id = (p.project as Json | null)?.id;
+      const a = typeof id === "string" ? accountability.get(id) : undefined;
+      return {
+        ...p,
+        rag: this.ragFor(figureOrNull(p.spi), rag),
+        // Accountable owner person, delivery team and go-live date (9647 columns);
+        // unset stays null and is never invented.
+        owner: a?.owner ?? null,
+        team_code: a?.team_code ?? null,
+        go_live_date: a?.go_live_date ?? null,
+      };
+    });
+    return {
+      ...value, projects,
+      ref_date: contract.refDate,
+      definition_version: contract.definitionVersion,
+      reconciliation: {
+        ref_date: contract.refDate,
+        definition_version: contract.definitionVersion,
+        requested_definition_version: contract.requestedDefinitionVersion,
+        difference_reason: contract.differenceReason,
+        excluded_projects: value.excluded_projects ?? [],
+      },
+    };
+  }
+
+  /** Owner/team/go-live per project the caller may see (the projects read policy scopes the rows). Read fresh, outside the rollup cache. */
+  private async accountability(): Promise<Map<string, { owner: { id: string; display_name: string } | null; team_code: string | null; go_live_date: string | null }>> {
+    const rows = await this.db.tx.$queryRaw<
+      { id: string; owner_id: string | null; owner_name: string | null; team_code: string | null; go_live_date: string | null }[]
+    >`SELECT p.id::text AS id, p.owner_user_id::text AS owner_id, u.display_name AS owner_name,
+             p.team_code, p.go_live_date::text AS go_live_date
+        FROM projects p LEFT JOIN users u ON u.id = p.owner_user_id`;
+    return new Map(
+      rows.map((r) => [
+        r.id,
+        {
+          owner: r.owner_id ? { id: r.owner_id, display_name: r.owner_name ?? "" } : null,
+          team_code: r.team_code,
+          go_live_date: r.go_live_date,
+        },
+      ]),
+    );
+  }
+
+  /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9343). */
+  async listPortfolios() {
+    const regions = await this.access.requireRegions("portfolio", "view");
+    await this.requireEnabled();
+    // P-L22: a project code is listed only when the caller can see one of its sites (all regions: every project)
+    const rows = await this.db.tx.$queryRaw<PortfolioRow[]>`
+      SELECT pf.id, pf.code, pf.name_en, pf.name_ar, pf.is_active,
+        (SELECT coalesce(jsonb_agg(p.code ORDER BY p.code), '[]'::jsonb)
+         FROM project_portfolio_projects pp JOIN projects p ON p.id = pp.project_id
+         WHERE pp.portfolio_id = pf.id
+           AND (${regions}::int[] IS NULL OR EXISTS (SELECT 1 FROM sites s WHERE s.project_id = p.id AND s.region_id = ANY(${regions}::int[])))) AS project_codes
+      FROM project_portfolios pf ORDER BY pf.code`;
+    return rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      name_en: r.name_en,
+      name_ar: r.name_ar,
+      is_active: r.is_active,
+      project_codes: r.project_codes ?? [],
     }));
-    return { ...value, projects };
+  }
+
+  /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9343). */
+  async portfoliosRollup(refDate?: string, definitionVersion?: number) {
+    const regions = await this.access.requireRegions("portfolio", "view");
+    await this.requireEnabled();
+    const contract = await this.rollupContract(refDate, definitionVersion);
+    const key = createHash("sha256")
+      .update(JSON.stringify(["portfolios", regions, await this.memberProjectIds(),
+        contract.refDate, contract.definitionVersion]))
+      .digest("hex");
+    const { value } = await this.cache.getOrLoad(key, async () => {
+      // portfolios_rollup_run builds the dashboard temp tables for the caller's regions (taken in the database, P-L22), then rolls up (pmis_app cannot call the builders itself)
+      const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
+        Prisma.sql`SELECT portfolios_rollup_run(${contract.refDate}::date, ${regions}::int[]) AS r`,
+      );
+      return rows[0]!.r;
+    });
+    const rag = await this.ragThresholds();
+    const portfolios = normalizeFigures((value.portfolios ?? []) as Json[]).map((p) => ({
+      ...p,
+      rag: this.ragFor(figureOrNull(p.spi), rag),
+    }));
+    return {
+      ...value, portfolios, unassigned: normalizeFigures((value as Json).unassigned ?? null),
+      ref_date: contract.refDate,
+      definition_version: contract.definitionVersion,
+      reconciliation: {
+        ref_date: contract.refDate,
+        definition_version: contract.definitionVersion,
+        requested_definition_version: contract.requestedDefinitionVersion,
+        difference_reason: contract.differenceReason,
+        excluded_projects: (value as Json).excluded_projects ?? [],
+      },
+    };
+  }
+
+  /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9343). */
+  async createPortfolio(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(portfolioCreateSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      SELECT admin_create_portfolio(${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** POST /project-portfolios/assign: put a project in a portfolio, or take it out (P-03, contract 0.15.9343). */
+  async assignProject(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(portfolioAssignSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      SELECT admin_assign_project_portfolio(${b.project_id}::uuid, ${b.portfolio_code}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
+  /** The rollup and the portfolio list answer 404 while the hub setting is off. */
+  private async requireEnabled(): Promise<void> {
+    const s = await this.db.tx.$queryRaw<{ j: SettingJson }[]>`SELECT portfolio_json() AS j`;
+    if (!s[0]!.j.enabled) throw problems.notFound("The portfolio rollup is off.");
   }
 
   /** The projects this caller may see (the projects read policy: members and System Admins). The rollup hides the others, so the cache is keyed by them. */

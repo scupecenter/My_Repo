@@ -5,9 +5,10 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { BiGateService } from './bi-gate';
 import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from './bi-dataset-source';
 import { BI_METRIC_DICTIONARY, type BiMetricDef } from './bi-metric-dictionary';
-import { MaskedFieldsService, maskRun } from '../common/masked-fields.service';
+import { MaskedFieldsService, maskRun } from '../auth/masked-fields.service';
 
 const rowsQuery = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -29,17 +30,13 @@ export interface BiRows {
  * the owner is named), pages are at most the row cap, and each read writes one audit row. Nothing here writes, exports or hands out a file.
  */
 @Injectable()
-export class BiFeedService {
-  constructor(private readonly db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource, private readonly masked: MaskedFieldsService) {}
-
-  private async gate(): Promise<number> {
-    const rows = await this.db.tx.$queryRaw<{ cap: number }[]>(Prisma.sql`SELECT bi_feed_gate() AS cap`);
-    return Number(rows[0]?.cap ?? 0);
+export class BiFeedService extends BiGateService {
+  constructor(db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource, private readonly masked: MaskedFieldsService) {
+    super(db);
   }
 
-  /** The token id (null for a call that has none) goes into the audit row so a read can be traced to the token, and so to the report, that made it. */
-  private async audit(auth: AuthContext, dataset: string, rows: number, page: number): Promise<void> {
-    await this.db.tx.$executeRaw(Prisma.sql`SELECT bi_feed_audit_read(${dataset}::text, ${rows}::integer, ${page}::integer, ${auth.apiToken?.id ?? null}::uuid)`);
+  private audit(auth: AuthContext, dataset: string, rows: number, page: number): Promise<void> {
+    return this.auditRead(dataset, rows, page, auth.apiToken?.id ?? null);
   }
 
   /** The metric dictionary joined with the live dataset list: every dataset, its metrics ([] until the dictionary grows one) and whether it has a <key>__deletes companion. Gated and audited like every read. */

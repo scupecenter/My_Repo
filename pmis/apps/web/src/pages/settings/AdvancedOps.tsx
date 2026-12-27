@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAdvancedOps, useSaveAdvancedOps, type AdvancedOpsSettings } from '@/api/advancedOps';
+import { StageGatesSettings } from './StageGatesSettings';
 import { QueryFallback } from '@/components/States';
 import { QuorumPolicies } from './QuorumPolicies';
 
@@ -12,7 +13,9 @@ const AREAS = ['approval_quorum', 'vendor_sla', 'document_review', 'incident_inv
  * approval quorum with parallel branches and value conditions, vendor SLA
  * penalties and periodic scorecards, document version compare/redlining with
  * multi-reviewer stamps, and incident investigation with RCA/CAPA closure.
- * Every area is off by default; external notification stays off.
+ * Every area is off by default; external notification stays off. Stage gates (PMO-03,
+ * migration 9795) are shown below: the live PMO type, the maturity target, the gates and
+ * the ladder.
  */
 export function AdvancedOpsScreen() {
   const { t } = useTranslation();
@@ -58,6 +61,7 @@ export function AdvancedOpsScreen() {
       </ul>
       {d.config.approval_quorum?.enabled && <QuorumPolicies policies={d.policies ?? []} canEdit={d.can_edit} />}
       {save.isError && <p className="text-sm" data-testid="advanced-ops-error">{t('advancedOps.save_failed')}</p>}
+      <StageGatesSettings />
     </section>
   );
 }

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import ExcelJS from 'exceljs';
+import { authorizeExcelSurface, createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelWorksheet } from '../excel/excel-gateway';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
@@ -10,7 +10,7 @@ import { fetchSiteHealthInputs, siteHealthContexts, siteHealthOf } from '../comm
 import { siteStageCtes } from '../sites/sites.service';
 import { boolParam, oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
-import { applyContext } from '../logs/context';
+import { applyContext } from '../common/context';
 import { FilterCatalogService, phaseParam } from '../views/filter-catalog.service';
 import { DashboardCacheService } from './dashboard-cache.service';
 import { tabCodes, tabProjectStatus } from './dashboard-tab-activities.rules';
@@ -172,7 +172,7 @@ export class DashboardService {
     // and the site set of the filter tree. The rights checks above run on every request, before the cache is asked.
     const issueRegions = await this.access.regions('issues', 'view');
     const siteIds = await this.filterCatalog.siteSet(q);
-    const key = createHash('sha256').update(JSON.stringify([regions, issueRegions, p.ref_date ?? null, p.region_id ?? null, p.cluster_code ?? null, p.scenario ?? null, p.stream ?? null, p.view ?? null, p.project_phase ?? null, excl, siteIds === null ? null : [...siteIds].sort()])).digest('hex');
+    const key = createHash('sha256').update(JSON.stringify([regions, issueRegions, p.ref_date ?? null, p.region_id ?? null, p.cluster_code ?? null, p.scenario ?? null, p.stream ?? null, p.view ?? null, p.project_phase ?? null, excl, siteIds === null ? null : [...siteIds].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0))])).digest('hex');
     const { value: r, computedAt } = await this.cache.getOrLoad(key, async () => {
       const rows = await this.withSiteSet(q, () => this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`
       SELECT dash_overview(${p.ref_date ?? null}::date, ${p.region_id ?? null}::int, ${p.cluster_code ?? null}::text, ${p.scenario ?? null}::text, ${p.stream ?? null}::text, ${excl}::boolean, ${p.view ?? null}::text) AS r`));
@@ -206,6 +206,24 @@ export class DashboardService {
       : {};
     const headline: Json = { ...headlineRaw, project_status: tabProjectStatus(headlineRaw.project_status, tabCodes(p.view, tabLists)) };
     const ms6 = milestones.find((m) => m.code === 'MS6');
+    // 0.15.10570 (C5-2): milestone weight in the progress detail, display only.
+    // The weight (latest published version) is shown next to the sum of the
+    // milestone's counting task weights; it never enters progress math, which
+    // keeps using task weights. Read live, outside the cached aggregate, so a
+    // weight change shows at once. by_milestone keeps its count shape; the
+    // detail rides beside it as by_milestone_detail.
+    const weightRows = (await this.db.tx.$queryRaw<{ j: Json[] }[]>`SELECT dash_milestone_weight_display() AS j`)[0]!.j;
+    const weightByCode = new Map(weightRows.map((w) => [String(w.code), w]));
+    const weightOf = (code: unknown) => {
+      const w = weightByCode.get(String(code));
+      return {
+        counts_in_weight: w?.counts_in_weight ?? false,
+        weight_value: w?.weight_value ?? null,
+        weight_group: w?.weight_group ?? null,
+        task_weight_sum: w?.task_weight_sum ?? null,
+        task_weight_tasks: w?.task_weight_tasks ?? null,
+      };
+    };
     const weightSet = await this.weightSetRef(meta.weight_set_id as string | undefined);
     const delay = (r.delay ?? { items: [] }) as Json;
     const health = (r.health ?? {}) as Json;
@@ -252,12 +270,13 @@ export class DashboardService {
         milestones: milestones.map((m) => ({
           code: m.code, name_en: m.name_en, name_ar: m.name_ar, order: m.order, applicable: m.sites_total, done: m.completed, done_pct: m.completed_pct,
           plan: m.plan, vs_plan: m.vs_plan, baseline_missing: m.baseline_missing,
+          ...weightOf(m.code),
         })),
         on_air: ms6 ? { code: 'MS6', applicable: ms6.sites_total, done: ms6.completed, done_pct: ms6.completed_pct, plan: ms6.plan, vs_plan: ms6.vs_plan } : null,
         final_closure: headline.final_closure,
         project_status: headline.project_status,
       },
-      pipeline: { nodes: milestonesRag },
+      pipeline: { nodes: milestonesRag.map((m) => ({ ...m, ...weightOf((m as Json).code) })) },
       streams: { items: r.streams ?? [] },
       sla: r.sla,
       gates: r.gates,
@@ -268,7 +287,17 @@ export class DashboardService {
         items: ((delay.items ?? []) as Json[]).map((i) => ({ ...i, kind: i.kind ?? (i.external_party_id ? 'external' : i.party === 'unassigned' ? 'unassigned' : 'default_type') })),
         draft: true,
       },
-      regions: { items: await this.withRegionSiteHealth(regions, (r.regions ?? []) as Json[], msCtxRows[0]?.j) },
+      regions: {
+        items: (await this.withRegionSiteHealth(regions, (r.regions ?? []) as Json[], msCtxRows[0]?.j)).map((row) => ({
+          ...row,
+          by_milestone_detail: Object.fromEntries(
+            Object.entries((row.by_milestone ?? {}) as Record<string, unknown>).map(([code, done]) => [
+              code,
+              { done, ...weightOf(code) },
+            ]),
+          ),
+        })),
+      },
     };
   }
 
@@ -389,9 +418,7 @@ export class DashboardService {
   async export(auth: AuthContext, q: Query): Promise<{ filename: string; body: Buffer; contentType: string }> {
     await this.access.requireRegions('dashboard', 'view');
     await this.access.requireDashboardTab(oneParam(q, 'view'));
-    if (!(await this.access.hasGrant(auth, 'dashboard', 'export'))) {
-      throw problems.forbidden('action_forbidden', 'You need the export right on the dashboard.');
-    }
+    await authorizeExcelSurface(this.access, auth, 'dashboard-export');
     const format = oneParam(q, 'format') ?? 'xlsx';
     if (format !== 'xlsx' && format !== 'csv') throw problems.validation([{ path: '/format', code: 'invalid', message: 'format is xlsx or csv.' }]);
     const query: Query = { ...q };
@@ -418,7 +445,7 @@ export class DashboardService {
   }
 }
 
-export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 type Cell = string | number | null;
 
 /** The rows `section,item,metric,value` of the view (the same rows in both formats). */
@@ -481,11 +508,11 @@ export function exportRows(d: Json): Cell[][] {
   return rows;
 }
 
-export const DETAIL_SHEETS = ['Late tasks', 'Delay attribution', 'Project Status items', 'Regions'] as const;
+const DETAIL_SHEETS = ['Late tasks', 'Delay attribution', 'Project Status items', 'Regions'] as const;
 const CONTRACT_VERSION = '0.12.7';
 
 /** Writes the rows of a sheet: text is always a text cell (number format @), never a formula, so "=..." stays text (no formula injection). */
-function fillSheet(ws: ExcelJS.Worksheet, rows: Cell[][], widths: number[]): void {
+function fillSheet(ws: ExcelWorksheet, rows: Cell[][], widths: number[]): void {
   ws.columns = widths.map((width) => ({ width }));
   for (const r of rows) {
     const row = ws.addRow(r.map((c) => (c === null ? null : typeof c === 'number' ? c : String(c))));
@@ -504,8 +531,8 @@ function fillSheet(ws: ExcelJS.Worksheet, rows: Cell[][], widths: number[]): voi
  * are those of GET /dashboard, the same calculation as the screen.
  */
 export async function exportWorkbook(d: Json, streams: { name: string; data: Json }[], filters: Query): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Sham PMIS';
+  const wb = createExcelWorkbook('dashboard-export');
+  wb.creator = 'Sham EPM';
   wb.created = new Date();
   fillSheet(wb.addWorksheet('Project Overview'), exportRows(d), [24, 44, 24, 16]);
   for (const s of streams) fillSheet(wb.addWorksheet(s.name), exportRows(s.data), [24, 44, 24, 16]);
@@ -545,7 +572,7 @@ export async function exportWorkbook(d: Json, streams: { name: string; data: Jso
     ['definition: working days', 'Default work calendar: weekend Friday and Saturday, holidays table.'],
     ['sheets', `Project Overview, ${streams.map((x) => x.name).join(', ')}${streams.length ? ', ' : ''}${DETAIL_SHEETS.join(', ')}, About`]];
   fillSheet(wb.addWorksheet('About'), about, [36, 90]);
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return await writeExcelWorkbookBuffer('dashboard-export', wb);
 }
 
 /** One CSV cell. A text that a spreadsheet would read as a formula (=, +, -, @, tab, CR) gets a leading quote; numbers stay numbers. */

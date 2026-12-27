@@ -1,5 +1,6 @@
+import { CardRowControls } from "../dashboardCardRowControls";
 import { FlowSettingsPanel } from './FlowSettings';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, Square } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { TargetPolicyPanel } from "./TargetPolicyPanel";
 import { useDashboardTargetPolicy } from "@/api/settings";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -15,7 +16,7 @@ import {
 import { usePartialCredit, useSetPartialCredit } from "@/api/partialCredit";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
-import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
+import { moveRow, tabRows, toLayout, type CardRow } from "../dashboardLayout";
 import { QueryFallback } from '@/components/States';
 import { FinanceReadersPanel } from "./FinanceReadersPanel";
 import { PortfolioSettings } from "./PortfolioSettings";
@@ -28,8 +29,11 @@ import { SnapshotSchedule } from "./SnapshotSchedule";
 import { TabActivities } from "./TabActivities";
 import { SiteComplexitySwitch } from "./SiteComplexitySwitch";
 import { HealthBands } from "./HealthBands";
+import { SiteHealthWeights } from "./SiteHealthWeights";
+import { MilestoneWeightSuggestionSettings } from "./MilestoneWeightSuggestionSettings";
 import { CustomWidgets } from "./CustomWidgets";
 import { ShareLinksCard } from '@/components/DashboardShare';
+import { Switch, Select } from '@/components/ui';
 
 const TABS: DashboardTab[] = ["pmo", "cw", "te"];
 type Thresholds = DashboardSettingsInput["thresholds"];
@@ -92,7 +96,7 @@ export function DashboardSettings() {
     value: string,
   ) => {
     const prev = cur.thresholds[code] ?? { green: 0, amber: 0 };
-    const n = value === "" ? NaN : Number(value);
+    const n = value === "" ? Number.NaN : Number(value);
     setDraft({
       ...cur,
       thresholds: { ...cur.thresholds, [code]: { ...prev, [edge]: n } },
@@ -174,6 +178,8 @@ export function DashboardSettings() {
       <ForecastMethod />
       <ForecastWindow />
       <HealthBands />
+      <SiteHealthWeights />
+      <MilestoneWeightSuggestionSettings />
       <SettingsChangeLog scope="dashboard" />
 
       <fieldset
@@ -185,6 +191,7 @@ export function DashboardSettings() {
         </legend>
         <p className="text-xs text-mute">{t("dashSettings.thresholds_note")}</p>
         <table className="w-full text-sm">
+          <caption className="sr-only">{t('dashSettings.title')}</caption>
           <thead>
             <tr className="text-start text-mute">
               <th className="text-start font-semibold">
@@ -218,7 +225,7 @@ export function DashboardSettings() {
                     type="number"
                     aria-label={`${label(k)} ${t("dashSettings.green")}`}
                     className="input w-24"
-                    data-testid={`dsettings-green-${k.code}`}
+                    data-testid={`dsettings-green-${k.code}`} aria-invalid={invalid || undefined} aria-describedby={invalid ? "dsettings-invalid" : undefined}
                     value={
                       Number.isFinite(cur.thresholds[k.code]?.green)
                         ? cur.thresholds[k.code]!.green
@@ -234,7 +241,7 @@ export function DashboardSettings() {
                     type="number"
                     aria-label={`${label(k)} ${t("dashSettings.amber")}`}
                     className="input w-24"
-                    data-testid={`dsettings-amber-${k.code}`}
+                    data-testid={`dsettings-amber-${k.code}`} aria-invalid={invalid || undefined} aria-describedby={invalid ? "dsettings-invalid" : undefined}
                     value={
                       Number.isFinite(cur.thresholds[k.code]?.amber)
                         ? cur.thresholds[k.code]!.amber
@@ -269,24 +276,7 @@ export function DashboardSettings() {
                   className="flex flex-wrap items-center gap-2"
                   data-testid={`dsettings-row-${tab}-${r.code}`}
                 >
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      data-testid={`dsettings-shown-${tab}-${r.code}`}
-                      checked={r.shown}
-                      onChange={(e) =>
-                        setTab(
-                          tab,
-                          rows.map((x) =>
-                            x.code === r.code
-                              ? { ...x, shown: e.target.checked }
-                              : x,
-                          ),
-                        )
-                      }
-                    />
-                    {label(cardsOf[r.code]!)}
-                  </label>
+                  <Switch label={label(cardsOf[r.code]!)} data-testid={`dsettings-shown-${tab}-${r.code}`} checked={r.shown} onChange={(e) => setTab( tab, rows.map((x) => x.code === r.code ? { ...x, shown: e.target.checked } : x, ), ) } />
                   <button
                     type="button"
                     className="btn btn-ghost p-1"
@@ -312,39 +302,14 @@ export function DashboardSettings() {
                     <ArrowDown size={14} />
                   </button>
                   {/* DB-R: the default width, left/right arrows of a half card and the heading above it, for everyone who has no layout of their own */}
-                  {r.half && (
-                    <>
-                      <button type="button" className="btn btn-ghost p-1" disabled={i === 0} title={t("dashWidgets.left_hint")} aria-label={t("dashWidgets.left", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-left-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, -1))}>
-                        <ArrowLeft size={14} className="rtl:hidden" />
-                        <ArrowRight size={14} className="hidden rtl:block" />
-                      </button>
-                      <button type="button" className="btn btn-ghost p-1" disabled={i === rows.length - 1} title={t("dashWidgets.right_hint")} aria-label={t("dashWidgets.right", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-right-${tab}-${r.code}`} onClick={() => setTab(tab, moveRow(rows, i, 1))}>
-                        <ArrowRight size={14} className="rtl:hidden" />
-                        <ArrowLeft size={14} className="hidden rtl:block" />
-                      </button>
-                    </>
-                  )}
-                  <button type="button" className="btn btn-ghost p-1" aria-pressed={!!r.half} title={r.half ? t("dashWidgets.width_full_hint") : t("dashWidgets.width_half_hint")} aria-label={t("dashWidgets.width", { name: label(cardsOf[r.code]!) })} data-testid={`dsettings-width-${tab}-${r.code}`} onClick={() => setTab(tab, toggleWidth(rows, r.code))}>
-                    {r.half ? <Columns2 size={14} /> : <Square size={14} />}
-                  </button>
-                  <input
-                    type="text"
-                    className="input w-40"
-                    maxLength={60}
-                    value={r.section ?? ""}
-                    placeholder={t("dashWidgets.section_placeholder")}
-                    title={t("dashWidgets.section_hint")}
-                    aria-label={t("dashWidgets.section", { name: label(cardsOf[r.code]!) })}
-                    data-testid={`dsettings-section-${tab}-${r.code}`}
-                    onChange={(e) => setTab(tab, setSection(rows, r.code, e.target.value))}
-                  />
+                  <CardRowControls row={r} rows={rows} index={i} label={label(cardsOf[r.code]!)} testid={(kind) => `dsettings-${kind}-${tab}-${r.code}`} set={(next) => setTab(tab, next)} />
                 </li>
               ))}
             </ol>
             {/* Add widget: a card of the catalogue that this tab hides, or a new custom metric (contract 0.15.594) */}
             <label className="flex flex-wrap items-center gap-2 text-sm" title={t("dashSettings.add_widget_hint")}>
               {t("dashSettings.add_widget")}
-              <select
+              <Select
                 className="input w-auto"
                 data-testid={`dsettings-add-${tab}`}
                 value=""
@@ -362,7 +327,7 @@ export function DashboardSettings() {
                   <option key={x.code} value={x.code}>{label(cardsOf[x.code]!)}</option>
                 ))}
                 <option value="__custom">{t("customWidgets.new")}</option>
-              </select>
+              </Select>
             </label>
           </fieldset>
         );
@@ -373,6 +338,7 @@ export function DashboardSettings() {
       {invalid && (
         <p
           role="alert"
+          id="dsettings-invalid"
           className="text-sm text-lateInk"
           data-testid="dsettings-invalid"
         >
@@ -382,7 +348,7 @@ export function DashboardSettings() {
       <UnsavedGuard scope="settings" dirty={!!draft && !invalid} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { ...toInput(cur), reason } }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       <button
         className="btn btn-accent"
-        data-testid="dsettings-save"
+        data-testid="dsettings-save" data-sui-save=""
         disabled={!draft || invalid}
         onClick={() => setOpen(true)}
       >

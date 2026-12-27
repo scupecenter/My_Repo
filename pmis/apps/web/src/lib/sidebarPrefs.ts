@@ -1,5 +1,5 @@
 import type { components } from '@/api/schema';
-import { ADMIN_ONLY, NAV } from '@/components/navItems';
+import { ADMIN_ONLY, NAV } from '@/lib/navItems';
 import type { Layout, NavHead, NavSub } from './navLayout';
 
 /**
@@ -13,7 +13,7 @@ export type BadgeStyle = NonNullable<UiNav['badge_style']>;
 export const BADGE_STYLES: BadgeStyle[] = ['full', 'dot', 'none'];
 
 /** Screens a person can never hide: Dashboard is the fixed first entry of the menu (it is the way home). */
-export const NEVER_HIDDEN: readonly string[] = ['dashboard'];
+const NEVER_HIDDEN: readonly string[] = ['dashboard'];
 export const isHideable = (key: string) => !NEVER_HIDDEN.includes(key);
 /** Device-local choice (Profile, My sidebar): whether the search box (Ctrl+K) also finds the screens hidden from the menu. Off by default. */
 export const PALETTE_HIDDEN_KEY = 'sham.palette.include_hidden';
@@ -81,6 +81,10 @@ export function applySidebarOverlay(layoutIn: Layout, prefs: UiNav | null | unde
   const layout = relocate(layoutIn, p);
   const hidden = new Set(p.hidden ?? []);
   const rank = new Map((p.order ?? []).map((k, i) => [k, i] as const));
+  // 12340: an order saved before the steering committee entry existed names PMO but not the committee; unnamed screens
+  // sort after named ones, which would drop the committee below PMO. It takes the place just above PMO instead (an
+  // explicit later order naming the committee is respected as saved).
+  if (!rank.has('steering_committee') && rank.has('pmo')) rank.set('steering_committee', rank.get('pmo')! - 0.5);
   const sortKeys = (keys: string[]): string[] => {
     const kept = keys.filter((k) => !hidden.has(k));
     if (!rank.size) return kept;
@@ -116,7 +120,7 @@ export function applySidebarOverlay(layoutIn: Layout, prefs: UiNav | null | unde
  * heading does not exist is ignored; the Admin heading keeps its place last unless the person never named it. Visibility only: the
  * permission list has already filtered the screens, and an admin-only screen is never movable (see `isMovable`).
  */
-export function relocate(layout: Layout, p: UiNav): Layout {
+function relocate(layout: Layout, p: UiNav): Layout {
   const moves = p.moves ?? {};
   const ids = new Set(layout.headings.map((h) => h.id));
   const eff = Object.entries(moves).filter(([, h]) => ids.has(h));

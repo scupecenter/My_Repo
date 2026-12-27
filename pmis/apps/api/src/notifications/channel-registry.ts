@@ -14,7 +14,6 @@ export const CHANNEL_KEYS: readonly ChannelKey[] = ["in_app", "email", "sms", "w
 
 /** The channels that send through a provider adapter (N-063). `mock` is the test adapter, not a user-facing channel. */
 export type MessengerChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
-export const MESSENGER_KEYS: readonly MessengerChannelKey[] = ["whatsapp", "sms", "telegram", "mock"];
 
 /** The maximum text length of a channel (SMS 480, the others 1000). */
 export const CHANNEL_MAX_TEXT: Record<MessengerChannelKey, number> = { whatsapp: 1000, sms: 480, telegram: 1000, mock: 1000 };
@@ -43,6 +42,8 @@ export interface SendResult {
   retry: boolean;
   http?: number;
   error?: string;
+  /** Provider Retry-After on a 429/503, seconds (AUTO-01 adaptive backoff). */
+  retryAfterSeconds?: number;
 }
 
 /** N-063: one provider adapter per messenger channel. `validate` reports settings errors shown on save; `send` never logs the secret. */
@@ -59,9 +60,9 @@ export interface ProviderAdapter {
 export type FetchLike = (
   url: string,
   init: { method: string; headers: Record<string, string>; body: string; redirect: "manual"; signal: AbortSignal },
-) => Promise<{ status: number; json(): Promise<unknown> }>;
+) => Promise<{ status: number; json(): Promise<unknown>; headers?: { get(name: string): string | null } }>;
 
-export const ADAPTER_TIMEOUT_MS = 10_000;
+const ADAPTER_TIMEOUT_MS = 10_000;
 
 /** 2xx ok; 408, 429 and 5xx are tried again; any other answer is permanent. */
 export function classify(status: number): { ok: boolean; retry: boolean } {
@@ -75,7 +76,7 @@ export async function postJson(
   url: string,
   headers: Record<string, string>,
   body: string,
-): Promise<{ http: number; json: Record<string, unknown> } | { error: string }> {
+): Promise<{ http: number; json: Record<string, unknown>; retryAfterSeconds?: number } | { error: string }> {
   if (!url.startsWith("https://")) return { error: "https only" };
   try {
     const res = await fetchFn(url, { method: "POST", headers, body, redirect: "manual", signal: AbortSignal.timeout(ADAPTER_TIMEOUT_MS) });
@@ -86,7 +87,10 @@ export async function postJson(
     } catch {
       json = {};
     }
-    return { http: res.status, json };
+    const retryAfter = res.headers?.get("retry-after");
+    const retryAfterSeconds = retryAfter && /^[0-9]{1,7}$/.test(retryAfter.trim())
+      ? Math.min(Number(retryAfter.trim()), 86400) : undefined;
+    return { http: res.status, json, retryAfterSeconds };
   } catch (e) {
     return { error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "request failed" };
   }
@@ -182,9 +186,7 @@ export function registerMessengerAdapter(adapter: MessengerAdapterInput): void {
   channelRegistry.register({ validate: () => null, ...adapter } as ProviderAdapter);
 }
 
-// ------------------------------------------------------------------ the text of a message
-export const TEMPLATE_PLACEHOLDERS = ["title", "event", "link", "at"] as const;
-export const DEFAULT_TEMPLATE = "{title}\n{link}";
+const DEFAULT_TEMPLATE = "{title}\n{link}";
 
 /** The words of the message: the template of the event, else the default of the channel, else the built-in one. No recipient, no body of the notice. */
 export function renderMessage(
@@ -202,12 +204,12 @@ export function renderMessage(
       ? payload.title
       : [payload.register_key, event].filter((x) => typeof x === "string" && x).join(": ");
   const raw = typeof payload.link === "string" ? payload.link : "";
-  const link = raw && raw.startsWith("/") && appBaseUrl ? appBaseUrl.replace(/\/+$/, "") + raw : raw;
+  const link = raw && raw.startsWith("/") && appBaseUrl ? appBaseUrl.replace(/([^/])\/+$/, "$1") + raw : raw;
   const at = typeof payload.at === "string" ? payload.at : "";
   const vals: Record<string, string> = { title, event, link, at };
   const text = tpl
     .replace(/\{(title|event|link|at)\}/g, (_m, k: string) => vals[k] ?? "")
-    .replace(/[ \t]+\n/g, "\n")
+    .split("\n").map((l) => l.trimEnd()).join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
   return text.length > maxLen ? text.slice(0, maxLen - 1) + "…" : text;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScoreTrend } from '@/components/ScoreHistory';
 import { ApiError } from '@/api/client';
-import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
+import { FACTORS, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { useRagThresholds } from '@/api/ragThresholds';
@@ -33,6 +33,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
         {settings.data?.can_edit && <button className="btn ms-auto" data-testid="score-adjust" onClick={() => setOpen(true)}>{t('companyScore.adjust')}</button>}
       </div>
       <table className="w-full text-sm">
+        <caption className="sr-only">{t('companyScore.title')}</caption>
         <thead className="text-mute"><tr><th className="p-2 text-start">{t('companyScore.factor')}</th><th className="p-2 text-start">{t('companyScore.value')}</th><th className="p-2 text-start">{t('companyScore.weight')}</th></tr></thead>
         <tbody>
           {FACTORS.map((f) => {
@@ -74,15 +75,3 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
   );
 }
 
-export function CompanyScoreCard({ partyId }: { partyId: string }) {
-  const { t } = useTranslation();
-  const q = useCompanyScore(partyId);
-  if (q.error instanceof ApiError && q.error.status === 403) return null;
-  return (
-    <section className="card space-y-2 p-4" data-testid="company-score">
-      <h2 className="font-bold">{t('companyScore.title')}</h2>
-      <p className="text-sm text-mute">{t('companyScore.note')}</p>
-      {q.data && <CompanyScoreBody s={q.data} bound={q.data.adjust_bound} />}
-    </section>
-  );
-}

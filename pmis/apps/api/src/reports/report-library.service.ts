@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { mapDbError } from '../common/db-errors';
 import { parse, uuidSchema } from '../common/zod';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 import { isValidFolderName, normalizeTagSlug, type LibraryFolderRow, type LibraryReport } from './report-library';
 
 /**
@@ -32,19 +32,11 @@ export interface LibraryDto {
 }
 
 @Injectable()
-export class ReportLibraryService {
-  constructor(private readonly db: DbService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class ReportLibraryService extends DoorService {
+  constructor(db: DbService) {
+    super(db);
   }
+
 
   /** The library in one call: folders, tags and the readable reports, with favourites merged in. */
   async library(q: Record<string, unknown>): Promise<LibraryDto> {

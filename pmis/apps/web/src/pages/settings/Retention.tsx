@@ -1,10 +1,11 @@
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useLegalHold, useRetention, useSetLegalHold, useSetRetention } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { fieldErrors } from '@/lib/fields';
+import { fieldErrors, fieldAria } from '@/lib/fields';
 import { isReduction, RETENTION_MIN, retentionErrors } from '@/lib/policy';
 import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
@@ -28,15 +29,16 @@ export function Retention() {
     <section className="card space-y-3 p-4" data-testid="page-retention">
       <h2 className="font-bold">{t('ret.title')}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="text-sm font-semibold">{t('ret.system')}<input type="number" className="input mt-1 font-normal" data-testid="ret-system" value={v.sys} onChange={(e) => setF({ ...v, sys: e.target.value })} />
+        <label className="text-sm font-semibold">{t('ret.system')}<input type="number" className="input mt-1 font-normal" data-testid="ret-system" value={v.sys} onChange={(e) => setF({ ...v, sys: e.target.value })}  {...fieldAria(errs, '/system_log_days')}/>
           <span className="text-xs font-normal text-mute" data-testid="ret-system-min">{t('ret.minimum', { min: RETENTION_MIN.system_log_days })}</span><FieldErr errs={errs} path="/system_log_days" /></label>
-        <label className="text-sm font-semibold">{t('ret.security')}<input type="number" className="input mt-1 font-normal" data-testid="ret-security" value={v.sec} onChange={(e) => setF({ ...v, sec: e.target.value })} />
+        <label className="text-sm font-semibold">{t('ret.security')}<input type="number" className="input mt-1 font-normal" data-testid="ret-security" value={v.sec} onChange={(e) => setF({ ...v, sec: e.target.value })}  {...fieldAria(errs, '/security_log_days')}/>
           <span className="text-xs font-normal text-mute" data-testid="ret-security-min">{t('ret.minimum', { min: RETENTION_MIN.security_log_days })}</span><FieldErr errs={errs} path="/security_log_days" /></label>
-        <label className="text-sm font-semibold">{t('ret.audit')}<input type="number" className="input mt-1 font-normal" data-testid="ret-audit" value={v.aud} onChange={(e) => setF({ ...v, aud: e.target.value })} />
+        <label className="text-sm font-semibold">{t('ret.audit')}<input type="number" className="input mt-1 font-normal" data-testid="ret-audit" value={v.aud} onChange={(e) => setF({ ...v, aud: e.target.value })}  {...fieldAria(errs, '/audit_log_days')}/>
           <span className="text-xs font-normal text-mute" data-testid="ret-audit-min">{t('ret.minimum', { min: RETENTION_MIN.audit_log_days })}</span><FieldErr errs={errs} path="/audit_log_days" /><span className="text-xs font-normal text-mute">{t('ret.audit_note')}</span></label>
       </div>
       {reduce && <div role="alert" className="flex gap-2 rounded-md bg-waitBg p-3 text-sm text-waitInk" data-testid="ret-warning"><AlertTriangle size={16} />{t('ret.warning')}</div>}
-      <button className="btn btn-accent" data-testid="ret-save" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <button className="btn btn-accent" data-testid="ret-save" data-sui-save="" disabled={Object.keys(retentionErrors(next)).length > 0 || !f} onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <UnsavedGuard scope="settings" dirty={!!f && Object.keys(retentionErrors(next)).length === 0} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, body: { reason, ...next } }, { onSuccess: () => { setF(null); res(true); }, onError: () => res(false) }))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="ret-dialog" title={t('ret.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) => set.mutate({ version: cur.version, body: { reason, ...next } }, { onSuccess: () => { toast(t(reduce ? 'ret.saved_reduced' : 'settings.audited')); setOpen(false); setF(null); } })}>

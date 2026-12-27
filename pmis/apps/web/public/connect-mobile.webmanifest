@@ -1,8 +1,8 @@
 {
   "id": "/connect/",
-  "name": "Sham PMIS Connect",
+  "name": "Sham EPM Connect",
   "short_name": "Connect",
-  "description": "Sham PMIS Connect: chat, channels, meetings and calls, installable on the phone.",
+  "description": "Sham EPM Connect: chat, channels, meetings and calls, installable on the phone.",
   "lang": "en",
   "dir": "auto",
   "start_url": "/connect/chat",

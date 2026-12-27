@@ -242,7 +242,7 @@ export const warehouseHandlers = [
     const id = Number(params.id), cur = VENDORS.get(id);
     VENDORS.set(id, { v: (b.wl_vendor ?? null) as string | null, n: (cur?.n ?? 0) + 1 });
     const gaps = W().gaps.regions_without_wl_vendor.filter((r: number) => r !== id);
-    W().gaps.regions_without_wl_vendor = b.wl_vendor ? gaps : [...gaps, id].sort();
+    W().gaps.regions_without_wl_vendor = b.wl_vendor ? gaps : [...gaps, id].sort((a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0));
     return HttpResponse.json({ region_id: id, wl_vendor: b.wl_vendor ?? null, version: (cur?.n ?? 0) + 1 });
   }),
   // Contract 0.15.1541: suppliers of an item.

@@ -30,7 +30,7 @@ const INPUT_TYPES = new Set(['checkbox', 'radio', 'text']);
 const IMG_DATA = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i;
 const CSS_DATA = /^data:(font\/[a-z0-9.+-]+|application\/(x-)?font-[a-z0-9.+-]+|application\/font-woff2?|image\/(png|jpe?g|gif|webp));base64,[A-Za-z0-9+/=]+$/i;
 /** The neutral stand-in of a placeholder while a template is checked (a value the render fills later). */
-export const PLACEHOLDER_TOKEN = 'w5plh';
+const PLACEHOLDER_TOKEN = 'w5plh';
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', colon: ':', tab: '\t', newline: '\n', sol: '/', lpar: '(', rpar: ')' };
 
@@ -48,7 +48,7 @@ function decodeEntities(v: string): string {
 const escAttr = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 /** Text: `<` and `>` escaped; a `&` that does not start a character reference becomes `&amp;`. */
 const escText = (t: string) => t.replace(/&(?!(#[0-9]{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- control characters are the point of this check
 const squash = (v: string) => v.replace(/[\u0000-\u0020\u007f-\u00a0\u00ad\u200b-\u200f\u2028\u2029\ufeff]/g, '');
 
 export interface SanitizeResult {
@@ -95,9 +95,9 @@ function nextDelimiter(s: string): (from: number) => number {
 }
 
 /** CSS of a style element or attribute: no comments, no `<`, no escapes, no @import, no expression or binding, url() only to embedded fonts and images. */
-export function sanitizeCss(css: string, removed: string[], template = false): string {
+function sanitizeCss(css: string, removed: string[], template = false): string {
   // the marker of a kept url() (below) never comes from the input
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- control characters are the point of this check
   let out = css.replace(/\u0001/g, '').replace(/\/\*[\s\S]*?(\*\/|$)/g, ' ');
   if (out.includes('\\')) { removed.push('css: escape'); out = out.replace(/\\/g, ''); }
   if (out.includes('<')) { removed.push('css: <'); out = out.replace(/</g, ''); }
@@ -113,7 +113,7 @@ export function sanitizeCss(css: string, removed: string[], template = false): s
   out = out.replace(/url\s*\(/gi, () => { removed.push('css: url()'); return 'none('; });
   out = out.replace(/(image-set|src)\s*\(/gi, (m) => { removed.push(`css: ${m.toLowerCase()}`); return 'none('; });
   // the url() kept above carry a marker until here, so the second pass does not meet them
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- control characters are the point of this check
   return out.replace(/\u0001\(/g, 'url(');
 }
 

@@ -1,7 +1,7 @@
 /**
  * Report definition templates (C1-2, migration 10261): pure helpers, unit-tested without a database.
- * Mirror: pmis/apps/web/src/reports/report-template.ts keeps the same validation for the web; keep
- * the two copies identical.
+ * One owner (jscpd wave 2): the web module re-exports this file, so the
+ * validation/helpers exist once for API and web.
  */
 
 type TemplateScopeType = 'organisation' | 'team' | 'project';

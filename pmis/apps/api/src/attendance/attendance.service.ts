@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
-import { mapDbError } from '../common/db-errors';
-import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { DoorService } from '../platform/db-door';
 import { payrollCsv, type PayrollRow } from './attendance.csv';
 
 type Json = Record<string, unknown>;
@@ -71,27 +70,29 @@ const adjustSchema = z
   .refine((b) => b.in_at !== undefined || b.out_at !== undefined, { message: 'in_at or out_at is required' });
 const decideManySchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(50), approve: z.boolean(), note: z.string().min(3).max(500) }).strict();
 const statusSchema = z.enum(['pending', 'decided', 'all']);
+const perspectiveSchema = z.enum(['pmo', 'project']);
+// PMO register linkage (9490): all-or-none is enforced again in the database door and by CHECK;
+// a partial set is refused here before any door is called.
+const linkageSchema = z.object({
+  kind: z.enum(['attendance', 'timesheet']),
+  id: z.string().uuid(),
+  project_id: z.string().uuid().nullable().optional(),
+  plan_item_id: z.string().uuid().nullable().optional(),
+  pmo_request_ref: z.string().trim().min(3).max(200).nullable().optional(),
+  responsible_id: z.string().uuid().nullable().optional(),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+}).strict();
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const yearSchema = z.string().regex(/^(20\d{2}|2100)$/);
 const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 /** M4 Attendance (migration 9416, contract 0.15.9416). The database decides every rule (site access, radius, accuracy, one open punch); this only carries the call. */
 @Injectable()
-export class AttendanceService {
-  constructor(private readonly db: DbService) {}
-
-  private async run<T>(sql: Prisma.Sql): Promise<T> {
-    try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
-      return rows[0]?.r as T;
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      if (/precondition_failed/.test(msg)) throw new ProblemException(412, 'precondition_failed', { detail: 'The settings changed since you read them. Reload and try again.' });
-      const p = mapDbError(e);
-      if (p) throw p;
-      throw e;
-    }
+export class AttendanceService extends DoorService {
+  constructor(db: DbService) {
+    super(db, { preconditionDetail: 'The settings changed since you read them. Reload and try again.' });
   }
+
 
   today(): Promise<Json> {
     return this.run<Json>(Prisma.sql`SELECT attendance_today() AS r`);
@@ -158,6 +159,21 @@ export class AttendanceService {
 
   payroll(month: unknown): Promise<Json> {
     return this.run<Json>(Prisma.sql`SELECT attendance_payroll(${parse(monthSchema, month)}::text) AS r`);
+  }
+
+  /** One central register, two perspectives (9490): PMO sees all it is allowed, a project only its own. */
+  register(perspective: unknown, projectId: unknown, from: unknown, to: unknown, search: unknown): Promise<Json> {
+    const p = perspective === undefined || perspective === '' ? 'pmo' : parse(perspectiveSchema, perspective);
+    const pid = projectId === undefined || projectId === '' ? null : parse(z.string().uuid(), projectId);
+    const f = from === undefined || from === '' ? null : parse(dateSchema, from);
+    const t = to === undefined || to === '' ? null : parse(dateSchema, to);
+    const q = search === undefined || search === '' ? null : parse(z.string().trim().min(1).max(120), search);
+    return this.run<Json>(Prisma.sql`SELECT attendance_pmo_register(${p}::text, ${pid}::uuid, ${f}::date, ${t}::date, ${q}::text) AS r`);
+  }
+
+  linkageSet(raw: unknown): Promise<Json> {
+    const b = parse(linkageSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT attendance_pmo_linkage_set(${b.kind}::text, ${b.id}::uuid, ${b.project_id ?? null}::uuid, ${b.plan_item_id ?? null}::uuid, ${b.pmo_request_ref ?? null}::text, ${b.responsible_id ?? null}::uuid, ${b.due_date ?? null}::date) AS r`);
   }
 
   async payrollCsv(month: unknown): Promise<string> {

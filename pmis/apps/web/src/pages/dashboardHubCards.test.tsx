@@ -48,6 +48,7 @@ describe('HubCardsCard (FINAL-D1)', () => {
     const s = await api.get<{ version: number }>('/settings/dashboard/portfolio');
     await api.put('/settings/dashboard/portfolio', { version: s.version, body: { enabled: true, reason: 'Turn the portfolio on for the programme' } });
     show(ops({}));
-    expect(await screen.findByTestId('dash-hub-portfolio')).toHaveTextContent('1');
+    // the one portfolio rollup mock carries two projects (north, south)
+    expect(await screen.findByTestId('dash-hub-portfolio')).toHaveTextContent('2');
   });
 });

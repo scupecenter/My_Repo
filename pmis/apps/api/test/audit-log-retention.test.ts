@@ -3,7 +3,7 @@ import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, loggedIn, makeUser, startApp } from './helpers';
 import { LogsService } from '../src/logs/logs.service';
-import { JobRunsService } from '../src/logs/job-runs.service';
+import { JobRunsService } from '../src/jobs/job-runs.service';
 import { plainAdmin } from './wf-helpers';
 
 /**

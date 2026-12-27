@@ -48,3 +48,21 @@ parsed, and loopback is refused in every IPv6 spelling. Inbound
 APPROVE/REJECT still pass `step_up=false` to `reg_transition_record`: a
 final approval that requires step-up is refused and recorded, never
 bypassed.
+
+Union with current main (2026-12-27): outbound WhatsApp/Telegram/SMS
+adapters and channel settings are package 16 and already merged
+(`integrations/channels.ts`, OutboundChannelsCard), so the carrier's
+duplicate outbound files are dropped; package 45 keeps inbound + SMPP
+only. The screen mounts in the unified Integrations & Connectors tab
+(Settings > Security > Integrations). Enabling requires a fresh (24h)
+successful Test Connection; the fingerprint gate is also enforced at
+every use door (WhatsApp verify/webhook, Telegram, SMS, SMPP bind), so
+any later edit or secret rotation refuses inbound until retested.
+Field mapping is configurable (`ref_fields`, custom fields included);
+the conflict policy is refuse-as-ambiguous, never first-match. WhatsApp
+button/interactive replies may drive commands; other media types are
+recorded as replies naming their type. Full delete first drops the
+Telegram webhook registration (pinned-https, best-effort), then wipes
+config and every sealed secret; recorded inbound messages stay as the
+read-only delivery history. SMPP rebind backs off exponentially
+(60s doubling, 15-minute cap).

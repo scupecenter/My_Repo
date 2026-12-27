@@ -12,7 +12,7 @@ export class ODataError extends Error {
 
 export interface ODataQuery { top?: number; skip: number; select?: string[]; orderby: { col: string; dir: 'asc' | 'desc' }[]; count: boolean; filter?: FNode }
 
-export type FNode =
+type FNode =
   | { t: 'or' | 'and'; a: FNode; b: FNode } | { t: 'not'; a: FNode }
   | { t: 'cmp'; op: 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le'; col: string; v: string | number | boolean | null | { d: string } }
   | { t: 'fn'; fn: 'contains' | 'startswith' | 'endswith'; col: string; v: string };
@@ -60,7 +60,7 @@ function lex(s: string): Tok[] {
   return out;
 }
 
-export function parseFilter(src: string, codes: Set<string>): FNode {
+function parseFilter(src: string, codes: Set<string>): FNode {
   const t = lex(src); let p = 0;
   const peek = () => t[p]; const next = () => t[p++];
   const isId = (v: string) => peek()?.k === 'id' && peek()?.v === v;
@@ -94,7 +94,7 @@ export function parseFilter(src: string, codes: Set<string>): FNode {
 
 type Row = Record<string, unknown>;
 const cmp = (a: unknown, b: unknown): number => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a ?? '').localeCompare(String(b ?? '')));
-export function matches(n: FNode, r: Row): boolean {
+function matches(n: FNode, r: Row): boolean {
   switch (n.t) {
     case 'and': return matches(n.a, r) && matches(n.b, r);
     case 'or': return matches(n.a, r) || matches(n.b, r);

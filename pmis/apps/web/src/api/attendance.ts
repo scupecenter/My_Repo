@@ -14,7 +14,7 @@ export interface AttendanceEntry {
 }
 export interface AttendanceToday { enabled: boolean; off_site_clock_enabled?: boolean; open: AttendanceEntry | null; recent: AttendanceEntry[] }
 export interface AttendanceSite { site_id: string; site_code: string; latitude: number | null; longitude: number | null; has_coords: boolean; radius_m: number; open_tasks: number; can_clock: boolean; reason?: 'no_plan' | 'outside_dates' | null; plan_start?: string | null; plan_end?: string | null }
-export interface AttendanceShift { code: string; start: string; end: string; grace_min?: number; name_en?: string | null; name_ar?: string | null }
+interface AttendanceShift { code: string; start: string; end: string; grace_min?: number; name_en?: string | null; name_ar?: string | null }
 export interface AttendanceConfig {
   version: number; enabled: boolean; clock_in_enabled: boolean; clock_out_enabled: boolean;
   radius_m: number; site_radius: Record<string, number>; beyond_radius: 'refuse' | 'mark_off_site';
@@ -34,13 +34,36 @@ export interface AttendancePosition { site_id?: string; latitude: number; longit
 export const useAttendanceToday = () => useQuery({ queryKey: ['attendance', 'today'], queryFn: () => api.get<AttendanceToday>('/me/attendance') });
 export const useAttendanceSites = (enabled: boolean) => useQuery({ queryKey: ['attendance', 'sites'], enabled, queryFn: () => api.get<{ items: AttendanceSite[] }>('/me/attendance/sites') });
 export const useAttendanceConfig = () => useQuery({ queryKey: ['attendance', 'config'], queryFn: () => api.get<AttendanceConfig>('/admin/attendance/config') });
-export type AttendanceReason = 'pending_decision' | 'out_of_range' | 'missing_clock_out' | 'late' | 'on_absence' | 'on_holiday';
+type AttendanceReason = 'pending_decision' | 'out_of_range' | 'missing_clock_out' | 'late' | 'on_absence' | 'on_holiday';
 export interface AttendanceExceptionItem extends AttendanceEntry { reasons: AttendanceReason[] }
 export const useAttendanceExceptions = (from: string, to: string) => useQuery({ queryKey: ['attendance', 'exceptions', from, to], queryFn: () => api.get<{ from: string; to: string; items: AttendanceExceptionItem[] }>('/admin/attendance/exceptions', { query: { from, to } }) });
+export interface AttendancePmoLinkage { project_ref: string | null; plan_item_ref: string | null; pmo_request_ref: string | null; responsible_ref: string | null; due_date: string | null }
+interface AttendanceRegisterItem extends AttendanceEntry { display_name?: string; project_id: string | null; project_code: string | null; state: string; linkage: AttendancePmoLinkage }
+export interface AttendanceRegister {
+  perspective: 'pmo' | 'project'; project_id: string | null; from: string; to: string;
+  totals: { entries: number; open: number; pending: number; approved: number; rejected: number; on_site: number; people: number; linked: number };
+  items: AttendanceRegisterItem[];
+  timesheets: { totals: { weeks: number; submitted: number; approved: number; returned: number; linked: number };
+    items: { id: string; person_id: string; display_name: string; week_start: string; state: string; linkage: AttendancePmoLinkage }[] };
+}
+/** One central register, two perspectives (9490): PMO all allowed, a project only its own. */
+export const useAttendanceRegister = (perspective: 'pmo' | 'project', projectId?: string, from?: string, to?: string) =>
+  useQuery({ queryKey: ['attendance', 'register', perspective, projectId ?? '', from ?? '', to ?? ''],
+    queryFn: () => api.get<AttendanceRegister>('/admin/attendance/register', { query: { perspective, ...(projectId ? { project_id: projectId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) } }) });
 export const useAttendanceDaily = (date: string) => useQuery({ queryKey: ['attendance', 'daily', date], queryFn: () => api.get<AttendanceDaily>('/admin/attendance/daily', { query: { date } }) });
 export const useAttendanceHolidays = (year: number) => useQuery({ queryKey: ['attendance', 'holidays', year], queryFn: () => api.get<AttendanceHolidays>('/admin/attendance/holidays', { query: { year: String(year) } }) });
 
 const useInvalidate = () => { const qc = useQueryClient(); return () => { void qc.invalidateQueries({ queryKey: ['attendance'] }); }; };
+export interface AttendanceLinkageInput { kind: 'attendance' | 'timesheet'; id: string; project_id: string | null; plan_item_id: string | null; pmo_request_ref: string | null; responsible_id: string | null; due_date: string | null }
+export interface AttendanceLinkageResult { kind: 'attendance' | 'timesheet'; id: string; linkage: AttendancePmoLinkage }
+/** Assign or clear (all five null) the PMO linkage of one register row; the door (9490) validates and audits. */
+export const useSetAttendanceLinkage = () => {
+  const inv = useInvalidate();
+  return useMutation<AttendanceLinkageResult, ApiError, AttendanceLinkageInput>({
+    mutationFn: (body) => api.post('/admin/attendance/linkage', { body }),
+    onSettled: inv,
+  });
+};
 export const useClockIn = () => { const inv = useInvalidate(); return useMutation<AttendanceEntry, ApiError, AttendancePosition>({ mutationFn: (body) => api.post('/me/attendance/clock-in', { body }), onSettled: inv }); };
 export const useClockOut = () => { const inv = useInvalidate(); return useMutation<AttendanceEntry, ApiError, AttendancePosition>({ mutationFn: (body) => api.post('/me/attendance/clock-out', { body }), onSettled: inv }); };
 export const useSaveAttendanceConfig = () => {

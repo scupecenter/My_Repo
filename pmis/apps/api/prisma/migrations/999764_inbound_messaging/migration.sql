@@ -15,7 +15,7 @@ SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('notifications.inbound',
-   '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"sender_map":[],"last_test":null}'::jsonb,
+   '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"ref_fields":["ref","code","number","ticket_ref","permit_ref"],"sender_map":[],"last_test":null}'::jsonb,
    'Inbound messaging (999764, package 45): WhatsApp/Telegram/SMS replies, commands, statuses + SMPP bind. Sealed secrets, off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -34,14 +34,14 @@ DO $$ BEGIN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('notifications.inbound', 'notifications', 'object',
-       '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"sender_map":[],"last_test":null}'::jsonb,
-       'inbound_config_save', '/settings/alerts/outbound',
+       '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"ref_fields":["ref","code","number","ticket_ref","permit_ref"],"sender_map":[],"last_test":null}'::jsonb,
+       'inbound_config_save', '/settings/security/integrations',
        'Inbound messaging (999764): enable switch, SMPP host/port/system id, WhatsApp phone number id, sender mapping; channel secrets sealed write-only, enabling requires a fingerprint-matched Test Connection.',
        'inbound messaging (999764)', now(), ARRAY['global'],
-       '{"required_keys":["enabled","smpp_host","smpp_port","smpp_system_id","whatsapp_phone_number_id","allow_inbound_decisions","sender_map","last_test"]}'::jsonb,
+       '{"required_keys":["enabled","smpp_host","smpp_port","smpp_system_id","whatsapp_phone_number_id","allow_inbound_decisions","ref_fields","sender_map","last_test"]}'::jsonb,
        '{"control":"json","section":"notifications/inbound","label_en":"Inbound WhatsApp/Telegram/SMS/SMPP","label_ar":"الوارد WhatsApp وTelegram وSMS وSMPP","order":766}'::jsonb,
        '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
-       '[{"surface":"web","route":"/settings/alerts/outbound","en":"Inbound messaging settings","ar":"إعدادات الرسائل الواردة"}]'::jsonb)
+       '[{"surface":"web","route":"/settings/security/integrations","en":"Inbound messaging settings","ar":"إعدادات الرسائل الواردة"}]'::jsonb)
     ON CONFLICT (key) DO UPDATE SET group_name = EXCLUDED.group_name, kind = EXCLUDED.kind,
       default_value = EXCLUDED.default_value, owner_door = EXCLUDED.owner_door, screen = EXCLUDED.screen,
       description = EXCLUDED.description, source = EXCLUDED.source, scopes = EXCLUDED.scopes,
@@ -231,7 +231,7 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
   VALUES ('notifications.inbound',
-    '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"sender_map":[],"last_test":null}'::jsonb,
+    '{"enabled":false,"smpp_host":null,"smpp_port":2775,"smpp_system_id":null,"whatsapp_phone_number_id":null,"allow_inbound_decisions":false,"ref_fields":["ref","code","number","ticket_ref","permit_ref"],"sender_map":[],"last_test":null}'::jsonb,
     'Inbound messaging (999764, package 45).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now();
   PERFORM public.log_audit_write('inbound_wipe', 'setting', 'notifications.inbound', NULL,
@@ -255,6 +255,7 @@ DECLARE
   v_ref text := nullif(upper(btrim(coalesce(p ->> 'ref', ''))), '');
   v_sender text := coalesce(p ->> 'from', '');
   cfg jsonb := public.inbound_config_get();
+  v_fields text[];
   v_user uuid;
   rec public.register_records%ROWTYPE;
   msg public.inbound_messages%ROWTYPE;
@@ -276,25 +277,29 @@ BEGIN
      AND u.status = 'active' AND u.deleted_at IS NULL AND NOT u.is_break_glass
    WHERE m ->> 'channel' = v_channel AND m ->> 'from' = v_sender
      AND (m ->> 'user_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+  -- Field mapping: the configured register data fields (custom fields
+  -- included, Settings ref_fields) may carry the ticket/permit ref.
+  SELECT coalesce(array_agg(DISTINCT f), ARRAY['ref','code','number','ticket_ref','permit_ref'])
+    INTO v_fields
+    FROM jsonb_array_elements_text(coalesce(cfg -> 'ref_fields',
+      '["ref","code","number","ticket_ref","permit_ref"]'::jsonb)) f
+   WHERE f ~ '^[a-z][a-z0-9_]{0,63}$';
   IF v_ref IS NOT NULL THEN
-    -- Field mapping: any reference field may carry the ticket/permit ref.
     -- The same ref on two different logical records is ambiguous and is
     -- refused below, never silently applied to the first match.
     SELECT r.* INTO rec
       FROM public.register_records r
      WHERE r.state <> 'voided'
-       AND v_ref IN (upper(coalesce(r.data ->> 'ref', '')), upper(coalesce(r.data ->> 'code', '')),
-                     upper(coalesce(r.data ->> 'number', '')), upper(coalesce(r.data ->> 'ticket_ref', '')),
-                     upper(coalesce(r.data ->> 'permit_ref', '')))
+       AND EXISTS (SELECT 1 FROM unnest(v_fields) fld
+                    WHERE upper(coalesce(r.data ->> fld, '')) = v_ref)
      ORDER BY (r.state IN ('in_review','in_approval')) DESC, r.is_current DESC,
               r.version_no DESC, r.updated_at DESC
      LIMIT 1;
     IF rec.id IS NOT NULL AND EXISTS (
       SELECT 1 FROM public.register_records r2
        WHERE r2.entity_id <> rec.entity_id AND r2.state <> 'voided'
-         AND v_ref IN (upper(coalesce(r2.data ->> 'ref', '')), upper(coalesce(r2.data ->> 'code', '')),
-                       upper(coalesce(r2.data ->> 'number', '')), upper(coalesce(r2.data ->> 'ticket_ref', '')),
-                       upper(coalesce(r2.data ->> 'permit_ref', '')))) THEN
+         AND EXISTS (SELECT 1 FROM unnest(v_fields) fld
+                      WHERE upper(coalesce(r2.data ->> fld, '')) = v_ref)) THEN
       v_state := 'refused';
       v_detail := 'reference is ambiguous: more than one ticket/permit/register record carries it';
       rec := NULL;

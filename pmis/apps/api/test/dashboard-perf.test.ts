@@ -159,5 +159,7 @@ describe('1000 sites', () => {
       // The statement of dash_sec_delay (starts with WITH wm AS) is shown in full; the others only their first lines.
       for (const m of real) log(`plan: ${m.includes('WITH wm AS') ? m.slice(0, 16000) : m.slice(0, 1500)}`);
     } catch (e) { log(`auto_explain: failed ${String(e).slice(0, 200)}`); }
+    const diagCheck = await admin.api.call('get', '/dashboard');
+    expect(diagCheck.status).toBe(200);
   }, 180_000);
 });

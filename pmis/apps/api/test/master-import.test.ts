@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import ExcelJS from 'exceljs';
+import * as Xlsx from './workbook';
 import { createHash, randomBytes } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import request from 'supertest';
@@ -42,7 +42,7 @@ const day = (iso: string): Date => new Date(`${iso}T00:00:00.000Z`);
 
 /** A Master workbook as the owner keeps it: three header rows, a SUBTOTAL row, data rows from row 5, the Setting sheet with Project Staff. No _tpl. */
 async function masterFile(rows: Record<string, Cell>[], o: { staff?: [string, string, string][]; dropHeader?: string; rename?: Record<string, string>; sheets?: string[]; noMaster?: boolean; tpl?: boolean } = {}): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
+  const wb = new Xlsx.Workbook();
   wb.addWorksheet('Guide').getCell('A1').value = 'Guide';
   if (!o.noMaster) {
     const ws = wb.addWorksheet('Master');
@@ -56,7 +56,7 @@ async function masterFile(rows: Record<string, Cell>[], o: { staff?: [string, st
     rows.forEach((r, i) => {
       for (const [L, v] of Object.entries(r)) {
         const cell = ws.getCell(`${L}${5 + i}`);
-        cell.value = v as ExcelJS.CellValue;
+        cell.value = v as Xlsx.CellValue;
         if (v instanceof Date || (typeof v === 'object' && (v as { result?: unknown }).result instanceof Date)) cell.numFmt = 'yyyy-mm-dd';
       }
     });
@@ -107,7 +107,7 @@ async function fixture(): Promise<Fixture> {
 }
 
 describe('legacy Master import: identification, preview and the comparison report (Q1, Q211)', () => {
-  it('identifies the file by its sheets and headers, compares every cell with Sham PMIS, writes nothing, keeps the original and logs the use', async () => {
+  it('identifies the file by its sheets and headers, compares every cell with Sham EPM, writes nothing, keeps the original and logs the use', async () => {
     const admin = await plainAdmin(app, db);
     const f = await fixture();
     const buf = await masterFile([
@@ -141,7 +141,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect((await diffsOf(admin.api, run.id, '&kind=exception')).every((x) => x.kind === 'exception')).toBe(true);
     expect((await diffsOf(admin.api, run.id, `&site_code=${f.other.code}`)).every((x) => x.site_code === f.other.code)).toBe(true);
 
-    // nothing changed in Sham PMIS
+    // nothing changed in Sham EPM
     expect(await taskRow(db, f.b4)).toMatchObject({ state: 'open', actual_date: null });
     // the use is audited and in the System Log; the original is kept as uploaded
     const au = await q<{ after: Record<string, any> }>(db, `SELECT after FROM audit_log WHERE action = 'master_import.preview' AND entity_id = $1`, [run.id]);
@@ -201,7 +201,7 @@ describe('legacy Master import: identification, preview and the comparison repor
       if (done && (done.status === 'done' || done.status === 'failed')) break;
       await sleep(100);
     }
-    expect(done).toMatchObject({ status: 'done' });
+    expect(done, `full Master export job: ${JSON.stringify(done)}`).toMatchObject({ status: 'done' });
     const dl = await getBinary(admin.api, `/exports/master/${start.body.id}/download`);
     expect(dl.status).toBe(200);
     expect(dl.headers['content-disposition']).toMatch(/PMIS_Site_Master_\d{8}\.xlsx/);

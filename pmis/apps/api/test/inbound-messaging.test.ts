@@ -127,7 +127,7 @@ describe("inbound messaging 45 completion", () => {
 
 import { readFileSync } from "node:fs";
 import {
-  inboundConfig, inboundConfigError, senderMapError,
+  inboundConfig, inboundConfigError, inboundTestFresh, senderMapError,
 } from "../src/notifications/inbound-messaging.rules";
 import { smppAddressBlocked } from "../src/notifications/smpp-client";
 
@@ -138,7 +138,7 @@ describe("inbound messaging 45 review repairs", () => {
     expect(parseTelegramUpdate({ update_id: 2, message: { ...base, chat: { id: -9, type: "supergroup" } } })).toBeNull();
     expect(parseTelegramUpdate({ update_id: 3, message: { ...base, from: { id: 7, is_bot: true } } })).toBeNull();
   });
-  it("WhatsApp parses text only and captures the destination phone number id", () => {
+  it("WhatsApp records non-text as a reply and captures the destination phone number id", () => {
     const parsed = parseWhatsappWebhook({ entry: [{ changes: [{ value: {
       metadata: { phone_number_id: "12345" },
       messages: [
@@ -147,8 +147,10 @@ describe("inbound messaging 45 review repairs", () => {
         { id: "", from: "2189", type: "text", text: { body: "ACK T-2" } },
       ],
     } }] }] });
-    expect(parsed.messages).toHaveLength(1);
-    expect(parsed.messages[0]?.to).toBe("12345");
+    expect(parsed.messages).toHaveLength(2);
+    expect(parsed.messages[0]?.command).toBe("reply");
+    expect(parsed.messages[0]?.text).toBe("[image]");
+    expect(parsed.messages[1]?.to).toBe("12345");
   });
   it("sender map refuses conflicts, duplicates and non-uuid users", () => {
     const u1 = "11111111-1111-4111-8111-111111111111";
@@ -235,8 +237,36 @@ describe("inbound messaging 45 review repairs", () => {
     expect(sql).toContain("automation_emit_event('notifications', 'inbound_' || v_command");
     expect(sql).not.toContain("INSERT INTO public.automation_event_outbox");
     expect(sql).not.toContain("subject_key");
-    expect(sql).toContain("'\"enabled\":false");
+    expect(sql).toContain('{"enabled":false');
     expect(sql).toContain("inbound_config_save_with_secrets");
     expect(sql).toContain("mapped_user_id uuid REFERENCES public.users(id)");
+  });
+});
+
+describe("inbound messaging 45 union repairs", () => {
+  it("Test Connection freshness is 24 hours", () => {
+    const now = Date.parse("2026-12-27T12:00:00Z");
+    expect(inboundTestFresh({ fingerprint: "x", ok: true, at: "2026-12-27T11:00:00Z" }, now)).toBe(true);
+    expect(inboundTestFresh({ fingerprint: "x", ok: true, at: "2026-12-26T11:59:59Z" }, now)).toBe(false);
+    expect(inboundTestFresh({ fingerprint: "x", ok: false, at: "2026-12-27T11:00:00Z" }, now)).toBe(false);
+    expect(inboundTestFresh(null, now)).toBe(false);
+  });
+  it("ref_fields field mapping accepts custom fields and refuses bad names", () => {
+    expect(inboundConfig({ ref_fields: ["ref", "custom_ticket_no"] }).ref_fields)
+      .toEqual(["ref", "custom_ticket_no"]);
+    expect(inboundConfig({}).ref_fields).toContain("ticket_ref");
+    expect(inboundConfigError({ ref_fields: ["Ref; DROP"] }, inboundConfig({}))).toMatch(/ref_fields/);
+    expect(inboundConfigError({ ref_fields: [] }, inboundConfig({}))).toMatch(/ref_fields/);
+    const a = inboundFingerprint({ ref_fields: ["ref"] }, {});
+    const b = inboundFingerprint({ ref_fields: ["ref", "custom_ticket_no"] }, {});
+    expect(a).not.toBe(b);
+  });
+  it("WhatsApp button reply title may drive a command", () => {
+    const parsed = parseWhatsappWebhook({ entry: [{ changes: [{ value: {
+      messages: [{ id: "w9", from: "2189", type: "interactive",
+        interactive: { type: "button_reply", button_reply: { id: "ack", title: "ACK T-5" } } }],
+    } }] }] });
+    expect(parsed.messages[0]?.command).toBe("ack");
+    expect(parsed.messages[0]?.ref).toBe("T-5");
   });
 });

@@ -30,6 +30,7 @@ export function InboundMessaging() {
   const [smppPort, setSmppPort] = useState(2775);
   const [smppSystemId, setSmppSystemId] = useState("");
   const [phoneId, setPhoneId] = useState("");
+  const [refFields, setRefFields] = useState("ref, code, number, ticket_ref, permit_ref");
   const [senderRows, setSenderRows] = useState<SenderRow[]>([]);
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [clearSecrets, setClearSecrets] = useState<Record<string, boolean>>({});
@@ -48,6 +49,7 @@ export function InboundMessaging() {
     setSmppPort(q.data.smpp_port);
     setSmppSystemId(q.data.smpp_system_id ?? "");
     setPhoneId(q.data.whatsapp_phone_number_id ?? "");
+    setRefFields((q.data.ref_fields ?? []).join(", "));
     setSenderRows(q.data.sender_map.map((m) => ({ ...m })));
   }, [q.data]);
 
@@ -63,6 +65,7 @@ export function InboundMessaging() {
   const dirty = enabled !== s.enabled || allowDecisions !== s.allow_inbound_decisions
     || smppHost !== (s.smpp_host ?? "") || smppPort !== s.smpp_port
     || smppSystemId !== (s.smpp_system_id ?? "") || phoneId !== (s.whatsapp_phone_number_id ?? "")
+    || refFields !== (s.ref_fields ?? []).join(", ")
     || JSON.stringify(senderRows) !== JSON.stringify(s.sender_map)
     || Object.values(secrets).some((v) => v.length > 0)
     || Object.values(clearSecrets).some(Boolean);
@@ -80,6 +83,7 @@ export function InboundMessaging() {
         enabled, allow_inbound_decisions: allowDecisions,
         smpp_host: smppHost || null, smpp_port: smppPort, smpp_system_id: smppSystemId || null,
         whatsapp_phone_number_id: phoneId || null,
+        ref_fields: refFields.split(",").map((f) => f.trim()).filter(Boolean),
         sender_map: senderRows.filter((r) => r.from.trim() || r.user_id.trim()),
       },
       secrets: entered,
@@ -116,6 +120,10 @@ export function InboundMessaging() {
         <label className="text-sm">{t("inboundmsg.whatsapp_phone_id")}
           <input className="input w-full" inputMode="numeric" value={phoneId} onChange={(e) => setPhoneId(e.target.value)} data-testid="inboundmsg-phone-id" /></label>
       </div>
+      <label className="block text-sm">{t("inboundmsg.ref_fields")}
+        <input className="input w-full" value={refFields} onChange={(e) => setRefFields(e.target.value)} data-testid="inboundmsg-ref-fields" />
+        <span className="text-xs text-mute">{t("inboundmsg.ref_fields_note")}</span>
+      </label>
       {SECRET_FIELDS.map((name) => (
         <div key={name} className="text-sm">
           <label className="block">

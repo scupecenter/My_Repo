@@ -13,7 +13,7 @@ export interface PayrollRow {
   adjusted_entries: number;
 }
 
-export const PAYROLL_HEADER = ['user_id', 'name', 'email', 'days', 'payable_hours', 'holiday_hours', 'off_site_entries', 'pending_entries', 'rejected_entries', 'open_entries', 'adjusted_entries'];
+const PAYROLL_HEADER = ['user_id', 'name', 'email', 'days', 'payable_hours', 'holiday_hours', 'off_site_entries', 'pending_entries', 'rejected_entries', 'open_entries', 'adjusted_entries'];
 
 export function csvCell(v: string | number): string {
   let s = String(v);

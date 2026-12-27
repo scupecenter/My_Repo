@@ -1,3 +1,3 @@
-## 2026-12-08: قوالب المكتبة: قراءة خطية بدل التعابير النمطية التربيعية
-**إصلاح أمني**
-- قراءة قالب النموذج (حتى 3 ميغابايت، للمدير فقط) كانت تستعمل تعابير نمطية كسولة، فيستغرق قالب فيه `{{` غير مغلقة (أو وسم أو `url(` غير مغلق في المعقّم) زمنًا تربيعيًا يعطّل الخادم. أصبحت القراءة بالمسح الخطي (indexOf) في المصيِّر ومعقّم HTML وفحص القالب، بالنتيجة نفسها لكل مدخل سليم (قورنت على عشرين ألف مدخل عشوائي). ويُسقَط التداخل الأعمق من 32 مستوى ويُبلَّغ عنه. لا جدول جديد ولا صلاحية جديدة.
+## 2026-12-08: Library templates: linear reading instead of quadratic regular expressions
+**Security fix**
+- Reading a form template (up to 3 MB, admin only) used lazy regular expressions, so a template with an unclosed `{{` (or an unclosed tag or `url(` in the sanitiser) took quadratic time that stalls the server. Reading is now by linear scanning (indexOf) in the renderer, the HTML sanitiser and the template check, with the same result for every valid input (compared on twenty thousand random inputs). Nesting deeper than 32 levels is dropped and reported. No new table and no new permission.

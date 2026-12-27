@@ -1,3 +1,4 @@
+import { intersectRegions } from './region-scope';
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
@@ -70,12 +71,6 @@ interface RiskRow {
   is_global: boolean;
 }
 
-/** The intersection of two region scopes (null = every region). */
-function intersect(a: number[] | null, b: number[] | null): number[] | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return a.filter((r) => b.includes(r)).sort((x, y) => x - y);
-}
 
 /**
  * GET /dashboard/extras (contract 0.15.16; F13 of the features build plan). The risk matrix, the data quality panel, the swap and relocation breakdown and the
@@ -96,8 +91,8 @@ export class DashboardExtrasService {
     await this.access.requireDashboardTab(p.view);
     const sitesRegions = await this.access.regions("sites", "view");
     const risksRegions = await this.access.regions("risks", "view");
-    const sitesScope = intersect(dash, sitesRegions);
-    const risksScope = intersect(dash, risksRegions);
+    const sitesScope = intersectRegions(dash, sitesRegions);
+    const risksScope = intersectRegions(dash, risksRegions);
     const sitesOk = sitesRegions === null || sitesRegions.length > 0;
     const risksOk = risksRegions === null || risksRegions.length > 0;
 

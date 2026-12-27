@@ -1,16 +1,33 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
+import { likePattern } from "../common/cursor";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { AiService } from "./ai.service";
+import { PdfReadError, pageTextBlock, readPdfPages, renderPdfPages } from "./ai-pdf";
+import { imageMagicOk } from "./ai-governance";
 
 /** One record an answer used, per the citations spec (docs/spec/ai-answer-citations.md): every feature answer names the records it read. */
 export interface AiSource {
   entity: string;
   id: string;
   display: string;
+  href?: string;
+  /** Knowledge-governance citation freshness (8406), present while that switch is on. */
+  source_version?: string | null;
+  owner?: string | null;
+  review_due?: string | null;
+  fresh?: boolean;
+}
+
+/** Stamp citation freshness (source version/owner/review date) onto sources by entity kind. */
+function enrichSources(sources: AiSource[], knowledge: ({ kind: string; source_version: string | null; owner: string | null; review_due: string | null; fresh: boolean } | null)[]): AiSource[] {
+  return sources.map((src) => {
+    const k = knowledge.find((x) => x && x.kind === src.entity);
+    return k ? { ...src, source_version: k.source_version, owner: k.owner, review_due: k.review_due, fresh: k.fresh } : src;
+  });
 }
 
 const draftBody = z
@@ -26,7 +43,7 @@ const searchBody = z.object({ question: z.string().trim().min(1).max(500) }).str
 
 const dataQualityBody = z.object({ scope: z.literal("sites") }).strict();
 
-const DOC_MIMES = ["image/jpeg", "image/png", "image/webp"] as const;
+const DOC_MIMES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
 /** 10 MB decoded; base64 carries about 4/3 of that. */
 const DOC_MAX_BYTES = 10 * 1024 * 1024;
 const docBody = z
@@ -104,8 +121,8 @@ export class AiFeaturesService {
       ].filter((p) => p.line !== "")),
       b.instruction ? `Instruction: ${b.instruction}` : "Write a brief status paragraph.",
     ].join("\n");
-    const r = await this.ai.runFeature("draft_text", prompt);
-    return { id: r.id, text: r.text, sources: [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` }] };
+    const r = await this.ai.runFeature("draft_text", prompt, [], ["site"]);
+    return { id: r.id, text: r.text, sources: enrichSources([{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` }], r.knowledge) };
   }
 
   /**
@@ -123,13 +140,13 @@ export class AiFeaturesService {
       "A field that does not apply is null. overdue = true only when the question is about late or overdue work.",
       `Question: ${b.question}`,
     ].join("\n");
-    const r = await this.ai.runFeature("nl_search", prompt);
+    const r = await this.ai.runFeature("nl_search", prompt, [], ["site"]);
     const filter = this.parseFilter(r.text, b.question);
     const where: Prisma.Sql[] = [];
     if (filter.overall_status) where.push(Prisma.sql`s.overall_status::text = ${filter.overall_status}`);
     if (filter.region_id) where.push(Prisma.sql`s.region_id = ${filter.region_id}`);
     if (filter.overdue) where.push(Prisma.sql`EXISTS (SELECT 1 FROM task_instances t WHERE t.site_id = s.id AND t.planned_date < current_date AND t.state IN ('open','entry','in_review','in_approval'))`);
-    if (filter.q) where.push(Prisma.sql`(s.site_code ILIKE ${"%" + filter.q + "%"} OR s.name ILIKE ${"%" + filter.q + "%"} OR coalesce(s.name_ar, '') ILIKE ${"%" + filter.q + "%"})`);
+    if (filter.q) where.push(Prisma.sql`(s.site_code ILIKE ${likePattern(filter.q)} OR s.name ILIKE ${likePattern(filter.q)} OR coalesce(s.name_ar, '') ILIKE ${likePattern(filter.q)})`);
     const cond = where.length ? Prisma.sql`WHERE ${Prisma.join(where, " AND ")}` : Prisma.empty;
     const totalRow = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM sites s ${cond}`);
     const sample = await this.db.tx.$queryRaw<{ id: string; site_code: string; name: string }[]>(Prisma.sql`SELECT s.id::text, s.site_code, s.name FROM sites s ${cond} ORDER BY s.site_code LIMIT 6`);
@@ -141,15 +158,17 @@ export class AiFeaturesService {
     ].filter(Boolean);
     const total = totalRow[0]?.n ?? 0;
     const text = `Filter: ${parts.length ? parts.join(", ") : "all sites"}. ${total} site${total === 1 ? "" : "s"} match.`;
-    return { id: r.id, text, filter, total, sources: sample.map((x) => ({ entity: "site", id: x.id, display: `${x.site_code} ${x.name}` })) };
+    return { id: r.id, text, filter, total, sources: enrichSources(sample.map((x) => ({ entity: "site", id: x.id, display: `${x.site_code} ${x.name}` })), r.knowledge) };
   }
 
   /** The model's strict JSON, or the plain-text fallback: the question itself as the search text. */
   private parseFilter(text: string, question: string): SiteFilter {
-    const m = text.replace(/```[a-z]*|```/gi, "").match(/\{[\s\S]*\}/);
+    const cleaned = text.replace(/```[a-z]*|```/gi, "");
+    const start = cleaned.indexOf('{'), end = cleaned.lastIndexOf('}');
+    const m = start >= 0 && end > start ? cleaned.slice(start, end + 1) : null;
     if (m) {
       try {
-        const parsed = filterSchema.safeParse(JSON.parse(m[0]));
+        const parsed = filterSchema.safeParse(JSON.parse(m));
         if (parsed.success) return parsed.data;
       } catch {
         // malformed JSON: fall back to the plain text search
@@ -181,10 +200,10 @@ export class AiFeaturesService {
       `Overdue open tasks (planned date passed): ${overdue[0]?.n ?? 0}`,
       recent.length && !masked.has("name") ? `Recently approved: ${recent.map((r2) => r2.name).join("; ")}` : `Recently approved: ${recent.length} task${recent.length === 1 ? "" : "s"}`,
     ].join("\n");
-    const r = await this.ai.runFeature("summarize", prompt);
+    const r = await this.ai.runFeature("summarize", prompt, [], ["site", "task"]);
     const sources: AiSource[] = [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` },
       ...recent.map((t) => ({ entity: "task", id: t.id, display: t.name }))];
-    return { id: r.id, text: r.text, sources };
+    return { id: r.id, text: r.text, sources: enrichSources(sources, r.knowledge) };
   }
 
   /**
@@ -213,33 +232,77 @@ export class AiFeaturesService {
       if (!seen.has(d.id) && sources.length < 10) { seen.add(d.id); sources.push({ entity: "site", id: d.id, display: `${d.site_code} ${d.name}` }); }
     }
     if (!lines.length) {
-      const r0 = await this.ai.runFeature("data_quality", "No candidate data issues were found among the visible sites. Say so in one sentence.");
-      return { id: r0.id, text: r0.text, sources };
+      const r0 = await this.ai.runFeature("data_quality", "No candidate data issues were found among the visible sites. Say so in one sentence.", [], ["site"]);
+      return { id: r0.id, text: r0.text, sources: enrichSources(sources, r0.knowledge) };
     }
     const prompt = [
       "You review data quality of a telecoms site register. For each finding below write one short suggestion (check, confirm or fill). Use only the findings; do not invent facts.",
       ...lines,
     ].join("\n");
-    const r = await this.ai.runFeature("data_quality", prompt);
-    return { id: r.id, text: r.text, sources };
+    const r = await this.ai.runFeature("data_quality", prompt, [], ["site"]);
+    return { id: r.id, text: r.text, sources: enrichSources(sources, r.knowledge) };
   }
 
   /**
-   * POST /ai/doc-reading: reads one uploaded photo or scanned note with a vision-capable model and extracts its fields
-   * as key: value lines. The image never leaves the network unless the external provider is allowed; it is not stored
-   * (only its byte count lands in the audit row). The upload itself is the source.
+   * POST /ai/doc-reading: reads one uploaded photo, scanned note or PDF with a vision-capable model and extracts its fields
+   * as key: value lines (or the summary the instruction asks for). The file never leaves the network unless the external
+   * provider is allowed; it is not stored (only its byte count lands in the audit row). The upload itself is the source;
+   * for a PDF every fact is cited with the file name and page number. A PDF works only while the doc_pdf switch is on (and doc_reading).
    */
   async docReading(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
-    const b = parse(docBody, body);
+    const parsed = docBody.safeParse(body);
+    if (!parsed.success) {
+      // An upload over the size cap is a 400, not a 422: the base64 length cap in the schema fires before the decoded-size check below.
+      const oversizeOnly = parsed.error.issues.every((i) => i.code === "too_big" && i.path.join(".") === "content_base64");
+      if (oversizeOnly) throw problems.badRequest("The file is empty or over 10 MB.");
+      parse(docBody, body); // throws the standard 422 with field-level errors
+      throw problems.badRequest("The file is empty or over 10 MB."); // unreachable: parse above always throws here
+    }
+    const b = parsed.data;
     const decoded = Buffer.from(b.content_base64, "base64");
     if (decoded.length < 8 || decoded.length > DOC_MAX_BYTES) throw problems.badRequest("The file is empty or over 10 MB.");
+    if (b.mime === "application/pdf") return this.pdfReading(b.filename, b.instruction, decoded);
+    // SEC-05: the bytes must really be the declared image type; a disguised file never reaches a model.
+    if (!imageMagicOk(b.mime, decoded)) throw problems.badRequest("The file content does not match its declared image type.");
     const prompt = [
       "Read the attached image (a delivery note, form or label) and extract its fields, one `key: value` per line. Use only what is visible; write `unclear` for anything unreadable.",
       `File name: ${b.filename}`,
       b.instruction ? `Instruction: ${b.instruction}` : "",
     ].filter(Boolean).join("\n");
-    const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }]);
-    return { id: r.id, text: r.text, sources: [{ entity: "upload", id: b.filename, display: b.filename }] };
+    const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }], ["upload"]);
+    return { id: r.id, text: r.text, sources: enrichSources([{ entity: "upload", id: b.filename, display: b.filename }], r.knowledge) };
+  }
+
+  /**
+   * One PDF (feature doc_pdf, migration 9733): the text of each page goes into the prompt tagged [Page N]; a page with no text (a scan) is
+   * rendered and sent as an image through the same vision path, in page order. Door first (nothing is parsed while the switch is off),
+   * then the file is checked (a real PDF, at most 50 pages), then one audited model call. The sources name the file and each page read.
+   */
+  private async pdfReading(filename: string, instruction: string | undefined, bytes: Buffer): Promise<{ id: string; text: string; sources: AiSource[] }> {
+    await this.ai.assertFeatureOn("doc_pdf");
+    let pdf: Awaited<ReturnType<typeof readPdfPages>>;
+    let images: Awaited<ReturnType<typeof renderPdfPages>>;
+    try {
+      pdf = await readPdfPages(bytes);
+      images = await renderPdfPages(bytes, pdf.scanned);
+    } catch (e) {
+      if (e instanceof PdfReadError) throw problems.badRequest(e.message);
+      throw e;
+    }
+    const block = pageTextBlock(pdf.pages);
+    if (!block.text && !images.length) throw problems.badRequest("The PDF has no readable text or pages.");
+    const prompt = [
+      `Read the attached PDF "${filename}" (${pdf.total} page${pdf.total === 1 ? "" : "s"}) and extract its fields, one \`key: value\` per line, unless the instruction below asks for something else (for example a summary).`,
+      "Use only what the file says; write `unclear` for anything unreadable. After every fact add its source in square brackets with the file name and the page number, for example [" + filename + ", p.2]. Never name a page that was not given.",
+      images.length ? `These pages are scans and come as the attached images, in this order: ${images.map((im, i) => `image ${i + 1} is page ${im.page}`).join("; ")}.` : "",
+      block.text ? `Text of the pages:\n${block.text}` : "",
+      block.cut ? "The text of the last pages was cut because the file is long; say so if a fact may be on a page that was left out." : "",
+      instruction ? `Instruction: ${instruction}` : "",
+    ].filter(Boolean).join("\n");
+    const r = await this.ai.runFeature("doc_pdf", prompt, images.map((im) => ({ mime: im.mime, data_base64: im.data_base64 })));
+    const withText = new Set(pdf.pages.filter((p) => p.text && !pdf.scanned.includes(p.num)).map((p) => p.num));
+    const read = [...withText, ...images.map((im) => im.page)].sort((a, c) => a - c);
+    return { id: r.id, text: r.text, sources: read.map((n) => ({ entity: "upload", id: `${filename}#${n}`, display: `${filename}, p.${n}` })) };
   }
 
   /** The field codes the AI side omits (privacy.masked_fields, scope ai or both; migration 1843). Masked means the field never enters a prompt. */

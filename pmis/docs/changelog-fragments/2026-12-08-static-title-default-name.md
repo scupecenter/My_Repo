@@ -1,5 +1,5 @@
-## UI-2: الاسم الافتراضي في العنوان الثابت وإشعار الدفع
+## UI-2: default name in the static title and push notification
 
-### تعديل
-- العنوان الثابت للتبويب في `index.html` وعنوان إشعار الدفع في `sw.js` يبقيان على الاسم الافتراضي «Sham PMIS»؛ أي تسمية جديدة من الإعدادات > الهوية تُطبَّق وقت التشغيل.
-- اختبار `staticTitle.test.ts` يثبت الاسم في الموضعين، وتعليق `sw.js` بصياغة عامة.
+### Change
+- The static tab title in `index.html` and the push notification title in `sw.js` stay on the default name "Sham PMIS"; any new naming from Settings > Identity is applied at runtime.
+- The `staticTitle.test.ts` test pins the name in both places, and the `sw.js` comment is in generic wording.

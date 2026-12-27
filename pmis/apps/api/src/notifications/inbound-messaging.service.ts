@@ -1,15 +1,15 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
+import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { problems } from "../common/problem";
 import { APP_CONFIG, type AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/outbound.service";
-import { applyContext } from "../logs/context";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { applyContext } from "../common/context";
 import { createHash } from "node:crypto";
 import {
-  inboundConfig, inboundConfigError, inboundFingerprint, parseSmsInbound, parseTelegramUpdate,
+  inboundConfig, inboundConfigError, inboundFingerprint, inboundTestFresh, parseSmsInbound, parseTelegramUpdate,
   parseWhatsappWebhook, secretEqual, telegramSecretOk, whatsappSignatureOk, INBOUND_SECRET_NAMES,
   type InboundConfig, type InboundMessage, type InboundSecretName,
 } from "./inbound-messaging.rules";
@@ -34,6 +34,8 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
   private timer: NodeJS.Timeout | undefined;
   private smpp: SmppClient | null = null;
   private smppFingerprint = "";
+  private smppFailures = 0;
+  private smppNextAt = 0;
 
   constructor(
     private readonly db: DbService,
@@ -98,6 +100,17 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     return (await this.secretState()).values;
   }
 
+  /**
+   * Use-door gate: while enabled, the stored successful Test Connection
+   * fingerprint must still match the live config + sealed-secret set.
+   * Any edit (including a secret rotated through another door) invalidates
+   * the test and inbound refuses until a fresh test passes.
+   */
+  private testMatches(cfg: InboundConfig, digests: Record<string, string>): boolean {
+    return cfg.last_test?.ok === true
+      && cfg.last_test.fingerprint === inboundFingerprint(cfg, digests);
+  }
+
   private hasSecret(secrets: Partial<Record<InboundSecretName, string>>): Record<string, boolean> {
     return Object.fromEntries(INBOUND_SECRET_NAMES.map((n) => [n, Boolean(secrets[n])]));
   }
@@ -151,7 +164,9 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
   async whatsappVerify(mode: string, token: string): Promise<boolean> {
     const cfg = await this.settings();
     if (!cfg.enabled) return false;
-    const secrets = await this.secrets();
+    const state = await this.secretState();
+    if (!this.testMatches(cfg, state.digests)) return false;
+    const secrets = state.values;
     const expected = secrets.whatsapp_verify_token ?? "";
     return mode === "subscribe" && secretEqual(expected, token);
   }
@@ -159,7 +174,11 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
   async whatsapp(rawBody: string, signature: string): Promise<unknown> {
     const cfg = await this.settings();
     if (!cfg.enabled) throw problems.badRequest("notifications.inbound is off in Settings.");
-    const secrets = await this.secrets();
+    const state = await this.secretState();
+    if (!this.testMatches(cfg, state.digests)) {
+      throw problems.badRequest("Run Test Connection first: the configuration changed since the last successful test.");
+    }
+    const secrets = state.values;
     if (!whatsappSignatureOk(secrets.whatsapp_app_secret ?? "", rawBody, signature)) {
       throw problems.forbidden("action_forbidden", "WhatsApp signature refused.");
     }
@@ -191,7 +210,11 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
   async telegram(secretHeader: string, update: Record<string, unknown>): Promise<unknown> {
     const cfg = await this.settings();
     if (!cfg.enabled) throw problems.badRequest("notifications.inbound is off in Settings.");
-    const secrets = await this.secrets();
+    const state = await this.secretState();
+    if (!this.testMatches(cfg, state.digests)) {
+      throw problems.badRequest("Run Test Connection first: the configuration changed since the last successful test.");
+    }
+    const secrets = state.values;
     if (!telegramSecretOk(secrets.telegram_secret_token ?? "", secretHeader)) {
       throw problems.forbidden("action_forbidden", "Telegram secret token refused.");
     }
@@ -203,7 +226,11 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     if (!(await this.access.hasGrant(auth, "notifications", "create"))) throw problems.forbidden();
     const cfg = await this.settings();
     if (!cfg.enabled) throw problems.badRequest("notifications.inbound is off in Settings.");
-    const secrets = await this.secrets();
+    const state = await this.secretState();
+    if (!this.testMatches(cfg, state.digests)) {
+      throw problems.badRequest("Run Test Connection first: the configuration changed since the last successful test.");
+    }
+    const secrets = state.values;
     const expected = secrets.sms_secret ?? "";
     if (!secretEqual(expected, secret)) {
       throw problems.forbidden("action_forbidden", "SMS gateway secret refused.");
@@ -271,9 +298,10 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
       }
     }
     const fingerprint = inboundFingerprint(next, digests);
-    if (next.enabled && !(next.last_test?.ok === true && next.last_test.fingerprint === fingerprint)) {
+    if (next.enabled && !(next.last_test?.ok === true && next.last_test.fingerprint === fingerprint
+      && inboundTestFresh(next.last_test))) {
       throw problems.badRequest(
-        "Run Test Connection first: enabling requires a successful test whose fingerprint matches the current configuration.");
+        "Run Test Connection first: enabling requires a fresh (24h) successful test whose fingerprint matches the current configuration.");
     }
     // One atomic door: config + every sealed secret change, or nothing.
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -296,6 +324,14 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     await this.access.requireAdmin("admin.settings", "edit");
     const reason = String(raw?.reason ?? "inbound messaging full delete").trim()
       || "inbound messaging full delete";
+    // Subscription cleanup: drop the Telegram webhook registration while
+    // the sealed bot token still exists (best-effort, pinned-https).
+    const before = await this.secrets().catch(() => ({} as Partial<Record<InboundSecretName, string>>));
+    if (before.telegram_bot_token) {
+      await this.pinnedGet(
+        `https://api.telegram.org/bot${before.telegram_bot_token}/deleteWebhook`, {},
+      ).catch(() => undefined);
+    }
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`
       SELECT inbound_wipe(${reason}::text) AS j`;
     await this.smpp?.unbind().catch(() => undefined);
@@ -433,7 +469,8 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     const state = await this.secretState();
     const secrets = state.values;
     const fingerprint = inboundFingerprint(cfg, state.digests);
-    const wanted = cfg.enabled && Boolean(cfg.smpp_host && cfg.smpp_system_id && secrets.smpp_password);
+    const wanted = cfg.enabled && this.testMatches(cfg, state.digests)
+      && Boolean(cfg.smpp_host && cfg.smpp_system_id && secrets.smpp_password);
     if (!wanted) {
       if (this.smpp) await this.smpp.unbind().catch(() => undefined);
       this.smpp = null;
@@ -454,6 +491,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
         return;
       }
     }
+    if (Date.now() < this.smppNextAt && this.smppFingerprint === fingerprint) return;
     if (this.smpp) await this.smpp.unbind().catch(() => undefined);
     const client = new SmppClient({
       host: cfg.smpp_host!, port: cfg.smpp_port,
@@ -464,10 +502,14 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     this.smppFingerprint = fingerprint;
     try {
       await client.bind();
+      this.smppFailures = 0;
+      this.smppNextAt = 0;
       this.log.log("SMPP bind_transceiver established");
     } catch (e) {
       this.log.warn(`SMPP bind failed: ${e instanceof Error ? e.message : "unknown"}`);
-      this.smppFingerprint = ""; // next tick retries (bounded backoff by tick)
+      // Exponential backoff: 60s, 120s, 240s ... capped at 15 minutes.
+      this.smppFailures += 1;
+      this.smppNextAt = Date.now() + Math.min(60_000 * 2 ** (this.smppFailures - 1), 900_000);
     }
   }
 }

@@ -52,11 +52,21 @@ export function parseWhatsappWebhook(payload: Record<string, unknown>): { messag
       const metadata = (value.metadata ?? {}) as Record<string, unknown>;
       const to = typeof metadata.phone_number_id === "string" ? metadata.phone_number_id : null;
       for (const msg of (Array.isArray(value.messages) ? value.messages : []) as Record<string, unknown>[]) {
-        if (msg.type !== undefined && msg.type !== "text") continue;
         const id = String(msg.id ?? ""); const from = String(msg.from ?? "");
         if (!id || !from) continue;
-        const text = String((msg.text as Record<string, unknown> | undefined)?.body ?? "");
-        const cmd = inboundCommand(text);
+        const type = typeof msg.type === "string" ? msg.type : "text";
+        // Native completeness: a button/interactive reply carries its title
+        // as text and may drive a command; any other media type is recorded
+        // as a reply naming its type, never silently dropped, never a command.
+        const interactive = msg.interactive as Record<string, unknown> | undefined;
+        const buttonReply = interactive?.button_reply as Record<string, unknown> | undefined;
+        const listReply = interactive?.list_reply as Record<string, unknown> | undefined;
+        const button = msg.button as Record<string, unknown> | undefined;
+        const titled = String(buttonReply?.title ?? listReply?.title ?? button?.text ?? "");
+        const text = type === "text"
+          ? String((msg.text as Record<string, unknown> | undefined)?.body ?? "")
+          : titled || `[${type}]`;
+        const cmd = type === "text" || titled ? inboundCommand(text) : { command: "reply" as const, ref: null };
         messages.push({
           channel: "whatsapp", provider_message_id: id,
           from, text: text.slice(0, 1000), ...cmd, to,
@@ -148,14 +158,29 @@ export interface InboundConfig {
   smpp_system_id: string | null;
   whatsapp_phone_number_id: string | null;
   allow_inbound_decisions: boolean;
+  /** Field mapping: register-record data fields (custom fields included) whose value may carry the ticket/permit reference. */
+  ref_fields: string[];
   sender_map: SenderMapping[];
   last_test: { fingerprint: string; ok: boolean; at: string } | null;
 }
 
+export const INBOUND_DEFAULT_REF_FIELDS = ["ref", "code", "number", "ticket_ref", "permit_ref"] as const;
+
 export const INBOUND_DEFAULT_CONFIG: InboundConfig = {
   enabled: false, smpp_host: null, smpp_port: 2775, smpp_system_id: null,
-  whatsapp_phone_number_id: null, allow_inbound_decisions: false, sender_map: [], last_test: null,
+  whatsapp_phone_number_id: null, allow_inbound_decisions: false,
+  ref_fields: [...INBOUND_DEFAULT_REF_FIELDS], sender_map: [], last_test: null,
 };
+
+/** A successful Test Connection stays fresh for 24 hours (the framework gate). */
+export const INBOUND_TEST_MAX_AGE_MS = 24 * 3_600_000;
+export function inboundTestFresh(
+  lastTest: InboundConfig["last_test"], nowMs: number = Date.now(),
+): boolean {
+  if (!lastTest?.ok || !lastTest.at) return false;
+  const at = Date.parse(lastTest.at);
+  return !Number.isNaN(at) && nowMs - at <= INBOUND_TEST_MAX_AGE_MS && at <= nowMs;
+}
 
 /** Normalise stored settings: secret keys are dropped here so a legacy plaintext value can never be used or echoed. */
 export function inboundConfig(raw: Record<string, unknown> | null | undefined): InboundConfig {
@@ -168,6 +193,10 @@ export function inboundConfig(raw: Record<string, unknown> | null | undefined): 
     smpp_system_id: typeof r.smpp_system_id === "string" && r.smpp_system_id ? r.smpp_system_id : null,
     whatsapp_phone_number_id: typeof r.whatsapp_phone_number_id === "string" && r.whatsapp_phone_number_id ? r.whatsapp_phone_number_id : null,
     allow_inbound_decisions: r.allow_inbound_decisions === true,
+    ref_fields: Array.isArray(r.ref_fields)
+      ? [...new Set(r.ref_fields.filter((f): f is string =>
+          typeof f === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(f)))].slice(0, 20)
+      : [...INBOUND_DEFAULT_REF_FIELDS],
     sender_map: map.filter((m): m is SenderMapping => {
       const x = m as Record<string, unknown>;
       return typeof x?.channel === "string" && typeof x?.from === "string" && typeof x?.user_id === "string";
@@ -237,6 +266,13 @@ export function inboundConfigError(raw: Record<string, unknown>, config: Inbound
   if (config.whatsapp_phone_number_id && !/^\d{5,20}$/.test(config.whatsapp_phone_number_id)) {
     return "whatsapp_phone_number_id must be digits only.";
   }
+  if (raw.ref_fields !== undefined) {
+    const fields = raw.ref_fields;
+    if (!Array.isArray(fields) || fields.length < 1 || fields.length > 20
+      || fields.some((f) => typeof f !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(f))) {
+      return "ref_fields must list 1 to 20 register data field names (lowercase identifiers, custom fields included).";
+    }
+  }
   return senderMapError(config.sender_map);
 }
 
@@ -305,6 +341,7 @@ export function parseDeliverSm(pdu: Buffer): InboundMessage & { sequence: number
     if (tag === 0x001e) receiptedId = pdu.subarray(off, off + len).toString("utf8").replace(/\0+$/, "");
     off += len;
   }
+  if (off !== pdu.length) throw new Error("SMPP deliver_sm trailing partial TLV");
   if (!source.value) throw new Error("SMPP deliver_sm has no source_addr");
   return {
     channel: "smpp",

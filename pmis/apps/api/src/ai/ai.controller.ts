@@ -1,36 +1,15 @@
-import { Body, Controller, Get, Headers, Put, Query, Res } from "@nestjs/common";
-import type { Response } from "express";
-import type { AuthContext } from "../auth/auth.types";
-import { Auth } from "../auth/decorators";
-import { etagHeader } from "../common/etag";
-import { AiService, type AiState } from "./ai.service";
+import { Body, Controller, HttpCode, Post } from "@nestjs/common";
+import { AiService } from "./ai.service";
 
-/** Contract 0.15.1661 (migration 1661): GET and PUT /settings/ai (the AI connection, access off by default: no read, no write), PUT /settings/ai/key (one provider key per provider, write-only), GET /settings/ai/calls (the per-use audit). */
+/** The non-settings AI door kept in ai/. The /settings/ai/* routes (contract 0.15.1661 and the item-81 registry81/review routes) live in settings/ai-settings.controller.ts, where the settings-controller confinement gate requires them. */
 @Controller()
 export class AiController {
   constructor(private readonly svc: AiService) {}
 
-  @Get("settings/ai")
-  async get(@Res({ passthrough: true }) res: Response): Promise<AiState> {
-    const r = await this.svc.state();
-    if (typeof r.version === "number") res.setHeader("ETag", etagHeader(r.version));
-    return r;
+  @Post("ai/feedback")
+  @HttpCode(200)
+  async feedback(@Body() body: unknown) {
+    return this.svc.feedback(body);
   }
 
-  @Put("settings/ai")
-  async set(@Auth() auth: AuthContext, @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<AiState> {
-    const r = await this.svc.set(auth, ifMatch, body);
-    if (typeof r.version === "number") res.setHeader("ETag", etagHeader(r.version));
-    return r;
-  }
-
-  @Put("settings/ai/key")
-  async setKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
-    return this.svc.setKey(auth, body);
-  }
-
-  @Get("settings/ai/calls")
-  async calls(@Query("day") day: string | undefined): Promise<{ items: unknown[] }> {
-    return this.svc.callsOfDay(day);
-  }
 }

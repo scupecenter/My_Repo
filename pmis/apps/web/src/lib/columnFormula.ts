@@ -5,7 +5,7 @@
 // Aliases (from #3133): length(t) = len(t), date_add(d, n) = add_days(d, n), date_diff(a, b) = a minus b in days.
 // More text and date (ported from #3133): upper(t), trim(t), left(t, n), right(t, n), substr(t, from, count), today(). A linked record's field: link(link_field, source_field), typed from the linked register.
 export type VType = 'number' | 'text' | 'date';
-export type Op = 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'add_days' | 'concat' | 'lower' | 'length' | 'date_add' | 'date_diff' | 'upper' | 'trim' | 'left' | 'right' | 'substr' | 'today' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if';
+type Op = 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'add_days' | 'concat' | 'lower' | 'length' | 'date_add' | 'date_diff' | 'upper' | 'trim' | 'left' | 'right' | 'substr' | 'today' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if';
 export type ExprNode = { field: string } | { const: number | string } | { date: string } | { link: { field: string; source: string } } | { op: Op; args: ExprNode[]; digits?: number; part?: 'year' | 'month' | 'day' | 'dow'; as?: VType };
 export type ParseResult = { ok: true; expr: ExprNode } | { ok: false; error: 'empty' | 'syntax' | 'unknown_column' | 'too_big' | 'type'; detail?: string };
 
@@ -26,15 +26,15 @@ function lex(src: string): Tok[] | null {
   return out;
 }
 
-export function size(n: ExprNode): number { return 1 + ('args' in n ? n.args.reduce((s, a) => s + size(a), 0) : 0); }
-export function depth(n: ExprNode): number { return 1 + ('args' in n ? Math.max(0, ...n.args.map(depth)) : 0); }
+function size(n: ExprNode): number { return 1 + ('args' in n ? n.args.reduce((s, a) => s + size(a), 0) : 0); }
+function depth(n: ExprNode): number { return 1 + ('args' in n ? Math.max(0, ...n.args.map(depth)) : 0); }
 
 const NUM_FN: Record<string, Op> = { abs: 'abs', min: 'min', max: 'max' };
 const ARITY: Record<string, [number, number]> = { abs: [1, 1], min: [2, 8], max: [2, 8], len: [1, 1], length: [1, 1], date_add: [2, 2], date_diff: [2, 2], lower: [1, 1], upper: [1, 1], trim: [1, 1], left: [2, 2], right: [2, 2], substr: [3, 3], today: [0, 0], concat: [2, 8], add_days: [2, 2], days_between: [2, 2], year: [1, 1], month: [1, 1], day: [1, 1], dow: [1, 1], and: [2, 8], or: [2, 8], not: [1, 1], if: [3, 3], date: [1, 1], round: [1, 2] };
 const CMP: Record<string, Op> = { '=': 'eq', '!=': 'ne', '>': 'gt', '>=': 'ge', '<': 'lt', '<=': 'le' };
 
 /** The type of a part (bool for a test), or null when the parts do not fit. */
-export function typeOf(n: ExprNode, types: Record<string, VType>): VType | 'bool' | null {
+function typeOf(n: ExprNode, types: Record<string, VType>): VType | 'bool' | null {
   if ('field' in n) return types[n.field] ?? null;
   if ('const' in n) return typeof n.const === 'number' ? 'number' : 'text';
   if ('date' in n) return 'date';

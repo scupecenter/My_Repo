@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { StorageService } from '../src/documents/storage.service';
-import { loadSharp } from '../src/media/thumbs';
-import { superDb, startApp } from './helpers';
+import { loadSharp } from '../src/common/thumbs';
+import { notificationSettingsLock, releaseNotificationSettingsLock, superDb, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
@@ -14,6 +14,7 @@ import { Actor, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let admin: Actor;
 let reviewer: Actor;
 let other: Actor;
@@ -29,6 +30,11 @@ async function putImage(): Promise<string> {
 }
 
 beforeAll(async () => {
+  // The decision notice below is kind 'system', which the notification policy gate governs
+  // (sla types): a parallel notification suite holding notifications.policy enabled=false
+  // suppresses the insert (RETURN NULL) while decide still answers 200. Serialise with those
+  // suites on the shared settings lock (see helpers) for the whole file.
+  settingsLock = await notificationSettingsLock();
   app = await startApp();
   db = await superDb();
   const sharp = await loadSharp();
@@ -58,7 +64,7 @@ beforeAll(async () => {
     [sg.rows[0].id, await putImage(), png.length, 'b'.repeat(64), admin.user.id],
   );
   ids.photo = ph.rows[0].id;
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 beforeEach(async () => {
   await db.query('SELECT pg_advisory_lock(770202)');
 });
@@ -68,6 +74,7 @@ afterEach(async () => {
 afterAll(async () => {
   await db.end();
   await app.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 const PATH = '/media/annotations';

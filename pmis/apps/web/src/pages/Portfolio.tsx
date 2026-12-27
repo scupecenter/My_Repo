@@ -6,6 +6,8 @@ import { usePortfolioRollup, type PortfolioProject } from "@/api/portfolio";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from "@/components/States";
 import { RAG_CLASS } from "@/lib/progressRag";
+import { useDashPrefs } from "@/lib/dashPrefs";
+import { DashboardDensityToggle } from "./dashboardDensity";
 
 const pct = (v: number | null) => (v == null ? "–" : `${v.toFixed(1)}%`);
 const idx = (v: number | null) => (v == null ? "–" : v.toFixed(3));
@@ -21,6 +23,8 @@ const idx = (v: number | null) => (v == null ? "–" : v.toFixed(3));
 export function Portfolio() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const { prefs } = useDashPrefs();
+  const compact = prefs.density === "compact";
   const settings = usePortfolioSettings();
   const on = settings.data?.enabled === true;
   const q = usePortfolioRollup(on);
@@ -43,48 +47,56 @@ export function Portfolio() {
     const d = q.data;
     if (!d.projects.length) return <EmptyState title={t("portfolio.empty")} hint={t("portfolio.empty_hint")} testid="portfolio-empty" />;
     return (
-      <div className="grid gap-4 lg:grid-cols-2" data-testid="portfolio-grid">
+      <div className={`grid ${compact ? "gap-2.5" : "gap-3.5"} lg:grid-cols-2 xl:grid-cols-3`} data-testid="portfolio-grid">
         {d.projects.map((p, i) => (
-          <ProjectCard key={p.project?.id ?? "unassigned"} p={p} lang={lang} testid={`portfolio-project-${p.project?.code ?? "unassigned"}-${i}`} />
+          <ProjectCard key={p.project?.id ?? "unassigned"} compact={compact} p={p} lang={lang} testid={`portfolio-project-${p.project?.code ?? "unassigned"}-${i}`} />
         ))}
       </div>
     );
   };
 
   return (
-    <div className="mx-auto max-w-6xl p-3">
+    <div className="mx-auto max-w-7xl p-3" data-testid="page-portfolio" data-density={prefs.density}>
       <PageHeader title={t("portfolio.title")} subtitle={t("portfolio.subtitle")} testid="portfolio-header" />
+      <div className="mb-3 flex border-b border-line pb-2">
+        <DashboardDensityToggle testid="portfolio-density" />
+      </div>
       {body()}
     </div>
   );
 }
 
-function ProjectCard({ p, lang, testid }: { p: PortfolioProject; lang: string; testid: string }) {
+function ProjectCard({ compact, p, lang, testid }: { compact: boolean; p: PortfolioProject; lang: string; testid: string }) {
   const { t } = useTranslation();
   const name = p.project ? ((lang === "ar" && p.project.name_ar) || p.project.name_en) : t("portfolio.unassigned");
   return (
-    <section className="card p-4" data-testid={testid}>
-      <header className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="text-lg font-bold">{name}</h2>
+    <section className={`card ${compact ? "p-2.5" : "p-3.5"}`} data-testid={testid}>
+      <header className="mb-2 flex flex-wrap items-center gap-2">
+        <h2 className="text-base font-semibold">{name}</h2>
         {p.rag && <span className={`chip ${RAG_CLASS[p.rag]}`} data-testid={`${testid}-rag`}>{t(`portfolio.rag_${p.rag}`)}</span>}
         <span className="ms-auto text-xs text-mute">{t("portfolio.sites", { n: p.sites })}</span>
       </header>
-      <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-        <div>
-          <div className="text-2xl font-bold tnum" data-testid={`${testid}-progress`}>{pct(p.progress_pct)}</div>
+      <div className="mb-2 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line text-center">
+        <div className="bg-card px-2 py-2">
+          <div className={`${compact ? "text-lg" : "text-xl"} font-semibold tnum`} data-testid={`${testid}-progress`}>{pct(p.progress_pct)}</div>
           <div className="text-xs text-mute">{t("portfolio.progress")}</div>
         </div>
-        <div>
-          <div className="text-2xl font-bold tnum text-mute" data-testid={`${testid}-planned`}>{pct(p.planned_pct)}</div>
+        <div className="bg-card px-2 py-2">
+          <div className={`${compact ? "text-lg" : "text-xl"} font-semibold tnum text-mute`} data-testid={`${testid}-planned`}>{pct(p.planned_pct)}</div>
           <div className="text-xs text-mute">{t("portfolio.planned")}</div>
         </div>
-        <div>
-          <div className="text-2xl font-bold tnum" data-testid={`${testid}-spi`}>{idx(p.spi)}</div>
+        <div className="bg-card px-2 py-2">
+          <div className={`${compact ? "text-lg" : "text-xl"} font-semibold tnum`} data-testid={`${testid}-spi`}>{idx(p.spi)}</div>
           <div className="text-xs text-mute">{t("portfolio.spi")}</div>
         </div>
       </div>
+      <p className="mb-2 flex flex-wrap gap-2 text-xs" data-testid={`${testid}-accountability`}>
+        <span className="chip">{t("portfolio.owner")}: {p.owner?.display_name ?? t("portfolio.unassigned_owner")}</span>
+        <span className="chip">{t("portfolio.team")}: {p.team_code ?? "—"}</span>
+        <span className="chip">{t("portfolio.go_live")}: {p.go_live_date ?? "—"}</span>
+      </p>
       {(p.best_site || p.worst_site) && (
-        <p className="mb-3 flex flex-wrap gap-2 text-xs" data-testid={`${testid}-standouts`}>
+        <p className="mb-2 flex flex-wrap gap-2 text-xs" data-testid={`${testid}-standouts`}>
           {p.best_site && (
             <span className={`chip ${RAG_CLASS.green}`} data-testid={`${testid}-best`}>
               {t("portfolio.best", { site: p.best_site.site_code, pct: pct(p.best_site.progress_pct) })}
@@ -98,21 +110,21 @@ function ProjectCard({ p, lang, testid }: { p: PortfolioProject; lang: string; t
         </p>
       )}
       {p.regions.length > 0 && (
-        <div className="overflow-x-auto text-sm" role="table" aria-label={t("portfolio.region")}>
-          <div className="grid grid-cols-5 text-xs text-mute" role="row">
-            <span className="p-1 text-start" role="columnheader">{t("portfolio.region")}</span>
-            <span className="p-1 text-center" role="columnheader">{t("portfolio.sites_short")}</span>
-            <span className="p-1 text-center" role="columnheader">{t("portfolio.progress")}</span>
-            <span className="p-1 text-center" role="columnheader">{t("portfolio.planned")}</span>
-            <span className="p-1 text-center" role="columnheader">{t("portfolio.spi")}</span>
+        <div className="overflow-x-auto rounded-md border border-line" role="table" aria-label={t("portfolio.region")}>
+          <div role="row" className="grid grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(4.5rem,auto))] border-b border-line bg-hover text-xs text-mute">
+            <span role="columnheader" className="px-2 py-1.5 text-start font-semibold">{t("portfolio.region")}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.sites_short")}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.progress")}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.planned")}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.spi")}</span>
           </div>
           {p.regions.map((r) => (
-            <div key={r.region_id} className="grid grid-cols-5" role="row" data-testid={`${testid}-region-${r.region_id}`}>
-              <span className="p-1 text-start font-semibold" role="rowheader">{(lang === "ar" && r.name_ar) || r.name_en}</span>
-              <span className="p-1 text-center tnum" role="cell">{r.sites}</span>
-              <span className="p-1 text-center tnum" role="cell">{pct(r.progress_pct)}</span>
-              <span className="p-1 text-center tnum text-mute" role="cell">{pct(r.planned_pct)}</span>
-              <span className="p-1 text-center tnum" role="cell">{idx(r.spi)}</span>
+            <div key={r.region_id} role="row" className="grid grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(4.5rem,auto))] border-b border-line text-sm last:border-0 hover:bg-hover" data-testid={`${testid}-region-${r.region_id}`}>
+              <span role="rowheader" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-start font-semibold`}>{(lang === "ar" && r.name_ar) || r.name_en}</span>
+              <span role="cell" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum`}>{r.sites}</span>
+              <span role="cell" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum`}>{pct(r.progress_pct)}</span>
+              <span role="cell" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum text-mute`}>{pct(r.planned_pct)}</span>
+              <span role="cell" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum`}>{idx(r.spi)}</span>
             </div>
           ))}
         </div>

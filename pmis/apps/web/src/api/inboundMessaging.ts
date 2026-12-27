@@ -9,6 +9,7 @@ export interface InboundSettings {
   smpp_system_id: string | null;
   whatsapp_phone_number_id: string | null;
   allow_inbound_decisions: boolean;
+  ref_fields: string[];
   sender_map: { channel: string; from: string; user_id: string }[];
   last_test: { fingerprint: string; ok: boolean; at: string } | null;
   has_secret: Record<string, boolean>;

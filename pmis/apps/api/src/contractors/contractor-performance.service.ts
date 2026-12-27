@@ -20,7 +20,7 @@ const thresholdsSchema = z.object({
 
 export type Level = 'green' | 'amber' | 'red' | 'none';
 interface Pair { amber: number; red: number }
-export interface Thresholds {
+interface Thresholds {
   min_sample: number; snag_overdue_pct: Pair; snag_return_pct: Pair; quality_fail_pct: Pair; contract_expiry_days: Pair;
 }
 interface ThresholdsJson { thresholds: Thresholds; updated_at: string | null; updated_by: string | null; version: number; can_edit: boolean }
@@ -54,7 +54,7 @@ export function expiryLevel(daysLeft: number | null, t: Pair): Level {
 export function overall(levels: Level[]): Level {
   const known = levels.filter((l) => l !== 'none');
   if (!known.length) return 'none';
-  return known.reduce((a, b) => (RANK[b] > RANK[a] ? b : a));
+  return known.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), known[0]!);
 }
 
 /**
