@@ -1,4 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { timingSafeEqual } from 'node:crypto';
+import { Prisma } from '../generated/prisma/client';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { decryptSecret, parseEncKey } from '../common/totp';
+import { biConfigCanonical, biMapRow, biOdataFingerprint, biResolveMapping, type BiConflictPolicy } from './bi-package';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { DbService } from '../db/db.service';
@@ -66,8 +71,62 @@ function nextLink(base: string, setName: string, raw: Record<string, unknown>, s
  */
 @Injectable()
 export class BiODataService extends BiGateService {
-  constructor(db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource, private readonly masked: MaskedFieldsService) {
+  constructor(db: DbService, @Inject(BI_DATASET_SOURCE) private readonly source: BiDatasetSource,
+    private readonly masked: MaskedFieldsService,
+    @Optional() @Inject(APP_CONFIG) private readonly config?: AppConfig) {
     super(db);
+  }
+
+  /** Read-side BI config (allowlist, mapping, sealed secret state). */
+  private async readState(): Promise<{
+    datasets: string[]; field_map: Record<string, string>; conflict_policy: BiConflictPolicy;
+    push_url: string | null; tested_fingerprint: string | null;
+    secret_enc: string; secret_fingerprint: string | null;
+  }> {
+    const rows = await this.db.tx.$queryRaw<{ r: never }[]>(Prisma.sql`SELECT bi_odata_read_state() AS r`)
+      .catch(() => [] as { r: never }[]);
+    const r = (rows[0]?.r ?? {}) as Record<string, unknown>;
+    return {
+      datasets: Array.isArray(r.datasets) ? r.datasets as string[] : [],
+      field_map: (r.field_map ?? {}) as Record<string, string>,
+      conflict_policy: (r.conflict_policy ?? 'manual') as BiConflictPolicy,
+      push_url: (r.push_url ?? null) as string | null,
+      tested_fingerprint: (r.tested_fingerprint ?? null) as string | null,
+      secret_enc: typeof r.secret_enc === 'string' ? r.secret_enc : '',
+      secret_fingerprint: (r.secret_fingerprint ?? null) as string | null,
+    };
+  }
+
+  /** Secret verified on every OData read of exposed datasets: the sealed
+   *  secret must unseal, the recorded Test fingerprint must match the exact
+   *  current configuration, and a presented x-bi-odata-secret must equal it. */
+  async verifyOdataSecret(presented?: string): Promise<Awaited<ReturnType<BiODataService['readState']>>> {
+    const cfg = await this.readState();
+    if (cfg.datasets.length === 0) return cfg;
+    const key = this.config ? parseEncKey(this.config.totpEncKey) : null;
+    let secret: Buffer | null = null;
+    if (key && cfg.secret_enc) {
+      try { secret = decryptSecret(key, 'bi.odata', cfg.secret_enc); } catch { secret = null; }
+    }
+    const fp = biOdataFingerprint(cfg.datasets, cfg.secret_fingerprint, biConfigCanonical(cfg));
+    if (!secret || cfg.tested_fingerprint !== fp) {
+      throw problems.forbidden('action_forbidden',
+        'The BI OData secret/Test fingerprint does not match the exposed configuration; run Test connection in Settings.');
+    }
+    if (presented !== undefined) {
+      const given = Buffer.from(presented, 'utf8');
+      if (given.length !== secret.length || !timingSafeEqual(given, secret)) {
+        throw problems.unauthenticated('The BI OData secret does not match.');
+      }
+    }
+    return cfg;
+  }
+
+  /** Queue a mapping conflict once (deterministic dedupe); never blocks a read. */
+  private async recordConflicts(dataset: string, conflicts: string[], policy: BiConflictPolicy): Promise<void> {
+    if (conflicts.length === 0) return;
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT bi_mapping_conflict_record(
+      ${dataset}::text, ${JSON.stringify(conflicts)}::jsonb, ${policy}::text) AS r`).catch(() => null);
   }
 
   private audit(dataset: string, rows: number, page: number): Promise<void> {
@@ -81,16 +140,25 @@ export class BiODataService extends BiGateService {
   }
 
   /** One read shaped for OData: a synthetic Int32 key row_id (1-based position in this run) and sanitised property names (a real row_id column survives as row_id_2). */
-  private shape(run: BiDatasetRead): { columns: BiColumn[]; rows: Record<string, unknown>[] } {
+  private shape(run: BiDatasetRead, cfg?: Awaited<ReturnType<BiODataService['readState']>>):
+    { columns: BiColumn[]; rows: Record<string, unknown>[]; conflicts: string[] } {
+    const resolved = biResolveMapping(run.columns.map((c) => c.code),
+      cfg?.field_map ?? {}, cfg?.conflict_policy ?? 'manual');
+    const shadowed = new Set(resolved.shadowed);
+    const visible = run.columns.filter((c) => !shadowed.has(c.code));
     const taken = new Set<string>(['row_id']);
-    const map = run.columns.map((c) => ({ from: c.code, to: odName(c.code, taken), kind: c.kind, label_en: c.label_en }));
+    const map = visible.map((c) => ({
+      from: c.code, to: odName(resolved.effective[c.code] ?? c.code, taken),
+      kind: c.kind, label_en: c.label_en,
+    }));
     const columns: BiColumn[] = [{ code: 'row_id', label_en: 'Row', kind: 'number' }, ...map.map((m) => ({ code: m.to, label_en: m.label_en, kind: m.kind }))];
     const rows = run.rows.map((r, i) => {
+      const mapped = biMapRow(r, resolved.effective);
       const o: Record<string, unknown> = { row_id: i + 1 };
-      for (const m of map) o[m.to] = r[m.from] ?? null;
+      for (const m of map) o[m.to] = mapped[resolved.effective[m.from] ?? m.from] ?? null;
       return o;
     });
-    return { columns, rows };
+    return { columns, rows, conflicts: resolved.conflicts };
   }
 
   private async find(auth: AuthContext, setName: string): Promise<{ key: string }> {
@@ -100,35 +168,39 @@ export class BiODataService extends BiGateService {
   }
 
   /** GET /bi/odata: the service document (JSON, odata.metadata=minimal). */
-  async serviceDocument(auth: AuthContext, base: string): Promise<Record<string, unknown>> {
+  async serviceDocument(auth: AuthContext, base: string, presentedSecret?: string): Promise<Record<string, unknown>> {
     await this.gate();
+    await this.verifyOdataSecret(presentedSecret);
     const sets = await this.sets(auth);
     await this.audit('datasets', sets.length, 1);
     return serviceDocJson(base, sets.map((s) => s.set)) as Record<string, unknown>;
   }
 
   /** GET /bi/odata/$metadata: the CSDL document. Each listed dataset is read once for its columns. */
-  async metadata(auth: AuthContext): Promise<string> {
+  async metadata(auth: AuthContext, presentedSecret?: string): Promise<string> {
     await this.gate();
+    const cfg = await this.verifyOdataSecret(presentedSecret);
     const sets = await this.sets(auth);
     const shaped: { key: string; columns: BiColumn[] }[] = [];
     for (const s of sets) {
       const run = maskRun(await this.source.read(auth, s.key, {}), await this.masked.forScope('feed'));
-      if (run) shaped.push({ key: s.set, columns: this.shape(run).columns });
+      if (run) shaped.push({ key: s.set, columns: this.shape(run, cfg).columns });
     }
     await this.audit('datasets', shaped.length, 1);
     return metadataXml(shaped);
   }
 
   /** GET /bi/odata/:set: one page of an entity set. The page size is the client's $top clamped to the row cap (the cap when no $top); a nextLink carries the rest. */
-  async entitySet(auth: AuthContext, setName: string, raw: Record<string, unknown>, base: string): Promise<Record<string, unknown>> {
+  async entitySet(auth: AuthContext, setName: string, raw: Record<string, unknown>, base: string, presentedSecret?: string): Promise<Record<string, unknown>> {
     const cap = await this.gate();
+    const cfg = await this.verifyOdataSecret(presentedSecret);
     const params = readParams(raw);
     checkFormat(raw);
     const found = await this.find(auth, setName);
     const run = maskRun(await this.source.read(auth, found.key, params), await this.masked.forScope('feed'));
     if (!run) throw problems.notFound('Entity set');
-    const { columns, rows } = this.shape(run);
+    const { columns, rows, conflicts } = this.shape(run, cfg);
+    await this.recordConflicts(found.key, conflicts, cfg.conflict_policy);
     const q = parseQuery(raw, columns, cap);
     const clientTop = typeof raw.$top === 'string' ? Number(raw.$top) : undefined;
     const pageSize = Math.min(clientTop ?? cap, cap);
@@ -142,15 +214,17 @@ export class BiODataService extends BiGateService {
   }
 
   /** GET /bi/odata/:set/$count: the count after $filter as plain text. Only $filter and the feed's own parameters apply. */
-  async count(auth: AuthContext, setName: string, raw: Record<string, unknown>): Promise<string> {
+  async count(auth: AuthContext, setName: string, raw: Record<string, unknown>, presentedSecret?: string): Promise<string> {
     const cap = await this.gate();
+    const cfg = await this.verifyOdataSecret(presentedSecret);
     const params = readParams(raw);
     checkFormat(raw);
     for (const k of Object.keys(raw)) if (k.startsWith('$') && k !== '$filter' && k !== '$format') throw new ODataError(k, `The query option ${k} does not apply to $count.`);
     const found = await this.find(auth, setName);
     const run = maskRun(await this.source.read(auth, found.key, params), await this.masked.forScope('feed'));
     if (!run) throw problems.notFound('Entity set');
-    const { columns, rows } = this.shape(run);
+    const { columns, rows, conflicts } = this.shape(run, cfg);
+    await this.recordConflicts(found.key, conflicts, cfg.conflict_policy);
     const q = parseQuery(raw, columns, cap);
     const total = applyQuery(rows, { ...q, top: 0, skip: 0 }).total;
     await this.audit(found.key, total, 0);

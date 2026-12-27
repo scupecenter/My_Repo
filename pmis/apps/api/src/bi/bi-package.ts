@@ -39,11 +39,56 @@ export function biMapRow(
   return out;
 }
 
+export type BiConflictPolicy = "manual" | "external_wins" | "local_wins";
+
+/** Resolve the admin field map against one dataset's columns. A rename whose
+ *  target collides with another column (or another rename) is a conflict:
+ *  manual/local_wins keep the original names for the colliding rename,
+ *  external_wins lets the first rename take the target. Deterministic. */
+export function biResolveMapping(
+  columns: string[], fieldMap: Record<string, string>, policy: BiConflictPolicy,
+): { effective: Record<string, string>; conflicts: string[]; shadowed: string[] } {
+  const effective: Record<string, string> = {};
+  const conflicts: string[] = [];
+  const taken = new Set(columns);
+  const shadowed: string[] = [];
+  for (const col of columns) {
+    const target = fieldMap[col];
+    if (!target || target === col) continue;
+    const collides = taken.has(target) && target !== col
+      || Object.values(effective).includes(target);
+    if (collides && policy !== "external_wins") {
+      if (!conflicts.includes(target)) conflicts.push(target);
+      continue;
+    }
+    if (collides && !conflicts.includes(target)) conflicts.push(target);
+    if (collides && columns.includes(target) && !shadowed.includes(target)) shadowed.push(target);
+    effective[col] = target;
+  }
+  return { effective, conflicts, shadowed };
+}
+
+/** Canonical delivery/mapping config string the Test fingerprint binds. */
+export function biConfigCanonical(cfg: {
+  field_map?: Record<string, string> | null; conflict_policy?: string | null; push_url?: string | null;
+}): string {
+  const map = cfg.field_map ?? {};
+  const sorted = Object.fromEntries(Object.entries(map).sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify({
+    field_map: sorted,
+    conflict_policy: cfg.conflict_policy ?? "manual",
+    push_url: cfg.push_url ?? null,
+  });
+}
+
 import { createHash } from "node:crypto";
-/** Test-connection fingerprint: binds datasets + secret presence (never the
- *  secret value); enabling/saving after a config change needs a fresh Test. */
-export function biOdataFingerprint(datasets: string[], secretConfigured: boolean): string {
+/** Test-connection fingerprint: binds datasets + the sealed secret's own
+ *  fingerprint (never the secret value) + mapping/conflict/push config;
+ *  enabling/saving after any change needs a fresh Test of exactly this. */
+export function biOdataFingerprint(
+  datasets: string[], secretFingerprint: string | null, configCanonical = "",
+): string {
   return createHash("sha256")
-    .update(`bi-odata|${[...datasets].sort().join(",")}|${secretConfigured ? "secret" : "none"}`, "utf8")
+    .update(`bi-odata|${[...datasets].sort().join(",")}|${secretFingerprint ?? "none"}|${configCanonical}`, "utf8")
     .digest("hex");
 }

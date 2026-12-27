@@ -9,6 +9,7 @@ import { BiGateService } from './bi-gate';
 import { BI_DATASET_SOURCE, BI_SINCE_RE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from './bi-dataset-source';
 import { BI_METRIC_DICTIONARY, type BiMetricDef } from './bi-metric-dictionary';
 import { MaskedFieldsService, maskRun } from '../auth/masked-fields.service';
+import { biMapRow, biResolveMapping, type BiConflictPolicy } from './bi-package';
 
 const rowsQuery = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -67,11 +68,29 @@ export class BiFeedService extends BiGateService {
     const run = maskRun(raw, await this.masked.forScope('feed'));
     if (!run) throw problems.notFound('Dataset');
     const start = (q.page - 1) * size;
-    const slice = run.rows.slice(start, start + size);
+    // Admin field mapping + conflict policy apply to the JSON feed too;
+    // conflicts queue once on automation_event_outbox for manual resolution.
+    const cfgRows = await this.db.tx.$queryRaw<{ r: { field_map?: Record<string, string>; conflict_policy?: BiConflictPolicy } }[]>(
+      Prisma.sql`SELECT bi_odata_read_state() AS r`).catch(() => []);
+    const fieldMap = cfgRows[0]?.r.field_map ?? {};
+    const policy = cfgRows[0]?.r.conflict_policy ?? 'manual';
+    const resolved = biResolveMapping(run.columns.map((c) => c.code), fieldMap, policy);
+    if (resolved.conflicts.length > 0) {
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT bi_mapping_conflict_record(
+        ${key}::text, ${JSON.stringify(resolved.conflicts)}::jsonb, ${policy}::text) AS r`).catch(() => null);
+    }
+    const shadowed = new Set(resolved.shadowed);
+    const columns = run.columns.filter((c) => !shadowed.has(c.code))
+      .map((c) => ({ ...c, code: resolved.effective[c.code] ?? c.code }));
+    const slice = run.rows.slice(start, start + size).map((r) => {
+      const mapped = biMapRow(r, resolved.effective);
+      for (const sh of shadowed) if (!(sh in resolved.effective)) delete mapped[sh];
+      return mapped;
+    });
     await this.audit(auth, key, slice.length, q.page);
     return {
       dataset: key, as_of: run.as_of, watermark: run.as_of, page: q.page, page_size: size, row_cap: cap, total_rows: run.rows.length, truncated: run.truncated, has_more: start + size < run.rows.length,
-      columns: run.columns, rows: slice,
+      columns, rows: slice,
     };
   }
 }

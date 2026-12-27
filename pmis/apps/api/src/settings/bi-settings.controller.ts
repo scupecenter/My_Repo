@@ -49,7 +49,13 @@ export class BiSettingsController {
   }
 
   @Post('settings/bi-odata/test-connection')
-  async testOdata(): Promise<unknown> { return this.svc.testOdata(); }
+  async testOdata(@Body() body: unknown): Promise<unknown> { return this.svc.testOdata(body ?? {}); }
+
+  /** Manual (re)delivery to the admin push URL; resends a dead letter. */
+  @Post('settings/bi-odata/deliver')
+  async deliver(@Auth() auth: AuthContext, @Body() body: unknown): Promise<unknown> {
+    return this.svc.deliverNow(auth, body);
+  }
 
   @Delete('settings/bi-odata')
   async deleteOdata(@Auth() auth: AuthContext, @Body() body: unknown): Promise<unknown> {
