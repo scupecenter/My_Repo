@@ -183,6 +183,9 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 - Knowledge Base (N-135): `kb_article_files.file_id` points to `document_files.id` (RESTRICT); `kb_articles.route` is an app path, not a foreign key; `kb_articles.roles` holds role codes.
 
+
+**E-signature / Adobe Acrobat Sign (12314 + 999947 + 999948).** `esign_envelopes` links to the signed record by `record_register` + `record_id` (typed link, checked by the writing door), to `users` by `created_by` (FK), to its document slot/source file (`document_ref` slot id, `source_file_id` -> `document_files`), and to the provider by `provider` + `external_id` (unique). `esign_signers`, `esign_webhook_events` and `esign_delivery_log` each carry `envelope_id` -> `esign_envelopes` (FK on the delivery log; door-checked on signers/events). `esign_provider_adapters`/`esign_policy_rules` scope by `scope_kind` + `scope_id` (party/project/document_type/role/global, typed link). `esign_sync_state` is keyed by provider. Envelope status changes emit on the one `automation_event_outbox` (dedupe key per envelope+status+version); no parallel queue. The sealed provider secret lives only in `ext_integration_settings`/adapter secret slots, never in these tables.
+
 ## 4. Gaps and proposals
 
 1. **Warehouse receipt to Procurement order.** A PL / OPEN receipt (stock coming in) names no order, so what arrived against a PO is not visible in

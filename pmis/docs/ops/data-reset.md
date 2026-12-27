@@ -314,6 +314,8 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | esign_policy_rules | KEEP | E-sign policy per scope (migration 12314): requirement, assurance, routing, quorum, deadline, reminders, automation. |
 | esign_signers | KEEP | Envelope signers (migration 12314): sequence, status, signed/declined evidence. |
 | esign_webhook_events | KEEP | Provider webhook ledger (migration 12314): idempotency key, payload hash, outcome. |
+| esign_delivery_log | KEEP | Provider operation delivery log (migration 999948): retry/backoff, dead-letter, dedupe key, payload hash only. |
+| esign_sync_state | KEEP | Paginated inbound sync cursor and counts per provider (migration 999948). |
 | sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
 | sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
 | jira_sync_runs | KEEP | External tracker sync runs (migration 9625): scheduled and manual sync passes with counts. Integration audit history. |

@@ -32,7 +32,7 @@ import { gated } from '../jobs/job-gate';
 import {
   ADOBE_SIGN_DEFAULT_BASE, ADOBE_STATUS_MAP, adobeAgreementPayload, adobePage,
   applyFieldMapping, esignActivationProof, esignActivationProofValid,
-  esignConflictDecision, esignOperationKey, esignRetryDecision,
+  esignOperationKey, esignRetryDecision,
   normalizeAdobeWebhook, redactEsignPayload, reverseFieldMapping,
   withoutEsignActivationProof, ESIGN_ACTIVATION_PROOF_KEY,
   ESIGN_ACTIVATION_PROOF_TTL_MS,
@@ -1771,11 +1771,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     envelopeId?: string | null; provider: string; operation: string;
     idempotencyKey: string; attempt: number; ok: boolean;
     httpStatus?: number | null; error?: string | null; config: Json;
-    payload?: unknown; job?: string;
+    payload?: unknown; job?: string; forceDeadLetter?: boolean;
   }): Promise<void> {
     const decision = input.ok
       ? { retry: false, deadLetter: false, delaySeconds: 0 }
-      : esignRetryDecision(input.attempt, input.httpStatus ?? null, input.config);
+      : input.forceDeadLetter
+        ? { retry: false, deadLetter: true, delaySeconds: 0 }
+        : esignRetryDecision(input.attempt, input.httpStatus ?? null, input.config);
     const status = input.ok ? 'succeeded' : decision.deadLetter ? 'dead_letter' : 'failed';
     const payloadHash = input.payload === undefined ? null
       : createHash('sha256')
@@ -2000,10 +2002,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * records the outcome through its own door (person or signed job).
    */
   private async esignPush(id: string, env: Json,
-      adapter: { config: Json; secret: string | null }, job?: string):
+      adapter: { config: Json; secret: string | null }, job?: string, attempt = 1):
       Promise<{ externalId: string | null; error: string | null }> {
     if (adapter.config.provider === 'adobe_sign') {
-      return this.adobePush(id, env, adapter, job);
+      return this.adobePush(id, env, adapter, job, attempt);
     }
     const url = `${(adapter.config.base_url as string).replace(/\/$/, '')}${(adapter.config.push_path as string) ?? '/envelopes'}`;
     const bad = await checkWebhookUrl(url);
@@ -2050,8 +2052,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         envelopeId: id, provider: (adapter.config.provider as string) ?? 'generic',
         operation: 'send', idempotencyKey: esignOperationKey(
           (adapter.config.provider as string) ?? 'generic', 'send', id),
-        attempt: 1, ok: error === null, httpStatus: res.status, error,
-        config: adapter.config, payload: { envelope_id: id },
+        attempt, ok: error === null, httpStatus: res.status, error,
+        config: adapter.config, payload: { envelope_id: id }, job,
       });
       return { externalId: error === null ? externalId : null, error };
     } catch {
@@ -2059,8 +2061,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         envelopeId: id, provider: (adapter.config.provider as string) ?? 'generic',
         operation: 'send', idempotencyKey: esignOperationKey(
           (adapter.config.provider as string) ?? 'generic', 'send', id),
-        attempt: 1, ok: false, httpStatus: null, error: 'provider request failed',
-        config: adapter.config, payload: { envelope_id: id },
+        attempt, ok: false, httpStatus: null, error: 'provider request failed',
+        config: adapter.config, payload: { envelope_id: id }, job,
       });
       return { externalId: null, error: 'provider request failed' };
     }
@@ -2075,14 +2077,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * in Settings is the alternative. No secret leaves the sealed slot.
    */
   private async adobePush(id: string, env: Json,
-      adapter: { config: Json; secret: string | null }, job?: string):
+      adapter: { config: Json; secret: string | null }, job?: string, attempt = 1):
       Promise<{ externalId: string | null; error: string | null }> {
     const config = adapter.config;
     const fail = async (error: string, httpStatus: number | null = null) => {
       await this.recordEsignDelivery({
         envelopeId: id, provider: 'adobe_sign', operation: 'send',
         idempotencyKey: esignOperationKey('adobe_sign', 'send', id),
-        attempt: 1, ok: false, httpStatus, error, config, payload: { envelope_id: id },
+        attempt, ok: false, httpStatus, error, config, payload: { envelope_id: id }, job,
       });
       return { externalId: null, error };
     };
@@ -2152,8 +2154,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     await this.recordEsignDelivery({
       envelopeId: id, provider: 'adobe_sign', operation: 'send',
       idempotencyKey: esignOperationKey('adobe_sign', 'send', id),
-      attempt: 1, ok: true, httpStatus: created.httpStatus ?? null, error: null,
-      config, payload: { envelope_id: id, external_id: externalId },
+      attempt, ok: true, httpStatus: created.httpStatus ?? null, error: null,
+      config, payload: { envelope_id: id, external_id: externalId }, job,
     });
     return { externalId, error: null };
   }
@@ -2501,6 +2503,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           external_id: adobe.externalId, status: adobe.status,
           conflict_policy: this.esignConflictPolicy(s.config),
           provider_fields: normalized.provider_fields,
+          // Conflict decision + mapped fields here; the signed callback door
+          // below owns the status transition, signer ledger and quorum.
+          apply_status: false,
         })}::jsonb) AS r`, 'esign_callback');
       if (applied.applied === false
         && (applied.outcome === 'held_manual' || applied.outcome === 'drop_local_wins'
@@ -2767,6 +2772,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const sent = await this.esignProviderCall(adapter.config, adapter.secret, 'POST',
         this.esignPath(template, item.external_id), { reminder_count: item.reminder_count });
       item.provider_reminder = sent.ok ? 'ok' : sent.error;
+      await this.recordEsignDelivery({
+        envelopeId: item.id,
+        provider: (adapter.config.provider as string) ?? 'generic',
+        operation: 'reminder',
+        idempotencyKey: esignOperationKey(
+          (adapter.config.provider as string) ?? 'generic', 'reminder',
+          `${item.id}:${String(item.reminder_count ?? '')}`),
+        attempt: 1, ok: sent.ok, httpStatus: sent.httpStatus ?? null,
+        error: sent.error, config: adapter.config,
+        payload: { envelope_id: item.id }, job: job ? 'esign_sweep' : undefined,
+      });
     }
     for (const item of ((r.landing_pending as Json[]) ?? [])) {
       if (typeof item.id === 'string' && typeof item.external_id === 'string') {
@@ -2783,11 +2799,101 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         item.sent_status = 'draft';
       }
     }
+    if (job) r.delivery_retries = await this.retryDueEsignDeliveries();
     return r;
   }
 
+  /**
+   * Retry executor (point 7): due failed/requeued delivery rows are replayed
+   * once per sweep with the attempt advanced, so backoff and the dead-letter
+   * bound actually bite. Envelope-bound operations replay from local state
+   * (send a draft, void/remind a sent envelope); operations whose parameters
+   * are not stored (test, sync pull, webhook registration, signing URLs,
+   * download) dead-letter with a clear error instead of looping forever.
+   * Payloads stay hashes only, so nothing secret is needed to replay.
+   */
+  private async retryDueEsignDeliveries(): Promise<number> {
+    const due = await this.doorJob(
+      Prisma.sql`SELECT esign_delivery_due(${20}::integer) AS r`, 'esign_sweep')
+      .catch(() => ({ items: [] }) as Json);
+    let retried = 0;
+    for (const row of ((due.items as Json[]) ?? [])) {
+      const envelopeId = typeof row.envelope_id === 'string' ? row.envelope_id : null;
+      const operation = String(row.operation ?? '');
+      const provider = String(row.provider ?? 'generic');
+      const attempt = (typeof row.attempt === 'number' ? row.attempt : 1) + 1;
+      const key = String(row.idempotency_key ?? '');
+      retried += 1;
+      if (operation === 'send' && envelopeId) {
+        const sent = await this.sendEnvelopeAsJob(envelopeId, attempt).catch(() => null);
+        if (!sent || sent._pushed !== true) {
+          // sendEnvelopeAsJob records the provider outcome itself when it
+          // pushes; no push (off/unconfigured/already sent) must still
+          // advance toward dead-letter or close as succeeded, never spin.
+          const alreadySent = typeof sent?.status === 'string' && sent.status !== 'draft';
+          const s = await this.setting('esign', true).catch(() => null);
+          await this.recordEsignDelivery({
+            envelopeId, provider, operation: 'send', idempotencyKey: key,
+            attempt, ok: alreadySent, httpStatus: null,
+            error: alreadySent ? null : 'e-signature is off or not configured for retry',
+            config: s?.config ?? {}, payload: { envelope_id: envelopeId },
+            job: 'esign_sweep',
+          });
+        }
+        continue;
+      }
+      if ((operation === 'void' || operation === 'reminder') && envelopeId) {
+        const env = await this.doorJob(
+          Prisma.sql`SELECT esign_get(${envelopeId}::uuid) AS r`, 'esign_sweep')
+          .catch(() => null);
+        const adapter = await this.esignAdapterConfig(envelopeId, 'esign_sweep')
+          .catch(() => null);
+        const externalId = typeof env?.external_id === 'string' ? env.external_id : null;
+        if (!adapter || !externalId || !adapter.secret
+            || typeof adapter.config.base_url !== 'string') {
+          await this.recordEsignDelivery({
+            envelopeId, provider, operation, idempotencyKey: key, attempt,
+            ok: false, httpStatus: null,
+            error: 'e-signature is off or not configured for retry',
+            config: adapter?.config ?? {}, payload: { envelope_id: envelopeId },
+            job: 'esign_sweep',
+          });
+          continue;
+        }
+        const isAdobe = adapter.config.provider === 'adobe_sign';
+        const template = operation === 'void'
+          ? (adapter.config.esign_void_path as string | undefined)
+          : (adapter.config.esign_reminder_path as string | undefined)
+            ?? (isAdobe ? '/agreements/{external_id}/reminders' : undefined);
+        const r = operation === 'void' && isAdobe && !template
+          ? await this.esignProviderCall(adapter.config, adapter.secret, 'PUT',
+            `/agreements/${encodeURIComponent(externalId)}/state`,
+            { state: 'CANCELLED', cancellationInfo: { comment: 'retry' } })
+          : template
+            ? await this.esignProviderCall(adapter.config, adapter.secret, 'POST',
+              this.esignPath(template, externalId), {})
+            : { ok: false, error: 'no provider path configured', httpStatus: null };
+        await this.recordEsignDelivery({
+          envelopeId, provider, operation, idempotencyKey: key, attempt,
+          ok: r.ok, httpStatus: r.httpStatus ?? null, error: r.error,
+          config: adapter.config, payload: { envelope_id: envelopeId },
+          job: 'esign_sweep',
+        });
+        continue;
+      }
+      await this.recordEsignDelivery({
+        envelopeId, provider, operation, idempotencyKey: key, attempt,
+        ok: false, httpStatus: null, forceDeadLetter: true,
+        error: 'operation cannot be replayed automatically; run it again from Settings',
+        config: (await this.setting('esign', true).catch(() => null))?.config ?? {},
+        payload: { envelope_id: envelopeId }, job: 'esign_sweep',
+      });
+    }
+    return retried;
+  }
+
   /** Sends an auto-raised replacement round from the sweep job (no signed-in person). */
-  private async sendEnvelopeAsJob(id: string): Promise<Json> {
+  private async sendEnvelopeAsJob(id: string, attempt = 1): Promise<Json> {
     const env = await this.doorJob(
       Prisma.sql`SELECT esign_get(${id}::uuid) AS r`, 'esign_sweep').catch(() => null);
     const adapter = await this.esignAdapterConfig(id, 'esign_sweep');
@@ -2795,11 +2901,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         || (typeof env.external_id === 'string' && env.external_id)
         || adapter.adapterEnabled === false || !adapter.secret
         || typeof adapter.config.base_url !== 'string') {
-      return { status: typeof env?.status === 'string' ? env.status : 'draft' };
+      return { status: typeof env?.status === 'string' ? env.status : 'draft', _pushed: false };
     }
-    const { externalId, error } = await this.esignPush(id, env, adapter, 'esign_sweep');
-    return this.doorJob(Prisma.sql`SELECT esign_mark_sent(${id}::uuid,
+    const { externalId, error } = await this.esignPush(id, env, adapter, 'esign_sweep', attempt);
+    const marked = await this.doorJob(Prisma.sql`SELECT esign_mark_sent(${id}::uuid,
       ${externalId}::text, ${error}::text) AS r`, 'esign_sweep');
+    return { ...marked, _pushed: true };
   }
 
 
@@ -2818,6 +2925,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async esignSigningUrls(id: string): Promise<Json> {
     parse(z.string().uuid(), id);
     const env = await this.getEnvelope(id);
+    const s = await this.setting('esign');
+    this.requireEsignProof(s.config, s.secret);
     const adapter = await this.esignAdapterConfig(id);
     if (adapter.config.provider !== 'adobe_sign'
       || typeof env.external_id !== 'string' || !env.external_id) {
@@ -2851,6 +2960,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       });
     }
     this.requireEsignProof(s.config, s.secret);
+    const badWebhook = await checkWebhookUrl(b.webhook_url);
+    if (badWebhook) {
+      throw problems.validation([{ path: '/webhook_url', code: 'invalid',
+        message: `The webhook URL is refused: ${badWebhook}` }]);
+    }
     const r = await this.esignProviderCall(s.config, s.secret, 'POST', '/webhooks', {
       name: 'E-signature connector',
       scope: 'ACCOUNT',
@@ -2894,7 +3008,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const pageSize = typeof s.config.esign_page_size === 'number' ? s.config.esign_page_size : 50;
     const maxPages = typeof s.config.esign_max_pages === 'number' ? s.config.esign_max_pages : 20;
     const counts = { pages: 0, seen: 0, applied: 0, held_manual: 0,
-      drop_local_wins: 0, terminal_local: 0, unknown_external_id: 0 };
+      drop_local_wins: 0, terminal_local: 0, unknown_external_id: 0, unknown_status: 0 };
     let cursor: string | null = null;
     for (let page = 0; page < maxPages; page += 1) {
       const path = provider === 'adobe_sign'
@@ -2925,15 +3039,19 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         const status = provider === 'adobe_sign'
           ? (ADOBE_STATUS_MAP[rawStatus] ?? rawStatus.toLowerCase())
           : rawStatus.toLowerCase();
-        const decision = esignConflictDecision(
-          this.esignConflictPolicy(s.config), 'sent', status);
-        void decision;
         const fields = Array.isArray(item.formFields) ? item.formFields : [];
+        const mergeFields = Array.isArray(item.mergeFieldInfo) ? item.mergeFieldInfo : [];
         const providerFields = reverseFieldMapping(this.esignFieldMapping(s.config),
-          Object.fromEntries(fields
-            .filter((f): f is Json => !!f && typeof f === 'object')
-            .filter((f) => typeof f.name === 'string')
-            .map((f) => [f.name as string, f.value ?? null])));
+          Object.fromEntries([
+            ...fields
+              .filter((f): f is Json => !!f && typeof f === 'object')
+              .filter((f) => typeof f.name === 'string')
+              .map((f) => [f.name as string, f.value ?? null] as const),
+            ...mergeFields
+              .filter((f): f is Json => !!f && typeof f === 'object')
+              .filter((f) => typeof f.fieldName === 'string')
+              .map((f) => [f.fieldName as string, f.defaultValue ?? null] as const),
+          ]));
         const applied = await this.door(Prisma.sql`SELECT esign_apply_inbound(
           ${JSON.stringify({
             external_id: externalId, status,
@@ -2945,8 +3063,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         const outcome = String(applied.outcome ?? 'unknown_external_id');
         if (outcome in counts) counts[outcome as keyof typeof counts] += 1;
       }
+      if (!nextCursor || nextCursor === cursor) { cursor = nextCursor; break; }
       cursor = nextCursor;
-      if (!cursor) break;
     }
     await this.door(Prisma.sql`SELECT esign_sync_state_save(${JSON.stringify({
       provider, cursor, counts,

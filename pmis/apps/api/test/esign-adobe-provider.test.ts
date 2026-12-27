@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -205,6 +205,96 @@ describe('adobe sign activation doors', () => {
     expect(item?.enabled).toBe(false);
     expect(item?.has_secret).toBe(false);
     expect(item?.config).toEqual({});
+  });
+
+  it('Adobe signer event applies locally: signer ledger, custom field mapping, terminal hold', async () => {
+    const { api } = await adminApi(app, db);
+    await seedProof(ADOBE_CONFIG);
+    const saved = await api.call('put', '/settings/integrations/external/esign',
+      { enabled: true, config: ADOBE_CONFIG, secret: SECRET, reason });
+    expect(saved.status).toBe(200);
+    const tag = `${Date.now()}`;
+    const created = await api.call('post', '/integrations/esign/envelopes', {
+      subject: `Adobe handover ${tag}`,
+      document_ref: 'record:contracts:33333333-3333-4333-8333-333333333333',
+      routing_mode: 'parallel', quorum: 1,
+      signers: [{ name: 'Signer', email: `adobe.${tag}@example.test`, role: 'signer' }],
+      reason,
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.id as string;
+    const externalId = `adobe-agreement-${tag}`;
+    await db.query("SET session_replication_role = 'replica'");
+    try {
+      await db.query(
+        `UPDATE esign_envelopes SET status = 'sent', external_id = $2,
+           sent_at = now(), expires_at = now() + interval '14 days' WHERE id = $1`,
+        [id, externalId]);
+      await db.query(
+        "UPDATE esign_signers SET status = 'active' WHERE envelope_id = $1", [id]);
+    } finally {
+      await db.query("SET session_replication_role = 'origin'");
+    }
+    const { default: request } = await import('supertest');
+    const { API } = await import('./helpers');
+    const adobeCallback = (payload: Record<string, unknown>) => {
+      const raw = JSON.stringify(payload);
+      return request(app.getHttpServer())
+        .post(`${API}/integrations/esign/callback`)
+        .set('Content-Type', 'application/json')
+        .set('X-Signature', createHmac('sha256', SECRET).update(raw).digest('hex'))
+        .send(raw);
+    };
+    // Signer-level Adobe event: never held as a backward conflict; the signer
+    // ledger moves, quorum completes the envelope, and the custom mapped
+    // field lands on the local envelope.
+    const signed = await adobeCallback({
+      event: 'AGREEMENT_ACTION_COMPLETED', webhookNotificationId: `notif-${tag}-1`,
+      agreement: { id: externalId, formFields: [{ name: 'siteCode', value: 'SITE-9' }] },
+      participant: { email: `adobe.${tag}@example.test` },
+    });
+    expect(signed.status).toBe(200);
+    expect(signed.body.status).toBe('completed');
+    const row = await db.query(
+      'SELECT status, provider_fields FROM esign_envelopes WHERE id = $1', [id]);
+    expect(row.rows[0].status).toBe('completed');
+    expect(row.rows[0].provider_fields).toEqual({ custom_site_code: 'SITE-9' });
+    // A late backward event against the terminal envelope is held, not applied.
+    const late = await adobeCallback({
+      event: 'AGREEMENT_CREATED', webhookNotificationId: `notif-${tag}-2`,
+      agreement: { id: externalId },
+    });
+    expect(late.status).toBe(200);
+    expect(late.body.outcome).toBe('terminal_local');
+    const after = await db.query(
+      'SELECT status FROM esign_envelopes WHERE id = $1', [id]);
+    expect(after.rows[0].status).toBe('completed');
+
+    // Dead-letter requeue returns the row to pending for the sweep executor,
+    // and complete delete then wipes the delivery log with the setting.
+    const deliveryId = randomUUID();
+    await db.query("SET session_replication_role = 'replica'");
+    try {
+      await db.query(
+        `INSERT INTO esign_delivery_log
+           (id, envelope_id, provider, operation, idempotency_key, attempt, status)
+         VALUES ($1, $2, 'adobe_sign', 'send', $3, 3, 'dead_letter')`,
+        [deliveryId, id, `test-dead-${tag}`]);
+    } finally {
+      await db.query("SET session_replication_role = 'origin'");
+    }
+    const requeued = await api.call('post',
+      `/integrations/esign/delivery/${deliveryId}/requeue`, { reason });
+    expect([200, 201]).toContain(requeued.status);
+    expect(requeued.body.status).toBe('pending');
+    expect(requeued.body.attempt).toBe(1);
+    expect(requeued.body.next_retry_at).toBeTruthy();
+    const deleted = await api.call('delete', '/settings/integrations/external/esign',
+      { reason });
+    expect([200, 201]).toContain(deleted.status);
+    const left = await db.query(
+      'SELECT count(*)::int AS n FROM esign_delivery_log WHERE id = $1', [deliveryId]);
+    expect(left.rows[0].n).toBe(0);
   });
 
   it('viewer cannot save, sync or requeue; delivery tables are FORCE RLS', async () => {

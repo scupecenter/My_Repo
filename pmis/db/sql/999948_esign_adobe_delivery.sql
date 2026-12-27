@@ -147,11 +147,17 @@ BEGIN
                    THEN public.esign_delivery_log.attempt
                    ELSE GREATEST(public.esign_delivery_log.attempt, EXCLUDED.attempt) END,
     status = CASE WHEN public.esign_delivery_log.status = 'succeeded'
-                  THEN 'succeeded' ELSE EXCLUDED.status END,
+                  THEN 'succeeded'
+                  WHEN public.esign_delivery_log.status = 'dead_letter'
+                       AND EXCLUDED.attempt <= public.esign_delivery_log.attempt
+                  THEN 'dead_letter' ELSE EXCLUDED.status END,
     http_status = EXCLUDED.http_status,
     error_class = EXCLUDED.error_class,
     payload_hash = COALESCE(EXCLUDED.payload_hash, public.esign_delivery_log.payload_hash),
-    next_retry_at = CASE WHEN EXCLUDED.status IN ('succeeded', 'dead_letter')
+    next_retry_at = CASE WHEN public.esign_delivery_log.status = 'succeeded'
+                              OR (public.esign_delivery_log.status = 'dead_letter'
+                                  AND EXCLUDED.attempt <= public.esign_delivery_log.attempt)
+                              OR EXCLUDED.status IN ('succeeded', 'dead_letter')
                          THEN NULL ELSE EXCLUDED.next_retry_at END,
     updated_at = now()
   RETURNING * INTO row;
@@ -204,6 +210,11 @@ DECLARE
   row public.esign_envelopes%ROWTYPE;
   v_status text := lower(btrim(COALESCE(p_json->>'status', '')));
   v_policy text := COALESCE(NULLIF(btrim(p_json->>'conflict_policy'), ''), 'manual');
+  -- The signed callback door owns signer-level transitions and quorum, so it
+  -- passes apply_status=false: this function then decides the conflict and
+  -- merges the mapped provider fields only, never the envelope status. The
+  -- paginated sync pull passes no flag and the status is applied locally.
+  v_apply_status boolean := COALESCE((p_json->>'apply_status')::boolean, true);
   v_rank jsonb := '{"draft":0,"sent":1,"delivered":2,"partially_signed":3,
                     "completed":4,"declined":4,"voided":4,"expired":4,"superseded":4}'::jsonb;
   v_decision text;
@@ -211,6 +222,16 @@ BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'esign_callback'
      AND public.app_ctx_get('job_name') IS DISTINCT FROM 'esign_sweep' THEN
     PERFORM public.ext_require_write();
+  END IF;
+  -- Signer-level provider events rank as the envelope state they move toward;
+  -- anything outside the one envelope vocabulary is refused, never applied.
+  IF v_status = 'signer_signed' THEN v_status := 'partially_signed';
+  ELSIF v_status = 'signer_declined' THEN v_status := 'declined';
+  ELSIF v_status = 'signed' THEN v_status := 'completed';
+  END IF;
+  IF v_status NOT IN ('draft', 'sent', 'delivered', 'partially_signed',
+                      'completed', 'declined', 'voided', 'expired', 'superseded') THEN
+    RETURN jsonb_build_object('applied', false, 'outcome', 'unknown_status');
   END IF;
   SELECT * INTO row FROM public.esign_envelopes
   WHERE external_id = btrim(p_json->>'external_id') FOR UPDATE;
@@ -245,6 +266,7 @@ BEGIN
       'envelope_id', row.id, 'status', row.status);
   END IF;
   UPDATE public.esign_envelopes SET
+    status = CASE WHEN v_apply_status THEN v_status ELSE status END,
     provider_fields = provider_fields || COALESCE(p_json->'provider_fields', '{}'::jsonb),
     conflict_state = CASE WHEN conflict_state = 'held_manual' THEN 'resolved'
                           ELSE conflict_state END,
@@ -254,6 +276,27 @@ BEGIN
   WHERE id = row.id RETURNING * INTO row;
   RETURN jsonb_build_object('applied', true, 'outcome', 'applied',
     'envelope_id', row.id, 'status', row.status);
+END $$;
+
+-- Due delivery rows for the sweep retry executor: failed rows whose backoff
+-- has elapsed and requeued (pending) rows. Dead-letter and succeeded rows
+-- never return here; an admin requeue is the only way back from dead-letter.
+CREATE OR REPLACE FUNCTION public.esign_delivery_due(p_limit integer DEFAULT 20)
+RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'esign_sweep' THEN
+    PERFORM public.ext_require_write();
+  END IF;
+  RETURN jsonb_build_object('items', COALESCE((
+    SELECT jsonb_agg(public.esign_delivery_json(d) ORDER BY d.next_retry_at, d.created_at)
+    FROM (SELECT * FROM public.esign_delivery_log
+          WHERE status IN ('failed', 'pending')
+            AND next_retry_at IS NOT NULL AND next_retry_at <= now()
+          ORDER BY next_retry_at, created_at
+          LIMIT LEAST(GREATEST(COALESCE(p_limit, 20), 1), 100)) d
+  ), '[]'::jsonb));
 END $$;
 
 CREATE OR REPLACE FUNCTION public.esign_sync_state_save(p_json jsonb)
@@ -357,6 +400,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
       'esign_source_file(uuid)', 'esign_delivery_json(esign_delivery_log)', 'esign_delivery_record(jsonb)',
       'esign_delivery_list(integer)', 'esign_delivery_requeue(uuid,text)',
+      'esign_delivery_due(integer)',
       'esign_apply_inbound(jsonb)', 'esign_sync_state_save(jsonb)',
       'esign_envelope_outbox_emit()', 'esign_delivery_clear(text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
@@ -368,6 +412,7 @@ BEGIN
       public.esign_delivery_record(jsonb),
       public.esign_delivery_list(integer),
       public.esign_delivery_requeue(uuid, text),
+      public.esign_delivery_due(integer),
       public.esign_apply_inbound(jsonb), public.esign_sync_state_save(jsonb),
       public.esign_delivery_clear(text)
       TO pmis_app;

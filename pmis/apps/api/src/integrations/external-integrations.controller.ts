@@ -134,6 +134,7 @@ export class EsignController {
     return this.svc.sendEnvelope(id);
   }
 
+  @ExternalCall()
   @Post('envelopes/:id/void')
   voidEnvelope(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.voidEnvelope(id, body);
@@ -156,6 +157,7 @@ export class EsignController {
     return this.svc.listEnvelopeEvents(id);
   }
 
+  @ExternalCall()
   @Post('sweep')
   sweep() {
     return this.svc.sweepEnvelopes();
@@ -183,6 +185,7 @@ export class EsignController {
     return this.svc.saveEsignPolicy(body);
   }
 
+  @ExternalCall()
   @Post('test-send')
   testSend(@Body() body: unknown) {
     return this.svc.testEsign(body);
@@ -194,6 +197,7 @@ export class EsignController {
     return this.svc.listEsignTests();
   }
 
+  @ExternalCall()
   @Post('sync')
   sync(@Body() body: unknown) {
     return this.svc.syncEsign(body);
@@ -210,12 +214,14 @@ export class EsignController {
     return this.svc.requeueEsignDelivery(id, body);
   }
 
+  @ExternalCall()
   @Get('envelopes/:id/signing-urls')
   @Header('Cache-Control', 'no-store')
   signingUrls(@Param('id') id: string) {
     return this.svc.esignSigningUrls(id);
   }
 
+  @ExternalCall()
   @Post('adobe/webhook-register')
   registerAdobeWebhook(@Body() body: unknown) {
     return this.svc.registerAdobeWebhook(body);

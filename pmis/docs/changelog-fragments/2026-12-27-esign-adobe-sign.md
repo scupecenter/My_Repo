@@ -18,3 +18,8 @@
 - Migration 999948 adds `esign_delivery_log` and `esign_sync_state`
   (FORCE RLS, definer doors only) and emits envelope status changes onto the
   one automation outbox. Off by default.
+- Inbound sync applies the provider status and mapped fields to the local
+  envelope (unknown statuses are counted, never applied); signer-level Adobe
+  events move the signer ledger through the signed callback door and are
+  never held as backward conflicts. Due delivery rows are replayed by the
+  hourly sweep with the attempt advanced until success or dead-letter.
