@@ -79,3 +79,41 @@ describe('connector Mobile/Report Center surfaces (packages 15, 16, point 9)', (
     for (const k of ['SharePoint', 'OneDrive', 'WhatsApp', 'Telegram', 'mobile-summary', 'report-center']) expect(rel).toContain(k);
   });
 });
+
+import {
+  CHANNEL_CATALOG, channelCatalogEntry, channelConflictDecision,
+  parseChannelInbound, validateChannelFieldMapping,
+} from '../src/integrations/connector-surfaces';
+
+describe('channel audit completion (packages 15/16)', () => {
+  it('catalogue: tab 6 storage, tab 2 messaging, OFF, bilingual', () => {
+    expect(CHANNEL_CATALOG.map((e) => [e.key, e.tab, e.packageNo])).toEqual([
+      ['sharepoint', 6, 15], ['onedrive', 6, 15],
+      ['whatsapp', 2, 16], ['telegram', 2, 16], ['sms', 2, 16],
+    ]);
+    for (const e of CHANNEL_CATALOG) {
+      expect(e.defaultEnabled).toBe(false);
+      expect(e.labelAr.length).toBeGreaterThan(0);
+      expect(e.secretFields.length).toBeGreaterThan(0);
+    }
+    expect(channelCatalogEntry('sms')?.hosts).toContain('api.twilio.com');
+  });
+  it('inbound WhatsApp/Telegram/SMS normalise with custom mapping', () => {
+    const wa = parseChannelInbound('whatsapp', { entry: [{ changes: [{ value: {
+      statuses: [{ id: 'wamid.1', status: 'delivered', biz_opaque_callback_data: 'd1' }] } }] }] },
+      { external_id: 'provider_id' });
+    expect(wa).toMatchObject({ external_id: 'wamid.1', state: 'delivered', delivery_id: 'd1' });
+    expect(wa.mapped.provider_id).toBe('wamid.1');
+    const tg = parseChannelInbound('telegram', { update_id: 9, message: { message_id: 5, chat: { id: 42 }, date: 1 } });
+    expect(tg).toMatchObject({ external_id: '5', state: 'received', destination_ref: '42' });
+    const sms = parseChannelInbound('sms', { MessageSid: 'SM1', MessageStatus: 'undelivered' });
+    expect(sms).toMatchObject({ external_id: 'SM1', state: 'failed' });
+    expect(validateChannelFieldMapping({ state: 'api_key' }).ok).toBe(false);
+  });
+  it('conflict: terminal local state never regresses under manual', () => {
+    expect(channelConflictDecision({ policy: 'manual', localState: 'delivered', inboundState: 'sent' }).action)
+      .toBe('conflict');
+    expect(channelConflictDecision({ policy: 'provider_wins', localState: 'delivered', inboundState: 'sent' }).action)
+      .toBe('apply');
+  });
+});
