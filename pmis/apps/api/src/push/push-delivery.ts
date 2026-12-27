@@ -1,0 +1,116 @@
+import { createHash } from 'node:crypto';
+
+/**
+ * Packages 8 / 23 / 60 push delivery rules, shared by Web Push (VAPID),
+ * FCM/APNs (merged base #4066) and Expo/OneSignal: endpoint SSRF refusal,
+ * delivery-outcome classification for the delivery log and dead-letter
+ * queue, token pruning, and the test-before-activate fingerprint gate.
+ * Pure functions; secrets never appear in any return value.
+ */
+export type PushOutcomeKind = 'delivered' | 'prune_token' | 'retry' | 'dead_letter';
+
+export interface PushOutcome {
+  kind: PushOutcomeKind;
+  status: number;
+  /** Seconds to wait before retry, when the provider asked for one. */
+  retryAfterSeconds: number | null;
+  reason: string;
+}
+
+/** Classify one provider answer for the delivery log (point 7). */
+export function classifyPushOutcome(
+  status: number, retryAfterHeader?: string | null, providerCode?: string | null,
+): PushOutcome {
+  const retryAfter = retryAfterHeader && /^\d+$/.test(retryAfterHeader.trim())
+    ? Number(retryAfterHeader.trim()) : null;
+  const code = (providerCode ?? '').toLowerCase();
+  if (status >= 200 && status < 300) {
+    return { kind: 'delivered', status, retryAfterSeconds: null, reason: 'accepted' };
+  }
+  if (status === 404 || status === 410
+    || ['unregistered', 'invalidregistration', 'notregistered', 'baddevicetoken',
+      'devicenotregistered', 'messaging/registration-token-not-registered'].includes(code)) {
+    return { kind: 'prune_token', status, retryAfterSeconds: null, reason: 'token_gone' };
+  }
+  if (status === 429 || status >= 500 || code === 'messaging/server-unavailable') {
+    return { kind: 'retry', status, retryAfterSeconds: retryAfter, reason: 'provider_busy' };
+  }
+  return { kind: 'dead_letter', status, retryAfterSeconds: null, reason: 'permanent_refusal' };
+}
+
+const PRIVATE_V4 = [
+  /^10\./, /^127\./, /^0\./, /^169\.254\./, /^192\.168\./,
+  /^172\.(1[6-9]|2\d|3[01])\./, /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
+];
+
+/**
+ * Web Push subscription endpoint refusal (SSRF, point 7): https only, no
+ * embedded credentials, no private/loopback/link-local IP literal, no
+ * localhost names. DNS answers are additionally pinned by pinned-https.
+ */
+export function pushEndpointProblem(endpoint: string): string | null {
+  let url: URL;
+  try { url = new URL(endpoint); } catch { return 'endpoint_not_a_url'; }
+  if (url.protocol !== 'https:') return 'endpoint_not_https';
+  if (url.username || url.password) return 'endpoint_has_credentials';
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) {
+    return 'endpoint_localhost';
+  }
+  if (PRIVATE_V4.some((re) => re.test(host))) return 'endpoint_private_address';
+  if (host.includes(':') && (/^::1$/.test(host) || /^f[cd]/.test(host) || /^fe[89ab]/.test(host))) {
+    return 'endpoint_private_address';
+  }
+  return null;
+}
+
+/** VAPID subject must be a mailto: or https: contact, never a bare host. */
+export function vapidSubjectProblem(subject: string): string | null {
+  if (/^mailto:[^@\s]+@[^@\s]+$/.test(subject)) return null;
+  try {
+    const url = new URL(subject);
+    return url.protocol === 'https:' ? null : 'vapid_subject_not_https';
+  } catch { return 'vapid_subject_invalid'; }
+}
+
+/** FCM/APNs/Expo device-token shape check before any send is attempted. */
+export function deviceTokenProblem(
+  platform: 'android' | 'ios' | 'expo', token: string,
+): string | null {
+  if (!token || token.length > 4096 || /\s/.test(token)) return 'token_shape';
+  if (platform === 'ios' && !/^[0-9a-fA-F]{64}$/.test(token)) return 'apns_token_shape';
+  if (platform === 'expo' && !/^Expo(nent)?PushToken\[[^\]]+\]$/.test(token)) return 'expo_token_shape';
+  if (platform === 'android' && token.length < 32) return 'fcm_token_shape';
+  return null;
+}
+
+/** Test-before-activate fingerprint gate (point 4); no secret inside. */
+export function pushConfigFingerprint(cfg: Record<string, unknown>): string {
+  const safe: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(cfg).sort(([a], [b]) => a.localeCompare(b))) {
+    if (/secret|private|key|password|token/i.test(k)) safe[k] = Boolean(v);
+    else safe[k] = v;
+  }
+  return createHash('sha256').update(JSON.stringify(safe)).digest('hex');
+}
+
+export function pushActivationVerdict(input: {
+  enabled: boolean; fingerprint: string;
+  testedFingerprint: string | null; testOk: boolean;
+}): { allowed: boolean; reason: string } {
+  if (!input.enabled) return { allowed: true, reason: 'off' };
+  if (!input.testOk || input.testedFingerprint !== input.fingerprint) {
+    return { allowed: false, reason: 'test_connection_required' };
+  }
+  return { allowed: true, reason: 'tested' };
+}
+
+/** Complete delete (point 5) for a push provider configuration. */
+export function pushDeletePlan(provider: string): string[] {
+  return [
+    `delete ${provider} configuration`,
+    `delete sealed ${provider} secrets`,
+    `delete ${provider} device subscriptions and links`,
+    'keep historical delivery log read-only',
+  ];
+}
