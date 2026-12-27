@@ -1,4 +1,11 @@
 {
+  "omconn.title": "موصلات OSS/NMS وSNMP/Syslog وKafka/MQTT",
+  "omconn.note": "متوقفة افتراضيًا. أدخل البيانات في الإعدادات، شغّل اختبار الاتصال، ثم فعّل؛ الأسرار مختومة ولا تُعرض أبدًا.",
+  "omconn.test": "اختبار الاتصال",
+  "omconn.unmapped": "إنذارات غير مربوطة",
+  "omconn.om.oss_ingestion": "OSS/NMS والقياس عن بعد",
+  "omconn.om.snmp_syslog": "جامع SNMP وSyslog",
+  "omconn.om.kafka_mqtt_bridge": "جسر Kafka وMQTT",
   "projectBoard.title": "مجلس المشروع",
   "projectBoard.seat_executive": "الرئيس التنفيذي للمشروع",
   "projectBoard.seat_senior_user": "المستخدم الأعلى",

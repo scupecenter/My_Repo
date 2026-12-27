@@ -1,0 +1,1 @@
+- Packages 29/44/56: OSS/NMS+Telemetry (TMF642/JSON/CSV, HMAC, storm/rate, unmapped, metrics), SNMP/Syslog collector and Kafka/MQTT bridge over om_noc_events, OFF by default (999760).

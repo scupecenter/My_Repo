@@ -1,4 +1,11 @@
 {
+  "omconn.title": "OSS/NMS, SNMP/Syslog and Kafka/MQTT connectors",
+  "omconn.note": "Off by default. Enter data in Settings, run Test Connection, then enable; secrets are sealed and never shown.",
+  "omconn.test": "Test connection",
+  "omconn.unmapped": "Unmapped alarms",
+  "omconn.om.oss_ingestion": "OSS/NMS + Telemetry",
+  "omconn.om.snmp_syslog": "SNMP / Syslog collector",
+  "omconn.om.kafka_mqtt_bridge": "Kafka / MQTT bridge",
   "projectBoard.title": "Project Board",
   "projectBoard.seat_executive": "Executive",
   "projectBoard.seat_senior_user": "Senior User",

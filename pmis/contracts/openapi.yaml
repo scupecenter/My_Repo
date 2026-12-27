@@ -1093,6 +1093,61 @@ tags:
   - name: qr-labels
     description: QR labels for sites, warehouse lots/serials, tools and equipment, vehicles and as-built/deliverables registers (999685, off by default; the token grants nothing by itself).
 paths:
+  /om/operations/connector/test:
+    post:
+      operationId: omConnectorTest
+      summary: Test Connection for OSS/NMS, SNMP/Syslog or Kafka/MQTT (fingerprint-bound)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string } }, additionalProperties: false }
+      responses: { '200': { description: Test result with config fingerprint } }
+  /om/operations/connector/ingest:
+    post:
+      operationId: omConnectorIngest
+      summary: TMF642/JSON/CSV alarm ingestion (machine HMAC, storm dedupe, rate limit)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Ingested and rejected rows } }
+  /om/operations/connector/collector:
+    post:
+      operationId: omConnectorCollector
+      summary: SNMP trap or Syslog line into om_noc_events
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Ingested alarm } }
+  /om/operations/connector/unmapped:
+    get:
+      operationId: omConnectorUnmapped
+      summary: Unmapped alarm queue
+      responses: { '200': { description: Unmapped alarms } }
+  /om/operations/connector/unmapped/resolve:
+    post:
+      operationId: omConnectorResolveUnmapped
+      summary: Map an unmapped alarm to a site/asset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Resolution result } }
+  /om/operations/connector/bridge-payload:
+    post:
+      operationId: omConnectorBridgePayload
+      summary: Kafka/MQTT bridge payload (OFF by default)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Bridge payload } }
   /om/operations/board:
     get:
       tags: [registers]

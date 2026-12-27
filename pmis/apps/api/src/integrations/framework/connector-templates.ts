@@ -239,6 +239,33 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
     smoke_checks: ['settings_complete'],
   }),
+  T({
+    key: 'oss_nms', provider: 'oss-nms', display_name: 'OSS/NMS + Telemetry', auth_type: 'api_key',
+    deployment_modes: ['self_hosted', 'cloud'],
+    config_defaults: { protocol: 'rest_webhook', storm_window_minutes: 15, rate_limit_per_minute: 600 },
+    required_config: ['base_url'], secret_fields: ['machine_secret'],
+    scopes: [{ name: 'alarms:ingest', purpose: 'TMF642/JSON/CSV alarm ingestion into om_noc_events.' }],
+    webhook_events: ['alarm.raised', 'alarm.cleared'], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'machine_signature', 'scope:alarms:ingest'],
+  }),
+  T({
+    key: 'snmp_syslog', provider: 'snmp-syslog', display_name: 'SNMP / Syslog collector', auth_type: 'api_key',
+    deployment_modes: ['self_hosted'],
+    config_defaults: { snmp_version: 'v3', syslog_port: 514 },
+    required_config: [], secret_fields: ['community', 'auth_key', 'priv_key'],
+    scopes: [{ name: 'traps:receive', purpose: 'SNMP traps/polling and Syslog into om_noc_events.' }],
+    webhook_events: [], expiry_fields: [],
+    smoke_checks: ['settings_complete', 'collector_listening'],
+  }),
+  T({
+    key: 'kafka_mqtt', provider: 'kafka-mqtt', display_name: 'Kafka / MQTT bridge', auth_type: 'api_key',
+    deployment_modes: ['self_hosted', 'cloud'],
+    config_defaults: { protocol: 'kafka', topic: 'om.alarms', qos: 1 },
+    required_config: ['base_url'], secret_fields: ['api_key'],
+    scopes: [{ name: 'bridge:publish', purpose: 'Optional external telemetry bridge; outbox stays the system queue.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'bridge_reachable'],
+  }),
 ];
 
 export const connectorTemplate = (key: string): ConnectorTemplate | null =>
