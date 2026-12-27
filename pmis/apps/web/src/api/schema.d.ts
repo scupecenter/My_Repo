@@ -100,8 +100,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Test the configured ERP connection (one read through the saved mapping, nothing stored)
-         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count and the first mapped item as `sample`.
+         * Test the configured ERP connection (one read through the saved mapping; result recorded against the configuration fingerprint)
+         * @description 0.15.12316. FT-34. Needs the Settings screen (`admin.settings` view, 403 `action_forbidden` otherwise). One read through the saved read path, method, auth and field mapping, before or after enabling; answers `ok`, the mapped item count, the first mapped item as `sample` and `test_gate`. The result is recorded against the configuration fingerprint (`erp_test_record`): enabling, editing while enabled, or running requires a recent (24h) successful test of exactly the current configuration and secret; any edit invalidates it.
          */
         post: operations["testErpSync"];
         delete?: never;
@@ -142,8 +142,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete the ERP connection (config and secret, reason, audited)
-         * @description 0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). Removes the stored ERP config and sealed secret in one audited write; the item mirror stays. `reason` 3 to 1000 characters.
+         * Delete the ERP connection completely (config, secret, mirrors, links and events, reason, audited)
+         * @description 0.15.12316. FT-34. Needs the Settings screen edit (`admin.settings` edit, 403 `action_forbidden` otherwise). Removes the stored ERP config, sealed secret, item and entity mirrors, sync links and sync/delivery events in one audited write and answers the deleted counts. `reason` 3 to 1000 characters.
          */
         delete: operations["deleteErpConnection"];
         options?: never;

@@ -209,3 +209,99 @@ BEGIN
 END $$;
 
 GRANT SELECT, DELETE ON public.erp_entity_records TO pmis_reset_owner;
+
+/** Test Connection record: binds the result to the configuration fingerprint the API computed
+ *  (config + secret hash; the secret itself never reaches the database). A later config or
+ *  secret edit changes the fingerprint and invalidates this record at save/run doors. */
+CREATE FUNCTION public.erp_test_record(p_fingerprint text, p_ok boolean) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.ext_integration_settings%ROWTYPE;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', false);
+  IF p_fingerprint IS NULL OR p_fingerprint !~ '^[0-9a-f]{64}$' THEN
+    PERFORM public.wf_err('validation_failed');
+  END IF;
+  SELECT * INTO cur FROM public.ext_integration_settings WHERE kind = 'erp' FOR UPDATE;
+  IF cur.kind IS NULL THEN
+    RETURN jsonb_build_object('recorded', false);
+  END IF;
+  UPDATE public.ext_integration_settings
+     SET config = config || jsonb_build_object(
+           'last_test_fingerprint', p_fingerprint,
+           'last_test_at', to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+           'last_test_ok', coalesce(p_ok, false)),
+         updated_at = now()
+   WHERE kind = 'erp';
+  PERFORM public.ext_audit('erp_test_record', 'ext_integration_setting', 'erp', NULL,
+    jsonb_build_object('ok', coalesce(p_ok, false), 'fingerprint', p_fingerprint),
+    'ERP Test Connection result recorded.');
+  RETURN jsonb_build_object('recorded', true, 'ok', coalesce(p_ok, false));
+END $$;
+
+/** Delivery/dead-letter log for ERP outbound pushes: one sync_events row per idempotency key,
+ *  status sent/failed (failed is the dead letter), payload carries entity/count only. */
+CREATE FUNCTION public.erp_delivery_record(p_key text, p_entity text, p_status text, p_payload jsonb)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ev public.sync_events%ROWTYPE;
+BEGIN
+  -- grant-gate: called only by the ERP sync job after an outbound push attempt
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'erp_sync' THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only the ERP sync job records ERP deliveries.'));
+  END IF;
+  IF p_status NOT IN ('sent', 'failed') OR coalesce(btrim(p_key), '') = '' THEN
+    PERFORM public.wf_err('validation_failed');
+  END IF;
+  INSERT INTO public.sync_events (system, direction, event_type, external_id, dedup_key, status, payload, note, processed_at)
+  VALUES ('erp', 'outbound', 'erp_delivery', NULLIF(btrim(coalesce(p_entity, '')), ''), btrim(p_key), p_status,
+          coalesce(p_payload, '{}'::jsonb),
+          CASE WHEN p_status = 'failed' THEN 'dead letter: ERP push failed after retries' ELSE 'ERP push delivered' END,
+          clock_timestamp())
+  ON CONFLICT (dedup_key) DO UPDATE SET status = EXCLUDED.status, payload = EXCLUDED.payload,
+    note = EXCLUDED.note, processed_at = clock_timestamp()
+  RETURNING * INTO ev;
+  RETURN jsonb_build_object('event_id', ev.id, 'status', ev.status, 'dedup_key', ev.dedup_key);
+END $$;
+
+/** Complete delete (replaces the 12316 config-only delete): config, sealed secret, item and
+ *  entity mirrors, sync links and sync/delivery events for system erp, in one audited write. */
+CREATE OR REPLACE FUNCTION public.erp_connection_delete(p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur public.ext_integration_settings%ROWTYPE; v_deleted boolean;
+  n_items int; n_records int; n_events int; n_links int;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO cur FROM public.ext_integration_settings WHERE kind = 'erp' FOR UPDATE;
+  v_deleted := cur.kind IS NOT NULL;
+  DELETE FROM public.sync_events WHERE system = 'erp';
+  GET DIAGNOSTICS n_events = ROW_COUNT;
+  DELETE FROM public.sync_links WHERE system = 'erp';
+  GET DIAGNOSTICS n_links = ROW_COUNT;
+  DELETE FROM public.erp_entity_records;
+  GET DIAGNOSTICS n_records = ROW_COUNT;
+  DELETE FROM public.erp_items;
+  GET DIAGNOSTICS n_items = ROW_COUNT;
+  DELETE FROM public.ext_integration_settings WHERE kind = 'erp';
+  PERFORM public.ext_audit('erp_connection_delete', 'ext_integration_setting', 'erp',
+    CASE WHEN v_deleted THEN jsonb_build_object('enabled', cur.enabled,
+      'has_secret', cur.secret_enc IS NOT NULL) ELSE NULL END,
+    jsonb_build_object('deleted', v_deleted, 'items_deleted', n_items,
+      'entity_records_deleted', n_records, 'events_deleted', n_events, 'links_deleted', n_links),
+    btrim(p_reason));
+  RETURN jsonb_build_object('kind', 'erp', 'deleted', v_deleted, 'enabled', false,
+    'config', '{}'::jsonb, 'has_secret', false, 'items_deleted', n_items,
+    'entity_records_deleted', n_records, 'events_deleted', n_events, 'links_deleted', n_links);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['erp_test_record(text, boolean)',
+    'erp_delivery_record(text, text, text, jsonb)', 'erp_connection_delete(text)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;

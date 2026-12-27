@@ -12,7 +12,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from './outbound.service';
-import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../erp-sync/erp-sync.providers';
+import { erpAuthFromConfig, erpAuthHeaders, erpEffectiveMapping, erpLimitParam, erpProviderFromConfig, erpReadMethod, erpReadPath, erpTestGate, type ErpAuthType, type ErpFieldMapping, type ErpProvider, type ErpReadMethod } from '../erp-sync/erp-sync.providers';
 import { ERP_ENTITIES, erpEntityConfigsFromConfig, type ErpEntityConfig } from '../erp-sync/erp-sync.entities';
 
 type Json = Record<string, unknown>;
@@ -27,7 +27,13 @@ const configSchema = z.object({
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
-  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'generic']).optional(),
+  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'netsuite', 'quickbooks', 'xero', 'generic']).optional(),
+  // Server-written Test Connection record (erp_test_record); accepted on save only so the
+  // screen can round-trip the stored config, stripped and re-merged from storage in saveSetting
+  // so a client can never forge a passing test.
+  last_test_fingerprint: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  last_test_at: z.string().max(40).optional(),
+  last_test_ok: z.boolean().optional(),
   issuer: z.string().trim().min(1).max(200).optional(),
   direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
   conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
@@ -248,7 +254,7 @@ export class ExternalIntegrationsService {
    * read it in their request transaction; the scheduled tick passes verify=true and reads it
    * under the ext_verify job proof, exactly like the SCIM/webhook checks.
    */
-  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; entityConfigs: ErpEntityConfig[] }> {
+  async erpConnection(verify = false): Promise<{ enabled: boolean; baseUrl: string | null; secret: string | null; syncIntervalMinutes: number; maxItemsPerRun: number; direction: 'two_way' | 'inbound' | 'outbound'; conflictPolicy: 'manual' | 'external_wins' | 'local_wins'; pushPath: string; companyCode: string | null; readPath: string; readMethod: ErpReadMethod; readLimitParam: string; authType: ErpAuthType; authHeader: string; authPrefix: string | null; mapping: ErpFieldMapping; provider: ErpProvider; entityConfigs: ErpEntityConfig[]; config: Json; testGate: ReturnType<typeof erpTestGate> }> {
     const s = await this.setting('erp', verify);
     const num = (v: unknown, dflt: number) => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
     return {
@@ -274,6 +280,8 @@ export class ExternalIntegrationsService {
       mapping: erpEffectiveMapping(s.config),
       provider: erpProviderFromConfig(s.config),
       entityConfigs: erpEntityConfigsFromConfig(s.config),
+      config: s.config,
+      testGate: erpTestGate(s.config, s.secret),
     };
   }
 
@@ -313,9 +321,33 @@ export class ExternalIntegrationsService {
     if (b.enabled && kind === 'teams' && !b.config.channel) {
       throw problems.validation([{ path: '/config/channel', code: 'invalid', message: 'A channel is required to enable this integration.' }]);
     }
+    let config: Json = b.config;
+    if (kind === 'erp') {
+      // Test Connection fingerprint gate at the save/activation door: enabling, or editing the
+      // configuration or secret while enabled, needs a recent successful test of exactly this
+      // configuration. The stored test record is merged back server-side; client-sent
+      // last_test_* values are never honoured. Saving a disabled draft stays free so the
+      // admin can save, test, then enable.
+      const stored = await this.setting('erp').catch(() => null);
+      const { last_test_fingerprint: _f, last_test_at: _a, last_test_ok: _o, ...submitted } = b.config;
+      const testRecord: Json = {};
+      if (stored) {
+        for (const k of ['last_test_fingerprint', 'last_test_at', 'last_test_ok'] as const) {
+          if (stored.config[k] !== undefined) testRecord[k] = stored.config[k];
+        }
+      }
+      if (b.enabled) {
+        const effectiveSecret = b.clear_secret ? null : (b.secret ?? stored?.secret ?? null);
+        const gate = erpTestGate({ ...submitted, ...testRecord }, effectiveSecret);
+        if (!gate.ok) {
+          throw problems.validation([{ path: '/config', code: 'invalid', message: gate.reason }]);
+        }
+      }
+      config = { ...submitted, ...testRecord };
+    }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
     return this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
-      ${JSON.stringify(b.config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
+      ${JSON.stringify(config)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -502,6 +534,9 @@ export class ExternalIntegrationsService {
     if (cfg.config.direction === 'inbound') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is inbound only. Change its direction in Settings to push.' });
     }
+    if (system === 'erp' && !erpTestGate(cfg.config, cfg.secret).ok) {
+      throw new ProblemException(403, 'action_forbidden', { detail: erpTestGate(cfg.config, cfg.secret).reason });
+    }
     const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
       ${JSON.stringify(b.payload)}::jsonb, ${b.reason}::text) AS r`);
     const s = cfg;
@@ -521,7 +556,7 @@ export class ExternalIntegrationsService {
           const status = await requestPinnedHttps(resolved.target, {
             method: 'POST',
             timeoutMs: 10_000,
-            headers: { 'content-type': 'application/json', ...authHeaders },
+            headers: { 'content-type': 'application/json', 'idempotency-key': String(ev.event_id), ...authHeaders },
             body: JSON.stringify({
               system, entity_type: ev.entity_type, local_id: ev.local_id,
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,

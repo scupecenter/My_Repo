@@ -5,6 +5,8 @@ import {
   ERP_ENTITIES, classifyErpEntityPreview, erpEntityCatalogue, erpEntityCompanyMismatch,
   erpEntityConfigsFromConfig, erpEntityUrl, parseErpEdi, parseErpEntityRecords, serializeErpEdi,
 } from '../src/erp-sync/erp-sync.entities';
+import { ERP_PROVIDER_PRESETS, erpConfigFingerprint, erpIdempotencyKey, erpProviderFromConfig,
+  erpRetryDelayMs, erpTestGate, parseErpItems, erpEffectiveMapping } from '../src/erp-sync/erp-sync.providers';
 
 const root = join(__dirname, '..', '..', '..');
 const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '12317_erp_entities_edi', 'migration.sql'), 'utf8');
@@ -14,7 +16,7 @@ describe('erp complete entities + EDI + custom field mapping (#3336)', () => {
   it('1 catalogue covers the complete ERP entity set for every provider', () => {
     expect(ERP_ENTITIES).toEqual(['items', 'vendors', 'customers', 'purchase_requisitions', 'purchase_orders',
       'goods_receipts', 'invoices', 'payments', 'contracts', 'assets', 'warehouses', 'cost_centers']);
-    for (const provider of ['sap', 'oracle', 'dynamics', 'odoo', 'generic'] as const) {
+    for (const provider of ['sap', 'oracle', 'dynamics', 'odoo', 'netsuite', 'quickbooks', 'xero', 'generic'] as const) {
       const cat = erpEntityCatalogue(provider);
       expect(cat.map((c) => c.entity)).toEqual([...ERP_ENTITIES]);
       expect(cat.every((c) => c.read_path.startsWith('/') && c.push_path.startsWith('/'))).toBe(true);
@@ -144,6 +146,61 @@ describe('erp complete entities + EDI + custom field mapping (#3336)', () => {
     expect(openapi).toContain('/integrations/erp/entities:');
     expect(openapi).toContain('/integrations/erp/records:');
     expect(openapi).toContain('erp_entity_mappings');
+  });
+
+  it('10 package 47 providers: NetSuite/QuickBooks/Xero presets parse native envelopes, company identity', () => {
+    const cases = [
+      { provider: 'netsuite', pack: 'netsuite_suitetalk', companyField: 'subsidiary',
+        payload: { items: [{ itemId: 'A1', displayName: 'Widget', unitsType: 'ea', quantityOnHand: 3,
+          lastModifiedDate: '2026-12-20T10:00:00Z', subsidiary: 'HQ' }] } },
+      { provider: 'quickbooks', pack: 'quickbooks_online', companyField: 'RealmId',
+        payload: { QueryResponse: { Item: [{ Sku: 'A1', Name: 'Widget', QtyOnHand: 3,
+          MetaData: { LastUpdatedTime: '2026-12-20T10:00:00Z' }, RealmId: 'HQ' }] } } },
+      { provider: 'xero', pack: 'xero', companyField: 'OrganisationID',
+        payload: { Items: [{ Code: 'A1', Name: 'Widget', QuantityOnHand: 3,
+          UpdatedDateUTC: '2026-12-20T10:00:00Z', OrganisationID: 'HQ' }] } },
+    ] as const;
+    for (const c of cases) {
+      expect(erpProviderFromConfig({ erp_provider: c.provider })).toBe(c.provider);
+      expect(ERP_PROVIDER_PRESETS[c.provider].pack).toBe(c.pack);
+      expect(ERP_PROVIDER_PRESETS[c.provider].companyField).toBe(c.companyField);
+      const items = parseErpItems(c.payload, erpEffectiveMapping({ erp_provider: c.provider }));
+      expect(items, c.provider).toHaveLength(1);
+      expect(items[0]).toMatchObject({ item_code: 'A1', name: 'Widget', quantity_on_hand: 3 });
+      const cat = erpEntityCatalogue(c.provider);
+      expect(cat).toHaveLength(12);
+      expect(cat.every((x) => x.field_map.company_code === c.companyField)).toBe(true);
+    }
+  });
+
+  it('11 test-connection fingerprint gate, retry/backoff, idempotency, delivery + complete delete wiring', () => {
+    const cfg = { erp_provider: 'sap', base_url: 'https://erp.example.com', company_code: 'HQ' };
+    const fp = erpConfigFingerprint(cfg, 'secret-value-123456');
+    expect(fp).toMatch(/^[0-9a-f]{64}$/);
+    expect(erpConfigFingerprint({ ...cfg, company_code: 'OTHER' }, 'secret-value-123456')).not.toBe(fp);
+    expect(erpConfigFingerprint(cfg, 'other-secret-123456')).not.toBe(fp);
+    const now = Date.parse('2026-12-27T10:00:00Z');
+    const tested = { ...cfg, last_test_fingerprint: fp, last_test_at: '2026-12-27T09:00:00Z', last_test_ok: true };
+    expect(erpTestGate(tested, 'secret-value-123456', now).ok).toBe(true);
+    expect(erpTestGate({ ...tested, company_code: 'OTHER' }, 'secret-value-123456', now).ok).toBe(false);
+    expect(erpTestGate(tested, 'other-secret-123456', now).ok).toBe(false);
+    expect(erpTestGate({ ...tested, last_test_at: '2026-12-25T09:00:00Z' }, 'secret-value-123456', now).ok).toBe(false);
+    expect(erpTestGate(cfg, 'secret-value-123456', now).ok).toBe(false);
+    expect([erpRetryDelayMs(1), erpRetryDelayMs(2), erpRetryDelayMs(3)]).toEqual([250, 500, 1000]);
+    expect(erpIdempotencyKey(['sap', 'items', 'x'])).toBe(erpIdempotencyKey(['sap', 'items', 'x']));
+    expect(erpIdempotencyKey(['sap', 'items', 'x'])).not.toContain('secret');
+    for (const needle of ['erp_test_record', 'erp_delivery_record', 'dead letter',
+      'DELETE FROM public.erp_entity_records', 'DELETE FROM public.erp_items',
+      "DELETE FROM public.sync_events WHERE system = 'erp'",
+      "DELETE FROM public.sync_links WHERE system = 'erp'"]) expect(mig).toContain(needle);
+    const svc = readFileSync(join(__dirname, '..', 'src', 'erp-sync', 'erp-sync.service.ts'), 'utf8');
+    for (const needle of ['withRetry', 'idempotency-key', 'recordDelivery', 'erp_test_record', 'testGate', 'offsetParam'])
+      expect(svc).toContain(needle);
+    const ext = readFileSync(join(__dirname, '..', 'src', 'integrations', 'external-integrations.service.ts'), 'utf8');
+    expect(ext).toContain('erpTestGate({ ...submitted, ...testRecord }, effectiveSecret)');
+    expect(ext).toContain("'netsuite', 'quickbooks', 'xero'");
+    const web = readFileSync(join(root, 'apps', 'web', 'src', 'pages', 'settings', 'ExternalIntegrations.tsx'), 'utf8');
+    for (const v of ['netsuite', 'quickbooks', 'xero']) expect(web).toContain(`value: '${v}'`);
   });
 
   it('9 security: no prototype paths, no DTD, bounded custom fields, secret never in entity config output', () => {

@@ -22,7 +22,7 @@ const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
     { key: 'company_code', label: 'extint.company_code', type: 'text' },
-    { key: 'erp_provider', label: 'extint.erp_provider', type: 'select', options: [{ value: 'sap', label: 'SAP' }, { value: 'oracle', label: 'Oracle' }, { value: 'dynamics', label: 'Dynamics' }, { value: 'odoo', label: 'Odoo' }, { value: 'generic', label: 'extint.provider_generic' }] },
+    { key: 'erp_provider', label: 'extint.erp_provider', type: 'select', options: [{ value: 'sap', label: 'SAP' }, { value: 'oracle', label: 'Oracle' }, { value: 'dynamics', label: 'Dynamics' }, { value: 'odoo', label: 'Odoo' }, { value: 'netsuite', label: 'NetSuite' }, { value: 'quickbooks', label: 'QuickBooks' }, { value: 'xero', label: 'Xero' }, { value: 'generic', label: 'extint.provider_generic' }] },
     { key: 'direction', label: 'extint.direction', type: 'select', options: [{ value: 'two_way', label: 'extint.dir_two_way' }, { value: 'inbound', label: 'extint.dir_inbound' }, { value: 'outbound', label: 'extint.dir_outbound' }] },
     { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: [{ value: 'manual', label: 'extint.cp_manual' }, { value: 'external_wins', label: 'extint.cp_external_wins' }, { value: 'local_wins', label: 'extint.cp_local_wins' }] },
     { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
@@ -215,7 +215,7 @@ function ErpActivity() {
       <h3 className="font-semibold">{t('extint.kind_erp')}</h3>
       {s && (
         <p className="mt-1 text-sm text-mute">
-          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count} · {t('extint.erp_entities')}: {s.entities?.filter((e) => e.enabled).length ?? 0}/{s.entities?.length ?? 0}
+          {s.provider} · {s.provider_pack} · {s.company_field} · {t('extint.direction')}: {t(`extint.dir_${s.direction}`)} · {t('extint.conflict_policy')}: {t(`extint.cp_${s.conflict_policy}`)} · {t('extint.push_path')}: {s.push_path} · {t('extint.read_path')}: {s.read_method} {s.read_path} · {t('extint.auth_type')}: {t(`extint.auth_${s.auth_type}`)} · {s.mirror.count} · {t('extint.erp_entities')}: {s.entities?.filter((e) => e.enabled).length ?? 0}/{s.entities?.length ?? 0} · {t('extint.erp_test_gate')}: {s.test_gate?.ok ? t('extint.erp_test_ok', { count: s.mirror.count }) : t('extint.erp_test_fail')}
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

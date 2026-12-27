@@ -17550,7 +17550,8 @@
     "desc_teams": "Post messages and cards to a team channel, and receive channel events.",
     "team_name": "Team name",
     "erp_delete_connection": "Delete ERP connection",
-    "erp_connection_deleted": "ERP connection deleted."
+    "erp_connection_deleted": "ERP connection deleted.",
+    "erp_test_gate": "Test Connection gate"
   },
   "projects": {
     "picker_title": "Choose a project",

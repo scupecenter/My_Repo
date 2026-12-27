@@ -54,10 +54,12 @@ const SLUG: Record<ErpEntity, string> = {
   contracts: "contracts", assets: "assets", warehouses: "warehouses", cost_centers: "cost-centers",
 };
 const COMPANY_FIELD: Record<ErpProvider, string> = {
-  sap: "CompanyCode", oracle: "BusinessUnitId", dynamics: "dataAreaId", odoo: "company_id", generic: "company_code",
+  sap: "CompanyCode", oracle: "BusinessUnitId", dynamics: "dataAreaId", odoo: "company_id",
+  netsuite: "subsidiary", quickbooks: "RealmId", xero: "OrganisationID", generic: "company_code",
 };
 const ENVELOPE: Record<ErpProvider, string | null> = {
-  sap: "value", oracle: "items", dynamics: "value", odoo: "result", generic: null,
+  sap: "value", oracle: "items", dynamics: "value", odoo: "result",
+  netsuite: "items", quickbooks: "QueryResponse", xero: "Items", generic: null,
 };
 /** Provider-native id/name fields where they are stable and well known; the admin mapping always wins. */
 const NATIVE: Partial<Record<ErpProvider, Partial<Record<ErpEntity, [string, string]>>>> = {
@@ -79,6 +81,21 @@ const NATIVE: Partial<Record<ErpProvider, Partial<Record<ErpEntity, [string, str
   odoo: {
     items: ["default_code", "name"], vendors: ["ref", "name"], customers: ["ref", "name"],
     purchase_orders: ["name", "partner_ref"], invoices: ["name", "partner_id"],
+  },
+  netsuite: {
+    items: ["itemId", "displayName"], vendors: ["entityId", "companyName"],
+    customers: ["entityId", "companyName"], purchase_orders: ["tranId", "memo"],
+    invoices: ["tranId", "memo"], payments: ["tranId", "memo"], assets: ["assetId", "assetName"],
+  },
+  quickbooks: {
+    items: ["Sku", "Name"], vendors: ["Id", "DisplayName"], customers: ["Id", "DisplayName"],
+    purchase_orders: ["DocNumber", "PrivateNote"], invoices: ["DocNumber", "PrivateNote"],
+    payments: ["Id", "PrivateNote"], cost_centers: ["Id", "Name"],
+  },
+  xero: {
+    items: ["Code", "Name"], vendors: ["ContactID", "Name"], customers: ["ContactID", "Name"],
+    purchase_orders: ["PurchaseOrderNumber", "Reference"], invoices: ["InvoiceNumber", "Reference"],
+    payments: ["PaymentID", "Reference"], assets: ["AssetNumber", "AssetName"],
   },
 };
 const RECORD_SEGMENT: Record<ErpEntity, { edifact: string; x12: string }> = {
@@ -179,13 +196,15 @@ export function erpEntityConfigsFromConfig(config: Record<string, unknown>): Erp
   return ERP_ENTITIES.map((e) => byEntity.get(e)!);
 }
 
-export function erpEntityUrl(baseUrl: string, cfg: ErpEntityConfig, maxRecords: number, limitParam: unknown): string | null {
+export function erpEntityUrl(baseUrl: string, cfg: ErpEntityConfig, maxRecords: number, limitParam: unknown,
+  offsetParam?: string | null, offset = 0): string | null {
   let u: URL;
   try { u = new URL(baseUrl); } catch { return null; }
   if (u.protocol !== "https:" || u.username || u.password) return null;
   const param = typeof limitParam === "string" && /^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(limitParam.trim()) ? limitParam.trim() : "limit";
   const path = SAFE_PATH.test(cfg.read_path) ? cfg.read_path : `/api/v1/${SLUG[cfg.entity]}`;
-  return `https://${u.host}${u.pathname.replace(/\/+$/, "")}${path}?${param}=${maxRecords}`;
+  const page = offsetParam && offset > 0 ? `&${offsetParam}=${offset}` : "";
+  return `https://${u.host}${u.pathname.replace(/\/+$/, "")}${path}?${param}=${maxRecords}${page}`;
 }
 
 /** A foreign-company record refuses the whole read before anything is applied. */

@@ -1,4 +1,5 @@
 /** FT-34 (0.15.12316): the ERP REST read and the one shape the mirror stores. Pure functions, no I/O, so the tests need no network. */
+import { createHash } from "node:crypto";
 
 export interface ErpItem {
   item_code: string;
@@ -140,10 +141,12 @@ function basePath(baseUrl: string): { host: string; path: string } | null {
  * The items URL of one fetch: the admin-entered base URL plus the saved read path and limit
  * parameter. Only https, never embedded credentials.
  */
-export function erpItemsUrl(baseUrl: string, maxItems: number, readPath?: unknown, limitParam?: unknown): string | null {
+export function erpItemsUrl(baseUrl: string, maxItems: number, readPath?: unknown, limitParam?: unknown,
+  offsetParam?: string | null, offset = 0): string | null {
   const b = basePath(baseUrl);
   if (!b) return null;
-  return `https://${b.host}${b.path}${erpReadPath(readPath)}?${erpLimitParam(limitParam)}=${maxItems}`;
+  const page = offsetParam && offset > 0 ? `&${offsetParam}=${offset}` : "";
+  return `https://${b.host}${b.path}${erpReadPath(readPath)}?${erpLimitParam(limitParam)}=${maxItems}${page}`;
 }
 
 /** The saved direction, applied: an unset or unknown value keeps the original one-way inbound mirror. */
@@ -297,18 +300,21 @@ export function parseErpItems(j: unknown, mapping?: ErpFieldMapping): ErpItem[] 
 
 /** Named ERP providers: same packs 9616 seeds (sap_s4hana/oracle_fusion/dynamics365_fno/odoo/
  *  generic) as read-mapping defaults + company identity; admin mapping overrides preset. */
-export type ErpProvider = "sap" | "oracle" | "dynamics" | "odoo" | "generic";
-export interface ErpProviderPreset { pack: string; companyField: string; mapping: ErpFieldMapping }
+export type ErpProvider = "sap" | "oracle" | "dynamics" | "odoo" | "netsuite" | "quickbooks" | "xero" | "generic";
+export interface ErpProviderPreset { pack: string; companyField: string; offsetParam: string; mapping: ErpFieldMapping }
 export const ERP_PROVIDER_PRESETS: Record<ErpProvider, ErpProviderPreset> = {
-  sap: { pack: "sap_s4hana", companyField: "CompanyCode", mapping: { items_path: "value", item_code: "Product", name: "ProductDescription", unit: "BaseUnit", quantity_on_hand: null, erp_updated_at: null } },
-  oracle: { pack: "oracle_fusion", companyField: "BusinessUnitId", mapping: { items_path: "items", item_code: "ItemNumber", name: "ItemDescription", unit: "PrimaryUOMValue", quantity_on_hand: null, erp_updated_at: null } },
-  dynamics: { pack: "dynamics365_fno", companyField: "dataAreaId", mapping: { items_path: "value", item_code: "ItemNumber", name: "ProductName", unit: "UnitSymbol", quantity_on_hand: null, erp_updated_at: null } },
-  odoo: { pack: "odoo", companyField: "company_id", mapping: { items_path: "result", item_code: "default_code", name: "name", unit: null, quantity_on_hand: null, erp_updated_at: null } },
-  generic: { pack: "generic_rest_json", companyField: "company_code", mapping: { items_path: null, item_code: null, name: null, unit: null, quantity_on_hand: null, erp_updated_at: null } },
+  sap: { pack: "sap_s4hana", companyField: "CompanyCode", offsetParam: "$skip", mapping: { items_path: "value", item_code: "Product", name: "ProductDescription", unit: "BaseUnit", quantity_on_hand: null, erp_updated_at: null } },
+  oracle: { pack: "oracle_fusion", companyField: "BusinessUnitId", offsetParam: "offset", mapping: { items_path: "items", item_code: "ItemNumber", name: "ItemDescription", unit: "PrimaryUOMValue", quantity_on_hand: null, erp_updated_at: null } },
+  dynamics: { pack: "dynamics365_fno", companyField: "dataAreaId", offsetParam: "$skip", mapping: { items_path: "value", item_code: "ItemNumber", name: "ProductName", unit: "UnitSymbol", quantity_on_hand: null, erp_updated_at: null } },
+  odoo: { pack: "odoo", companyField: "company_id", offsetParam: "offset", mapping: { items_path: "result", item_code: "default_code", name: "name", unit: null, quantity_on_hand: null, erp_updated_at: null } },
+  netsuite: { pack: "netsuite_suitetalk", companyField: "subsidiary", offsetParam: "offset", mapping: { items_path: "items", item_code: "itemId", name: "displayName", unit: "unitsType", quantity_on_hand: "quantityOnHand", erp_updated_at: "lastModifiedDate" } },
+  quickbooks: { pack: "quickbooks_online", companyField: "RealmId", offsetParam: "startposition", mapping: { items_path: "QueryResponse.Item", item_code: "Sku", name: "Name", unit: null, quantity_on_hand: "QtyOnHand", erp_updated_at: "MetaData.LastUpdatedTime" } },
+  xero: { pack: "xero", companyField: "OrganisationID", offsetParam: "page", mapping: { items_path: "Items", item_code: "Code", name: "Name", unit: null, quantity_on_hand: "QuantityOnHand", erp_updated_at: "UpdatedDateUTC" } },
+  generic: { pack: "generic_rest_json", companyField: "company_code", offsetParam: "offset", mapping: { items_path: null, item_code: null, name: null, unit: null, quantity_on_hand: null, erp_updated_at: null } },
 };
 export function erpProviderFromConfig(config: Record<string, unknown>): ErpProvider {
   const v = config.erp_provider;
-  return v === "sap" || v === "oracle" || v === "dynamics" || v === "odoo" ? v : "generic";
+  return v === "sap" || v === "oracle" || v === "dynamics" || v === "odoo" || v === "netsuite" || v === "quickbooks" || v === "xero" ? v : "generic";
 }
 export function erpEffectiveMapping(config: Record<string, unknown>): ErpFieldMapping {
   const preset = ERP_PROVIDER_PRESETS[erpProviderFromConfig(config)].mapping;
@@ -344,4 +350,53 @@ export function classifyErpPreview(items: ErpItem[], existing: { item_code: stri
     else { conflicts += 1; out.push({ item_code: it.item_code, status: "conflict" }); }
   }
   return { previewed, duplicates, conflicts, items: out };
+}
+
+/** Canonical JSON (sorted keys) so a configuration fingerprint is order-independent. */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (typeof v === "object" && v !== null) {
+    return `{${Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, val]) => `${JSON.stringify(k)}:${canonical(val)}`).join(",")}}`;
+  }
+  return JSON.stringify(v) ?? "null";
+}
+/**
+ * The configuration fingerprint the Test Connection gate binds to: every saved config value
+ * (provider, paths, mapping, entities, direction, company) plus a hash of the sealed secret.
+ * The test-record fields themselves are excluded; the secret never appears, only its hash
+ * inside a hash. Any later edit or secret change changes the fingerprint and invalidates
+ * the previous test at every save/activation/run door.
+ */
+export function erpConfigFingerprint(config: Record<string, unknown>, secret: string | null): string {
+  const { last_test_fingerprint: _f, last_test_at: _a, last_test_ok: _o, ...rest } = config;
+  const secretHash = createHash("sha256").update(secret ?? "", "utf8").digest("hex");
+  return createHash("sha256").update(`${canonical(rest)}|${secretHash}`, "utf8").digest("hex");
+}
+export const ERP_TEST_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** The activation gate: a recent successful Test Connection for exactly this configuration. */
+export function erpTestGate(config: Record<string, unknown>, secret: string | null, now = Date.now()):
+  { ok: boolean; reason: string; fingerprint: string; tested_at: string | null } {
+  const fingerprint = erpConfigFingerprint(config, secret);
+  const testedAt = typeof config.last_test_at === "string" ? config.last_test_at : null;
+  if (config.last_test_ok !== true || typeof config.last_test_fingerprint !== "string") {
+    return { ok: false, reason: "Run Test Connection successfully before enabling or running this ERP connection.", fingerprint, tested_at: testedAt };
+  }
+  if (config.last_test_fingerprint !== fingerprint) {
+    return { ok: false, reason: "The ERP configuration or secret changed after the last successful Test Connection; test again.", fingerprint, tested_at: testedAt };
+  }
+  const at = testedAt ? Date.parse(testedAt) : NaN;
+  if (!Number.isFinite(at) || now - at > ERP_TEST_MAX_AGE_MS || at > now + 60_000) {
+    return { ok: false, reason: "The last successful Test Connection is stale; test again.", fingerprint, tested_at: testedAt };
+  }
+  return { ok: true, reason: "Recent successful Test Connection for the current configuration.", fingerprint, tested_at: testedAt };
+}
+/** Bounded retry backoff for one ERP call (attempt 1 is the first retry). */
+export function erpRetryDelayMs(attempt: number): number {
+  return Math.min(4000, 250 * 2 ** Math.max(0, attempt - 1));
+}
+export const ERP_MAX_ATTEMPTS = 3;
+/** Stable idempotency/dedupe key of one outbound delivery; carries no secret and no payload. */
+export function erpIdempotencyKey(parts: (string | number)[]): string {
+  return `erp-${createHash("sha256").update(parts.join("|"), "utf8").digest("hex")}`;
 }

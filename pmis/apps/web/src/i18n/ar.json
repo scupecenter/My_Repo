@@ -17684,7 +17684,8 @@
     "desc_teams": "انشر رسائل وبطاقات في قناة الفريق، واستقبل أحداث القناة.",
     "team_name": "اسم الفريق",
     "erp_delete_connection": "حذف اتصال ERP",
-    "erp_connection_deleted": "حُذف اتصال ERP."
+    "erp_connection_deleted": "حُذف اتصال ERP.",
+    "erp_test_gate": "بوابة اختبار الاتصال"
   },
   "projects": {
     "picker_title": "اختر مشروعا",
