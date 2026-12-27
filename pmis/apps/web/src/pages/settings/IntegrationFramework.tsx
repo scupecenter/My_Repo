@@ -44,6 +44,7 @@ interface ActivationTemplate {
 }
 interface ConnectorTemplate {
   key: string; provider: string; display_name: string; auth_type: string;
+  tab?: number; label_ar?: string; label_en?: string; default_enabled?: false;
   deployment_modes: string[]; required_config: string[]; secret_fields: string[];
   scopes: { name: string; purpose: string }[]; webhook_events: string[]; smoke_checks: string[];
 }
@@ -173,7 +174,7 @@ function InboundPanel() {
 }
 
 export function IntegrationFramework() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
   const list = useQuery({
@@ -360,9 +361,9 @@ export function IntegrationFramework() {
               {STORAGE_PROVIDERS.has(c.provider) && (
                 <>
                   <button className="btn" data-testid={`intfw-storage-list-${c.key}`} disabled={act.isPending}
-                    onClick={() => void api.post(`/settings/integrations/connections/${c.key}/storage/list`, { body: { prefix: '', reason: form.reason || 'storage list' } }).then(() => toast(t('settings.audited')))}>{t('intfw.storage_list')}</button>
+                    onClick={() => void api.post(`/settings/integrations/connections/${c.key}/storage/list`, { body: { prefix: '', reason: form.reason || 'storage list' } }).then(() => toast(t('settings.audited'))).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))}>{t('intfw.storage_list')}</button>
                   <button className="btn" data-testid={`intfw-storage-sync-${c.key}`} disabled={act.isPending}
-                    onClick={() => void api.post(`/settings/integrations/connections/${c.key}/storage/inbound-sync`, { body: { reason: form.reason || 'storage inbound sync' } }).then(() => toast(t('settings.audited')))}>{t('intfw.storage_sync')}</button>
+                    onClick={() => void api.post(`/settings/integrations/connections/${c.key}/storage/inbound-sync`, { body: { reason: form.reason || 'storage inbound sync' } }).then(() => toast(t('settings.audited'))).catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)))}>{t('intfw.storage_sync')}</button>
                 </>
               )}
               {c.auth_type === 'oauth2' && (
@@ -382,9 +383,9 @@ export function IntegrationFramework() {
             {templates.data!.items.map((tpl) => (
               <button key={tpl.key} type="button" className="btn text-sm" data-testid={`intfw-template-${tpl.key}`}
                 disabled={applyTemplate.isPending}
-                title={`${tpl.deployment_modes.join('/')} · ${tpl.scopes.map((x) => x.name).join(', ')}`}
+                title={`${tpl.deployment_modes.join('/')} · ${tpl.scopes.map((x) => x.name).join(', ')}${tpl.tab ? ` · tab ${tpl.tab}` : ''}${tpl.default_enabled === false ? ' · off by default' : ''}`}
                 onClick={() => applyTemplate.mutate(tpl)}>
-                {t('intfw.apply_template')}: {tpl.display_name}
+                {t('intfw.apply_template')}: {i18n.language === 'ar' ? (tpl.label_ar ?? tpl.display_name) : (tpl.label_en ?? tpl.display_name)}
               </button>
             ))}
             <button type="button" className="btn text-sm" data-testid="intfw-expiry-check"

@@ -2,7 +2,7 @@
 -- complete delete for the storage connectors (packages 27 S3/MinIO, 50
 -- Azure/GCS/WebDAV, 59 FTP/SFTP; migrations 12732/12733). Late-binding number
 -- so settings_registry (9639/9642) and intfw_connections (9991) exist on a
--- fresh install. OFF by default, sealed secret only, zero env/installer, the
+-- fresh install. OFF by default, sealed secret only, zero environment or setup step, the
 -- one automation_event_outbox unchanged. Mirror:
 -- apps/api/prisma/migrations/999949_storage_catalogue_delete/migration.sql
 -- (kept identical). Additive. SAFE TO REPEAT.

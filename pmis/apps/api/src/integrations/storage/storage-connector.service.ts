@@ -12,7 +12,7 @@
  * and rethrown as a plain problem; secrets, signatures and bodies never
  * reach logs or responses.
  */
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client';
 import { parseEncKey } from '../../common/totp';
@@ -43,6 +43,7 @@ export interface ResolvedStorage {
 
 @Injectable()
 export class StorageConnectorService {
+  private readonly log = new Logger('StorageConnector');
   constructor(
     private readonly doorSvc: DbDoorService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -109,8 +110,9 @@ export class StorageConnectorService {
    * connection claims the document store but its gate is stale.
    */
   async resolveDocumentStore(): Promise<ResolvedStorage | null> {
-    const row = await this.door(Prisma.sql`SELECT storage_connector_document_store_json() AS j`)
-      .catch(() => ({ found: false } as Json));
+    // No catch: a failed resolution must refuse, never masquerade as
+    // "no storage connection" and silently fall back to local disk.
+    const row = await this.door(Prisma.sql`SELECT storage_connector_document_store_json() AS j`);
     if (row.found !== true || typeof row.key !== 'string') return null;
     this.gate(row);
     return this.build(row.key, (row.config as Json | null) ?? {}, row.secret_enc);
@@ -127,8 +129,7 @@ export class StorageConnectorService {
         message: 'This connection is not a storage connection.',
       }]);
     }
-    const health = await this.door(Prisma.sql`SELECT intfw_health_json(${key}::text) AS j`)
-      .catch(() => ({} as Json));
+    const health = await this.door(Prisma.sql`SELECT intfw_health_json(${key}::text) AS j`);
     const conn = (health.connection as Json | undefined) ?? {};
     this.gate({
       enabled: row.enabled, config: cfg,
@@ -171,7 +172,8 @@ export class StorageConnectorService {
         ? { key: resolved.key, driver: resolved.driver, object_key: objectKey, code: e.code, status: e.status }
         : { key: resolved.key, driver: resolved.driver, object_key: objectKey, code: 'error' };
       await this.record(resolved.key, op, 'failed', detail, `${dedupe}:dead`, reason)
-        .catch(() => undefined); // the original failure is the one reported
+        .catch((e2: unknown) => this.log.error(
+          `storage ${op} failure record ${resolved.key}: ${e2 instanceof Error ? e2.message : 'failed'}`));
       if (e instanceof StorageError) {
         throw new ProblemException(e.status === 403 || e.status === 401 ? 422 : 502,
           e.status === 403 || e.status === 401 ? 'validation_failed' : 'internal_error',
@@ -271,7 +273,12 @@ export class StorageConnectorService {
       if (needsHead) {
         // Custom metadata (x-amz-meta-* and equivalents) lives on HEAD:
         // fetch it so field mapping covers custom fields, not only native.
-        const head = await r.client.head(o.key).catch(() => null);
+        const head = await r.client.head(o.key).catch((e: unknown) => {
+          this.log.warn(`storage inbound head ${key} ${o.key}: `
+            + `${e instanceof StorageError ? e.code : 'failed'}; object rejected, not mapped without its metadata`);
+          return null;
+        });
+        if (!head) { counts.rejected += 1; continue; }
         if (head) {
           contentType = head.contentType;
           record.content_type = head.contentType;
@@ -320,7 +327,7 @@ export class StorageConnectorService {
       try {
         const head = await resolved.client.head(key);
         if (!head) {
-          const quarantined = await resolved.client.head(quarantineKey(stamp, key)).catch(() => null);
+          const quarantined = await resolved.client.head(quarantineKey(stamp, key));
           if (quarantined) {
             results.push({ storage_key: key, outcome: 'moved', detail: 'found in the quarantine' });
             lines.push(`MOVED ${key}`);
@@ -346,7 +353,8 @@ export class StorageConnectorService {
       await this.run(resolved, 'quarantine_manifest', `.pre-reset-${stamp}.manifest`,
         reason, (c) => c.put(`.pre-reset-${stamp}.manifest`,
           Buffer.from(`${lines.join('\n')}\n`, 'utf8'), 'text/plain'), stamp)
-        .catch(() => undefined);
+        .catch((e: unknown) => this.log.error(
+          `storage quarantine manifest ${resolved.key} ${stamp}: ${e instanceof Error ? e.message : 'failed'}`));
     }
     return { stamp, results };
   }

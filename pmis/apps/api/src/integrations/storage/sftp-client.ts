@@ -147,11 +147,6 @@ export class SshReader {
   text(): string {
     return this.string().toString('utf8');
   }
-  rest(): Buffer {
-    const out = this.buf.subarray(this.offset);
-    this.offset = this.buf.length;
-    return Buffer.from(out);
-  }
 }
 
 /** SHA256 host-key fingerprint, base64 without padding (OpenSSH form). */
@@ -163,7 +158,7 @@ export function fingerprintMatches(blob: Buffer, configured: string): boolean {
   const digest = createHash('sha256').update(blob).digest();
   const wanted = configured.replace(/^SHA256:/i, '').trim();
   const candidates = [
-    digest.toString('base64').replace(/=+$/, ''),
+    sshFingerprint(blob),
     digest.toString('hex'),
     digest.toString('hex').replace(/(..)(?=.)/g, '$1:'),
   ];

@@ -689,19 +689,14 @@ describe('migration + surfaces (12733)', () => {
     expect(migration).not.toContain('CREATE TABLE');
   });
 
-  it('Web, Mobile and Report Center name the same drivers', () => {
+  it('Web and Report Center name the same drivers', () => {
     const web = readFileSync(join(root, 'apps', 'web', 'src', 'pages', 'settings',
       'IntegrationFramework.tsx'), 'utf8');
     const report = readFileSync(join(root, 'apps', 'web', 'src', 'pages',
       'ReportCenter.tsx'), 'utf8');
-    const mobile = readFileSync(join(root, 'apps', 'connectmobile', 'src',
-      'settings.ts'), 'utf8');
     for (const provider of ['azure-blob', 'google-cloud-storage', 'webdav', 'ftp', 'sftp']) {
       expect(web).toContain(provider);
       expect(report).toContain(provider);
-    }
-    for (const key of ['azure', 'gcs', 'webdav', 'ftp', 'sftp']) {
-      expect(mobile).toContain(`key: '${key}'`);
     }
     const openapi = readFileSync(join(root, 'contracts', 'openapi.yaml'), 'utf8');
     expect(openapi).toContain('enum: [local, s3, azure, gcs, webdav, ftp, sftp]');

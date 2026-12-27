@@ -235,7 +235,11 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     try {
       r = await this.one(Prisma.sql`SELECT admin_data_reset_start(${id}::uuid, ${b.confirm_text}::text, ${v}::int, ${qdir}::text) AS r`);
     } catch (e) {
-      if (!resolved) await fs.rmdir(qdir).catch(() => undefined); // local only: the empty directory made a moment ago; a connector quarantine prefix is not a local path
+      // Local only: the empty directory made a moment ago; a connector
+      // quarantine prefix is not a local path. A cleanup failure is logged,
+      // never swallowed, and never masks the original error.
+      if (!resolved) await fs.rmdir(qdir).catch((e2: unknown) => this.log.warn(
+        `data reset quarantine cleanup ${qdir}: ${e2 instanceof Error ? e2.message : 'failed'}`));
       throw e;
     }
     const rc = this.db.requestContext;
@@ -279,7 +283,8 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       if (r[0]?.m) break;
       if (Date.now() > until) {
         this.log.warn(`data reset ${id}: the start did not commit`);
-        await fs.rmdir(qdir).catch(() => undefined);
+        if (!qdir.includes('://')) await fs.rmdir(qdir).catch((e: unknown) => this.log.warn(
+          `data reset ${id} quarantine cleanup ${qdir}: ${e instanceof Error ? e.message : 'failed'}`));
         return;
       }
       await new Promise((res) => setTimeout(res, 25));
@@ -297,7 +302,11 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
         this.log.error(`data reset ${id} rolled back: ${msg}`);
         await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_fail(${id}::uuid, ${msg}::text) AS r`))
           .catch((e2) => this.log.error(`data reset ${id}: the failure could not be recorded: ${e2 instanceof Error ? e2.message : 'unknown'}`));
-        await fs.rmdir(qdir).catch(() => undefined); // nothing was reset: the empty quarantine directory goes (rmdir never removes a directory with a file)
+        // Nothing was reset: the empty local quarantine directory goes
+        // (rmdir never removes a directory with a file); a connector prefix
+        // is not a local path. Cleanup failure is logged, never swallowed.
+        if (!qdir.includes('://')) await fs.rmdir(qdir).catch((e2: unknown) => this.log.warn(
+          `data reset ${id} quarantine cleanup ${qdir}: ${e2 instanceof Error ? e2.message : 'failed'}`));
       }
     } finally {
       this.maintenance.end();
@@ -332,8 +341,14 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       } else {
         results = await quarantineFiles(this.config.storage.localDir, qdir, keys);
         // the derived thumbnails of those files go to the same quarantine (not recorded as rows: they are not in the database)
-        const thumbs = await thumbKeysFor(this.config.storage.localDir, keys).catch(() => [] as string[]);
-        if (thumbs.length > 0) await quarantineFiles(this.config.storage.localDir, qdir, thumbs).catch(() => undefined);
+        const thumbs = await thumbKeysFor(this.config.storage.localDir, keys)
+          .catch((e: unknown) => {
+            this.log.warn(`data reset ${id} thumbnail scan: ${e instanceof Error ? e.message : 'failed'}`);
+            return [] as string[];
+          });
+        if (thumbs.length > 0) await quarantineFiles(this.config.storage.localDir, qdir, thumbs)
+          .catch((e: unknown) => this.log.warn(
+            `data reset ${id} thumbnail quarantine: ${e instanceof Error ? e.message : 'failed'}`));
       }
       for (let i = 0; i < results.length; i += 500) {
         const chunk = results.slice(i, i + 500);

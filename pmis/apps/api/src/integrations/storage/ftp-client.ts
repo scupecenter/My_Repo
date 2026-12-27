@@ -285,12 +285,17 @@ class FtpSession {
 
   async upload(command: string, body: Buffer): Promise<void> {
     const data = await this.openData();
-    data.on('error', () => undefined);
+    let dataError: Error | null = null;
+    data.on('error', (e: Error) => { dataError = e; });
     const preliminary = await this.command(command);
     this.expect(preliminary, [125, 150], 'the transfer');
     data.write(body);
     data.end();
     this.expect(await this.reply(), [226, 250], 'the transfer');
+    if (dataError) {
+      throw new StorageError('ftp', null, 'Unreachable',
+        `The FTP data connection failed during the transfer: ${(dataError as Error).message}`, true);
+    }
   }
 
   async listDir(path: string): Promise<{ name: string; isDir: boolean;
