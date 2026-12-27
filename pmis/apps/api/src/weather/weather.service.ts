@@ -12,7 +12,8 @@ import { JobRunsService } from "../jobs/job-runs.service";
 import { gated } from "../jobs/job-gate";
 import { metNoUrl, openMeteoUrl, parseMetNo, parseOpenMeteo, type Provider, type WeatherDay } from "./weather.providers";
 import { weatherConfigPutSchema, weatherForecastQuerySchema } from "./weather.schema";
-import { WEATHER_DEFAULTS, weatherFingerprint } from "./weather-activation";
+import { WEATHER_DEFAULTS, weatherConfigProblems, weatherFingerprint, type WeatherGateConfig } from "./weather-activation";
+import { problems } from "../common/problem";
 
 const EVERY_MS = 10 * 60_000;
 const TIMEOUT_MS = 10_000;
@@ -91,17 +92,37 @@ export class WeatherService extends TickingJobService {
    * successful test unlocks. No secret exists and none is returned.
    */
   async testConnection(raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "view");
-    const provider = (raw as { provider?: unknown } | null)?.provider === "met_no" ? "met_no" : "open_meteo";
-    const days = await this.fetchDays(provider, 32.8872, 13.1913, 1);
-    const cfg = { ...WEATHER_DEFAULTS, provider } as const;
-    return { ok: days !== null, provider, fingerprint: weatherFingerprint(cfg) };
+    await this.access.requireAdmin("admin.settings", "edit");
+    const o = (raw ?? {}) as Record<string, unknown>;
+    const num = (k: string, d: number) => (typeof o[k] === "number" ? (o[k] as number) : d);
+    const cfg: WeatherGateConfig = {
+      enabled: true,
+      provider: o.provider === "met_no" ? "met_no" : "open_meteo",
+      days: num("days", WEATHER_DEFAULTS.days),
+      refresh_minutes: num("refresh_minutes", WEATHER_DEFAULTS.refresh_minutes),
+      rain_mm: num("rain_mm", WEATHER_DEFAULTS.rain_mm),
+      wind_kmh: num("wind_kmh", WEATHER_DEFAULTS.wind_kmh),
+      heat_c: num("heat_c", WEATHER_DEFAULTS.heat_c),
+    };
+    const bad = weatherConfigProblems(cfg);
+    if (bad.length) throw problems.validation(bad.map((code) => ({ path: "/enabled", code, message: code })));
+    const days = await this.fetchDays(cfg.provider, 32.8872, 13.1913, 1);
+    const ok = days !== null;
+    const fingerprint = weatherFingerprint(cfg);
+    const reason = typeof o.reason === "string" && o.reason.trim().length >= 3
+      ? o.reason.trim() : "weather test connection";
+    // Recorded in the database (999989): admin_save_weather_config refuses
+    // enabling this exact configuration without this fresh successful row.
+    const r = await this.db.tx.$queryRaw<{ j: { at: string } }[]>(Prisma.sql`
+      SELECT weather_record_test(${fingerprint}::text, ${ok}::boolean, ${reason}::text) AS j`);
+    return { ok, provider: cfg.provider, fingerprint, tested_at: r[0]?.j?.at ?? null };
   }
 
   /**
-   * DELETE /settings/weather (package 12): complete delete of the weather
-   * configuration back to OFF defaults through the same audited door; the
-   * refresh job stops and the forecast door serves nothing while OFF.
+   * DELETE /settings/weather (package 12): complete delete through the audited
+   * admin_delete_weather_config door (999989): OFF defaults, every
+   * site_weather cache row and the recorded test are deleted; the refresh
+   * job stops and the forecast door serves nothing while OFF.
    */
   async deleteConfig(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
@@ -109,7 +130,7 @@ export class WeatherService extends TickingJobService {
     const reason = typeof (raw as { reason?: unknown } | null)?.reason === "string"
       ? String((raw as { reason: string }).reason) : "weather configuration deleted";
     const r = await this.db.tx.$queryRaw<{ j: ConfigJson }[]>(Prisma.sql`
-      SELECT admin_save_weather_config(${JSON.stringify(WEATHER_DEFAULTS)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+      SELECT admin_delete_weather_config(${reason}::text, ${version}::int) AS j`);
     return this.dto(r[0]!.j);
   }
 

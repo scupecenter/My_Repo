@@ -33,3 +33,22 @@ export const useWeatherForecast = (enabled = true) =>
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
   });
+
+/** Package 12: Test Connection for the exact draft configuration; the server records the result and enabling is refused without a fresh pass. */
+export function useTestWeatherConfig() {
+  return useMutation<{ ok: boolean; provider: string; fingerprint: string; tested_at: string | null }, ApiError, WeatherConfigInput & { reason: string }>({
+    mutationFn: (body) => api.post("/settings/weather/test", { body }),
+  });
+}
+
+/** Package 12: complete delete (OFF defaults, cache and recorded test removed on the server). */
+export function useDeleteWeatherConfig() {
+  const qc = useQueryClient();
+  return useMutation<WeatherConfig, ApiError, { version: number; reason: string }>({
+    mutationFn: ({ version, reason }) => api.del("/settings/weather", { version, body: { reason } }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["weatherConfig"] });
+      void qc.invalidateQueries({ queryKey: ["weatherForecast"] });
+    },
+  });
+}

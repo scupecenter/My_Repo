@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fieldAria } from '@/lib/fields';
 import { useTranslation } from "react-i18next";
-import { useWeatherConfig, useSetWeatherConfig, type WeatherConfigInput } from "@/api/weather";
+import { useWeatherConfig, useSetWeatherConfig, useTestWeatherConfig, useDeleteWeatherConfig, type WeatherConfigInput } from "@/api/weather";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -29,6 +29,9 @@ export function WeatherSettings() {
   const toast = useToast();
   const q = useWeatherConfig();
   const save = useSetWeatherConfig();
+  const test = useTestWeatherConfig();
+  const del = useDeleteWeatherConfig();
+  const [delOpen, setDelOpen] = useState(false);
   const [draft, setDraft] = useState<WeatherConfigInput | null>(null);
   const [open, setOpen] = useState(false);
   const errs = fieldErrors(save.error);
@@ -74,7 +77,17 @@ export function WeatherSettings() {
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="weather-save" disabled={!draft || bad} onClick={() => setOpen(true)}>{t("common.save")}</button>
         <button type="button" className="btn" data-testid="weather-discard" disabled={!draft} onClick={() => setDraft(null)}>{t("common.cancel")}</button>
+        <button type="button" className="btn" data-testid="weather-test" disabled={bad || test.isPending}
+          onClick={() => test.mutate({ ...v, reason: "weather test connection" }, { onSuccess: (r) => toast(t(r.ok ? "weatherSettings.test_ok" : "weatherSettings.test_failed")), onError: () => toast(t("weatherSettings.test_failed")) })}>
+          {t("weatherSettings.test")}
+        </button>
+        <button type="button" className="btn" data-testid="weather-delete" disabled={del.isPending} onClick={() => setDelOpen(true)}>{t("weatherSettings.delete")}</button>
       </div>
+      {test.data && <p className="text-xs text-mute" data-testid="weather-test-result">{t(test.data.ok ? "weatherSettings.test_ok" : "weatherSettings.test_failed")}</p>}
+      {delOpen && (
+        <FormDialog open onClose={() => setDelOpen(false)} testid="weather-delete-dialog" title={t("weatherSettings.delete")} busy={del.isPending} error={del.isError ? errText(del.error, t) : null}
+          onSubmit={(reason) => del.mutate({ version: s.version, reason }, { onSuccess: () => { toast(t("settings.audited")); setDelOpen(false); setDraft(null); } })} />
+      )}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="weather-dialog" title={t("weatherSettings.title")} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: s.version, body: { ...v, reason } }, { onSuccess: () => { toast(t("settings.audited")); setOpen(false); setDraft(null); } })} />

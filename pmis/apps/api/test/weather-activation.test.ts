@@ -4,6 +4,7 @@ import {
   weatherDeletePlan, weatherFingerprint,
 } from '../src/weather/weather-activation';
 import { PROVIDER_HOSTS } from '../src/weather/weather.providers';
+import { createHash } from 'node:crypto';
 
 /** Package 12: Weather strict gate (Open-Meteo / MET Norway, no network). */
 describe('weather activation', () => {
@@ -28,5 +29,8 @@ describe('weather activation', () => {
       cfg: edited, testedFingerprint: weatherFingerprint(cfg), testOk: true,
     }).allowed).toBe(false);
     expect(weatherDeletePlan()).toHaveLength(4);
+    // Canonical fingerprint shared with weather_config_fingerprint(jsonb).
+    expect(weatherFingerprint(WEATHER_DEFAULTS)).toBe(
+      createHash('sha256').update('open_meteo|3|180|10|40|42').digest('hex'));
   });
 });

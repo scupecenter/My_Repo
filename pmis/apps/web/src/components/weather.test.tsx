@@ -108,6 +108,8 @@ describe('weather settings', () => {
     expect(screen.getByTestId('weather-save')).toBeDisabled();
     await u.clear(screen.getByTestId('weather-days'));
     await u.type(screen.getByTestId('weather-days'), '5');
+    await u.click(screen.getByTestId('weather-test'));
+    await screen.findByTestId('weather-test-result');
     await u.click(screen.getByTestId('weather-save'));
     await u.type(await screen.findByTestId('weather-dialog-reason'), 'Planning wants the forecast');
     await u.click(screen.getByTestId('weather-dialog-submit'));

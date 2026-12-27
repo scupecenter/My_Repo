@@ -41976,10 +41976,12 @@ paths:
       operationId: deleteWeatherConfig
       summary: Delete the weather configuration back to OFF defaults (package 12)
       description: |
-        Complete delete through the same audited door (reason, If-Match):
-        resets weather.config to OFF defaults, stops the refresh job, and
-        the forecast door serves nothing while OFF.
-      x-db-path: admin_save_weather_config
+        Complete delete through the audited admin_delete_weather_config door
+        (reason, If-Match, migration 999989): resets weather.config to OFF
+        defaults, deletes every site_weather cache row and the recorded
+        test, stops the refresh job, and the forecast door serves nothing
+        while OFF.
+      x-db-path: admin_delete_weather_config
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
@@ -42009,8 +42011,11 @@ paths:
       summary: Test the weather source connection (package 12)
       description: |
         Probes the chosen free source (Open-Meteo or MET Norway) on its fixed
-        official host and returns ok, provider and the configuration
-        fingerprint a successful test unlocks. No secret exists.
+        official host for the exact configuration sent, records the result
+        in the database (weather_record_test, migration 999989) and returns
+        ok, provider, the configuration fingerprint and tested_at. Enabling
+        that exact configuration is refused by admin_save_weather_config
+        without a fresh successful recorded test. No secret exists.
       requestBody:
         required: false
         content:
@@ -42031,6 +42036,7 @@ paths:
                   ok: {type: boolean}
                   provider: {type: string, enum: [open_meteo, met_no]}
                   fingerprint: {type: string}
+                  tested_at: {type: string, nullable: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /weather/forecast:

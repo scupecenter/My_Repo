@@ -31289,6 +31289,22 @@ export interface paths {
          */
         put: operations["setWeatherConfig"];
         post?: never;
+        delete: operations["deleteWeatherConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/weather/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testWeatherConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -31709,10 +31725,34 @@ export interface paths {
         get?: never;
         /**
          * Save one channel (reason, audited, key write-only)
-         * @description 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+         * @description 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock), for whatsapp and sms a sender, and (0.15.999990) a fresh successful Test Connection of the saved configuration, refused 422 `test_required` otherwise; the mock is exempt. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
          */
         put: operations["saveOutboundChannel"];
         post?: never;
+        /**
+         * Delete one channel completely (package 16)
+         * @description admin.settings edit, reason in body, audited outbound_channel_delete. Configuration and sealed secret removed, queued deliveries dead-lettered, destinations archived; history stays. Built-in channels reset to the OFF empty row; custom channels are removed.
+         */
+        delete: operations["deleteOutboundChannel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/channels/{key}/test-connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Connection of the saved channel configuration (before enabling)
+         * @description 0.15.999990. `admin.settings` edit, reason, audited as `outbound_channel_test` (never the secret, never the recipient). One test message through the real adapter of the saved configuration to the admin's own recipient (`to`), sent directly with nothing queued, so it works while the channel and the master switch are off. The result is recorded against the configuration fingerprint; enabling is refused until a fresh (24 hours) success matches the saved configuration. `ok` false with `stale` true means the configuration changed during the test and nothing was recorded as the last test.
+         */
+        post: operations["testOutboundChannelConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -75527,6 +75567,16 @@ export interface components {
             sent_24h: number;
             dead_24h: number;
             last_error: string | null;
+            /**
+             * @description 0.15.999990. The last Test Connection of the saved configuration; null when never tested.
+             * @enum {string|null}
+             */
+            last_test_status: "ok" | "failed" | null;
+            /** Format: date-time */
+            last_test_at: string | null;
+            last_test_detail: string | null;
+            /** @description 0.15.999990. True only while a successful test of the exact saved configuration is fresher than 24 hours; enabling a real channel needs it. */
+            test_fresh: boolean;
         };
         OutboundChannels: {
             master_enabled: boolean;
@@ -75555,6 +75605,21 @@ export interface components {
             max_attempts: number;
             backoff_minutes: number[];
             version?: number;
+        };
+        OutboundChannelTestInput: {
+            reason: string;
+            /** @description The admin own recipient (phone number or chat id). Never stored, never audited. */
+            to: string;
+        };
+        OutboundChannelTestResult: {
+            master_enabled: boolean;
+            locked: boolean;
+            channels: components["schemas"]["OutboundChannel"][];
+            /** @description The provider accepted the test message and the result was recorded. */
+            ok: boolean;
+            /** @description The configuration changed during the test; run Test Connection again. */
+            stale: boolean;
+            detail: string;
         };
         OutboundCustomChannelInput: {
             reason: string;
@@ -140467,6 +140532,76 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    deleteWeatherConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    testWeatherConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    provider?: "open_meteo" | "met_no";
+                    days?: number;
+                    refresh_minutes?: number;
+                    rain_mm?: number;
+                    wind_kmh?: number;
+                    heat_c?: number;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        provider: "open_meteo" | "met_no";
+                        fingerprint: string;
+                        tested_at?: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getWeatherForecast: {
         parameters: {
             query?: {
@@ -141185,6 +141320,66 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteOutboundChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    testOutboundChannelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundChannelTestInput"];
+            };
+        };
+        responses: {
+            /** @description The test result with the channel list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundChannelTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

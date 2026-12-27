@@ -2091,6 +2091,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/integrations/github/webhook'],
   ['get', '/settings/integrations/outbound/channels'],
   ['put', '/settings/integrations/outbound/channels/:key'],
+  ['post', '/settings/integrations/outbound/channels/:key/test-connection'],
+  ['delete', '/settings/integrations/outbound/channels/:key'],
   ['post', '/settings/integrations/outbound/channels/custom'],
   ['post', '/settings/integrations/outbound/destinations/:id/test'],
   ['post', '/settings/integrations/outbound/deliveries/:id/requeue'],
@@ -2286,6 +2288,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/warranty-default-months'],
   ['get', '/settings/weather'],
   ['put', '/settings/weather'],
+  ['delete', '/settings/weather'],
+  ['post', '/settings/weather/test'],
   ['get', '/weather/forecast'],
   // Contract 0.15.9635 (migration 9635): Google Maps as a settings option (tiles and geocoding through the server, the write-only API key).
   ['get', '/maps/google/status'],

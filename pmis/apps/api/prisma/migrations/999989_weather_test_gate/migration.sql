@@ -1,0 +1,149 @@
+-- 999989_weather_test_gate (package 12, Weather): the strict nine-point gate
+-- in the database, not only in the API. Before this migration the weather
+-- overlay could be enabled with no Test Connection at all, the test door
+-- probed the default configuration instead of the exact one being enabled,
+-- and "delete" only saved the OFF defaults while the site_weather cache and
+-- any recorded test survived.
+--   * weather_record_test(fingerprint, ok, reason): admin.settings door that
+--     records the last Test Connection result for one exact configuration
+--     fingerprint in the settings row weather.test, audited, no secret
+--     (weather has none).
+--   * admin_save_weather_config now refuses turning the overlay ON, or
+--     changing the configuration while it is on, unless a successful test
+--     for the exact fingerprint was recorded within 24 hours. Saving the
+--     unchanged enabled configuration, or saving while OFF, stays allowed,
+--     so a configuration enabled before this migration is not switched off.
+--   * admin_delete_weather_config(reason, version): complete delete --
+--     OFF defaults, the site_weather cache rows and the recorded test all
+--     go, audited.
+-- Mirror: apps/api/prisma/migrations/999989_weather_test_gate/migration.sql
+-- (byte-identical). Additive, SAFE TO REPEAT. Sorts after 2770 (the doors
+-- it replaces) and before the 9998 definer patch in lexicographic order.
+
+CREATE OR REPLACE FUNCTION public.weather_config_fingerprint(p_config jsonb) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT encode(sha256(convert_to(concat_ws('|',
+    coalesce(p_config ->> 'provider', ''), coalesce(p_config ->> 'days', ''),
+    coalesce(p_config ->> 'refresh_minutes', ''), coalesce(p_config ->> 'rain_mm', ''),
+    coalesce(p_config ->> 'wind_kmh', ''), coalesce(p_config ->> 'heat_c', '')), 'UTF8')), 'hex')
+$$;
+
+CREATE OR REPLACE FUNCTION public.weather_record_test(p_fingerprint text, p_ok boolean, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF coalesce(p_fingerprint, '') !~ '^[0-9a-f]{64}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      jsonb_build_array(public.reg_err_item('/fingerprint', 'invalid', 'The configuration fingerprint.'))));
+  END IF;
+  v := jsonb_build_object('fingerprint', p_fingerprint, 'ok', coalesce(p_ok, false),
+    'at', to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'));
+  INSERT INTO public.settings (key, value, description, updated_at, updated_by)
+  VALUES ('weather.test', v, 'Package 12: last weather Test Connection result for one exact configuration fingerprint.', now(), public.app_actor())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp(), updated_by = public.app_actor();
+  PERFORM public.log_audit_write('weather_test_connection', 'setting', 'weather.config', NULL, v, btrim(p_reason));
+  RETURN v;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_save_weather_config(p_config jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur jsonb; before jsonb; after jsonb; errs jsonb := '[]'::jsonb; v int; k text; clean jsonb; t jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('weather.config', '{}'::jsonb, 'N-136: the weather overlay (on/off, free source, forecast days, refresh interval, alert thresholds). Off by default.', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'weather.config' FOR UPDATE;
+  cur := public.weather_config_json();
+  v := (cur ->> 'version')::int;
+  IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  IF p_config IS NULL OR jsonb_typeof(p_config) <> 'object' THEN
+    errs := errs || public.reg_err_item('/', 'invalid', 'An object.');
+  ELSE
+    IF jsonb_typeof(p_config -> 'enabled') IS DISTINCT FROM 'boolean' THEN errs := errs || public.reg_err_item('/enabled', 'invalid', 'true or false.'); END IF;
+    IF (p_config ->> 'provider') IS NULL OR (p_config ->> 'provider') NOT IN ('open_meteo', 'met_no') THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'open_meteo or met_no.'); END IF;
+    FOREACH k IN ARRAY ARRAY['days', 'refresh_minutes', 'rain_mm', 'wind_kmh', 'heat_c'] LOOP
+      IF jsonb_typeof(p_config -> k) IS DISTINCT FROM 'number' OR (p_config ->> k) !~ '^[0-9]+$' THEN
+        errs := errs || public.reg_err_item('/' || k, 'invalid', 'A whole number.');
+      ELSIF k = 'days' AND (p_config ->> k)::int NOT BETWEEN 1 AND 7 THEN errs := errs || public.reg_err_item('/days', 'invalid', '1 to 7 days.');
+      ELSIF k = 'refresh_minutes' AND (p_config ->> k)::int NOT BETWEEN 60 AND 1440 THEN errs := errs || public.reg_err_item('/refresh_minutes', 'invalid', '60 to 1440 minutes.');
+      ELSIF k = 'rain_mm' AND (p_config ->> k)::int NOT BETWEEN 1 AND 500 THEN errs := errs || public.reg_err_item('/rain_mm', 'invalid', '1 to 500 mm.');
+      ELSIF k = 'wind_kmh' AND (p_config ->> k)::int NOT BETWEEN 10 AND 300 THEN errs := errs || public.reg_err_item('/wind_kmh', 'invalid', '10 to 300 km/h.');
+      ELSIF k = 'heat_c' AND (p_config ->> k)::int NOT BETWEEN 20 AND 60 THEN errs := errs || public.reg_err_item('/heat_c', 'invalid', '20 to 60 degrees C.');
+      END IF;
+    END LOOP;
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  clean := jsonb_build_object('enabled', (p_config ->> 'enabled')::boolean, 'provider', p_config ->> 'provider', 'days', (p_config ->> 'days')::int,
+    'refresh_minutes', (p_config ->> 'refresh_minutes')::int, 'rain_mm', (p_config ->> 'rain_mm')::int, 'wind_kmh', (p_config ->> 'wind_kmh')::int, 'heat_c', (p_config ->> 'heat_c')::int);
+  -- Package 12 gate: enabling, or changing the configuration while enabled,
+  -- needs a successful Test Connection for this exact fingerprint, recorded
+  -- in the database within 24 hours. Any edit re-locks activation.
+  IF (clean ->> 'enabled')::boolean
+     AND (NOT coalesce((cur ->> 'enabled')::boolean, false)
+          OR public.weather_config_fingerprint(cur) IS DISTINCT FROM public.weather_config_fingerprint(clean)) THEN
+    SELECT value INTO t FROM public.settings WHERE key = 'weather.test';
+    IF t IS NULL OR coalesce((t ->> 'ok')::boolean, false) IS NOT TRUE
+       OR (t ->> 'fingerprint') IS DISTINCT FROM public.weather_config_fingerprint(clean)
+       OR coalesce((t ->> 'at')::timestamptz, '-infinity'::timestamptz) <= now() - interval '24 hours' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/enabled', 'test_connection_required',
+          'Run Test Connection on this exact weather configuration and let it pass before enabling.'))));
+    END IF;
+  END IF;
+  before := cur - 'version' - 'updated_at' - 'updated_by';
+  UPDATE public.settings SET value = clean, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'weather.config';
+  after := public.weather_config_json();
+  PERFORM public.log_audit_write('weather_config_update', 'setting', 'weather.config', before, after - 'version' - 'updated_at' - 'updated_by', btrim(p_reason));
+  RETURN after;
+END
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_delete_weather_config(p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur jsonb; after jsonb; v int; n bigint;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  cur := public.weather_config_json();
+  v := (cur ->> 'version')::int;
+  IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  INSERT INTO public.settings (key, value, description, updated_at, updated_by)
+  VALUES ('weather.config',
+    '{"enabled": false, "provider": "open_meteo", "days": 3, "refresh_minutes": 180, "rain_mm": 10, "wind_kmh": 40, "heat_c": 42}'::jsonb,
+    'N-136: the weather overlay (on/off, free source, forecast days, refresh interval, alert thresholds). Off by default.',
+    now(), public.app_actor())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp(), updated_by = public.app_actor();
+  DELETE FROM public.site_weather;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  DELETE FROM public.settings WHERE key = 'weather.test';
+  after := public.weather_config_json();
+  PERFORM public.log_audit_write('weather_config_delete', 'setting', 'weather.config',
+    cur - 'version' - 'updated_at' - 'updated_by',
+    (after - 'version' - 'updated_at' - 'updated_by') || jsonb_build_object('cache_rows_deleted', n),
+    btrim(p_reason));
+  RETURN after;
+END
+$$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['weather_config_fingerprint(jsonb)', 'weather_record_test(text,boolean,text)',
+      'admin_save_weather_config(jsonb,text,integer)', 'admin_delete_weather_config(text,integer)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+    END IF;
+  END LOOP;
+END $$;

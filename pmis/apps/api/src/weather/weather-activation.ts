@@ -36,10 +36,11 @@ export function weatherConfigProblems(cfg: WeatherGateConfig): string[] {
 }
 
 export function weatherFingerprint(cfg: WeatherGateConfig): string {
-  return createHash('sha256').update(JSON.stringify({
-    p: cfg.provider, d: cfg.days, r: cfg.refresh_minutes,
-    rain: cfg.rain_mm, wind: cfg.wind_kmh, heat: cfg.heat_c,
-  })).digest('hex');
+  // Canonical form shared with weather_config_fingerprint(jsonb) in
+  // migration 999989, so the database gate and the API agree byte for byte.
+  return createHash('sha256').update([
+    cfg.provider, cfg.days, cfg.refresh_minutes, cfg.rain_mm, cfg.wind_kmh, cfg.heat_c,
+  ].join('|')).digest('hex');
 }
 
 export function weatherActivationVerdict(input: {
