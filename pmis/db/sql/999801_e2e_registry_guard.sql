@@ -121,6 +121,10 @@ BEGIN
   ON CONFLICT (key) DO NOTHING;
   SELECT value INTO before FROM public.settings WHERE key = 'connect.features.e2e';
   cur := public.e2e_settings();
+  IF coalesce((p_value ->> 'enabled')::boolean, (cur ->> 'enabled')::boolean, false)
+     AND coalesce(p_value ->> 'recovery_policy', cur ->> 'recovery_policy', 'optional') = 'off' THEN
+    PERFORM public.wfe_err1('/recovery_policy', 'invalid', 'Choose a key recovery policy (required or optional) before enabling end-to-end encryption; with recovery off a lost device makes encrypted threads unreadable.');
+  END IF;
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('connect.features.e2e') THEN
     PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The encryption settings changed since they were read.'));
   END IF;

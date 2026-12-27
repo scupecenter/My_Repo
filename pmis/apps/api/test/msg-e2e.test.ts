@@ -90,6 +90,10 @@ describe('the connect.features.e2e door', () => {
     const ok = await admin.call('put', '/settings/connect-e2e', { reason: 'Turn E2E on for the test', value: { enabled: true } }, { 'If-Match': tag });
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ enabled: true, can_edit: true });
+    const enabledTag = ok.headers['etag'] as string;
+    const recoveryOffWhileEnabled = await admin.call('put', '/settings/connect-e2e',
+      { reason: 'Disable recovery while enabled', value: { recovery_policy: 'off' } }, { 'If-Match': enabledTag });
+    expect(recoveryOffWhileEnabled.status).toBe(422);
     await e2eOff();
   });
 });
