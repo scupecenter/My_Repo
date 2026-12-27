@@ -19003,6 +19003,11 @@
     "webhook_secret": "Jira webhook secret"
   },
   "intfw": {
+    "account": "Storage account",
+    "container": "Container",
+    "project": "Project ID",
+    "root_path": "Root path",
+    "host": "FTP host",
     "bucket": "Bucket",
     "region": "Region",
     "variant": "Variant (aws-s3 / minio / s3-compatible)",

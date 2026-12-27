@@ -215,7 +215,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     try {
       // S3/MinIO: the quarantine is a bucket prefix (.pre-reset-<stamp>/),
       // recorded in the same quarantine_dir field; local: a directory.
-      qdir = resolved ? `s3://${resolved.config.bucket}/.pre-reset-pending`
+      qdir = resolved ? `s3://${resolved.config.bucketLabel}/.pre-reset-pending`
         : await makeQuarantine(this.config.storage.localDir);
     } catch (e) {
       throw new ProblemException(409, 'quarantine_unavailable', {

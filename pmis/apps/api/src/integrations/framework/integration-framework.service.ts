@@ -21,8 +21,9 @@ import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
-import { S3Client, S3Error } from '../storage/s3-client';
-import { parseS3Config, parseS3Secret } from '../storage/storage-connector';
+import { S3Error } from '../storage/s3-client';
+import { parseStorageConfig, parseStorageSecret, STORAGE_TEMPLATE_KEYS } from '../storage/storage-connector';
+import { buildStorageClient } from '../storage/storage-client-factory';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -180,6 +181,14 @@ const configSchema = z.object({
   path_style: z.boolean().optional(),
   inbound_enabled: z.boolean().optional(),
   document_store: z.boolean().optional(),
+  // Package 50: Azure Blob / GCS / WebDAV fields.
+  account: z.string().trim().regex(/^[a-z0-9]{3,24}$/).optional(),
+  container: z.string().trim().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/).optional(),
+  project: z.string().trim().regex(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/).optional(),
+  root_path: z.string().trim().max(512).optional(),
+  // Package 59: FTP/FTPS fields (explicit TLS only).
+  host: z.string().trim().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
+  port: z.number().int().min(1).max(65535).optional(),
   ...adoptedConfigShape,
 }).strict();
 const saveBody = z.object({
@@ -711,7 +720,7 @@ export class IntegrationFrameworkService {
       key, provider: template.provider, display_name: template.display_name,
       enabled: false, auth_type: template.auth_type,
       config: { ...template.config_defaults, ...b.config, template_key: template.key,
-        template: ({ teams: 'microsoft-teams', google_meet: 'google-meet', s3_storage: 's3-storage' } as Record<string, string>)[template.key] ?? template.key.replace(/_/g, '-'),
+        template: ({ teams: 'microsoft-teams', google_meet: 'google-meet', s3_storage: 's3-storage', azure_blob: 'azure-blob', gcs_storage: 'gcs-storage', webdav_storage: 'webdav-storage', ftp_storage: 'ftp-storage' } as Record<string, string>)[template.key] ?? template.key.replace(/_/g, '-'),
         deployment_mode: mode, hosting_mode: mode, smoke_gate: 'enforce' },
       ...(b.secret ? { secret: b.secret } : {}),
       reason: b.reason,
@@ -839,30 +848,35 @@ export class IntegrationFrameworkService {
         detail: 'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.',
         checkedAt: new Date().toISOString(), circuit: gate, connection: saved };
     }
-    // Package 27: Test Connection for S3/MinIO is the provider's own signed
-    // HeadBucket with the sealed credential, over pinned https.
-    if (cfg.template_key === 's3_storage') {
-      const parsed = parseS3Config(cfg);
-      const credential = parseS3Secret(this.decrypt(key, c.secret_enc));
+    // Packages 27/50/59: Test Connection for storage connectors is the
+    // provider's own signed/authenticated bucket probe with the sealed
+    // credential (HeadBucket / container HEAD / bucket GET / PROPFIND /
+    // FTPS login), over pinned https or explicit FTPS.
+    if (typeof cfg.template_key === 'string'
+      && (STORAGE_TEMPLATE_KEYS as readonly string[]).includes(cfg.template_key)) {
+      const parsed = parseStorageConfig(cfg);
+      const secret = 'error' in parsed ? null
+        : parseStorageSecret(parsed.config.templateKey, this.decrypt(key, c.secret_enc));
       const started = Date.now();
       let result: { status: string; httpStatus: number | null; latencyMs: number; detail: string; checkedAt: string };
       if ('error' in parsed) {
         result = { status: 'not_configured', httpStatus: null, latencyMs: 0,
           detail: parsed.error, checkedAt: new Date().toISOString() };
-      } else if (!credential) {
+      } else if (!secret) {
         result = { status: 'not_configured', httpStatus: null, latencyMs: 0,
-          detail: 'No sealed S3 credential is stored for this connection yet.',
+          detail: 'No sealed storage credential is stored for this connection yet.',
           checkedAt: new Date().toISOString() };
       } else {
         try {
-          await new S3Client(parsed.config, credential).headBucket();
+          const client = buildStorageClient(parsed.config, secret);
+          const probed = await client.headBucket();
           result = { status: 'ok', httpStatus: 200, latencyMs: Date.now() - started,
-            detail: `HeadBucket accepted the sealed credential for bucket ${parsed.config.bucket}.`,
+            detail: `The provider accepted the sealed credential for ${probed.bucket}.`,
             checkedAt: new Date().toISOString() };
         } catch (e) {
           const err = e instanceof S3Error ? e : null;
           result = {
-            status: err?.status === 401 || err?.status === 403 ? 'auth_failed'
+            status: err?.status === 401 || err?.status === 403 || err?.status === 530 ? 'auth_failed'
               : err?.code === 'AddressNotAllowed' || err?.code === 'Unreachable' ? 'unreachable'
               : 'provider_error',
             httpStatus: err?.status ?? null, latencyMs: Date.now() - started,

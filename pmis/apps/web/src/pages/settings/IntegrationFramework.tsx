@@ -160,7 +160,7 @@ export function IntegrationFramework() {
   const [form, setForm] = useState({
     key: '', provider: '', display_name: '', auth_type: 'api_key', base_url: '', test_path: '/', auth_header: '',
     template: '', hosting_mode: '', tenant_id: '', account_id: '', cloud_type: '', model: '', from_address: '',
-    webhook_callback_url: '', secret_expires_at: '', bucket: '', region: '', variant: '', prefix: '', conflict_policy: '',
+    webhook_callback_url: '', secret_expires_at: '', bucket: '', region: '', variant: '', prefix: '', conflict_policy: '', account: '', container: '', project: '', root_path: '', host: '',
     client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '', field_map: '', preview_rows: '',
     circuit_threshold: '5', circuit_open_seconds: '60', circuit_half_open_probes: '1', circuit_success_threshold: '1',
   });
@@ -183,6 +183,11 @@ export function IntegrationFramework() {
         ...(form.variant ? { variant: form.variant } : {}),
         ...(form.prefix ? { prefix: form.prefix } : {}),
         ...(form.conflict_policy ? { conflict_policy: form.conflict_policy } : {}),
+        ...(form.account ? { account: form.account, template_key: 'azure_blob' } : {}),
+        ...(form.container ? { container: form.container } : {}),
+        ...(form.project ? { project: form.project, template_key: 'gcs_storage' } : {}),
+        ...(form.root_path ? { root_path: form.root_path } : {}),
+        ...(form.host ? { host: form.host, template_key: 'ftp_storage' } : {}),
         ...(form.secret_expires_at ? { secret_expires_at: form.secret_expires_at } : {}),
         ...(form.webhook_callback_url ? { webhook: { callback_url: form.webhook_callback_url, auto_renew: true } } : {}),
         ...(form.base_url ? { base_url: form.base_url } : {}),
@@ -314,7 +319,7 @@ export function IntegrationFramework() {
               <button className="btn" data-testid={`intfw-clear-secret-${c.key}`} disabled={act.isPending || (!c.has_secret && !c.oauth_connected)} onClick={() => act.mutate({ key: c.key, action: 'clear-secret' })}>{t('intfw.clear_secret')}</button>
               <button className="btn" data-testid={`intfw-stop-${c.key}`} disabled={act.isPending || !c.enabled} onClick={() => act.mutate({ key: c.key, action: 'disable' })}>{t('intfw.stop')}</button>
               <button className="btn" data-testid={`intfw-delete-${c.key}`} disabled={act.isPending} onClick={() => { if (window.confirm(t('intfw.delete_confirm', { name: c.display_name }))) act.mutate({ key: c.key, action: 'delete' }); }}>{t('intfw.delete')}</button>
-              {c.provider === 's3-minio' && (
+              {['s3-minio', 'azure-blob', 'gcs', 'webdav', 'ftps'].includes(c.provider) && (
                 <>
                   <button className="btn" data-testid={`intfw-storage-list-${c.key}`} disabled={act.isPending}
                     onClick={() => void api.post(`/settings/integrations/connections/${c.key}/storage/list`, { body: { prefix: '', reason: form.reason || 'storage list' } }).then(() => toast(t('settings.audited')))}>{t('intfw.storage_list')}</button>
@@ -396,6 +401,9 @@ export function IntegrationFramework() {
         {field(t('intfw.bucket'), 'bucket')}{field(t('intfw.region'), 'region')}
         {field(t('intfw.variant'), 'variant')}{field(t('intfw.prefix'), 'prefix')}
         {field(t('intfw.conflict_policy'), 'conflict_policy')}
+        {field(t('intfw.account'), 'account')}{field(t('intfw.container'), 'container')}
+        {field(t('intfw.project'), 'project')}{field(t('intfw.root_path'), 'root_path')}
+        {field(t('intfw.host'), 'host')}
         {field(t('intfw.webhook_callback'), 'webhook_callback_url')}
         {field(t('intfw.secret_expires'), 'secret_expires_at')}
         <label className="block text-sm">

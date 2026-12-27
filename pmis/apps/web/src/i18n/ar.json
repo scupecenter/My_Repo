@@ -19003,6 +19003,11 @@
     "webhook_secret": "سر Webhook في Jira"
   },
   "intfw": {
+    "account": "حساب التخزين",
+    "container": "الحاوية (Container)",
+    "project": "معرّف المشروع",
+    "root_path": "المسار الجذري",
+    "host": "مضيف FTP",
     "bucket": "الحاوية (Bucket)",
     "region": "المنطقة (Region)",
     "variant": "النوع (aws-s3 / minio / s3-compatible)",

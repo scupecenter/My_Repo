@@ -17,18 +17,20 @@ import { ProblemException, problems } from '../../common/problem';
 import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbDoorService } from '../../platform/db-door';
 import { makeVault } from '../framework/secret-vault';
-import { S3Client, S3Error } from './s3-client';
+import { S3Error } from './s3-client';
+import type { StorageClient } from './storage-clients-50';
+import { buildStorageClient } from './storage-client-factory';
 import {
-  applyFieldMap, conflictVerdict, parseS3Config, parseS3Secret, quarantineKey,
-  quarantineStamp, storageGateVerdict, type FieldMapEntry, type S3ConnectorConfig,
+  applyFieldMap, conflictVerdict, parseStorageConfig, parseStorageSecret, quarantineKey,
+  quarantineStamp, storageGateVerdict, type FieldMapEntry, type GenericStorageConfig,
 } from './storage-connector';
 
 type Json = Record<string, unknown>;
 
 export interface ResolvedStorage {
   key: string;
-  config: S3ConnectorConfig;
-  client: S3Client;
+  config: GenericStorageConfig;
+  client: StorageClient;
 }
 
 @Injectable()
@@ -47,7 +49,7 @@ export class StorageConnectorService {
   }
 
   private build(key: string, cfg: Json, secretEnc: unknown): ResolvedStorage {
-    const parsed = parseS3Config(cfg);
+    const parsed = parseStorageConfig(cfg);
     if ('error' in parsed) {
       throw problems.validation([{ path: '/config', code: 'invalid', message: parsed.error }]);
     }
@@ -61,14 +63,14 @@ export class StorageConnectorService {
         });
       }
     }
-    const credential = parseS3Secret(plaintext);
-    if (!credential) {
+    const secret = parseStorageSecret(parsed.config.templateKey, plaintext);
+    if (!secret) {
       throw problems.validation([{
         path: '/secret', code: 'invalid',
-        message: 'Store the sealed S3 credential (access key id + secret access key) in Settings first.',
+        message: 'Store the sealed storage credential in Settings first.',
       }]);
     }
-    return { key, config: parsed.config, client: new S3Client(parsed.config, credential) };
+    return { key, config: parsed.config, client: buildStorageClient(parsed.config, secret) };
   }
 
   private gate(row: Json): void {
@@ -103,10 +105,10 @@ export class StorageConnectorService {
     const row = await this.door(Prisma.sql`SELECT intfw_connection_for(${key}::text) AS j`);
     if (row.found !== true) throw problems.notFound();
     const cfg = (row.config as Json | null) ?? {};
-    if (cfg.template_key !== 's3_storage') {
+    const parsedCfg = parseStorageConfig(cfg);
+    if ('error' in parsedCfg) {
       throw problems.validation([{
-        path: '/config/template_key', code: 'invalid',
-        message: 'This connection is not an S3 / MinIO storage connection.',
+        path: '/config/template_key', code: 'invalid', message: parsedCfg.error,
       }]);
     }
     const health = await this.door(Prisma.sql`SELECT intfw_health_json(${key}::text) AS j`)
@@ -137,13 +139,13 @@ export class StorageConnectorService {
   /** Run one operation with delivery logging and dead-letter on failure. */
   async run<T>(
     resolved: ResolvedStorage, op: string, objectKey: string, reason: string,
-    fn: (client: S3Client) => Promise<T>, marker = '',
+    fn: (client: StorageClient) => Promise<T>, marker = '',
   ): Promise<T> {
     const dedupe = this.dedupe(resolved.key, op, objectKey, marker);
     try {
       const out = await fn(resolved.client);
       await this.record(resolved.key, op, 'ok',
-        { key: resolved.key, object_key: objectKey, bucket: resolved.config.bucket },
+        { key: resolved.key, object_key: objectKey, bucket: resolved.config.bucketLabel },
         dedupe, reason);
       return out;
     } catch (e) {
@@ -163,7 +165,7 @@ export class StorageConnectorService {
   async list(key: string, prefix: string, reason: string): Promise<Json> {
     const r = await this.resolveForAdmin(key);
     const objects = await this.run(r, 'list', prefix, reason, (c) => c.listAll(prefix));
-    return { key, bucket: r.config.bucket, count: objects.length, items: objects };
+    return { key, bucket: r.config.bucketLabel, count: objects.length, items: objects };
   }
 
   async put(key: string, objectKey: string, body: Buffer, contentType: string,
@@ -265,7 +267,7 @@ export class StorageConnectorService {
           size_bytes: 0, content_type: null, last_modified: null, mapped: {}, metadata: {},
         })}::jsonb, ${reason}::text) AS j`);
     }
-    return { key, bucket: r.config.bucket, listed: objects.length, ...counts, deleted };
+    return { key, bucket: r.config.bucketLabel, listed: objects.length, ...counts, deleted };
   }
 
   /**

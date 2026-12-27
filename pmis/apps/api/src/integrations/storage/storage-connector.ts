@@ -202,3 +202,90 @@ export function isSafeObjectKey(key: string): boolean {
     && !key.split('/').some((c) => c === '' || c === '.' || c === '..')
     && !/[\u0000-\u001f\u007f]/.test(key);
 }
+
+/* ------------------------------------------------------ package 50/59 */
+
+export const STORAGE_TEMPLATE_KEYS = [
+  's3_storage', 'azure_blob', 'gcs_storage', 'webdav_storage', 'ftp_storage',
+] as const;
+export type StorageTemplateKey = (typeof STORAGE_TEMPLATE_KEYS)[number];
+
+export interface GenericStorageConfig {
+  templateKey: StorageTemplateKey;
+  bucketLabel: string;
+  prefix: string;
+  conflictPolicy: ConflictPolicy;
+  inboundEnabled: boolean;
+  documentStore: boolean;
+  raw: Json;
+}
+
+const policyOf = (c: Json): ConflictPolicy => {
+  const raw = str(c.conflict_policy);
+  return raw === 'external_wins' || raw === 'local_wins' ? raw : 'manual';
+};
+const prefixOf = (c: Json): string => str(c.prefix).replace(/^\/+|\/+$/g, '');
+
+/** Parse + validate any storage connector config (packages 27/50/59). */
+export function parseStorageConfig(
+  cfg: Json | null | undefined,
+): { config: GenericStorageConfig } | { error: string } {
+  const c = cfg ?? {};
+  const templateKey = str(c.template_key) as StorageTemplateKey;
+  if (!STORAGE_TEMPLATE_KEYS.includes(templateKey)) {
+    return { error: 'This connection is not a storage connection.' };
+  }
+  const base = {
+    templateKey, prefix: prefixOf(c), conflictPolicy: policyOf(c),
+    inboundEnabled: c.inbound_enabled === true,
+    documentStore: c.document_store !== false, raw: c,
+  };
+  if (templateKey === 's3_storage') {
+    const parsed = parseS3Config(c);
+    return 'error' in parsed ? parsed : { config: { ...base, bucketLabel: parsed.config.bucket } };
+  }
+  if (templateKey === 'azure_blob') {
+    if (!/^https:\/\/[^/\s]+/.test(str(c.base_url))) return { error: 'An https endpoint (base URL) is required.' };
+    if (!/^[a-z0-9]{3,24}$/.test(str(c.account))) return { error: 'A valid storage account name is required.' };
+    if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(str(c.container))) return { error: 'A valid container name is required.' };
+    return { config: { ...base, bucketLabel: str(c.container) } };
+  }
+  if (templateKey === 'gcs_storage') {
+    if (!/^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$/.test(str(c.bucket))) return { error: 'A valid bucket name is required.' };
+    if (!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(str(c.project))) return { error: 'A valid project id is required.' };
+    return { config: { ...base, bucketLabel: str(c.bucket) } };
+  }
+  if (templateKey === 'webdav_storage') {
+    if (!/^https:\/\/[^/\s]+/.test(str(c.base_url))) return { error: 'An https endpoint (base URL) is required.' };
+    return { config: { ...base, bucketLabel: str(c.root_path) || '/' } };
+  }
+  // ftp_storage (package 59): FTPS explicit TLS only, host + port + root.
+  if (!/^[A-Za-z0-9.-]{1,253}$/.test(str(c.host))) return { error: 'A valid FTP host is required.' };
+  return { config: { ...base, bucketLabel: str(c.root_path) || '/' } };
+}
+
+/** Sealed-secret parsers per storage template (one JSON envelope each). */
+export function parseStorageSecret(
+  templateKey: StorageTemplateKey, plaintext: string | null | undefined,
+): Record<string, string> | null {
+  if (!plaintext) return null;
+  let o: Json;
+  try { o = JSON.parse(plaintext) as Json; } catch { return null; }
+  const need = (fields: string[]): Record<string, string> | null => {
+    const out: Record<string, string> = {};
+    for (const f of fields) {
+      const v = str(o[f]);
+      if (!v) return null;
+      out[f] = v;
+    }
+    return out;
+  };
+  switch (templateKey) {
+    case 's3_storage': return need(['access_key_id', 'secret_access_key']);
+    case 'azure_blob': return need(['account_key']);
+    case 'gcs_storage': return need(['client_email', 'private_key']);
+    case 'webdav_storage': return need(['username', 'password']);
+    case 'ftp_storage': return need(['username', 'password']);
+    default: return null;
+  }
+}
