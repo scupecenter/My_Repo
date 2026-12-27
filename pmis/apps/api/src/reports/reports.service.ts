@@ -22,7 +22,7 @@ const PAGE = 200;
 const catalogueBody = z.object({
   key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
   register: z.string().trim().min(1).max(60),
-  group: z.enum(['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment']),
+  group: z.enum(['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment', 'communications']),
   title_en: z.string().trim().min(1).max(120),
   title_ar: z.string().trim().max(120).default(''),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).default('state'),
@@ -83,6 +83,10 @@ export class ReportsService {
     const boardPack = await this.boardPackCfg();
     for (const r of REPORTS) {
       if (r.source === 'pmo_metrics' && !pmoReady) continue;
+      // PBX figures sit behind the same admin.settings right as the PBX
+      // doors; a dashboard viewer never sees the report offered.
+      if (r.source === 'pbx' && !(await this.access.isAdmin('admin.settings', 'view').catch(() => false))
+        && !(await this.access.isAdmin('admin.settings', 'edit').catch(() => false))) continue;
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
@@ -338,6 +342,16 @@ export class ReportsService {
       if (!cfg.enabled) throw new ProblemException(403, 'action_forbidden', {
         detail: 'The board pack is off in Settings > Reports > Board pack.' });
     }
+    if (def.source === 'pbx') {
+      // Same right as the PBX doors themselves (admin.settings view/edit);
+      // the pbx_report() door repeats the check in the database.
+      if (!(await this.access.isAdmin('admin.settings', 'view'))
+        && !(await this.access.isAdmin('admin.settings', 'edit'))) {
+        throw new ProblemException(403, 'action_forbidden', {
+          detail: 'The PBX report needs admin.settings view.' });
+      }
+      return p.region_id ?? null;
+    }
     const module = def.source === 'company_score' ? 'contractors'
       : def.source ? 'dashboard'
       : (await this.moduleOf([def.register])).get(def.register);
@@ -494,6 +508,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'pbx') base = await this.pbxRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -658,6 +673,30 @@ export class ReportsService {
     return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
+
+  /** PBX telephony (999989): the Report Center reads the one pbx_report()
+   *  aggregate (admin.settings, repeated in the database) and flattens it to
+   *  metric rows; no numbers, secrets or second query path. */
+  private async pbxRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const rows0 = await this.door.queryRows<{ r: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT pbx_report() AS r`);
+    const r = rows0[0]?.r ?? {};
+    const columns: Col[] = [
+      { code: 'metric', label_en: 'Metric', label_ar: 'المقياس', kind: 'text' },
+      { code: 'state', label_en: 'Group', label_ar: 'المجموعة', kind: 'text' },
+      { code: 'value', label_en: 'Value', label_ar: 'القيمة', kind: 'number' },
+    ];
+    const rows: Item[] = [];
+    for (const [metric, value] of Object.entries(r)) {
+      if (typeof value === 'number') rows.push({ metric, state: 'total', value });
+      else if (value && typeof value === 'object' && !Array.isArray(value)) {
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+          if (typeof v === 'number') rows.push({ metric: `${metric}:${k}`, state: metric, value: v });
+        }
+      }
+    }
+    return this.finish(def, p, by, columns, rows, false);
+  }
 
   /**
    * The board pack (11619): one assembled pack over the existing ready

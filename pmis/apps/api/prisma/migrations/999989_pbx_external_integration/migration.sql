@@ -16,7 +16,9 @@
 -- pbx_cdr with real foreign keys) through the admin field map and conflict
 -- policy, and every applied call status enters the ONE automation outbox
 -- (automation_event_outbox via automation_emit_event) from a trigger; no
--- parallel queue exists. Tables: pbx_calls, pbx_extensions, pbx_recordings,
+-- parallel queue exists. A scheduled sync tick (job_registry pbx_sync, every
+-- minute, signed job pbx_sync) pulls on sync_interval_minutes while enabled;
+-- an admin door links an extension to its system user (user_id). Tables: pbx_calls, pbx_extensions, pbx_recordings,
 -- pbx_cdr, pbx_connection_tests. All guarded, FORCE RLS definer-only,
 -- data-reset KEEP, and pbx_delete_all() wipes every PBX row. Additive and
 -- safe to repeat, in
@@ -288,7 +290,16 @@ CREATE OR REPLACE FUNCTION public.pbx_connection_record(p_json jsonb, p_reason t
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE row public.pbx_connection_tests%ROWTYPE;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  -- The scheduled tick (signed job pbx_sync, no person) records its dead-letter
+  -- here; anyone else still needs the signed-in System Admin proof.
+  IF public.app_actor() IS NULL THEN
+    IF public.app_ctx_get('job_name') IS DISTINCT FROM 'pbx_sync' THEN
+      RAISE EXCEPTION 'permission denied: this door runs only as the signed pbx_sync job'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSE
+    PERFORM public.calc_require_admin('admin.settings', true);
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.pbx_connection_tests (ok, detail, created_by)
   VALUES (COALESCE((p_json ->> 'ok')::boolean, false),
@@ -588,7 +599,14 @@ CREATE OR REPLACE FUNCTION public.pbx_sync_apply(p_json jsonb, p_reason text) RE
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE item jsonb; result jsonb; applied int := 0; dups int := 0; conflicts int := 0; skipped int := 0;
 BEGIN
-  PERFORM public.calc_require_admin('admin.settings', true);
+  IF public.app_actor() IS NULL THEN
+    IF public.app_ctx_get('job_name') IS DISTINCT FROM 'pbx_sync' THEN
+      RAISE EXCEPTION 'permission denied: this door runs only as the signed pbx_sync job'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSE
+    PERFORM public.calc_require_admin('admin.settings', true);
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   PERFORM public.ext_require_enabled('pbx');
   FOR item IN SELECT value FROM jsonb_array_elements(
@@ -697,6 +715,73 @@ BEGIN
       (SELECT direction, count(*)::int AS n FROM public.pbx_calls GROUP BY direction) d), '{}'::jsonb));
 END $$;
 
+-- Admin door: link one local extension to its system user (or unlink with
+-- NULL). The FK proves the user; the audit log carries ids only.
+CREATE OR REPLACE FUNCTION public.pbx_extension_link_user(p_id uuid, p_user_id uuid, p_reason text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE ext public.pbx_extensions%ROWTYPE;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_user_id) THEN
+    PERFORM public.wf_err('not_found');
+  END IF;
+  UPDATE public.pbx_extensions SET user_id = p_user_id, updated_at = now()
+   WHERE id = p_id RETURNING * INTO ext;
+  IF ext.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  PERFORM public.ext_audit('pbx_extension_link_user', 'pbx_extension', ext.id::text, NULL,
+    jsonb_build_object('extension', ext.extension, 'user_id', ext.user_id), btrim(p_reason));
+  RETURN public.pbx_extension_json(ext);
+END $$;
+
+-- Scheduled sync due: PBX enabled, direction not outbound, an interval set
+-- (5-1440), and no pbx_sync job run started inside that interval (a run
+-- still running past 30 minutes does not block forever). The answer reveals
+-- only whether a sync is due, never a setting or a secret.
+CREATE OR REPLACE FUNCTION public.pbx_sync_tick_due() RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE v_interval int; v_direction text; v_last timestamptz; v_outcome text;
+BEGIN
+  SELECT (config->>'sync_interval_minutes')::int, config->>'direction'
+    INTO v_interval, v_direction
+    FROM public.ext_integration_settings WHERE kind = 'pbx' AND enabled;
+  IF v_interval IS NULL OR v_interval < 5 OR v_interval > 1440 THEN RETURN false; END IF;
+  IF v_direction = 'outbound' THEN RETURN false; END IF;
+  SELECT started_at, outcome INTO v_last, v_outcome FROM public.job_runs
+   WHERE name = 'pbx_sync' ORDER BY started_at DESC LIMIT 1;
+  IF v_last IS NULL THEN RETURN true; END IF;
+  IF v_outcome = 'running' AND v_last < now() - interval '30 minutes' THEN RETURN true; END IF;
+  RETURN now() >= v_last + make_interval(mins => v_interval);
+END $$;
+
+-- The scheduled tick reads the sealed setting as its signed job: patch
+-- ext_setting_for additively (96311 pattern), never dropping another job.
+DO $$
+DECLARE d text;
+BEGIN
+  d := pg_get_functiondef('public.ext_setting_for(text)'::regprocedure);
+  IF position($q$'pbx_sync'$q$ IN d) = 0 THEN
+    IF position($q$IS DISTINCT FROM 'ext_sync_tick' THEN$q$ IN d) > 0 THEN
+      EXECUTE replace(d, $q$IS DISTINCT FROM 'ext_sync_tick' THEN$q$,
+        $q$IS DISTINCT FROM 'ext_sync_tick' AND public.app_ctx_get('job_name') IS DISTINCT FROM 'pbx_sync' THEN$q$);
+    ELSIF position($q$IS DISTINCT FROM 'ext_verify' THEN$q$ IN d) > 0 THEN
+      EXECUTE replace(d, $q$IS DISTINCT FROM 'ext_verify' THEN$q$,
+        $q$IS DISTINCT FROM 'ext_verify' AND public.app_ctx_get('job_name') IS DISTINCT FROM 'pbx_sync' THEN$q$);
+    ELSE
+      RAISE EXCEPTION 'ext_setting_for: the job proof to patch was not found';
+    END IF;
+  END IF;
+END $$;
+
+-- The scheduled loop in the job registry (8040 pattern): default ON, and the
+-- loop itself does nothing while PBX is off or no interval is set, so a
+-- registry row never switches an external channel on.
+INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+  ('pbx_sync', 'PBX sync tick', 'مزامنة PBX', 'minutes', true)
+ON CONFLICT (code) DO UPDATE SET label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar,
+  cadence = EXCLUDED.cadence, is_active = EXCLUDED.is_active;
+
 -- Full delete: every PBX row goes (recordings, CDR, calls, extensions,
 -- connection tests); config/secret/proof are wiped by the settings save that
 -- calls this. The system audit log keeps only the deletion counts.
@@ -742,7 +827,8 @@ BEGIN
       'pbx_apply_extension(jsonb)', 'pbx_apply_call(jsonb,text)', 'pbx_webhook_record(jsonb)',
       'pbx_sync_apply(jsonb,text)', 'pbx_extensions_list(integer,integer)',
       'pbx_recordings_list(integer,integer)', 'pbx_cdr_list(integer,integer)',
-      'pbx_report()', 'pbx_delete_all(text)', 'pbx_touch()', 'pbx_call_outbox_trg()'] LOOP
+      'pbx_report()', 'pbx_delete_all(text)', 'pbx_touch()', 'pbx_call_outbox_trg()',
+      'pbx_extension_link_user(uuid,uuid,text)', 'pbx_sync_tick_due()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -753,7 +839,8 @@ BEGIN
       pbx_calls_list(integer,integer), pbx_webhook_record(jsonb),
       pbx_sync_apply(jsonb, text), pbx_extensions_list(integer,integer),
       pbx_recordings_list(integer,integer), pbx_cdr_list(integer,integer),
-      pbx_report(), pbx_delete_all(text) TO pmis_app;
+      pbx_report(), pbx_delete_all(text),
+      pbx_extension_link_user(uuid, uuid, text), pbx_sync_tick_due() TO pmis_app;
   END IF;
 END $$;
 

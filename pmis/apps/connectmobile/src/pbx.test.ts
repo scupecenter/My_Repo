@@ -5,6 +5,7 @@ import {
   PBX_LABELS,
   buildPbxCallRequest,
   buildPbxDeleteRequest,
+  buildPbxExtensionLinkUserRequest,
   buildPbxListRequest,
   buildPbxReportRequest,
   buildPbxSyncRequest,
@@ -51,6 +52,10 @@ test('pbx mobile: sync/delete/report and uncapped pagination walk', () => {
   assert.throws(() => buildPbxSyncRequest(outbound, 'pull'), /direction_outbound/);
   assert.equal(buildPbxDeleteRequest('remove pbx').path, PBX_ENDPOINTS.delete);
   assert.equal(buildPbxReportRequest().path, PBX_ENDPOINTS.report);
+  assert.equal(buildPbxExtensionLinkUserRequest('ext-1', 'user-1', 'owner is Sara').path,
+    '/settings/integrations/external/pbx/extensions/ext-1/link-user');
+  assert.deepEqual(buildPbxExtensionLinkUserRequest('ext-1', null, 'unlink owner').body,
+    { user_id: null, reason: 'unlink owner' });
   assert.equal(buildPbxListRequest('extensions', 100, 0).path,
     '/settings/integrations/external/pbx/extensions?limit=100&offset=0');
   const page: PbxPage<unknown> = { items: [], total: 2500, limit: 100, offset: 2000, next_offset: 2100 };

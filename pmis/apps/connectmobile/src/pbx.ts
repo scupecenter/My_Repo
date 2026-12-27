@@ -24,6 +24,7 @@ export const PBX_ENDPOINTS = {
   cdr: '/settings/integrations/external/pbx/cdr',
   report: '/settings/integrations/external/pbx/report',
   sync: '/settings/integrations/external/pbx/sync',
+  extensionLinkUser: (id: string) => `/settings/integrations/external/pbx/extensions/${encodeURIComponent(id)}/link-user`,
   delete: '/settings/integrations/external/pbx/delete',
   webhook: '/integrations/pbx/webhook',
 } as const;
@@ -49,6 +50,7 @@ export const PBX_LABELS = {
     conflicts: 'Conflicts',
     testConnection: 'Test connection',
     deleteConnection: 'Delete connection',
+    linkExtensionUser: 'Link extension user',
   },
   ar: {
     title: 'مقسم الهاتف PBX',
@@ -64,6 +66,7 @@ export const PBX_LABELS = {
     conflicts: 'التعارضات',
     testConnection: 'اختبار الاتصال',
     deleteConnection: 'حذف الاتصال',
+    linkExtensionUser: 'ربط مستخدم التحويلة',
   },
 } as const;
 
@@ -248,4 +251,19 @@ export function pbxNextPageRequest<T>(
 ): PbxRequest | null {
   if (page.next_offset === null || page.next_offset === undefined) return null;
   return buildPbxListRequest(resource, page.limit, page.next_offset);
+}
+
+/** Build the extension-owner link request (user_id null unlinks). */
+export function buildPbxExtensionLinkUserRequest(
+  extensionId: string,
+  userId: string | null,
+  reason: string,
+): PbxRequest {
+  if (!extensionId.trim()) throw new Error('pbx link refused: extension_required');
+  if (reason.trim().length < 3) throw new Error('pbx link refused: reason_required');
+  return {
+    method: 'POST',
+    path: PBX_ENDPOINTS.extensionLinkUser(extensionId.trim()),
+    body: { user_id: userId, reason: reason.trim() },
+  };
 }

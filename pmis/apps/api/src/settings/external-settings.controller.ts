@@ -37,6 +37,11 @@ export class ExternalSettingsController {
     return this.svc.pbxExtensions(limit, offset);
   }
 
+  @Post('pbx/extensions/:id/link-user')
+  pbxExtensionLinkUser(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.pbxExtensionLinkUser(id, body);
+  }
+
   @Get('pbx/recordings')
   @Header('Cache-Control', 'no-store')
   pbxRecordings(@Query('limit') limit?: string, @Query('offset') offset?: string) {

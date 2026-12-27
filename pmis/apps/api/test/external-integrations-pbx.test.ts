@@ -4,10 +4,11 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import {
-  extActivationProof, extActivationProofValid, integrationEncKeys, pbxFingerprint, pbxMapEvent, pbxSyncHasMore,
+  extActivationProof, extActivationProofMatches, extActivationProofValid, integrationEncKeys, pbxFingerprint, pbxMapEvent, pbxSyncHasMore,
   EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS,
 } from '../src/integrations/external-integrations.service';
 import { connectorTemplate } from '../src/integrations/framework/connector-templates';
+import { reportByKey, sourceKindOf } from '../src/reports/report-catalogue';
 
 /** PBX telephony (migration 999989, point 53): off by default, activation only
  *  after a fresh successful connection test of exactly the saved values, sealed
@@ -48,6 +49,7 @@ const CONFIG = {
   recording_enabled: false,
   webhook_enabled: true,
   timezone: 'Africa/Tripoli',
+  sync_interval_minutes: 15,
 };
 const API_TOKEN = 'pbx-api-token-0123456789';
 const WEBHOOK_SECRET = 'pbx-webhook-secret-0123456789';
@@ -104,6 +106,18 @@ describe('pbx integration (999989)', () => {
     expect(pbxSyncHasMore(100, 100, 7, { has_more: false })).toBe(false);
     expect(pbxSyncHasMore(100, 100, 7, { total_pages: 7 })).toBe(false);
     expect(pbxSyncHasMore(99, 100, 1, {})).toBe(false);
+    // The tested-connection fingerprint stays enforced at use doors after the
+    // 10-minute activation window: mac match yes, changed connection no.
+    expect(extActivationProofMatches(key, proof, 'pbx', fp)).toBe(true);
+    expect(extActivationProofMatches(key, proof, 'pbx',
+      pbxFingerprint({ ...CONFIG, extension: '101' }, API_TOKEN, WEBHOOK_SECRET))).toBe(false);
+    // Report Center catalogue carries the PBX report as its own source.
+    const def = reportByKey('pbx_telephony');
+    expect(def).toBeTruthy();
+    expect(sourceKindOf(def!)).toBe('pbx');
+    expect(def!.title_ar).toContain('PBX');
+    // Scheduled sync is a registered default with an interval.
+    expect(template?.config_defaults.sync_interval_minutes).toBe(15);
   });
 
   it('off refuses calls; enabling without a test is 422; a failed test leaves no proof; delete wipes all', async () => {
@@ -219,6 +233,33 @@ describe('pbx integration (999989)', () => {
     expect(report.body.cdr_total).toBeGreaterThanOrEqual(1);
     expect(report.body.bill_seconds_total).toBeGreaterThanOrEqual(40);
     expect(JSON.stringify(report.body)).not.toContain(WEBHOOK_SECRET);
+    // Admin door fills extension user_id (and unlinks), viewer is refused.
+    const extId = extensions.body.items[0].id as string;
+    const owner = await makeUser(db, { assigned: false });
+    expect((await v.call('post', `/settings/integrations/external/pbx/extensions/${extId}/link-user`,
+      { user_id: owner.id, reason })).status).toBe(403);
+    const linked = await api.call('post', `/settings/integrations/external/pbx/extensions/${extId}/link-user`,
+      { user_id: owner.id, reason });
+    expect(linked.status).toBe(200);
+    expect(linked.body.user_id).toBe(owner.id);
+    const unlinked = await api.call('post', `/settings/integrations/external/pbx/extensions/${extId}/link-user`,
+      { user_id: null, reason });
+    expect(unlinked.status).toBe(200);
+    expect(unlinked.body.user_id).toBeNull();
+    // Report Center: catalogue lists PBX for the admin, run returns metrics,
+    // and a non-admin viewer neither sees nor runs it.
+    const library = await api.call('get', '/reports/ready');
+    expect(library.status).toBe(200);
+    expect(library.body.items.map((i: { key: string }) => i.key)).toContain('pbx_telephony');
+    const run = await api.call('post', '/reports/ready/pbx_telephony/run', {});
+    expect(run.status).toBe(200);
+    expect(run.body.rows.some((r: { metric: string }) => r.metric === 'calls_total')).toBe(true);
+    const vLibrary = await v.call('get', '/reports/ready');
+    expect(vLibrary.body.items.map((i: { key: string }) => i.key)).not.toContain('pbx_telephony');
+    expect((await v.call('post', '/reports/ready/pbx_telephony/run', {})).status).toBe(403);
+    // Scheduled tick due logic: enabled + interval + no recent pbx_sync run.
+    const due = await db.query('SELECT pbx_sync_tick_due() AS due');
+    expect(due.rows[0].due).toBe(true);
 
     // The one outbox carries the applied status, ids only, no secret/numbers.
     const outbox = await db.query(

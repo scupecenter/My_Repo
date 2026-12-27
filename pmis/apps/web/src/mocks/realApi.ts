@@ -2261,6 +2261,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/external/pbx/recordings'],
   ['get', '/settings/integrations/external/pbx/cdr'],
   ['get', '/settings/integrations/external/pbx/report'],
+  ['post', '/settings/integrations/external/pbx/extensions/:id/link-user'],
   ['post', '/settings/integrations/external/pbx/sync'],
   ['post', '/settings/integrations/external/pbx/delete'],
   ['post', '/integrations/pbx/webhook'],

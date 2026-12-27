@@ -4301,6 +4301,35 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/pbx/extensions/{id}/link-user:
+    post:
+      tags: [settings]
+      operationId: pbxExtensionLinkUser
+      summary: Link a PBX extension to its system user (reason, audited)
+      description: |
+        0.15.999989. System Admin (403 `action_forbidden` otherwise). Fills or clears (`user_id: null`) the local extension's `user_id` foreign key; an unknown extension or user answers 404. `reason` 3 to 1000 characters; the audit log carries ids only.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id, reason]
+              properties:
+                user_id: {type: [string, 'null'], format: uuid}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The extension.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/integrations/external/pbx/recordings:
     get:
       tags: [settings]
@@ -4358,7 +4387,7 @@ paths:
       operationId: pbxSync
       summary: Pull PBX extensions, recordings and CDR (reason, audited)
       description: |
-        0.15.999989. System Admin (403 `action_forbidden` otherwise, and while PBX is off). Paginated pinned-https GET pages (page/limit=100, SSRF-checked) from the configured extensions/recordings/cdr paths with retry/backoff honoring Retry-After; pagination has no page cap (provider has_more/next_page/total_pages metadata wins over row count, a repeated page dead-letters instead of looping or truncating); final failure is recorded dead-letter and answers ok false with the counts applied so far. Refused while direction is outbound. Rows are field-mapped (pbx_field_map) and applied to the local entities under the conflict policy; a recording row with no call reference is skipped and counted, never given a phantom call. `reason` 3 to 1000 characters.
+        0.15.999989. System Admin (403 `action_forbidden` otherwise, and while PBX is off). Paginated pinned-https GET pages (page/limit=100, SSRF-checked) from the configured extensions/recordings/cdr paths with retry/backoff honoring Retry-After; pagination has no page cap (provider has_more/next_page/total_pages metadata wins over row count, a repeated page dead-letters instead of looping or truncating); final failure is recorded dead-letter and answers ok false with the counts applied so far. Refused while direction is outbound. Rows are field-mapped (pbx_field_map) and applied to the local entities under the conflict policy; the same pull runs automatically on `sync_interval_minutes` (job_registry `pbx_sync`, signed job, one `job_runs` row per pass) while PBX is enabled. Originate, sync (manual and scheduled) and the webhook all refuse when the stored connection no longer matches the successfully tested fingerprint; a recording row with no call reference is skipped and counted, never given a phantom call. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:

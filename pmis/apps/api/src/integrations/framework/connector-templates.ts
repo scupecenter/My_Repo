@@ -235,7 +235,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
   T({
     key: 'pbx', provider: 'pbx-sip', display_name: 'PBX / SIP telephony', auth_type: 'api_key',
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { pbx_provider: 'generic', test_path: '/health', originate_path: '/calls', extensions_path: '/extensions', recordings_path: '/recordings', cdr_path: '/cdr', sip_transport: 'udp', sip_port: 5060, direction: 'two_way', conflict_policy: 'manual', recording_enabled: false, webhook_enabled: true },
+    config_defaults: { pbx_provider: 'generic', test_path: '/health', originate_path: '/calls', extensions_path: '/extensions', recordings_path: '/recordings', cdr_path: '/cdr', sip_transport: 'udp', sip_port: 5060, direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15, recording_enabled: false, webhook_enabled: true },
     required_config: ['base_url', 'extension'], secret_fields: ['api_token', 'webhook_secret'],
     scopes: [
       { name: 'calls:originate', purpose: 'Originate click-to-call through the provider API.' },

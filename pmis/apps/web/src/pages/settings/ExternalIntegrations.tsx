@@ -2,12 +2,13 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult, usePbxTestConnection, usePbxCalls, usePbxOriginate, usePbxExtensions, usePbxRecordings, usePbxCdr, usePbxReport, usePbxSync } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult, usePbxTestConnection, usePbxCalls, usePbxOriginate, usePbxExtensions, usePbxRecordings, usePbxCdr, usePbxReport, usePbxSync, usePbxExtensionLinkUser, type PbxCall, type PbxCdr, type PbxExtension, type PbxRecording, type PbxReport } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
+import { useUsers } from '@/api/admin';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -232,6 +233,7 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'trunk', label: 'extint.pbx_trunk', type: 'text' },
     { key: 'direction', label: 'extint.direction', type: 'select', options: DIRECTION_OPTIONS },
     { key: 'conflict_policy', label: 'extint.conflict_policy', type: 'select', options: CONFLICT_OPTIONS },
+    { key: 'sync_interval_minutes', label: 'extint.sync_interval_minutes', type: 'number' },
     { key: 'pbx_field_map', label: 'extint.pbx_field_map', type: 'map' },
     { key: 'recording_enabled', label: 'extint.pbx_recording', type: 'bool' },
     { key: 'webhook_enabled', label: 'extint.pbx_webhook_enabled', type: 'bool' },
@@ -1449,6 +1451,9 @@ function PbxActivity({ enabled }: { enabled: boolean }) {
   const report = usePbxReport();
   const sync = usePbxSync();
   const originate = usePbxOriginate();
+  const linkUser = usePbxExtensionLinkUser();
+  const users = useUsers({ q: '', status: 'active', role_id: '' });
+  const [linkTarget, setLinkTarget] = useState<{ ext: PbxExtension; userId: string | null } | null>(null);
   const [destination, setDestination] = useState('');
   const [reasonOpen, setReasonOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -1466,38 +1471,49 @@ function PbxActivity({ enabled }: { enabled: boolean }) {
           onClick={() => setSyncOpen(true)}>{t('extint.pbx_sync')}</button>
         {result && <span className="text-sm" role="status">{result}</span>}
       </div>
-      {report.data && (
+      {report.data && (() => { const r: PbxReport = report.data; return (
         <p className="mt-3 text-sm" data-testid="extint-pbx-report">
-          {t('extint.pbx_report')}: {report.data.calls_total} · {t('extint.pbx_extensions')}: {report.data.extensions_total}
-          {' · '}{t('extint.pbx_recordings')}: {report.data.recordings_total} · CDR: {report.data.cdr_total}
-          {' · '}{t('extint.pbx_bill_seconds')}: {report.data.bill_seconds_total}
-          {report.data.conflicts > 0 && <> · {t('extint.pbx_conflicts')}: {report.data.conflicts}</>}
+          {t('extint.pbx_report')}: {r.calls_total} · {t('extint.pbx_extensions')}: {r.extensions_total}
+          {' · '}{t('extint.pbx_recordings')}: {r.recordings_total} · CDR: {r.cdr_total}
+          {' · '}{t('extint.pbx_bill_seconds')}: {r.bill_seconds_total}
+          {r.conflicts > 0 && <> · {t('extint.pbx_conflicts')}: {r.conflicts}</>}
         </p>
-      )}
+      ); })()}
       {(extensions.data?.items.length ?? 0) > 0 && (
         <ul className="mt-3 space-y-1 text-sm" data-testid="extint-pbx-extensions">
-          {extensions.data!.items.map((e) => (
-            <li key={e.id}>{e.extension}{e.display_name ? ` · ${e.display_name}` : ''} · {e.status}</li>
+          {extensions.data!.items.map((e: PbxExtension) => (
+            <li key={e.id} className="flex flex-wrap items-center gap-2">
+              <span>{e.extension}{e.display_name ? ` · ${e.display_name}` : ''} · {e.status}</span>
+              <select className="input" data-testid={`extint-pbx-ext-user-${e.extension}`}
+                aria-label={t('extint.pbx_extension_user')} value={e.user_id ?? ''}
+                onChange={(ev) => setLinkTarget({ ext: e, userId: ev.target.value || null })}>
+                <option value="">{t('extint.pbx_no_user')}</option>
+                {(users.data?.items ?? []).map((u) => (
+                  <option key={u.id} value={u.id}>{u.display_name || u.email}</option>
+                ))}
+              </select>
+              <span className="text-mute">{t('extint.pbx_link_user')}</span>
+            </li>
           ))}
         </ul>
       )}
       {(recordings.data?.items.length ?? 0) > 0 && (
         <ul className="mt-3 space-y-1 text-sm" data-testid="extint-pbx-recordings">
-          {recordings.data!.items.map((r) => (
+          {recordings.data!.items.map((r: PbxRecording) => (
             <li key={r.id}>{r.provider_recording_id} · {r.status}{r.duration_seconds !== null && <> · {r.duration_seconds}s</>}</li>
           ))}
         </ul>
       )}
       {(cdr.data?.items.length ?? 0) > 0 && (
         <ul className="mt-3 space-y-1 text-sm" data-testid="extint-pbx-cdr">
-          {cdr.data!.items.map((r) => (
+          {cdr.data!.items.map((r: PbxCdr) => (
             <li key={r.id}>{r.disposition ?? ''}{r.bill_seconds !== null && <> · {r.bill_seconds}s</>}</li>
           ))}
         </ul>
       )}
       {(calls.data?.items.length ?? 0) > 0 && (
         <ul className="mt-3 space-y-1 text-sm" data-testid="extint-pbx-calls">
-          {calls.data!.items.map((c) => (
+          {calls.data!.items.map((c: PbxCall) => (
             <li key={c.id}>
               {c.direction} · {c.from_number ?? ''} → {c.to_number ?? ''} · {c.status}
               {c.duration_seconds !== null && <> · {c.duration_seconds}s</>}
@@ -1509,6 +1525,13 @@ function PbxActivity({ enabled }: { enabled: boolean }) {
       )}
       {originate.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(originate.error, t)}</p>}
       {sync.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(sync.error, t)}</p>}
+      <FormDialog open={linkTarget !== null} onClose={() => setLinkTarget(null)} title={t('extint.pbx_link_user')} testid="extint-pbx-link-user" onSubmit={async (reason) => {
+        if (!linkTarget) return;
+        await linkUser.mutateAsync({ id: linkTarget.ext.id, user_id: linkTarget.userId, reason });
+        toast(t('settings.audited'));
+        setLinkTarget(null);
+      }} />
+      {linkUser.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(linkUser.error, t)}</p>}
       <FormDialog open={syncOpen} onClose={() => setSyncOpen(false)} title={t('extint.pbx_sync')} testid="extint-pbx-sync-dialog" onSubmit={async (reason) => {
         const r = await sync.mutateAsync({ reason });
         setResult(r.ok ? `${t('extint.pbx_sync')}: ${r.applied}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);

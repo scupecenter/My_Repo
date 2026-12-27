@@ -14,7 +14,7 @@ import { Select } from '@/components/ui/Select';
 
 interface Entry { key: string; register: string; group: string; title_en: string; title_ar: string; group_by: string; default_view: string; enabled: boolean; sort_order: number }
 interface Design { id: string; report_key: string; name: string; options: Record<string, unknown>; shared: boolean; mine: boolean }
-const GROUPS = ['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment'] as const;
+const GROUPS = ['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment', 'communications'] as const;
 
 /**
  * Settings > Data > Report catalogue: the complete Report Center settings in one clear bilingual

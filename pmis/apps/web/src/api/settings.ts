@@ -1195,6 +1195,13 @@ export const usePbxExtensions = () => useQuery({ queryKey: ['pbx-extensions'], r
 export const usePbxRecordings = () => useQuery({ queryKey: ['pbx-recordings'], retry: false, queryFn: () => api.get<{ items: PbxRecording[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/recordings') });
 export const usePbxCdr = () => useQuery({ queryKey: ['pbx-cdr'], retry: false, queryFn: () => api.get<{ items: PbxCdr[]; total: number; next_offset: number | null }>('/settings/integrations/external/pbx/cdr') });
 export const usePbxReport = () => useQuery({ queryKey: ['pbx-report'], retry: false, queryFn: () => api.get<PbxReport>('/settings/integrations/external/pbx/report') });
+export const usePbxExtensionLinkUser = () => {
+  const qc = useQueryClient();
+  return useMutation<PbxExtension, ApiError, { id: string; user_id: string | null; reason: string }>({
+    mutationFn: ({ id, user_id, reason }) => api.post(`/settings/integrations/external/pbx/extensions/${id}/link-user`, { body: { user_id, reason } }),
+    onSettled: () => refresh(qc, 'pbx-extensions'),
+  });
+};
 export const usePbxSync = () => {
   const qc = useQueryClient();
   return useMutation<{ ok: boolean; applied: number; duplicates: number; conflicts: number; skipped: number; pages: number; error?: string }, ApiError, { reason: string }>({

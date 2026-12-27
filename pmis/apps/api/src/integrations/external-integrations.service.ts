@@ -490,6 +490,21 @@ export function extActivationProofValid(key: Buffer, proof: unknown, kind: strin
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
+/** Mac-only proof check: the stored proof was issued for exactly this
+ *  connection fingerprint. Freshness (10 minutes) gates activation and any
+ *  connection change; at use doors (originate/sync/webhook) the fingerprint
+ *  must still match the tested connection, so a config or credential changed
+ *  behind the save gate can never be used untested. */
+export function extActivationProofMatches(key: Buffer, proof: unknown, kind: string,
+  fingerprint: string): boolean {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
+  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  const expected = Buffer.from(extProofMac(key, kind, fingerprint, exp), 'hex');
+  const given = Buffer.from(mac, 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 export function withoutExtActivationProof(config: Json): Json {
   if (!(EXT_ACTIVATION_PROOF_KEY in config)) return config;
   const { [EXT_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
@@ -911,6 +926,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private zoomBusy: Promise<unknown> | null = null;
 
   private slackTimer: NodeJS.Timeout | undefined;
+  private pbxTimer: NodeJS.Timeout | undefined;
+  private pbxBusy: Promise<Json> | null = null;
   private slackDispatchInflight = false;
 
   private zoomTokenCache: { token: string; expiresAt: number; key: string; scope?: string } | null = null;
@@ -948,6 +965,14 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     this.teamsTimer.unref();
     this.slackTimer = setInterval(() => void this.slackDispatchSystem(), 60_000);
     this.slackTimer.unref();
+    // 999989 scheduler: the PBX pull runs on sync_interval_minutes once the
+    // admin has activated PBX (job_registry pbx_sync); off/no interval is a
+    // silent no-op, never an error loop.
+    this.pbxTimer = setInterval(() => {
+      void gated(this.db, 'pbx_sync', () => this.pbxSyncTick())
+        .catch((e: unknown) => this.log.warn(`pbx_sync failed: ${e instanceof Error ? e.message : 'error'}`));
+    }, 60_000);
+    this.pbxTimer.unref();
     this.syncTimer = setInterval(() => void gated(this.db, 'ext_sync', () => this.runSyncTickPass()), SYNC_TICK_MS);
     this.syncTimer.unref();
     // 99979 connector maintenance (job_registry connector_maintenance, hourly):
@@ -966,12 +991,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     this.teamsTimer = undefined;
     if (this.slackTimer) clearInterval(this.slackTimer);
     this.slackTimer = undefined;
+    if (this.pbxTimer) clearInterval(this.pbxTimer);
+    this.pbxTimer = undefined;
     if (this.syncTimer) clearInterval(this.syncTimer);
     this.syncTimer = undefined;
     if (this.maintenanceTimer) clearInterval(this.maintenanceTimer);
     this.maintenanceTimer = undefined;
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
     if (this.syncBusy) await this.syncBusy.catch(() => undefined);
+    if (this.pbxBusy) await this.pbxBusy.catch(() => undefined);
   }
 
   private async zoomQueueTick(): Promise<void> {
@@ -1444,7 +1472,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         throw problems.validation([{ path: '/enabled', code: 'invalid',
           message: 'Test the PBX connection successfully before enabling it; the test must match the provider, base URL, extension and credentials being saved and be less than 10 minutes old.' }]);
       }
-      if (proofValid) configToSave = { ...configToSave, [EXT_ACTIVATION_PROOF_KEY]: proof };
+      if (proofValid || (stored.enabled && fingerprint === storedFingerprint
+        && extActivationProofMatches(this.encKey(), proof, 'pbx', fingerprint))) {
+        configToSave = { ...configToSave, [EXT_ACTIVATION_PROOF_KEY]: proof };
+      }
     }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
@@ -3737,6 +3768,25 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
   }
 
+  /** Use-door gate: the stored connection must still be the tested one. */
+  private requirePbxTested(s: { config: Json; secret: string | null }): void {
+    const { apiToken, webhookSecret } = pbxSecrets(s.secret);
+    const fingerprint = pbxFingerprint(s.config, apiToken, webhookSecret);
+    if (!extActivationProofMatches(this.encKey(), s.config[EXT_ACTIVATION_PROOF_KEY], 'pbx', fingerprint)) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'The PBX connection changed since its successful test. A System Admin tests it again in Settings first.' });
+    }
+  }
+
+  /** Admin door: fill (or clear) the system user who owns one extension. */
+  async pbxExtensionLinkUser(id: string, raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(z.object({ user_id: z.string().uuid().nullable(), reason }).strict(), raw);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    return this.door(Prisma.sql`SELECT pbx_extension_link_user(${id}::uuid,
+      ${b.user_id}::uuid, ${b.reason}::text) AS r`);
+  }
+
   /** Click-to-call: one deduped call row, then one pinned-https POST to the
    *  provider originate path with the sealed token. A duplicate dedup_key
    *  returns the existing row and never originates twice. Provider failure
@@ -3758,6 +3808,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw new ProblemException(403, 'action_forbidden',
         { detail: 'PBX is not configured. A System Admin enters the base URL and API token in Settings first.' });
     }
+    this.requirePbxTested(s);
     const fromExtension = b.from_extension ?? pbxStr(s.config.extension);
     const begun = await this.door(Prisma.sql`SELECT pbx_call_begin(${JSON.stringify({
       dedup_key: b.dedup_key, direction: 'outbound', from_number: fromExtension,
@@ -3879,7 +3930,41 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async pbxSync(raw: unknown): Promise<Json> {
     await this.listSettings();
     const b = parse(z.object({ reason }).strict(), raw);
-    const s = await this.setting('pbx');
+    return this.runPbxSync(b.reason, false);
+  }
+
+  /** The scheduled tick (job_registry pbx_sync, every minute): pulls only
+   *  when pbx_sync_tick_due() says the stored interval has elapsed; the pass
+   *  is one job_runs row, so the interval survives restarts. Never throws. */
+  async pbxSyncTick(): Promise<Json> {
+    if (this.pbxBusy) return { due: false, already_running: true };
+    // doorJob unwraps the door result; a boolean door answers as-is.
+    const due = await this.doorJob(Prisma.sql`SELECT pbx_sync_tick_due() AS r`, 'pbx_sync')
+      .catch(() => false as unknown);
+    if ((due as unknown) !== true) return { due: false };
+    const run = await this.runs.start('pbx_sync');
+    this.pbxBusy = this.runPbxSync('PBX sync tick.', true);
+    try {
+      const r = await this.pbxBusy;
+      await this.runs.finish(run, r.ok === true ? 'ok' : 'failed',
+        Number(r.applied ?? 0), r.ok === true ? null : String(r.error ?? 'sync failed'),
+        { applied: r.applied ?? 0, duplicates: r.duplicates ?? 0,
+          conflicts: r.conflicts ?? 0, skipped: r.skipped ?? 0, pages: r.pages ?? 0 });
+      return { due: true, ...r };
+    } catch (e) {
+      const message = e instanceof Error ? e.message.split('\n')[0] ?? 'pbx sync tick failed' : 'pbx sync tick failed';
+      await this.runs.finish(run, 'failed', null, message);
+      this.log.warn(`pbx sync tick failed: ${message}`);
+      return { due: true, ok: false, error: message };
+    } finally {
+      this.pbxBusy = null;
+    }
+  }
+
+  private async runPbxSync(reasonText: string, tick: boolean): Promise<Json> {
+    const b = { reason: reasonText };
+    const s = tick ? await this.setting('pbx', true, 'pbx_sync') : await this.setting('pbx');
+    const door = (sql: Prisma.Sql): Promise<Json> => tick ? this.doorJob(sql, 'pbx_sync') : this.door(sql);
     if (!s.enabled) {
       throw new ProblemException(403, 'action_forbidden',
         { detail: 'PBX is off. A System Admin enables it in Settings first.' });
@@ -3893,6 +3978,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw new ProblemException(403, 'action_forbidden',
         { detail: 'PBX is not configured. A System Admin enters the base URL and API token in Settings first.' });
     }
+    this.requirePbxTested(s);
     const resources: { name: string; path: string }[] = [
       { name: 'extensions', path: pbxStr(s.config.extensions_path) || '/extensions' },
       { name: 'recordings', path: pbxStr(s.config.recordings_path) || '/recordings' },
@@ -3958,7 +4044,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           }
         }
         if (error !== null || rows === null) {
-          await this.door(Prisma.sql`SELECT pbx_connection_record(${JSON.stringify({
+          await door(Prisma.sql`SELECT pbx_connection_record(${JSON.stringify({
             ok: false, provider: s.config.pbx_provider, status: null,
             error: `sync ${resource.name} dead-letter: ${error ?? 'no rows'}`,
           })}::jsonb, ${b.reason}::text) AS r`);
@@ -3985,7 +4071,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
                 : `pbx-sync:${resource.name}:${createHash('sha256').update(JSON.stringify(row)).digest('hex')}`,
             };
           });
-          const applied = await this.door(Prisma.sql`SELECT pbx_sync_apply(${JSON.stringify({
+          const applied = await door(Prisma.sql`SELECT pbx_sync_apply(${JSON.stringify({
             items, conflict_policy: pbxStr(s.config.conflict_policy) || 'manual',
           })}::jsonb, ${b.reason}::text) AS r`);
           totals.applied = Number(totals.applied) + Number(applied.applied ?? 0);
@@ -4016,6 +4102,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!pbxWebhookSignatureValid(webhookSecret, rawBody, signature)) {
       throw problems.unauthenticated('The webhook signature does not match.');
     }
+    this.requirePbxTested(s);
     const mapped = pbxMapEvent(s.config, body);
     const eventId = typeof mapped.event_id === 'string' ? mapped.event_id : null;
     const payload = {
