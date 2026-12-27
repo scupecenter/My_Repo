@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -14,8 +14,9 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import {
   applyRepoFieldMapping, githubReleaseCall, parseReleaseResult, parseRepoEvent,
-  pullAllPages, releaseIdempotencyKey, repoCommentCall, repoFingerprint,
-  repoProbeCall, repoRetryable, repoRetryDelayMs, REPO_MAX_ATTEMPTS,
+  pullAllPages, releaseIdempotencyKey, repoActivationVerdict, repoCatalogEntry,
+  repoCommentCall, repoDeletePlan, repoFingerprint, repoProbeCall,
+  repoRetryable, repoRetryDelayMs, repoSyncDecision, REPO_MAX_ATTEMPTS,
   validateRepoFieldMapping, verifyRepoWebhook, REPO_HOSTS,
   type RepoConflictPolicy, type RepoFieldMapping, type RepoProvider,
 } from './repo-providers';
@@ -107,6 +108,11 @@ export class GithubService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(saveRepoBody, raw);
     const provider = b.provider ?? 'github';
+    // The central catalogue (packages 11/32/52) is the provider register:
+    // a provider with no catalogue entry is never saved.
+    if (!repoCatalogEntry(provider)) {
+      throw problems.validation([{ path: '/provider', code: 'invalid', message: 'Unknown repository provider.' }]);
+    }
     const fullName = b.full_name.trim().toLowerCase();
     // Reuse the stored sealed envelope when the plaintext is unchanged, so
     // the exact-config fingerprint (over the ciphertexts) survives the
@@ -141,6 +147,41 @@ export class GithubService {
     }
     if (b.conflict_policy !== undefined) payload.conflict_policy = b.conflict_policy;
     if (b.sync_direction !== undefined) payload.sync_direction = b.sync_direction;
+    // Activation verdict (point 4) over the exact effective configuration
+    // (mapping/conflict/direction included in the fingerprint): a new
+    // repository, a re-activation, or a secret/token/mapping/policy/
+    // direction change while activating needs a recorded test/ping for
+    // that fingerprint. The database gate in github_repo_save re-checks
+    // the same rule (with the 24-hour freshness window).
+    const effMapping = (payload.field_mapping as RepoFieldMapping | undefined)
+      ?? validateRepoFieldMapping(existing?.field_mapping ?? {}).mapping;
+    const effPolicy = (b.conflict_policy ?? existing?.conflict_policy ?? 'manual') as RepoConflictPolicy;
+    const effDirection = b.sync_direction
+      ?? (typeof existing?.sync_direction === 'string' ? existing.sync_direction : 'inbound');
+    const effTokenEnc = 'api_token_enc' in payload
+      ? (payload.api_token_enc as string | null)
+      : (typeof existing?.api_token_enc === 'string' ? existing.api_token_enc : null);
+    const configChanged = !existing || existing.active !== true
+      || existing.webhook_secret_enc !== enc
+      || ('api_token_enc' in payload && existing.api_token_enc !== payload.api_token_enc)
+      || JSON.stringify(effMapping) !== JSON.stringify(validateRepoFieldMapping(existing?.field_mapping ?? {}).mapping)
+      || effPolicy !== (existing?.conflict_policy ?? 'manual')
+      || effDirection !== (typeof existing?.sync_direction === 'string' ? existing.sync_direction : 'inbound');
+    if ((b.active ?? false) && configChanged) {
+      const verdict = repoActivationVerdict({
+        enabled: true,
+        fingerprint: repoFingerprint({ provider, repoFullName: fullName, secretEnc: enc,
+          tokenEnc: effTokenEnc, fieldMapping: effMapping, conflictPolicy: effPolicy,
+          syncDirection: effDirection }),
+        testedFingerprint: typeof existing?.last_test_fingerprint === 'string'
+          ? existing.last_test_fingerprint : null,
+        testOk: existing?.last_test_status === 'ok',
+      });
+      if (!verdict.allowed) {
+        throw problems.validation([{ path: '/active', code: 'test_connection_required',
+          message: 'Save the repository off, run Test Connection (or receive a verified ping), then activate.' }]);
+      }
+    }
     return this.door(Prisma.sql`SELECT github_repo_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
 
@@ -149,7 +190,9 @@ export class GithubService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(deleteRepoBody, raw);
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
-    return this.door(Prisma.sql`SELECT github_repo_delete(${id}::uuid, ${b.reason}::text) AS r`);
+    const repo = await this.repoForTest(id);
+    const deleted = await this.door(Prisma.sql`SELECT github_repo_delete(${id}::uuid, ${b.reason}::text) AS r`);
+    return { ...deleted, delete_plan: repoDeletePlan(repo.provider) };
   }
 
   /** The task id, when the caller may see the task in the Site Register (404 otherwise). */
@@ -179,14 +222,8 @@ export class GithubService {
 
   /** HMAC-SHA256 over the raw body, `sha256=<hex>`; a missing or malformed signature is false, never an exception. */
   verifySignature(secret: Buffer, rawBody: Buffer | undefined, signature: string | undefined): boolean {
-    if (!rawBody || !signature) return false;
-    const m = /^sha256=([0-9a-f]{64})$/.exec(signature.trim().toLowerCase());
-    if (!m) return false;
-    const sig = m[1];
-    if (!sig) return false;
-    const expected = createHmac('sha256', secret).update(rawBody).digest();
-    const given = Buffer.from(sig, 'hex');
-    return given.length === expected.length && timingSafeEqual(given, expected);
+    return verifyRepoWebhook('github', secret.toString('utf8'),
+      rawBody?.toString('utf8') ?? '', { 'x-hub-signature-256': signature });
   }
 
   private ciStatus(payload: Record<string, unknown>): 'pending' | 'success' | 'failure' {
@@ -244,8 +281,7 @@ export class GithubService {
     } catch {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored webhook secret cannot be read.' });
     }
-    if (!verifyRepoWebhook('github', secret.toString('utf8'), rawBody?.toString('utf8') ?? '',
-      { 'x-hub-signature-256': signature })) {
+    if (!this.verifySignature(secret, rawBody, signature)) {
       // REP1-P-M4: no repo-existence oracle. A bad or missing signature answers the same 200 "ignored" as an
       // unknown repository; the mismatch is logged server-side and nothing is recorded or dispatched.
       this.log.warn('github webhook signature mismatch');
@@ -362,7 +398,9 @@ export class GithubService {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(testRepoBody, raw);
     const repo = await this.repoForTest(id);
-    const fingerprint = repoFingerprint({ provider: repo.provider, repoFullName: repo.full_name, secretEnc: repo.secretEnc, tokenEnc: repo.tokenEnc });
+    const fingerprint = repoFingerprint({ provider: repo.provider, repoFullName: repo.full_name,
+      secretEnc: repo.secretEnc, tokenEnc: repo.tokenEnc, fieldMapping: repo.field_mapping,
+      conflictPolicy: repo.conflict_policy, syncDirection: repo.sync_direction });
     let ok = false;
     let detail = 'No API token is stored; receive a verified ping or store a token first.';
     if (repo.token) {
@@ -463,10 +501,31 @@ export class GithubService {
         `sync failed: ${detail}`, false, {});
       throw new ProblemException(502, 'upstream_error', { detail: `The provider sync failed and was recorded for retry: ${detail}` });
     }
-    const mapped = items.map((item) => ({
-      kind: item.pull_request ? 'pull_request' : 'issue',
-      mapped: applyRepoFieldMapping(item, repo.field_mapping),
-    }));
+    // Conflict decision per item (repoSyncDecision) against the current
+    // local link row; repo_sync_apply honours the decision it is given
+    // and only falls back to its own rule when none travels with the item.
+    const localRows = await this.db.tx.$queryRaw<{ r: Json[] }[]>(
+      Prisma.sql`SELECT repo_links_for_sync(${id}::uuid) AS r`);
+    const localByKey = new Map<string, Json>();
+    for (const row of localRows[0]?.r ?? []) {
+      localByKey.set(`${String(row.external_kind)}:${String(row.pr_number)}`, row);
+    }
+    const mapped = items.map((item) => {
+      const kind = item.pull_request ? 'pull_request' : 'issue';
+      const fields = applyRepoFieldMapping(item, repo.field_mapping);
+      const local = fields.external_id ? localByKey.get(`${kind}:${fields.external_id}`) : undefined;
+      const state = ['closed', 'merged'].includes((fields.state ?? '').toLowerCase())
+        ? (fields.state ?? '').toLowerCase()
+        : ['declined', 'superseded'].includes((fields.state ?? '').toLowerCase()) ? 'closed' : 'open';
+      const decision = repoSyncDecision({
+        policy: repo.conflict_policy,
+        localTitle: typeof local?.pr_title === 'string' ? local.pr_title : null,
+        localState: typeof local?.state === 'string' ? local.state : null,
+        localUpdatedAt: typeof local?.external_updated_at === 'string' ? local.external_updated_at : null,
+        mapped: { ...fields, title: fields.title ?? '', state },
+      });
+      return { kind, mapped: fields, decision: decision.action, decision_reason: decision.reason };
+    });
     const applied = await this.door(Prisma.sql`SELECT repo_sync_apply(${id}::uuid, ${JSON.stringify(mapped)}::jsonb, ${`sync:${repo.provider}:${repo.full_name}:${Date.now()}`}::text, ${b.reason}::text) AS r`);
     // A successful pull clears the standing sync failure/DLQ row.
     await this.recordDelivery(id, `sync:${repo.provider}:${repo.full_name}`, 'sync', 'sync ok', true, {});

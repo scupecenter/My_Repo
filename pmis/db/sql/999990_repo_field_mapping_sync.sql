@@ -5,7 +5,7 @@
 -- applied locally onto github_links (the same link rows the webhooks
 -- write, FK to the repository, task reference as a real FK) through one
 -- audited door, and every link change enqueues exactly one row on the
--- sole integration_outbox (9902 dedupe) by trigger. Delivery failures
+-- sole automation_event_outbox by trigger. Delivery failures
 -- carry attempts/next-retry/dead markers on github_events (the DLQ the
 -- admin reads and requeues), never a second queue.
 -- Mirror: apps/api/prisma/migrations/999990_repo_field_mapping_sync/migration.sql
@@ -84,8 +84,86 @@ RETURNS jsonb LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp 
     'dead_letters', (SELECT count(*) FROM public.github_events e WHERE e.repo_id = p.id AND e.dead_at IS NOT NULL))
 $$;
 
+-- Exact-config fingerprint, extended: the field mapping, conflict policy
+-- and sync direction are part of the tested configuration, so changing
+-- any of them after a recorded test/ping invalidates that test exactly
+-- like rotating a secret does. Canonical form shared with repoFingerprint
+-- in repo-providers.ts (mapping as sorted key=value pairs).
+CREATE OR REPLACE FUNCTION public.repo_config_fingerprint(
+  p_provider text, p_full_name text, p_secret_enc text, p_token_enc text,
+  p_field_mapping jsonb, p_conflict_policy text, p_sync_direction text)
+RETURNS text LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT encode(sha256(convert_to(concat_ws('|', coalesce(p_provider, ''),
+    lower(coalesce(p_full_name, '')), coalesce(p_secret_enc, ''),
+    coalesce(p_token_enc, ''),
+    coalesce((SELECT string_agg(key || '=' || value, ',' ORDER BY key)
+                FROM jsonb_each_text(coalesce(p_field_mapping, '{}'::jsonb))), ''),
+    coalesce(p_conflict_policy, 'manual'),
+    coalesce(p_sync_direction, 'inbound')), 'UTF8')), 'hex')
+$$;
+
+-- Admin door: stored envelopes plus the effective sync configuration and
+-- the recorded test, so the API activation verdict reads the same state
+-- the database gate enforces.
+CREATE OR REPLACE FUNCTION public.github_repo_by_provider_name(p_provider text, p_full_name text)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  RETURN (SELECT jsonb_build_object('id', r.id, 'active', r.active,
+            'webhook_secret_enc', r.webhook_secret_enc,
+            'api_token_enc', r.api_token_enc,
+            'field_mapping', r.field_mapping,
+            'conflict_policy', r.conflict_policy,
+            'sync_direction', r.sync_direction,
+            'last_test_status', r.last_test_status,
+            'last_test_fingerprint', r.last_test_fingerprint)
+          FROM public.github_repos r
+          WHERE r.provider = p_provider AND r.full_name = lower(trim(p_full_name)));
+END;
+$$;
+
+-- Recorded Test Connection, checked against the extended fingerprint.
+CREATE OR REPLACE FUNCTION public.repo_record_test(p_id uuid, p_fingerprint text, p_ok boolean, p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_row public.github_repos;
+BEGIN
+  PERFORM public.calc_require_reason(p_reason);
+  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT * INTO v_row FROM public.github_repos WHERE id = p_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'wf:not_found:{}'; END IF;
+  IF p_fingerprint IS DISTINCT FROM public.repo_config_fingerprint(
+       v_row.provider, v_row.full_name, v_row.webhook_secret_enc, v_row.api_token_enc,
+       v_row.field_mapping, v_row.conflict_policy, v_row.sync_direction) THEN
+    RAISE EXCEPTION 'wf:validation_failed:{"errors":[{"path":"/fingerprint","code":"stale","message":"The repository configuration changed since the test started; run Test Connection again."}]}';
+  END IF;
+  UPDATE public.github_repos SET last_test_status = CASE WHEN p_ok THEN 'ok' ELSE 'failed' END,
+    last_test_at = clock_timestamp(), last_test_fingerprint = p_fingerprint, updated_at = now()
+  WHERE id = p_id RETURNING * INTO v_row;
+  IF NOT FOUND THEN RAISE EXCEPTION 'wf:not_found:{}'; END IF;
+  INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, actor_id)
+  VALUES ('repo_test_connection', 'github_repo', p_id::text,
+    jsonb_build_object('provider', v_row.provider, 'full_name', v_row.full_name,
+      'ok', coalesce(p_ok, false), 'fingerprint', p_fingerprint), p_reason, public.app_actor());
+  RETURN public.github_repo_json(v_row);
+END;
+$$;
+
+-- A verified ping records the extended fingerprint of the stored config.
+CREATE OR REPLACE FUNCTION public.repo_ping_record(p_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.github_require_webhook();
+  UPDATE public.github_repos SET last_test_status = 'ok', last_test_at = clock_timestamp(),
+    last_test_fingerprint = public.repo_config_fingerprint(provider, full_name,
+      webhook_secret_enc, api_token_enc, field_mapping, conflict_policy, sync_direction),
+    updated_at = now()
+  WHERE id = p_id;
+END;
+$$;
+
 -- Save also stores mapping/policy/direction when the screen sends them;
--- the test-before-activate gate of 999985 is unchanged.
+-- the test-before-activate gate covers mapping/policy/direction changes
+-- too, because they are part of the fingerprint.
 CREATE OR REPLACE FUNCTION public.github_repo_save(p_json jsonb, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -125,10 +203,16 @@ BEGIN
   SELECT * INTO v_old FROM public.github_repos WHERE provider = v_provider AND full_name = v_name FOR UPDATE;
   v_fp := public.repo_config_fingerprint(v_provider, v_name, p_json->>'webhook_secret_enc',
     CASE WHEN p_json ? 'api_token_enc' THEN NULLIF(p_json->>'api_token_enc', '')
-         ELSE v_old.api_token_enc END);
+         ELSE v_old.api_token_enc END,
+    coalesce(v_mapping, v_old.field_mapping, '{}'::jsonb),
+    coalesce(v_policy, v_old.conflict_policy, 'manual'),
+    coalesce(v_direction, v_old.sync_direction, 'inbound'));
   IF v_active AND (v_old.id IS NULL OR NOT v_old.active
       OR v_old.webhook_secret_enc IS DISTINCT FROM (p_json->>'webhook_secret_enc')
-      OR (p_json ? 'api_token_enc' AND v_old.api_token_enc IS DISTINCT FROM NULLIF(p_json->>'api_token_enc', ''))) THEN
+      OR (p_json ? 'api_token_enc' AND v_old.api_token_enc IS DISTINCT FROM NULLIF(p_json->>'api_token_enc', ''))
+      OR (v_mapping IS NOT NULL AND v_old.field_mapping IS DISTINCT FROM v_mapping)
+      OR (v_policy IS NOT NULL AND v_old.conflict_policy IS DISTINCT FROM v_policy)
+      OR (v_direction IS NOT NULL AND v_old.sync_direction IS DISTINCT FROM v_direction)) THEN
     IF v_old.id IS NULL OR coalesce(v_old.last_test_status, '') <> 'ok'
        OR v_old.last_test_fingerprint IS DISTINCT FROM v_fp
        OR coalesce(v_old.last_test_at, '-infinity'::timestamptz) <= now() - interval '24 hours' THEN
@@ -160,20 +244,27 @@ BEGIN
 END;
 $$;
 
--- One link change = one pending row on the sole integration_outbox.
+-- One link change = one pending row on the sole automation_event_outbox.
 CREATE OR REPLACE FUNCTION public.repo_link_outbox_track()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.github_links; v_payload jsonb;
+DECLARE r public.github_links; v_payload jsonb; v_key text;
 BEGIN
-  IF NOT public.integration_outbox_enabled() THEN RETURN coalesce(NEW, OLD); END IF;
+  IF to_regclass('public.automation_event_outbox') IS NULL THEN
+    RETURN coalesce(NEW, OLD);
+  END IF;
   r := coalesce(NEW, OLD);
-  v_payload := jsonb_build_object('repo_id', r.repo_id, 'pr_number', r.pr_number, 'external_kind', r.external_kind,
-    'state', r.state, 'sync_status', r.sync_status, 'task_id', r.task_id,
+  v_payload := jsonb_build_object('repo_id', r.repo_id, 'pr_number', r.pr_number,
+    'external_kind', r.external_kind, 'state', r.state,
+    'sync_status', r.sync_status, 'task_id', r.task_id,
     'record_register', r.record_register, 'record_id', r.record_id,
     'deleted', TG_OP = 'DELETE');
-  PERFORM public.integration_outbox_enqueue(
-    coalesce(r.record_register, 'repo_links'), r.record_id, 'link_changed', v_payload,
-    'repo-link:' || encode(sha256(convert_to(v_payload::text, 'UTF8')), 'hex'));
+  v_key := 'repo-link:' || encode(sha256(convert_to(v_payload::text, 'UTF8')), 'hex');
+  INSERT INTO public.automation_event_outbox
+    (dedupe_key, source, event, subject, status, available_at, updated_at)
+  VALUES (v_key, 'repo', 'link_changed', v_payload, 'pending', now(), now())
+  ON CONFLICT (dedupe_key) DO UPDATE
+    SET status = 'pending', subject = EXCLUDED.subject,
+        available_at = now(), processed_at = NULL, updated_at = now();
   RETURN coalesce(NEW, OLD);
 END;
 $$;
@@ -234,6 +325,7 @@ BEGIN
       v_applied := v_applied + 1;
     ELSE
       v_decision := CASE
+        WHEN v_item->>'decision' IN ('apply', 'skip', 'conflict') THEN v_item->>'decision'
         WHEN v_old.pr_title = v_title AND v_old.state = v_state THEN 'apply'
         WHEN v_ext_at IS NOT NULL AND (v_old.external_updated_at IS NULL OR v_ext_at > v_old.external_updated_at) THEN 'apply'
         WHEN v_repo.conflict_policy = 'external_wins' THEN 'apply'
@@ -461,10 +553,28 @@ BEGIN
 END;
 $$;
 
+-- Admin door: the current local link rows of one repository, so the API
+-- conflict decision (repoSyncDecision) reads the same local state
+-- repo_sync_apply then writes. No secret material.
+CREATE OR REPLACE FUNCTION public.repo_links_for_sync(p_id uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'external_kind', l.external_kind, 'pr_number', l.pr_number,
+      'pr_title', l.pr_title, 'state', l.state,
+      'external_updated_at', l.external_updated_at) ORDER BY l.pr_number)
+    FROM public.github_links l WHERE l.repo_id = p_id), '[]'::jsonb);
+END;
+$$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['github_repo_json(github_repos)', 'github_repo_save(jsonb,text)',
+      'repo_config_fingerprint(text,text,text,text,jsonb,text,text)',
+      'github_repo_by_provider_name(text,text)', 'repo_record_test(uuid,text,boolean,text)',
+      'repo_ping_record(uuid)', 'repo_links_for_sync(uuid)',
       'repo_link_outbox_track()', 'repo_sync_apply(uuid,jsonb,text,text)',
       'repo_delivery_record(uuid,text,text,text,boolean)', 'repo_dead_letters(uuid)',
       'repo_dead_letter_requeue(uuid,text,text)', 'github_repo_for_test(uuid)',

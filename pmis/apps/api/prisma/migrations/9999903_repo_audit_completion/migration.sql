@@ -7,7 +7,7 @@
 --     delivery retry/dead-letter state mirror into it by trigger (dedupe
 --     keys, no secret/payload body), requeue reopens its row, and a
 --     complete repository delete removes its outbox rows with the links
---     and events. integration_outbox is no longer written by this carrier;
+--     and events; no second queue is written by this carrier;
 --     github_events stays the delivery log the admin reads.
 --   * FORCE RLS on github_repos / github_links / github_events with the
 --     definer + seeding policies every other register carries; secrets

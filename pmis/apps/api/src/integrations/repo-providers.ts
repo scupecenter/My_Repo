@@ -321,15 +321,24 @@ export function parseReleaseResult(status: number, payload: unknown): {
 export function repoFingerprint(cfg: {
   provider: RepoProvider; repoFullName: string;
   secretEnc: string; tokenEnc: string | null;
+  fieldMapping: RepoFieldMapping; conflictPolicy: RepoConflictPolicy;
+  syncDirection: string;
 }): string {
-  // Exact-config fingerprint over the sealed ciphertexts: rotating the
-  // webhook secret or the API token changes it, so a test recorded for the
-  // old pair never activates the new one. Canonical form shared with
-  // repo_config_fingerprint in migration 999985. Ciphertexts are stable for
-  // an unchanged plaintext (saveRepo reuses the stored envelope), so the
+  // Exact-config fingerprint over the sealed ciphertexts AND the sync
+  // configuration: rotating the webhook secret or the API token, or
+  // changing the field mapping, conflict policy or sync direction,
+  // changes it, so a test recorded for the old configuration never
+  // activates the new one. Canonical form shared with the 7-argument
+  // repo_config_fingerprint in migration 999990 (mapping as sorted
+  // key=value pairs). Ciphertexts are stable for an unchanged plaintext
+  // (saveRepo reuses the stored envelope), so the
   // save-off -> test/ping -> activate flow keeps one fingerprint.
+  const mapping = Object.entries(cfg.fieldMapping)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([k, v]) => `${k}=${v}`).join(',');
   return createHash('sha256')
-    .update([cfg.provider, cfg.repoFullName.toLowerCase(), cfg.secretEnc, cfg.tokenEnc ?? ''].join('|'))
+    .update([cfg.provider, cfg.repoFullName.toLowerCase(), cfg.secretEnc,
+      cfg.tokenEnc ?? '', mapping, cfg.conflictPolicy, cfg.syncDirection].join('|'))
     .digest('hex');
 }
 

@@ -23529,6 +23529,8 @@
     "prerelease": "إصدار تجريبي",
     "comment": "تعليق",
     "comment_text": "نص التعليق",
-    "comment_done": "نُشر التعليق."
+    "comment_done": "نُشر التعليق.",
+    "links_lookup": "روابط مهمة (معرّف المهمة)",
+    "links_empty": "لا روابط لهذه المهمة."
   }
 }

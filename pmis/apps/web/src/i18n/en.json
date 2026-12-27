@@ -23529,6 +23529,8 @@
     "prerelease": "Prerelease",
     "comment": "Comment",
     "comment_text": "Comment text",
-    "comment_done": "Comment posted."
+    "comment_done": "Comment posted.",
+    "links_lookup": "Task links (task id)",
+    "links_empty": "No links for this task."
   }
 }

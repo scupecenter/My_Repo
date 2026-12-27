@@ -265,7 +265,9 @@ describe('github inbound (4263)', () => {
     await db.query('BEGIN');
     await beginAs(db, admin.id, {});
     await db.query(`SELECT repo_record_test($1::uuid, repo_config_fingerprint('gitlab', 'test-org/sync-repo',
-      (SELECT webhook_secret_enc FROM github_repos WHERE id = $1), (SELECT api_token_enc FROM github_repos WHERE id = $1)), true, 'github test')`, [repoId]);
+      (SELECT webhook_secret_enc FROM github_repos WHERE id = $1), (SELECT api_token_enc FROM github_repos WHERE id = $1),
+      (SELECT field_mapping FROM github_repos WHERE id = $1), (SELECT conflict_policy FROM github_repos WHERE id = $1),
+      (SELECT sync_direction FROM github_repos WHERE id = $1)), true, 'github test')`, [repoId]);
     await db.query('COMMIT');
     const on = await api.call('post', '/settings/integrations/github/repos', {
       provider: 'gitlab', full_name: 'test-org/sync-repo', webhook_secret: SECRET,

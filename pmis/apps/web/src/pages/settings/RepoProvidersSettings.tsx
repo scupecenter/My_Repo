@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  useCommentRepoProvider, useDeleteRepoProvider, usePublishRelease, useRepoDeadLetters, useRepoProviders,
-  useRequeueDeadLetter, useSaveRepoProvider, useSyncRepoProvider, useTestRepoProvider,
+  useCommentRepoProvider, useDeleteRepoProvider, usePublishRelease, useRepoDeadLetters, useRepoLinks,
+  useRepoProviders, useRequeueDeadLetter, useSaveRepoProvider, useSyncRepoProvider, useTestRepoProvider,
   type RepoProvider, type RepoRow,
 } from "@/api/repoProviders";
 import { errText } from "@/components/FormDialog";
@@ -51,6 +51,10 @@ export function RepoProvidersSettings() {
   const [commentText, setCommentText] = useState("");
   const [deadFor, setDeadFor] = useState<string | null>(null);
   const dead = useRepoDeadLetters(deadFor);
+  const [linkTaskId, setLinkTaskId] = useState("");
+  const taskLinks = useRepoLinks(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(linkTaskId.trim())
+      ? { task_id: linkTaskId.trim() } : null);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="repo-providers-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="repo-providers-loading" />;
   const rows: RepoRow[] = q.data.items;
@@ -227,6 +231,28 @@ export function RepoProvidersSettings() {
         ))}
       </ul>
       {rows.length === 0 && <p className="text-sm text-mute">{t("repoProviders.empty")}</p>}
+      <div className="space-y-2">
+        <label className="block text-sm">
+          <span className="font-semibold">{t("repoProviders.links_lookup")}</span>
+          <input className="input mt-1 w-full" dir="ltr" data-testid="repo-links-task-id"
+            value={linkTaskId} onChange={(e) => setLinkTaskId(e.target.value)} />
+        </label>
+        {taskLinks.data && (
+          <ul className="space-y-1 text-sm" data-testid="repo-task-links">
+            {taskLinks.data.items.map((l) => (
+              <li key={l.id} className="flex flex-wrap gap-2">
+                <span>{t(`repoProviders.p_${l.provider}`)}</span>
+                <span dir="ltr">{l.repo_full_name}#{l.pr_number}</span>
+                <span>{l.pr_title}</span>
+                <span>{l.state}</span>
+                <span>{l.ci_status}</span>
+                <span>{l.sync_status}</span>
+              </li>
+            ))}
+            {taskLinks.data.items.length === 0 && <li>{t("repoProviders.links_empty")}</li>}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }

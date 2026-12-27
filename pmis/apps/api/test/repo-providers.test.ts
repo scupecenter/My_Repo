@@ -84,11 +84,18 @@ describe('repo providers', () => {
     expect(parseReleaseResult(503, {}).retryable).toBe(true);
   });
   it('locks activation until ping/test passes for the exact fingerprint', () => {
-    const fp = repoFingerprint({ provider: 'gitlab', repoFullName: 'G/P', secretEnc: 'enc-a', tokenEnc: 'tok-a' });
+    const base = { provider: 'gitlab' as const, repoFullName: 'G/P', secretEnc: 'enc-a', tokenEnc: 'tok-a',
+      fieldMapping: { summary: 'title' }, conflictPolicy: 'manual' as const, syncDirection: 'two_way' };
+    const fp = repoFingerprint(base);
     // rotating either sealed secret changes the exact fingerprint
-    expect(repoFingerprint({ provider: 'gitlab', repoFullName: 'g/p', secretEnc: 'enc-b', tokenEnc: 'tok-a' })).not.toBe(fp);
-    expect(repoFingerprint({ provider: 'gitlab', repoFullName: 'g/p', secretEnc: 'enc-a', tokenEnc: null })).not.toBe(fp);
-    expect(repoFingerprint({ provider: 'gitlab', repoFullName: 'g/p', secretEnc: 'enc-a', tokenEnc: 'tok-a' })).toBe(fp);
+    expect(repoFingerprint({ ...base, repoFullName: 'g/p', secretEnc: 'enc-b' })).not.toBe(fp);
+    expect(repoFingerprint({ ...base, repoFullName: 'g/p', tokenEnc: null })).not.toBe(fp);
+    // mapping, conflict policy and sync direction are in the fingerprint too
+    expect(repoFingerprint({ ...base, fieldMapping: {} })).not.toBe(fp);
+    expect(repoFingerprint({ ...base, fieldMapping: { summary: 'state' } })).not.toBe(fp);
+    expect(repoFingerprint({ ...base, conflictPolicy: 'external_wins' })).not.toBe(fp);
+    expect(repoFingerprint({ ...base, syncDirection: 'inbound' })).not.toBe(fp);
+    expect(repoFingerprint({ ...base, repoFullName: 'g/p' })).toBe(fp);
     expect(repoActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: null, testOk: false }).allowed).toBe(false);
     expect(repoActivationVerdict({ enabled: true, fingerprint: fp, testedFingerprint: fp, testOk: true }).allowed).toBe(true);
     expect(repoDeletePlan('bitbucket')).toHaveLength(4);
