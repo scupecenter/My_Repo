@@ -80,3 +80,48 @@ test('a reservation for a still-open carrier need not exist in this tree', () =>
   const r = run(fixture({ rows: ['| 9601 | alpha | #1 |', '| 9602 | future_work | #2 |'] }));
   assert.equal(r.code, 0, r.out);
 });
+
+test('a six-digit guard migration with mirror and registry row passes (999945)', () => {
+  const r = run(fixture({
+    migrations: ['999945_outbound_suppression_self_healing_guard'],
+    mirrors: ['999945_outbound_suppression_self_healing_guard.sql'],
+    rows: ['| 999945 | outbound_suppression_self_healing_guard | #4378 |'],
+  }));
+  assert.equal(r.code, 0, r.out);
+});
+
+test('two six-digit migrations claiming one number collide', () => {
+  const r = run(fixture({
+    migrations: ['999672_alpha', '999672_beta'],
+    mirrors: ['999672_alpha.sql', '999672_beta.sql'],
+    rows: ['| 999672 | alpha | #1 |'],
+  }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /migration number collision: 999672/);
+});
+
+test('an unreserved six-digit migration fails', () => {
+  const r = run(fixture({
+    migrations: ['999691_contractors_gateway_automation'],
+    mirrors: ['999691_contractors_gateway_automation.sql'],
+    rows: [],
+  }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /unreserved migration: 999691_contractors_gateway_automation/);
+});
+
+test('an orphan six-digit mirror fails', () => {
+  const r = run(fixture({ mirrors: ['9601_alpha.sql', '999946_ghost.sql'] }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /orphan mirror: pmis\/db\/sql\/999946_ghost\.sql/);
+});
+
+test('a six-digit registry row listed twice fails', () => {
+  const r = run(fixture({
+    migrations: ['999945_guard'],
+    mirrors: ['999945_guard.sql'],
+    rows: ['| 999945 | guard | #1 |', '| 999945 | guard | #1 |'],
+  }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /registry duplicate row: 999945/);
+});

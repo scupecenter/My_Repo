@@ -10,7 +10,7 @@ import { etagHeader, parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/outbound.service';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { isEd25519PublicKeyPem, publicKeyFingerprint, verifySignedLicense } from '../common/signed-license';
 import { StepUpService } from '../auth/step-up.service';
 import { Auth, Public } from '../auth/decorators';

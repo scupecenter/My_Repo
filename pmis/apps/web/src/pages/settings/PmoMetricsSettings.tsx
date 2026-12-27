@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { Select } from '@/components/ui/Select';
 
 const UNITS = ['count', 'percent', 'ratio', 'days', 'sites', 'currency', 'score'] as const;
 const KINDS = ['direct', 'weighted', 'derived'] as const;
@@ -126,10 +127,10 @@ export function PmoMetricsSettings() {
           {([['kind', KINDS], ['source', SOURCES], ['drill', DRILLS], ['unit', UNITS]] as const).map(([f, opts]) => (
             <div key={f}>
               <label className="block text-sm font-semibold" htmlFor={`pm-${f}`}>{t(`pmoMetrics.${f}`)}</label>
-              <select id={`pm-${f}`} data-testid={`pm-${f}`} className="input" value={draft[f]}
+              <Select id={`pm-${f}`} data-testid={`pm-${f}`} className="input" value={draft[f]}
                 onChange={(e) => setDraft({ ...draft, [f]: e.target.value } as Draft)}>
                 {opts.map((o) => <option key={o} value={o}>{o}</option>)}
-              </select>
+              </Select>
             </div>
           ))}
           <label className="flex items-center gap-2 text-sm">

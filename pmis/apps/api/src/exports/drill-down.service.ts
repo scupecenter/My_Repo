@@ -4,7 +4,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { DbDoorService } from "../platform/db-door";
 
-export interface DrillTrailStep { label: string; path: string }
+interface DrillTrailStep { label: string; path: string }
 export interface DrillDownResult { kind: string; id: string; path: string; title: string; summary: string; trail: DrillTrailStep[]; provenance: { source: string; definition_version: number; authority: string; generated_at: string } }
 
 /**

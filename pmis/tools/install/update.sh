@@ -14,7 +14,7 @@
 # SHAM_VERIFY_TEST_MODE in the environment are refused outright: nothing in
 # the environment can disable verification, replace the trust root, or let
 # a test verification reach an install. While the embedded key is still the
-# REPLACE placeholder every update is refused until release packaging
+# REPLACE placeholder every update is refused until release packaging embeds the real vendor key or root provisions the Settings > Data > Activation key with provision-vendor-key.sh (fingerprint confirmed, fixed /etc/sham path)
 # embeds the real vendor public key.
 # Data and settings are kept. This gate covers code updates only; in-system
 # settings and configuration changes are unaffected.

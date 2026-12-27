@@ -1097,3 +1097,13 @@ if [[ $TLS_MODE == 3 ]]; then
   warn "Self-signed certificate: copy $TLS_DIR/fullchain.pem to each client PC and install it as a"
   warn "trusted root certificate, or the browser will block the app's service worker."
 fi
+
+# Signed-update trust root (activation): while the embedded vendor key is
+# still the release placeholder, updates stay refused fail-closed. The real
+# key is entered in Settings > Data > Activation and provisioned by root to
+# the fixed /etc/sham path with its fingerprint confirmed; nothing in the
+# environment can replace the trust root or disable verification.
+if grep -qi 'REPLACE' "$(dirname "$0")/trusted-update-key.pub" 2>/dev/null; then
+  echo "NOTE: trusted-update-key.pub is still the release placeholder; signed updates are refused until the vendor public key from Settings > Data > Activation is provisioned:"
+  echo "  sudo bash $(dirname "$0")/provision-vendor-key.sh --key-file vendor.pub --fingerprint <sha256-hex>"
+fi
