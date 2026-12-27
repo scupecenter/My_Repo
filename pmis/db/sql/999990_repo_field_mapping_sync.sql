@@ -354,6 +354,7 @@ CREATE OR REPLACE FUNCTION public.repo_delivery_record_payload(p_id uuid, p_deli
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
   v := public.repo_delivery_record(p_id, p_delivery_id, p_event, p_note, p_processed);
   UPDATE public.github_events SET payload = coalesce(p_payload, payload)
    WHERE delivery_id = left(p_delivery_id, 500) AND repo_id = p_id;

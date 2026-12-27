@@ -11,7 +11,7 @@ export interface RepoRow {
   last_test_status: string | null; last_test_at: string | null;
   links: number; conflicts: number; dead_letters: number;
 }
-export interface RepoSaveInput {
+interface RepoSaveInput {
   provider: RepoProvider; full_name: string; webhook_secret: string;
   api_token?: string; clear_api_token?: boolean; active: boolean;
   field_mapping: Record<string, string>; conflict_policy: string;
