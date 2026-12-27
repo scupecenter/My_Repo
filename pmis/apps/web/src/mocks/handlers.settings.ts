@@ -955,7 +955,7 @@ export const settingsHandlers = [
     const def = b.definition ?? {};
     if (!/^custom_[a-z][a-z0-9_]{1,39}$/.test(def.key ?? '') || settingsState.chState.some((c) => c.channel === def.key)) return fields({ path: '/key', code: 'invalid' });
     if (def.auth !== 'none' && !b.secret) return fields({ path: '/secret', code: 'required' });
-    setChState([...settingsState.chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null, last_test_status: null, last_test_at: null, last_test_detail: null, test_fresh: false }]);
+    setChState([...settingsState.chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }]);
     return HttpResponse.json(chView());
   }),
   http.put(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
@@ -968,38 +968,9 @@ export const settingsHandlers = [
     if (b.enabled && cur.channel !== 'mock' && (cur.definition as { auth?: string } | undefined)?.auth !== 'none' && !hasKey) errs.push({ path: '/secret', code: 'required' });
     if (b.enabled && (cur.channel === 'whatsapp' || cur.channel === 'sms') && !(b.sender ?? '').trim()) errs.push({ path: '/sender', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    // Test Connection gate (999990): a real channel turns on only with a fresh
-    // successful test of the exact saved configuration; any configuration
-    // change in this save invalidates the proof. The mock is exempt, and a
-    // no-change save of an already-enabled channel stays allowed.
-    const configChanged = !!b.secret || !!b.clear_key || (b.sender ?? '').trim() !== cur.sender
-      || JSON.stringify(b.templates ?? {}) !== JSON.stringify(cur.templates)
-      || (b.max_attempts ?? cur.max_attempts) !== cur.max_attempts
-      || JSON.stringify(b.backoff_minutes ?? cur.backoff_minutes) !== JSON.stringify(cur.backoff_minutes);
-    if (b.enabled && cur.channel !== 'mock' && (configChanged || !cur.test_fresh) && !(cur.enabled && !configChanged)) errs.push({ path: '/enabled', code: 'test_required' });
     if (errs.length) return fields(...errs);
-    setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, test_fresh: configChanged ? false : c.test_fresh, version: c.version + 1 } : c)));
+    setChState(settingsState.chState.map((c) => (c.channel === params.key ? { ...c, enabled: !!b.enabled, sender: (b.sender ?? '').trim(), has_key: hasKey, to_recipient: typeof b.to_recipient === "boolean" ? b.to_recipient : c.to_recipient, templates: b.templates ?? {}, max_attempts: b.max_attempts ?? c.max_attempts, backoff_minutes: b.backoff_minutes ?? c.backoff_minutes, version: c.version + 1 } : c)));
     return HttpResponse.json(chView());
-  }),
-  http.post(`${B}/settings/integrations/outbound/channels/:key/test-connection`, async ({ request, params }) => {
-    const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { to?: string; reason?: string };
-    const cur = settingsState.chState.find((c) => c.channel === params.key);
-    if (!cur) return problem(404, 'not_found', 'No such channel');
-    const errs: { path: string; code: string }[] = [];
-    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
-    if ((b.to ?? '').trim().length < 3) errs.push({ path: '/to', code: 'invalid' });
-    if (errs.length) return fields(...errs);
-    // One test through the saved configuration while the channel is off; the
-    // mock provider accepts only a configured channel (key, and a sender for
-    // whatsapp/sms), exactly the proof the enable gate then reads.
-    const ok = cur.channel === 'mock' || ((cur.has_key || (cur.definition as { auth?: string } | undefined)?.auth === 'none')
-      && !((cur.channel === 'whatsapp' || cur.channel === 'sms') && !cur.sender.trim()));
-    const detail = ok ? 'The provider accepted the test message.' : 'Test failed: the saved configuration is incomplete (key or sender missing).';
-    setChState(settingsState.chState.map((c) => (c.channel === params.key
-      ? { ...c, last_test_status: ok ? 'ok' as const : 'failed' as const, last_test_at: new Date().toISOString(), last_test_detail: detail, test_fresh: ok }
-      : c)));
-    return HttpResponse.json({ ...chView(), ok, stale: false, detail });
   }),
   http.post(`${B}/settings/integrations/outbound/destinations/:id/test`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
