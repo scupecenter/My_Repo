@@ -71,7 +71,7 @@ export function RepoProvidersSettings() {
     });
   };
   return (
-    <section className="card space-y-4 p-4" data-testid="page-repo-providers">
+    <section className="card space-y-4 p-4" data-testid="page-repo-providers" data-catalog-tab="9" data-catalog-tab-key="development_release" data-default-enabled="false">
       <div>
         <h3 className="font-bold">{t("repoProviders.title")}</h3>
         <p className="text-sm text-mute">{t("repoProviders.note")}</p>

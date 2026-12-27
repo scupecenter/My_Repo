@@ -12,6 +12,50 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
  */
 export type RepoProvider = 'github' | 'gitlab' | 'bitbucket';
 
+/**
+ * Central catalogue (package 1) entries owned by this carrier: Settings
+ * tab 9 development_release, Arabic/English, OFF by default, sealed
+ * secret only (never env), pinned provider host, custom field mapping
+ * with an admin conflict policy applied onto the local task/release FK.
+ */
+export const REPO_CATALOG = [
+  { catalogId: 'github-inbound', key: 'github', provider: 'github', packageNo: 11,
+    tab: 9, tabKey: 'development_release',
+    tabLabelEn: 'Development & release', tabLabelAr: 'التطوير والإصدار',
+    labelEn: 'GitHub', labelAr: 'جيت هب', defaultEnabled: false,
+    secretFields: ['webhook_secret', 'api_token'], hosts: ['api.github.com'],
+    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'pull_request.title', target: 'title', required: true },
+      { source: 'pull_request.number', target: 'external_id', fk_entity: 'task_instances' }] },
+  { catalogId: 'release', key: 'release', provider: 'release', packageNo: 32,
+    tab: 9, tabKey: 'development_release',
+    tabLabelEn: 'Development & release', tabLabelAr: 'التطوير والإصدار',
+    labelEn: 'Release publishing', labelAr: 'نشر الإصدارات', defaultEnabled: false,
+    secretFields: ['webhook_secret', 'api_token'],
+    hosts: ['api.github.com', 'gitlab.com', 'api.bitbucket.org'],
+    direction: 'outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'release.tag_name', target: 'version', required: true },
+      { source: 'release.id', target: 'external_id', fk_entity: 'github_links' }] },
+  { catalogId: 'gitlab-bitbucket', key: 'gitlab', provider: 'gitlab', packageNo: 52,
+    tab: 9, tabKey: 'development_release',
+    tabLabelEn: 'Development & release', tabLabelAr: 'التطوير والإصدار',
+    labelEn: 'GitLab / Bitbucket', labelAr: 'مستودعات إضافية', defaultEnabled: false,
+    secretFields: ['webhook_secret', 'api_token'], hosts: ['gitlab.com'],
+    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'object_attributes.title', target: 'title', required: true },
+      { source: 'object_attributes.iid', target: 'external_id', fk_entity: 'task_instances' }] },
+  { catalogId: 'gitlab-bitbucket', key: 'bitbucket', provider: 'bitbucket', packageNo: 52,
+    tab: 9, tabKey: 'development_release',
+    tabLabelEn: 'Development & release', tabLabelAr: 'التطوير والإصدار',
+    labelEn: 'Bitbucket', labelAr: 'بيت باكيت', defaultEnabled: false,
+    secretFields: ['webhook_secret', 'api_token'], hosts: ['api.bitbucket.org'],
+    direction: 'inbound_outbound', conflictPolicy: 'manual',
+    fieldMap: [{ source: 'pullrequest.title', target: 'title', required: true },
+      { source: 'pullrequest.id', target: 'external_id', fk_entity: 'task_instances' }] },
+] as const;
+export const repoCatalogEntry = (key: string) =>
+  REPO_CATALOG.find((e) => e.key === key) ?? null;
+
 export const REPO_HOSTS: Record<RepoProvider, string> = {
   github: 'api.github.com', gitlab: 'gitlab.com', bitbucket: 'api.bitbucket.org',
 };

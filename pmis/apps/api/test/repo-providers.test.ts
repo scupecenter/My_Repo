@@ -5,7 +5,7 @@ import {
   pullAllPages, releaseIdempotencyKey, repoActivationVerdict, repoCommentCall,
   repoDeletePlan, repoFingerprint, repoNextPage, repoProbeCall, repoRetryable,
   repoRetryDelayMs, repoSyncDecision, validateRepoFieldMapping,
-  verifyRepoWebhook,
+  verifyRepoWebhook, REPO_CATALOG, repoCatalogEntry,
 } from '../src/integrations/repo-providers';
 import { connectorTemplate } from '../src/integrations/framework/connector-templates';
 import { templateById } from '../src/integrations/framework/activation';
@@ -132,5 +132,31 @@ describe('repo providers', () => {
     expect(repoRetryable(422)).toBe(false);
     expect(repoRetryDelayMs(0, 2)).toBe(2000);
     expect(repoRetryDelayMs(10, null)).toBeLessThanOrEqual(30_000);
+  });
+});
+
+describe('repo central catalogue adoption (packages 11/32/52)', () => {
+  it('every entry is tab 9, bilingual, OFF, sealed-secret, pinned host', () => {
+    expect(REPO_CATALOG.map((e) => e.packageNo)).toEqual([11, 32, 52, 52]);
+    for (const e of REPO_CATALOG) {
+      expect(e.tab).toBe(9);
+      expect(e.tabKey).toBe('development_release');
+      expect(e.defaultEnabled).toBe(false);
+      expect(e.labelAr.length).toBeGreaterThan(0);
+      expect(e.secretFields).toContain('api_token');
+      expect(e.hosts.every((h) => !h.includes('://'))).toBe(true);
+      expect(e.fieldMap.some((f) => 'fk_entity' in f)).toBe(true);
+    }
+    expect(repoCatalogEntry('github')?.catalogId).toBe('github-inbound');
+    expect(repoCatalogEntry('nope')).toBe(null);
+  });
+  it('templates carry the same catalogue identity', () => {
+    for (const [key, pkg] of [['github', 11], ['release', 32], ['gitlab', 52], ['bitbucket', 52]] as const) {
+      const t = connectorTemplate(key);
+      expect(t?.tab).toBe(9);
+      expect(t?.package_no).toBe(pkg);
+      expect(t?.default_enabled).toBe(false);
+      expect(t?.display_name_ar?.length).toBeGreaterThan(0);
+    }
   });
 });

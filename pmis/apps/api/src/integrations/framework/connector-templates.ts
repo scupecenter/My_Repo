@@ -14,6 +14,14 @@
 type DeploymentMode = 'cloud' | 'embedded' | 'self_hosted';
 
 export interface ConnectorTemplate {
+  /** Central catalogue (package 1) identity, when this carrier adopts it. */
+  catalog_id?: string;
+  package_no?: number;
+  /** Settings tab 1-9 of the central catalogue. */
+  tab?: number;
+  tab_key?: string;
+  display_name_ar?: string;
+  default_enabled?: false;
   key: string;
   provider: string;
   display_name: string;
@@ -151,6 +159,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
+    catalog_id: 'release', package_no: 32, tab: 9, tab_key: 'development_release', display_name_ar: 'نشر الإصدارات', default_enabled: false,
     key: 'release', provider: 'release', display_name: 'Release publishing', auth_type: 'webhook',
     deployment_modes: ['cloud', 'self_hosted'],
     config_defaults: { push_path: '/releases', test_path: '/' },
@@ -162,6 +171,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection'],
   }),
   T({
+    catalog_id: 'github-inbound', package_no: 11, tab: 9, tab_key: 'development_release', display_name_ar: 'جيت هب', default_enabled: false,
     key: 'github', provider: 'github', display_name: 'GitHub (incl. Release publishing)', auth_type: 'api_key',
     deployment_modes: ['cloud'],
     config_defaults: { direction: 'inbound', conflict_policy: 'manual', field_mapping: {} },
@@ -177,6 +187,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection', 'webhook_ping'],
   }),
   T({
+    catalog_id: 'gitlab-bitbucket', package_no: 52, tab: 9, tab_key: 'development_release', display_name_ar: 'مستودعات إضافية', default_enabled: false,
     key: 'gitlab', provider: 'gitlab', display_name: 'GitLab', auth_type: 'api_key',
     deployment_modes: ['cloud'],
     config_defaults: { direction: 'inbound', conflict_policy: 'manual', field_mapping: {} },
@@ -191,6 +202,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection', 'webhook_ping'],
   }),
   T({
+    catalog_id: 'gitlab-bitbucket', package_no: 52, tab: 9, tab_key: 'development_release', display_name_ar: 'بيت باكيت', default_enabled: false,
     key: 'bitbucket', provider: 'bitbucket', display_name: 'Bitbucket', auth_type: 'api_key',
     deployment_modes: ['cloud'],
     config_defaults: { direction: 'inbound', conflict_policy: 'manual', field_mapping: {} },

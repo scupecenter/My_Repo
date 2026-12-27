@@ -9,6 +9,12 @@
  * never send the phone to an arbitrary site.
  */
 
+/** Central catalogue tab 9 (development_release), packages 11/32/52. */
+export const REPO_CATALOG_TAB = { tab: 9, tab_key: 'development_release',
+  label_en: 'Development & release', label_ar: 'التطوير والإصدار',
+  catalog_ids: ['github-inbound', 'release', 'gitlab-bitbucket'],
+  default_enabled: false } as const;
+
 export type RepoProviderId = 'github' | 'gitlab' | 'bitbucket';
 export type RepoLinkState = 'open' | 'closed' | 'merged';
 export type RepoCiStatus = 'pending' | 'success' | 'failure' | 'unknown';
