@@ -13,6 +13,7 @@ import { REPORT_GROUPS, REPORTS, reportByKey, sourceKindOf, type ReportBy, type 
 import { groupRows, joinRuns, joinSchema, type ReportRun } from './report-join';
 import { assembleBoardPack, boardPackSections, boardPackSettings, type BoardPackSettings } from './board-pack.rules';
 import { assembleOfficialReport, officialTemplate, pmiReportingSettings, OFFICIAL_TEMPLATES, type BusinessCaseEthicsSource, type LiveSectionRun, type PmiReportingSettings } from './pmi-reporting.rules';
+import { CONNECTOR_CATALOG } from '../integrations/framework/catalog';
 import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, cacheKey, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, runQuality, type AdvancedSettings, type RunQuality } from './report-advanced.rules';
 
 /** One report run reads at most this many rows (the row limit of Settings > Reports caps it lower in step 5). */
@@ -494,6 +495,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'connector_framework') base = await this.connectorFrameworkRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -587,6 +589,34 @@ export class ReportsService {
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
+  }
+
+
+  /** Connector framework usage/delivery (package 1): one row per central
+   * catalog entry joined with its live connection from the one
+   * intfw_connections_json door; package-status entries stay disabled,
+   * never shown as working connectors. No secret material. */
+  private async connectorFrameworkRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const columns: Col[] = [
+      { code: 'provider', label_en: 'Connector', label_ar: 'الموصل', kind: 'text' },
+      { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' },
+      { code: 'package', label_en: 'Package', label_ar: 'الحزمة', kind: 'number' },
+      { code: 'tab', label_en: 'Tab', label_ar: 'التبويب', kind: 'number' },
+      { code: 'configured', label_en: 'Configured', label_ar: 'مهيأ', kind: 'number' },
+      { code: 'enabled', label_en: 'Enabled', label_ar: 'مفعّل', kind: 'number' },
+    ];
+    const out = await this.door.queryRows<{ r: { items?: Item[] } }[]>(
+      Prisma.sql`SELECT intfw_connections_json() AS r`);
+    const byKey = new Map((out[0]?.r.items ?? []).map((c) => [String(c.key), c]));
+    const rows = CONNECTOR_CATALOG.slice(0, MAX_ROWS).map((e) => {
+      const c = byKey.get(e.ext_kind ?? e.key) ?? byKey.get(e.key);
+      return {
+        provider: e.id, package: e.package, tab: e.tab,
+        configured: c ? 1 : 0, enabled: c?.enabled === true ? 1 : 0,
+        state: c?.enabled === true ? 'enabled' : c ? 'configured' : e.status,
+      };
+    });
+    return this.finish(def, p, by, columns, rows, CONNECTOR_CATALOG.length > rows.length);
   }
 
   /**
