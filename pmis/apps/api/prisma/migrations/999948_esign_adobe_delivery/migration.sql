@@ -352,8 +352,18 @@ BEGIN
   IF to_regclass('public.automation_event_outbox') IS NULL THEN
     RETURN jsonb_build_object('items', '[]'::jsonb);
   END IF;
-  RETURN jsonb_build_object('items', COALESCE((
-    SELECT jsonb_agg(jsonb_build_object(
+  RETURN (
+    WITH claimed AS (
+      DELETE FROM public.automation_event_outbox
+       WHERE seq IN (
+         SELECT seq FROM public.automation_event_outbox
+          WHERE source = 'esign' AND event = 'esign.delivery.retry'
+            AND status = 'pending' AND available_at <= now()
+          ORDER BY available_at, seq
+          LIMIT LEAST(GREATEST(COALESCE(p_limit, 100), 1), 1000)
+          FOR UPDATE SKIP LOCKED)
+      RETURNING subject, available_at)
+    SELECT jsonb_build_object('items', COALESCE(jsonb_agg(jsonb_build_object(
       'id', c.subject->>'delivery_id',
       'envelope_id', c.subject->'envelope_id',
       'provider', c.subject->>'provider',
@@ -361,17 +371,8 @@ BEGIN
       'idempotency_key', c.subject->>'idempotency_key',
       'attempt', COALESCE((c.subject->>'attempt')::integer, 1),
       'status', 'failed', 'next_retry_at', c.available_at)
-      ORDER BY c.available_at)
-    FROM (DELETE FROM public.automation_event_outbox
-          WHERE seq IN (
-            SELECT seq FROM public.automation_event_outbox
-            WHERE source = 'esign' AND event = 'esign.delivery.retry'
-              AND status = 'pending' AND available_at <= now()
-            ORDER BY available_at, seq
-            LIMIT LEAST(GREATEST(COALESCE(p_limit, 100), 1), 1000)
-            FOR UPDATE SKIP LOCKED)
-          RETURNING subject, available_at) c
-  ), '[]'::jsonb));
+      ORDER BY c.available_at), '[]'::jsonb))
+      FROM claimed c);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.esign_sync_state_save(p_json jsonb)
