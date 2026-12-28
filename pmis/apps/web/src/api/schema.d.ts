@@ -10974,10 +10974,7 @@ export interface paths {
          * @description 0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
          */
         put: operations["setMyPresence"];
-        /**
-         * The presence heartbeat
-         * @description 0.15.9875. Marks me active now (tab activity plus about 30s while visible, sent by the web client). A no-op that writes no row while the door is off; a held Busy or DND survives the touch.
-         */
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12860,7 +12857,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, describe or deactivate a group
-         * @description Deactivating the System Admins group is refused with 409 `last_admin`.
+         * @description Deactivating the System Admins group is refused with 409 `last_admin`. Served since item 251 through the existing idm_group_save door.
          */
         patch: operations["updateGroup"];
         trace?: never;
@@ -54475,11 +54472,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Conditional trust slices status
-         * @description 0.15.12524. The key registry by purpose with rotation alerts and the
-         *     key-provider, verifiable-credential and OAuth service settings. Every
-         *     slice is off or inert until its condition is imposed in settings; no
-         *     private key material and no client secret or hash is ever returned.
+         * Conditional trust slices status (System Admin screen; sealed secrets never returned)
+         * @description 0.15.12524. Key registry by purpose with key_version and rotation alerts, HSM/KMS/PKCS11 provider settings (off unless imposed), verifiable-credential and OAuth settings, and activation-secret presence flags only. No private key material, sealed secret, client secret or hash is returned.
          */
         get: operations["trustStatus"];
         put?: never;
@@ -54499,12 +54493,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Register a trust key by purpose
-         * @description 0.15.12524. Registers (or refreshes the provider and expiry of) the
-         *     key id for one purpose. The registry holds purposes and key ids only,
-         *     never private material.
-         */
+        /** Register a trust key by purpose (System Admin) */
         post: operations["trustRegisterKey"];
         delete?: never;
         options?: never;
@@ -54541,12 +54530,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Revoke a trust key
-         * @description 0.15.12524. Revokes the active key of a purpose, or marks it
-         *     compromised. A revoked key keeps verifying through the verify-only
-         *     overlap when verify_days is given; a compromised key never verifies.
-         */
+        /** Revoke a trust key (System Admin) */
         post: operations["trustRevokeKey"];
         delete?: never;
         options?: never;
@@ -54563,12 +54547,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Create an OAuth service client
-         * @description 0.15.12524. Creates a scoped client-credentials service client while
-         *     the OAuth service slice is on. The secret is shown once; only its
-         *     hash is stored, and the hash is never read back through the app role.
-         */
+        /** Create an OAuth service client (System Admin) */
         post: operations["trustCreateOAuthClient"];
         delete?: never;
         options?: never;
@@ -54585,12 +54564,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Revoke an OAuth service client (System Admin)
-         * @description 0.15.12524. Revokes a service client by id with a recorded reason;
-         *     its secret stops granting tokens at once. This is the delete door
-         *     for the OAuth slice.
-         */
+        /** Revoke an OAuth service client (System Admin) */
         post: operations["trustRevokeOAuthClient"];
         delete?: never;
         options?: never;
@@ -54607,14 +54581,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * OAuth client-credentials token
-         * @description 0.15.12524. Public door. Exchanges a service client id and secret
-         *     for a scoped, short-lived signed access_token while the OAuth
-         *     service slice is on; refused while it is off, for a revoked or
-         *     unknown client, a bad secret, a scope the client was not granted,
-         *     or a client over its per-minute quota.
-         */
+        /** OAuth client-credentials token */
         post: operations["trustOAuthToken"];
         delete?: never;
         options?: never;
@@ -54631,13 +54598,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Live OAuth token-signing test, before or after activation (System Admin)
-         * @description 0.15.12524. Issues a probe access_token server-side and verifies it
-         *     back with the draft-or-stored ttl/quota; testing never enables the
-         *     slice and creates no client. Enabling OAuth in the settings door
-         *     re-runs this probe and refuses the save when signing cannot run.
-         */
+        /** Live OAuth token-signing test (System Admin) */
         post: operations["testTrustOAuth"];
         delete?: never;
         options?: never;
@@ -54654,11 +54615,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Revoke a mobile device
-         * @description 0.15.12524. Revokes a mobile device; its sealed offline queue must
-         *     be wiped on next contact and the wipe reported back.
-         */
+        /** Revoke a mobile device (System Admin) */
         post: operations["trustRevokeDevice"];
         delete?: never;
         options?: never;
@@ -54675,11 +54632,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Report a revoked device queue wipe
-         * @description 0.15.12524. Records how many sealed-queue entries and actions a
-         *     revoked device wiped. A device that is not revoked answers 404.
-         */
+        /** Report a revoked device wipe */
         post: operations["trustDeviceWipeReport"];
         delete?: never;
         options?: never;
@@ -54697,11 +54650,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Save conditional trust settings (System Admin)
-         * @description 0.15.12524. The one settings write door behind Settings > Security >
-         *     Trust: each slice is normalized by its own rule and stored with the
-         *     reason; enabling a slice without its required data is refused.
-         *     Sealed activation secrets are accepted here and never returned.
+         * Save trust activation settings (System Admin; test-before-activation gate)
+         * @description Activation is OFF by default in settings_registry (trust.key_provider imposed=false). Sealed secret fields are write-only, never returned; imposing a provider probes every external purpose first and refuses the whole save on failure.
          */
         post: operations["saveTrustSettings"];
         delete?: never;
@@ -54720,12 +54670,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Live test of the external signer for one purpose, before or after imposing it
-         * @description 0.15.12524. Signs a probe through the draft-or-stored HSM/KMS
-         *     provider for the named purpose over the SSRF-pinned transport;
-         *     local signing is not a provider test, testing never imposes the
-         *     provider, and imposing it in the settings door re-runs this probe
-         *     and refuses the save when it fails.
+         * Live HSM/KMS/PKCS11 connection test (System Admin)
+         * @description Draft provider/key_id/endpoint/key_version/secret from the screen or the stored ones; testing never imposes the provider and never returns the secret.
          */
         post: operations["testTrustKeyProvider"];
         delete?: never;
@@ -54785,6 +54731,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trust/seal/rewrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry) */
+        post: operations["trustSealRewrap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/trust/secrets/wipe": {
         parameters: {
             query?: never;
@@ -54794,14 +54757,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Wipe a sealed trust activation secret (or the whole OAuth slice) and deactivate it
-         * @description Quota 3 trust activation. Sealed secrets are never returned; wipe
-         *     deletes the secret row and the entered activation config and
-         *     deactivates the slice. kind oauth_service deletes every OAuth
-         *     service client and resets the entered OAuth config to the inert
-         *     defaults, so re-enabling resurrects nothing.
-         */
+        /** Wipe a sealed trust secret and deactivate its slice (System Admin) */
         post: operations["wipeTrustSecret"];
         delete?: never;
         options?: never;
@@ -54818,11 +54774,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Issue a verifiable credential server-side (QR payload)
-         * @description Quota 3 trust activation. Sealed secrets are never returned; wipe
-         *     deletes the secret row and deactivates the slice.
-         */
+        /** Issue a verifiable credential (System Admin) */
         post: operations["issueTrustVc"];
         delete?: never;
         options?: never;
@@ -54839,11 +54791,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Verify a presented verifiable credential
-         * @description Quota 3 trust activation. Sealed secrets are never returned; wipe
-         *     deletes the secret row and deactivates the slice.
-         */
+        /** Verify a verifiable credential */
         post: operations["verifyTrustVc"];
         delete?: never;
         options?: never;
@@ -54860,11 +54808,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Live verifiable-credential issue/verify test
-         * @description Quota 3 trust activation. Sealed secrets are never returned; wipe
-         *     deletes the secret row and deactivates the slice.
-         */
+        /** Live verifiable-credential test (System Admin) */
         post: operations["testTrustVc"];
         delete?: never;
         options?: never;
@@ -54876,7 +54820,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description Conditional trust slices status (0.15.12524): key registry, rotation alerts and the key-provider, verifiable-credential and OAuth settings; no private material, secret or hash is returned. */
         TrustStatus: {
             keys?: components["schemas"]["TrustKeyRecord"][];
             rotation_alerts?: {
@@ -54885,6 +54828,7 @@ export interface components {
             key_rotation?: {
                 [key: string]: unknown;
             };
+            /** @description imposed=false by default; by_purpose entries carry provider, key_id, endpoint and key_version only, never a secret. */
             key_provider?: {
                 [key: string]: unknown;
             };
@@ -54894,6 +54838,7 @@ export interface components {
             oauth_service?: {
                 [key: string]: unknown;
             };
+            /** @description Presence flags only; sealed values are never returned. */
             activation_secrets?: {
                 [key: string]: boolean;
             };
@@ -54975,7 +54920,7 @@ export interface components {
             note?: string;
         };
         TrustOAuthTokenInput: {
-            /** @constant */
+            /** @enum {string} */
             grant_type: "client_credentials";
             /** Format: uuid */
             client_id: string;
@@ -55001,6 +54946,19 @@ export interface components {
             /** Format: uuid */
             client_id: string;
         };
+        TrustOAuthTestInput: {
+            token_ttl_seconds?: number;
+            default_quota_per_minute?: number;
+        };
+        TrustOAuthTestResult: {
+            ok?: boolean;
+            scope?: string;
+            token_ttl_seconds?: number;
+            default_quota_per_minute?: number;
+            enabled?: boolean;
+            /** Format: date-time */
+            tested_at?: string;
+        };
         TrustDeviceRevokeInput: {
             device_id: string;
             /** Format: uuid */
@@ -55021,7 +54979,7 @@ export interface components {
             device_id: string;
             wipe_recorded: boolean;
         };
-        /** @description One trust settings save: any subset of slices, each normalized by its own rule; sealed secret values are write-only. */
+        /** @description One trust settings save; sealed secret values are write-only and never returned. */
         TrustSettingsInput: {
             reason: string;
             key_rotation?: {
@@ -55041,12 +54999,17 @@ export interface components {
             vc_signing_key_pem?: string;
             vc_generate_key?: boolean;
             clear_vc_secret?: boolean;
+            excel_signing_key?: string;
+            excel_signing_old_keys?: string[];
+            vendor_public_key_pem?: string;
+            license_public_key_pem?: string;
         };
-        /** @description Draft provider/key_id/endpoint/secret from the screen test before activation; omitted fields use the stored ones. Testing never imposes the provider. */
+        /** @description Draft provider/key_id/endpoint/key_version/secret test before activation; omitted fields use stored ones. Testing never imposes the provider. */
         TrustKeyProviderTestInput: {
-            purpose: string;
             /** @enum {string} */
-            provider?: "hsm" | "kms" | "pkcs11";
+            purpose: "report_seal" | "qr_label" | "excel_template" | "vendor_update" | "vendor_license" | "mobile_signing" | "file_encryption" | "context";
+            /** @enum {string} */
+            provider?: "hsm" | "kms" | "pkcs11" | "aws_kms" | "azure_key_vault" | "gcp_kms" | "vault";
             key_id?: string;
             endpoint?: string;
             key_version?: number;
@@ -55060,20 +55023,6 @@ export interface components {
             imposed?: boolean;
             /** Format: date-time */
             tested_at: string;
-        };
-        /** @enum {string} */
-        TrustOAuthTestInput: {
-            token_ttl_seconds?: number;
-            default_quota_per_minute?: number;
-        };
-        TrustOAuthTestResult: {
-            ok?: boolean;
-            scope?: string;
-            token_ttl_seconds?: number;
-            default_quota_per_minute?: number;
-            enabled?: boolean;
-            /** Format: date-time */
-            tested_at?: string;
         };
         TrustSecretWipeInput: {
             /** @enum {string} */
@@ -55117,6 +55066,7 @@ export interface components {
             /** Format: date-time */
             tested_at?: string;
         };
+        /** @enum {string} */
         QrEntityType: "site" | "warehouse_lot" | "warehouse_serial" | "tools_equipment" | "vehicle" | "as_built" | "deliverables";
         /** @enum {string} */
         QrLabelSize: "small" | "medium" | "large" | "thermal_58" | "thermal_80";
@@ -100007,56 +99957,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    authLogin: {
-        parameters: {
-            query?: {
-                /** @description Email, 4-digit employee ID, or phone in E.164 (`+2189...`). Anything else is treated as no match. */
-                identifier?: string;
-                /** @description App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another. */
-                return_to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirect to the Entra authorize endpoint. */
-            302: {
-                headers: {
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    authCallback: {
-        parameters: {
-            query: {
-                code: string;
-                state: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Session cookie set; redirect to the app (or to the employee-ID page on first sign-in). */
-            302: {
-                headers: {
-                    "Set-Cookie"?: string;
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getSession: {
         parameters: {
             query?: never;
@@ -100127,85 +100027,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    startStepUp: {
-        parameters: {
-            query: {
-                /** @description App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another. */
-                return_to: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirect to Entra. */
-            302: {
-                headers: {
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    stepUpCallback: {
-        parameters: {
-            query: {
-                code: string;
-                state: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Step-up recorded (`stepup_at`), redirect to `return_to`. */
-            302: {
-                headers: {
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    breakGlassLogin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    username: string;
-                    /** Format: password */
-                    password: string;
-                    totp: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Signed in (session cookie set, max 60 minutes). */
-            200: {
-                headers: {
-                    "Set-Cookie"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -105446,25 +105267,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    touchMyPresence: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Touched. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
         };
     };
     getChannelsFeaturesSettings: {
@@ -115007,29 +114809,6 @@ export interface operations {
             410: components["responses"]["Gone"];
         };
     };
-    listSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["Setting"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getClientSetup: {
         parameters: {
             query?: never;
@@ -120916,28 +120695,6 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getBiODataMetadata: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The CSDL document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/xml": string;
-                };
-            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
@@ -133621,129 +133378,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listInitiationResourceDrafts: {
-        parameters: {
-            query?: {
-                initiation_card_ref?: string;
-                status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Drafts visible to the caller (own, or review/approve scope). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved draft with its lifecycle status. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The draft. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    transitionInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    action: "submit_review" | "approve" | "reject" | "undo";
-                    current_version?: number;
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The draft after the transition, with triggers. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -150102,294 +149736,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    listGeneratedForms: {
-        parameters: {
-            query?: {
-                site_id?: string;
-                form_kind?: components["schemas"]["FormKind"];
-                status?: "prepared" | "generated" | "voided";
-                number?: string;
-                limit?: components["parameters"]["Limit"];
-                /** @description Opaque cursor from `page.next_cursor`. */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Forms. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageEnvelope"] & {
-                        items?: components["schemas"]["GeneratedForm"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    prepareGeneratedForm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GeneratedFormInput"];
-            };
-        };
-        responses: {
-            /** @description Prepared. */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getGeneratedForm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Form. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updateGeneratedForm: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GeneratedFormPatch"];
-            };
-        };
-        responses: {
-            /** @description Updated. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    generateFormPdf: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Generated. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    voidGeneratedForm: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoidFormRequest"];
-            };
-        };
-        responses: {
-            /** @description Voided. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoidFormResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    downloadGeneratedForm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The PDF. */
-            200: {
-                headers: {
-                    "Content-Disposition"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    listFormTemplates: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Templates. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["FormTemplate"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    uploadFormTemplateVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Form kind. */
-                form_kind: components["parameters"]["FormKindPath"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description New current version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FormTemplate"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            413: components["responses"]["PayloadTooLarge"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listLibraryForms: {
         parameters: {
             query?: {
@@ -155351,59 +154697,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    getNotificationPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Preferences. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["NotificationPreference"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setNotificationPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    items: components["schemas"]["NotificationPreference"][];
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["NotificationPreference"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listSystemLog: {
         parameters: {
             query?: {
@@ -155691,145 +154984,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getMilestonePipeline: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pipeline. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MilestonePipeline"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getKpiByRegion: {
-        parameters: {
-            query?: {
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Per region. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KpiByRegion"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getDelayAttribution: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Attribution. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DelayAttribution"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getHealthIndex: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Index. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthIndex"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getFinalClosureKpi: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description KPI. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinalClosureKpi"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     listDashboardShareLinks: {
@@ -181084,6 +180238,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     trustRegisterKey: {
@@ -181164,7 +180319,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -181219,7 +180373,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -181245,6 +180398,7 @@ export interface operations {
                     "application/json": components["schemas"]["TrustOAuthToken"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
@@ -181256,11 +180410,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["TrustOAuthTestInput"];
             };
         };
         responses: {
@@ -181270,9 +180422,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TrustOAuthTestResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -181331,7 +180481,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -181396,6 +180545,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        requestBody?: never;
         responses: {
             /** @description Vault created */
             200: {
@@ -181416,6 +180566,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        requestBody?: never;
         responses: {
             /** @description Unlocked */
             200: {
@@ -181436,6 +180587,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        requestBody?: never;
         responses: {
             /** @description Locked */
             200: {
@@ -181447,6 +180599,36 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustSealRewrap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Re-wrap results with KEK metadata only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     wipeTrustSecret: {
