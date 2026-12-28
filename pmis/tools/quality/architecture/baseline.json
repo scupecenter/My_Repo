@@ -278,8 +278,8 @@
     "pmis/apps/api/src/pmo14/pmo14-benefits.service.ts"
   ],
   "moduleCycleCeilings": {
-    "maxSccCount": 2,
+    "maxSccCount": 1,
     "maxSccSize": 38,
-    "note": "Recorded 2026-12-21 (item 12) on exact head ee6f322d: SCCs 2, largest 41 measured by CI architecture gate. Shrunk 2026-12-24 on main 77cf89368f06: the four incoming edges to settings/ were removed (settings-engine door and system-identifier moved to platform/ and common/, gis/perf provider shims unwired from settings), so settings leaves the cycle and the largest SCC measures 38 with 2 SCCs. Shrink-only; never raise for new code."
+    "note": "Recorded 2026-12-21 (item 12) on exact head ee6f322d: SCCs 2, largest 41 measured by CI architecture gate. Shrunk 2026-12-24 on main 77cf89368f06: the four incoming edges to settings/ were removed (settings-engine door and system-identifier moved to platform/ and common/, gis/perf provider shims unwired from settings), so settings leaves the cycle and the largest SCC measures 38 with 2 SCCs. Shrink-only; never raise for new code. Shrunk 2026-12-28 on main 2cbcc43baa7a: the common+config cycle (ScanConfig type now owned by common/scan-config, config imports it) and the connect-mobile+security-completion cycle (push-crypto sealing helper moved to common/, both sides import it from there) are broken, so 1 SCC of 38 remains; ceilings shrink-only, never raise."
   }
 }

@@ -8,7 +8,7 @@ import { JobRunsService } from '../jobs/job-runs.service';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount,
   type FcmServiceAccount, type MobilePushData,
-} from './push-crypto';
+} from '../common/push-crypto';
 import { emitMobileOutbox } from './mobile-outbox';
 import { sanitizePushPayload } from './mobile-role-companion.rules';
 

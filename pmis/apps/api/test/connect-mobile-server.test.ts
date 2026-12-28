@@ -9,7 +9,7 @@ import { MobilePushService } from '../src/connect-mobile/mobile-push.service';
 import { ConnectMobileService } from '../src/connect-mobile/connect-mobile.service';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount, sealPushKey,
-} from '../src/connect-mobile/push-crypto';
+} from '../src/common/push-crypto';
 import { tokenMayCall } from '../src/auth/token-routes';
 
 /**

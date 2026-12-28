@@ -9,7 +9,7 @@ import { ProblemException, problems } from '../common/problem';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { parse } from '../common/zod';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { openPushKey, sealPushKey } from '../connect-mobile/push-crypto';
+import { openPushKey, sealPushKey } from '../common/push-crypto';
 import { DbCallService } from '../db/db-call.service';
 import { applyContext, jobContext } from '../common/context';
 import { makeVault } from '../integrations/framework/secret-vault';
