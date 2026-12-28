@@ -226,7 +226,7 @@ WHERE nullif(editor ->> 'label_en', '') IS NULL OR nullif(editor ->> 'label_ar',
 -- 2. One central guard trigger, reading guard + validation from the registry
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.settings_guarded_keys() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   k text;
   reg public.settings_registry%ROWTYPE;
@@ -239,10 +239,13 @@ BEGIN
         USING ERRCODE = 'insufficient_privilege';
     END IF;
   END LOOP;
-  -- Declared validation rules are enforced at the table, not only in the write
-  -- door, so a direct write cannot store a value the registry forbids. The
-  -- migration/seeding role is exempt (fresh-install seeds predate declarations).
-  IF TG_OP IN ('INSERT', 'UPDATE') AND NOT public.app_is_seeding() THEN
+  -- Declared validation rules are enforced at the table for direct writes, so
+  -- a write outside the audited door cannot store a value the registry
+  -- forbids; the audited door validates with its own schema in admin path,
+  -- and the migration/seeding role is exempt (fresh-install seeds predate
+  -- declarations). SECURITY DEFINER: the registry read runs as the function
+  -- owner, never as the application role (which has no registry access).
+  IF TG_OP IN ('INSERT', 'UPDATE') AND NOT public.app_is_seeding() AND NOT public.app_in_admin_path() THEN
     SELECT * INTO reg FROM public.settings_registry WHERE key = NEW.key;
     IF FOUND AND coalesce(reg.validation, '{}'::jsonb) <> '{}'::jsonb THEN
       err := public.settings_validate_value(NEW.key, NEW.value);
@@ -335,7 +338,9 @@ DO $$ BEGIN
   END IF;
 END $$;
 DROP POLICY IF EXISTS rls_seed_write ON public.settings_history;
-CREATE POLICY rls_seed_write ON public.settings_history FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_seed_write ON public.settings_history FOR ALL
+  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner
+  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 REVOKE ALL ON public.settings_history FROM PUBLIC;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
@@ -455,7 +460,7 @@ BEGIN
       OR (s.scope = 'user' AND s.scope_id = actor::text))
     ORDER BY CASE s.scope WHEN 'global' THEN 1 WHEN 'tenant' THEN 2 WHEN 'project' THEN 3 WHEN 'role' THEN 4 ELSE 5 END
   LOOP layers := layers || jsonb_build_object('scope', r.scope, 'scope_id', r.scope_id,
-      'value', CASE WHEN p_domain = 'plc22' AND r.scope IN ('role','user') AND p_key = 'plc22.creation'
+      'value', CASE WHEN p_domain = 'plc22' AND r.scope IN ('role','user') AND p_key IN ('plc22.creation')
                     THEN r.value - 'initiation' ELSE r.value END,
       'version', r.version, 'updated_at', r.updated_at); END LOOP;
   RETURN jsonb_build_object('key', p_key, 'project', p_project, 'layers', layers,
@@ -560,7 +565,7 @@ BEGIN
   -- Initiation/Steering governance policy is stored policy set under
   -- admin.settings.edit on global/tenant/project only; the role and user
   -- layers can never carry or relax it (one rule in every reader).
-  IF p_key = 'plc22.creation' AND p_value ? 'initiation' THEN
+  IF p_key IN ('plc22.creation') AND p_value ? 'initiation' THEN
     IF p_scope IN ('role','user') THEN
       RAISE EXCEPTION 'plc22: initiation governance policy cannot be saved in the role or user settings layer'
         USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -716,13 +721,28 @@ INSERT INTO public.settings_registry (key, group_name, kind, default_value, owne
 VALUES
   ('automation.suite', 'automation', 'object', '{}'::jsonb, 'auto_suite_settings_save', '/settings/automation-suite',
    'Automation suite configuration; its sealed secret stays in automation_suite_settings and never enters a registry value.', 'settings unification (9999996)', now(), true),
-  ('integrations.external', 'integrations', 'object', '{}'::jsonb, NULL, '/settings/integrations',
+  ('integrations.external', 'integrations', 'object', '{}'::jsonb, 'ext_setting_save', '/settings/integrations',
    'External integration settings per kind; sealed secrets stay in ext_integration_settings.', 'settings unification (9999996)', now(), true),
-  ('notifications.transport', 'notifications', 'object', '{}'::jsonb, NULL, '/settings/notifications',
+  ('notifications.transport', 'notifications', 'object', '{}'::jsonb, 'admin_save_notification_transport', '/settings/notifications',
    'Notification transport settings per channel; sealed secrets stay in notification_transport_settings.', 'settings unification (9999996)', now(), true),
   ('steering.committee', 'steering', 'object', '{}'::jsonb, 'steering_settings_save', '/settings/steering',
    'Per-committee steering configuration with exceptions and expiry; stored per committee in steering_committee_settings.', 'settings unification (9999996)', now(), false)
 ON CONFLICT (key) DO NOTHING;
+-- Owner door and editor section declared for every remaining-table key, also
+-- where the row already existed unverified: completeness must stay empty and
+-- no key may count as screen-less.
+UPDATE public.settings_registry r SET
+  owner_door = coalesce(r.owner_door, m.door),
+  editor = coalesce(r.editor, '{}'::jsonb) || jsonb_build_object(
+    'control', coalesce(nullif(r.editor ->> 'control', ''), 'json'),
+    'section', coalesce(nullif(r.editor ->> 'section', ''), m.section))
+  FROM (VALUES
+    ('automation.suite', 'auto_suite_settings_save', 'automation/suite'),
+    ('integrations.external', 'ext_setting_save', 'integrations/external'),
+    ('notifications.transport', 'admin_save_notification_transport', 'notifications/transport'),
+    ('steering.committee', 'steering_settings_save', 'steering/committee')
+  ) AS m(key, door, section)
+ WHERE r.key = m.key;
 
 -- ---------------------------------------------------------------------------
 -- 5. Engine keys + coverage doors (Settings > Registry screen)
@@ -828,6 +848,24 @@ BEGIN
     END IF;
     EXECUTE patched;
   END LOOP;
+END $$;
+
+-- plc22_initiation_policy (12083) reads the initiation policy layers from
+-- the dropped plc22_settings pair: point its live definition at the unified
+-- store (domain = 'plc22'), failing loudly if it still references the pair.
+DO $$
+DECLARE def text; patched text;
+BEGIN
+  BEGIN def := pg_get_functiondef('public.plc22_initiation_policy(text)'::regprocedure);
+  EXCEPTION WHEN OTHERS THEN RETURN; END;
+  IF position('plc22_settings' IN def) = 0 THEN RETURN; END IF;
+  patched := replace(def, 'FROM public.plc22_settings', 'FROM public.settings_scoped');
+  patched := replace(patched, 'WHERE key =',
+                              'WHERE domain = ''plc22'' AND key =');
+  IF position('plc22_settings' IN patched) > 0 OR patched = def THEN
+    RAISE EXCEPTION '9999996: plc22_initiation_policy still references plc22_settings; refusing to leave it on the dropped pair';
+  END IF;
+  EXECUTE patched;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
