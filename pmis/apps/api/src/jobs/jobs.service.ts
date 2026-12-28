@@ -380,13 +380,13 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (automation_reliability) is seeded OFF, the activation lock.
     const reliability = await this.automationReliabilityTick();
     if (reliability > 0) result.automationReliability = reliability;
-    // PMO-11 (12864): PLC governance escalation on the hourly step; its own
+    // PMO-11 (999616): PLC governance escalation on the hourly step; its own
     // registry row (plc_governance, seeded ON) is the admin switch and the
     // SQL door returns at once while pmo.plc.governance.enabled=false.
     // A timeout escalates, never approves.
     const plcGov = await this.plcGovernanceTick();
     if (plcGov > 0) result.plcGovernance = plcGov;
-    // PMO-08 (12861): control-tower scan + SLA escalation hourly, same
+    // PMO-08 (999613): control-tower scan + SLA escalation hourly, same
     // pattern; registry row pmo_control_tower seeded ON, the predictive
     // settings switch is the second gate inside the SQL door.
     const tower = await this.controlTowerTick();
@@ -534,7 +534,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** PMO-11: one hourly PLC governance escalation pass (12864 SQL door). Never throws, never approves. */
+  /** PMO-11: one hourly PLC governance escalation pass (999616 SQL door). Never throws, never approves. */
   private async plcGovernanceTick(): Promise<number> {
     let n: number | null = 0;
     const ran = await gated(this.db, 'plc_governance', async () => {
@@ -548,7 +548,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** PMO-08: one hourly control-tower scan/escalation pass (12861 SQL door). Never throws. */
+  /** PMO-08: one hourly control-tower scan/escalation pass (999613 SQL door). Never throws. */
   private async controlTowerTick(): Promise<number> {
     let n: number | null = 0;
     const ran = await gated(this.db, 'pmo_control_tower', async () => {

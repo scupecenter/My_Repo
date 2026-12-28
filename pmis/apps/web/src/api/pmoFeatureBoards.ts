@@ -5,7 +5,7 @@ import { api } from "./client";
  * API and tables but no screen. One generic board hook per family; the
  * PmoControl page renders each family from its field/action config. */
 export type BoardRow = Record<string, unknown> & { id?: string };
-export interface BoardList { items: BoardRow[]; [key: string]: unknown }
+interface BoardList { items: BoardRow[]; [key: string]: unknown }
 
 const KEY = "pmoFeatureBoards";
 
@@ -48,7 +48,7 @@ export const usePmoRefs = () =>
     queryFn: () => api.get<Record<string, unknown>>("/pmo-features/refs"),
   });
 
-export interface RefOption { id: string; label: string }
+interface RefOption { id: string; label: string }
 export function refOptions(refs: Record<string, unknown> | undefined, ...keys: string[]): RefOption[] {
   for (const k of keys) {
     const v = refs?.[k];

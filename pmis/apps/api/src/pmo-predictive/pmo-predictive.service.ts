@@ -74,7 +74,7 @@ export class PmoPredictiveService {
       return Number.isFinite(n) && n >= 0 ? n : null;
     };
     const tower = await this.tower(auth);
-    // PMO-09: live portfolio SPI/CPI from approved baselines (12863 door);
+    // PMO-09: live portfolio SPI/CPI from approved baselines (999615 door);
     // null only when PV/AC is 0, with the exclusion reason kept then.
     const evm = !inScope ? null : await this.one<{ spi: number | null; cpi: number | null;
       ev: number; pv: number; ac: number; coverage_pct: number | null } | null>(

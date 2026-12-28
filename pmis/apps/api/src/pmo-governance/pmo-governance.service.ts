@@ -124,7 +124,7 @@ export class PmoGovernanceService {
     return resolveAuthority(await this.authorityMatrix(),
       { kind, amount: amt, currency: currency ?? null, schedule_delta_days: null });
   }
-  /** GET /pmo/governance/owner-map (PMO-14, 12933): one owner per subject. */
+  /** GET /pmo/governance/owner-map (PMO-14, 999617): one owner per subject. */
   async ownerMap(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     const rows = await this.one<JsonRow[]>(Prisma.sql`SELECT pmo_governance_owner_map_json() AS result`);

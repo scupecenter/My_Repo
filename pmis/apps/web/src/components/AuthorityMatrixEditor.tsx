@@ -7,16 +7,16 @@ import { usePmoCoreGet } from "@/api/pmoCore";
  * notify role multi-selects with source (committee:/system:), amount,
  * currency, days, tolerance %, always-committee. No JSON on screen.
  * Recommended presets and a test-a-decision box over the route door. */
-export interface AuthorityRow {
+interface AuthorityRow {
   kind: string; approver_roles: string[]; recommender_roles: string[]; notify_roles: string[];
   max_amount: number | null; currency: string | null; max_schedule_days: number | null;
   tolerance_pct: number; always_committee: boolean;
 }
 export interface AuthorityMatrix { enabled: boolean; rows: AuthorityRow[] }
 
-export const AUTHORITY_KINDS = ["business_case", "charter", "plan", "report", "risk", "change",
+const AUTHORITY_KINDS = ["business_case", "charter", "plan", "report", "risk", "change",
   "gate", "gate_pmbok", "gate_prince2", "waiver", "reprioritization", "investment", "document", "other"];
-export const AUTHORITY_ROLES = [
+const AUTHORITY_ROLES = [
   "committee:chair", "committee:vice_chair", "committee:member", "committee:sponsor",
   "committee:pmo_secretary", "committee:presenter", "committee:observer",
   "system:PMO_MANAGER", "system:SYSTEM_ADMIN", "system:PROJECT_MANAGER", "system:PROGRAMME_MANAGER",

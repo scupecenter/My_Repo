@@ -116,7 +116,7 @@ function GateAssuranceCard() {
   const [reason, setReason] = useState('');
   const v = { enabled: false, require_independent_assurer: true, assurance_expiry_days: 90,
     evidence_require_hash: true, evidence_requires_document: false, ...(q.data?.value ?? {}), ...draft };
-  const check = (key: string) => (
+  const check = (key: 'enabled' | 'require_independent_assurer' | 'evidence_require_hash' | 'evidence_requires_document') => (
     <label className="flex items-center gap-2 text-sm">
       <input type="checkbox" checked={v[key] === true}
         onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })} />

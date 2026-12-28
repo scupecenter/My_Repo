@@ -9,7 +9,7 @@ import { useToast } from "@/components/Toast";
 /** PMO-12/07: Authority tab on the Steering Committee page — delegations,
  * alternates, revocations with user/role pickers and expiry chips, the
  * recommended authority matrix, and the governance.project_board_*
- * controls. Expiry notices run from the delegation tick (12864). */
+ * controls. Expiry notices run from the delegation tick (999616). */
 function expiryChip(row: BoardRow): string {
   const end = String(row.valid_to ?? row.expires_at ?? "");
   if (!end) return "";

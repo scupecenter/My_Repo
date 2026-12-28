@@ -1431,7 +1431,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
     }).strict(), raw);
     await this.settings(auth);
     // PMO-05: stored pmo.value_control (infra_readiness + health_index only
-    // after 12863) merged over the constant defaults; the retired
+    // after 999615) merged over the constant defaults; the retired
     // control_tower/early_warning/reprioritization sections live in
     // pmo.predictive_control / pmo.reprioritization.
     const storedRows = await this.door.queryRows<{ j: Record<string, unknown> | null }[]>`
