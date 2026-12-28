@@ -55,7 +55,7 @@ ALTER TABLE public.automation_event_outbox
   ADD COLUMN IF NOT EXISTS max_attempts integer NOT NULL DEFAULT 5 CHECK (max_attempts BETWEEN 1 AND 20),
   ADD COLUMN IF NOT EXISTS replay_of uuid,
   ADD COLUMN IF NOT EXISTS subject_key text;
-ALTER TABLE public.automation_event_outbox DROP CONSTRAINT IF NOT EXISTS automation_event_outbox_status_check;
+ALTER TABLE public.automation_event_outbox DROP CONSTRAINT IF EXISTS automation_event_outbox_status_check;
 ALTER TABLE public.automation_event_outbox ADD CONSTRAINT automation_event_outbox_status_check
   CHECK (status IN ('pending','processing','done','no_listener','suppressed','dead'));
 CREATE INDEX IF NOT EXISTS automation_event_outbox_channel_due
