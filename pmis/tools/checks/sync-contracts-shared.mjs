@@ -67,7 +67,13 @@ export function syncContracts(root, checkOnly = false) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+  // Repo root (pmis/ below it) or the pmis/ folder itself as root (the API
+  // Docker image copies pmis/ to /src, so this file sits at
+  // /src/tools/checks/ and the root is two levels up, not three).
+  const here = dirname(fileURLToPath(import.meta.url));
+  const root = [resolve(here, '../../..'), resolve(here, '../..')]
+    .find((c) => existsSync(join(c, 'pmis/packages/contracts'))
+      || existsSync(join(c, 'packages/contracts'))) || resolve(here, '../../..');
   const checkOnly = process.argv.includes('--check');
   const failures = syncContracts(root, checkOnly);
   if (failures.length) {

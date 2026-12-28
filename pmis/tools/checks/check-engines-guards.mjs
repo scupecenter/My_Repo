@@ -20,6 +20,12 @@
  *     being gitignored fails.
  *  4. OpenAPI baseline: contract operations without a controller only
  *     shrink from 29 measured lines (audit text said 28) (check-openapi-routes.mjs owns the exact match).
+ *     All 29 are already owned, so no parallel controller is built here:
+ *     28 contract-only operations are deleted by #4512 (auth 5, dashboard 5,
+ *     form-templates 2, generated-forms 7, me 3, pmo drafts 4, settings 1,
+ *     bi odata 1) and PATCH /groups/{group_id} is served by #4509 (the pmo
+ *     drafts deletion is also in #4505). The baseline number stays 29 until
+ *     those carriers merge, then it is deleted down to 0 in the union.
  *  5. Dead web exports: zero. The 240-row baseline (552 exports in total,
  *     incl. rows the stale baseline had missed) was de-exported; the
  *     baseline file is empty and any new dead export fails
@@ -70,11 +76,11 @@ export const BASELINES = {
     ['pmis/apps/api/src/reports/report-template.ts', 'pmis/packages/contracts/src/shared/report-template.ts'],
     ['pmis/apps/api/src/wiki/wiki.types.ts', 'pmis/packages/contracts/src/shared/wiki.types.ts'],
   ],
-  openapiUnserved: 29, // measured lines; audit text said 28
+  openapiUnserved: 29, // measured lines; all 29 owned by #4512/#4509/#4505, delete to 0 when they merge
   deadWebExports: 0,
   shamEpmMentions: 126, // measured on main 7391012; PR5 (item 330) shrinks it to 46, then delete down
-  settingsTables: 18, // measured: distinct *settings* CREATE TABLE in migrations
-  distinctTriggers: 672, // measured: distinct CREATE TRIGGER names in migrations (audit 372 = live settings guard triggers, unified by 9999991)
+  settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
+  distinctTriggers: 672, // measured live triggers (created minus dropped, migration order; audit 372 = settings guard triggers, unified to 1 by #4529 9999996), delete down in the union
   controllerRoutes: 3060, // measured: @(Get|Post|Put|Patch|Delete) in api controllers (audit 254 = settings routes subset)
 };
 
@@ -97,14 +103,46 @@ export function checkEngines(root, baselines = BASELINES) {
   const apiFiles = walk(apiSrc, ['.ts']);
 
   // 1. engine duplication: outbox/queue tables in migrations
-  const migFiles = walk(join(root, 'pmis/apps/api/prisma/migrations'), ['.sql']);
-  const tables = new Set();
+  const migFiles = walk(join(root, 'pmis/apps/api/prisma/migrations'), ['.sql']).sort();
+  // Live objects, not history: migrations apply in name order, so a table or
+  // trigger a later migration drops no longer counts. Counting every CREATE
+  // ever written would fail the union that unifies (9999996 drops 10 domain
+  // settings tables and 375 per-key guard triggers, adds settings_history
+  // and the one central trigger) for doing exactly the unification.
+  const liveTables = new Set();
+  const liveTriggers = new Map(); // name -> guard-family flag
   for (const f of migFiles) {
-    for (const m of readFileSync(f, 'utf8').matchAll(
-      /CREATE TABLE(?: IF NOT EXISTS)?\s+(?:public\.)?"?([a-z0-9_]*(?:outbox|queue|deliveries)[a-z0-9_]*)/gi)) {
-      tables.add(m[1].toLowerCase());
+    const text = readFileSync(f, 'utf8');
+    const events = [];
+    for (const m of text.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+(?:public\.)?"?([a-z0-9_]+)/gi)) {
+      events.push([m.index, 'createTable', m[1].toLowerCase()]);
+    }
+    for (const m of text.matchAll(/DROP TABLE(?: IF EXISTS)?\s+(?:public\.)?"?([a-z0-9_]+)/gi)) {
+      events.push([m.index, 'dropTable', m[1].toLowerCase()]);
+    }
+    for (const m of text.matchAll(/CREATE TRIGGER\s+([a-z0-9_]+)[\s\S]{0,8000}?EXECUTE (?:FUNCTION|PROCEDURE)\s+(?:public\.)?([a-z0-9_]+)/gi)) {
+      events.push([m.index, 'createTrigger', m[1].toLowerCase(), m[2].toLowerCase() === 'settings_guarded_keys']);
+    }
+    for (const m of text.matchAll(/DROP TRIGGER(?: IF EXISTS)?\s+([a-z0-9_]+)/gi)) {
+      events.push([m.index, 'dropTrigger', m[1].toLowerCase()]);
+    }
+    // 9999996 drops every per-key guard trigger by function, not by name.
+    const guardDrop = text.indexOf("p.proname = 'settings_guarded_keys'");
+    if (guardDrop !== -1 && text.includes('DROP TRIGGER IF EXISTS %I ON public.settings')) {
+      events.push([guardDrop, 'dropGuardTriggers', '']);
+    }
+    events.sort((a, b) => a[0] - b[0]);
+    for (const [, kind, name, guard] of events) {
+      if (kind === 'createTable') { liveTables.add(name); }
+      else if (kind === 'dropTable') liveTables.delete(name);
+      else if (kind === 'createTrigger') liveTriggers.set(name, Boolean(guard));
+      else if (kind === 'dropTrigger') liveTriggers.delete(name);
+      else if (kind === 'dropGuardTriggers') {
+        for (const [n, g] of liveTriggers) if (g) liveTriggers.delete(n);
+      }
     }
   }
+  const tables = new Set([...liveTables].filter((n) => /(outbox|queue|deliveries)/.test(n)));
   counts.outboxTables = tables.size;
   for (const t of tables) {
     if (!baselines.outboxTables.includes(t)) {
@@ -190,23 +228,17 @@ export function checkEngines(root, baselines = BASELINES) {
     failures.push('relations-map.md / generate-diagrams.mjs pair broken (engines guard 9)');
   }
 
-  // 10. unification ratchets: settings tables / triggers / routes only shrink
-  const settingsTables = new Set();
-  const triggerNames = new Set();
-  for (const f of migFiles) {
-    const text = readFileSync(f, 'utf8');
-    for (const m of text.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+(?:public\.)?"?([a-z0-9_]*settings[a-z0-9_]*)/gi)) settingsTables.add(m[1].toLowerCase());
-    for (const m of text.matchAll(/CREATE TRIGGER\s+([a-z0-9_]+)/gi)) triggerNames.add(m[1].toLowerCase());
-  }
+  // 10. unification ratchets: live settings tables / triggers / routes only shrink
+  const settingsTables = new Set([...liveTables].filter((n) => n.includes('settings')));
   counts.settingsTables = settingsTables.size;
-  counts.distinctTriggers = triggerNames.size;
+  counts.distinctTriggers = liveTriggers.size;
   let routes = 0;
   for (const f of apiFiles) {
     if (/\.controller\.ts$/.test(rel(f))) routes += (readFileSync(f, 'utf8').match(/@(?:Get|Post|Put|Patch|Delete)\(/g) || []).length;
   }
   counts.controllerRoutes = routes;
   if (settingsTables.size > baselines.settingsTables) failures.push(`settings tables grew to ${settingsTables.size} (baseline ${baselines.settingsTables}): declare in settings_registry (engines guard 10)`);
-  if (triggerNames.size > baselines.distinctTriggers) failures.push(`distinct triggers grew to ${triggerNames.size} (baseline ${baselines.distinctTriggers}): emit through automation_emit_event (engines guard 10)`);
+  if (liveTriggers.size > baselines.distinctTriggers) failures.push(`live triggers grew to ${liveTriggers.size} (baseline ${baselines.distinctTriggers}): emit through automation_emit_event (engines guard 10)`);
   if (routes > baselines.controllerRoutes) failures.push(`controller routes grew to ${routes} (baseline ${baselines.controllerRoutes}): reuse an existing door (engines guard 10)`);
 
   return { failures, counts };

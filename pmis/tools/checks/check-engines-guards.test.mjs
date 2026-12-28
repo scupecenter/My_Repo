@@ -70,3 +70,22 @@ test('sham growth and missing canonical contract fail', () => {
   assert.match(failures.join('\n'), /Sham EPM mentions grew/);
   assert.match(failures.join('\n'), /canonical shared contract missing/);
 });
+
+test('live counting: dropped tables and guard triggers no longer count', () => {
+  const root = fixture({
+    'pmis/apps/api/prisma/migrations/1_a/migration.sql':
+      'CREATE TABLE public.ai48_settings (id int); CREATE TABLE public.settings (key text);'
+      + ' CREATE TRIGGER b_settings_x BEFORE INSERT ON settings FOR EACH ROW WHEN (NEW.key = \'x\') EXECUTE FUNCTION settings_guarded_keys();',
+    'pmis/apps/api/prisma/migrations/9999996_b/migration.sql':
+      "DROP TABLE public.ai48_settings; CREATE TABLE public.settings_history (id int);"
+      + " DO $$ BEGIN EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.settings', t) "
+      + "FROM pg_trigger tg JOIN pg_proc p ON p.oid = tg.tgfoid WHERE p.proname = 'settings_guarded_keys'; END $$;"
+      + ' CREATE TRIGGER b_settings_central_guard BEFORE INSERT ON settings FOR EACH ROW EXECUTE FUNCTION settings_guarded_keys();',
+    'pmis/tools/checks/openapi-routes-baseline.txt': '',
+    'pmis/tools/checks/dead-web-exports-baseline.txt': '',
+  });
+  const { failures, counts } = checkEngines(root, { ...BASELINES, contractsTwins: [] });
+  assert.deepEqual(failures, []);
+  assert.equal(counts.settingsTables, 2); // settings + settings_history, ai48_settings dropped
+  assert.equal(counts.distinctTriggers, 1); // the one central guard
+});
