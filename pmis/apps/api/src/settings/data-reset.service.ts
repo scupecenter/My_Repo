@@ -10,10 +10,10 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
-import { applyContext, type RequestContext } from '../logs/context';
+import { applyContext, jobContext, type RequestContext } from '../common/context';
 import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-files';
 import { MaintenanceService } from './maintenance.service';
-import { JobRunsService } from '../logs/job-runs.service';
+import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 
 type Json = Record<string, unknown>;
@@ -41,7 +41,7 @@ const reasonBody = z.object({ reason: z.string().max(2000) }).strict();
 const approveBody = z.object({ reason: z.string().max(2000), scope_hash: z.string().regex(/^[0-9a-f]{64}$/).optional() }).strict();
 const partsQuery = z.string().regex(/^[a-z_]{2,40}(,[a-z_]{2,40}){0,63}$/).optional();
 const runBody = z.object({ confirm_text: confirm }).strict();
-const settingsBody = z.object({ reason: z.string().max(2000), request_expiry_minutes: z.unknown(), backup_max_age_hours: z.unknown(), cooloff_minutes: z.unknown().optional() }).passthrough();
+const settingsBody = z.object({ reason: z.string().max(2000), request_expiry_minutes: z.number().int().min(1).max(10080), backup_max_age_hours: z.number().int().min(1).max(8760), cooloff_minutes: z.number().int().min(0).max(10080).optional() }).strict();
 
 /** How long the database part of a run may take (one transaction). */
 const RUN_TIMEOUT_MS = 60 * 60 * 1000;
@@ -93,7 +93,15 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     // Report2 A2: the timer pass writes one job_runs row; the request-path call from state() does not.
     const run = record ? await this.runs.start('data_reset_cooloff') : null;
     try {
-      const rows = await this.db.client.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT data_reset_cooloff_notify() AS n`);
+      // data_reset_cooloff_notify is an internal definer door (migration 9998):
+      // it refuses a call with no signed context. The timer and the state read
+      // have no user transaction, so run it in its own signed job context -
+      // calling it on the bare client silently returned 0 and the notice
+      // before the run was never sent (main CI, settings-data-reset).
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('data_reset_cooloff'));
+        return tx.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT data_reset_cooloff_notify() AS n`);
+      });
       const n = rows[0]?.n ?? 0;
       if (record) await this.runs.finish(run, 'ok', n, null);
       return n;

@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { PushService } from './push.service';
+import { parseLimit } from '../common/cursor';
 
 /** Web Push (contract 0.15.156, tag notifications). A person manages only their own browsers; the admin status is System Admin only. */
 @Controller()
@@ -28,5 +29,37 @@ export class PushController {
   @Get('admin/web-push')
   admin(@Auth() auth: AuthContext) {
     return this.push.adminStatus(auth);
+  }
+
+  @Get('admin/web-push/transport')
+  transport() {
+    return this.push.transport();
+  }
+
+  @Put('admin/web-push/transport')
+  saveTransport(@Body() body: unknown) {
+    return this.push.saveTransport(body);
+  }
+
+  @Post('admin/web-push/generate')
+  @HttpCode(200)
+  generate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.push.generateVapid(auth, body);
+  }
+
+  @Post('admin/web-push/test')
+  @HttpCode(200)
+  test(@Auth() auth: AuthContext) {
+    return this.push.testPush(auth);
+  }
+
+  @Get('admin/web-push/subscriptions')
+  subscriptions(@Auth() auth: AuthContext, @Query('limit') limit?: string) {
+    return this.push.adminSubscriptions(auth, parseLimit(limit ?? '200', 500));
+  }
+
+  @Delete('admin/web-push/subscriptions/:id')
+  removeSubscription(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.push.adminDeleteSubscription(auth, id, body);
   }
 }

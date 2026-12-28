@@ -1,0 +1,3 @@
+# PLC draft Ask persisted completion
+
+PLC-106 PLC-107 PLC-108 PLC-109 PLC-110 PLC-111 PLC-112 PLC-113 PLC-114 PLC-115 PLC-116: typed surface in place (Ask panel link + route ai/plc-draft-ask), stored hierarchical settings, scoped records with links/events/audit, notification outbox with DLQ, background trigger tick, real permission-grid checks with server-derived scope, acceptance/integration/RLS tests. No floating Ask over tables/forms/maps, no apply without mandatory Diff and authorised acknowledgement, version conflict stops with no overwrite, AI never sends/approves/activates/publishes/locks a baseline or writes externally. Also fixes the search14 controller service import path.

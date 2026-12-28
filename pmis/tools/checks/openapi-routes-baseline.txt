@@ -1,0 +1,5 @@
+# Contract operations no controller serves yet, one "METHOD /path" per line.
+# check-openapi-routes.mjs fails on any contract operation outside this list
+# and on any stale line here, so this file only shrinks: serving or removing
+# an operation deletes its line in the same change. A served route missing
+# from the contract has no baseline at all.

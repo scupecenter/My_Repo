@@ -51,7 +51,7 @@ describe('GET /auth/session and POST /auth/logout', () => {
 
     const out = await api.call('post', '/auth/logout');
     expect(out.status).toBe(204);
-    expect(String(out.headers['set-cookie'])).toMatch(/sham_session=;/);
+    expect(String(out.headers['set-cookie'])).toMatch(/workspace_session=;/);
     expect((await api.call('get', '/auth/session')).status).toBe(401);
     expect((await api.call('post', '/auth/logout')).status).toBe(401);
     const row = await db.query('SELECT revoked_at, revoke_reason FROM user_sessions WHERE user_id = $1', [u.id]);
@@ -88,11 +88,11 @@ describe('session lifetime (8 h idle sliding, 12 h absolute, revoke)', () => {
     expect((await api.call('get', '/me')).status).toBe(401);
   });
 
-  it('real activity slides the idle window; X-Sham-Live: 1 does not', async () => {
+  it('real activity slides the idle window; X-Workspace-Live: 1 does not', async () => {
     const api = await loggedIn(app, await makeUser(db, { assigned: true }));
     const old = "UPDATE user_sessions SET last_activity_at = now() - interval '3 hours' WHERE token_hash = $1";
     await db.query(old, [sha256Hex(api.token!)]);
-    expect((await api.call('get', '/auth/session', undefined, { 'X-Sham-Live': '1' })).status).toBe(200);
+    expect((await api.call('get', '/auth/session', undefined, { 'X-Workspace-Live': '1' })).status).toBe(200);
     expect((await sessionRow(api)).fresh).toBe(false);
     expect((await api.call('get', '/auth/session')).status).toBe(200);
     expect((await sessionRow(api)).fresh).toBe(true);
@@ -106,7 +106,7 @@ describe('session lifetime (8 h idle sliding, 12 h absolute, revoke)', () => {
     const out = await api.call('post', '/auth/logout');
     expect(out.status).toBe(204);
     const cookies = String(out.headers['set-cookie']);
-    expect(cookies).toMatch(/sham_session=;/);
+    expect(cookies).toMatch(/workspace_session=;/);
     expect(cookies).toMatch(/pmis_session=;/);
   });
 
@@ -119,7 +119,7 @@ describe('session lifetime (8 h idle sliding, 12 h absolute, revoke)', () => {
     const row = await sessionRow(api);
     expect(row.fresh).toBe(true);
     expect(row.current_screen).toBe('/projects/legacy');
-    expect((await api.call('get', '/auth/session', undefined, { 'X-Sham-Screen': '/projects/new', 'X-Pmis-Screen': '/projects/legacy' })).status).toBe(200);
+    expect((await api.call('get', '/auth/session', undefined, { 'X-Workspace-Screen': '/projects/new', 'X-Pmis-Screen': '/projects/legacy' })).status).toBe(200);
     expect((await sessionRow(api)).current_screen).toBe('/projects/new');
   });
 

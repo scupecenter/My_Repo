@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
 import { api, ApiError } from '@/api/client';
 import type { DocumentsQcSettings, SnagSeverityList } from '@/api/qc';
 import { SlotList } from '@/components/DocSlots';
@@ -9,7 +10,7 @@ import { snagError } from '@/components/SiteSnags';
 import { db, save } from '@/mocks/db';
 import { resetQcMocks } from '@/mocks/handlers.qc';
 import { siteIdOf } from '@/mocks/sites';
-import { renderApp, signIn } from '@/test/utils';
+import { renderApp, signIn, pickSelect, selectHasOption } from '@/test/utils';
 import { Site } from './Site';
 
 /**
@@ -26,7 +27,7 @@ async function raise(title: string): Promise<string> {
   const u = userEvent.setup();
   await u.click(await screen.findByTestId('snag-raise'));
   await u.type(await screen.findByTestId('snag-raise-title'), title);
-  await u.selectOptions(screen.getByTestId('snag-raise-severity'), await screen.findByRole('option', { name: 'Minor' }));
+  await pickSelect(u, screen.getByTestId('snag-raise-severity'), { name: 'Minor' });
   await u.click(screen.getByTestId('snag-raise-send'));
   const card = (await screen.findAllByTestId(/^snag-[0-9a-f-]{36}$/))[0]!;
   return card.dataset.testid!.replace('snag-', '');
@@ -84,12 +85,12 @@ describe('P6: QC snags', () => {
     renderApp(<SiteAt />, { route: `/sites/${SITE}?tab=snags`, locale: 'ar' });
     const u = userEvent.setup();
     await u.click(await screen.findByTestId('snag-raise'));
-    expect(await screen.findByRole('option', { name: 'رئيسية' })).toBeInTheDocument();
+    expect(await selectHasOption(u, screen.getByTestId('snag-raise-severity'), 'رئيسية')).toBe(true);
     expect(screen.getByText('الخطورة')).toBeInTheDocument();
   });
 
   it('says plainly why an approval is refused', () => {
-    const t = (k: string) => k;
+    const t = ((k: string) => k) as unknown as TFunction<'translation', undefined>;
     const err = new ApiError(403, { type: 'about:blank', title: 'x', status: 403, code: 'self_approval_forbidden' } as never);
     expect(snagError(t, err)).toBe('snags.err.self_approval_forbidden');
   });

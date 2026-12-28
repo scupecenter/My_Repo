@@ -5,7 +5,7 @@ import { useRegions } from '@/api/sites';
 import type { RegisterDefinition } from '@/api/types';
 import { showValue } from './RegisterFields';
 
-export type Shown = { text: string; raw: string | null };
+type Shown = { text: string; raw: string | null };
 export type ShowValue = (code: string, v: unknown) => Shown;
 
 const FLAG = /^(yes|no|na|n\/a)$/i;

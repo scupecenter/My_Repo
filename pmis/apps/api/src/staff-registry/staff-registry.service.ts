@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import ExcelJS from 'exceljs';
-import { randomUUID } from 'node:crypto';
+import { createExcelWorkbook, writeExcelWorkbookBuffer, type ExcelCell } from '../excel/excel-gateway';
+import { createHash, randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -13,21 +13,23 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { importMaxRows, type UploadedFile } from '../templates/upload.interceptor';
-import { guardXlsx, normalizeSpreadsheetPrefixes } from '../templates/xlsx-guard';
+import { importMaxRows, type UploadedFile } from '../imports/upload.interceptor';
+import { signTemplateIdentity, verifyTemplateIdentity } from '../imports/excel-identity';
+import { openWorkbook } from '../imports/import-runner';
+import { excelAuditContext } from '../imports/excel-security';
 
 type Json = Record<string, unknown>;
 
 const reason = z.string().trim().min(3).max(1000);
 const field = z.enum(['email', 'phone']);
-export const STAFF_PHONE_RE = /^\+218 9[0-9] [0-9]{3} [0-9]{4}$/;
+const STAFF_PHONE_RE = /^\+218 9[0-9] [0-9]{3} [0-9]{4}$/;
 const EMPLOYEE_ID = /^[0-9]{4}$/;
 
 /** TPL-STAFF (9103): the issued header row, in order. */
-export const STAFF_IMPORT_HEADERS = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'] as const;
+const STAFF_IMPORT_HEADERS = ['employee_id', 'name_en', 'name_ar', 'email', 'phone', 'position', 'team', 'main_role', 'region', 'status', 'notes'] as const;
 
 /** One spreadsheet cell as text; formulas and error cells read as empty so the row is reported, never evaluated. */
-function cellText(cell: ExcelJS.Cell): string | null {
+function cellText(cell: ExcelCell): string | null {
   const v = cell.value;
   if (v === null || v === undefined) return null;
   if (typeof v === 'string') return v;
@@ -289,7 +291,7 @@ export class StaffRegistryService {
    * drop-downs for team/region/status, instructions). Administrators only, like every registry door. */
   async importTemplate(): Promise<{ buffer: Buffer; fileName: string }> {
     await this.requireAdmin();
-    const wb = new ExcelJS.Workbook();
+    const wb = createExcelWorkbook('staff-registry');
     const data = wb.addWorksheet('Data');
     data.addRow([...STAFF_IMPORT_HEADERS]);
     data.getRow(1).font = { bold: true };
@@ -313,9 +315,23 @@ export class StaffRegistryService {
     ]);
     info.columns[0]!.width = 110;
     const tpl = wb.addWorksheet('_tpl');
-    tpl.addRows([['template_id', 'TPL-STAFF'], ['version', '1']]);
+    // Audit gap EXCEL-ROOT-04: the staff issuer signs its identity like every other issuer, so the
+    // upload door's verifyTemplateIdentity sees a signature (not legacy-unsigned) over the exact
+    // sheet set and the issued header row.
+    const issuedAt = new Date().toISOString();
+    const headerChecksum = createHash('sha256').update(STAFF_IMPORT_HEADERS.join('|'), 'utf8').digest('hex');
+    tpl.addRows([
+      ['template_id', 'TPL-STAFF'], ['version', '1'], ['kind', 'staff-registry'],
+      ['header_checksum', headerChecksum], ['field_set_hash', ''],
+      ['issued_by', ''], ['issued_at', issuedAt], ['prefilled', 'no'],
+      ...signTemplateIdentity({
+        template_id: 'TPL-STAFF', version: 1, kind: 'staff-registry', project_scope: 'staff-registry',
+        source: 'staff-registry', header_checksum: headerChecksum, field_set_hash: '',
+        sheets: wb.worksheets.map((w) => w.name), issued_by: '', issued_at: issuedAt, prefilled: false,
+      }),
+    ]);
     tpl.state = 'veryHidden';
-    const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+    const buffer = await writeExcelWorkbookBuffer('staff-registry', wb);
     return { buffer, fileName: 'TPL-STAFF.xlsx' };
   }
 
@@ -330,26 +346,23 @@ export class StaffRegistryService {
       throw new ProblemException(422, 'validation_failed', { detail: 'Send the filled TPL-STAFF template as the form field "file".', errors: [{ path: '/file', code: 'required', message: 'A file is required.' }] });
     }
     const reject = async (reasonCode: string, detail: string): Promise<never> => {
-      await this.syslog.write('warn', `template upload rejected: ${reasonCode}`,
-        { reason: reasonCode, detail, template_id: 'TPL-STAFF', file_name: file.originalname.slice(0, 200), size: file.size }, auth.user.id, requestId, 'template-check');
+      const audit = excelAuditContext('rejected',
+        { reason: reasonCode, detail, template_id: 'TPL-STAFF', file_name: file.originalname.slice(0, 200), size: file.size });
+      if (audit) await this.syslog.write('warn', `template upload rejected: ${reasonCode}`, audit, auth.user.id, requestId, 'template-check');
       throw new ProblemException(422, 'template_rejected', { detail, extra: { reason: reasonCode }, commit: true });
     };
-    const guard = guardXlsx(file.originalname, file.buffer);
-    if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? 'The file is not accepted.');
-    let wb = new ExcelJS.Workbook();
-    try {
-      await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
-    } catch {
-      const repacked = normalizeSpreadsheetPrefixes(file.buffer);
-      const plain = repacked && guardXlsx(file.originalname, repacked).ok ? repacked : null;
-      if (!plain) return reject('not_xlsx', 'The file could not be read as an .xlsx workbook.');
-      try { wb = new ExcelJS.Workbook(); await wb.xlsx.load(plain as unknown as ExcelJS.Buffer); }
-      catch { return reject('not_xlsx', 'The file could not be read as an .xlsx workbook.'); }
-    }
+    // Item 9: through the one engine — gate (scan + rate), allowlist guard, isolated worker probe.
+    const wb = await openWorkbook(file, (code, detail) => reject(code, detail), {
+      guardFallback: 'The file is not accepted.',
+      gate: { userId: auth.user.id, source: 'staff-registry-import' },
+      unreadable: 'The file could not be read as an .xlsx workbook.',
+    });
     const tplSheet = wb.worksheets.find((w) => w.name === '_tpl');
     if (!tplSheet) return reject('tpl_missing', 'This file is not an approved template: the hidden _tpl sheet is missing. Download TPL-STAFF from the staff registry.');
     const kv = new Map<string, string>();
     tplSheet.eachRow((row) => { const k = cellText(row.getCell(1)); if (k) kv.set(k, cellText(row.getCell(2)) ?? ''); });
+    const identity = verifyTemplateIdentity(kv, wb.worksheets.map((w) => w.name));
+    if (identity.status === 'invalid' || identity.status === 'missing') return reject('identity_signature_invalid', identity.detail);
     if (kv.get('template_id') !== 'TPL-STAFF') return reject('wrong_template', 'This file is not the TPL-STAFF template.');
     if (kv.get('version') !== '1') return reject('outdated_version', 'This file was made from a retired TPL-STAFF version. Download the template again.');
     const data = wb.worksheets.find((w) => w.name === 'Data') ?? wb.worksheets.find((w) => w.name !== '_tpl' && w.name !== 'Instructions');

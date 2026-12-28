@@ -6,13 +6,14 @@ import type { Session, TwoFactorEnrolment, UserDetail } from './types';
 
 type S = components['schemas'];
 export type MyProfile = S['MyProfile'];
-export type MyProfilePatch = S['MyProfilePatch'];
-export type MyTwoFactor = S['MyTwoFactor'];
-export type MySession = S['MySession'];
-export type EmailChangeRequest = S['EmailChangeRequest'];
+type MyProfilePatch = S['MyProfilePatch'];
+type MyTwoFactor = S['MyTwoFactor'];
+type MySession = S['MySession'];
+type MyTrustedDevice = S['MyTrustedDevice'];
+type EmailChangeRequest = S['EmailChangeRequest'];
 export type EmailChangeRequestAdmin = S['EmailChangeRequestAdmin'];
-export type EmailChangeStatus = S['EmailChangeStatus'];
-export type PhoneChangeRequest = S['PhoneChangeRequest'];
+type EmailChangeStatus = S['EmailChangeStatus'];
+type PhoneChangeRequest = S['PhoneChangeRequest'];
 export type PhoneChangeRequestAdmin = S['PhoneChangeRequestAdmin'];
 
 const PROFILE = ['my-profile'] as const;
@@ -156,5 +157,22 @@ export function useEndMyOtherSessions() {
   return useMutation<{ revoked_count: number }, ApiError, void>({
     mutationFn: () => api.post('/me/sessions/revoke-others', { body: {} }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['my-sessions'] }); },
+  });
+}
+
+/** 9632 (card 16): my trusted (known) devices and forgetting them (own rows only). */
+export const useMyTrustedDevices = () => useQuery({ queryKey: ['my-trusted-devices'], queryFn: () => api.get<{ items: MyTrustedDevice[] }>('/me/trusted-devices').then((r) => r.items) });
+export function useForgetMyTrustedDevice() {
+  const qc = useQueryClient();
+  return useMutation<{ revoked_count: number }, ApiError, string>({
+    mutationFn: (id) => api.post(`/me/trusted-devices/${id}/revocation`, { body: {} }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['my-trusted-devices'] }); },
+  });
+}
+export function useForgetAllMyTrustedDevices() {
+  const qc = useQueryClient();
+  return useMutation<{ revoked_count: number }, ApiError, void>({
+    mutationFn: () => api.post('/me/trusted-devices/revoke-all', { body: {} }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['my-trusted-devices'] }); },
   });
 }

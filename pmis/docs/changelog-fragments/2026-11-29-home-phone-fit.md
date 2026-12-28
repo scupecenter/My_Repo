@@ -1,4 +1,4 @@
 ## Home fits a phone screen
 
-### تعديل
-- الصفحة الرئيسية لا تتمرر أفقياً عند 390 بكسل: بطاقات الجداول القابلة للتمرير تحتوي الآن على كل ما بداخلها.
+### Changed
+- The home page does not scroll horizontally at 390 pixels: scrollable table cards now contain everything inside them.

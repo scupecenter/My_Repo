@@ -106,7 +106,7 @@ export function ShownFooter({ shown, filtered, testid = 'table-shown', children 
 }
 
 /** Text pasted from Excel cells keeps its codes apart: new lines and tabs become spaces (a one-line input would otherwise drop them and join the codes). */
-export function pasteAsTokens(e: ClipboardEvent<HTMLInputElement>, value: string, onChange: (v: string) => void) {
+function pasteAsTokens(e: ClipboardEvent<HTMLInputElement>, value: string, onChange: (v: string) => void) {
   const text = e.clipboardData?.getData('text') ?? '';
   if (!/[\r\n\t]/.test(text)) return;
   e.preventDefault();
@@ -156,7 +156,7 @@ export function PastedChip({ search, testid = 'pasted-chip' }: { search: PastedS
 }
 
 /** The `#` column (W8 item 1): first of the frozen columns, 1..n in the current sort and filter, continuing across "Load more" pages. */
-export const ROWNO_ID = 'rowno';
+const ROWNO_ID = 'rowno';
 export const ROWNO_COL: ColDef = { id: ROWNO_ID, w: 52, min: 40, max: 80, pinned: true };
 export function RowNo({ n }: { n: number }) {
   return <span className="mono block text-end text-mute tabular-nums" data-testid="row-no" data-row-no={n}>{n}</span>;
@@ -173,7 +173,7 @@ export function bareHeader(c: { header: string; group_top?: string | null; group
   return h || c.header;
 }
 
-export type HeaderRun = { key: string; label: string; span: number; ids: string[]; pinned: boolean };
+type HeaderRun = { key: string; label: string; span: number; ids: string[]; pinned: boolean };
 /**
  * Adjacent columns with the same value merge into one header cell (W8 item 2). Frozen columns never merge with the columns after them, so the
  * merged cell can stay frozen with them. `level` reads the section (row 1) or the group (row 2) of a column id; null = no value.
@@ -241,7 +241,7 @@ export function displayAttrs(d: Display): Record<string, string> {
 export const WRAP_EXTRA = 18;
 
 /** One cell of a CSV line: quoted when it holds a separator, a quote or a new line; a leading formula sign is neutralised (CSV injection). */
-export function csvCell(v: unknown): string {
+function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? '' : String(v);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
