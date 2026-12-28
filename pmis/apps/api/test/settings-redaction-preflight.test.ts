@@ -25,6 +25,8 @@ describe('SET-05 redaction (decision 806): zero leakage', () => {
     expect(text).not.toContain('abcdefgh12345678');
     expect(text).not.toContain('vault:v3:xyz');
     expect(JSON.stringify(redactSecrets({ detail: pem }))).not.toContain('MIIBsecretmaterial');
+    expect(redactError(new Error('stored v3:eyJ2IjozLCJraW5kIjoia2V5X3Byb3ZpZGVyIn0 leaked')))
+      .not.toContain('eyJ2Ijoz');
   });
 });
 
@@ -50,7 +52,9 @@ describe('SET-05 security preflight (decision 806)', () => {
     expect(report.ok).toBe(true);
     expect(report.checks.map((c) => c.name)).toEqual([
       'kek_present', 'kek_permissions', 'encrypt_decrypt_cycle', 'trust_bundle_integrity',
+      'restore_kek_link',
     ]);
+    expect(report.checks.find((c) => c.name === 'restore_kek_link')?.status).toBe('pass');
     expect(report.checks.find((c) => c.name === 'encrypt_decrypt_cycle')?.kek_version).toBe(2);
   });
 
@@ -72,6 +76,17 @@ describe('SET-05 security preflight (decision 806)', () => {
     expect(missingReport.ok).toBe(false);
     expect(missingReport.checks.find((c) => c.name === 'kek_present')?.status).toBe('fail');
     expect(missingReport.checks.find((c) => c.name === 'encrypt_decrypt_cycle')?.status).toBe('fail');
+    expect(missingReport.checks.find((c) => c.name === 'restore_kek_link')?.status).toBe('pass');
+    const blocked = await runSecurityPreflight({
+      kekPath: missing, loadKek: () => readCurrentKek(missing),
+      trustBundle: async () => ({ envelopes: 2, unreadable: 0 }),
+    });
+    expect(blocked.checks.find((c) => c.name === 'restore_kek_link')?.status).toBe('fail');
+    const transit = await runSecurityPreflight({
+      kekPath: null, loadKek: () => null, externalKek: true,
+      trustBundle: async () => ({ envelopes: 2, unreadable: 0 }),
+    });
+    expect(transit.ok).toBe(true);
     expect(JSON.stringify(missingReport)).not.toMatch(/[A-Za-z0-9+/]{40,}={0,2}/);
   });
 });

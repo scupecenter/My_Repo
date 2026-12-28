@@ -108,6 +108,7 @@ export class SettingsScreensService implements OnModuleInit {
     return runSecurityPreflight({
       kekPath,
       loadKek: () => (kekPath ? readCurrentKek(kekPath) : null),
+      externalKek: cfg.provider === 'vault-transit',
       trustBundle: async () => {
         let envelopes = 0; let unreadable = 0;
         for (const kind of ['key_provider', 'verifiable_credential', 'excel_signing', 'vendor_keys']) {

@@ -15,6 +15,7 @@ const SAFE_KEY = /^(kek_version|key_id|key_version|name|status|provider|kind|las
 const SECRET_VALUE = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
   /\bvault:v\d+:[A-Za-z0-9+/=]+/g,
+  /\bv3:[A-Za-z0-9_-]{16,}/g,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
   /\b(?:sk|ghp|github_pat|xox[baprs])[-_][A-Za-z0-9_-]{8,}\b/g,
   /\b[0-9a-fA-F]{64}\b/g,

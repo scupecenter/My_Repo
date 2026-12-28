@@ -31,6 +31,8 @@ export interface PreflightDeps {
   loadKek: () => { key: Buffer; kek_version: number } | null;
   /** Trust-bundle integrity: stored secret envelopes parse; count only. */
   trustBundle: () => Promise<{ envelopes: number; unreadable: number }>;
+  /** KEK held by an external transit provider: no local key to cycle. */
+  externalKek?: boolean;
 }
 
 function check(name: string, ok: boolean, kekVersion: number | null, detail: string): PreflightCheck {
@@ -63,7 +65,10 @@ export async function runSecurityPreflight(deps: PreflightDeps): Promise<Preflig
   // 2) Encrypt/decrypt cycle under the current KEK.
   try {
     const loaded = deps.loadKek();
-    if (!loaded || loaded.key.length !== 32) {
+    if ((!loaded || loaded.key.length !== 32) && deps.externalKek) {
+      checks.push(check('encrypt_decrypt_cycle', true, null,
+        'KEK cycle runs inside the external transit provider; no local key material exists to cycle.'));
+    } else if (!loaded || loaded.key.length !== 32) {
       checks.push(check('encrypt_decrypt_cycle', false, null, 'Current KEK is unavailable; cycle cannot run.'));
     } else {
       kekVersion = loaded.kek_version;
@@ -93,6 +98,20 @@ export async function runSecurityPreflight(deps: PreflightDeps): Promise<Preflig
   } catch (e) {
     checks.push(check('trust_bundle_integrity', false, kekVersion, `Trust bundle check failed: ${redactError(e)}`));
   }
+
+  // 4) ARC-12 recovery link: stored envelopes with no KEK present mean a
+  // database restore alone cannot restore secrets; fail closed here so
+  // the restore drill and the health screen name it before acceptance.
+  const kekPresent = checks.find((c) => c.name === 'kek_present')?.status === 'pass';
+  const bundleCheck = checks.find((c) => c.name === 'trust_bundle_integrity');
+  const envelopesStored = bundleCheck !== undefined
+    && !/^0 stored/.test(bundleCheck.detail);
+  checks.push(check('restore_kek_link', kekPresent || !envelopesStored, kekVersion,
+    kekPresent
+      ? 'KEK is present outside the database; restored envelopes can unwrap after an ARC-12 restore.'
+      : envelopesStored
+        ? 'Stored secret envelopes exist but the KEK is missing; an ARC-12 restore stays blocked until the KEK is restored outside the database backup.'
+        : 'No stored secret envelopes; nothing for a restore to unwrap yet.'));
 
   return { ok: checks.every((c) => c.status === 'pass'), checked_at: new Date().toISOString(), checks };
 }
