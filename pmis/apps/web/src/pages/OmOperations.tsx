@@ -11,6 +11,8 @@ import {
 } from "@/api/omOperations";
 import { useRegions, useSites } from "@/api/sites";
 import { PeoplePicker } from "@/components/PeoplePicker";
+import { StandardTable } from "@/components/StandardTable";
+import type { OmTicket } from "@/api/omOperations";
 import type { UserPickerItem } from "@/api/types";
 
 /**
@@ -87,6 +89,8 @@ export function OmOperations() {
   const [permitValidTo, setPermitValidTo] = useState("");
   const [ptwLoto, setPtwLoto] = useState(false);
   const [breakGlassReason, setBreakGlassReason] = useState("");
+  const [breakGlassApprover, setBreakGlassApprover] = useState<UserPickerItem[]>([]);
+  const [ptwTicketId, setPtwTicketId] = useState("");
   const [windowStarts, setWindowStarts] = useState("");
   const [windowEnds, setWindowEnds] = useState("");
   const [windowFreeze, setWindowFreeze] = useState(false);
@@ -181,33 +185,50 @@ export function OmOperations() {
           <label>{t("omops.runbook_ack")}
             <input type="checkbox" checked={runbookAck} onChange={(e) => setRunbookAck(e.target.checked)} />
           </label>
-          <ul>
-            {d.tickets.map((ticket) => (
-              <li key={ticket.id}>
-                <strong>{ticket.priority}</strong> {ticket.work_type} {ticket.source_ref} — {ticket.status};
-                {" "}{t("omops.response")} {ticket.sla.response_state} {t("omops.due")} {ticket.sla.response_due_at};
-                {" "}{t("omops.resolution")} {ticket.sla.resolution_state} {t("omops.due")} {ticket.sla.resolution_due_at};
-                {" "}{t("omops.paused")} {ticket.sla.paused_seconds}s
-                {ACTIONS.map((action) => (
-                  <button key={action} type="button"
-                    disabled={action === "dispatch" && assignee.length === 0}
-                    onClick={() => transition.mutate({
-                      id: ticket.id,
-                      body: {
-                        action,
-                        ...(action === "dispatch" ? {
-                          assignee_user_id: assignee[0]?.id, runbook_acknowledged: runbookAck,
-                        } : {}),
-                        ...(action === "pause" ? { pause_reason: pauseReason, note: pauseNote } : {}),
-                      },
-                    })}>
-                    {t(`omops.${action}`)}
-                  </button>
-                ))}
-                <button type="button" onClick={() => deleteTicket.mutate(ticket.id)}>{t("omops.delete")}</button>
-              </li>
-            ))}
-          </ul>
+          <StandardTable<OmTicket>
+            screen="om-operations-tickets" testid="om-tickets-table"
+            exportName="om-tickets" caption={t("omops.tickets")}
+            rows={d.tickets} rowId={(ticket) => ticket.id}
+            cols={[
+              { id: "priority", label: t("omops.priority"), w: 70,
+                cell: (ticket) => <strong>{ticket.priority}</strong>,
+                text: (ticket) => ticket.priority },
+              { id: "type", label: t("omops.type"), w: 80,
+                cell: (ticket) => ticket.work_type, text: (ticket) => ticket.work_type },
+              { id: "ref", label: t("omops.tickets"), w: 180,
+                cell: (ticket) => ticket.source_ref, text: (ticket) => ticket.source_ref },
+              { id: "status", label: t("omops.status"), w: 110,
+                cell: (ticket) => ticket.status, text: (ticket) => ticket.status },
+              { id: "sla", label: t("omops.response"), w: 320, multi: true,
+                cell: (ticket) => (<>
+                  {t("omops.response")} {ticket.sla.response_state} {t("omops.due")} {ticket.sla.response_due_at};{" "}
+                  {t("omops.resolution")} {ticket.sla.resolution_state} {t("omops.due")} {ticket.sla.resolution_due_at};{" "}
+                  {t("omops.paused")} {ticket.sla.paused_seconds}s
+                </>),
+                text: (ticket) => `${ticket.sla.response_state} ${ticket.sla.resolution_state}` },
+              { id: "actions", label: t("omops.actions"), w: 420, action: true, multi: true,
+                cell: (ticket) => (<>
+                  {ACTIONS.map((action) => (
+                    <button key={action} type="button"
+                      disabled={action === "dispatch" && assignee.length === 0}
+                      onClick={() => transition.mutate({
+                        id: ticket.id,
+                        body: {
+                          action,
+                          ...(action === "dispatch" ? {
+                            assignee_user_id: assignee[0]?.id, runbook_acknowledged: runbookAck,
+                          } : {}),
+                          ...(action === "pause" ? { pause_reason: pauseReason, note: pauseNote } : {}),
+                        },
+                      })}>
+                      {t(`omops.${action}`)}
+                    </button>
+                  ))}
+                  <button type="button" onClick={() => deleteTicket.mutate(ticket.id)}>{t("omops.delete")}</button>
+                </>),
+                text: () => "" },
+            ]}
+          />
         </section>
       )}
 
@@ -359,13 +380,27 @@ export function OmOperations() {
               ...(permitValidTo ? { valid_to: permitValidTo } : {}),
             })}>{t("omops.save_permit")}</button>
           <label>{t("omops.loto")} <input type="checkbox" checked={ptwLoto} onChange={(e) => setPtwLoto(e.target.checked)} /></label>
+          <label>{t("omops.ptw_work_order")}
+            <select value={ptwTicketId} onChange={(e) => setPtwTicketId(e.target.value)}>
+              <option value="">{t("omops.select")}</option>
+              {d.tickets.filter((ticket) => ticket.work_order_record_id).map((ticket) => (
+                <option key={ticket.id} value={ticket.work_order_record_id ?? ""}>
+                  {ticket.priority} {ticket.source_ref} — {ticket.status}
+                </option>
+              ))}
+            </select>
+          </label>
           <button type="button" disabled={!regionId || !siteId}
             onClick={() => ptw.mutate({
               action: "request", region_id: Number(regionId), site_id: siteId,
               requires_loto: ptwLoto, energy_level: "high",
+              ...(ptwTicketId ? { work_order_record_id: ptwTicketId } : {}),
             })}>{t("omops.request_ptw")}</button>
           <label>{t("omops.break_glass_reason")}
             <input value={breakGlassReason} onChange={(e) => setBreakGlassReason(e.target.value)} />
+          </label>
+          <label>{t("omops.break_glass_approver")}
+            <PeoplePicker value={breakGlassApprover} onChange={setBreakGlassApprover} single id="om-break-glass-approver" />
           </label>
           <ul>
             {(permits.data?.obligations ?? []).map((o) => (
@@ -380,7 +415,7 @@ export function OmOperations() {
                   <button key={action} type="button"
                     onClick={() => ptw.mutate({
                       id: p.id, action,
-                      ...(action === "break_glass" ? { break_glass_reason: breakGlassReason } : {}),
+                      ...(action === "break_glass" ? { break_glass_reason: breakGlassReason, break_glass_approved_by: breakGlassApprover[0]?.id } : {}),
                     })}>
                     {t(`omops.ptw_${action === "release_lock" ? "release" : action}`)}
                   </button>

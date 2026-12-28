@@ -135,4 +135,24 @@ describe("O&M operations (999724, carrier 5/8)", () => {
     expect(jobs).toContain("om_telemetry_hourly_tick()");
     expect(jobs).toContain("om_permits_daily_tick()");
   });
+
+  it("REL-04/06/13 tail 12890: activation gate, critical event, register migration", () => {
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/12890_om_rel_tail/migration.sql"), "utf8");
+    const mirror = readFileSync(join(__dirname, "../../../db/sql/12890_om_rel_tail.sql"), "utf8");
+    expect(mirror).toBe(sql);
+    expect(sql).toContain("om_ptw_activation_guard");
+    expect(sql).toContain("break_glass_approved_by");
+    expect(sql).toContain("alarm_critical");
+    expect(sql).toContain("om-alarm-critical-work-order");
+    expect(sql).toContain("om-tickets-register:");
+    expect(sql).toContain("om_ptw_expiry_sweep");
+    expect(sql).not.toContain("pg_get_functiondef");
+    expect(sql).not.toContain("pmis_definer");
+    const ui = readFileSync(join(__dirname, "../../web/src/pages/OmOperations.tsx"), "utf8");
+    expect(ui).toContain("StandardTable");
+    expect(ui).toContain("break_glass_approved_by");
+    const registry = readFileSync(join(__dirname, "../src/jobs/event-coverage-registry.ts"), "utf8");
+    expect(registry).toContain("alarm_critical");
+    expect(registry).toContain("sla_at_risk");
+  });
 });

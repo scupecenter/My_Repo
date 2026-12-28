@@ -39,8 +39,8 @@ export const EVENT_COVERAGE_REGISTRY: EventCoverageUnit[] = [
   // every row/lock change touches the header version), so it needs its unit.
   { unit: 'daily_plan', source: 'daily_plan', events: ['daily_plan_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on daily_plans', tableName: 'daily_plans', sortOrder: 120 },
   // REL-06: every O&M outbox source/event, exact names, existing doors.
-  { unit: 'om_operations', source: 'om_operations', events: ['sla_breached', 'sla_reopened'], emitterKind: 'existing_door', emitterRef: 'om_ops_sla_sweep + om_ops_ticket_transition doors (999724/12820)', tableName: null, sortOrder: 130 },
-  { unit: 'om_oss', source: 'om_oss', events: ['alarm_ingested'], emitterKind: 'existing_door', emitterRef: 'om_oss_alarm_ingest door (999751)', tableName: null, sortOrder: 140 },
+  { unit: 'om_operations', source: 'om_operations', events: ['sla_breached', 'sla_reopened', 'sla_at_risk'], emitterKind: 'existing_door', emitterRef: 'om_ops_sla_sweep + om_ops_ticket_transition doors (999724/12820)', tableName: null, sortOrder: 130 },
+  { unit: 'om_oss', source: 'om_oss', events: ['alarm_ingested', 'alarm_critical', 'alarm_restored'], emitterKind: 'existing_door', emitterRef: 'om_oss_alarm_ingest door (999751/12840/12890)', tableName: null, sortOrder: 140 },
   { unit: 'om_energy', source: 'om_energy', events: ['reading_anomaly'], emitterKind: 'existing_door', emitterRef: 'om_telemetry_reading_ingest door (999751)', tableName: null, sortOrder: 150 },
   { unit: 'om_telemetry', source: 'om_telemetry', events: ['degradation_proposal'], emitterKind: 'existing_door', emitterRef: 'om_telemetry_degradation_sweep door (999751)', tableName: null, sortOrder: 160 },
   { unit: 'om_permits', source: 'om_permits', events: ['obligation_saved', 'obligation_expiry'], emitterKind: 'existing_door', emitterRef: 'om_permits_save + om_permits_expiry_sweep doors (999752/12820)', tableName: null, sortOrder: 170 },
