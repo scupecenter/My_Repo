@@ -3,6 +3,7 @@ import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
+import { parseLimit } from "../common/cursor";
 import { AiActionsService } from "./ai-actions.service";
 
 /**
@@ -26,7 +27,7 @@ export class AiActionsController {
   @Get("ai/actions/proposals")
   list(@Auth() auth: AuthContext, @Query("project_id") projectId?: string,
     @Query("limit") limit?: string) {
-    return this.svc.list(auth, projectId ?? null, limit ? Number(limit) : 50);
+    return this.svc.list(auth, projectId ?? null, parseLimit(limit));
   }
 
   @Post("ai/actions/proposals")
@@ -68,7 +69,7 @@ export class AiActionsController {
   @Get("ai/actions/log")
   log(@Auth() auth: AuthContext, @Query("project_id") projectId?: string,
     @Query("limit") limit?: string) {
-    return this.svc.log(auth, projectId ?? null, limit ? Number(limit) : 100);
+    return this.svc.log(auth, projectId ?? null, parseLimit(limit ?? '100'));
   }
 
   @Get("ai/actions/settings")

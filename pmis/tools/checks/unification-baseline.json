@@ -514,5 +514,10 @@
       "pmo-exports",
       "pmo-reports"
     ]
-  }
+  },
+  "processEnvFiles": [],
+  "processEnvInfraExceptions": [
+    "pmis/apps/api/src/config/config.ts",
+    "pmis/apps/api/src/common/infra-env.ts"
+  ]
 }

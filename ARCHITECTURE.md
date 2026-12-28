@@ -4,7 +4,7 @@ The product is one Asset Lifecycle Management (ALM) system for telecom sites: a 
 
 The living C4 model is [`pmis/docs/architecture/c4/workspace.dsl`](pmis/docs/architecture/c4/workspace.dsl) (Structurizr), checked continuously in CI against `pmis/tools/quality/structurizr/inventory.json`; see [`pmis/docs/architecture/c4/README.md`](pmis/docs/architecture/c4/README.md). Where this page and the measured inventory disagree, the inventory and the code win and this page is corrected in the same carrier.
 
-Two diagrams, never mixed: [`pmis/docs/architecture/merged-system.md`](pmis/docs/architecture/merged-system.md) is the official diagram of the merged system on `main` only, generated from the C4 export; [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md) shows the whole system merged + unmerged with every component tagged merged or open with its carrier PR. Both, and the foreign-key appendix of [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md) generated from the current migrations, are regenerated automatically by CI on every push to `main` (every merge), which refreshes the merged/open tags and uploads the regenerated files as the `architecture-regenerated` artifact for committing back; pull requests touching architecture inputs fail on drift (`architecture-diagrams` workflow, generator `pmis/tools/quality/architecture/generate-diagrams.mjs`).
+Two diagrams, never mixed: [`pmis/docs/architecture/merged-system.md`](pmis/docs/architecture/merged-system.md) is the official diagram of the merged system on `main` only, generated from the C4 export; [`pmis/docs/architecture/full-system.md`](pmis/docs/architecture/full-system.md) shows the whole system merged + unmerged with every component tagged merged or open with its carrier PR. Both, and the foreign-key appendix of [`pmis/docs/reference/relations-map.md`](pmis/docs/reference/relations-map.md) generated from the current migrations, are regenerated automatically by CI on every push to `main` (every merge), which refreshes the merged/open tags and commits the regenerated files directly to `main` only when they differ, with `[skip ci]` on that generated commit. The same run validates the contract-first [`pmis/contracts/openapi.yaml`](pmis/contracts/openapi.yaml) against the served routes and regenerates the derivative web API types; the contract itself is never generated or rewritten by the workflow. Pull requests touching architecture inputs fail on drift (`architecture-diagrams` workflow, generator `pmis/tools/quality/architecture/generate-diagrams.mjs`).
 
 ## 1. The system in one picture
 
@@ -123,16 +123,16 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1129, "mirrors": 1129, "models": 246, "enums": 35, "paths": 2527, "operations": 3131, "apiDirs": 139, "webPages": 475, "apiTests": 918, "webTests": 742} -->
-| Fact | Value on 2026-12-25 | Recount |
+<!-- architecture-snapshot: {"migrations": 1130, "mirrors": 1130, "models": 246, "enums": 35, "paths": 2527, "operations": 3131, "apiDirs": 139, "webPages": 475, "apiTests": 919, "webTests": 742} -->
+| Fact | Value on 2026-12-26 | Recount |
 |---|---|---|
-| Prisma migrations | 1129 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1129 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1130 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1130 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 246 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
 | API paths and operations | 2527 and 3131 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 139 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 475 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 918 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| API test files | 919 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 742 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate

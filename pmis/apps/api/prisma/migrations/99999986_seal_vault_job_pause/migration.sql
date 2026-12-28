@@ -1,11 +1,11 @@
--- 9999997_seal_vault_job_pause (ARC-06, carrier #4051): durable jobs pause
+-- 99999986_seal_vault_job_pause (ARC-06, carrier #4051): durable jobs pause
 -- with a visible reason while the seal vault is locked instead of using up
 -- attempts. durable_job_release returns one claimed job to pending after a
 -- delay, decrements the claim's attempt increment and records the reason in
 -- last_error. Fencing token required, worker door only. Number 9999997
 -- verified free in migration-reservations.md and the #4051/#4414/#4521 trees
 -- on 2026-12-28 (9999990 #4521, 9999995 #4414, 9999998 #4525).
--- Mirror: prisma/migrations/9999997_seal_vault_job_pause/migration.sql
+-- Mirror: prisma/migrations/99999986_seal_vault_job_pause/migration.sql
 -- (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 

@@ -1,4 +1,4 @@
-package app.sham.connect;
+package app.workspace.connect;
 
 import static org.junit.Assert.*;
 
