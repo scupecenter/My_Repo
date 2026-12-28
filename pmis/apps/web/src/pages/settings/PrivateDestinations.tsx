@@ -6,6 +6,7 @@ import {
 } from '@/api/privateDestinations';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > Security "Private destinations" (INT-04): admin rows opening
@@ -36,6 +37,15 @@ export function PrivateDestinations() {
   };
   return (
     <section className="card space-y-3 p-4" data-testid="page-private-destinations">
+      {/* Decision 11: the draft (incl. a typed-once mTLS key) is asked about before leaving; Save asks for the reason */}
+      <UnsavedGuard scope="settings" dirty={draft !== null || reason !== ''} needsReason label={t('privdest.title')}
+        onSave={async (saveReason) => {
+          try {
+            await save.mutateAsync({ rows, reason: saveReason });
+            toast(t('settings.audited')); setDraft(null); setReason('');
+            return true;
+          } catch { return false; }
+        }} />
       <div>
         <h2 className="font-bold">{t('privdest.title')}</h2>
         <p className="text-sm text-mute">{t('privdest.note')}</p>
