@@ -6,9 +6,9 @@ import { parseIfMatch } from '../common/etag';
 import { RefreshingSettingService } from '../platform/refreshing-setting.service';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { readEnvWithFallback } from '../common/env-fallback';
 import { limit } from '../common/ops-limits';
 import { applyFileLimits, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, type FileLimitKey } from './file-limits';
+import { excelSecuritySettings } from '../imports/excel-security';
 import { fileLimitsPutSchema } from './file-limits.schema';
 
 interface LimitsJson {
@@ -21,23 +21,19 @@ interface LimitsJson {
   updated_by: string | null;
 }
 
-/** The values the server reads from the environment, shown read-only (a change needs the installer and a restart). Only numbers, never a secret. */
-function environment(): { key: string; value: number; source: 'env' | 'default' }[] {
-  const num = (newName: string, oldName: string, fallback: number): { value: number; source: 'env' | 'default' } => {
-    const raw = readEnvWithFallback(newName, oldName);
-    const v = raw === undefined ? Number.NaN : Number(raw);
-    return Number.isFinite(v) && v > 0 ? { value: Math.floor(v), source: 'env' } : { value: fallback, source: 'default' };
-  };
+/** The import ceilings beside the file limits, read-only here: they are governed by the Excel security settings and ops.limits registry values, never the environment. */
+function environment(): { key: string; value: number; source: 'settings' }[] {
+  const excel = excelSecuritySettings();
   return [
-    { key: 'WORKSPACE_IMPORT_MAX_BYTES', ...num('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
-    { key: 'WORKSPACE_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
-    { key: 'WORKSPACE_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS') ? 'env' : 'default' },
+    { key: 'imports.excel_security.max_file_bytes', value: excel.max_file_bytes, source: 'settings' },
+    { key: 'imports.excel_security.max_uncompressed_bytes', value: excel.max_uncompressed_bytes, source: 'settings' },
+    { key: 'ops.limits.import.max_rows', value: limit('import.max_rows'), source: 'settings' },
   ];
 }
 
 /**
  * Settings review item 5 (contract 0.15.2771): the files and exports limits, setting `files.limits`. The settings doors need admin.settings. The code reads the numbers through
- * `fileLimit()` in ./file-limits. The import limits that come from the environment are listed beside them, read-only.
+ * `fileLimit()` in ./file-limits. The import ceilings from the Excel security settings are listed beside them, read-only.
  */
 @Injectable()
 export class FileLimitsService extends RefreshingSettingService {

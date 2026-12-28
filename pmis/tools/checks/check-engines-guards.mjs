@@ -80,7 +80,7 @@ export const BASELINES = {
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
   distinctTriggers: 790, // measured live triggers on the base tree (797 distinct CREATE TRIGGER names, 7 dropped, migration order; 375 settings guard triggers unified to 1 by #4529 9999996), delete down in the union
-  controllerRoutes: 3061, // measured on main ae07457 after #4509 served PATCH /groups/{group_id} (+1 route, openapiUnserved 1->0): @(Get|Post|Put|Patch|Delete) in api controllers (audit 254 = settings routes subset); shrink-only from here
+  controllerRoutes: 3065, // measured 3061 on main 6da8fde545bb (#4527 baseline) + 4 in #4528 (items 334+335): GET /engines/switches, GET /engines/search/coverage, POST /engines/search/expand, POST /engines/platform/test-matrix/evaluate are the production readers of the orphan settings; shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

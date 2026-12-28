@@ -525,10 +525,10 @@ describe('performance of the field-change trigger', () => {
     // field-change trigger overhead, not the general per-minute rate limit (covered by
     // arch46-rate-cost-limits and ops-limits), whose window the saves can cross on a
     // fast or shared runner (429 at save 198 on the #4455 shard-1 run). Remove that
-    // limit here through its own setting (0 = no limit) and restore it after.
+    // limit here through its own setting (catalogue maxima; 0 falls back to the shipped cap) and restore it after.
     const prevLimits = ((await db.query(`SELECT value FROM settings WHERE key = 'ops.limits'`)).rows[0]?.value ?? {}) as Record<string, unknown>;
     await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ops.limits'`,
-      [JSON.stringify({ ...prevLimits, 'rate.global_per_minute': 0, 'rate.global_ip_per_minute': 0 })]);
+      [JSON.stringify({ ...prevLimits, 'rate.global_per_minute': 60000, 'rate.global_ip_per_minute': 300000 })]);
     await app.get(OpsLimitsService).refresh();
     try {
     const t = await team(app, db, 'gecol', 'gecol', 4);
