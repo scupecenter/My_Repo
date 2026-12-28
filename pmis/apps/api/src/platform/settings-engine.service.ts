@@ -62,6 +62,22 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
+  /** GET /settings/engine/keys: every registered key with its labels, screen, owner door and guard state (9999996). */
+  async keys(_auth: AuthContext) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT settings_engine_keys_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /settings/engine/coverage: registry completeness counts and the central-guard trigger count (9999996). */
+  async coverage(_auth: AuthContext) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT settings_engine_coverage_json() AS j`);
+    return r[0]!.j;
+  }
+
   /** POST /settings/engine/rollback: the declared rollback of every key — clear the layer, fall back to the registry default. */
   async rollback(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");

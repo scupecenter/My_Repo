@@ -112,3 +112,23 @@ export const useDeleteSettingValue = () => {
     },
   });
 };
+
+/** Registry coverage counts from GET /settings/engine/coverage (9999996): labels, screens, guard, ownership. */
+export interface SettingsEngineCoverage {
+  total_keys: number;
+  labelled_keys: number;
+  screened_keys: number;
+  guarded_keys: number;
+  owned_keys: number;
+  central_guard_triggers: number;
+  domain_settings_rows: number;
+  settings_history_rows: number;
+}
+
+/** GET /settings/engine/coverage: completeness of the one registry declaration, shown on Settings > Registry. */
+export const useSettingsEngineCoverage = () =>
+  useQuery({
+    queryKey: ['settings-engine-coverage'],
+    retry: false,
+    queryFn: () => api.get<SettingsEngineCoverage>('/settings/engine/coverage'),
+  });

@@ -243,6 +243,12 @@ export function checkUnification(root, baseline, archBaseline) {
         failures.push(`new parallel settings table ${m[1]} in ${dir}; declare keys in settings_registry and store through the one settings engine (decisions 782/783)`);
       }
     }
+    // Central settings guard (9999996): a guarded key is declared in
+    // settings_registry (guarded = true); a new per-key trigger on settings
+    // is the fragmentation the one central trigger replaced.
+    if (num > 9999996 && /CREATE TRIGGER[^;]*ON\s+(?:public\.)?settings\b[^;]*WHEN\s*\([^)]*\.key\s*=/i.test(read(f))) {
+      failures.push(`new per-key settings guard trigger in ${dir}; declare the key guarded in settings_registry and let the one central trigger enforce it (9999996)`);
+    }
   }
 
   return failures;

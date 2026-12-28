@@ -16214,6 +16214,7 @@
     "master_confirm": "Save the derived order-status values for the Master import?"
   },
   "settingsRegistry": {
+    "coverage": "Labels {{labelled}}/{{total}} · screens {{screened}} · guarded {{guarded}} · central guard triggers {{triggers}}",
     "title": "Settings registry",
     "note": "Every settings key declared once: {{total}} keys. Search, see where each is used, and edit a layer with a reason. The admin only chooses, activates and adds data — never coding.",
     "readonly": "System administrators only.",

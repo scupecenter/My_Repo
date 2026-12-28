@@ -45789,6 +45789,28 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/keys:
+    get:
+      tags: [settings]
+      operationId: listSettingsEngineKeys
+      summary: Every registered settings key with labels, screen, owner and guard state (9999996)
+      description: |
+        Generated from settings_registry: key, group, kind, guarded, label_en, label_ar, section, screen, owner_door, scopes, sensitive. Needs `admin.settings` view. Read only.
+      responses:
+        '200': {description: The registered keys., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/coverage:
+    get:
+      tags: [settings]
+      operationId: getSettingsEngineCoverage
+      summary: Settings registry coverage counts and central-guard state (9999996)
+      description: |
+        Total, labelled, screened, guarded and owned registry keys, the central-guard trigger count on settings (one), unified domain rows and settings history rows. Needs `admin.settings` view. Read only.
+      responses:
+        '200': {description: The coverage counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/engine/search:
     get:
       tags: [settings]

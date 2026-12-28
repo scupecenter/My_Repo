@@ -4,6 +4,7 @@ import {
   useDeleteSettingValue,
   useSaveSettingValue,
   useSettingsRegistry,
+  useSettingsEngineCoverage,
   useSettingsRegistryCompleteness,
   type SettingsRegistryItem,
 } from '@/api/settingsRegistry';
@@ -86,6 +87,7 @@ export function SettingsRegistryScreen() {
   const toast = useToast();
   const q = useSettingsRegistry();
   const completeness = useSettingsRegistryCompleteness();
+  const coverage = useSettingsEngineCoverage();
   const save = useSaveSettingValue();
   const del = useDeleteSettingValue();
   const [search, setSearch] = useState('');
@@ -145,6 +147,17 @@ export function SettingsRegistryScreen() {
           <h2 className="font-bold">{t('settingsRegistry.title')}</h2>
           <p className="text-sm text-mute">{t('settingsRegistry.note', { total: q.data.total })}</p>
         </div>
+        {coverage.data && (
+          <p className="text-sm" data-testid="settings-engine-coverage">
+            {t('settingsRegistry.coverage', {
+              labelled: coverage.data.labelled_keys,
+              total: coverage.data.total_keys,
+              screened: coverage.data.screened_keys,
+              guarded: coverage.data.guarded_keys,
+              triggers: coverage.data.central_guard_triggers,
+            })}
+          </p>
+        )}
         {completeness.data && (
           <p className="text-sm" data-testid="settings-registry-completeness">
             {completeness.data.complete
