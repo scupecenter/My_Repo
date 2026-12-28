@@ -1,6 +1,10 @@
-// ARC-20: area controller/provider bundles come from the generated registry
-// (tools/checks/gen-modules.mjs); a new area adds its own *.providers.ts file
-// and regenerates instead of editing this import list.
+// ARC-20 decision: area controller/provider bundles come from the generated
+// registry (tools/checks/gen-modules.mjs) into this one root module -- not
+// per-domain Nest modules, which would reorder the interleaved controller
+// spreads below (route precedence) and encapsulate cross-area DI. A new
+// area adds its own *.providers.ts file, regenerates, and records its
+// mounting position in tools/checks/check-module-mounting.mjs, which proves
+// every bundle is mounted exactly once in the recorded order.
 import {
   SETTINGS_CONTROLLERS,
   SUPPORT_UPDATER_CONTROLLERS,
@@ -39,6 +43,8 @@ import {
   RELATIONS_PROVIDERS,
   CONTRACTORS_CONTROLLERS,
   CONTRACTORS_PROVIDERS,
+  JIRA_SYNC_CONTROLLERS,
+  JIRA_SYNC_PROVIDERS,
 } from './modules.generated';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
@@ -233,7 +239,6 @@ import { SsoService } from './sso/sso.service'; // 9632 SSO (OIDC/SAML/SCIM)
 import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
-import { JIRA_SYNC_CONTROLLERS, JIRA_SYNC_PROVIDERS } from './jira-sync/jira-sync.module-providers'; // 7230 Jira mirror doors (own line)
 import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)

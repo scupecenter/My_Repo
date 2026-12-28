@@ -70,6 +70,8 @@ jobs:
           bash tools/checks/check-migration-numbers.sh apps/api/prisma/migrations
           node tools/checks/gen-modules.mjs --check
           node --test tools/checks/gen-modules.test.mjs
+          node tools/checks/check-module-mounting.mjs
+          node --test tools/checks/check-module-mounting.test.mjs
           node tools/checks/check-definer-owner.mjs
           node --test tools/checks/check-definer-owner.test.mjs
           node tools/checks/check-rls-signed-in-read.mjs

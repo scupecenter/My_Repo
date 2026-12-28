@@ -2,7 +2,8 @@
 // ARC-20: one generated registry of area controller/provider bundles.
 //
 // Every area that groups its Nest registration already exports
-// <AREA>_CONTROLLERS / <AREA>_PROVIDERS from src/<area>/<name>.providers.ts, but
+// <AREA>_CONTROLLERS / <AREA>_PROVIDERS from src/<area>/<name>.providers.ts
+// (or <name>.module-providers.ts, the Jira bundle's older name), but
 // app.module.ts imported each bundle by hand, so every new area edited the same
 // hot file. This script scans the bundle files and regenerates
 // apps/api/src/modules.generated.ts, which re-exports every bundle and collects
@@ -24,7 +25,7 @@ export function scanBundles(srcDir) {
   for (const area of readdirSync(srcDir, { withFileTypes: true })) {
     if (!area.isDirectory()) continue;
     for (const file of readdirSync(join(srcDir, area.name))) {
-      if (!file.endsWith('.providers.ts')) continue;
+      if (!file.endsWith('.providers.ts') && !file.endsWith('.module-providers.ts')) continue;
       const text = readFileSync(join(srcDir, area.name, file), 'utf8');
       const names = [...text.matchAll(/export const ([A-Z0-9_]+_(?:CONTROLLERS|PROVIDERS))\b/g)]
         .map((m) => m[1]);
