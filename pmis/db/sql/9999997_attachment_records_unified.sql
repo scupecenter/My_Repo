@@ -37,15 +37,11 @@ DO $$ BEGIN
     -- Reads need a signed session; writes are the sync trigger and
     -- register door only (SECURITY DEFINER, BYPASSRLS owner), so the
     -- app role can never forge an engine record directly.
-    CREATE POLICY rls_seed_write ON public.attachment_records
-      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session());
-    CREATE POLICY rls_seed_insert ON public.attachment_records
-      FOR INSERT WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_seed_update ON public.attachment_records
-      FOR UPDATE USING (public.app_is_seeding())
+    CREATE POLICY rls_seed_write ON public.attachment_records TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session());
+    CREATE POLICY rls_seed_insert ON public.attachment_records TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_seed_update ON public.attachment_records TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding())
       WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_seed_delete ON public.attachment_records
-      FOR DELETE USING (public.app_is_seeding());
+    CREATE POLICY rls_seed_delete ON public.attachment_records TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.attachment_records FROM PUBLIC;

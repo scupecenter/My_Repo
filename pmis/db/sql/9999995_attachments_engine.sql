@@ -34,8 +34,7 @@ ALTER TABLE public.attachment_owner_registry FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'attachment_owner_registry' AND policyname = 'rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON public.attachment_owner_registry
-      FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_seed_write ON public.attachment_owner_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.attachment_owner_registry FROM PUBLIC;
