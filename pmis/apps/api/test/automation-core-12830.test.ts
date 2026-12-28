@@ -80,3 +80,24 @@ describe('12830 SQL shape', () => {
     expect(sql).toContain('never approved');
   });
 });
+
+describe('12901 SQL shape (AUTO-07/21 tail)', () => {
+  const sql = readFileSync(new URL('../../db/sql/12901_automation_create_door_unwired_drop.sql', import.meta.url), 'utf8');
+  const mirror = readFileSync(
+    new URL('../prisma/migrations/12901_automation_create_door_unwired_drop/migration.sql', import.meta.url), 'utf8');
+  it('mirror is byte-identical; create goes through the one draft door', () => {
+    expect(mirror).toBe(sql);
+    expect(sql).toContain('automation_create_draft');
+    expect(sql).toContain('reg_clean_data');
+    expect(sql).toContain('reg_step(rid, 1');
+    expect(sql.split('INSERT INTO public.register_records')).toHaveLength(2);
+    expect(sql).not.toContain('pmis_definer');
+  });
+  it('unwired 8105 functions and dead setting drop in the tail bind', () => {
+    for (const fn of ['automation_assign', 'automation_transition', 'automation_create_record', 'automation_webhook_queue']) {
+      expect(sql).toContain(fn);
+    }
+    expect(sql).toContain("key = 'automation.actions'");
+    expect(sql).toContain('legacy_runs');
+  });
+});

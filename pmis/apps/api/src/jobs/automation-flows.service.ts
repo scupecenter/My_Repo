@@ -74,6 +74,9 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
   async onModuleInit(): Promise<void> {
     try {
       await this.db.tx.$queryRaw`SELECT automation_core_bind() AS j`;
+      // 12901 (AUTO-21): drop the unwired 8105 action functions and the
+      // dead automation.actions setting after every migration has landed.
+      await this.db.tx.$queryRaw`SELECT automation_tail_bind() AS j`;
     } catch {
       // Migrations not applied yet in this boot; the next boot binds.
     }
