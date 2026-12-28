@@ -91,10 +91,13 @@ export class OmPermitsService {
     return this.door("om_permits_save", parse(omPermitObligationSchema, raw));
   }
 
-  /** POST /om/operations/ptw: create or transition a PTW/LOTO (item 49). */
+  /** POST /om/operations/ptw: request/approve/start/release/break-glass/close a PTW/LOTO (REL-04). */
   async savePtw(auth: AuthContext, raw: unknown) {
-    if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
-    return this.door("om_ptw_save", parse(omPtwSchema, raw));
+    const body = parse(omPtwSchema, raw);
+    const grant = body.action === "approve" || body.action === "break_glass"
+      ? "approve" : body.id ? "edit" : "create";
+    if (!(await this.access.hasGrant(auth, "corrective_work_orders", grant))) throw problems.forbidden();
+    return this.door("om_ptw_save", body);
   }
 
   /** POST /om/operations/windows: maintenance window / freeze (item 50). */

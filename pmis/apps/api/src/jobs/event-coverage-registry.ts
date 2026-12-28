@@ -38,6 +38,18 @@ export const EVENT_COVERAGE_REGISTRY: EventCoverageUnit[] = [
   // daily_plan is not a register (own daily_plans/daily_plan_rows tables;
   // every row/lock change touches the header version), so it needs its unit.
   { unit: 'daily_plan', source: 'daily_plan', events: ['daily_plan_changed'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on daily_plans', tableName: 'daily_plans', sortOrder: 120 },
+  // REL-06: every O&M outbox source/event, exact names, existing doors.
+  { unit: 'om_operations', source: 'om_operations', events: ['sla_breached', 'sla_reopened'], emitterKind: 'existing_door', emitterRef: 'om_ops_sla_sweep + om_ops_ticket_transition doors (999724/12820)', tableName: null, sortOrder: 130 },
+  { unit: 'om_oss', source: 'om_oss', events: ['alarm_ingested'], emitterKind: 'existing_door', emitterRef: 'om_oss_alarm_ingest door (999751)', tableName: null, sortOrder: 140 },
+  { unit: 'om_energy', source: 'om_energy', events: ['reading_anomaly'], emitterKind: 'existing_door', emitterRef: 'om_telemetry_reading_ingest door (999751)', tableName: null, sortOrder: 150 },
+  { unit: 'om_telemetry', source: 'om_telemetry', events: ['degradation_proposal'], emitterKind: 'existing_door', emitterRef: 'om_telemetry_degradation_sweep door (999751)', tableName: null, sortOrder: 160 },
+  { unit: 'om_permits', source: 'om_permits', events: ['obligation_saved', 'obligation_expiry'], emitterKind: 'existing_door', emitterRef: 'om_permits_save + om_permits_expiry_sweep doors (999752/12820)', tableName: null, sortOrder: 170 },
+  { unit: 'om_ptw', source: 'om_ptw', events: ['ptw_requested', 'ptw_approved', 'ptw_in_progress', 'ptw_closed', 'ptw_expired'], emitterKind: 'existing_door', emitterRef: 'om_ptw_transition door (999752/12820)', tableName: null, sortOrder: 180 },
+  { unit: 'om_windows', source: 'om_windows', events: ['window_saved'], emitterKind: 'existing_door', emitterRef: 'om_windows_save door (999752)', tableName: null, sortOrder: 190 },
+  { unit: 'om_connector', source: 'om_connector', events: ['om.noc_event.mapped', 'om.connector.consume_failed'], emitterKind: 'existing_door', emitterRef: 'om connector ingest doors (999760)', tableName: null, sortOrder: 200 },
+  { unit: 'om_decommission_refresh', source: 'om_decommission_refresh', events: ['decommission_proposal', 'refresh_proposal'], emitterKind: 'existing_door', emitterRef: 'om_decommission_refresh_propose door (999751)', tableName: null, sortOrder: 210 },
+  { unit: 'om_handover', source: 'om_handover', events: ['handover_batch_submitted', 'handover_batch_decided', 'handover_batch_confirmed', 'pac_approved', 'fac_approved', 'hoto_confirmed'], emitterKind: 'existing_door', emitterRef: 'handover batch doors (999721/999722)', tableName: null, sortOrder: 220 },
+  { unit: 'om_core', source: 'om_core', events: ['handover_batch_submitted', 'pac_approved', 'fac_approved', 'hoto_confirmed'], emitterKind: 'existing_door', emitterRef: 'om_emit door (999721)', tableName: null, sortOrder: 230 },
 ];
 
 /** The engine sources the automation catalogue offers: exactly the registry. */

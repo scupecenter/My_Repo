@@ -167,7 +167,28 @@ export class OmOperationsService {
         throw problems.validation(errors.map((code) => ({ path: "/assignee_user_id", code, message: code })));
       }
     }
-    return this.door("om_ops_ticket_transition", { ticket_id: id, ...b });
+    const ticket = (await this.door("om_ops_ticket_transition", { ticket_id: id, ...b })) as {
+      work_order_record_id?: string | null; status?: string;
+    };
+    // REL-13: corrective_work_orders is the record of truth. The ticket
+    // envelope transition writes the register through its own update
+    // path (rights, audit and gates apply; same transaction), and the
+    // om_wo_register_sync trigger covers the opposite direction.
+    const woStatus: Record<string, string> = {
+      dispatch: "Assigned", respond: "In Progress", pause: "Waiting Parts",
+      resume: "In Progress", resolve: "Resolved", close: "Closed",
+      cancel: "Cancelled", reopen: "Reported",
+    };
+    if (ticket.work_order_record_id && woStatus[b.action]) {
+      const cur = await this.registers.get(auth, "corrective_work_orders", ticket.work_order_record_id);
+      const patch: Record<string, unknown> = { status: woStatus[b.action] };
+      if (b.action === "dispatch") patch.dispatched_at = new Date().toISOString();
+      if (b.action === "respond") patch.responded_at = new Date().toISOString();
+      if (b.action === "resolve" || b.action === "close") patch.restored_at = new Date().toISOString();
+      await this.registers.update(auth, "corrective_work_orders", ticket.work_order_record_id,
+        String(cur.version ?? ""), { data: patch });
+    }
+    return ticket;
   }
 
   /** POST /om/operations/sla/sweep: stamp BREACHED once and emit through the one Outbox. */

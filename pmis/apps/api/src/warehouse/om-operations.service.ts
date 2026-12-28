@@ -75,7 +75,7 @@ const bomBody = z.object({
   }).strict()).min(1).max(500),
 }).strict();
 
-interface WoRow { id: string; entity_id: string; site_id: string | null; site_code: string | null; region_id: number | null; data: Record<string, unknown> }
+interface WoRow { id: string; entity_id: string; site_id: string | null; site_code: string | null; region_id: number | null; data: Record<string, unknown>; ticket_id: string | null; ticket_status: string | null }
 
 /**
  * O&M operations (999729, O&M 5/8) over the existing engines only:
@@ -135,8 +135,10 @@ export class OmOperationsService {
     const onlyBreached = oneParam(q, 'breached') === 'true';
     const rows = await this.db.tx.$queryRaw<WoRow[]>(Prisma.sql`
       SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.site_id::text AS site_id, s.site_code,
-        r.region_id, r.data
+        r.region_id, r.data, t.id::text AS ticket_id, t.status AS ticket_status
       FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
+      -- REL-13: one board query over the record of truth + its envelope.
+      LEFT JOIN om_tickets t ON t.work_order_record_id IN (r.id, r.entity_id)
       WHERE r.register_key = 'corrective_work_orders' AND r.is_current AND r.state <> 'voided'
         AND nullif(r.data ->> 'om_kind', '') IS NOT NULL
         ${kind ? Prisma.sql`AND upper(r.data ->> 'om_kind') = ${kind}` : Prisma.empty}
@@ -149,6 +151,7 @@ export class OmOperationsService {
       const v = omSlaVerdict(s, d, now);
       return {
         id: r.id, entity_id: r.entity_id, site_id: r.site_id, site_code: r.site_code,
+        ticket_id: r.ticket_id, ticket_status: r.ticket_status,
         wo_no: d.wo_no ?? null, title: d.title ?? null, status: d.status ?? null,
         priority: d.priority ?? null, fault_category: d.fault_category ?? null,
         contract_ref: d.contract_ref ?? null, dispatch_team_ref: d.dispatch_team_ref ?? null,
@@ -166,6 +169,7 @@ export class OmOperationsService {
         em: items.filter((i) => i.kind === 'EM').length,
         breached: items.filter((i) => i.response_breached || i.restore_breached).length,
         undispatched: items.filter((i) => !i.dispatched && !['closed', 'cancelled'].includes(i.state)).length,
+        open_tickets: items.filter((i) => i.ticket_status && !['closed', 'cancelled'].includes(i.ticket_status)).length,
       },
       sla: s.sla,
     };

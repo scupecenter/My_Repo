@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useOmBoms, useOmDeleteBom, useOmDeleteSparePart, useOmDispatchBoard, useOmReconciliation, useOmSpareParts } from '@/api/omWarehouse';
+import { useOmBoms, useOmDeleteBom, useOmDeleteSparePart, useOmDispatch, useOmDispatchBoard, useOmMaterials, useOmReconciliation, useOmSaveBom, useOmSetSpare, useOmSpareParts } from '@/api/omWarehouse';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { Select } from '@/components/ui/Select';
 
@@ -19,12 +19,28 @@ export function OmWarehouse() {
   const boms = useOmBoms();
   const deleteBom = useOmDeleteBom();
   const deleteSpare = useOmDeleteSparePart();
+  const dispatch = useOmDispatch();
+  const materials = useOmMaterials();
+  const saveBom = useOmSaveBom();
+  const setSpare = useOmSetSpare();
+  const [team, setTeam] = useState('');
+  const [qty, setQty] = useState('1');
+  const [contractRef, setContractRef] = useState('');
+  const [bomCode, setBomCode] = useState('');
+  const [bomName, setBomName] = useState('');
+  const [reason, setReason] = useState('O&M warehouse');
   if (board.isLoading || spares.isLoading) return <LoadingSkeleton rows={4} />;
   const rows = board.data?.items ?? [];
   const parts = spares.data?.items ?? [];
   return (
     <div className="space-y-4 p-4" data-testid="om-operations">
       <h1 className="text-lg font-semibold">{t('wh.om_title')}</h1>
+      {(dispatch.isError || materials.isError || saveBom.isError || setSpare.isError) &&
+        <p role="alert">{t('omops.error')}</p>}
+      <label>{t('omops.dispatch_team')} <input value={team} onChange={(e) => setTeam(e.target.value)} /></label>
+      <label>{t('omops.qty')} <input inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+      <label>{t('omops.contract_ref')} <input value={contractRef} onChange={(e) => setContractRef(e.target.value)} /></label>
+      <label>{t('omops.reason')} <input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       <section className="card p-4" data-testid="om-dispatch">
         <div className="flex items-center gap-2">
           <h2 className="font-semibold">{t('wh.om_dispatch')}</h2>
@@ -47,6 +63,22 @@ export function OmWarehouse() {
                 <span role="cell" className="flex-1">{r.kind ?? ''}</span><span role="cell" className="flex-1">{r.fault_category ?? ''}</span><span role="cell" className="flex-1">{r.dispatch_team_ref ?? '—'}</span>
                 <span role="cell" className={`flex-1 ${r.response_breached || r.restore_breached ? 'font-semibold text-lateInk' : ''}`}>{r.state}</span>
                 <span role="cell" className="flex-1">{r.restore_due_at ?? '—'}</span>
+                <span role="cell" className="flex-1">{r.ticket_status ?? ''}</span>
+                <span role="cell">
+                  <button type="button" className="btn" disabled={!team}
+                    onClick={() => dispatch.mutate({ id: r.id, body: { dispatch_team_ref: team, om_kind: r.kind ?? undefined } })}>
+                    {t('omops.dispatch')}</button>
+                  <button type="button" className="btn" disabled={parts.length === 0 || !r.site_id}
+                    onClick={() => materials.mutate({ entityId: r.entity_id, kind: 'issue', body: {
+                      site_id: r.site_id, contract_ref: contractRef || undefined, om_kind: r.kind ?? undefined,
+                      lines: [{ item_id: parts[0].item_id, qty: Number(qty) }] } })}>
+                    {t('omops.issue')}</button>
+                  <button type="button" className="btn" disabled={parts.length === 0 || !r.site_id}
+                    onClick={() => materials.mutate({ entityId: r.entity_id, kind: 'return', body: {
+                      site_id: r.site_id, contract_ref: contractRef || undefined, om_kind: r.kind ?? undefined,
+                      lines: [{ item_id: parts[0].item_id, qty: Number(qty) }] } })}>
+                    {t('omops.return')}</button>
+                </span>
               </div>))}
             </div></div></div>
         )}
@@ -67,7 +99,14 @@ export function OmWarehouse() {
                 <span role="cell" className="flex-1 text-end">{p.min_qty ?? '—'}</span><span role="cell" className="flex-1 text-end">{p.max_qty ?? '—'}</span>
                 <span role="cell" className="flex-1 text-end">{p.needs_reorder ? p.suggested_qty : '—'}</span>
                 <span role="cell" className="flex-1">{p.contracts.join(', ')}</span>
-              <span role="cell"><button type="button" className="btn" onClick={() => deleteSpare.mutate(p.item_id)}>Delete</button></span>
+              <span role="cell">
+                <button type="button" className="btn"
+                  onClick={() => setSpare.mutate({ itemId: p.item_id, body: {
+                    is_spare_part: true, min_qty: p.min_qty ?? 0, max_qty: p.max_qty ?? 0,
+                    reorder_level: p.reorder_level ?? undefined, reason } })}>
+                  {t('omops.spare_save')}</button>
+                <button type="button" className="btn" onClick={() => deleteSpare.mutate(p.item_id)}>{t('omops.delete')}</button>
+              </span>
               </div>))}
             </div></div></div>
         )}
@@ -97,8 +136,15 @@ export function OmWarehouse() {
           (boms.data?.items ?? []).map((b) => (
             <p key={b.id} className="text-sm"><span className="mono">{b.code}</span> {b.name_en} — {b.lines.length} {t('wh.om_bom_lines')}
               {' · '}<span className={b.covered ? '' : 'font-semibold text-lateInk'}>{b.covered ? t('wh.om_covered') : t('wh.om_short')}</span>
-              {' '}<button type="button" className="btn" onClick={() => deleteBom.mutate(b.id)}>Delete</button></p>
+              {' '}<button type="button" className="btn" onClick={() => deleteBom.mutate(b.id)}>{t('omops.delete')}</button></p>
           ))}
+        <label>{t('omops.bom_code')} <input value={bomCode} onChange={(e) => setBomCode(e.target.value)} /></label>
+        <label>{t('omops.fault_title')} <input value={bomName} onChange={(e) => setBomName(e.target.value)} /></label>
+        <button type="button" className="btn" disabled={!bomCode || bomName.trim().length < 1 || parts.length === 0}
+          onClick={() => saveBom.mutate({ code: bomCode, name_en: bomName, reason,
+            contract_ref: contractRef || undefined,
+            lines: [{ item_id: parts[0].item_id, qty_per: Number(qty), mandatory: true }] })}>
+          {t('omops.bom_save')}</button>
       </section>
     </div>
   );

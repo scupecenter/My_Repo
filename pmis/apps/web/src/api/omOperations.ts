@@ -19,6 +19,7 @@ export interface OmBoard {
   noc_events: { id: string; source_ref: string; severity: string; alarm_code: string | null; started_at: string; restored_at: string | null }[];
   oncall_shifts: { id: string; user_id: string | null; role: string; starts_at: string; ends_at: string; acknowledged_at: string | null }[];
   runbooks: { id: string; code: string; version: number; title_en: string }[];
+  skills?: { id: string; user_id: string; kind: string; code: string; level: number }[];
 }
 
 export const useOmBoard = () =>
@@ -44,6 +45,14 @@ export const useOmPmGenerate = () => useOmMutation<string>(
   (id) => api.post(`/om/operations/pm-plans/${id}/generate`, { body: {} }));
 export const useOmOncallAck = () => useOmMutation<string>(
   (id) => api.post(`/om/operations/oncall-shifts/${id}/ack`, { body: {} }));
+export const useOmRunbook = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/runbooks", { body }));
+export const useOmSkill = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/skills", { body }));
+export const useOmOncall = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/oncall-shifts", { body }));
+export const useOmNocEvent = () => useOmMutation<Record<string, unknown>>(
+  (body) => api.post("/om/operations/noc-events", { body }));
 
 /** Items 44/48/43/49/50 (999751/999752): OSS/telemetry/energy + permits/PTW/windows. */
 export interface OmEnergyRow {

@@ -22,18 +22,24 @@ export const omPermitObligationSchema = z.object({
 
 export const omPtwSchema = z.object({
   id: z.guid().nullable().optional(),
-  region_id: z.number().int().positive(),
+  // REL-04: one action per call; request creates, the rest transition.
+  action: z.enum(["request", "approve", "start", "release_lock", "break_glass", "close"]).optional(),
+  region_id: z.number().int().positive().optional(),
   work_order_record_id: z.guid().nullable().optional(),
-  site_id: z.guid(),
+  site_id: z.guid().optional(),
+  energy_level: z.enum(["low", "high"]).nullable().optional(),
   asset_id: z.guid().nullable().optional(),
   permit_record_id: z.guid().nullable().optional(),
   requires_loto: z.boolean().default(false),
   ttl_expires_at: isoDateTime.nullable().optional(),
-  status: z.enum(["requested", "approved", "in_progress", "closed", "expired"]).default("requested"),
   lock_owner_id: z.guid().nullable().optional(),
-  lock_released_by: z.guid().nullable().optional(),
+  // lock_released_by is never accepted from the payload: the door takes
+  // it from the signed-in actor (REL-04).
   break_glass_reason: z.string().trim().min(3).max(1000).nullable().optional(),
-}).strict();
+}).strict().refine((v) => (v.id ? !!v.action && v.action !== "request"
+  : !!v.region_id && !!v.site_id), {
+  message: "request needs region_id and site_id; a transition needs id and action",
+});
 
 export const omWindowSchema = z.object({
   region_id: z.number().int().positive(),

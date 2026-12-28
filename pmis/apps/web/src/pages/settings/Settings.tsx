@@ -7,6 +7,7 @@ import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
 import { WebPushSettings } from './WebPushSettings';
 import { AiSettings } from './AiSettings';
+import { OmSettings } from './OmSettings';
 import { VoiceSettings } from './VoiceSettings';
 import { WikiPagesSettings } from './WikiPagesSettings';
 import { ArchiveSettings } from './ArchiveSettings';
@@ -848,6 +849,12 @@ export function SettingsRoutes() {
           <Route path="tokens" element={<ApiTokens />} />
           <Route path="integrations" element={<ExternalIntegrations />} />
           <Route path="emailin" element={<EmailInSettingsPage />} />
+        </Route>
+        <Route path="om" element={<TabFrame tab="om" />}>
+          <Route index element={<Navigate to="master" replace />} />
+          {['master', 'operations-sla', 'handover-dlp', 'permits-ptw', 'windows', 'connectors', 'telemetry-energy', 'metrics-tco', 'workspace'].map((s) => (
+            <Route key={s} path={s} element={<OmSettings section={s} />} />
+          ))}
         </Route>
         {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}
       </Route>
