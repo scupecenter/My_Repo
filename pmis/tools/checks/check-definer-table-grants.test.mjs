@@ -16,6 +16,10 @@ test('static mode passes on this tree and the live SQL filters relkind r/p', asy
 test('guarded names are the sweep range and timestamp names only (ARC-04)', () => {
   assert.equal(isGuardedMigrationName('99999991_catalogue_tables'), true);
   assert.equal(isGuardedMigrationName('202612281800_new_feature'), true);
+  assert.equal(isGuardedMigrationName('12850_tail'), true);
+  assert.equal(isGuardedMigrationName('12880_tail'), true);
+  assert.equal(isGuardedMigrationName('12884_tail'), true);
+  assert.equal(isGuardedMigrationName('12885_not_reserved'), false);
   assert.equal(isGuardedMigrationName('9999999_wave0_definer_grants_settings_mask'), false);
   assert.equal(isGuardedMigrationName('9999_site_health_card'), false);
   assert.equal(isGuardedMigrationName('8853_ren_sham_roles'), false);

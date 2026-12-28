@@ -649,6 +649,7 @@ jobs:
           node --test tools/checks/check-db-grants.test.mjs
           node tools/checks/check-definer-table-grants.mjs
           node --test tools/checks/check-definer-table-grants.test.mjs
+          node --test tools/checks/codemod-alias-roles.test.mjs
           node tools/checks/check-no-direct-audit-writes.mjs
           node tools/checks/check-settings-audit-secrets.mjs
           node --test tools/checks/check-settings-audit-secrets.test.mjs

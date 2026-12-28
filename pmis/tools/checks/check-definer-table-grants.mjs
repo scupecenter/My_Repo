@@ -60,7 +60,12 @@ ORDER BY 1`;
 export function isGuardedMigrationName(name) {
   if (/^\d{12}_/.test(name)) return true;
   const m = name.match(/^(\d{8})_/);
-  return Boolean(m && Number(m[1]) >= 99999991);
+  if (m && Number(m[1]) >= 99999991) return true;
+  // Reserved tail ranges are new migrations, fully guarded (batch 1A
+  // 12850-12859, T1 tail 12880-12884 verified free on main and the carriers).
+  const r = name.match(/^(128\d\d)_/);
+  const n = r ? Number(r[1]) : 0;
+  return (n >= 12850 && n <= 12859) || (n >= 12880 && n <= 12884);
 }
 
 export function aliasRolesIn(sql) {

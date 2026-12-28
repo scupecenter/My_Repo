@@ -96,7 +96,7 @@ BEGIN
     out_v := '{}'::jsonb;
     FOR k, v IN SELECT * FROM jsonb_each(p_value) LOOP
       out_v := out_v || jsonb_build_object(k,
-        CASE WHEN k ~* '(secret|token|password|passwd|credential|private_key|api_key|access_key)'
+        CASE WHEN k ~* '(secret|token|password|passwd|credential|private_key|api_key|access_key|authorization)'
                OR k ~* '(^|_)key($|_)'
              THEN '"[masked]"'::jsonb ELSE public.settings_audit_mask(v, false) END);
     END LOOP;
@@ -235,7 +235,7 @@ BEGIN
           clock_timestamp(), p_actor)
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = clock_timestamp(), updated_by = EXCLUDED.updated_by;
   PERFORM public.log_audit_write('matrix_coverage_gate_update', 'setting', 'matrix.coverage_gate',
-    before_v, p_value, btrim(p_reason));
+    public.settings_audit_mask(before_v, false), public.settings_audit_mask(p_value, false), btrim(p_reason));
   RETURN p_value;
 END $$;
 
@@ -404,8 +404,10 @@ BEGIN
           OR public.settings_json_has_unmasked_credential(a.after)
           OR (EXISTS (SELECT 1 FROM public.settings_registry reg
                        WHERE reg.key = a.entity_id AND reg.sensitive)
-              AND (a.before -> 'value') IS NOT NULL
-              AND (a.before -> 'value') <> '"[masked]"'::jsonb));
+              AND (((a.before -> 'value') IS NOT NULL
+                     AND (a.before -> 'value') <> '"[masked]"'::jsonb)
+                OR ((a.after -> 'value') IS NOT NULL
+                     AND (a.after -> 'value') <> '"[masked]"'::jsonb))));
   RETURN jsonb_build_object(
     'affected_rows', affected,
     'affected_count', jsonb_array_length(affected),
