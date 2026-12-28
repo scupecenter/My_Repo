@@ -695,9 +695,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     this.zoomTimer.unref();
     // 99986 scheduler: queued Teams events and automatic meetings drain every minute once the
     // admin has activated the kind; no button press is part of activation. Off in tests.
-    this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
+    this.teamsTimer = setInterval(() => void gated(this.db, 'teams_dispatch', () => this.teamsDispatchSystem()), 60_000);
     this.teamsTimer.unref();
-    this.slackTimer = setInterval(() => void this.slackDispatchSystem(), 60_000);
+    this.slackTimer = setInterval(() => void gated(this.db, 'slack_dispatch', () => this.slackDispatchSystem()), 60_000);
     this.slackTimer.unref();
     this.syncTimer = setInterval(() => void gated(this.db, 'ext_sync', () => this.runSyncTickPass()), SYNC_TICK_MS);
     this.syncTimer.unref();
@@ -850,6 +850,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    *  setting with its decrypted secret, and the audited database door. Same checks as internal use. */
   integrationSetting(kind: ExtKind): Promise<{ enabled: boolean; config: Json; secret: string | null }> {
     return this.setting(kind);
+  }
+
+  /** INT-14: the one owner Jira connection (sealed Settings secret) for the issue mirror. */
+  async jiraOwnerConnection(): Promise<{ enabled: boolean; baseUrl: string | null; email: string | null; token: string | null; projectKey: string | null }> {
+    const s = await this.setting('jira', true);
+    let token: string | null = null;
+    if (s.secret) { try { token = (JSON.parse(s.secret) as Json).api_token as string ?? null; } catch { token = s.secret; } }
+    return { enabled: s.enabled, baseUrl: typeof s.config.base_url === 'string' ? s.config.base_url : null,
+      email: typeof s.config.auth_email === 'string' ? s.config.auth_email : null, token,
+      projectKey: typeof s.config.project_key === 'string' ? s.config.project_key : null };
   }
 
   integrationDoor(sql: Prisma.Sql): Promise<Json> {

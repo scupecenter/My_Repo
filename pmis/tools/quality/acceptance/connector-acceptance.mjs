@@ -1,3 +1,5 @@
+// INT-11: acceptance state lives in connector_acceptance_runs (Run acceptance on the card);
+// this CI script checks test doors/settings keys only and never declares readiness.
 // Connector acceptance gate (points 39-42): a connector may be declared
 // "ready" (activation-only) only with recorded evidence for all four proofs:
 //   39 Cold Start   - clean server, data entered from the UI/settings only,

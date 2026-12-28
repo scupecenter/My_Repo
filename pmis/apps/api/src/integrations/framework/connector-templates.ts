@@ -33,6 +33,8 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  /** INT-05: a tile is visible/available only when this runtime resolves. */
+  runtime?: { settings_route: string; test_route: string; job_code: string | null };
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -239,10 +241,39 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
     smoke_checks: ['settings_complete'],
   }),
+  T({
+    key: 'servicenow', provider: 'servicenow', display_name: 'ServiceNow', auth_type: 'api_key',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { direction: 'two_way', sync_interval_minutes: 15, table: 'incident' },
+    required_config: ['base_url'], secret_fields: ['secret'],
+    scopes: [{ name: 'incident:read', purpose: 'Read incidents for two-way sync.' }, { name: 'incident:write', purpose: 'Create and update incidents.' }],
+    webhook_events: ['incident.created', 'incident.updated'], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+    runtime: { settings_route: '/settings/integrations/connections/servicenow', test_route: '/settings/integrations/connections/servicenow/test', job_code: 'itsm_sync' },
+  }),
+  T({
+    key: 'zendesk', provider: 'zendesk', display_name: 'Zendesk', auth_type: 'api_key',
+    deployment_modes: ['cloud'],
+    config_defaults: { direction: 'two_way', sync_interval_minutes: 15 },
+    required_config: ['base_url'], secret_fields: ['secret'],
+    scopes: [{ name: 'tickets:read', purpose: 'Read tickets for two-way sync.' }, { name: 'tickets:write', purpose: 'Create and update tickets.' }],
+    webhook_events: ['ticket.created', 'ticket.updated'], expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+    runtime: { settings_route: '/settings/integrations/connections/zendesk', test_route: '/settings/integrations/connections/zendesk/test', job_code: 'itsm_sync' },
+  }),
+
 ];
 
+for (const t of CONNECTOR_TEMPLATES) {
+  t.runtime ??= { settings_route: `/settings/integrations/connections/${t.key}`,
+    test_route: `/settings/integrations/connections/${t.key}/test`,
+    job_code: ({ teams: 'teams_dispatch', slack: 'slack_dispatch', jira: 'jira_sync', erp: 'ext_sync', push: 'mobile_push', background_jobs: 'durable_jobs' } as Record<string, string>)[t.key] ?? null };
+}
 export const connectorTemplate = (key: string): ConnectorTemplate | null =>
   CONNECTOR_TEMPLATES.find((t) => t.key === key) ?? null;
+/** INT-05: only entries whose runtime resolves are shown; no disabled tiles. */
+export const visibleConnectorTemplates = (): ConnectorTemplate[] =>
+  CONNECTOR_TEMPLATES.filter((t) => Boolean(t.runtime?.settings_route && t.runtime?.test_route));
 
 export interface SmokeCheck { name: string; ok: boolean; detail: string }
 export interface SmokeResult {

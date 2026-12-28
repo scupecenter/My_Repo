@@ -1,4 +1,5 @@
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from "@nestjs/common";
+import { gated } from "../jobs/job-gate";
 import { Prisma } from "../generated/prisma/client";
 import { ProblemException } from "../common/problem";
 import { z } from "zod";
@@ -229,7 +230,9 @@ export interface AiState extends Record<string, unknown> {
  * already see, and the client only sends text.
  */
 @Injectable()
-export class AiService {
+export class AiService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly evalLog = new Logger('AiEval');
+  private evalTimer: NodeJS.Timeout | undefined;
   /** Item 138 circuit breaker state per provider kind (gateway-local). */
   private readonly breaker = new Map<string, { failures: number; opened_at: number | null }>();
   constructor(
@@ -240,6 +243,43 @@ export class AiService {
     private readonly syslog: SyslogService,
     @Optional() private readonly registry81?: AiRegistry81Service,
   ) {}
+
+  /** INT-18: weekly scheduled evaluation (job ai_eval_scheduled, seeded OFF; cost-capped by governance). */
+  onApplicationBootstrap(): void {
+    if (!this.config.jobsEnabled) return;
+    this.evalTimer = setInterval(() => void gated(this.db, 'ai_eval_scheduled', () => this.evalScheduled())
+      .catch((e: unknown) => this.evalLog.warn(`ai_eval_scheduled failed: ${e instanceof Error ? e.message : 'error'}`)), 3_600_000);
+    this.evalTimer.unref();
+  }
+  onModuleDestroy(): void { if (this.evalTimer) clearInterval(this.evalTimer); this.evalTimer = undefined; }
+
+  /** Runs every golden set once when due (weekly, or after a model/prompt/provider change marks it due). */
+  async evalScheduled(): Promise<{ ran: number; skipped: string | null }> {
+    const gov = await this.governanceSettings().catch(() => null);
+    if (!gov?.evaluation.enabled) return { ran: 0, skipped: 'evaluation off' };
+    const due = await this.one<{ due: boolean }>(Prisma.sql`SELECT ai_eval_due() AS r`).catch(() => ({ due: false }));
+    if (!due?.due) return { ran: 0, skipped: 'not due' };
+    let ran = 0;
+    for (const set of gov.evaluation.golden_sets) {
+      const cases = set.cases.slice(0, gov.evaluation.max_cases);
+      if (!cases.length) continue;
+      const results = await runEvalCases(cases, async (feature, prompt) => {
+        const r = await this.runFeature(feature as AiFeature, prompt, [], [], {});
+        return { text: r.text, id: r.id };
+      });
+      const gate = evalGate(gov, results);
+      await this.one(Prisma.sql`SELECT ai_eval_run_add(${JSON.stringify({
+        set_id: set.id, set_version: set.version ?? null, fingerprint: 'scheduled',
+        provider: null, model: null, prompt_version: gov.versioning.prompt_version,
+        agent_version: gov.versioning.agent_version, total: gate.total, passed: gate.passed,
+        pass_rate: gate.pass_rate, gate: gate.gate, borderline: gate.borderline,
+        review: gate.borderline || (gov.evaluation.require_human_review && gate.gate === 'fail'),
+        results: results.map((r) => ({ id: r.id, category: r.category ?? 'custom', pass: r.pass, failures: r.failures, call_id: r.call_id ?? null })),
+      })}::jsonb) AS r`);
+      ran += 1;
+    }
+    return { ran, skipped: null };
+  }
 
   private async one<T>(sql: Prisma.Sql): Promise<T> {
     const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);

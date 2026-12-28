@@ -6,6 +6,8 @@ import { parse } from "../common/zod";
 import { DbDoorService } from "../platform/db-door";
 import { imageMagicOk } from "./ai-governance";
 import { AiService } from "./ai.service";
+import { DurableJobsService } from "../jobs/durable-jobs.service";
+import { StorageService } from "../documents/storage.service";
 import {
   AI_VISUAL_DEFAULTS, checklistItem, parseVisualReply, visualCostAllowed, visualPrompt,
   type AiVisualSettings, type ChecklistItem,
@@ -53,7 +55,27 @@ export class AiVisualService {
   constructor(
     private readonly door: DbDoorService,
     private readonly ai: AiService,
-  ) {}
+    private readonly durable: DurableJobsService,
+    private readonly storage: StorageService,
+  ) {
+    // INT-08: queued photo inspections run as durable jobs; the human decision stays.
+    this.durable.register("ai_visual_run", async (job) => this.runQueued(String(job.payload.inspection_id ?? "")));
+  }
+
+  /** Worker: load the stored photo, run the draft as the uploader's queued request. */
+  async runQueued(id: string): Promise<Record<string, unknown>> {
+    const row = await this.one<Record<string, unknown>>(Prisma.sql`SELECT ai_visual_job_row(${id}::uuid) AS r`);
+    if (!row || row.status !== "requested") return { skipped: true, status: row?.status ?? null };
+    const settings = await this.settings();
+    if (settings.emergency_stop) return { skipped: true, status: "emergency_stop" };
+    const key = String(row.storage_key ?? "");
+    if (!key) throw new Error("queued inspection has no stored photo");
+    const bytes = await this.storage.readPlain(key);
+    const mime = String(row.mime_type ?? "image/jpeg") as ImageIn["mime"];
+    return this.runDraft(id, [{ filename: String(row.photo_name ?? "photo"), mime,
+      content_base64: bytes.toString("base64") }], undefined,
+      (row.checklist ?? []) as ChecklistItem[], row);
+  }
 
   private one<T>(sql: Prisma.Sql): Promise<T> {
     return this.door.rawDoorR<T>(sql);
