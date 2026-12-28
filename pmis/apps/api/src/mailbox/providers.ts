@@ -16,7 +16,9 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { isAddressAllowed, isAlwaysBlockedAddress, isBlockedAddress } from '../common/pinned-https';
+import { isBlockedAddress } from '../integrations/pinned-https';
+import { mailHostAllowlisted as mailHostAllowlistedShared } from '../common/host-allowlist';
+import { isAddressAllowed, isAlwaysBlockedAddress } from '../common/pinned-https';
 
 export interface MailboxAccountShape {
   id: string;
@@ -57,12 +59,13 @@ const UA = 'pmis-mailbox/1.0';
 const MAX_RESPONSE_BYTES = 10_000_000;
 const MAIL_TIMEOUT_MS = 15_000;
 
-/** INT-04: exact hosts/CIDRs a System Admin approved for on-prem mail
- * servers (Settings > Security private destinations, kind 'mail'; the old
- * MAIL_HOST_ALLOWLIST env list is retired into that setting). */
+/** Exact hosts approved for legitimate on-prem mail servers: the operator
+ * allowlist (MAIL_HOST_ALLOWLIST via APP_CONFIG) or a System Admin private-
+ * destinations row (Settings > Security, kind 'mail', INT-04). */
 function mailHostAllowlisted(host: string, privateHosts: readonly string[] = []): boolean {
   const h = host.toLowerCase();
-  return privateHosts.some((e) => e.toLowerCase() === h)
+  return mailHostAllowlistedShared(host)
+    || privateHosts.some((e) => e.toLowerCase() === h)
     || isAddressAllowed(h, h, { allowPrivateHosts: privateHosts });
 }
 

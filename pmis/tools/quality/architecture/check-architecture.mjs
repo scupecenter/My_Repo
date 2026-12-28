@@ -5,8 +5,8 @@
  *
  * Fails when:
  *  - web source imports from the API source tree (shared code lives in
- *    pmis/packages/contracts; the shared twins there must stay byte-identical
- *    to their API sources until the API build can import the package directly);
+ *    pmis/packages/contracts as the single source; api copies are generated
+ *    at install/build time and gitignored, never a second committed source);
  *  - ARCHITECTURE.md snapshot numbers drift from a recount, or it claims
  *    Redis/BullMQ while no such dependency exists;
  *  - app.module.ts grows past its import ceiling (baseline, shrink-only);
@@ -54,7 +54,10 @@ const webSrc = join(root, 'pmis/apps/web/src');
 const apiFiles = walk(apiSrc, ['.ts']);
 const webFiles = walk(webSrc, ['.ts', '.tsx']);
 
-// 07: web must not import from the API tree; shared twins stay identical.
+// 07: web must not import from the API tree; shared contracts are single-sourced
+// in packages/contracts (item 333): the api copies are generated at install/build
+// time and gitignored, so the gate checks the canonical module exists, any
+// generated copy present matches it byte for byte, and .gitignore covers it.
 for (const f of webFiles) {
   for (const line of read(f).split('\n')) {
     if (/^\s*(import|export)\b/.test(line) && line.includes('api/src/')) {
@@ -62,12 +65,17 @@ for (const f of webFiles) {
     }
   }
 }
-for (const [source, twin] of Object.entries(baseline.sharedTwins)) {
-  const a = join(root, source);
-  const b = join(root, twin);
-  if (!existsSync(b)) failures.push(`shared twin missing: ${twin} (source ${source})`);
-  else if (!readFileSync(a).equals(readFileSync(b))) {
-    failures.push(`shared twin drift: ${twin} differs from ${source}; regenerate the twin byte-identical`);
+const gitignoreLines = existsSync(join(root, '.gitignore'))
+  ? readFileSync(join(root, '.gitignore'), 'utf8').split('\n') : [];
+for (const [generated, canonical] of Object.entries(baseline.sharedTwins)) {
+  const a = join(root, generated);
+  const b = join(root, canonical);
+  if (!existsSync(b)) failures.push(`canonical shared contract missing: ${canonical}`);
+  else if (existsSync(a) && !readFileSync(a).equals(readFileSync(b))) {
+    failures.push(`generated shared contract drift: ${generated} differs from its single source ${canonical}; regenerate with sync-contracts-shared.mjs, never edit the copy`);
+  }
+  if (!gitignoreLines.includes(generated)) {
+    failures.push(`generated shared contract not gitignored (second source would be committed): ${generated}`);
   }
 }
 
@@ -151,8 +159,10 @@ for (const r of baseline.rawSqlOutsideDbEngines) {
 }
 
 // 08: relative imports resolve (generated code exempt).
+const generatedShared = new Set(Object.keys(baseline.sharedTwins).map((p) => join(root, p)));
 function resolves(fromFile, spec) {
   const base = resolve(dirname(fromFile), spec);
+  if (generatedShared.has(`${base}.ts`)) return true; // generated from packages/contracts at install/build (item 333)
   const cands = [base, `${base}.ts`, `${base}.tsx`, `${base}.js`, join(base, 'index.ts'), join(base, 'index.tsx')];
   if (base.endsWith('.js')) cands.push(`${base.slice(0, -3)}.ts`);
   return cands.some((c) => existsSync(c) && statSync(c).isFile());

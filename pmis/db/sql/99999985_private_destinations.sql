@@ -1,4 +1,4 @@
--- 9999995_private_destinations (INT-04, Wave 0): Settings > Security private
+-- 99999985_private_destinations (INT-04, Wave 0): Settings > Security private
 -- destinations. security.private_destinations rows {host, port, kinds, ca_pem,
 -- mtls_cert_pem, mtls_key_enc (secret-vault envelope, never a plain key),
 -- owner, expires_at} open exactly those on-premise hosts/CIDRs for the named

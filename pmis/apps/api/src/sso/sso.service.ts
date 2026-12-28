@@ -27,9 +27,9 @@ import { loginLimits } from '../common/ops-limits';
 type Json = Record<string, unknown>;
 
 const SSO_PUBLIC_LIMIT = 120;
-export const SSO_STATE_COOKIE = 'sham_sso_state';
+export const SSO_STATE_COOKIE = 'workspace_sso_state';
 /** The SAML AuthnRequest cookie: the ACS is a cross-site form post from the IdP, so it needs SameSite=None (with Secure) in production. */
-export const SAML_STATE_COOKIE = 'sham_saml_state';
+export const SAML_STATE_COOKIE = 'workspace_saml_state';
 /** One integration engine: SSO registers in the connector registry (#3862, kind sso, identity-owned);
  *  SCIM provisioning stays the ext-integrations kind scim (ext_enabled/ext_require_enabled), and this
  *  carrier only adds the group side over the same doors — no second SCIM config or token store. */
@@ -974,7 +974,7 @@ export class SsoService {
   private samlEntityId(cfg: SsoStored): string {
     if (cfg.saml_entity_id) return cfg.saml_entity_id;
     const base = this.config.appBaseUrl?.replace(/\/$/, '');
-    return base ? `${base}/api/v1/auth/sso/saml` : 'sham-pmis';
+    return base ? `${base}/api/v1/auth/sso/saml` : 'workspace';
   }
 
   private samlAcsUrl(cfg: SsoStored): string {

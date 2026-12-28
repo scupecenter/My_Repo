@@ -71,11 +71,11 @@ import { surfaceForPath } from '@/lib/surface';
 import { ClientBrandingLine } from './SystemFooter';
 import { useToast } from './Toast';
 
-const WIDTH_KEY = 'sham.nav.width';
-const LOGO_KEY = 'sham.identity.logo';
-const ICONS_KEY = 'sham.nav.icons';
+const WIDTH_KEY = 'workspace.nav.width';
+const LOGO_KEY = 'workspace.identity.logo';
+const ICONS_KEY = 'workspace.nav.icons';
 /** The menu hides by itself (a narrow rail that opens on hover) unless it is pinned; kept in the browser like the width and the icons-only choice. */
-const AUTO_KEY = 'sham.nav.auto';
+const AUTO_KEY = 'workspace.nav.auto';
 
 /** The signed-in frame. The unsaved-changes guard (Decision 11) wraps everything inside it: links, the Back button and every screen's dirty state. */
 export function Shell() {
@@ -172,7 +172,7 @@ function ShellFrame() {
   useEffect(() => { if (userAppearance) applyAppearance(userAppearance); }, [userAppearance]);
 
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
-  // (sham.nav.favs) move into the profile once, so they follow the user to every device.
+  // (workspace.nav.favs) move into the profile once, so they follow the user to every device.
   const side: UiNav = sanitizeUiNav(me.data?.user.ui_prefs?.sidebar ?? {});
   const updateProfile = useUpdateMyProfile();
   const savePins = (pins: string[]) => {
@@ -187,7 +187,7 @@ function ShellFrame() {
     const stored = me.data.user.ui_prefs?.sidebar;
     if (stored?.pins !== undefined) return;
     let local: string[] = [];
-    try { const raw = JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
+    try { const raw = JSON.parse(localStorage.getItem('workspace.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
     if (local.length) savePins(local.slice(0, 20));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- per-user shell setup keyed by the user id; callbacks must not retrigger it
   }, [me.data?.user.id]);
@@ -196,8 +196,8 @@ function ShellFrame() {
   const userTheme = me.data?.user.theme;
   const userLocale = me.data?.user.locale;
   // a choice already made in this browser stays; a browser with none (a new device) takes the saved one
-  const theme: 'light' | 'dark' = localStorage.getItem('sham.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
-  const lang: 'en' | 'ar' = localStorage.getItem('sham.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
+  const theme: 'light' | 'dark' = localStorage.getItem('workspace.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
+  const lang: 'en' | 'ar' = localStorage.getItem('workspace.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
   useEffect(() => { if (theme !== currentTheme()) applyTheme(theme); }, [theme]);
   useEffect(() => { if (lang !== currentLocale()) void applyLocale(lang); }, [lang]);
 

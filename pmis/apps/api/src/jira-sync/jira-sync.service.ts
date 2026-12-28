@@ -13,7 +13,7 @@ import { makeVault } from "../common/secret-vault";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
-const USER_AGENT = "app-jira-sync/1.0 (issue mirror; non-personal)";
+const USER_AGENT = "workspace-jira-sync/1.0 (issue mirror; non-personal)";
 
 interface JiraConfig {
   enabled: boolean;

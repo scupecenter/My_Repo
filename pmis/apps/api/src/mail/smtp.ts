@@ -26,7 +26,7 @@ export interface OutgoingMail {
   text: string;
   /** Real MIME attachments (multipart/mixed); absent or empty keeps the plain text message. */
   attachments?: MailAttachment[];
-  /** X-Sham-Kind header (the outbox kind). */
+  /** X-Workspace-Kind header (the outbox kind). */
   kind?: string;
   /** Message-ID without the angle brackets; generated when absent. */
   messageId?: string;
@@ -90,13 +90,13 @@ export function buildMessage(cfg: Pick<MailConfig, 'fromHeader' | 'fromAddress'>
     `Message-ID: <${messageId}>`,
     'MIME-Version: 1.0',
     'Auto-Submitted: auto-generated',
-    ...(m.kind ? [`X-Sham-Kind: ${m.kind}`] : []),
+    ...(m.kind ? [`X-Workspace-Kind: ${m.kind}`] : []),
   ];
   if (attachments.length === 0) {
     headers.push('Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64');
     return { data: `${headers.join('\r\n')}\r\n\r\n${body}`, messageId };
   }
-  const boundary = `sham-${randomUUID()}`;
+  const boundary = `workspace-${randomUUID()}`;
   headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
   const parts = [
     `--${boundary}`,
