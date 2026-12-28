@@ -32225,6 +32225,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/programs/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Leadership portfolio - programs beside standalone projects, totals count each project once (Programs part 2)
+         * @description Programs are optional above projects; standalone projects are those with
+         *     no pmo_programme_projects link row. Figures are the one dashboard engine's per-project
+         *     figures rolled up per program; portfolio totals are rolled from the
+         *     deduplicated project list, so no project is counted twice. A project of
+         *     a program the caller cannot see is excluded entirely. 404 not_found
+         *     until the Programs core (part 1, #4487 pmo_programmes) is merged.
+         */
+        get: operations["getProgramsPortfolio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/programs/{id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One program dashboard rollup - its projects only (Programs part 2)
+         * @description Rollup only over the dashboard engine figures of the program's projects:
+         *     weighted progress, schedule health (SPI), CAPEX/OPEX planned vs actual,
+         *     open risks/issues, PAC/DLP/FAC, O&M site readiness when present, and
+         *     pmo-benefits realization. PROGRAM_MANAGER sees only own program;
+         *     PROGRAM_DIRECTOR inside the authority-matrix ceiling;
+         *     PROGRAM_COORDINATOR follow-up/reporting. FORCE RLS enforces scope.
+         */
+        get: operations["getProgramDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/programs/{id}/platform-scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shared platform services on program scope (Programs part 2)
+         * @description Notifications, Report Center, export, rules, automation, search, audit,
+         *     documents, integrations, Connect and AI/Ask run on the same central
+         *     engines scoped by program_id under FORCE RLS; zero parallel copies.
+         *     AI/Ask can_execute is hard false with mandatory HITL.
+         */
+        get: operations["getProgramPlatformScope"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/programs/{id}/escalations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate a program conflict to the steering committee (Programs part 2)
+         * @description Cross-project, resource, budget and benefits-risk conflicts enter the
+         *     existing steering_* tables (12340) with scope_type program and
+         *     program_id; the authority matrix (12705) decides PMO inside tolerance
+         *     versus steering committee. No second committee, no new committee table.
+         *     PROGRAM_COORDINATOR cannot escalate.
+         */
+        post: operations["createProgramEscalation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/programs/{id}/projects/{projectId}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink a project from a program - clears program_id only (Programs part 2)
+         * @description Deletes the pmo_programme_projects link row only; project data, registers, Site Hub rows
+         *     and history are never deleted by unlinking.
+         */
+        post: operations["unlinkProgramProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/project-portfolios": {
         parameters: {
             query?: never;
@@ -46701,6 +46819,125 @@ export interface paths {
          * @description 0.15.9690. Project and site counts, the status split and the benefits basis. Before J-1 merges the site count is null and the benefits basis is `unavailable_until_j1` — no number is invented.
          */
         get: operations["getPmoProgrammeRollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/{id}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Program-scoped role assignments (0.15.999770)
+         * @description 0.15.999770. Visible only to a System Admin, a portfolio member or a scoped program role holder (404 otherwise).
+         */
+        get: operations["getPmoProgrammeAssignments"];
+        put?: never;
+        /**
+         * Scope a program position to this program (reason, audited)
+         * @description 0.15.999770. Admin or the program director/sponsor; the person must already hold the position in the roles engine (422 otherwise).
+         */
+        post: operations["savePmoProgrammeAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/{id}/assignments/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove a program-scoped assignment (reason, audited) */
+        post: operations["removePmoProgrammeAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/{id}/benefits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Benefits linked to the program (0.15.999770) */
+        get: operations["getPmoProgrammeBenefits"];
+        put?: never;
+        /**
+         * Link a benefit to the program, once (reason, audited)
+         * @description 0.15.999770. UNIQUE benefit_id: a benefit counts in at most one program (409 for an admin, 404 for a scoped caller).
+         */
+        post: operations["attachPmoProgrammeBenefit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/{id}/benefits/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unlink a benefit from the program (reason, audited) */
+        post: operations["detachPmoProgrammeBenefit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/{id}/platform-scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One scope for shared platform services (0.15.999770)
+         * @description 0.15.999770. Distinct project ids of the program for notifications, Report Center, export, rules, automation, search, audit, documents, integrations, Connect and AI/Ask on the existing engines; AI/Ask can_execute=false, HITL mandatory, externals blocked.
+         */
+        get: operations["getPmoProgrammePlatformScope"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/portfolio/{portfolioId}/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Portfolio rollup over the optional program layer, reconciled (0.15.999770)
+         * @description 0.15.999770. Projects, sites and benefits split in-programmes vs direct, disjoint, double_count 0. System Admin or portfolio member only.
+         */
+        get: operations["getPmoPortfolioProgrammesRollup"];
         put?: never;
         post?: never;
         delete?: never;
@@ -76157,6 +76394,83 @@ export interface components {
                 site_count: number;
             }[];
         };
+        /** @description Programs part 2 rollup over dashboard-engine project figures. */
+        ProgramRollup: {
+            project_count: number;
+            sites: number;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+            budget: {
+                capex_planned: number;
+                capex_actual: number;
+                opex_planned: number;
+                opex_actual: number;
+                unclassified_planned: number;
+                unclassified_actual: number;
+                planned: number;
+                actual: number;
+                variance: number;
+            };
+            risks_open: number | null;
+            issues_open: number | null;
+            acceptance: {
+                pac_done: number | null;
+                pac_total: number | null;
+                dlp_open: number | null;
+                fac_done: number | null;
+                fac_total: number | null;
+            };
+            om_readiness: {
+                sites_ready: number;
+                sites_total: number;
+                pct: number | null;
+            } | null;
+            benefits: {
+                planned: number;
+                realized: number;
+                realization_pct: number | null;
+                benefit_count?: number;
+                basis?: string;
+            };
+        };
+        /** @description Programs part 2 leadership portfolio; totals count each project once. */
+        ProgramsPortfolio: {
+            programs: {
+                program: {
+                    [key: string]: unknown;
+                };
+                projects: {
+                    [key: string]: unknown;
+                }[];
+                rollup: components["schemas"]["ProgramRollup"];
+            }[];
+            standalone_projects: {
+                [key: string]: unknown;
+            }[];
+            standalone_rollup: components["schemas"]["ProgramRollup"];
+            totals: components["schemas"]["ProgramRollup"];
+            counted_project_ids: string[];
+            sources?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description Programs part 2 one-program dashboard rollup. */
+        ProgramDashboard: {
+            program: {
+                [key: string]: unknown;
+            };
+            projects: {
+                [key: string]: unknown;
+            }[];
+            rollup: components["schemas"]["ProgramRollup"];
+            sources?: {
+                [key: string]: unknown;
+            };
+            platform?: {
+                [key: string]: unknown;
+            };
+        };
         /** @description 0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller's dashboard regions. */
         PortfolioRollup: {
             /** Format: date */
@@ -83665,6 +83979,18 @@ export interface components {
             reason: string;
             /** Format: uuid */
             project_id: string;
+        };
+        PmoProgrammeAssignmentInput: {
+            reason: string;
+            /** Format: uuid */
+            user_id: string;
+            /** @enum {string} */
+            role_code: "PROGRAM_MANAGER" | "PROGRAM_DIRECTOR" | "PROGRAM_SPONSOR" | "PROGRAM_COORDINATOR";
+        };
+        PmoProgrammeBenefitInput: {
+            reason: string;
+            /** Format: uuid */
+            benefit_id: string;
         };
         PmoProgrammeRollup: {
             /** Format: uuid */
@@ -141779,6 +142105,148 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getProgramsPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Programs, standalone projects and single-count totals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramsPortfolio"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getProgramDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The program, its projects and the rollup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramDashboard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getProgramPlatformScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The platform scope descriptor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createProgramEscalation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Routing decision and the steering submission. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    unlinkProgramProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The unlinked project with data_preserved true. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listProjectPortfolios: {
         parameters: {
             query?: never;
@@ -166779,6 +167247,237 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PmoProgrammeRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoProgrammeAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    savePmoProgrammeAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoProgrammeAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description The assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removePmoProgrammeAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoProgrammeAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description The assignments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoProgrammeBenefits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The linked benefits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    attachPmoProgrammeBenefit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoProgrammeBenefitInput"];
+            };
+        };
+        responses: {
+            /** @description The linked benefits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    detachPmoProgrammeBenefit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoProgrammeBenefitInput"];
+            };
+        };
+        responses: {
+            /** @description The linked benefits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoProgrammePlatformScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scope descriptor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoPortfolioProgrammesRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                portfolioId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reconciled rollup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];

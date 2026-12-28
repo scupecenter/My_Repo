@@ -180,6 +180,8 @@ import { DashboardSiteComplexityService } from './dashboard/dashboard-site-compl
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagService } from './dashboard/progress-rag.service';
 import { PortfolioController } from './dashboard/portfolio.controller';
+import { ProgramsDashboardController } from './programs/programs-dashboard.controller';
+import { ProgramsDashboardService } from './programs/programs-dashboard.service';
 import { PortfolioService } from './dashboard/portfolio.service';
 import { ProjectsController } from './dashboard/projects.controller';
 import { ProjectsService } from './dashboard/projects.service';
@@ -579,6 +581,7 @@ GuestAccessController,
       KnowledgeController, // 0.15.8603 (own line)
       // 0.15.432 (own line)
       PortfolioController, // 0.15.2003 (N-133, own line)
+      ProgramsDashboardController, // Programs part 2 dashboard/portfolio/steering scope (own line)
       ProjectsController, // 0.15.7226 (Multi Project, own line)
       RagThresholdsController, // 0.15.4918 (own line)
       // 0.15.433 (own line)
@@ -725,6 +728,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
       PortfolioService, ProjectsService, // 0.15.2003 (N-133, own line)
+      ProgramsDashboardService, // Programs part 2 (own line)
       RagThresholdsService, // 0.15.4918 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
