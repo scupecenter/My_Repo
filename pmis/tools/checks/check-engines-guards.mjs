@@ -18,11 +18,10 @@
  *     and gitignored (sync-contracts-shared.mjs). A missing canonical
  *     module, a drifted generated copy, or a generated copy that stops
  *     being gitignored fails.
- *  4. OpenAPI baseline: contract operations without a controller only
- *     shrink from the 1 measured line left after #4512 merged and deleted
- *     28 of the original 29 (check-openapi-routes.mjs owns the exact match).
- *     PATCH /groups/{group_id} is served by #4509, so no parallel controller
- *     is built here; when #4509 merges this baseline is deleted down to 0.
+ *  4. OpenAPI baseline: contract operations without a controller are at
+ *     zero: #4512 deleted 28 of the original 29 lines and #4509 serves the
+ *     last one, PATCH /groups/{group_id} (check-openapi-routes.mjs owns the
+ *     exact match). Any new unserved operation fails.
  *  5. Dead web exports: zero. The 240-row baseline (552 exports in total,
  *     incl. rows the stale baseline had missed) was de-exported; the
  *     baseline file is empty and any new dead export fails
@@ -37,6 +36,8 @@
  *     pair; the generator --check in CI owns freshness (816/809 count
  *     reconciliation lives in generate-diagrams.mjs). This guard only
  *     fails if one half of the pair disappears.
+ * 10. Unification ratchets: live settings tables, live triggers and
+ *     controller routes only shrink from the measured baselines below.
  *
  * Usage: node pmis/tools/checks/check-engines-guards.mjs [repo-root]
  */
@@ -78,7 +79,7 @@ export const BASELINES = {
   shamEpmMentions: 126, // measured on main 7391012; PR5 (item 330) shrinks it to 46, then delete down
   settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
   distinctTriggers: 790, // measured live triggers on the base tree (797 distinct CREATE TRIGGER names, 7 dropped, migration order; 375 settings guard triggers unified to 1 by #4529 9999996), delete down in the union
-  controllerRoutes: 3060, // measured: @(Get|Post|Put|Patch|Delete) in api controllers (audit 254 = settings routes subset)
+  controllerRoutes: 3061, // measured on main ae07457 after #4509 served PATCH /groups/{group_id} (+1 route, openapiUnserved 1->0): @(Get|Post|Put|Patch|Delete) in api controllers (audit 254 = settings routes subset); shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

@@ -17,14 +17,14 @@ function fixture(files) {
 
 test('clean tree passes and counts baselines', () => {
   const root = fixture({
-    'pmis/tools/checks/openapi-routes-baseline.txt': 'PATCH /groups/{group_id}\n',
+    'pmis/tools/checks/openapi-routes-baseline.txt': '',
     'pmis/tools/checks/dead-web-exports-baseline.txt': '',
     'pmis/docs/reference/relations-map.md': '# map\n',
     'pmis/tools/quality/architecture/generate-diagrams.mjs': '// gen\n',
   });
   const { failures, counts } = checkEngines(root, { ...BASELINES, contractsTwins: [] });
   assert.deepEqual(failures, []);
-  assert.equal(counts.openapiUnserved, 1);
+  assert.equal(counts.openapiUnserved, 0);
   assert.equal(counts.deadWebExports, 0);
   assert.equal(counts.docsPair, 'present');
 });
@@ -102,4 +102,17 @@ test('live trigger growth above the baseline fails', () => {
     { ...BASELINES, contractsTwins: [], distinctTriggers: 1 });
   assert.equal(counts.distinctTriggers, 2);
   assert.match(failures.join('\n'), /live triggers grew to 2 \(baseline 1\)/);
+});
+
+test('controller route growth above the baseline fails', () => {
+  const root = fixture({
+    'pmis/apps/api/src/x/x.controller.ts':
+      "@Controller('x') class X { @Get() a() {} @Patch(':id') b() {} }",
+    'pmis/tools/checks/openapi-routes-baseline.txt': '',
+    'pmis/tools/checks/dead-web-exports-baseline.txt': '',
+  });
+  const { failures, counts } = checkEngines(root,
+    { ...BASELINES, contractsTwins: [], controllerRoutes: 1 });
+  assert.equal(counts.controllerRoutes, 2);
+  assert.match(failures.join('\n'), /controller routes grew to 2 \(baseline 1\)/);
 });
