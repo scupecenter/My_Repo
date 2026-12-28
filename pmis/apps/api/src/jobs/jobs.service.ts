@@ -399,6 +399,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (shareTotal > 0) counts = { ...counts, shareLinks: shareTotal };
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
+      // 9999993: unified SLA/approval/due-date escalation engine, same hourly lock/transaction, deduped in SQL
+      const engineEsc = (await tx.$queryRaw<{ j: { fired?: number } }[]>`SELECT escalation_engine_tick() AS j`)[0]?.j;
+      if (Number(engineEsc?.fired ?? 0) > 0) counts = { ...counts, escalationEngine: Number(engineEsc?.fired ?? 0) };
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
       // 9652: the quiet-time summary and the channel digest (setting notifications.quiet_summary, both off by default); same lock and transaction
       const quiet = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_quiet_tick() AS n`)[0]?.n ?? 0;

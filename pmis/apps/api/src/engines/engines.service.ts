@@ -58,6 +58,21 @@ export class EnginesService extends DoorService {
   }
 
 
+
+  /** Delete/retention dry-runs (9999993): counts only, writes nothing. */
+  async userDeleteDryRun(userId: string): Promise<unknown> {
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) throw problems.validation([{ path: '/userId', code: 'invalid', message: 'The user id.' }]);
+    return this.callJ(Prisma.sql`SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) AS j FROM user_delete_dry_run(${userId}::uuid) r`);
+  }
+
+  async retentionDryRun(table: string, before: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,60}$/.test(table) || Number.isNaN(Date.parse(before))) {
+      throw problems.validation([{ path: '/table', code: 'invalid', message: 'The table and before timestamp.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT retention_dry_run(${table}, ${before}::timestamptz) AS j`);
+  }
+
+
   /** Counters and settings of all five engines, for the settings screens and health checks. */
   async status(): Promise<unknown> {
     return this.callJ(Prisma.sql`SELECT jsonb_build_object(

@@ -13,6 +13,19 @@ import { EnginesService } from './engines.service';
 export class EnginesController {
   constructor(private readonly engines: EnginesService) {}
 
+
+  @Get('dry-run/user-delete/:userId')
+  userDeleteDryRun(@Auth() _auth: AuthContext, @Param('userId') userId: string) {
+    void _auth;
+    return this.engines.userDeleteDryRun(userId);
+  }
+
+  @Get('dry-run/retention/:table')
+  retentionDryRun(@Auth() _auth: AuthContext, @Param('table') table: string, @Query() query: QueryParams) {
+    void _auth;
+    return this.engines.retentionDryRun(table, String(query.before ?? ''));
+  }
+
   @Get('status')
   status(@Auth() _auth: AuthContext) {
     void _auth;
