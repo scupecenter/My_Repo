@@ -92,7 +92,7 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
   );
 }
 
-export interface GenerateContext { siteId: string; siteCode: string; taskCode: string; /** a register record: the document is generated from this approved record (0711) */ recordId?: string }
+interface GenerateContext { siteId: string; siteCode: string; taskCode: string; /** a register record: the document is generated from this approved record (0711) */ recordId?: string }
 
 function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, onAddCandidate, busy, generate }: {
   slot: DocumentSlot; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;

@@ -83,7 +83,7 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
  * N-062 (0.15.833): a comment can be answered (one level of replies, shown under it), and a comment can be about one field of the record (`cells` lists the
  * fields the box offers). Resolving the first comment closes the thread. Both are on by default and switched in Settings > Notifications > Comment threads.
  */
-export type CommentSendOpts = { parent_id?: string; cell_key?: string };
+type CommentSendOpts = { parent_id?: string; cell_key?: string };
 export function CommentsPanel({ items, loaded, pending, onSend, onReact, onToggleResolved, error, heading, cells }: {
   items: Comment[] | undefined; loaded: boolean; pending: boolean; onSend: (body: string, mentionIds: string[], opts?: CommentSendOpts) => void;
   onReact?: (commentId: string, emoji: string, on: boolean) => void; onToggleResolved?: (commentId: string, resolved: boolean) => void;

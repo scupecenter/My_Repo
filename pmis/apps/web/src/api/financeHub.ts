@@ -10,7 +10,7 @@ export type UiFinanceHub = components['schemas']['UiFinanceHub'];
 export type FinanceWidget = keyof UiFinanceHub['widgets'];
 
 export const FINANCE_WIDGETS: readonly FinanceWidget[] = ['advances', 'invoices', 'controls', 'quick_links', 'templates', 'outstanding'];
-export type FinanceControls = components['schemas']['FinanceControls'];
+type FinanceControls = components['schemas']['FinanceControls'];
 
 /** The look before anything is saved (the seed of migration 0406, the widget outstanding of migration 0816). */
 export const FINANCE_HUB_SEED: UiFinanceHub = {
@@ -46,7 +46,7 @@ export const useSetFinanceBudgets = () => {
   });
 };
 /** The outstanding-advances money tile (0.15.1004, B4): open advances per custodian and site, read only. */
-export type FinanceHubOutstanding = components['schemas']['FinanceHubOutstanding'];
+type FinanceHubOutstanding = components['schemas']['FinanceHubOutstanding'];
 
 /** GET /finance-hub/outstanding: the money-in-the-field tile. Polled lightly while the page is open. */
 export const useFinanceHubOutstanding = (enabled = true) =>

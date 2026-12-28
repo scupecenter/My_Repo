@@ -90,7 +90,7 @@ function pinnedGet(url: URL, addresses: PinnedAddress[], timeoutMs: number, maxB
       servername: isIP(host) ? undefined : host, rejectUnauthorized: true,
       lookup: pinnedLookup(addresses) as unknown as LookupFunction,
       signal: AbortSignal.timeout(timeoutMs),
-      headers: { 'user-agent': 'ShamPMIS-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml', host: `${isIP(host) === 6 ? `[${host}]` : host}${url.port ? `:${url.port}` : ''}` },
+      headers: { 'user-agent': 'Workspace-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml', host: `${isIP(host) === 6 ? `[${host}]` : host}${url.port ? `:${url.port}` : ''}` },
     }, (res) => {
       const chunks: Buffer[] = []; let total = 0;
       res.on('data', (c: Buffer) => { total += c.length; if (total <= maxBytes) chunks.push(c); });
@@ -116,7 +116,7 @@ async function robotsAllow(get: (origin: string) => Promise<PinnedResponse>, ori
     for (const rawLine of text.split(/\r?\n/)) {
       const line = rawLine.trim();
       const um = /^user-agent:[ \t]*(\S.*)$/i.exec(line);
-      if (um) { applies = um[1]!.trim() === '*' || /pmis|sham/i.test(um[1]!); continue; }
+      if (um) { applies = um[1]!.trim() === '*' || /pmis|workspace/i.test(um[1]!); continue; }
       const dm = /^disallow:\s*(\S+)$/i.exec(line);
       if (dm && applies && dm[1] !== '' && path.startsWith(dm[1]!)) return false;
     }
@@ -160,7 +160,7 @@ export async function fetchPreview(url: string, opts: FetcherOptions): Promise<F
       if (opts.fetchImpl) {
         const r = await opts.fetchImpl(target, {
           signal: AbortSignal.timeout(opts.timeoutMs), redirect: 'manual',
-          headers: { 'user-agent': 'ShamPMIS-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
+          headers: { 'user-agent': 'Workspace-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
         });
         return { status: r.status, headers: Object.fromEntries(r.headers.entries()), text: (await r.text()).slice(0, maxBytes) };
       }

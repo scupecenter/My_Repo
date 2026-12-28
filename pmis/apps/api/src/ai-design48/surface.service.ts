@@ -5,7 +5,8 @@ import type { AuthContext } from '../auth/auth.types';
 import { ProblemException, type ErrorCode } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { Ai48Store, backgroundJobsAllowed, claimBackgroundTick, rejectForgedScope, releaseBackgroundTick, type PersistedStoreConfig } from './persisted';
+import { Ai48Store, claimBackgroundTick, rejectForgedScope, releaseBackgroundTick, type PersistedStoreConfig } from './persisted';
+import { backgroundJobsAllowed } from '../common/process-gates';
 import { AI_GOVERNANCE_LAYER } from './governance-layer';
 import type { Ai48Ctx, Ai48Op } from './persisted';
 
@@ -43,8 +44,6 @@ export interface Design48SurfaceConfig {
   extraGrants?: readonly (readonly [string, DbAction])[];
   /** A store subclass with extra doors (plc22 initiation); default Ai48Store. */
   store?: Ai48Store;
-  /** Env flag that disables the background tick; default AI48_TICK_DISABLED. */
-  tickDisabledEnv?: string;
   /** Background tick failure handler; default swallow (plc22 logs). */
   onTickError?: (error: unknown) => void;
   /** Extra surface payload beside the shared shape (plc22 initiation). */
@@ -80,19 +79,20 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
     this.store = cfg.store ?? new Ai48Store(db, access, cfg.storeConfig);
   }
   onModuleInit(): void {
-    if (process.env[this.cfg.tickDisabledEnv ?? 'AI48_TICK_DISABLED'] === '1' || process.env.NODE_ENV === 'test') return;
     // P02: one owner per distinct tick, under the same process gates as every other background loop.
+    // The kill switch, dry-run and per-group tick disable are registry
+    // settings read on every tick (engines.* switches, 9999999), not env flags.
     if (!backgroundJobsAllowed()) return;
-    if (!claimBackgroundTick(`${this.store.tickKey()}:${this.cfg.tickDisabledEnv ?? 'AI48_TICK_DISABLED'}`)) return;
+    if (!claimBackgroundTick(`${this.store.tickKey()}:${this.cfg.group}`)) return;
     this.timer = setInterval(() => {
-      void this.store.backgroundTick().catch((error: unknown) => { this.cfg.onTickError?.(error); });
+      void this.store.backgroundTick(this.cfg.group).catch((error: unknown) => { this.cfg.onTickError?.(error); });
     }, 5 * 60_000);
     this.timer.unref?.();
   }
   onModuleDestroy(): void {
     if (this.timer) {
       clearInterval(this.timer);
-      releaseBackgroundTick(`${this.store.tickKey()}:${this.cfg.tickDisabledEnv ?? 'AI48_TICK_DISABLED'}`);
+      releaseBackgroundTick(`${this.store.tickKey()}:${this.cfg.group}`);
     }
   }
 

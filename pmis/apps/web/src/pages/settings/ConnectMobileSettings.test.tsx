@@ -104,7 +104,7 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-distribution-iosCapacitor')).toBeChecked();
     expect(screen.getByTestId('cmset-f-distribution-androidCardKey')).toHaveValue('mobile:connect-mobile-android');
     expect(screen.getByTestId('cmset-f-distribution-iosCardKey')).toHaveValue('mobile:connect-mobile-ios');
-    expect(screen.getByTestId('cmset-f-distribution-bundleId')).toHaveValue('app.sham.connect');
+    expect(screen.getByTestId('cmset-f-distribution-bundleId')).toHaveValue('app.workspace.connect');
     expect(screen.getByTestId('mobile-app-android')).toHaveTextContent('mobile:connect-mobile-android');
     expect(screen.getByTestId('mobile-app-ios')).toHaveTextContent('mobile:connect-mobile-ios');
     // No published release in the mock: no install QR yet.

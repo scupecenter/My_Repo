@@ -13,7 +13,7 @@ import { StudioCard } from './StudioForms';
 import type { Ctx } from './studioCtx';
 import { Select } from '@/components/ui/Select';
 
-export type OpenSites = 'new_only' | 'migrate_all' | 'later';
+type OpenSites = 'new_only' | 'migrate_all' | 'later';
 const structOf = (v: WorkflowVersion | undefined): Struct | null => (v ? { milestones: v.milestones as Struct['milestones'], gates: v.gates as Struct['gates'], placements: v.placements as Struct['placements'] } : null);
 
 export const Badge = ({ kind }: { kind: Change['kind'] }) => {

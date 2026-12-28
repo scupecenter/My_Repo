@@ -5,28 +5,28 @@ import type { components } from "./schema";
 type S = components["schemas"];
 
 /** PMO bundle J-5 (migrations 9960-9965): the sales-readiness surface (installer, license, setup wizard, backup/restore, audit export, support/SLA). */
-export type SalesReadinessStatus = S["SalesReadinessStatus"];
-export type SalesReadinessInstallerRun = S["SalesReadinessInstallerRun"];
-export type SalesReadinessLicense = S["SalesReadinessLicense"];
-export type SalesReadinessSetup = S["SalesReadinessSetup"];
-export type SalesReadinessBackups = S["SalesReadinessBackups"];
-export type SalesReadinessBackup = S["SalesReadinessBackup"];
-export type SalesReadinessRestore = S["SalesReadinessRestore"];
-export type SalesReadinessAuditExports = S["SalesReadinessAuditExports"];
+type SalesReadinessStatus = S["SalesReadinessStatus"];
+type SalesReadinessInstallerRun = S["SalesReadinessInstallerRun"];
+type SalesReadinessLicense = S["SalesReadinessLicense"];
+type SalesReadinessSetup = S["SalesReadinessSetup"];
+type SalesReadinessBackups = S["SalesReadinessBackups"];
+type SalesReadinessBackup = S["SalesReadinessBackup"];
+type SalesReadinessRestore = S["SalesReadinessRestore"];
+type SalesReadinessAuditExports = S["SalesReadinessAuditExports"];
 export type SalesReadinessAuditExportResult = S["SalesReadinessAuditExportResult"];
-export type SalesReadinessSla = S["SalesReadinessSla"];
-export type SalesReadinessSlaPolicy = S["SalesReadinessSlaPolicy"];
-export type SalesReadinessCase = S["SalesReadinessCase"];
-export type SalesReadinessRecordRunInput = S["SalesReadinessRecordRunInput"];
-export type SalesReadinessActivateLicenseInput = S["SalesReadinessActivateLicenseInput"];
-export type SalesReadinessSetupStepInput = S["SalesReadinessSetupStepInput"];
-export type SalesReadinessRecordBackupInput = S["SalesReadinessRecordBackupInput"];
-export type SalesReadinessRecordDrillInput = S["SalesReadinessRecordDrillInput"];
-export type SalesReadinessAuditExportInput = S["SalesReadinessAuditExportInput"];
-export type SalesReadinessSaveSlaInput = S["SalesReadinessSaveSlaInput"];
-export type SalesReadinessOpenCaseInput = S["SalesReadinessOpenCaseInput"];
-export type SalesReadinessSetCaseStatusInput = S["SalesReadinessSetCaseStatusInput"];
-export type SalesReadinessReasonInput = S["SalesReadinessReasonInput"];
+type SalesReadinessSla = S["SalesReadinessSla"];
+type SalesReadinessSlaPolicy = S["SalesReadinessSlaPolicy"];
+type SalesReadinessCase = S["SalesReadinessCase"];
+type SalesReadinessRecordRunInput = S["SalesReadinessRecordRunInput"];
+type SalesReadinessActivateLicenseInput = S["SalesReadinessActivateLicenseInput"];
+type SalesReadinessSetupStepInput = S["SalesReadinessSetupStepInput"];
+type SalesReadinessRecordBackupInput = S["SalesReadinessRecordBackupInput"];
+type SalesReadinessRecordDrillInput = S["SalesReadinessRecordDrillInput"];
+type SalesReadinessAuditExportInput = S["SalesReadinessAuditExportInput"];
+type SalesReadinessSaveSlaInput = S["SalesReadinessSaveSlaInput"];
+type SalesReadinessOpenCaseInput = S["SalesReadinessOpenCaseInput"];
+type SalesReadinessSetCaseStatusInput = S["SalesReadinessSetCaseStatusInput"];
+type SalesReadinessReasonInput = S["SalesReadinessReasonInput"];
 
 const KEY = "salesReadiness";
 
@@ -151,11 +151,11 @@ export function useSetSalesCaseStatus(caseId: string) {
 
 /** License entitlements, vendor support and offline packages (migration 9966, settings sales.entitlements, off by default).
  * Types come from the OpenAPI components (schema.d.ts), not hand copies. */
-export type SalesEntitlementsSettingsState = S["SalesEntitlementsSettingsState"];
-export type SalesEntitlementsSettingsInput = S["SalesEntitlementsSettingsInput"];
-export type SalesEntitlementsState = S["SalesEntitlementsState"];
-export type SalesEntitlementsSaveInput = S["SalesEntitlementsSaveInput"];
-export type SalesEntitlementsSaveResult = S["SalesEntitlementsSaveResult"];
+type SalesEntitlementsSettingsState = S["SalesEntitlementsSettingsState"];
+type SalesEntitlementsSettingsInput = S["SalesEntitlementsSettingsInput"];
+type SalesEntitlementsState = S["SalesEntitlementsState"];
+type SalesEntitlementsSaveInput = S["SalesEntitlementsSaveInput"];
+type SalesEntitlementsSaveResult = S["SalesEntitlementsSaveResult"];
 export const useSalesEntitlementsSettings = () =>
   useQuery({ queryKey: [KEY, "entitlements-settings"],
     queryFn: () => api.get<SalesEntitlementsSettingsState>("/sales-readiness/entitlements/settings") });
@@ -173,8 +173,8 @@ export function useSaveSalesEntitlements(kind: string) {
 
 /** Signed-update trust (migration 9967, settings sales.update_trust): signed updates required and
  * downgrades refused by default; only the trusted key fingerprint is entered or shown. */
-export type SalesUpdateTrustSettingsState = S["SalesUpdateTrustSettingsState"];
-export type SalesUpdateTrustSettingsInput = S["SalesUpdateTrustSettingsInput"];
+type SalesUpdateTrustSettingsState = S["SalesUpdateTrustSettingsState"];
+type SalesUpdateTrustSettingsInput = S["SalesUpdateTrustSettingsInput"];
 export const useSalesUpdateTrustSettings = () =>
   useQuery({ queryKey: [KEY, "update-trust-settings"],
     queryFn: () => api.get<SalesUpdateTrustSettingsState>("/sales-readiness/update-trust/settings") });
@@ -187,11 +187,11 @@ export function useSaveSalesUpdateTrustSettings() {
  * vendor-signed license gates (seats/modules/expiry plus grace, new use only, no kill-key),
  * version, update-key fingerprint, integrity status and the rejection/tamper log. */
 export type SalesProtectionSettings = S["SalesProtectionSettings"];
-export type SalesProtectionSettingsState = S["SalesProtectionSettingsState"];
-export type SalesProtectionSettingsInput = S["SalesProtectionSettingsInput"];
-export type SalesProtectionStatus = S["SalesProtectionStatus"];
+type SalesProtectionSettingsState = S["SalesProtectionSettingsState"];
+type SalesProtectionSettingsInput = S["SalesProtectionSettingsInput"];
+type SalesProtectionStatus = S["SalesProtectionStatus"];
 export type SalesImportSignedLicenseInput = S["SalesImportSignedLicenseInput"];
-export type SalesImportSignedLicenseResult = S["SalesImportSignedLicenseResult"];
+type SalesImportSignedLicenseResult = S["SalesImportSignedLicenseResult"];
 export const useSalesProtection = () =>
   useQuery({ queryKey: [KEY, "protection"],
     queryFn: () => api.get<SalesProtectionStatus>("/sales-readiness/protection") });
