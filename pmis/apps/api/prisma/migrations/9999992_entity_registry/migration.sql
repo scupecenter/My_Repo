@@ -26,7 +26,7 @@ ALTER TABLE public.polymorphic_ref_registry FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
       AND tablename='polymorphic_ref_registry' AND policyname='rls_seed_write') THEN
-    EXECUTE 'CREATE POLICY rls_seed_write ON public.polymorphic_ref_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_seed_write ON public.polymorphic_ref_registry FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
   END IF;
 END $$;
 REVOKE ALL ON public.polymorphic_ref_registry FROM PUBLIC;
@@ -176,7 +176,7 @@ ALTER TABLE public.record_lineage_edges FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
       AND tablename='record_lineage_edges' AND policyname='rls_seed_write') THEN
-    EXECUTE 'CREATE POLICY rls_seed_write ON public.record_lineage_edges TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_seed_write ON public.record_lineage_edges FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
   END IF;
 END $$;
 REVOKE ALL ON public.record_lineage_edges FROM PUBLIC;
