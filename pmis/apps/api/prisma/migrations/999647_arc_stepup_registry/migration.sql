@@ -1,5 +1,5 @@
--- 12925_arc_stepup_registry
--- Mirror: db/sql/12925_arc_stepup_registry.sql (byte-identical). Additive, safe to repeat.
+-- 999647_arc_stepup_registry
+-- Mirror: db/sql/999647_arc_stepup_registry.sql (byte-identical). Additive, safe to repeat.
 SELECT set_config('app.region_ids','*',true);
 
 -- ARC-17: registry step_up flag must match the code. Every security.*,

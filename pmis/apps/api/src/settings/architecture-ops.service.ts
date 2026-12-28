@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { createHash, createHmac } from 'node:crypto';
 import { hostname } from 'node:os';
 import { connect as tlsConnect } from 'node:tls';
@@ -10,6 +10,8 @@ import { StepUpService } from '../auth/step-up.service';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
+import { DbService } from '../db/db.service';
+import { TickingJobService } from '../platform/ticking-job.service';
 import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
@@ -39,7 +41,7 @@ const dsrTransitionBody = z.object({
 }).strict();
 
 /**
- * ARC 1E operations surface (migrations 12920-12926): worker instances and
+ * ARC 1E operations surface (migrations 999642-999648): worker instances and
  * queue census (ARC-10/13), standby replication (ARC-11), SIEM export
  * (ARC-15), personal-data requests (ARC-16) and the perf census (ARC-23).
  * System Admin only; every write demands a fresh step-up and a reason.
@@ -47,45 +49,37 @@ const dsrTransitionBody = z.object({
  * timers in the worker role; nothing here opens a private queue.
  */
 @Injectable()
-export class ArchitectureOpsService implements OnModuleInit, OnModuleDestroy {
-  private readonly log = new Logger('ArchitectureOps');
-  private heartbeatTimer: NodeJS.Timeout | undefined;
-  private cacheTimer: NodeJS.Timeout | undefined;
-  private drainTimer: NodeJS.Timeout | undefined;
+export class ArchitectureOpsService extends TickingJobService {
+  private tickCount = 0;
 
   constructor(
     private readonly door: DbCallService,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly dashboardCache: DashboardCacheService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
-
-  onModuleInit(): void {
-    // ARC-10 heartbeat every 30 s; ARC-22 fallback poll clears the
-    // dashboard cache when the settings version moved in another process.
-    const beat = () => { void this.heartbeat().catch(() => undefined); };
-    beat();
-    this.heartbeatTimer = setInterval(beat, 30_000);
-    this.heartbeatTimer.unref();
-    this.cacheTimer = setInterval(() => { void this.cachePoll().catch(() => undefined); }, 30_000);
-    this.cacheTimer.unref();
-    if (this.config.jobsEnabled) {
-      // ARC-13 governance consumer + ARC-15 SIEM drain, worker role only
-      // (jobsEnabled is false in the api role, config.ts).
-      const drain = () => {
-        void this.door.rows(Prisma.sql`SELECT plc_governance_dispatch(100) AS r`).catch(() => []);
-        void this.siemDrain().catch(() => undefined);
-      };
-      this.drainTimer = setInterval(drain, 60_000);
-      this.drainTimer.unref();
-    }
+    @Inject(APP_CONFIG) config: AppConfig,
+    db: DbService,
+  ) {
+    // One 30 s wheel (TickingJobService, the unified scheduler owner):
+    // heartbeat + cache poll every tick, governance/SIEM drain every
+    // second tick in the worker role. alwaysRun: the heartbeat and the
+    // cache poll also run in the api role (jobsEnabled false there).
+    super(db, 'ArchitectureOps', config, 30_000, true);
   }
 
-  onModuleDestroy(): void {
-    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
-    if (this.cacheTimer) clearInterval(this.cacheTimer);
-    if (this.drainTimer) clearInterval(this.drainTimer);
+  override onApplicationBootstrap(): void {
+    super.onApplicationBootstrap();
+    void this.heartbeat().catch(() => undefined);
+  }
+
+  protected tick(): void {
+    this.tickCount += 1;
+    void this.heartbeat().catch(() => undefined);
+    void this.cachePoll().catch(() => undefined);
+    if (this.config.jobsEnabled && this.tickCount % 2 === 0) {
+      void this.door.rows(Prisma.sql`SELECT plc_governance_dispatch(100) AS r`).catch(() => []);
+      void this.siemDrain().catch(() => undefined);
+    }
   }
 
   private async requireAdmin(): Promise<void> {
@@ -113,7 +107,7 @@ export class ArchitectureOpsService implements OnModuleInit, OnModuleDestroy {
   private lastSettingsStamp = '';
   /** ARC-22 poll fallback (30 s): a settings/roles/users change in any
    * process moves the stamp; the local dashboard cache then clears. The
-   * NOTIFY trigger (12920) is the fast path for listeners that hold a
+   * NOTIFY trigger (999642) is the fast path for listeners that hold a
    * dedicated connection; this poll bounds staleness without one. */
   async cachePoll(): Promise<void> {
     const rows = await this.door.rows<{ stamp: string }>(Prisma.sql`

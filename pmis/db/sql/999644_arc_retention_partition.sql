@@ -1,5 +1,5 @@
--- 12922_arc_retention_partition
--- Mirror: db/sql/12922_arc_retention_partition.sql (byte-identical). Additive, safe to repeat.
+-- 999644_arc_retention_partition
+-- Mirror: db/sql/999644_arc_retention_partition.sql (byte-identical). Additive, safe to repeat.
 SELECT set_config('app.region_ids','*',true);
 
 -- ARC-14: retention execution ledger + monthly partition maintenance for
@@ -17,7 +17,7 @@ ALTER TABLE public.retention_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.retention_runs FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='retention_runs' AND policyname='rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON public.retention_runs FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_seed_write ON public.retention_runs FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.retention_runs FROM PUBLIC;
@@ -36,7 +36,7 @@ BEGIN
       hi:=lo + interval '1 month';
       part:=t||'_'||to_char(lo,'YYYY_MM');
       IF to_regclass('public.'||part) IS NULL THEN
-        EXECUTE format('CREATE TABLE public.%I PARTITION OF public.%I FOR VALUES FROM (%L) TO (%L)',part,t,lo,hi);
+        EXECUTE format('CREATE TABLE %I.%I PARTITION OF %I.%I FOR VALUES FROM (%L) TO (%L)','public',part,'public',t,lo,hi);
         created:=created+1;
       END IF;
     END LOOP;

@@ -1,5 +1,5 @@
--- 12921_arc_standby_replication
--- Mirror: db/sql/12921_arc_standby_replication.sql (byte-identical). Additive, safe to repeat.
+-- 999643_arc_standby_replication
+-- Mirror: db/sql/999643_arc_standby_replication.sql (byte-identical). Additive, safe to repeat.
 SELECT set_config('app.region_ids','*',true);
 
 -- ARC-11: replication status door + standby thresholds (off by default).
@@ -14,8 +14,8 @@ END $$;
 DO $$ BEGIN
   IF to_regclass('public.settings_registry') IS NULL THEN RETURN; END IF;
   INSERT INTO public.settings_registry (key,group_name,kind,default_value,owner_door,screen,description,source,updated_at,scopes,validation,editor,audit_policy,consumers) VALUES
-  ('standby.max_lag_seconds','system-health','number','60'::jsonb,'admin_save_setting','/admin/settings/system-health/standby','Standby maximum replay lag seconds','arc 1e registry',now(),ARRAY['global'],'{}'::jsonb,'{"control":"number","section":"system-health","label_en":"standby.max_lag_seconds","label_ar":"standby.max_lag_seconds"}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"api","route":"/admin/settings/system-health/standby","en":"standby.max_lag_seconds","ar":"standby.max_lag_seconds"}]'::jsonb),
-  ('standby.enabled','system-health','bool','false'::jsonb,'admin_save_setting','/admin/settings/system-health/standby','Warm standby monitoring switch','arc 1e registry',now(),ARRAY['global'],'{}'::jsonb,'{"control":"bool","section":"system-health","label_en":"standby.enabled","label_ar":"standby.enabled"}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"api","route":"/admin/settings/system-health/standby","en":"standby.enabled","ar":"standby.enabled"}]'::jsonb)
+  ('standby.max_lag_seconds','system_health','int','60'::jsonb,'admin_save_setting','/admin/settings/system-health/standby','Standby maximum replay lag seconds','arc 1e registry',now(),ARRAY['global'],'{}'::jsonb,'{"control":"number","section":"system_health","label_en":"standby.max_lag_seconds","label_ar":"standby.max_lag_seconds"}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"api","route":"/admin/settings/system-health/standby","en":"standby.max_lag_seconds","ar":"standby.max_lag_seconds"}]'::jsonb),
+  ('standby.enabled','system_health','bool','false'::jsonb,'admin_save_setting','/admin/settings/system-health/standby','Warm standby monitoring switch','arc 1e registry',now(),ARRAY['global'],'{}'::jsonb,'{"control":"bool","section":"system_health","label_en":"standby.enabled","label_ar":"standby.enabled"}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"api","route":"/admin/settings/system-health/standby","en":"standby.enabled","ar":"standby.enabled"}]'::jsonb)
   ON CONFLICT (key) DO NOTHING;
 END $$;
 

@@ -1,5 +1,5 @@
--- 12924_arc_privacy_dsar
--- Mirror: db/sql/12924_arc_privacy_dsar.sql (byte-identical). Additive, safe to repeat.
+-- 999646_arc_privacy_dsar
+-- Mirror: db/sql/999646_arc_privacy_dsar.sql (byte-identical). Additive, safe to repeat.
 SELECT set_config('app.region_ids','*',true);
 
 -- ARC-16: personal-data map + data-subject requests (off by default).
@@ -20,7 +20,7 @@ ALTER TABLE public.personal_data_map ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.personal_data_map FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='personal_data_map' AND policyname='rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON public.personal_data_map FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_seed_write ON public.personal_data_map FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.personal_data_map FROM PUBLIC;
@@ -28,7 +28,7 @@ ALTER TABLE public.data_subject_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.data_subject_requests FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='data_subject_requests' AND policyname='rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON public.data_subject_requests FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_seed_write ON public.data_subject_requests FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.data_subject_requests FROM PUBLIC;
@@ -53,7 +53,7 @@ DO $$ BEGIN
   IF to_regclass('public.settings_registry') IS NULL THEN RETURN; END IF;
   INSERT INTO public.settings_registry (key,group_name,kind,default_value,owner_door,screen,description,source,updated_at,scopes,validation,editor,audit_policy,consumers) VALUES
   ('privacy.dsar_enabled','privacy','bool','false'::jsonb,'admin_save_setting','/admin/settings/privacy','Personal-data rights workflow switch','arc 1e registry',now(),ARRAY['global'],'{}'::jsonb,'{"control":"bool","section":"privacy","label_en":"privacy.dsar_enabled","label_ar":"privacy.dsar_enabled"}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"api","route":"/admin/settings/privacy","en":"privacy.dsar_enabled","ar":"privacy.dsar_enabled"}]'::jsonb),
-  ('privacy.dsar_deadline_days','privacy','number','30'::jsonb,'admin_save_setting','/admin/settings/privacy','Data-subject request deadline days','arc 1e registry',now(),ARRAY['global'],'{}'::jsonb,'{"control":"number","section":"privacy","label_en":"privacy.dsar_deadline_days","label_ar":"privacy.dsar_deadline_days"}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"api","route":"/admin/settings/privacy","en":"privacy.dsar_deadline_days","ar":"privacy.dsar_deadline_days"}]'::jsonb)
+  ('privacy.dsar_deadline_days','privacy','int','30'::jsonb,'admin_save_setting','/admin/settings/privacy','Data-subject request deadline days','arc 1e registry',now(),ARRAY['global'],'{}'::jsonb,'{"control":"number","section":"privacy","label_en":"privacy.dsar_deadline_days","label_ar":"privacy.dsar_deadline_days"}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"api","route":"/admin/settings/privacy","en":"privacy.dsar_deadline_days","ar":"privacy.dsar_deadline_days"}]'::jsonb)
   ON CONFLICT (key) DO NOTHING;
 END $$;
 

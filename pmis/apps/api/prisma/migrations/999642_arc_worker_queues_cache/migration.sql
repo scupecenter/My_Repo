@@ -1,5 +1,5 @@
--- 12920_arc_worker_queues_cache
--- Mirror: db/sql/12920_arc_worker_queues_cache.sql (byte-identical). Additive, safe to repeat.
+-- 999642_arc_worker_queues_cache
+-- Mirror: db/sql/999642_arc_worker_queues_cache.sql (byte-identical). Additive, safe to repeat.
 SELECT set_config('app.region_ids','*',true);
 
 -- ARC-10: worker heartbeat registry. ARC-13: one queue census + governance
@@ -14,7 +14,7 @@ ALTER TABLE public.worker_instances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.worker_instances FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='worker_instances' AND policyname='rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON public.worker_instances FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_seed_write ON public.worker_instances FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.worker_instances FROM PUBLIC;

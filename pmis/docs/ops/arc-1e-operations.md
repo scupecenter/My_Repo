@@ -1,4 +1,4 @@
-# ARC 1E operations (migrations 12920-12926)
+# ARC 1E operations (migrations 999642-999648)
 
 - **Worker (ARC-10).** The installer renders two units: the API
   (`PROCESS_ROLE=api`) and the worker (`PROCESS_ROLE=worker`, no HTTP
@@ -44,7 +44,7 @@
   `privacy.dsar_deadline_days`. Erase anonymises with a stable
   pseudonym and never touches the audit chain. Off by default
   (`privacy.dsar_enabled`).
-- **Step-up (ARC-17).** Migration 12925 declares `step_up=true` for
+- **Step-up (ARC-17).** Migration 999647 declares `step_up=true` for
   every `security.*`, `data_reset.*`, `integrations.*`, retention,
   backup and `ai.actions.*` registry row and backfills registry rows
   for settings keys that had none. The imports excel-security write

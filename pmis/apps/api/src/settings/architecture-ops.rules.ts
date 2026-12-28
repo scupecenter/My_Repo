@@ -1,4 +1,4 @@
-/** ARC 1E pure rules (migrations 12920-12926): SIEM formatting, privacy
+/** ARC 1E pure rules (migrations 999642-999648): SIEM formatting, privacy
  * pseudonyms, perf regression verdicts and the step-up key classes.
  * No I/O here; the service owns every database and network call. */
 

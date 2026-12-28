@@ -18,6 +18,7 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
     loggerName: string,
     protected readonly config: AppConfig,
     private readonly intervalMs: number,
+    private readonly alwaysRun = false,
   ) {
     this.log = new Logger(loggerName);
   }
@@ -25,7 +26,7 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
   protected abstract tick(): void;
 
   onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
+    if (!this.config.jobsEnabled && !this.alwaysRun) return;
     this.timer = setInterval(() => void this.tick(), this.intervalMs);
     this.timer.unref();
   }

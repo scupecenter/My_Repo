@@ -3,7 +3,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { ArchitectureOpsService } from './architecture-ops.service';
 
-/** ARC 1E (migrations 12920-12926): system health, SIEM export and
+/** ARC 1E (migrations 999642-999648): system health, SIEM export and
  * personal-data requests. System Admin only; writes need step-up. */
 @Controller()
 export class ArchitectureOpsController {
