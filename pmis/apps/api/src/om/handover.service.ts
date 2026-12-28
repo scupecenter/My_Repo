@@ -263,6 +263,15 @@ export class OmHandoverService {
   async deletePmTemplate(id: string) {
     return this.door(Prisma.sql`SELECT om_pm_template_delete(${id}::uuid) AS r`);
   }
+  /** GET /om/handover/pm-plan-shape (AUTO-11, 12935): live om_pm_plans shape
+   * and any required column the handover door cannot fill. */
+  async pmPlanShape() {
+    const rows = await this.db.rows<{ j: unknown }>(
+      Prisma.sql`SELECT handover_pm_plan_shape_json() AS j`,
+    ).catch(() => [{ j: { present: false, blocking_required: [] } }]);
+    return rows[0]?.j ?? { present: false, blocking_required: [] };
+  }
+
   async applyHandoverAssets(id: string) {
     return this.door(Prisma.sql`SELECT handover_assets_apply(${id}::uuid) AS r`);
   }

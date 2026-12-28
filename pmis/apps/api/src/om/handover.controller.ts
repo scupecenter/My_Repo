@@ -74,6 +74,9 @@ export class OmHandoverController {
     return this.svc.saveReadiness(id, body);
   }
 
+  @Get('om/handover/pm-plan-shape')
+  pmPlanShape() { return this.svc.pmPlanShape(); }
+
   @Get('om/handover/pm-templates')
   listPmTemplates() { return this.svc.listPmTemplates(); }
 
