@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
-export type EntityKind = 'site' | 'company' | 'task' | 'snag' | 'document' | 'warehouse_item';
+export type EntityKind = 'site' | 'company' | 'task' | 'snag' | 'document' | 'warehouse_item' | 'asset' | 'warehouse_serial' | 'om_ticket' | 'pm_plan' | 'contract' | 'portfolio' | 'programme' | 'handover_batch' | 'meeting';
 export interface EntityRelatedGroup {
   group: 'register' | 'task' | 'snag' | 'document' | 'warehouse_movement' | 'daily_plan';
   register_key: string | null;
@@ -38,3 +38,18 @@ export const useEntityImpact = (kind: EntityKind, id: string | null | undefined,
     queryKey: ['entity-impact', kind, id, depth, field, value], enabled: !!id && enabled,
     queryFn: () => api.get<EntityImpact>(`/entities/${kind}/${id}/impact?depth=${depth}${field && value ? `&field=${encodeURIComponent(field)}&value=${encodeURIComponent(value)}` : ''}`),
   });
+
+export interface EntityGraphEdge {
+  link_type: string; name_en: string | null; name_ar: string | null;
+  direction: 'out' | 'in'; from_kind: string; from_id: string; to_kind: string; to_id: string;
+}
+export interface EntityGraph { kind: string; id: string; known: boolean; present: boolean; edges: EntityGraphEdge[] }
+/** GET /entities/{kind}/{id}/graph (REL-17): typed links of any catalogue kind. */
+export const useEntityGraph = (kind: EntityKind, id: string | null | undefined) =>
+  useQuery({
+    queryKey: ['entity-graph', kind, id], enabled: !!id,
+    queryFn: () => api.get<EntityGraph>(`/entities/${kind}/${id}/graph`),
+  });
+/** GET /entities/engine/parity (REL-25): family-vs-union row parity. */
+export const useEngineParity = () =>
+  useQuery({ queryKey: ['engine-parity'], queryFn: () => api.get<Record<string, unknown>>('/entities/engine/parity') });

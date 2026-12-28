@@ -51,3 +51,15 @@ export function useSaveLinkDeriveRules() {
 /** GET /registers/{key}/link-derive/{field}?entity_id=: the values the form may copy from the picked record into empty fields. */
 export const fetchLinkDerive = (key: string, field: string, entityId: string) =>
   api.get<{ fills: { to_field: string; value: string }[] }>(`/registers/${key}/link-derive/${field}`, { query: { entity_id: entityId } }).then((r) => r.fills);
+
+/** REL-18 (12900): unresolved reference values with exact-code candidates; suggestions only. */
+export type LinkMappingQueueItem = {
+  register_key: string; field_code: string; target_kind: string; link_type: string;
+  value: string; rows: number;
+  candidates: { register_key: string; entity_id: string; code: string }[];
+};
+export const fetchLinkMappingQueue = () =>
+  api.get<{ queue: LinkMappingQueueItem[] }>('/settings/register-links/mapping-queue').then((r) => r.queue);
+/** REL-18 (12900): re-run the orphan-free enforce switch; returns enforced/held counts. */
+export const reenforceRegisterLinks = () =>
+  api.post<{ enforced: number; held_report_mode: number }>('/settings/register-links/reenforce', { body: {} });

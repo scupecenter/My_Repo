@@ -57,6 +57,18 @@ export class RegisterLinksService extends DoorService {
     return out;
   }
 
+  /** REL-18 (12900): unresolved reference values with exact-code candidates. */
+  async mappingQueue(): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    return this.door(Prisma.sql`SELECT rel_link_mapping_queue(100) AS r`);
+  }
+
+  /** REL-18 (12900): re-run the orphan-free enforce switch after mapping. */
+  async reenforce(): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    return this.door(Prisma.sql`SELECT rel_register_links_reenforce() AS r`);
+  }
+
   async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
     await this.access.requireAdmin('settings', 'edit');

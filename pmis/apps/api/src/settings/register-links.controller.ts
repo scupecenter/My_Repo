@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { RegisterLinksService } from '../registers/register-links.service';
@@ -20,6 +20,17 @@ export class RegisterLinksController {
   @Get('check')
   check(@Query('register') register: string | undefined, @Query('field') field: string | undefined): Promise<Json> {
     return this.links.check(register, field);
+  }
+
+  @Get('mapping-queue')
+  mappingQueue(): Promise<Json> {
+    return this.links.mappingQueue();
+  }
+
+  @Post('reenforce')
+  @HttpCode(200)
+  reenforce(): Promise<Json> {
+    return this.links.reenforce();
   }
 
   @Put()

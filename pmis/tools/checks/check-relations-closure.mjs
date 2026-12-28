@@ -18,6 +18,7 @@ const MIGRATIONS = [
   '12812_rel19_fk_polymorphic_closure',
   '12813_rel20_evidence_restrict_void',
   '12814_rel25_engine_unification_views',
+  '12900_rel_tail_qr_mapping_parity',
 ];
 const BANNED = ['pg_get_' + 'functiondef', 'pmis_' + 'definer'];
 const REQUIRED = {
@@ -26,6 +27,7 @@ const REQUIRED = {
   '12812_rel19_fk_polymorphic_closure': ["relkind IN ('r','p')", 'polymorphic_ref_registry', 'link_column_gaps', 'NOT VALID', 'unclassified'],
   '12813_rel20_evidence_restrict_void': ["relkind IN ('r','p')", 'ON DELETE RESTRICT', 'om_record_void', 'rel_no_hard_delete', 'evidence CASCADE'],
   '12814_rel25_engine_unification_views': ['engine_records_all', 'engine_events_all', 'engine_outbox_all', 'steering_committees_all', 'engine_family_counts'],
+  '12900_rel_tail_qr_mapping_parity': ['rel_tail_bind', '12900 asset branch', 'rel_link_mapping_queue', 'rel_register_links_reenforce', 'engine_family_parity', 'steering_votes_all'],
 };
 const failures = [];
 for (const name of MIGRATIONS) {
@@ -43,4 +45,4 @@ if (failures.length) {
   for (const f of failures) console.error(` - ${f}`);
   process.exit(1);
 }
-console.log('relations closure ok (12810-12814)');
+console.log('relations closure ok (12810-12814, 12900)');

@@ -14,7 +14,7 @@ const entityType = z.enum(QR_ENTITY_TYPES);
 const putSettings = z.object({
   reason: z.string().trim().min(3).max(1000),
   enabled: z.boolean(),
-  entities: z.array(entityType).max(7),
+  entities: z.array(entityType).max(8),
   label_size: z.enum(QR_LABEL_SIZES),
   include_name: z.boolean(),
   allow_offline_scan_cache: z.boolean(),

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '@/components/FormDialog';
-import { useEntityImpact, useEntityRelated, type EntityKind, type EntityRelatedGroup } from '@/api/entityRelated';
+import { useEntityGraph, useEntityImpact, useEntityRelated, type EntityKind, type EntityRelatedGroup } from '@/api/entityRelated';
 import { LoadingSkeleton } from '@/components/States';
 
 /** 0.15.904: the records linked to a site, company, task, snag, document or warehouse item, read from the links that already exist (one reader on the
@@ -106,6 +106,27 @@ export function EntityImpactView({ kind, id }: { kind: EntityKind; id: string })
           {d.trace.map((x) => <li key={x.step}>{x.detail}</li>)}
         </ol>}
       </>)}
+    </section>
+  );
+}
+
+/** REL-17: typed link graph of any catalogue kind (asset, contract, ticket, ...). */
+export function EntityGraphPanel({ kind, id }: { kind: EntityKind; id: string }) {
+  const { t, i18n } = useTranslation();
+  const q = useEntityGraph(kind, id);
+  const edges = q.data?.edges ?? [];
+  if (q.isError || edges.length === 0) return null;
+  return (
+    <section aria-label={t('related.graph_title', { defaultValue: 'Typed links' })} data-testid={`entity-graph-${kind}`} className="my-3 space-y-2 text-sm">
+      <h3 className="font-semibold">{t('related.graph_title', { defaultValue: 'Typed links' })} ({edges.length})</h3>
+      <ul className="space-y-1">
+        {edges.map((e, i) => (
+          <li key={i} className="mono">
+            {e.direction === 'out' ? '→' : '←'} {(i18n.language === 'ar' ? e.name_ar : e.name_en) ?? e.link_type}
+            {' '}{e.direction === 'out' ? `${e.to_kind} ${e.to_id}` : `${e.from_kind} ${e.from_id}`}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

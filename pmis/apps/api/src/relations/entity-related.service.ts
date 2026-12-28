@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -17,8 +17,25 @@ type Row = { grp: string; register_key: string | null; record_type?: string | nu
  * table below, so a new connection is one entry.
  */
 @Injectable()
-export class EntityRelatedService {
+export class EntityRelatedService implements OnModuleInit {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
+
+  /** 12900 (REL-17/25): bind the QR asset CHECK/branch and steering union
+   * views once 999685 and the steering tables have landed (fresh install:
+   * 12900 replayed before them). */
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.db.tx.$queryRaw`SELECT rel_tail_bind() AS j`;
+    } catch {
+      // Migrations not applied yet in this boot; the next boot binds.
+    }
+  }
+
+  /** REL-25 (12900): live family-vs-union parity proof. */
+  async engineParity(): Promise<unknown> {
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT engine_family_parity() AS j`;
+    return rows[0]?.j;
+  }
 
   async related(_auth: AuthContext, kind: string, id: string): Promise<{ kind: EntityKind; groups: RelatedGroup[] }> {
     if (!(ENTITY_KINDS as readonly string[]).includes(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);

@@ -16,6 +16,7 @@ const NAMES = [
   '12812_rel19_fk_polymorphic_closure',
   '12813_rel20_evidence_restrict_void',
   '12814_rel25_engine_unification_views',
+  '12900_rel_tail_qr_mapping_parity',
 ];
 
 function fixture(mutate) {

@@ -8,6 +8,12 @@ import { EntityRelatedService } from './entity-related.service';
 export class EntityRelatedController {
   constructor(private readonly svc: EntityRelatedService) {}
 
+  /** REL-25 (12900): family-vs-union parity proof for the five record engines. */
+  @Get('engine/parity')
+  engineParity() {
+    return this.svc.engineParity();
+  }
+
   @Get(':kind/:id/related')
   related(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string) {
     return this.svc.related(auth, kind, id);
