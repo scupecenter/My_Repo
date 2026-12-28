@@ -18,7 +18,7 @@ async function scan(page: Page, name: string, into?: string[]) {
   const violations = [...res.violations, ...scrollRes.violations.filter((v) => !res.violations.some((x) => x.id === v.id))];
   const soft = violations.filter((v) => v.id !== 'scrollable-region-focusable' && v.impact === 'minor');
   if (soft.length) console.log(`a11y ${name}: ${soft.length} minor: ${soft.map((v) => `${v.id}(${v.nodes.length})`).join(', ')}`);
-  const hard = violations.filter((v) => (v.id === 'scrollable-region-focusable' || v.impact === 'moderate' || v.impact === 'serious' || v.impact === 'critical') && !KNOWN.has(v.id));
+  const hard = violations.filter((v) => (v.id === 'scrollable-region-focusable' || v.impact === 'moderate' || v.impact === 'serious' || v.impact === 'critical'));
   const report = hard.map((v) => `${v.impact} ${v.id} x${v.nodes.length}: ${v.help}\n    ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('\n    ')}`);
   if (into) { into.push(...report.map((r) => `[${name}] ${r}`)); return; }
   expect(report, `${name}\n${report.join('\n')}`).toEqual([]);
