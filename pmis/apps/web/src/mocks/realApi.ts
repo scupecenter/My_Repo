@@ -3028,7 +3028,6 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/reports/visibility/roles/:x'],
   ['post', '/reports/visibility/members'],
   ['get', '/reports/visibility/metrics/:x/value'],
-  ['get', '/bi/odata/$metadata'],
   // PMO-13 (migration 9629; apps/api: settings): PMO type setting routes.
   ['post', '/project-portfolios'],
   ['post', '/project-portfolios/assign'],

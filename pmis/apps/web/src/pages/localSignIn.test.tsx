@@ -1118,7 +1118,7 @@ describe('hybrid mode list', () => {
       'PUT /pmo-reports/settings', 'GET /pmo-reports/schedules', 'PUT /pmo-reports/schedules', 'DELETE /pmo-reports/schedules/:x',
       'POST /pmo-reports/schedules/:x/run', 'GET /pmo-reports/runs', 'GET /pmo-reports/runs/:x',
       'GET /reports/visibility', 'GET /reports/visibility/depth', 'GET /reports/visibility/reconciliation', 'POST /reports/visibility/reconciliation/runs',
-      'POST /reports/visibility/reconciliation/register', 'PUT /reports/visibility/roles/:x', 'POST /reports/visibility/members', 'GET /reports/visibility/metrics/:x/value', 'GET /bi/odata/$metadata',
+      'POST /reports/visibility/reconciliation/register', 'PUT /reports/visibility/roles/:x', 'POST /reports/visibility/members', 'GET /reports/visibility/metrics/:x/value',
       'POST /project-portfolios', 'POST /project-portfolios/assign', 'GET /ai/design48/mobile/records', 'GET /ai/design48/mobile/settings',
       'GET /ai/design48/mobile/settings/export', 'GET /ai/design48/mobile/surface',
       'POST /ai/design48/mobile/records', 'POST /ai/design48/mobile/records/:id/transition',
