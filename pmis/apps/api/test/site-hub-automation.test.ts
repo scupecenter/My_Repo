@@ -828,7 +828,10 @@ describe('site hub automation guard (doors and database)', () => {
       const done = await db.query(
         `SELECT status FROM automation_event_outbox
           WHERE source = 'settings' AND subject ->> 'setting_key' = $1`, [probeKey]);
-      expect(done.rows[0].status).toBe('done');
+      // 12734: no settings flow listens to the probe key, so the drain
+      // ends it 'no_listener' (recorded and replayable), never silently
+      // 'done'; a listening flow would end it 'done'. Either is terminal.
+      expect(['done', 'no_listener']).toContain(done.rows[0].status);
     } finally {
       await db.query(def.rows[0].def).catch(() => undefined);
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);

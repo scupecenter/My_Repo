@@ -135,7 +135,10 @@ describe('event coverage registry (99965)', () => {
     const rows = await outboxFor();
     expect(rows.map((r: { source: string; event: string }) => [r.source, r.event]).sort()).toEqual(
       writes.map((w) => [w.source, w.event]).sort());
-    expect(rows.every((r: { status: string }) => r.status === 'done')).toBe(true);
+    // 12734 queue semantics: the inline drain ends each row terminal --
+    // 'done' when a flow listened, 'no_listener' when none matched
+    // (auditable, replayable, never silently done).
+    expect(rows.every((r: { status: string }) => r.status === 'done' || r.status === 'no_listener')).toBe(true);
 
     // DELETE coverage (12734): deleting a covered core row emits its
     // .deleted event through the same intake, exactly once.
@@ -153,7 +156,9 @@ describe('event coverage registry (99965)', () => {
     const deleted = (await db.query(
       `SELECT source, event, status FROM automation_event_outbox
         WHERE subject->>'record_id' = $1 AND event = 'calendar.deleted'`, [ids[5]])).rows;
-    expect(deleted).toEqual([{ source: 'calendar', event: 'calendar.deleted', status: 'done' }]);
+    expect(deleted).toHaveLength(1);
+    expect(deleted[0]).toMatchObject({ source: 'calendar', event: 'calendar.deleted' });
+    expect(['done', 'no_listener']).toContain(deleted[0].status);
   });
   it('orders the four engines and suppresses conflicting data reactions', () => {
     expect(AUTOMATION_ENGINE_PRIORITY.map((e) => e.engine)).toEqual(['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);
