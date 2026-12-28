@@ -73,7 +73,7 @@ export const BASELINES = {
     ['pmis/apps/api/src/reports/report-template.ts', 'pmis/packages/contracts/src/shared/report-template.ts'],
     ['pmis/apps/api/src/wiki/wiki.types.ts', 'pmis/packages/contracts/src/shared/wiki.types.ts'],
   ],
-  openapiUnserved: 1, // measured after #4512 merged (28 of 29 deleted); last line PATCH /groups/{group_id} owned by #4509, delete to 0 when it merges
+  openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 126, // measured on main 7391012; PR5 (item 330) shrinks it to 46, then delete down
   settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
