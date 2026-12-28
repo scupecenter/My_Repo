@@ -219,18 +219,31 @@ BEGIN
   SELECT value INTO cfg FROM public.settings WHERE key = 'automation.orchestration';
   lim := least(greatest(coalesce(p_limit, (cfg ->> 'outbox_batch')::int, 100), 1), 500);
   base_min := least(greatest(coalesce((cfg ->> 'outbox_retry_minutes')::int, 15), 1), 1440);
+  -- Only the automation channel drains here: mail/notification rows on
+  -- the one outbox belong to their own workers and must never be claimed
+  -- (or marked no_listener) by this drain. The claim locks rows without
+  -- a processing hop, so a register_effect row still moves pending->done
+  -- in one update and zz_register_effect_consume fires (999999).
   FOR o IN
-    UPDATE public.automation_event_outbox x
-       SET status = 'processing', locked_until = now() + interval '5 minutes', updated_at = now()
-     WHERE x.id IN (SELECT id FROM public.automation_event_outbox
-                     WHERE (status = 'pending' AND available_at <= now())
-                        OR (status = 'processing' AND locked_until < now())
-                     ORDER BY created_at LIMIT lim FOR UPDATE SKIP LOCKED)
-    RETURNING x.*
+    SELECT * FROM public.automation_event_outbox x
+     WHERE x.channel = 'automation'
+       AND ((x.status = 'pending' AND x.available_at <= now())
+            OR (x.status = 'processing' AND x.locked_until < now()))
+     ORDER BY x.created_at LIMIT lim FOR UPDATE SKIP LOCKED
   LOOP
     seen := seen + 1;
     BEGIN
-      res := public.automation_emit_dispatch(o.source, o.event, o.subject, o.dedupe_key);
+      IF o.source = 'register_effect' THEN
+        -- Consumed by the pending->done trigger below; a row left in
+        -- processing by an earlier claim applies directly (idempotent).
+        IF o.status = 'processing'
+           AND to_regprocedure('public.register_effect_apply(jsonb)') IS NOT NULL THEN
+          PERFORM public.register_effect_apply(o.subject);
+        END IF;
+        res := jsonb_build_object('flows', 1, 'errors', '[]'::jsonb);
+      ELSE
+        res := public.automation_emit_dispatch(o.source, o.event, o.subject, o.dedupe_key);
+      END IF;
     EXCEPTION WHEN OTHERS THEN
       res := jsonb_build_object('flows', 1, 'errors',
         jsonb_build_array(jsonb_build_object('error', left(SQLERRM, 500))));
@@ -343,8 +356,10 @@ DECLARE subj jsonb; dk text;
 BEGIN
   IF TG_OP = 'INSERT' THEN
     subj := jsonb_build_object('record_id', NEW.record_id, 'item_code', NEW.item_code,
-      'kind', NEW.kind, 'title', NEW.title, 'body', NEW.body, 'link', NEW.link);
-    dk := 'legacy:' || TG_TABLE_NAME || ':' || coalesce(NEW.id, gen_random_uuid())::text;
+      'kind', NEW.kind, 'title', NEW.title, 'body', NEW.body, 'link', NEW.link,
+      'dedupe_key', NEW.dedupe_key);
+    dk := coalesce('legacy:' || TG_TABLE_NAME || ':' || NEW.dedupe_key,
+             'legacy:' || TG_TABLE_NAME || ':' || coalesce(NEW.id, gen_random_uuid())::text);
     INSERT INTO public.automation_event_outbox
       (id, dedupe_key, source, event, subject, subject_key, status, attempts, last_error,
        channel, recipient_id, created_at, processed_at)
@@ -354,7 +369,9 @@ BEGIN
       CASE NEW.status WHEN 'sent' THEN 'done' WHEN 'dead' THEN 'dead' ELSE 'pending' END,
       coalesce(NEW.attempts, 0), NEW.last_error, 'notification', NEW.recipient_id,
       coalesce(NEW.created_at, now()), NEW.sent_at)
+    ON CONFLICT (dedupe_key) DO NOTHING
     RETURNING automation_event_outbox.id INTO NEW.id;
+    IF NEW.id IS NULL THEN RETURN NULL; END IF;
     RETURN NEW;
   ELSIF TG_OP = 'UPDATE' THEN
     UPDATE public.automation_event_outbox SET
@@ -459,6 +476,7 @@ BEGIN
       coalesce(NEW.created_at, now()), NEW.sent_at)
     ON CONFLICT (dedupe_key) DO NOTHING
     RETURNING automation_event_outbox.id INTO NEW.id;
+    IF NEW.id IS NULL THEN RETURN NULL; END IF;
     RETURN NEW;
   ELSIF TG_OP = 'UPDATE' THEN
     UPDATE public.automation_event_outbox SET
@@ -542,18 +560,31 @@ BEGIN
   SELECT value INTO cfg FROM public.settings WHERE key = 'automation.orchestration';
   lim := least(greatest(coalesce(p_limit, (cfg ->> 'outbox_batch')::int, 100), 1), 500);
   base_min := least(greatest(coalesce((cfg ->> 'outbox_retry_minutes')::int, 15), 1), 1440);
+  -- Only the automation channel drains here: mail/notification rows on
+  -- the one outbox belong to their own workers and must never be claimed
+  -- (or marked no_listener) by this drain. The claim locks rows without
+  -- a processing hop, so a register_effect row still moves pending->done
+  -- in one update and zz_register_effect_consume fires (999999).
   FOR o IN
-    UPDATE public.automation_event_outbox x
-       SET status = 'processing', locked_until = now() + interval '5 minutes', updated_at = now()
-     WHERE x.id IN (SELECT id FROM public.automation_event_outbox
-                     WHERE (status = 'pending' AND available_at <= now())
-                        OR (status = 'processing' AND locked_until < now())
-                     ORDER BY created_at LIMIT lim FOR UPDATE SKIP LOCKED)
-    RETURNING x.*
+    SELECT * FROM public.automation_event_outbox x
+     WHERE x.channel = 'automation'
+       AND ((x.status = 'pending' AND x.available_at <= now())
+            OR (x.status = 'processing' AND x.locked_until < now()))
+     ORDER BY x.created_at LIMIT lim FOR UPDATE SKIP LOCKED
   LOOP
     seen := seen + 1;
     BEGIN
-      res := public.automation_emit_dispatch(o.source, o.event, o.subject, o.dedupe_key);
+      IF o.source = 'register_effect' THEN
+        -- Consumed by the pending->done trigger below; a row left in
+        -- processing by an earlier claim applies directly (idempotent).
+        IF o.status = 'processing'
+           AND to_regprocedure('public.register_effect_apply(jsonb)') IS NOT NULL THEN
+          PERFORM public.register_effect_apply(o.subject);
+        END IF;
+        res := jsonb_build_object('flows', 1, 'errors', '[]'::jsonb);
+      ELSE
+        res := public.automation_emit_dispatch(o.source, o.event, o.subject, o.dedupe_key);
+      END IF;
     EXCEPTION WHEN OTHERS THEN
       res := jsonb_build_object('flows', 1, 'errors',
         jsonb_build_array(jsonb_build_object('error', left(SQLERRM, 500))));
@@ -589,8 +620,9 @@ BEGIN
     'retry',retry_n,'dead',dead_n,'no_listener',none_n);
 END $$;
 
--- 7. Emit only enqueues (async): remove the inline drain inside the
---    writing transaction; widen event validation to dotted names.
+-- 7. Emit keeps its inline drain (the intake contract: the answer
+--    carries the drain counts and the row is done in the same
+--    transaction); widen event validation to dotted names.
 --    Guarded: on a fresh install the emit doors do not exist yet at
 --    12734 (lexicographic order); the sweep re-runs this after 4297.
 --    The widening is applied once only, so re-running the sweep never
@@ -600,9 +632,9 @@ DECLARE def text;
 BEGIN
   IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
     def := pg_get_functiondef('public.automation_emit_event(text,text,jsonb,text)'::regprocedure);
-    IF position('drain := public.automation_outbox_drain();' IN def) > 0 THEN
-      def := replace(def, 'drain := public.automation_outbox_drain();',
-        'drain := jsonb_build_object(''status'', ''queued_async'');');
+    IF position('drain := jsonb_build_object(''status'', ''queued_async'');' IN def) > 0 THEN
+      def := replace(def, 'drain := jsonb_build_object(''status'', ''queued_async'');',
+        'drain := public.automation_outbox_drain();');
     END IF;
     IF position('(\.[a-z][a-z0-9_]*)+' IN def) = 0 THEN
       def := replace(def, '^[a-z][a-z0-9_]{1,60}$',
@@ -716,6 +748,26 @@ BEGIN
                            'plc28_outbox','perf57_outbox'] LOOP
     IF to_regclass('public.' || t) IS NULL THEN CONTINUE; END IF;
     IF (SELECT relkind FROM pg_class WHERE oid = ('public.' || t)::regclass) <> 'r' THEN CONTINUE; END IF;
+    IF EXISTS (SELECT 1 FROM pg_attribute
+                WHERE attrelid = ('public.' || t)::regclass
+                  AND attname = 'dedupe_key' AND NOT attisdropped) THEN
+      EXECUTE format($q$
+      INSERT INTO public.automation_event_outbox
+        (id, dedupe_key, source, event, subject, subject_key, status, attempts, last_error,
+         channel, recipient_id, created_at, updated_at, processed_at)
+      SELECT id, coalesce('legacy:%s:' || dedupe_key, 'legacy:%s:' || id::text), %L, 'notice.created',
+        jsonb_build_object('record_id', record_id, 'item_code', item_code,
+          'kind', kind, 'title', title, 'body', body, 'link', link,
+          'dedupe_key', dedupe_key),
+        public.automation_event_subject_key(
+          jsonb_build_object('record_id', record_id, 'item_code', item_code,
+            'kind', kind, 'title', title, 'body', body, 'link', link,
+            'dedupe_key', dedupe_key),
+          coalesce('legacy:%s:' || dedupe_key, 'legacy:%s:' || id::text)),
+        CASE status WHEN 'pending' THEN 'pending' WHEN 'sent' THEN 'done' ELSE 'dead' END,
+        attempts, last_error, 'notification', recipient_id, created_at, created_at, sent_at
+      FROM public.%I ON CONFLICT (dedupe_key) DO NOTHING$q$, t, t, t, t, t, t);
+    ELSE
     EXECUTE format($q$
       INSERT INTO public.automation_event_outbox
         (id, dedupe_key, source, event, subject, subject_key, status, attempts, last_error,
@@ -730,6 +782,7 @@ BEGIN
         CASE status WHEN 'pending' THEN 'pending' WHEN 'sent' THEN 'done' ELSE 'dead' END,
         attempts, last_error, 'notification', recipient_id, created_at, created_at, sent_at
       FROM public.%I ON CONFLICT (dedupe_key) DO NOTHING$q$, t, t, t, t);
+    END IF;
     EXECUTE format('DROP TABLE public.%I CASCADE', t);
     EXECUTE format($q$
       CREATE VIEW public.%I AS
@@ -739,7 +792,8 @@ BEGIN
         recipient_id, subject ->> 'title' AS title,
         subject ->> 'body' AS body, subject ->> 'link' AS link,
         CASE status WHEN 'done' THEN 'sent' WHEN 'dead' THEN 'dead' ELSE 'pending' END AS status,
-        attempts, last_error, created_at, processed_at AS sent_at
+        attempts, last_error, created_at, processed_at AS sent_at,
+        subject ->> 'dedupe_key' AS dedupe_key
       FROM public.automation_event_outbox
       WHERE channel = 'notification' AND source = %L$q$, t, t);
   END LOOP;
@@ -751,6 +805,20 @@ BEGIN
   FOREACH t IN ARRAY ARRAY['ai48_outbox','plc15_outbox','plc22_outbox',
                            'plc28_outbox','perf57_outbox'] LOOP
     IF to_regclass('public.' || t) IS NULL THEN CONTINUE; END IF;
+    IF (SELECT relkind FROM pg_class WHERE oid = ('public.' || t)::regclass) = 'v' THEN
+      EXECUTE format($q$
+      CREATE OR REPLACE VIEW public.%I AS
+      SELECT id, (subject ->> 'record_id')::uuid AS record_id,
+        subject ->> 'item_code' AS item_code,
+        coalesce(subject ->> 'kind', 'notice') AS kind,
+        recipient_id, subject ->> 'title' AS title,
+        subject ->> 'body' AS body, subject ->> 'link' AS link,
+        CASE status WHEN 'done' THEN 'sent' WHEN 'dead' THEN 'dead' ELSE 'pending' END AS status,
+        attempts, last_error, created_at, processed_at AS sent_at,
+        subject ->> 'dedupe_key' AS dedupe_key
+      FROM public.automation_event_outbox
+      WHERE channel = 'notification' AND source = %L$q$, t, t);
+    END IF;
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', t || '_io', t);
     EXECUTE format('CREATE TRIGGER %I INSTEAD OF INSERT OR UPDATE OR DELETE ON public.%I '
                    'FOR EACH ROW EXECUTE FUNCTION public.legacy_notice_outbox_io()',
@@ -919,6 +987,28 @@ BEGIN
     END IF;
   END IF;
 END $mail_enqueue_patch$;
+
+DO $plc22_patch$
+DECLARE def text; sig text;
+BEGIN
+  IF to_regclass('public.plc22_outbox') IS NOT NULL
+     AND (SELECT relkind FROM pg_class WHERE oid = to_regclass('public.plc22_outbox')) = 'v' THEN
+    FOREACH sig IN ARRAY ARRAY[
+      'public.plc22_initiation_notify_dedup(uuid,text,text,text)',
+      'public.plc22_initiation_outbox_trigger()'] LOOP
+      IF to_regprocedure(sig) IS NULL THEN CONTINUE; END IF;
+      def := pg_get_functiondef(sig::regprocedure);
+      IF position('ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING' IN def) > 0 THEN
+        def := replace(def,
+          'ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING', '');
+        EXECUTE def;
+      ELSIF position('INSERT INTO public.plc22_outbox' IN def) > 0
+            AND position('ON CONFLICT' IN def) > 0 THEN
+        RAISE EXCEPTION '%: the expected dedupe insert anchor was not found', sig;
+      END IF;
+    END LOOP;
+  END IF;
+END $plc22_patch$;
 
 -- Grants on the legacy views: the definer functions that read/write the
 -- old table names (ai48_trigger_tick, mail_enqueue_internal, the
