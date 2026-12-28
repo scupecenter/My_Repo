@@ -223,6 +223,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       oauth_service: normalizeSvcSettings(await this.setting('trust.oauth_service')),
       activation_secrets: await this.secretStatus(),
       seal_vault: await this.sealStatus(),
+      kms_restart_readiness: await this.kmsRestartReadiness(),
     };
   }
 
@@ -311,6 +312,30 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       file_key_source: this.config.fileEnc.keys.has('vault1') ? 'seal_vault+env'
         : this.config.fileEnc.activeId ? 'env' : 'none' };
   }
+  /** ARC-06: restart readiness without claiming live acceptance. Reports
+   * whether the next process can auto-unlock from stored material; the live
+   * KMS/HSM call, an actual restart, and CI remain named blockers until run. */
+  async kmsRestartReadiness() {
+    const record = await this.sealVaultRecord();
+    const mode = await this.sealUnlockMode(record);
+    const blockers: string[] = [];
+    if (!record) blockers.push('seal_vault_not_configured');
+    if (mode === 'passphrase') blockers.push('passphrase_mode_never_auto_unlocks');
+    if (mode === 'host_key' && record && !record.host_wrapped_key) blockers.push('host_wrapped_key_absent');
+    if (mode === 'kms' && record && !(record.kms_wrapped_key && record.kms_key_ref && record.kms_credential_host_wrapped)) {
+      blockers.push('kms_wrapped_material_incomplete');
+    }
+    blockers.push('live_kms_hsm_acceptance_not_run', 'restart_acceptance_not_run', 'ci_exact_head_not_proven_here');
+    return {
+      configured: Boolean(record), unlock_mode: mode,
+      unlocked_in_this_process: Boolean(this.unlockedSealKey),
+      auto_unlock_material_present: Boolean(record) && (
+        (mode === 'host_key' && Boolean(record?.host_wrapped_key))
+        || (mode === 'kms' && Boolean(record?.kms_wrapped_key && record?.kms_key_ref && record?.kms_credential_host_wrapped))),
+      blockers,
+    };
+  }
+
   private async sealUnlockMode(record: SealVaultRecord | null): Promise<SealUnlockMode> {
     const v = await this.setting('trust.seal_unlock_mode').catch(() => undefined);
     const raw = typeof v === 'string' ? v : (v as { mode?: unknown } | undefined)?.mode;

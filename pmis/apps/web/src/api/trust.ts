@@ -11,6 +11,7 @@ export interface TrustStatus {
   oauth_service: { enabled: boolean; token_ttl_seconds: number; default_quota_per_minute: number };
   activation_secrets?: { key_provider: boolean; verifiable_credential: boolean; excel_signing?: boolean; vendor_keys?: boolean; seal_vault?: boolean };
   seal_vault?: { configured: boolean; unlocked: boolean; fingerprint: string | null; file_key_source: string; unlock_mode?: 'host_key' | 'kms' | 'passphrase'; locked_warning?: string | null };
+  kms_restart_readiness?: { configured: boolean; unlock_mode: string; unlocked_in_this_process: boolean; auto_unlock_material_present: boolean; blockers: string[] };
 }
 
 export const useTrustStatus = () =>
