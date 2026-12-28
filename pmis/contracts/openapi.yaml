@@ -26002,6 +26002,33 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/queue-contract:
+    get:
+      tags: [settings]
+      operationId: getAutomationQueueContract
+      summary: Unified queue contract counts on the one outbox (0.15.12734)
+      description: |
+        0.15.12734 (migration 12734, items 326+331): System Admin. The one queue over `automation_event_outbox`: the closed channel and outcome lists plus live row counts grouped by channel and status. Writes nothing.
+      x-db-path: automation_event_outbox
+      responses:
+        '200': {description: The queue contract counts., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationQueueContract'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/queue/{id}/replay:
+    post:
+      tags: [settings]
+      operationId: replayAutomationQueueRow
+      summary: Replay one dead or no-listener queue row (0.15.12734)
+      description: |
+        0.15.12734 (migration 12734, items 326+331): System Admin, audited in the database. Re-queues one dead/no_listener `automation_event_outbox` row as a new occurrence linked by `replay_of` through `queue_replay`; the original row stays for audit. A row in any other state is refused.
+      x-db-path: queue_replay
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': {description: The replay outcome., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationQueueReplay'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 
   /settings/automation-flows/{id}/preview:
     get:
@@ -87423,6 +87450,30 @@ components:
         source: { type: string }
         event: { type: string }
         current_status: { type: string }
+    AutomationQueueContract:
+      type: object
+      required: [channels, outcomes, rows]
+      properties:
+        channels:
+          type: array
+          items: { type: string, enum: [automation, notification, mail, integration, backup, attachment] }
+        outcomes:
+          type: array
+          items: { type: string, enum: [pending, processing, done, no_listener, suppressed, dead] }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [channel, status, n]
+            properties:
+              channel: { type: string }
+              status: { type: string }
+              n: { type: integer }
+    AutomationQueueReplay:
+      type: object
+      required: [id]
+      properties:
+        id: { type: [string, 'null'], format: uuid, description: 'The new outbox row id created by the replay.' }
     AutomationFlowsResponse:
       type: object
       required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance, event_bus]
