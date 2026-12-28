@@ -4,7 +4,7 @@ import { useConnectMobileFeatures, resolveConnectMobileSettings } from '@/api/co
 import { useMe } from '@/api/hooks';
 import { useOutbound, useOutboundCatalogue, useOutboundChannels } from '@/api/outbound';
 import { deviceId } from '@/lib/mobile';
-import { homeScreenFor } from '../../../connectmobile/src/shell';
+import { homeScreenFor } from '../../../../connectmobile/src/shell';
 
 /**
  * Connect Mobile connector-status surface (packages 6 Custom / 9 Webhooks),
