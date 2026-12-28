@@ -42,9 +42,12 @@ describe('external integrations and releases (4296)', () => {
     const list = await api.call('get', '/settings/integrations/external');
     expect(list.status).toBe(200);
     const items = list.body.items as Record<string, unknown>[];
-    expect(items.map((i) => i.kind)).toEqual(['scim', 'esign', 'erp', 'tracker', 'release']);
+    expect(items.map((i) => i.kind)).toEqual(['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive']);
     for (const i of items.filter((x) => x.kind !== 'release')) expect(i.enabled).toBe(false);
     expect(items.find((i) => i.kind === 'release')?.enabled).toBe(true);
+    // INT-01: EXT_KINDS equals ext_integration_kinds, jira is the stored kind.
+    const kinds = await db.query('SELECT kind FROM ext_integration_kinds ORDER BY sort_order');
+    expect(kinds.rows.map((r: { kind: string }) => r.kind)).toEqual(items.map((i) => i.kind));
 
     const v = await viewer();
     expect((await v.call('get', '/settings/integrations/external')).status).toBe(403);
@@ -171,7 +174,7 @@ describe('external integrations and releases (4296)', () => {
       secret: SECRET, reason,
     });
     expect(legacySaved.status).toBe(200);
-    expect(legacySaved.body.kind).toBe('tracker');
+    expect(legacySaved.body.kind).toBe('jira');
     // New delivery id alone is not enough: dedup is on the signed bytes, so the legacy call
     // must carry a different body or it is (correctly) a duplicate of the tracker call above.
     const legacy = await signedPost('/integrations/sync/jira/webhook',

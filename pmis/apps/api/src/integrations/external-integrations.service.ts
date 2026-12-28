@@ -13,16 +13,15 @@ import { applyContext, jobContext } from '../logs/context';
 import { checkWebhookUrl } from './outbound.service';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'tracker', 'release'] as const;
+export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
 
 /**
- * Legacy input alias (9612; same pattern as the legacy register names): the tracker sync
- * integration used to be addressed as `jira`. The old name is accepted as an input alias only
- * and is normalized to `tracker` before anything is stored or sent; nothing new is written
- * under the old name.
+ * INT-01: `jira` is the stored kind (ext_integration_kinds, migration 9999996).
+ * `tracker` was a short-lived rename in the superseded 9612; it is accepted as an
+ * input alias only and normalized to `jira` before anything is stored or sent.
  */
-export const LEGACY_EXT_KIND_ALIASES = { jira: 'tracker' } as const;
+export const LEGACY_EXT_KIND_ALIASES = { tracker: 'jira' } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -186,17 +185,15 @@ export class ExternalIntegrationsService {
   }
 
   /**
-   * The secret envelope's AAD is `ext:<kind>`. Secrets stored before 9612 were encrypted with
-   * the legacy AAD `ext:jira` and SQL cannot re-encrypt them (the key lives in app config), so
-   * a tracker secret is read with the new AAD first and the legacy AAD second. New secrets are
-   * always written with the generic AAD.
+   * The secret envelope's AAD is `ext:<kind>`. A jira secret written while the superseded
+   * 9612 rename was live used AAD `ext:tracker`; read `ext:jira` first, then that legacy AAD.
    */
   private decryptSettingSecret(kind: ExtKind, envelope: string): string {
     try {
       return decryptSecret(this.encKey(), `ext:${kind}`, envelope).toString('utf8');
     } catch {
-      if (kind === 'tracker') {
-        return decryptSecret(this.encKey(), 'ext:jira', envelope).toString('utf8');
+      if (kind === 'jira') {
+        return decryptSecret(this.encKey(), 'ext:tracker', envelope).toString('utf8');
       }
       throw new Error('unreadable');
     }
@@ -244,10 +241,10 @@ export class ExternalIntegrationsService {
   async saveSetting(rawKind: string, raw: unknown): Promise<Json> {
     const kind = this.kind(rawKind);
     const b = parse(settingBody, raw);
-    if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'tracker') && !b.config.base_url) {
+    if (b.enabled && (kind === 'esign' || kind === 'erp' || kind === 'jira') && !b.config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this integration.' }]);
     }
-    if (b.enabled && kind === 'tracker' && !b.config.project_key) {
+    if (b.enabled && kind === 'jira' && !b.config.project_key) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
     }
     const enc = b.secret ? encryptSecret(this.encKey(), `ext:${kind}`, Buffer.from(b.secret, 'utf8')) : null;
@@ -410,9 +407,9 @@ export class ExternalIntegrationsService {
   }
 
   // ---- Two-way sync (FT-34 ERP, FT-42 tracker) ----
-  private syncKind(raw: string): 'erp' | 'tracker' {
+  private syncKind(raw: string): 'erp' | 'jira' {
     const resolved = (LEGACY_EXT_KIND_ALIASES as Record<string, string>)[raw] ?? raw;
-    if (resolved !== 'erp' && resolved !== 'tracker') throw problems.notFound();
+    if (resolved !== 'erp' && resolved !== 'jira') throw problems.notFound();
     return resolved;
   }
 
@@ -451,7 +448,7 @@ export class ExternalIntegrationsService {
             body: JSON.stringify({
               system, entity_type: ev.entity_type, local_id: ev.local_id,
               external_id: ev.external_id, external_key: ev.external_key, payload: b.payload,
-              ...(system === 'tracker' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
+              ...(system === 'jira' ? { project_key: s.config.project_key } : { company_code: s.config.company_code }),
             }),
             signal: AbortSignal.timeout(10_000),
             redirect: 'error',
