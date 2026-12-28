@@ -11,7 +11,7 @@
 -- the ai48/plc/perf outbox tables exist. This migration therefore
 -- pre-creates the one outbox in its final shape (4297 creates it
 -- IF NOT EXISTS, 4298 adds seq/subject_key), guards every object that may
--- not exist yet, and defines queue_engine_sweep(): the idempotent
+-- not exist yet, and defines queue_engine_ddl() + queue_engine_sweep(): the idempotent
 -- convergence step (outbox extension, drain re-assert, emit/dispatch
 -- patch, coverage triggers, canonical renames, legacy-outbox views,
 -- grants) that this migration runs once and db/sql/app_grants.sql re-runs
@@ -86,7 +86,7 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
 $$;
 REVOKE ALL ON FUNCTION public.automation_event_subject_key(jsonb, text) FROM PUBLIC;
 DO $$ DECLARE r text; BEGIN
-  FOREACH r IN ARRAY ARRAY['pmis_definer','sham_definer'] LOOP
+  FOREACH r IN ARRAY ARRAY['sham_definer'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.automation_event_subject_key(jsonb, text) TO %I', r);
     END IF;
@@ -212,6 +212,24 @@ BEGIN
   IF NOT public.automation_orchestration_enabled('event_intake')
      OR NOT public.automation_orchestration_enabled('outbox') THEN
     RETURN jsonb_build_object('status','off','seen',0,'done',0,'retry',0,'dead',0,'no_listener',0);
+  END IF;
+  -- AUTO-19: kill switch leaves every row pending and untouched; dry-run
+  -- records would-do rows (9999990) and dispatches nothing.
+  IF to_regprocedure('public.engines_kill_switch_on()') IS NOT NULL
+     AND public.engines_kill_switch_on() THEN
+    RETURN jsonb_build_object('status','suppressed','reason','engines_kill_switch',
+      'seen',0,'done',0,'retry',0,'dead',0,'no_listener',0);
+  END IF;
+  IF to_regprocedure('public.engines_dry_run_on()') IS NOT NULL
+     AND public.engines_dry_run_on()
+     AND to_regclass('public.automation_dry_runs') IS NOT NULL THEN
+    INSERT INTO public.automation_dry_runs (dedupe_key, kind, subject)
+    SELECT 'drain:' || x.dedupe_key, 'automation_outbox_drain',
+           jsonb_build_object('source', x.source, 'event', x.event, 'subject', x.subject)
+      FROM public.automation_event_outbox x
+     WHERE x.channel = 'automation' AND x.status = 'pending' AND x.available_at <= now()
+    ON CONFLICT (dedupe_key) DO NOTHING;
+    RETURN jsonb_build_object('status','dry_run','seen',0,'done',0,'retry',0,'dead',0,'no_listener',0);
   END IF;
   IF p_limit IS NOT NULL AND p_limit NOT BETWEEN 1 AND 500 THEN
     RAISE EXCEPTION 'automation_outbox_drain: limit 1..500' USING ERRCODE = 'raise_exception';
@@ -511,11 +529,16 @@ END $$;
 -- automation_event_outbox". EXECUTE is revoked from PUBLIC below, so
 -- only its owner (the migration role / superuser) can call it; no
 -- application caller can reach it.
-CREATE OR REPLACE FUNCTION public.queue_engine_sweep() RETURNS void
+-- ARC-09 split: queue_engine_ddl() carries every DDL statement and runs
+-- only as the migration user (SECURITY INVOKER, migration-owned, EXECUTE
+-- revoked from PUBLIC, never granted to sham_definer/sham_app);
+-- queue_engine_sweep() keeps only DML (canonical renames) and grants, so
+-- re-running the sweep in a definer context can never fail on CREATE.
+CREATE OR REPLACE FUNCTION public.queue_engine_ddl() RETURNS void
 LANGUAGE plpgsql VOLATILE
-SET search_path = pg_catalog, public, pg_temp AS $sweep_fn$
+SET search_path = pg_catalog, public, pg_temp AS $ddl_fn$
 BEGIN
-  EXECUTE $queue_sweep$
+  EXECUTE $queue_ddl$
 ALTER TABLE public.automation_event_outbox
   ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'automation'
     CHECK (channel IN ('automation','notification','mail','integration','backup','attachment')),
@@ -553,6 +576,24 @@ BEGIN
   IF NOT public.automation_orchestration_enabled('event_intake')
      OR NOT public.automation_orchestration_enabled('outbox') THEN
     RETURN jsonb_build_object('status','off','seen',0,'done',0,'retry',0,'dead',0,'no_listener',0);
+  END IF;
+  -- AUTO-19: kill switch leaves every row pending and untouched; dry-run
+  -- records would-do rows (9999990) and dispatches nothing.
+  IF to_regprocedure('public.engines_kill_switch_on()') IS NOT NULL
+     AND public.engines_kill_switch_on() THEN
+    RETURN jsonb_build_object('status','suppressed','reason','engines_kill_switch',
+      'seen',0,'done',0,'retry',0,'dead',0,'no_listener',0);
+  END IF;
+  IF to_regprocedure('public.engines_dry_run_on()') IS NOT NULL
+     AND public.engines_dry_run_on()
+     AND to_regclass('public.automation_dry_runs') IS NOT NULL THEN
+    INSERT INTO public.automation_dry_runs (dedupe_key, kind, subject)
+    SELECT 'drain:' || x.dedupe_key, 'automation_outbox_drain',
+           jsonb_build_object('source', x.source, 'event', x.event, 'subject', x.subject)
+      FROM public.automation_event_outbox x
+     WHERE x.channel = 'automation' AND x.status = 'pending' AND x.available_at <= now()
+    ON CONFLICT (dedupe_key) DO NOTHING;
+    RETURN jsonb_build_object('status','dry_run','seen',0,'done',0,'retry',0,'dead',0,'no_listener',0);
   END IF;
   IF p_limit IS NOT NULL AND p_limit NOT BETWEEN 1 AND 500 THEN
     RAISE EXCEPTION 'automation_outbox_drain: limit 1..500' USING ERRCODE = 'raise_exception';
@@ -673,67 +714,6 @@ END $$;
 -- The old coverage trigger function (99965) has no caller left: its
 -- triggers were dropped above and zz_coverage_emit replaces them.
 DROP FUNCTION IF EXISTS public.automation_event_coverage_emit();
-
--- 8b. Canonical names everywhere a consumer can read them: the DB coverage
--- registry mirrors event-coverage-registry.ts, stored flow triggers are
--- migrated from legacy underscore events to the dotted names the emitters
--- now produce, and pending outbox rows are renamed in place. The settings
--- event keeps its one canonical name settings_changed: it is the stored
--- flow kind, the dispatch matcher (4297) and the PR2 trigger emit, so no
--- stored settings flow is touched and none can break on the rename.
-DO $$
-BEGIN
-  IF to_regclass('public.automation_event_coverage_registry') IS NOT NULL THEN
-    UPDATE public.automation_event_coverage_registry SET events = CASE unit
-      WHEN 'pmo' THEN ARRAY['pmo.gate_decided','project.changed','portfolio.changed','programme.changed','plc.stage_transitioned','pmo.deleted']
-      WHEN 'approval' THEN ARRAY['approval.changed','approval.deleted']
-      WHEN 'task' THEN ARRAY['task.changed','task.deleted']
-      WHEN 'register' THEN ARRAY['register.created','register.updated','register.deleted']
-      WHEN 'finance' THEN ARRAY['finance.changed','finance.deleted']
-      WHEN 'integration' THEN ARRAY['integration.changed','integration.deleted']
-      WHEN 'notification' THEN ARRAY['notification.created','notification.changed','notification.deleted']
-      WHEN 'report' THEN ARRAY['report.changed','report.deleted']
-      WHEN 'document' THEN ARRAY['document.changed','document.deleted']
-      WHEN 'calendar' THEN ARRAY['calendar.changed','calendar.deleted']
-      WHEN 'settings' THEN ARRAY['settings_changed']
-      WHEN 'daily_plan' THEN ARRAY['daily_plan.changed','daily_plan.deleted']
-      ELSE events END, updated_at = now();
-  END IF;
-  IF to_regclass('public.automation_flows') IS NOT NULL THEN
-    UPDATE public.automation_flows f
-       SET trigger = jsonb_set(f.trigger, '{event}', to_jsonb(m.dotted))
-      FROM (VALUES
-        ('change_control_approved','change_control.approved'),
-        ('gate_decided','pmo.gate_decided'),
-        ('demand_accepted','pmo.demand_accepted'),
-        ('approval_changed','approval.changed'),
-        ('task_changed','task.changed'),
-        ('finance_changed','finance.changed'),
-        ('integration_changed','integration.changed'),
-        ('notification_created','notification.created'),
-        ('report_changed','report.changed'),
-        ('document_changed','document.changed'),
-        ('calendar_changed','calendar.changed'),
-        ('daily_plan_changed','daily_plan.changed'),
-        ('project_changed','project.changed'),
-        ('portfolio_changed','portfolio.changed'),
-        ('programme_changed','programme.changed'),
-        ('plc_stage_transitioned','plc.stage_transitioned'),
-        ('settings.changed','settings_changed')
-      ) AS m(legacy, dotted)
-     WHERE f.trigger ->> 'kind' IN ('engine_event','pmo_event')
-       AND f.trigger ->> 'event' = m.legacy AND m.legacy <> m.dotted;
-  END IF;
-  UPDATE public.automation_event_outbox o SET event = m.dotted
-    FROM (VALUES
-      ('approval_changed','approval.changed'),('task_changed','task.changed'),
-      ('finance_changed','finance.changed'),('integration_changed','integration.changed'),
-      ('notification_created','notification.created'),('report_changed','report.changed'),
-      ('document_changed','document.changed'),('calendar_changed','calendar.changed'),
-      ('daily_plan_changed','daily_plan.changed'),('settings.changed','settings_changed')
-    ) AS m(legacy, dotted)
-   WHERE o.status IN ('pending','processing') AND o.event = m.legacy;
-END $$;
 
 -- 9. Migrate + drop the 7 parallel outbox tables; replace each with an
 --    updatable view over automation_event_outbox. Existing definer
@@ -1010,6 +990,78 @@ BEGIN
   END IF;
 END $plc22_patch$;
 
+
+$queue_ddl$;
+END
+$ddl_fn$;
+REVOKE ALL ON FUNCTION public.queue_engine_ddl() FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.queue_engine_sweep() RETURNS void
+LANGUAGE plpgsql VOLATILE
+SET search_path = pg_catalog, public, pg_temp AS $sweep_fn$
+BEGIN
+  EXECUTE $queue_sweep$
+-- 8b. Canonical names everywhere a consumer can read them: the DB coverage
+-- registry mirrors event-coverage-registry.ts, stored flow triggers are
+-- migrated from legacy underscore events to the dotted names the emitters
+-- now produce, and pending outbox rows are renamed in place. The settings
+-- event keeps its one canonical name settings_changed: it is the stored
+-- flow kind, the dispatch matcher (4297) and the PR2 trigger emit, so no
+-- stored settings flow is touched and none can break on the rename.
+DO $$
+BEGIN
+  IF to_regclass('public.automation_event_coverage_registry') IS NOT NULL THEN
+    UPDATE public.automation_event_coverage_registry SET events = CASE unit
+      WHEN 'pmo' THEN ARRAY['pmo.gate_decided','project.changed','portfolio.changed','programme.changed','plc.stage_transitioned','pmo.deleted']
+      WHEN 'approval' THEN ARRAY['approval.changed','approval.deleted']
+      WHEN 'task' THEN ARRAY['task.changed','task.deleted']
+      WHEN 'register' THEN ARRAY['register.created','register.updated','register.deleted']
+      WHEN 'finance' THEN ARRAY['finance.changed','finance.deleted']
+      WHEN 'integration' THEN ARRAY['integration.changed','integration.deleted']
+      WHEN 'notification' THEN ARRAY['notification.created','notification.changed','notification.deleted']
+      WHEN 'report' THEN ARRAY['report.changed','report.deleted']
+      WHEN 'document' THEN ARRAY['document.changed','document.deleted']
+      WHEN 'calendar' THEN ARRAY['calendar.changed','calendar.deleted']
+      WHEN 'settings' THEN ARRAY['settings_changed']
+      WHEN 'daily_plan' THEN ARRAY['daily_plan.changed','daily_plan.deleted']
+      ELSE events END, updated_at = now();
+  END IF;
+  IF to_regclass('public.automation_flows') IS NOT NULL THEN
+    UPDATE public.automation_flows f
+       SET trigger = jsonb_set(f.trigger, '{event}', to_jsonb(m.dotted))
+      FROM (VALUES
+        ('change_control_approved','change_control.approved'),
+        ('gate_decided','pmo.gate_decided'),
+        ('demand_accepted','pmo.demand_accepted'),
+        ('approval_changed','approval.changed'),
+        ('task_changed','task.changed'),
+        ('finance_changed','finance.changed'),
+        ('integration_changed','integration.changed'),
+        ('notification_created','notification.created'),
+        ('report_changed','report.changed'),
+        ('document_changed','document.changed'),
+        ('calendar_changed','calendar.changed'),
+        ('daily_plan_changed','daily_plan.changed'),
+        ('project_changed','project.changed'),
+        ('portfolio_changed','portfolio.changed'),
+        ('programme_changed','programme.changed'),
+        ('plc_stage_transitioned','plc.stage_transitioned'),
+        ('settings.changed','settings_changed')
+      ) AS m(legacy, dotted)
+     WHERE f.trigger ->> 'kind' = 'engine_event' -- AUTO-05: pmo_event names are matched normalised in dispatch, never rewritten
+       AND f.trigger ->> 'event' = m.legacy AND m.legacy <> m.dotted;
+  END IF;
+  UPDATE public.automation_event_outbox o SET event = m.dotted
+    FROM (VALUES
+      ('approval_changed','approval.changed'),('task_changed','task.changed'),
+      ('finance_changed','finance.changed'),('integration_changed','integration.changed'),
+      ('notification_created','notification.created'),('report_changed','report.changed'),
+      ('document_changed','document.changed'),('calendar_changed','calendar.changed'),
+      ('daily_plan_changed','daily_plan.changed'),('settings.changed','settings_changed')
+    ) AS m(legacy, dotted)
+   WHERE o.status IN ('pending','processing') AND o.event = m.legacy;
+END $$;
+
 -- Grants on the legacy views: the definer functions that read/write the
 -- old table names (ai48_trigger_tick, mail_enqueue_internal, the
 -- dispatch/claim/mark doors) run as pmis_definer/sham_definer, so the
@@ -1030,7 +1082,7 @@ BEGIN
     IF to_regclass('public.' || t) IS NULL THEN CONTINUE; END IF;
     IF (SELECT relkind FROM pg_class WHERE oid = ('public.' || t)::regclass) <> 'v' THEN CONTINUE; END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-    FOREACH r IN ARRAY ARRAY['pmis_definer','sham_definer'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO %I', t, r);
       END IF;
@@ -1043,7 +1095,7 @@ BEGIN
       END LOOP;
     END IF;
   END LOOP;
-  FOREACH r IN ARRAY ARRAY['pmis_definer','sham_definer'] LOOP
+  FOREACH r IN ARRAY ARRAY['sham_definer'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.automation_event_subject_key(jsonb, text) TO %I', r);
     END IF;
@@ -1056,34 +1108,33 @@ REVOKE ALL ON FUNCTION public.legacy_mail_outbox_io() FROM PUBLIC;
 -- Grants: queue doors follow the existing automation door pattern.
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    ALTER FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) OWNER TO pmis_definer;
-    ALTER FUNCTION public.queue_replay(uuid) OWNER TO pmis_definer;
-    ALTER FUNCTION public.automation_coverage_emit() OWNER TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    ALTER FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) OWNER TO sham_definer;
+    ALTER FUNCTION public.queue_replay(uuid) OWNER TO sham_definer;
+    ALTER FUNCTION public.automation_coverage_emit() OWNER TO sham_definer;
   END IF;
 END $$;
 REVOKE ALL ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.queue_replay(uuid) FROM PUBLIC;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    GRANT EXECUTE ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) TO pmis_definer;
-    GRANT EXECUTE ON FUNCTION public.queue_replay(uuid) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT EXECUTE ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) TO sham_definer;
+    GRANT EXECUTE ON FUNCTION public.queue_replay(uuid) TO sham_definer;
   END IF;
 END $$;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) TO pmis_app;
-    GRANT EXECUTE ON FUNCTION public.queue_replay(uuid) TO pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) TO sham_app;
+    GRANT EXECUTE ON FUNCTION public.queue_replay(uuid) TO sham_app;
   END IF;
 END $$;
 $queue_sweep$;
 END
 $sweep_fn$;
 REVOKE ALL ON FUNCTION public.queue_engine_sweep() FROM PUBLIC;
--- No OWNER TO pmis_definer / GRANT to pmis_definer here (see the sweep
--- definition above): ownership stays with the migration role so the
--- DDL inside runs as the object owner, in this migration and on every
--- app_grants.sql re-run.
+-- Ownership stays with the migration role (see above): DDL runs as the
+-- object owner in this migration and on every app_grants.sql re-run.
+SELECT public.queue_engine_ddl();
 SELECT public.queue_engine_sweep();

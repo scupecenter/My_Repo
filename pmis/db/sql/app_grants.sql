@@ -20,6 +20,9 @@ END $$;
 -- the blanket grants (the legacy-outbox view revokes below then apply).
 -- Idempotent; a no-op before 12734.
 DO $$ BEGIN
+  -- ARC-09: DDL first, as the migration user running this script; the
+  -- sweep then applies only DML/grants.
+  IF to_regprocedure('public.queue_engine_ddl()') IS NOT NULL THEN PERFORM public.queue_engine_ddl(); END IF;
   IF to_regprocedure('public.queue_engine_sweep()') IS NOT NULL THEN PERFORM public.queue_engine_sweep(); END IF;
 END $$;
 GRANT USAGE ON SCHEMA public TO sham_app;
