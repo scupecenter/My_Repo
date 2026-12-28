@@ -114,7 +114,7 @@ export const useDeleteSettingValue = () => {
 };
 
 /** Registry coverage counts from GET /settings/engine/coverage (9999996): labels, screens, guard, ownership. */
-export interface SettingsEngineCoverage {
+interface SettingsEngineCoverage {
   total_keys: number;
   labelled_keys: number;
   screened_keys: number;
@@ -134,7 +134,7 @@ export const useSettingsEngineCoverage = () =>
   });
 
 /** One row of GET /settings/engine/where-used: the consumers declared for one registry key. */
-export interface SettingsEngineWhereUsed {
+interface SettingsEngineWhereUsed {
   items: { key: string; group: string; section: string | null; screen: string | null;
     consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[] }[];
   total: number;
@@ -146,7 +146,7 @@ export const useSettingsEngineWhereUsed = () =>
     queryFn: () => api.get<SettingsEngineWhereUsed>('/settings/engine/where-used') });
 
 /** One main-constants group of GET /settings/engine/constants, override off by default. */
-export interface SettingsEngineConstants {
+interface SettingsEngineConstants {
   items: { key: string; label_en: string | null; label_ar: string | null; override: boolean }[];
 }
 
@@ -156,7 +156,7 @@ export const useSettingsEngineConstants = () =>
     queryFn: () => api.get<SettingsEngineConstants>('/settings/engine/constants') });
 
 /** Summary of GET /settings/engine/matrix: one definition, owner, default, consumers, rollback per key. */
-export interface SettingsEngineMatrix {
+interface SettingsEngineMatrix {
   items: { key: string; domain: string; definitions: number; owner_door: string | null; complete: boolean }[];
   domains: { domain: string; keys: number; missing_owner: number; missing_consumers: number; missing_screen: number }[];
   summary: { total: number; domains: number; missing_owner: string[] };
@@ -168,7 +168,7 @@ export const useSettingsEngineMatrix = () =>
     queryFn: () => api.get<SettingsEngineMatrix>('/settings/engine/matrix') });
 
 /** One row of GET /settings/engine/keys: label, screen, owner door and central-guard state per key. */
-export interface SettingsEngineKeys {
+interface SettingsEngineKeys {
   items: { key: string; group: string; kind: string; guarded: boolean; screen: string | null;
     owner_door: string | null; sensitive: boolean }[];
 }
@@ -179,7 +179,7 @@ export const useSettingsEngineKeys = () =>
     queryFn: () => api.get<SettingsEngineKeys>('/settings/engine/keys') });
 
 /** One row of GET /settings/engine/search: a registry key matching the search text. */
-export interface SettingsEngineSearch {
+interface SettingsEngineSearch {
   items: { key: string; group: string; kind: string; section: string | null; screen: string | null }[];
 }
 
