@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isAddressAllowed, isAlwaysBlockedAddress, resolveWebhookUrl } from "../src/common/pinned-https";
-import { privateDestinationTransport } from "../src/common/private-destinations";
+import { loadPrivateDestinationTransport, privateDestinationHostsForKind, privateDestinationTransport } from "../src/common/private-destinations";
 
 describe("INT-04 private destinations", () => {
   const setting = { rows: [
@@ -45,5 +45,25 @@ describe("INT-04 private destinations", () => {
       .toBeDefined();
     expect(privateDestinationTransport(setting, "https://jira.corp.internal/", "jira"))
       .toBeUndefined();
+  });
+  it("loader reads through the caller door; a failed read opens nothing", async () => {
+    const ok = await loadPrivateDestinationTransport(
+      { read: async () => setting }, "https://10.20.3.4/erp", "erp");
+    expect(ok?.allowPrivateHosts).toEqual(["10.20.0.0/16"]);
+    const bad = await loadPrivateDestinationTransport(
+      { read: async () => { throw new Error("db down"); } }, "https://10.20.3.4/erp", "erp");
+    expect(bad).toBeUndefined();
+    expect(await loadPrivateDestinationTransport(undefined, "https://10.20.3.4/erp", "erp"))
+      .toBeUndefined();
+  });
+  it("mail hosts come from rows of kind mail, expired excluded (allowlist retired)", () => {
+    const v = { rows: [
+      { host: "mail.corp.internal", kinds: ["mail"] },
+      { host: "10.30.0.0/16", kinds: ["mail", "erp"] },
+      { host: "old.corp.internal", kinds: ["mail"], expires_at: "2020-01-01T00:00:00Z" },
+      { host: "erp.corp.internal", kinds: ["erp"] },
+    ] };
+    expect(privateDestinationHostsForKind(v, "mail"))
+      .toEqual(["mail.corp.internal", "10.30.0.0/16"]);
   });
 });

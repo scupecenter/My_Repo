@@ -62,3 +62,28 @@ export function privateDestinationTransport(
     ...(mtls ? { mtls } : {}),
   };
 }
+
+/** Where a caller reads the setting value and opens a sealed mTLS key. */
+export interface PrivateDestinationSource {
+  read: () => Promise<unknown>;
+  openSealedKey?: (envelope: string) => string | null;
+}
+
+/** Load the setting through the caller's own door and resolve the transport
+ * for one URL/kind. A failed read means no private opening (public-only). */
+export async function loadPrivateDestinationTransport(
+  source: PrivateDestinationSource | undefined, rawUrl: string, kind: string,
+): Promise<PinnedTransportOptions | undefined> {
+  if (!source) return undefined;
+  const value = await source.read().catch(() => undefined);
+  return privateDestinationTransport(value, rawUrl, kind, new Date(), source.openSealedKey);
+}
+
+/** Exact host/CIDR entries an admin approved for one kind (mail hosts: the
+ * MAIL_HOST_ALLOWLIST replacement). Expired rows never count. */
+export function privateDestinationHostsForKind(value: unknown, kind: string, now = new Date()): string[] {
+  return privateDestinationRows(value)
+    .filter((r) => !(r.expires_at && Date.parse(r.expires_at) <= now.getTime()))
+    .filter((r) => !r.kinds || r.kinds.length === 0 || r.kinds.includes(kind))
+    .map((r) => r.host.toLowerCase());
+}

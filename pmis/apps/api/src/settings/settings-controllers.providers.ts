@@ -124,6 +124,8 @@ import { SupportCentreService } from './support-centre.service';
 
 import { ContractorsPortalSettingsController } from './contractors-portal.controller';
 import { ObservabilityController } from './observability.controller';
+import { PrivateDestinationsController } from './private-destinations.controller';
+import { PrivateDestinationsService } from './private-destinations.service';
 import { ObservabilityService } from '../observability/observability.service';
 import { OtelInterceptor } from '../observability/otel.interceptor';
 /**
@@ -182,6 +184,6 @@ export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService];
  * the service and interceptor stay in observability/ (settings-automation
  * layer, same as settings/ and automation-tower/).
  */
-export const OBSERVABILITY_CONTROLLERS = [ObservabilityController];
-export const OBSERVABILITY_PROVIDERS = [ObservabilityService];
+export const OBSERVABILITY_CONTROLLERS = [ObservabilityController, PrivateDestinationsController];
+export const OBSERVABILITY_PROVIDERS = [ObservabilityService, PrivateDestinationsService];
 export { OtelInterceptor };

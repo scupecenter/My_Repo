@@ -7,6 +7,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { PrivateDestinations } from './PrivateDestinations';
 
 /**
  * Settings, Security, Pages (N-050, migration 0893, contract 0.15.893): the security settings pages open for a System Admin and a
@@ -38,7 +39,7 @@ export function SecurityPages() {
       onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); done?.(true); },
       onError: () => done?.(false),
     });
-  return (
+  return (<>
     <section className="card space-y-4 p-4" data-testid="page-security-pages">
       <div>
         <h2 className="flex items-center gap-2 font-bold"><ShieldCheck size={16} aria-hidden />{t('secpages.title')}</h2>
@@ -70,5 +71,6 @@ export function SecurityPages() {
         </FormDialog>
       )}
     </section>
-  );
+    <PrivateDestinations />
+  </>);
 }

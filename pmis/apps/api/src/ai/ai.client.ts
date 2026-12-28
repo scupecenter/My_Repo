@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { isBlockedAddress } from "../common/pinned-https";
+import { isAddressAllowed, isAlwaysBlockedAddress, isBlockedAddress, requestPinnedHttpsBody, resolvePinnedUrl, type PinnedTransportOptions } from "../common/pinned-https";
 
 /**
  * AI foundation (migration 1661, contract 0.15.1661): the one HTTPS client that talks to a configured provider
@@ -32,7 +32,7 @@ export function providerModel(p: AiProviderCfg): string {
 }
 
 /** The endpoint rule. Returns an error text, or null when the endpoint may be called for this provider kind. */
-export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string): Promise<string | null> {
+export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string, transport?: PinnedTransportOptions): Promise<string | null> {
   let u: URL;
   try {
     u = new URL(endpointUrl);
@@ -43,11 +43,18 @@ export async function checkAiEndpoint(kind: AiProviderKind, endpointUrl: string)
   const host = u.hostname.replace(/^\[|\]$/g, "");
   if (kind === "external") {
     if (u.protocol !== "https:") return "https only";
-    if (isIP(host)) return isBlockedAddress(host) ? "address not allowed" : null;
-    if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return "address not allowed";
+    // INT-04: an on-premise model endpoint opens only through an admin row
+    // (kind 'ai'); metadata/link-local stay refused under every row.
+    const rowNamesHost = !!transport && ((transport.allowPrivateHosts ?? [])
+      .some((e) => e.toLowerCase() === host.toLowerCase()) || isAddressAllowed(host, host, transport));
+    if (isIP(host) && isAlwaysBlockedAddress(host)) return "address not allowed";
+    if (isIP(host)) return isBlockedAddress(host) && !rowNamesHost ? "address not allowed" : null;
+    if ((host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) && !rowNamesHost) return "address not allowed";
     try {
       const all = await lookup(host, { all: true });
-      if (all.length === 0 || all.some((a) => isBlockedAddress(a.address))) return "address not allowed";
+      if (all.length === 0 || all.some((a) => isAlwaysBlockedAddress(a.address))) return "address not allowed";
+      if (all.some((a) => isBlockedAddress(a.address)) && !rowNamesHost
+        && !all.every((a) => isAddressAllowed(host, a.address, transport))) return "address not allowed";
     } catch {
       return "host not found";
     }
@@ -119,7 +126,7 @@ export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string |
 }
 /** One image for a vision call, carried as a data URL part (the provider-compatible shape; the local model server and the vision servers read it). */
 export interface AiImage { mime: string; data_base64: string }
-export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number }
+export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number; transport?: PinnedTransportOptions }
 
 /** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
 async function readStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
@@ -163,10 +170,27 @@ export interface AiEmbedReply { vector: number[]; requestBytes: number; response
  * One embeddings call against one provider (9735, provider-compatible /embeddings, the same de facto standard as chat). The
  * reply is one vector; no streaming. Throws Error with a short code on any failure.
  */
-export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string): Promise<AiEmbedReply> {
-  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, input: string, transport?: PinnedTransportOptions): Promise<AiEmbedReply> {
+  const bad = await checkAiEndpoint(kind, p.endpoint_url, transport);
   if (bad) throw new Error(`endpoint: ${bad}`);
   const body = JSON.stringify({ model, input });
+  if (transport) {
+    // INT-04 pinned path: CA/mTLS from the admin row, addresses pinned.
+    const url = `${p.endpoint_url.replace(/\/$/, "")}/embeddings`;
+    const resolved = await resolvePinnedUrl(url, { allowHttp: kind === "local", allowPrivate: kind === "local", allowPrivateHosts: transport.allowPrivateHosts });
+    if ("error" in resolved) throw new Error(`endpoint: ${resolved.error}`);
+    const r = await requestPinnedHttpsBody(resolved.target, {
+      method: "POST", timeoutMs: p.timeout_ms, maxResponseBytes: 4_000_000,
+      ca: transport.ca, mtls: transport.mtls,
+      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) }, body,
+    });
+    if (r.status < 200 || r.status >= 300) throw new Error(`http ${r.status}`);
+    const text = r.body.toString("utf8");
+    const parsed = JSON.parse(text) as { data?: { embedding?: number[] }[] };
+    const vector = parsed.data?.[0]?.embedding;
+    if (!Array.isArray(vector) || vector.length === 0 || !vector.every((x) => typeof x === "number")) throw new Error("empty reply");
+    return { vector, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+  }
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {
@@ -193,10 +217,22 @@ export async function callEmbeddings(kind: AiProviderKind, p: AiProviderCfg, mod
  * failure.
  */
 export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
-  const bad = await checkAiEndpoint(kind, p.endpoint_url);
+  const bad = await checkAiEndpoint(kind, p.endpoint_url, opts.transport);
   if (bad) throw new Error(`endpoint: ${bad}`);
   const shape = aiRequestShape(p, model, apiKey, prompt, opts.images ?? [], opts.temperature);
   const body = shape.body;
+  if (opts.transport) {
+    const resolved = await resolvePinnedUrl(shape.url, { allowHttp: kind === "local", allowPrivate: kind === "local", allowPrivateHosts: opts.transport.allowPrivateHosts });
+    if ("error" in resolved) throw new Error(`endpoint: ${resolved.error}`);
+    const r = await requestPinnedHttpsBody(resolved.target, {
+      method: "POST", timeoutMs: p.timeout_ms, maxResponseBytes: 4_000_000,
+      ca: opts.transport.ca, mtls: opts.transport.mtls, headers: shape.headers, body,
+    });
+    if (r.status < 200 || r.status >= 300) throw new Error(`http ${r.status}`);
+    const text = (await readStream(new Response(r.body), opts.onToken)).slice(0, MAX_RESPONSE_CHARS);
+    if (!text) throw new Error("empty reply");
+    return { text, requestBytes: Buffer.byteLength(body), responseBytes: Buffer.byteLength(text) };
+  }
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {

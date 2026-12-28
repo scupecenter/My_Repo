@@ -1,11 +1,14 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
 import { DbDoorService } from "../platform/db-door";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
-import { requestPinnedHttpsBody, resolveWebhookUrl } from "../common/pinned-https";
+import { requestPinnedHttpsBody, resolveWebhookUrl, type PinnedTransportOptions } from "../common/pinned-https";
+import { loadPrivateDestinationTransport } from "../common/private-destinations";
+import { makeVault } from "../common/secret-vault";
+import { APP_CONFIG, AppConfig } from "../config/config";
 import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpCompanyMismatch, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "../common/erp-providers";
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 import { erpHealth, isNativeErpProvider } from "../common/erp-native-adapters";
@@ -72,7 +75,17 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     private readonly ext: ExternalIntegrationsService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  /** INT-04: admin-approved private destination row for this ERP (kind 'erp'). */
+  private privateTransport(url: string): Promise<PinnedTransportOptions | undefined> {
+    return loadPrivateDestinationTransport({
+      read: () => this.door.jobDoorJ<unknown>("erp_sync",
+        Prisma.sql`SELECT value AS j FROM settings WHERE key = 'security.private_destinations'`),
+      openSealedKey: (enc) => { try { return makeVault(this.config.fileEnc).decrypt("security.private_destination_mtls", enc); } catch { return null; } },
+    }, url, "erp");
+  }
 
   onApplicationBootstrap(): void {
     this.timer = setInterval(() => void this.runs.gatedPass("erp_sync", () => this.tick()), TICK_MS);
@@ -154,7 +167,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const probe = cfg && isNativeErpProvider(cfg.provider)
       ? cfg.baseUrl && cfg.secret && cfg.authType !== "none"
         ? await probeNativeErp(cfg.native, cfg.baseUrl,
-            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret))
+            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
+            await this.privateTransport(cfg.baseUrl))
         : { ok: false, status: "not_configured", http_status: null,
             detail: "SAP S/4HANA OData and Oracle Fusion REST require a sealed credential; auth type none or a missing secret can never pass the native connection test.",
             protocol: cfg.native.protocol }
@@ -235,16 +249,17 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const items = await fetchNativeErpItems(cfg.native, cfg.baseUrl,
         erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-        cfg.maxItemsPerRun, since);
+        cfg.maxItemsPerRun, since, await this.privateTransport(cfg.baseUrl));
       return items ? { items, companyMismatch: false } : null;
     }
     const url = erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam);
     if (!url) return null;
-    const resolved = await resolveWebhookUrl(url);
+    const transport = await this.privateTransport(url);
+    const resolved = await resolveWebhookUrl(url, transport);
     if ("error" in resolved) return null;
     try {
       const res = await requestPinnedHttpsBody(resolved.target, {
-        method: cfg.readMethod,
+        method: cfg.readMethod, ca: transport?.ca, mtls: transport?.mtls,
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: MAX_BODY_BYTES,
         headers: {
@@ -275,16 +290,18 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (isNativeErpProvider(cfg.provider)) {
       if (!cfg.secret || cfg.authType === "none") return { ok: false, pushed: 0, errors: ["Native ERP adapter requires a sealed credential"] };
       const r = await pushNativeErpItems(cfg.native, cfg.baseUrl,
-        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items);
+        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items,
+        await this.privateTransport(cfg.baseUrl));
       return { ok: r.failed === 0, pushed: r.pushed, errors: r.errors };
     }
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);
     if (!url) return { ok: false, pushed: 0, errors: ["ERP push URL refused"] };
-    const resolved = await resolveWebhookUrl(url);
+    const transport = await this.privateTransport(url);
+    const resolved = await resolveWebhookUrl(url, transport);
     if ("error" in resolved) return { ok: false, pushed: 0, errors: [`provider URL refused: ${resolved.error}`] };
     try {
       const res = await requestPinnedHttpsBody(resolved.target, {
-        method: "POST",
+        method: "POST", ca: transport?.ca, mtls: transport?.mtls,
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: MAX_BODY_BYTES,
         headers: { accept: "application/json", "content-type": "application/json", ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)" },

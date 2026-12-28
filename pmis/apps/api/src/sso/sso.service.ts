@@ -19,7 +19,8 @@ import { ldapAuthenticate, ldapBindTest, ldapStableId } from './ldap';
 import { buildAuthnRedirectUrl, buildLogoutResponse, buildSamlLogoutRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlLogoutRequest, verifySamlResponse } from './saml';
 import type { SamlGroupMapping } from './saml';
 import { X509Certificate } from 'node:crypto';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../common/pinned-https';
+import { requestPinnedHttpsBody, resolveWebhookUrl, type PinnedTransportOptions } from '../common/pinned-https';
+import { loadPrivateDestinationTransport } from '../common/private-destinations';
 import { makeVault } from '../common/secret-vault';
 import { loginLimits } from '../common/ops-limits';
 
@@ -217,6 +218,16 @@ export class SsoService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
+  /** INT-04: admin-approved private IdP row (kind 'oidc'), if any. */
+  private privateTransport(url: string): Promise<PinnedTransportOptions | undefined> {
+    return loadPrivateDestinationTransport({
+      read: async () => (await this.doorSvc.doorRows<{ value: unknown }>(
+        Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+        .catch(() => [] as { value: unknown }[]))[0]?.value,
+      openSealedKey: (enc) => { try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); } catch { return null; } },
+    }, url, 'oidc');
+  }
+
   private encKey(): Buffer {
     const k = parseEncKey(this.config.totpEncKey);
     if (!k) throw new ProblemException(500, 'internal_error', { detail: 'The SSO secret key is not configured.' });
@@ -370,7 +381,7 @@ export class SsoService {
     if (saml_import_from_metadata_url === true) {
       const url = (b.saml_idp_metadata_url ?? '').trim();
       if (!url) throw new ProblemException(422, 'validation_failed', { detail: 'Enter the IdP metadata URL first, then import from it.' });
-      metadataXml = await fetchIdpMetadata(url);
+      metadataXml = await fetchIdpMetadata(url, await this.privateTransport(url));
       body.saml_idp_metadata_url = url;
     }
     if (metadataXml !== undefined && metadataXml.trim() !== '') {
@@ -460,7 +471,7 @@ export class SsoService {
   /** The discovery document for the entered issuer: generic issuer URL wins, else the Entra tenant. */
   private async discovery(cfg: SsoStored): Promise<OidcDiscovery> {
     return (cfg.oidc_issuer_url ?? '').trim()
-      ? fetchGenericDiscovery(cfg.oidc_issuer_url)
+      ? fetchGenericDiscovery(cfg.oidc_issuer_url, await this.privateTransport(cfg.oidc_issuer_url))
       : fetchDiscovery(cfg.tenant_id);
   }
 
@@ -496,7 +507,7 @@ export class SsoService {
         return { provider: 'oidc', ok: false, secret_expired: true, detail: `The client secret expired on ${expiry}. Enter a new client secret and its expiry date, then test again.` };
       }
       try {
-        const d = await checkDiscovery(cfg.tenant_id, cfg.oidc_issuer_url ?? '');
+        const d = await checkDiscovery(cfg.tenant_id, cfg.oidc_issuer_url ?? '', await this.privateTransport(cfg.oidc_issuer_url ?? ''));
         if (!d.jwksOk) {
           return { provider: 'oidc', ok: false, issuer: d.issuer, jwks_reachable: false, client_secret_valid: false, detail: 'The identity provider answered, but its signing keys do not load.' };
         }
@@ -508,7 +519,7 @@ export class SsoService {
           return { provider: 'oidc', ok: false, issuer: d.issuer, jwks_reachable: true, client_secret_valid: false, detail: 'The stored client secret cannot be read. Enter it again, then test again.' };
         }
         const redirectUri = this.redirectUris()?.oidc_callback ?? '';
-        const probe = await probeOidcClientSecret(d.discovery, cfg.oidc_client_id, clientSecret, redirectUri);
+        const probe = await probeOidcClientSecret(d.discovery, cfg.oidc_client_id, clientSecret, redirectUri, await this.privateTransport(d.discovery.token_endpoint));
         if (!probe.ok) {
           const detail = probe.code === 'secret_rejected'
             ? 'The identity provider refused the client id or the client secret. Check both against the app registration, save, then test again.'
@@ -551,7 +562,7 @@ export class SsoService {
       }
       if (cfg.saml_idp_metadata_url) {
         try {
-          const meta = parseIdpMetadata(await fetchIdpMetadata(cfg.saml_idp_metadata_url));
+          const meta = parseIdpMetadata(await fetchIdpMetadata(cfg.saml_idp_metadata_url, await this.privateTransport(cfg.saml_idp_metadata_url)));
           const drift = meta.entityId !== cfg.saml_idp_entity_id || meta.ssoUrl !== cfg.saml_idp_sso_url;
           return { provider: 'saml', ok: !drift, metadata_url: this.redirectUris()?.saml_metadata ?? null,
             detail: drift
@@ -565,13 +576,13 @@ export class SsoService {
       // No metadata URL to drift-check: the IdP endpoints themselves are probed live (pinned
       // https, public addresses only, no redirect followed). Any answer below a server error
       // proves the endpoint is there; silence or a 5xx fails the test before activation.
-      const ssoProbe = await probeIdpEndpoint(cfg.saml_idp_sso_url);
+      const ssoProbe = await probeIdpEndpoint(cfg.saml_idp_sso_url, await this.privateTransport(cfg.saml_idp_sso_url));
       if (!ssoProbe.ok) {
         return { provider: 'saml', ok: false, code: 'idp_unreachable', metadata_url: this.redirectUris()?.saml_metadata ?? null,
           detail: `The IdP SSO URL cannot be reached (${ssoProbe.detail}). Check the address from the IdP metadata, then test again.` };
       }
       if (cfg.saml_idp_slo_url) {
-        const sloProbe = await probeIdpEndpoint(cfg.saml_idp_slo_url);
+        const sloProbe = await probeIdpEndpoint(cfg.saml_idp_slo_url, await this.privateTransport(cfg.saml_idp_slo_url));
         if (!sloProbe.ok) {
           return { provider: 'saml', ok: false, code: 'idp_unreachable', metadata_url: this.redirectUris()?.saml_metadata ?? null,
             detail: `The IdP single-logout URL cannot be reached (${sloProbe.detail}). Check it against the IdP metadata, then test again.` };
@@ -750,6 +761,7 @@ export class SsoService {
         codeVerifier,
         redirectUri: `${this.appBaseUrl()}/api/v1/auth/sso/oidc/callback`,
         tenantId: (cfg.oidc_issuer_url ?? '').trim() ? '' : entraIssuerTenant(discovery.issuer),
+        transport: await this.privateTransport(discovery.token_endpoint),
       });
     } catch {
       return fail('token_failed');
@@ -1598,8 +1610,8 @@ export class SsoService {
  * https only, resolved once, connected only to the checked public addresses, no redirect
  * followed, 10 seconds. The body is discarded; the status alone is the proof.
  */
-async function probeIdpEndpoint(url: string): Promise<{ ok: boolean; detail: string }> {
-  const resolved = await resolveWebhookUrl(url);
+async function probeIdpEndpoint(url: string, transport?: PinnedTransportOptions): Promise<{ ok: boolean; detail: string }> {
+  const resolved = await resolveWebhookUrl(url, transport);
   if ('error' in resolved) {
     return { ok: false, detail: resolved.error === 'host not found'
       ? 'the host cannot be resolved'
@@ -1608,6 +1620,7 @@ async function probeIdpEndpoint(url: string): Promise<{ ok: boolean; detail: str
   try {
     const res = await requestPinnedHttpsBody(resolved.target, {
       method: 'GET', headers: { Accept: 'text/html, application/xml' },
+      ca: transport?.ca, mtls: transport?.mtls,
       timeoutMs: 10_000, maxResponseBytes: 512_000,
     });
     return res.status < 500
@@ -1623,8 +1636,8 @@ async function probeIdpEndpoint(url: string): Promise<{ ok: boolean; detail: str
  * only to the checked public addresses (Strix 2026-12-18; the old check-then-fetch left a
  * DNS-rebinding window), no redirects, 10 seconds, 512 KB.
  */
-async function fetchIdpMetadata(url: string): Promise<string> {
-  const resolved = await resolveWebhookUrl(url);
+async function fetchIdpMetadata(url: string, transport?: PinnedTransportOptions): Promise<string> {
+  const resolved = await resolveWebhookUrl(url, transport);
   if ('error' in resolved) {
     const detail = resolved.error === 'host not found'
       ? 'The IdP metadata host cannot be resolved.'
@@ -1636,6 +1649,7 @@ async function fetchIdpMetadata(url: string): Promise<string> {
   try {
     res = await requestPinnedHttpsBody(resolved.target, {
       method: 'GET', headers: { Accept: 'application/xml, text/xml' },
+      ca: transport?.ca, mtls: transport?.mtls,
       timeoutMs: 10_000, maxResponseBytes: 512_000,
     });
   } catch {
