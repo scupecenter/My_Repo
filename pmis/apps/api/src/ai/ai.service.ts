@@ -12,6 +12,7 @@ import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { aiProviderStyle, callEmbeddings, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { normalizeHostAllowlist } from "../integrations/pinned-https";
 import { runEvalCases } from "./ai-eval";
 import {
   AI_GOVERNANCE_DEFAULTS, activePrompt, candidateFingerprint, citationFreshness, detectLanguage,
@@ -246,6 +247,16 @@ export class AiService {
     return rows[0]!.r;
   }
 
+  /** Item 253: exact private hosts a System Admin allowlisted in Settings for the
+   * model guard (security.ask_model_host_allowlist, default empty/OFF), read live
+   * per call through the narrow reader; the environment is never read. A missing
+   * door (migration not yet applied) fails closed to the empty list. */
+  private async hostAllowlist(): Promise<string[]> {
+    const v = await this.one<unknown>(Prisma.sql`SELECT public.security_host_allowlist('security.ask_model_host_allowlist') AS r`)
+      .catch(() => [] as unknown);
+    return normalizeHostAllowlist(v);
+  }
+
   /** The AI Ask settings in force, read on every call so a change takes effect without a deploy. */
   async askSettings(): Promise<AiAskSettings> {
     const cfg = await this.one<{ ask?: Partial<AiAskSettings> }>(Prisma.sql`SELECT ai_cfg() AS r`);
@@ -286,7 +297,7 @@ export class AiService {
     for (const kind of ["local", "external"] as const) {
       const p = body.providers[kind];
       if (p.default_model && !p.models.includes(p.default_model)) throw problems.validation([{ path: `/providers/${kind}/default_model`, code: "invalid", message: "The default model is one of the model list." }]);
-      const endpointError = p.endpoint_url ? await checkAiEndpoint(kind, p.endpoint_url) : null;
+      const endpointError = p.endpoint_url ? await checkAiEndpoint(kind, p.endpoint_url, await this.hostAllowlist()) : null;
       if (endpointError) throw problems.validation([{ path: `/providers/${kind}/endpoint_url`, code: "invalid", message: `This endpoint is not allowed for the ${kind} provider (${endpointError}).` }]);
     }
     const etag = parseIfMatch(ifMatch);
@@ -381,7 +392,7 @@ export class AiService {
     // bypassed by testing, and an external ping with a cap but no price is refused like any call.
     await this.hardCostGate(await this.platformSettings(), await this.governanceSettings(), b.provider, model, 64, 64);
     const started = Date.now();
-    await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
+    await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK", { allowlist: await this.hostAllowlist() });
     return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms: Date.now() - started };
   }
 
@@ -712,10 +723,11 @@ export class AiService {
       const refused = registryRefusal(gov, model, kind);
       if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
-      const endpointError = await checkAiEndpoint(kind, p.endpoint_url);
+      const allowlist = await this.hostAllowlist();
+      const endpointError = await checkAiEndpoint(kind, p.endpoint_url, allowlist);
       if (endpointError) { lastCode = `${kind}: endpoint ${endpointError}`.slice(0, 60); continue; }
       try {
-        const reply = await callModel(kind, p, model, token, clean, {});
+        const reply = await callModel(kind, p, model, token, clean, { allowlist });
         return { text: reply.text, provider: kind, model };
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
@@ -770,7 +782,7 @@ export class AiService {
       lastKind = kind;
       lastModel = model;
       try {
-        const reply = await callEmbeddings(kind, p, model, keys[kind], clean);
+        const reply = await callEmbeddings(kind, p, model, keys[kind], clean, await this.hostAllowlist());
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${null}::text)`);
         await this.recordCallCost(callId, settledCallCost(Buffer.byteLength(clean), reply.responseBytes, attemptPrices));
         return reply.vector;
@@ -919,7 +931,7 @@ export class AiService {
       lastModel = model;
       try {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
-        const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
+        const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}), allowlist: await this.hostAllowlist() });
         this.breaker.set(kind, { failures: 0, opened_at: null });
         if (attempted > 1)
           await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify({ ...stamp, routing_reason: `${decision.reason}; fallback to ${kind} after: ${lastCode}` })}::jsonb)`);

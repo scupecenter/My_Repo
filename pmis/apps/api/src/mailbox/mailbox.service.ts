@@ -7,7 +7,12 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { sanitizeHtml } from '../library/sanitize';
-import { mailProviderFor, type MailboxAccountShape, type ProviderMessage } from './providers';
+import {
+  applyMailFieldMapping, mailCatalogEntry, mailConflictDecision,
+  mailConnectionFingerprint, mailProviderFor, validateMailFieldMapping,
+  type MailConflictPolicy, type MailboxAccountShape, type ProviderMessage,
+} from './providers';
+import { normalizeHostAllowlist } from '../integrations/pinned-https';
 
 type Query = Record<string, unknown>;
 type J = Record<string, unknown>;
@@ -56,7 +61,14 @@ export class MailboxService {
     return this.call<J | null>(Prisma.sql`SELECT public.mail_my_account() AS j`);
   }
 
-  /** Connect or reconnect the caller's mailbox. `secret` (token or password) is encrypted here and lands in the definer-only store. */
+  /**
+   * Connect or reconnect the caller's mailbox. The catalogue entry gates the
+   * provider, the custom field mapping and conflict policy are validated,
+   * and the provider check runs BEFORE anything is saved: only a tested
+   * connection is stored, with its test fingerprint in the config.
+   * `secret` (token or password) is encrypted here and lands in the
+   * definer-only store.
+   */
   async connect(raw: unknown) {
     const b = body(raw);
     const provider = oneOf(b.provider, ['graph', 'ews', 'imap'], '/provider');
@@ -65,16 +77,49 @@ export class MailboxService {
     const config = obj(b.config, '/config');
     const secret = str(b.secret, '/secret', true);
     const smtpSecret = str(b.smtp_secret, '/smtp_secret', false);
-    const acc = await this.call<J>(Prisma.sql`SELECT public.mail_account_save(${provider}::text, ${address}::text, ${display}::text, ${JSON.stringify(config)}::jsonb) AS j`);
+    const entry = mailCatalogEntry('mail_graph_ews_imap');
+    if (!entry || !(entry.providers as readonly string[]).includes(provider)) {
+      throw problems.validation([{ path: '/provider', code: 'not_in_catalogue', message: 'This mail provider is not in the central catalogue.' }]);
+    }
+    const mapping = validateMailFieldMapping(config.field_mapping);
+    if (!mapping.ok) {
+      throw problems.validation([{ path: '/config/field_mapping', code: 'invalid', message: `Field mapping refused: ${mapping.errors.join(', ')}.` }]);
+    }
+    const policyRaw = config.conflict_policy ?? entry.conflictPolicy;
+    if (policyRaw !== 'provider_wins' && policyRaw !== 'local_wins' && policyRaw !== 'manual') {
+      throw problems.validation([{ path: '/config/conflict_policy', code: 'invalid', message: 'provider_wins, local_wins or manual.' }]);
+    }
+    const candidate: MailboxAccountShape = { id: '', provider, email_address: address, config };
+    try {
+      await mailProviderFor(candidate, secret, smtpSecret, await this.hostAllowlist()).check();
+    } catch (e) {
+      const detail = e instanceof Error ? e.message.slice(0, 300) : 'check failed';
+      throw problems.validation([{ path: '/', code: 'connect_test_failed', message: `The mailbox connection test failed, nothing was saved: ${detail}` }]);
+    }
+    const fingerprint = mailConnectionFingerprint(candidate, secret, smtpSecret);
+    const storedConfig = {
+      ...config, field_mapping: mapping.mapping, conflict_policy: policyRaw,
+      connection_fingerprint: fingerprint,
+    };
+    const acc = await this.call<J>(Prisma.sql`SELECT public.mail_account_save(${provider}::text, ${address}::text, ${display}::text, ${JSON.stringify(storedConfig)}::jsonb) AS j`);
     const id = str((acc as J).id, '/id', true);
     // One envelope per account: the main secret, and an optional separate SMTP password for setups where they differ.
     const enc = encryptSecret(this.encKey(), id, Buffer.from(JSON.stringify({ main: secret, smtp: smtpSecret }), 'utf8'));
     await this.call<null>(Prisma.sql`SELECT public.mail_secret_put(${id}::uuid, ${enc}::text) AS j`);
-    return acc;
+    return { ...(acc as J), connection_fingerprint: fingerprint };
   }
 
+  /** Full delete (DELETE /mailbox/account): the account row goes, and with it
+   * by cascade the sealed secret, every synced message and attachment row
+   * and the sync log. Not a status flip. */
   disconnect() {
-    return this.call<null>(Prisma.sql`SELECT public.mail_account_off() AS j`);
+    return this.call<J>(Prisma.sql`SELECT public.mail_account_delete() AS j`);
+  }
+
+  /** Item 253: the private mail-host allowlist from Settings (default empty/OFF), read live per connection. */
+  private async hostAllowlist(): Promise<string[]> {
+    const v = await this.call<unknown>(Prisma.sql`SELECT public.security_host_allowlist('security.mail_host_allowlist') AS j`);
+    return normalizeHostAllowlist(v);
   }
 
   /** The account row of the caller with its decrypted secret, for the provider adapters only. */
@@ -98,23 +143,83 @@ export class MailboxService {
     return { acc: a, secret, smtpSecret };
   }
 
-  /** An on-demand sync: fetch from the provider, sanitize every body, store through the door, record the outcome. */
+  /** The stored test fingerprint must still match the credential/config in
+   * force; a rotated secret or a changed endpoint reconnects (and retests)
+   * instead of silently riding the old test. A legacy account without a
+   * fingerprint (connected before this gate) keeps working until its next
+   * reconnect, which tests and stores one. */
+  private verifyFingerprint(acc: MailboxAccountShape, secret: string, smtpSecret: string | null): void {
+    const stored = acc.config?.connection_fingerprint;
+    if (typeof stored !== 'string' || stored === '') return;
+    if (stored !== mailConnectionFingerprint(acc, secret, smtpSecret)) {
+      throw problems.validation([{ path: '/', code: 'fingerprint_mismatch', message: 'The mailbox credential or endpoint changed since its connection test. Connect the mailbox again (Settings → Mail).' }]);
+    }
+  }
+
+  private mappingAndPolicy(acc: MailboxAccountShape): { mapping: ReturnType<typeof validateMailFieldMapping>['mapping']; policy: MailConflictPolicy } {
+    const mapping = validateMailFieldMapping(acc.config?.field_mapping);
+    if (!mapping.ok) {
+      throw problems.validation([{ path: '/config/field_mapping', code: 'invalid', message: `Field mapping refused: ${mapping.errors.join(', ')}.` }]);
+    }
+    const raw = acc.config?.conflict_policy;
+    const policy: MailConflictPolicy = raw === 'provider_wins' || raw === 'local_wins' || raw === 'manual'
+      ? raw : (mailCatalogEntry('mail_graph_ews_imap')?.conflictPolicy ?? 'manual');
+    return { mapping: mapping.mapping, policy };
+  }
+
+  /** An on-demand sync: fetch from the provider, sanitize every body, apply
+   * the account field mapping, decide conflicts against the stored copy,
+   * store through the door, record the outcome. */
   async sync() {
     const { acc, secret, smtpSecret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret, smtpSecret);
+    this.verifyFingerprint(acc, secret, smtpSecret);
+    const { mapping, policy } = this.mappingAndPolicy(acc);
+    const provider = mailProviderFor(acc, secret, smtpSecret, await this.hostAllowlist());
     try {
       await provider.check();
       const f = await provider.fetch(null, 50);
       // The sync window is the employee's choice (config.sync_window_days, 1-365): older mail is not stored.
       const win = Number(acc.config?.sync_window_days ?? 0);
       const cutoff = Number.isInteger(win) && win >= 1 && win <= 365 ? Date.now() - win * 86400000 : null;
-      const messages = f.messages
+      const fetched = f.messages
         .filter((m) => cutoff === null || !m.received_at || Number.isNaN(Date.parse(m.received_at)) || Date.parse(m.received_at) >= cutoff)
         .map((m) => this.sanitizeMessage(m));
+      const messages: ProviderMessage[] = [];
+      let conflicts = 0;
+      let kept = 0;
+      for (const m of fetched) {
+        const mapped = applyMailFieldMapping(m, mapping);
+        const doorMessage: ProviderMessage = {
+          ...m,
+          id: typeof mapped.provider_msg_id === 'string' && mapped.provider_msg_id !== '' ? mapped.provider_msg_id.slice(0, 500) : m.id,
+          subject: typeof mapped.subject === 'string' ? mapped.subject.slice(0, 500) : m.subject,
+          from: typeof mapped.from_address === 'string' ? mapped.from_address.slice(0, 500) : m.from,
+          received_at: typeof mapped.received_at === 'string' && !Number.isNaN(Date.parse(mapped.received_at))
+            ? new Date(mapped.received_at).toISOString() : m.received_at,
+          is_read: typeof mapped.is_read === 'boolean' ? mapped.is_read : m.is_read,
+          has_attachments: typeof mapped.has_attachments === 'boolean' ? mapped.has_attachments : m.has_attachments,
+        };
+        const local = await this.call<{ received_at: string | null; is_read: boolean } | null>(
+          Prisma.sql`SELECT public.mail_message_state(${doorMessage.id}::text) AS j`,
+        );
+        if (local) {
+          const decision = mailConflictDecision({
+            policy,
+            localReceivedAt: local.received_at && !Number.isNaN(Date.parse(local.received_at))
+              ? new Date(local.received_at).toISOString() : null,
+            providerReceivedAt: doorMessage.received_at ?? null,
+            localRead: local.is_read === true, providerRead: doorMessage.is_read === true,
+          });
+          if (decision.action === 'conflict') { conflicts += 1; continue; }
+          if (decision.action === 'keep') { kept += 1; continue; }
+        }
+        messages.push(doorMessage);
+      }
       return await this.call<J>(
-        Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'sync', 'ok', ${`stored ${messages.length}`}::text, ${JSON.stringify(messages)}::jsonb, ${f.cursor}::text, NULL::text) AS j`,
+        Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'sync', 'ok', ${`stored ${messages.length}, conflicts ${conflicts}, kept ${kept}`}::text, ${JSON.stringify(messages)}::jsonb, ${f.cursor}::text, NULL::text) AS j`,
       );
     } catch (e) {
+      if (e instanceof ProblemException) throw e;
       const detail = e instanceof Error ? e.message.slice(0, 500) : 'sync failed';
       await this.call<J>(Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'sync', 'error', ${detail}::text, NULL::jsonb, NULL::text, ${detail}::text) AS j`);
       throw problems.validation([{ path: '/', code: 'sync_failed', message: `The mailbox sync failed: ${detail}` }]);
@@ -166,7 +271,8 @@ export class MailboxService {
     const refused = await this.call<string | null>(Prisma.sql`SELECT public.mail_send_guard(${to}::text) AS j`);
     if (refused) throw problems.validation([{ path: '/to', code: 'mail_policy', message: `The mail policy refuses this address: ${refused}` }]);
     const { acc, secret, smtpSecret } = await this.accountWithSecret();
-    const provider = mailProviderFor(acc, secret, smtpSecret);
+    this.verifyFingerprint(acc, secret, smtpSecret);
+    const provider = mailProviderFor(acc, secret, smtpSecret, await this.hostAllowlist());
     try {
       const detail = await provider.send(to, subject, bodyText);
       await this.call<J>(Prisma.sql`SELECT public.mail_sync_write(${acc.id}::uuid, 'send', 'ok', ${`${detail}: ${to}`}::text, NULL::jsonb, NULL::text, NULL::text) AS j`);

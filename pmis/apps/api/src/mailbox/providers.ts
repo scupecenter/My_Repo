@@ -14,9 +14,9 @@
  */
 
 import { request as httpsRequest } from 'node:https';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress } from '../integrations/pinned-https';
+import { hostAllowlisted, isBlockedAddress, requestPinnedUrlBody } from '../integrations/pinned-https';
 
 export interface MailboxAccountShape {
   id: string;
@@ -57,9 +57,9 @@ const UA = 'pmis-mailbox/1.0';
 const MAX_RESPONSE_BYTES = 10_000_000;
 const MAIL_TIMEOUT_MS = 15_000;
 
-/** Exact hosts a System Admin allowlisted for legitimate on-prem mail servers (env MAIL_HOST_ALLOWLIST, comma-separated). */
-function mailHostAllowlisted(host: string): boolean {
-  return (process.env.MAIL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(host.toLowerCase());
+/** Item 253: exact hosts a System Admin allowlisted in Settings (security.mail_host_allowlist, default empty/OFF), never the environment. */
+export function mailHostAllowlisted(host: string, allowlist: readonly string[] = []): boolean {
+  return hostAllowlisted(host, allowlist);
 }
 
 /** One address rule for every outbound connection: the BlockList-style parser of the webhook guard judges v4-mapped (::ffff:7f00:1 too), NAT64 and 6to4 forms by their embedded IPv4. */
@@ -74,13 +74,13 @@ interface ResolvedMailHost { address: string; family: number }
  * metadata/reserved targets unless the exact host is admin-allowlisted, and return the validated addresses so the
  * connection can be pinned to them (no DNS-rebinding window between check and connect).
  */
-async function resolveMailHost(host: string): Promise<ResolvedMailHost[]> {
+async function resolveMailHost(host: string, allowlist: readonly string[] = []): Promise<ResolvedMailHost[]> {
   const { lookup } = await import('node:dns/promises');
   const addrs: ResolvedMailHost[] = isIP(host)
     ? [{ address: host, family: isIP(host) }]
     : (await lookup(host, { all: true, verbatim: true })).map((x) => ({ address: x.address, family: x.family }));
   if (addrs.length === 0) throw new Error('mail host did not resolve');
-  if (!mailHostAllowlisted(host) && (host.toLowerCase() === 'localhost' || addrs.some((x) => isPrivateAddress(x.address)))) {
+  if (!mailHostAllowlisted(host, allowlist) && (host.toLowerCase() === 'localhost' || addrs.some((x) => isPrivateAddress(x.address)))) {
     throw new Error('mail host is not allowed');
   }
   return addrs;
@@ -93,26 +93,148 @@ function pinnedLookup(addrs: ResolvedMailHost[]): LookupFunction {
   }) as LookupFunction;
 }
 
-async function readCapped(res: Response): Promise<string> {
-  if (!res.body) return '';
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_RESPONSE_BYTES) { await reader.cancel(); throw new Error('mail provider answer is too large'); }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
+/**
+ * Every mailbox HTTP call goes through pinned-https (package 17):
+ * resolve once, validate every address, connect only to those addresses,
+ * redirects never followed, body capped. No bare fetch.
+ */
+async function httpJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
+  const headers: Record<string, string> = { 'User-Agent': UA };
+  for (const [k, v] of Object.entries((init.headers ?? {}) as Record<string, string>)) headers[k] = v;
+  const res = await requestPinnedUrlBody(url, {
+    method: init.method ?? 'GET', headers,
+    body: typeof init.body === 'string' ? init.body : undefined,
+    timeoutMs: MAIL_TIMEOUT_MS, maxResponseBytes: MAX_RESPONSE_BYTES,
+  });
+  const text = res.body.toString('utf8');
+  if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+  return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
 }
 
-async function httpJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
-  const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(MAIL_TIMEOUT_MS), headers: { ...(init.headers ?? {}), 'User-Agent': UA } });
-  const text = await readCapped(res);
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
-  return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
+/**
+ * Central catalogue (package 1) entry owned by this carrier: Settings
+ * tab 2 messaging_notifications, Arabic/English, OFF by default, sealed
+ * secret only, pinned provider hosts. MailboxService.connect resolves
+ * this entry for every graph/ews/imap account and refuses a provider
+ * the entry does not list; there is no parallel list and no catalogue
+ * entry without a provider implementation behind it.
+ */
+export const MAIL_CATALOG = [
+  { catalogId: 'mail-graph-ews-imap', key: 'mail_graph_ews_imap', provider: 'mail_graph',
+    providers: ['graph', 'ews', 'imap'],
+    packageNo: 17, tab: 2, tabKey: 'messaging_notifications',
+    tabLabelEn: 'Messaging & notifications', tabLabelAr: 'المراسلة والإشعارات',
+    labelEn: 'Microsoft Graph / EWS / IMAP mail', labelAr: 'بريد مايكروسوفت وIMAP',
+    defaultEnabled: false, secretFields: ['refresh_token', 'password'],
+    hosts: ['graph.microsoft.com', 'login.microsoftonline.com'],
+    direction: 'inbound_outbound', conflictPolicy: 'manual' as MailConflictPolicy,
+    fieldMap: [{ source: 'id', target: 'provider_msg_id', required: true },
+      { source: 'account_id', target: 'account_id', fk_entity: 'mail_accounts' }] },
+] as const;
+export const mailCatalogEntry = (key: string) =>
+  MAIL_CATALOG.find((e) => e.key === key) ?? null;
+
+/** Admin custom field mapping for inbound mail: local field -> target. */
+export type MailFieldMapping = Partial<Record<
+  'provider_msg_id' | 'subject' | 'from_address' | 'received_at' | 'is_read' | 'has_attachments', string>>;
+export type MailConflictPolicy = 'provider_wins' | 'local_wins' | 'manual';
+
+export function validateMailFieldMapping(raw: unknown): {
+  ok: boolean; mapping: MailFieldMapping; errors: string[];
+} {
+  const errors: string[] = []; const mapping: MailFieldMapping = {};
+  if (raw === undefined || raw === null) return { ok: true, mapping, errors };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, mapping, errors: ['field_mapping_not_object'] };
+  }
+  // Targets are real mail_messages columns only, of the same type as the
+  // source field, each column written by at most one source: the mapping
+  // MailboxService.sync applies before the mail_sync_write door stores.
+  const text = ['provider_msg_id', 'subject', 'from_address', 'received_at'];
+  const bool = ['is_read', 'has_attachments'];
+  const local = [...text, ...bool];
+  const taken = new Set<string>();
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!local.includes(k)) { errors.push(`unknown_field:${k}`); continue; }
+    if (typeof v !== 'string' || !local.includes(v)
+        || text.includes(k) !== text.includes(v)) { errors.push(`bad_target:${k}`); continue; }
+    if (taken.has(v)) { errors.push(`duplicate_target:${v}`); continue; }
+    taken.add(v);
+    mapping[k as keyof MailFieldMapping] = v;
+  }
+  return { ok: errors.length === 0, mapping, errors };
+}
+
+export function applyMailFieldMapping(
+  message: ProviderMessage, mapping?: MailFieldMapping,
+): Record<string, unknown> {
+  const base: Record<string, unknown> = {
+    provider_msg_id: message.id, subject: message.subject ?? '',
+    from_address: message.from ?? '', received_at: message.received_at ?? null,
+    is_read: message.is_read ?? false, has_attachments: message.has_attachments ?? false,
+  };
+  const out: Record<string, unknown> = { ...base };
+  for (const [local, target] of Object.entries(mapping ?? {})) {
+    if (target && local in base) out[target] = base[local];
+  }
+  return out;
+}
+
+/**
+ * Conflict decision for one synced message: manual never overwrites a
+ * locally read/edited row with an older provider copy; the conflict is
+ * counted in the sync log detail instead of a silent overwrite.
+ */
+export function mailConflictDecision(input: {
+  policy: MailConflictPolicy; localReceivedAt: string | null;
+  providerReceivedAt: string | null; localRead: boolean; providerRead: boolean;
+}): { action: 'apply' | 'keep' | 'conflict'; reason: string } {
+  if (input.policy === 'provider_wins') return { action: 'apply', reason: 'provider_wins' };
+  const older = input.localReceivedAt && input.providerReceivedAt
+    && input.providerReceivedAt < input.localReceivedAt;
+  if (older || (input.localRead && !input.providerRead)) {
+    return input.policy === 'manual'
+      ? { action: 'conflict', reason: 'local_newer_or_read' }
+      : { action: 'keep', reason: 'local_wins' };
+  }
+  return { action: 'apply', reason: input.policy };
+}
+
+/**
+ * Test fingerprint of one mailbox connection: a SHA-256 over the provider,
+ * the address, the non-secret endpoint config and a hash of the secret
+ * (never the secret itself). MailboxService.connect runs the provider
+ * check first and stores this fingerprint in the account config only when
+ * the check passes, so an account is never activated untested; sync and
+ * send recompute it and refuse when the stored fingerprint no longer
+ * matches the credential/config in force.
+ */
+export function mailConnectionFingerprint(
+  acc: Pick<MailboxAccountShape, 'provider' | 'email_address' | 'config'>,
+  secret: string, smtpSecret: string | null = null,
+): string {
+  const cfg = acc.config ?? {};
+  const endpoint = ['tenant_id', 'client_id', 'ews_url', 'host', 'port', 'username',
+    'smtp_host', 'smtp_port', 'smtp_tls', 'smtp_username']
+    .map((k) => `${k}=${typeof cfg[k] === 'string' || typeof cfg[k] === 'number' ? String(cfg[k]).trim().toLowerCase() : ''}`)
+    .join('|');
+  const secretHash = createHash('sha256')
+    .update(secret).update('\0').update(smtpSecret ?? '').digest('hex');
+  return createHash('sha256')
+    .update([acc.provider, acc.email_address.trim().toLowerCase(), endpoint, secretHash].join('|'))
+    .digest('hex');
+}
+
+/**
+ * IMAP attachments from BODYSTRUCTURE (package 17): a part whose
+ * disposition is ATTACHMENT, or any non-text part of a multipart body,
+ * means the message carries attachments. Never a constant false.
+ */
+export function imapHasAttachments(bodyStructure: string): boolean {
+  const s = bodyStructure.toUpperCase();
+  if (s.includes('"ATTACHMENT"')) return true;
+  if (!s.includes('"MIXED"') && !s.includes('"RELATED"')) return false;
+  return /"(APPLICATION|IMAGE|AUDIO|VIDEO)"/.test(s);
 }
 
 /** graph: exchange the refresh token for an access token, then call the Graph v1.0 endpoints. */
@@ -201,7 +323,7 @@ class GraphProvider implements MailProvider {
 
 /** ews: the smallest useful Exchange Web Services client (FindItem + SendItem as SOAP over HTTPS, basic auth). */
 class EwsProvider implements MailProvider {
-  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string) {}
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly allowlist: readonly string[] = []) {}
 
   private cfg(key: string): string {
     const v = this.acc.config[key];
@@ -218,8 +340,8 @@ class EwsProvider implements MailProvider {
       `<soap:Header><t:RequestServerVersion Version="Exchange2013"/></soap:Header><soap:Body>${body}</soap:Body></soap:Envelope>`;
     const u = new URL(url);
     if (u.protocol !== 'https:' || u.username || u.password) throw new Error('ews_url must be https without credentials');
-    if (u.port !== '' && u.port !== '443' && !mailHostAllowlisted(u.hostname)) throw new Error('ews_url port is 443');
-    const addrs = await resolveMailHost(u.hostname);
+    if (u.port !== '' && u.port !== '443' && !mailHostAllowlisted(u.hostname, this.allowlist)) throw new Error('ews_url port is 443');
+    const addrs = await resolveMailHost(u.hostname, this.allowlist);
     const { status, text } = await new Promise<{ status: number; text: string }>((resolve, reject) => {
       const req = httpsRequest({
         protocol: 'https:', hostname: u.hostname, port: u.port === '' ? 443 : Number(u.port),
@@ -299,7 +421,7 @@ class EwsProvider implements MailProvider {
 
 /** imap: a minimal IMAP4rev1 client over TLS (LOGIN, SELECT, FETCH, APPEND-less send is left to the relay). */
 class ImapProvider implements MailProvider {
-  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly smtpSecret: string | null = null) {}
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly smtpSecret: string | null = null, private readonly allowlist: readonly string[] = []) {}
 
   private cfg(key: string): string {
     const v = this.acc.config[key];
@@ -312,7 +434,7 @@ class ImapProvider implements MailProvider {
     const host = this.cfg('host');
     const port = Number(this.acc.config.port ?? 993);
     if (![993, 995].includes(port)) throw new Error('imap config: port is 993 or 995');
-    const addrs = await resolveMailHost(host);
+    const addrs = await resolveMailHost(host, this.allowlist);
     const sock = tls.connect({ host, port, servername: isIP(host) ? undefined : host, rejectUnauthorized: true, timeout: MAIL_TIMEOUT_MS, lookup: pinnedLookup(addrs) });
     sock.on('timeout', () => sock.destroy(new Error('imap: timed out')));
     let buf = '';
@@ -379,7 +501,7 @@ class ImapProvider implements MailProvider {
       if (total === 0) return { messages, cursor: null };
       const n = Math.min(Math.max(limit, 1), 50);
       const from = Math.max(1, total - n + 1);
-      const raw = await talk(`FETCH ${from}:${total} (FLAGS ENVELOPE BODY[TEXT]<0.20000>)`);
+      const raw = await talk(`FETCH ${from}:${total} (FLAGS ENVELOPE BODYSTRUCTURE BODY[TEXT]<0.20000>)`);
       const parts = raw.split(/\n\* \d+ FETCH /).filter((x) => x.trim() !== '');
       for (const p of parts) {
         const env = /ENVELOPE \(([^)]*)\)/i.exec(p)?.[1] ?? '';
@@ -402,7 +524,7 @@ class ImapProvider implements MailProvider {
           body_html: null,
           received_at: fields[0] ? new Date(fields[0]).toISOString() : undefined,
           is_read: flags.includes('\\Seen'),
-          has_attachments: false,
+          has_attachments: imapHasAttachments(p),
         });
       }
       return { messages, cursor: null };
@@ -416,11 +538,11 @@ class ImapProvider implements MailProvider {
     const port = Number(this.acc.config.smtp_port ?? 587);
     const mode = typeof this.acc.config.smtp_tls === 'string' ? this.acc.config.smtp_tls : 'starttls';
     if (!['none', 'starttls', 'tls'].includes(mode)) throw new Error('imap config: smtp_tls is none, starttls or tls');
-    const allowlisted = mailHostAllowlisted(host);
+    const allowlisted = mailHostAllowlisted(host, this.allowlist);
     if (mode === 'none' && !allowlisted) throw new Error('imap config: smtp_tls none needs an admin-allowlisted host');
     const allowedPorts = allowlisted ? [25, 465, 587] : mode === 'tls' ? [465] : [587];
     if (!allowedPorts.includes(port)) throw new Error(`imap config: smtp_port is ${allowedPorts.join(' or ')}`);
-    const addrs = await resolveMailHost(host);
+    const addrs = await resolveMailHost(host, this.allowlist);
     const user = typeof this.acc.config.smtp_username === 'string' && this.acc.config.smtp_username.trim() !== '' ? this.acc.config.smtp_username.trim() : this.cfg('username');
     const pass = this.smtpSecret ?? this.secret;
     const from = this.acc.email_address;
@@ -519,14 +641,14 @@ class ImapProvider implements MailProvider {
   }
 }
 
-export function mailProviderFor(acc: MailboxAccountShape, secret: string, smtpSecret: string | null = null): MailProvider {
+export function mailProviderFor(acc: MailboxAccountShape, secret: string, smtpSecret: string | null = null, allowlist: readonly string[] = []): MailProvider {
   switch (acc.provider) {
     case 'graph':
       return new GraphProvider(acc, secret);
     case 'ews':
-      return new EwsProvider(acc, secret);
+      return new EwsProvider(acc, secret, allowlist);
     case 'imap':
-      return new ImapProvider(acc, secret, smtpSecret);
+      return new ImapProvider(acc, secret, smtpSecret, allowlist);
     default:
       throw new Error(`unknown provider ${acc.provider}`);
   }

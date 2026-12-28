@@ -7,6 +7,7 @@
  */
 import { lookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
+import { request as httpRequest } from "node:http";
 import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
@@ -108,6 +109,22 @@ export function isBlockedAddress(addr: string): boolean {
   if (is([0x3f, 0xff]) && (b[2]! & 0xf0) === 0x00) return true; // documentation 3fff::/20
   if (is([0x20, 0x02])) return isBlockedIpv4(b.slice(2, 6) as [number, number, number, number]); // 6to4 embeds its IPv4 relay/host
   return false;
+}
+
+/** Item 253: exact hosts a System Admin allowlisted in Settings for a legitimate private/on-prem target. */
+export function normalizeHostAllowlist(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out = value
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim().toLowerCase().replace(/\.$/, ''))
+    .filter((v) => v !== '' && !/[\s/:@#?[\]]/.test(v));
+  return [...new Set(out)].slice(0, 50);
+}
+
+/** Exact-host match against a Settings allowlist (never a suffix, never the environment). */
+export function hostAllowlisted(host: string, allowlist: readonly string[] = []): boolean {
+  const h = host.trim().toLowerCase().replace(/\.$/, '');
+  return normalizeHostAllowlist([...allowlist]).includes(h);
 }
 
 export interface PinnedAddress {
@@ -255,11 +272,12 @@ function pinnedHttps(
         fn();
       }
     };
-    const req = httpsRequest(
+    const requestFn = u.protocol === "http:" ? httpRequest : httpsRequest;
+    const req = requestFn(
       {
-        protocol: "https:",
+        protocol: u.protocol,
         hostname: host,
-        port: u.port ? Number(u.port) : 443,
+        port: u.port ? Number(u.port) : u.protocol === "http:" ? 80 : 443,
         path: `${u.pathname}${u.search}`,
         method: opts.method,
         agent: false,
@@ -324,4 +342,92 @@ function pinnedHttps(
     req.on("error", (e) => done(() => reject(e)));
     req.end(body);
   });
+}
+
+/**
+ * Resolve a URL once for a pinned request where a private target may be
+ * legitimate: an exact Settings-allowlisted host (item 253), or a local
+ * model/mail server whose every address must be private (allowPrivate).
+ * Anything else keeps the public-only rule of resolveWebhookUrl. The
+ * caller must connect through requestPinnedUrlBody with the returned
+ * addresses; re-resolving by name would reopen the rebinding window.
+ */
+export async function resolvePinnedUrl(
+  raw: string,
+  opts: { allowlist?: readonly string[]; allowPrivate?: boolean; allowHttp?: boolean } = {},
+): Promise<{ target: ResolvedWebhookUrl } | { error: string }> {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return { error: "not a URL" };
+  }
+  if (u.protocol !== "https:" && !(opts.allowHttp && u.protocol === "http:")) {
+    return { error: "https only" };
+  }
+  if (u.username || u.password) return { error: "no credentials in the URL" };
+  const host = u.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host || host.includes("%")) return { error: "address not allowed" };
+  const allowlisted = hostAllowlisted(host, opts.allowlist ?? []);
+  const judge = (address: string): boolean => {
+    const blocked = isBlockedAddress(address);
+    if (opts.allowPrivate) return blocked;
+    return allowlisted || !blocked;
+  };
+  const literal = isIP(host);
+  if (literal === 4 || literal === 6) {
+    return judge(host)
+      ? { target: { url: u, host, addresses: [{ address: host, family: literal }] } }
+      : { error: "address not allowed" };
+  }
+  if (!allowlisted && !opts.allowPrivate
+      && (host === "localhost" || host.endsWith(".localhost")
+          || host.endsWith(".local") || host.endsWith(".internal"))) {
+    return { error: "address not allowed" };
+  }
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const all = await Promise.race([
+      lookup(host, { all: true, verbatim: true }),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("dns timeout")), TIMEOUT_MS);
+        timer.unref();
+      }),
+    ]);
+    const addresses: PinnedAddress[] = [];
+    for (const a of all) {
+      const family = a.family;
+      if ((family !== 4 && family !== 6) || isIP(a.address) !== family || !judge(a.address)) {
+        return { error: "address not allowed" };
+      }
+      if (!addresses.some((x) => x.address === a.address && x.family === family)) {
+        addresses.push({ address: a.address, family });
+      }
+    }
+    if (addresses.length === 0) return { error: "address not allowed" };
+    return { target: { url: u, host, addresses } };
+  } catch {
+    return { error: "host not found" };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * One pinned request to a URL resolved by resolvePinnedUrl: redirects are
+ * never followed, the body is capped after decompression, and the socket
+ * connects only to the validated addresses. This is the only transport
+ * the mailbox and AI clients use; there is no bare-fetch path.
+ */
+export async function requestPinnedUrlBody(
+  raw: string,
+  opts: {
+    method: string; headers: Record<string, string>; body?: string | Buffer;
+    timeoutMs?: number; maxResponseBytes: number;
+    allowlist?: readonly string[]; allowPrivate?: boolean; allowHttp?: boolean;
+  },
+): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
+  const resolved = await resolvePinnedUrl(raw, opts);
+  if ("error" in resolved) throw new Error(`pinned URL refused: ${resolved.error}`);
+  return pinnedHttps(resolved.target, opts, opts.maxResponseBytes);
 }
