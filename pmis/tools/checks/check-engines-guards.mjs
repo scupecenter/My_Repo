@@ -11,7 +11,7 @@
  *     is 19 incl. queue/deliveries). New side effects ride
  *     automation_event_outbox (4297) or an existing channel table.
  *  2. Scheduler: no new setInterval outside the Unified Job Scheduler
- *     wheel and the measured legacy files (35 calls / 27 files).
+ *     wheel and the measured legacy files (34 calls / 27 files).
  *     New loops register on unifiedScheduler with a job-gate code.
  *  3. Contracts single source: the 15 shared modules live once in
  *     packages/contracts; api copies are generated at install/build time
@@ -19,13 +19,10 @@
  *     module, a drifted generated copy, or a generated copy that stops
  *     being gitignored fails.
  *  4. OpenAPI baseline: contract operations without a controller only
- *     shrink from 29 measured lines (audit text said 28) (check-openapi-routes.mjs owns the exact match).
- *     All 29 are already owned, so no parallel controller is built here:
- *     28 contract-only operations are deleted by #4512 (auth 5, dashboard 5,
- *     form-templates 2, generated-forms 7, me 3, pmo drafts 4, settings 1,
- *     bi odata 1) and PATCH /groups/{group_id} is served by #4509 (the pmo
- *     drafts deletion is also in #4505). The baseline number stays 29 until
- *     those carriers merge, then it is deleted down to 0 in the union.
+ *     shrink from the 1 measured line left after #4512 merged and deleted
+ *     28 of the original 29 (check-openapi-routes.mjs owns the exact match).
+ *     PATCH /groups/{group_id} is served by #4509, so no parallel controller
+ *     is built here; when #4509 merges this baseline is deleted down to 0.
  *  5. Dead web exports: zero. The 240-row baseline (552 exports in total,
  *     incl. rows the stale baseline had missed) was de-exported; the
  *     baseline file is empty and any new dead export fails
@@ -58,7 +55,7 @@ export const BASELINES = {
     'support_ticket_deliveries', 'zoom_sync_queue',
   ],
   setIntervalFiles: 27,
-  setIntervalCalls: 35,
+  setIntervalCalls: 34,
   contractsTwins: [
     ['pmis/apps/api/src/ask/ask-bundle.ts', 'pmis/packages/contracts/src/shared/ask-bundle.ts'],
     ['pmis/apps/api/src/ask/plc-draft-ask.rules.ts', 'pmis/packages/contracts/src/shared/plc-draft-ask.rules.ts'],
@@ -76,11 +73,11 @@ export const BASELINES = {
     ['pmis/apps/api/src/reports/report-template.ts', 'pmis/packages/contracts/src/shared/report-template.ts'],
     ['pmis/apps/api/src/wiki/wiki.types.ts', 'pmis/packages/contracts/src/shared/wiki.types.ts'],
   ],
-  openapiUnserved: 29, // measured lines; all 29 owned by #4512/#4509/#4505, delete to 0 when they merge
+  openapiUnserved: 1, // measured after #4512 merged (28 of 29 deleted); last line PATCH /groups/{group_id} owned by #4509, delete to 0 when it merges
   deadWebExports: 0,
   shamEpmMentions: 126, // measured on main 7391012; PR5 (item 330) shrinks it to 46, then delete down
   settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
-  distinctTriggers: 672, // measured live triggers (created minus dropped, migration order; audit 372 = settings guard triggers, unified to 1 by #4529 9999996), delete down in the union
+  distinctTriggers: 790, // measured live triggers on the base tree (797 distinct CREATE TRIGGER names, 7 dropped, migration order; 375 settings guard triggers unified to 1 by #4529 9999996), delete down in the union
   controllerRoutes: 3060, // measured: @(Get|Post|Put|Patch|Delete) in api controllers (audit 254 = settings routes subset)
 };
 

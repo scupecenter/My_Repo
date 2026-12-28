@@ -17,14 +17,14 @@ function fixture(files) {
 
 test('clean tree passes and counts baselines', () => {
   const root = fixture({
-    'pmis/tools/checks/openapi-routes-baseline.txt': 'GET /a\nPOST /b\n',
+    'pmis/tools/checks/openapi-routes-baseline.txt': 'PATCH /groups/{group_id}\n',
     'pmis/tools/checks/dead-web-exports-baseline.txt': '',
     'pmis/docs/reference/relations-map.md': '# map\n',
     'pmis/tools/quality/architecture/generate-diagrams.mjs': '// gen\n',
   });
   const { failures, counts } = checkEngines(root, { ...BASELINES, contractsTwins: [] });
   assert.deepEqual(failures, []);
-  assert.equal(counts.openapiUnserved, 2);
+  assert.equal(counts.openapiUnserved, 1);
   assert.equal(counts.deadWebExports, 0);
   assert.equal(counts.docsPair, 'present');
 });
@@ -88,4 +88,18 @@ test('live counting: dropped tables and guard triggers no longer count', () => {
   assert.deepEqual(failures, []);
   assert.equal(counts.settingsTables, 2); // settings + settings_history, ai48_settings dropped
   assert.equal(counts.distinctTriggers, 1); // the one central guard
+});
+
+test('live trigger growth above the baseline fails', () => {
+  const root = fixture({
+    'pmis/apps/api/prisma/migrations/1_a/migration.sql':
+      'CREATE TRIGGER a_trg BEFORE INSERT ON a FOR EACH ROW EXECUTE FUNCTION a_fn();'
+      + ' CREATE TRIGGER b_trg BEFORE INSERT ON b FOR EACH ROW EXECUTE FUNCTION b_fn();',
+    'pmis/tools/checks/openapi-routes-baseline.txt': '',
+    'pmis/tools/checks/dead-web-exports-baseline.txt': '',
+  });
+  const { failures, counts } = checkEngines(root,
+    { ...BASELINES, contractsTwins: [], distinctTriggers: 1 });
+  assert.equal(counts.distinctTriggers, 2);
+  assert.match(failures.join('\n'), /live triggers grew to 2 \(baseline 1\)/);
 });
