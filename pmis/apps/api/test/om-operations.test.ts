@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   OM_AI_CAN_EXECUTE, OM_OPERATIONS_SEED, dispatchErrors, nextPmDue,
-  omOperationsSettings, pauseErrors, pausedSeconds, pmDueGeneratable, slaVerdict,
+  alarmPriority, omOperationsSettings, pauseErrors, pausedSeconds, pmDueGeneratable, slaVerdict,
 } from "../src/om/om-operations.rules";
 
 const on = { ...OM_OPERATIONS_SEED, enabled: true };
@@ -106,5 +106,33 @@ describe("O&M operations (999724, carrier 5/8)", () => {
     expect(sql).not.toContain("tenant_id");
     expect(sql).not.toContain("DROP TRIGGER");
     expect(sql).toContain("'can_execute', false");
+  });
+
+  it("AUTO-09 severity priority defaults and stored override", () => {
+    expect(alarmPriority("critical")).toBe("P1");
+    expect(alarmPriority("low")).toBe("P4");
+    expect(alarmPriority("high", { high: "P1" })).toBe("P1");
+    expect(alarmPriority("unknown")).toBe("P3");
+  });
+
+  it("AUTO-08/09 migration 12840: jobs seeded, doors wired, mirror identical", () => {
+    const sql = readFileSync(join(__dirname, "../prisma/migrations/12840_om_auto_loops/migration.sql"), "utf8");
+    const mirror = readFileSync(join(__dirname, "../../../db/sql/12840_om_auto_loops.sql"), "utf8");
+    expect(mirror).toBe(sql);
+    for (const code of ["om_sla", "om_pm_generate", "om_permits_expiry", "om_telemetry"]) {
+      expect(sql).toContain(`'${code}'`);
+    }
+    expect(sql).toContain("om_ops_pm_generate_due()");
+    expect(sql).toContain("om_ticket_from_alarm");
+    expect(sql).toContain("sla_at_risk");
+    expect(sql).toContain("alarm_restored");
+    expect(sql).toContain("severity_priority");
+    expect(sql).not.toContain("pg_get_functiondef");
+    expect(sql).not.toContain("pmis_definer");
+    const jobs = readFileSync(join(__dirname, "../src/jobs/jobs.service.ts"), "utf8");
+    expect(jobs).toContain("runOmSlaTick");
+    expect(jobs).toContain("om_ops_pm_generate_due()");
+    expect(jobs).toContain("om_telemetry_hourly_tick()");
+    expect(jobs).toContain("om_permits_daily_tick()");
   });
 });

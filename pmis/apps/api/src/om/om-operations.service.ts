@@ -199,6 +199,14 @@ export class OmOperationsService {
     return r[0]?.j;
   }
 
+  /** POST /om/operations/pm/generate-due (AUTO-08): generate every due PM occurrence now. */
+  async generatePmDue(auth: AuthContext) {
+    await this.requireEnabled();
+    if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_pm_generate_due() AS j`;
+    return r[0]?.j;
+  }
+
   /** POST /om/operations/pm-plans: a PM plan / job template with its first due. */
   async savePmPlan(auth: AuthContext, raw: unknown) {
     await this.requireEnabled();

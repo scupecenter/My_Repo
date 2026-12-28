@@ -28,6 +28,9 @@ export class OmOperationsController {
   @Post("sla/sweep")
   slaSweep(@Auth() auth: AuthContext) { return this.svc.slaSweep(auth); }
 
+  @Post("pm/generate-due")
+  generatePmDue(@Auth() auth: AuthContext) { return this.svc.generatePmDue(auth); }
+
   @Post("pm-plans")
   savePmPlan(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.savePmPlan(auth, body); }
 

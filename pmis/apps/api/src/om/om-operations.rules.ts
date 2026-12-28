@@ -39,6 +39,8 @@ export interface OmOperationsSettings {
   require_safety_cert: boolean;
   require_runbook_ack: boolean;
   pm_lead_days: number;
+  /** AUTO-16 ladder: at after_pct of the resolution target, notify `to` (role code or 'oncall') on `channel`. */
+  escalation: { after_pct: number; to: string; channel: string }[];
 }
 
 export const OM_OPERATIONS_SEED: OmOperationsSettings = {
@@ -51,6 +53,7 @@ export const OM_OPERATIONS_SEED: OmOperationsSettings = {
   require_safety_cert: true,
   require_runbook_ack: true,
   pm_lead_days: 7,
+  escalation: [],
 };
 
 /** P1-P4 map onto the existing corrective_work_orders priority list and the KPI severity words. */
@@ -92,6 +95,14 @@ export function omOperationsSettings(raw: unknown): OmOperationsSettings {
     at_risk_pct: atRisk, require_skill_match: bool("require_skill_match"),
     require_safety_cert: bool("require_safety_cert"), require_runbook_ack: bool("require_runbook_ack"),
     pm_lead_days: lead,
+    escalation: Array.isArray(o.escalation)
+      ? o.escalation.filter((x): x is { after_pct: number; to: string; channel: string } =>
+          !!x && typeof x === "object"
+          && typeof (x as Record<string, unknown>).after_pct === "number"
+          && typeof (x as Record<string, unknown>).to === "string")
+        .map((x) => ({ after_pct: x.after_pct, to: x.to,
+          channel: typeof x.channel === "string" ? x.channel : "in_app" }))
+      : [],
   };
 }
 
@@ -214,4 +225,16 @@ export function pmDueGeneratable(s: OmOperationsSettings, dueAt: string, now: st
   const due = Date.parse(dueAt);
   const at = Date.parse(now);
   return Number.isFinite(due) && Number.isFinite(at) && at >= due - s.pm_lead_days * 86_400_000;
+}
+
+/** AUTO-09: alarm severity -> ticket priority (om.oss_ingestion.severity_priority). */
+export const OM_SEVERITY_PRIORITY: Record<string, OmPriority> = {
+  critical: "P1", high: "P2", medium: "P3", low: "P4",
+};
+export function alarmPriority(severity: string, stored?: unknown): OmPriority {
+  const map = stored && typeof stored === "object" && !Array.isArray(stored)
+    ? (stored as Record<string, unknown>) : {};
+  const v = map[severity.trim().toLowerCase()];
+  return v === "P1" || v === "P2" || v === "P3" || v === "P4"
+    ? v : (OM_SEVERITY_PRIORITY[severity.trim().toLowerCase()] ?? "P3");
 }
