@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isAddressAllowed, isAlwaysBlockedAddress, resolveWebhookUrl } from "../src/common/pinned-https";
-import { loadPrivateDestinationTransport, privateDestinationHostsForKind, privateDestinationTransport } from "../src/common/private-destinations";
+import { loadPrivateDestinationTransport, privateDestinationHostsForKind, privateDestinationReadiness, privateDestinationTransport } from "../src/common/private-destinations";
 
 describe("INT-04 private destinations", () => {
   const setting = { rows: [
@@ -80,5 +80,17 @@ describe("INT-04 private destinations", () => {
     ] };
     expect(privateDestinationHostsForKind(v, "mail"))
       .toEqual(["mail.corp.internal", "10.30.0.0/16"]);
+  });
+}
+  it("readiness names the LiveKit/OSS carrier and LAN blockers (INT-04)", () => {
+    const v = { rows: [
+      { host: "livekit.corp.internal", kinds: ["livekit"], ca_pem: "CA" },
+      { host: "10.40.0.0/16", kinds: ["oss"], expires_at: "2020-01-01T00:00:00Z" },
+    ] };
+    const r = privateDestinationReadiness(v, ["livekit", "oss", "storage"]);
+    expect(r[0]).toMatchObject({ kind: "livekit", active_rows: 1, with_ca: 1 });
+    expect(r[0]?.blockers).toEqual(["caller_carrier_absent", "lan_acceptance_not_run"]);
+    expect(r[1]).toMatchObject({ kind: "oss", active_rows: 0, expired_rows: 1 });
+    expect(r[2]?.blockers).toEqual(["no_active_row"]);
   });
 });

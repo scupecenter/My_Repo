@@ -16,6 +16,7 @@ export interface PrivateDestinationRow {
 export interface PrivateDestinations {
   kinds: string[];
   rows: PrivateDestinationRow[];
+  readiness?: { kind: string; rows: number; active_rows: number; expired_rows: number; with_ca: number; with_mtls: number; blockers: string[] }[];
 }
 
 export const usePrivateDestinations = () =>

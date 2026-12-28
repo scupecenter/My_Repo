@@ -3,7 +3,7 @@ import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parseAllowlistEntry, resolveWebhookUrl } from '../common/pinned-https';
-import { privateDestinationRows, privateDestinationTransport, type PrivateDestinationRow } from '../common/private-destinations';
+import { privateDestinationReadiness, privateDestinationRows, privateDestinationTransport, type PrivateDestinationRow } from '../common/private-destinations';
 import { problems } from '../common/problem';
 import { makeVault } from '../common/secret-vault';
 import { APP_CONFIG, AppConfig } from '../config/config';
@@ -51,6 +51,7 @@ export class PrivateDestinationsService {
     return {
       kinds: PRIVATE_DESTINATION_KINDS,
       rows: rows.map(({ mtls_key_enc, ...r }) => ({ ...r, has_mtls_key: !!mtls_key_enc })),
+      readiness: privateDestinationReadiness({ rows }, PRIVATE_DESTINATION_KINDS),
     };
   }
 

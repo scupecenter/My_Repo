@@ -87,3 +87,36 @@ export function privateDestinationHostsForKind(value: unknown, kind: string, now
     .filter((r) => !r.kinds || r.kinds.length === 0 || r.kinds.includes(kind))
     .map((r) => r.host.toLowerCase());
 }
+
+export interface PrivateDestinationReadiness {
+  kind: string;
+  rows: number;
+  active_rows: number;
+  expired_rows: number;
+  with_ca: number;
+  with_mtls: number;
+  /** Named remainder: no LiveKit/OSS caller carrier in this PR; LAN proof
+   * needs a live on-premise endpoint, never faked from row presence. */
+  blockers: string[];
+}
+
+/** INT-04: per-kind readiness from stored rows only (no network call). */
+export function privateDestinationReadiness(
+  value: unknown, kinds: readonly string[], now = new Date(),
+): PrivateDestinationReadiness[] {
+  const rows = privateDestinationRows(value);
+  return kinds.map((kind) => {
+    const mine = rows.filter((r) => !r.kinds || r.kinds.length === 0 || r.kinds.includes(kind));
+    const active = mine.filter((r) => !(r.expires_at && Date.parse(r.expires_at) <= now.getTime()));
+    const blockers: string[] = [];
+    if (active.length === 0) blockers.push('no_active_row');
+    if (kind === 'livekit' || kind === 'oss') blockers.push('caller_carrier_absent', 'lan_acceptance_not_run');
+    return {
+      kind, rows: mine.length, active_rows: active.length,
+      expired_rows: mine.length - active.length,
+      with_ca: active.filter((r) => r.ca_pem).length,
+      with_mtls: active.filter((r) => r.mtls_cert_pem && r.mtls_key_enc).length,
+      blockers,
+    };
+  });
+}
