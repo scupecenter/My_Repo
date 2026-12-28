@@ -6,7 +6,7 @@ import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import {
   OM_PERMITS_CAN_EXECUTE, omFreezeGate, omPermitGate, omPermitObligationSchema,
-  omPermitsBoardSchema, omPtwGate, omWindowSchema,
+  omPermitsBoardSchema, omPtwGate, omPtwSchema, omWindowSchema,
 } from "./om-permits.schema";
 
 /**

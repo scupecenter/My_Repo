@@ -3,6 +3,7 @@ import {
   OM_PERMITS_CAN_EXECUTE, omFreezeGate, omPermitGate, omPermitObligationSchema,
   omPtwGate, omWindowSchema,
 } from "../src/om/om-permits.schema";
+import { OmPermitsService } from "../src/om/om-permits.service";
 
 /** Items 43/49/50 acceptance (pure layer; DB door tests run in CI exact-head). */
 describe("om permits/ptw/windows items 43/49/50", () => {
@@ -45,5 +46,18 @@ describe("om permits/ptw/windows items 43/49/50", () => {
     expect(() => omWindowSchema.parse({
       region_id: 1, scope_kind: "system", starts_at: "2026-12-27T00:00:00Z", ends_at: "2026-12-26T00:00:00Z",
     })).toThrow();
+  });
+  it("REL-03: savePtw parses with omPtwSchema and reaches the om_ptw_save door", async () => {
+    const seen: string[] = [];
+    const db = { tx: { $queryRaw: async (strings: TemplateStringsArray) => {
+      seen.push(strings.join("?"));
+      return [{ j: { status: "requested" } }];
+    } } };
+    const access = { hasGrant: async () => true };
+    const svc = new OmPermitsService(db as never, access as never);
+    const site = "00000000-0000-4000-8000-000000000001";
+    const out = await svc.savePtw({} as never, { region_id: 1, site_id: site });
+    expect(out).toEqual({ status: "requested" });
+    expect(seen.join(" ")).toContain("om_ptw_save");
   });
 });
