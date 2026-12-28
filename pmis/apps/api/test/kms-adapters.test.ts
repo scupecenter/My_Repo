@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { nativeKeySigner, parseKeyProviderSecret } from '../src/trust/kms-adapters';
+import { nativeKeySigner, nativeKeyWrapper, parseKeyProviderSecret } from '../src/trust/kms-adapters';
 import type { PinnedTransport } from '../src/trust/key-provider';
 
 type Call = { url: string; headers: Record<string, string>; body: string };
@@ -81,6 +81,21 @@ describe('native KMS/HSM adapters (package 39)', () => {
     expect(calls[0]!.body).not.toContain('hvs.secret');
     await expect(signer.verify!({ provider: 'vault', keyId: 'signing', endpoint: 'https://vault.example:8200', keyVersion: 2, message: Buffer.from('hello'), signature: sig })).resolves.toBe(true);
     expect(JSON.parse(calls[1]!.body).signature).toBe(`vault:v2:${Buffer.from('v-sig').toString('base64')}`);
+  });
+
+  it('ARC-06 seal key wraps and unwraps through Vault transit; pkcs11 wrap is refused by name', async () => {
+    const sealKey = Buffer.alloc(32, 7);
+    const { t, calls } = transport((url, body) => url.includes('/encrypt/')
+      ? { status: 200, json: { data: { ciphertext: `vault:v1:${Buffer.from(JSON.parse(body).plaintext, 'base64').toString('base64')}` } } }
+      : { status: 200, json: { data: { plaintext: sealKey.toString('base64') } } });
+    const wrapper = nativeKeyWrapper(t, JSON.stringify({ token: 'hvs.secret' }));
+    const wrapped = await wrapper.wrap({ provider: 'vault', keyId: 'seal', endpoint: 'https://vault.example:8200', plain: sealKey });
+    expect(wrapped.toString('utf8')).toMatch(/^vault:v1:/);
+    const opened = await wrapper.unwrap({ provider: 'vault', keyId: 'seal', endpoint: 'https://vault.example:8200', wrapped });
+    expect(opened).toEqual(sealKey);
+    expect(calls[0]!.headers['x-vault-token']).toBe('hvs.secret');
+    await expect(wrapper.wrap({ provider: 'pkcs11', keyId: 'label', endpoint: 'local', plain: sealKey }))
+      .rejects.toThrow(/cannot wrap\/unwrap the seal key/);
   });
 
   it('PKCS#11 without the native module fails closed; secret parsing never echoes values', async () => {

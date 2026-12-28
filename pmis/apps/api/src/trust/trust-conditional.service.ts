@@ -74,7 +74,10 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
           void this.autoUnlockSealVault().catch(() => undefined);
         }
       });
+      let reconnecting = false;
       const reconnect = () => {
+        if (reconnecting) return; // 'error' and 'end' both fire for one drop
+        reconnecting = true;
         if (this.sealListener === client) this.sealListener = undefined;
         if (this.sealListenerStopped) return;
         const delay = Math.min(30000, 1000 * 2 ** Math.min(attempt, 5));
@@ -437,11 +440,21 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     this.unlockedSealKey = sealKey;
     this.installVaultFileKey(sealKey);
     noteSealVaultState({ configured: true, unlocked: true, unlock_mode: b.unlock_mode });
+    // ARC-06: kms setup must wrap the seal key now, or the next restart stays
+    // locked although the admin chose automatic unlock. host_key without a
+    // host key likewise cannot auto-unlock; both are reported, never silent.
+    let autoUnlockReady = b.unlock_mode === 'passphrase';
+    if (b.unlock_mode === 'host_key') autoUnlockReady = Boolean(record.host_wrapped_key);
+    if (b.unlock_mode === 'kms') {
+      autoUnlockReady = await this.wrapSealKeyViaKms(record).catch(() => false);
+    }
     await this.applySealedActivationKeys();
     await this.emitTrust('trust_seal_vault_created', { fingerprint: record.fingerprint },
       `trust-seal-setup:${record.fingerprint}`);
     await this.notifySealChange('setup');
-    return { configured: true, unlocked: true, fingerprint: record.fingerprint, unlock_mode: record.unlock_mode };
+    return { configured: true, unlocked: true, fingerprint: record.fingerprint, unlock_mode: record.unlock_mode,
+      auto_unlock_ready: autoUnlockReady,
+      ...(autoUnlockReady ? {} : { locked_warning: 'Automatic unlock is not ready: configure the seal_unlock KMS provider and credential (kms) or the host FILE_ENC_KEY (host_key), then save the unlock mode again; until then a restart stays locked.' }) };
   }
   /** POST /trust/seal/unlock - passphrase in, seal key held in memory only. */
   async unlockSealVault(auth: AuthContext, raw: unknown) {
@@ -464,6 +477,11 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
         await this.db.queryRows(Prisma.sql`
           SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`).catch(() => undefined);
       }
+    }
+    // ARC-06: a vault in kms mode without a KMS wrap (setup before the
+    // provider existed) gains it on this manual unlock, like host_key above.
+    if ((await this.sealUnlockMode(record)) === 'kms' && !record.kms_wrapped_key) {
+      await this.wrapSealKeyViaKms(record).catch(() => false);
     }
     await this.applySealedActivationKeys();
     await this.notifySealChange('unlock');
