@@ -519,3 +519,15 @@ DO $$ DECLARE t text; BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- 12731: settings_changed single owner, scoped layer. Fresh-install order
+-- runs 12731 before 9152 creates settings_scoped, so the scoped trigger
+-- is re-asserted here on every deployment once both the table and the
+-- trigger function exist. Idempotent; a no-op before 12731/9152.
+DO $$ BEGIN
+  IF to_regclass('public.settings_scoped') IS NOT NULL
+     AND to_regprocedure('public.automation_settings_changed_trg()') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS zz_automation_settings_changed_scoped ON public.settings_scoped';
+    EXECUTE 'CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg()';
+  END IF;
+END $$;

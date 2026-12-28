@@ -91,6 +91,13 @@ DROP TRIGGER IF EXISTS zz_automation_settings_changed ON public.settings;
 CREATE TRIGGER zz_automation_settings_changed AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings
   FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg();
 
-DROP TRIGGER IF EXISTS zz_automation_settings_changed_scoped ON public.settings_scoped;
-CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped
-  FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg();
+-- Fresh-install order: settings_scoped is created by 9152, which sorts
+-- AFTER 12731, so the scoped trigger is guarded here and re-asserted on
+-- every deployment by db/sql/app_grants.sql (same carrier) once the
+-- table exists. On an existing database it is created here as before.
+DO $$ BEGIN
+  IF to_regclass('public.settings_scoped') IS NOT NULL THEN
+    EXECUTE 'DROP TRIGGER IF EXISTS zz_automation_settings_changed_scoped ON public.settings_scoped';
+    EXECUTE 'CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg()';
+  END IF;
+END $$;
