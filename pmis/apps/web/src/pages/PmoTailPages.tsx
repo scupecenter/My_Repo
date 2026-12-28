@@ -89,11 +89,6 @@ export function ActivationCentrePage() {
     <ActivationWizardPanel />
     <WbsTemplatesPanel />
     <SystemValuesPanel />
-    <div className="flex flex-wrap gap-2">
-      <input className="input" data-testid="metric-drill-key" value={metricKey}
-        onChange={(e) => setMetricKey(e.target.value)} aria-label={t('pmoTail.metric_drill', { defaultValue: 'Metric drill' })} />
-      {drill.data && <span className="mono text-xs" data-testid="metric-drill-out">{JSON.stringify(drill.data).slice(0, 300)}</span>}
-    </div>
     <h3 className="font-semibold">{t('pmoTail.runs')}</h3>
     <ul className="space-y-1">{packs.data.runs.map((r) => <li key={s(r.id)} className="flex gap-2 text-sm">
       <span>{s(r.pack_code)} · {s(r.action)} · {s(r.created_at)}</span>
