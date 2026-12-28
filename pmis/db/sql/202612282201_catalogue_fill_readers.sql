@@ -20,7 +20,9 @@
 -- Mirror: db/sql/202612282201_catalogue_fill_readers.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
--- cat_reset_table must carry the legacy 'log' action too.
+-- cat_reset_table carries the legacy plan actions verbatim ('log' and any
+-- later anchor-patched action included); action validation belongs to
+-- data_reset_core, so no closed CHECK list here.
 DO $$
 DECLARE c record;
 BEGIN
@@ -28,9 +30,6 @@ BEGIN
             WHERE conrelid = 'public.cat_reset_table'::regclass AND contype = 'c' LOOP
     EXECUTE format('ALTER TABLE public.cat_reset_table DROP CONSTRAINT %I', c.conname);
   END LOOP;
-  ALTER TABLE public.cat_reset_table
-    ADD CONSTRAINT cat_reset_table_action_check
-    CHECK (action IN ('keep', 'delete', 'mixed', 'log'));
 END $$;
 ALTER TABLE public.cat_ops_limit ADD COLUMN IF NOT EXISTS attrs jsonb;
 
