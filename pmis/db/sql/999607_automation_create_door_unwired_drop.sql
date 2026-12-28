@@ -1,4 +1,4 @@
--- 12901_automation_create_door_unwired_drop: AUTO-07/AUTO-21 tail on
+-- 999607_automation_create_door_unwired_drop: AUTO-07/AUTO-21 tail on
 -- feat/batch1c-automation-core (#4539).
 --   * AUTO-07: the create action no longer inserts register_records
 --     directly. automation_create_draft() is the one automation draft
@@ -9,7 +9,7 @@
 --     on main 6da8fde545bb (018_registers_core, 4297, 99977 searched
 --     2026-12-28); reg_save_record requires a signed-in entry holder and
 --     cannot serve a job-fired rule, so it is not faked here.
---     automation_core_execute is redefined whole (12901 sorts after
+--     automation_core_execute is redefined whole (999607 sorts after
 --     12830) with only the create branch changed to call the door.
 --   * AUTO-21: the four unwired 8105 action functions
 --     (automation_assign, automation_transition,
@@ -21,7 +21,7 @@
 --     migration on upgrade installs. The unified run log gains guarded
 --     automation_runs / escalation_events branches (absent on main;
 --     generic projection, no invented columns).
--- Mirror: db/sql/12901_automation_create_door_unwired_drop.sql
+-- Mirror: db/sql/999607_automation_create_door_unwired_drop.sql
 -- (byte-identical). No stored body is patched by text anchor.
 SELECT set_config('app.region_ids', '*', true);
 
@@ -220,7 +220,7 @@ BEGIN
         SELECT e.user_id INTO who FROM public.reg_entry_holders(a ->> 'register_key', region) e
           JOIN public.users ux ON ux.id = e.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL
          ORDER BY e.user_id LIMIT 1;
-        -- AUTO-07 tail (12901): through the one draft door (clean/merge,
+        -- AUTO-07 tail (999607): through the one draft door (clean/merge,
         -- scope, levels, step, audit), never a bare insert. fa_new_draft
         -- does not exist on main (verified 2026-12-28 in 018/4297/99977);
         -- reg_save_record needs a signed-in entry holder, so the door
@@ -314,7 +314,7 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE extra jsonb := '[]'::jsonb; part jsonb; t text;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', false);
-  -- AUTO-21 tail (12901): automation_runs / escalation_events do not
+  -- AUTO-21 tail (999607): automation_runs / escalation_events do not
   -- exist on main; when a later carrier lands them they join this log
   -- through a guarded generic projection, never a guessed column list.
   FOREACH t IN ARRAY ARRAY['automation_runs', 'escalation_events'] LOOP
@@ -382,3 +382,31 @@ END $$;
 
 -- Upgrade installs drop now; fresh installs drop at API boot.
 SELECT public.automation_tail_bind();
+
+-- data_reset classification (union repair): every table this carrier creates
+-- has a decision in data_reset_plan() and docs/ops/data-reset.md, patched in
+-- place (0361/99965 pattern), never redefined from an old base. Delete tables
+-- take the first places in data_reset_core's delete order (children first).
+DO $$
+DECLARE def text; t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['automation_chain_pack_state'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''automation_flows''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flows anchor was not found'; END IF;
+      def := replace(def, '''automation_flows''', '''automation_flows'', ''' || t || '''');
+      EXECUTE def;
+    END IF;
+  END LOOP;
+  FOREACH t IN ARRAY ARRAY['automation_flow_skips','automation_core_runs'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''automation_flow_fires''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flow_fires anchor was not found'; END IF;
+      def := replace(def, '''automation_flow_fires''', '''automation_flow_fires'', ''' || t || '''');
+      EXECUTE def;
+    END IF;
+  END LOOP;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.automation_flow_skips TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.automation_core_runs TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.automation_chain_pack_state TO sham_reset_owner'; END IF; END $$;

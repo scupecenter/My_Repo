@@ -374,6 +374,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| automation_chain_pack_state | KEEP | Carrier #4539 table: configuration/state, kept by a reset. |
 | report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
 | report_certifications | Certified reports and their terms (migration 10321); kept. |
 | report_certification_log | Certification history (migration 10321); kept. |
@@ -658,6 +659,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| automation_core_runs | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
+| automation_flow_skips | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |

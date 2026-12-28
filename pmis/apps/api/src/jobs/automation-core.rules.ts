@@ -1,7 +1,7 @@
 /**
- * Batch 1C path A (AUTO-01/03/06/07/13/20/21/22, migration 12830): the pure
+ * Batch 1C path A (AUTO-01/03/06/07/13/20/21/22, migration 999606): the pure
  * rules shared by the API save door, the condition builder and the tests.
- * The database evaluator in 12830 implements the same grammar; an operator
+ * The database evaluator in 999606 implements the same grammar; an operator
  * outside SUPPORTED_OPERATORS is refused at save (422) and never fires.
  * No imports: this module is unit-tested directly.
  */

@@ -69,12 +69,12 @@ interface PendingRow {
 
 @Injectable()
 export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> implements OnModuleInit {
-  /** 12830: bind the claim/outbox triggers + extended validator once the
-   * 4297 tables exist (fresh install: 12830 replayed before them). */
+  /** 999606: bind the claim/outbox triggers + extended validator once the
+   * 4297 tables exist (fresh install: 999606 replayed before them). */
   async onModuleInit(): Promise<void> {
     try {
       await this.db.tx.$queryRaw`SELECT automation_core_bind() AS j`;
-      // 12901 (AUTO-21): drop the unwired 8105 action functions and the
+      // 999607 (AUTO-21): drop the unwired 8105 action functions and the
       // dead automation.actions setting after every migration has landed.
       await this.db.tx.$queryRaw`SELECT automation_tail_bind() AS j`;
     } catch {
@@ -152,7 +152,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
     };
   }
 
-  /** The conditions tree (AUTO-01/22, 12830): the operator whitelist is
+  /** The conditions tree (AUTO-01/22, 999606): the operator whitelist is
    * enforced at save for every trigger kind -- register, cross-register,
    * PMO and engine events (subject.<field> leaves) -- so an operator the
    * SQL evaluator does not support answers 422 and never fires. Register

@@ -1,9 +1,9 @@
--- 12830_automation_core (batch 1C path A: AUTO-03, AUTO-01, AUTO-07,
+-- 999606_automation_core (batch 1C path A: AUTO-03, AUTO-01, AUTO-07,
 -- AUTO-06, AUTO-20, AUTO-21, AUTO-22, AUTO-13).
--- Mirror: db/sql/12830_automation_core.sql (byte-identical).
+-- Mirror: db/sql/999606_automation_core.sql (byte-identical).
 --
 -- WHY A CLAIM TRIGGER. Migrations apply in lexicographic name order
--- (migration-reservations.md), so 12830 replays before 4297 creates
+-- (migration-reservations.md), so 999606 replays before 4297 creates
 -- automation_flows / automation_flow_fires / automation_event_outbox and
 -- before 99977/999998 define the final dispatch doors. Redefining those
 -- doors here would be overwritten on a fresh install. Instead this
@@ -23,12 +23,23 @@
 --     version row id and entity_id beside it (AUTO-03).
 --   * automation_core_bind(): installs both triggers and the extended
 --     action validator once the 4297 tables exist. It runs at the end of
---     this migration (upgrade installs, where 12830 is pending last) and
+--     this migration (upgrade installs, where 999606 is pending last) and
 --     from the API boot (AutomationFlowsService.onModuleInit) on a fresh
---     install, where 12830 replayed before the tables existed. Idempotent.
+--     install, where 999606 replayed before the tables existed. Idempotent.
 -- No stored-body patching; owners are sham_definer directly when
 -- the role exists (the 9997/9998 sweeps own the rest on fresh replay).
 SELECT set_config('app.region_ids', '*', true);
+-- The bind door below runs as sham_definer and installs its delegate/wrapper
+-- by DDL at boot (the legacy body lands after this migration in byte order);
+-- CREATE on the schema is the one privilege that DDL needs.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT CREATE ON SCHEMA public TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT CREATE ON SCHEMA public TO pmis_definer;
+  END IF;
+END $$;
 
 -- ---------------------------------------------------------------- tables
 CREATE TABLE IF NOT EXISTS public.automation_flow_skips (
@@ -70,7 +81,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     IF to_regprocedure('public.app_is_seeding()') IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'rls_seed_write') THEN
-      EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+      EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
     END IF;
   END LOOP;
 END $$;
@@ -795,7 +806,7 @@ END $$;
 -- boot on a fresh install. Idempotent; returns what is bound.
 CREATE OR REPLACE FUNCTION public.automation_core_bind() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE bound jsonb := '[]'::jsonb;
+DECLARE bound jsonb := '[]'::jsonb; emit_oid oid; emit_def text;
 BEGIN
   IF to_regclass('public.automation_flow_fires') IS NOT NULL THEN
     EXECUTE 'DROP TRIGGER IF EXISTS a_automation_core_claim ON public.automation_flow_fires';
@@ -817,12 +828,17 @@ BEGIN
   -- pending outbox row instead of being swallowed by the demand trigger.
   -- Installed only over the notify-only body (or our own marker), so a
   -- later carrier that already fixed the door is never clobbered.
-  IF to_regprocedure('public.pmo_automation_emit(text,jsonb)') IS NOT NULL
-     AND to_regclass('public.automation_event_outbox') IS NOT NULL
-     AND (position('IS DISTINCT FROM ''notify''' IN
-            pg_get_functiondef('public.pmo_automation_emit(text,jsonb)'::regprocedure)) > 0
-          OR position('12830 pmo wrapper' IN
-            pg_get_functiondef('public.pmo_automation_emit(text,jsonb)'::regprocedure)) > 0) THEN
+  -- Nested guard: the definition is read only after existence is proven,
+  -- so a missing door can never raise inside pg_get_functiondef (SQL does
+  -- not guarantee short-circuit evaluation of a compound condition).
+  emit_oid := to_regprocedure('public.pmo_automation_emit(text,jsonb)');
+  IF emit_oid IS NOT NULL
+     AND to_regclass('public.automation_event_outbox') IS NOT NULL THEN
+    emit_def := pg_get_functiondef(emit_oid);
+  END IF;
+  IF emit_def IS NOT NULL
+     AND (position('IS DISTINCT FROM ''notify''' IN emit_def) > 0
+          OR position('999606 pmo wrapper' IN emit_def) > 0) THEN
     EXECUTE $pmo$
 CREATE OR REPLACE FUNCTION public.pmo_automation_emit(p_kind text, p_subject jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $fn$
@@ -832,7 +848,7 @@ DECLARE kind_row jsonb; f public.automation_flows%ROWTYPE;
   errs jsonb := '[]'::jsonb; act jsonb; recips uuid[]; n int; subj jsonb;
   t_en text; t_ar text; b_en text; b_ar text;
 BEGIN
-  -- 12830 pmo wrapper
+  -- 999606 pmo wrapper
   IF to_regclass('public.automation_flows') IS NULL THEN
     RETURN jsonb_build_object('status','pending_until_automation_3471','fired',0);
   END IF;

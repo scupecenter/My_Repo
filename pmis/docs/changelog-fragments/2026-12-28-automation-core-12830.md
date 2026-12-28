@@ -1,4 +1,4 @@
-# Automation core (12830, batch 1C path A)
+# Automation core (999606, batch 1C path A)
 
 One canonical register occurrence (one outbox row, one fire claim),
 fail-closed flow conditions with a visible skipped count on every firing

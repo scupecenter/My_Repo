@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   canonicalRegisterOccurrence, conditionErrors, conditionsMatch,
@@ -6,7 +7,7 @@ import {
 } from '../src/jobs/automation-core.rules';
 import { CHAIN_PACKS, buildChainPackFlows } from '../src/settings/day0-blueprints.catalogue';
 
-/** Batch 1C path A (12830): AUTO-01/03/06/07/13/20/21/22 pure rules + SQL shape. */
+/** Batch 1C path A (999606): AUTO-01/03/06/07/13/20/21/22 pure rules + SQL shape. */
 describe('automation core conditions (AUTO-01/22)', () => {
   const flow = { op: 'and', items: [{ field: 'severity', operator: 'eq', value: 'Critical' }] };
   it('a Low issue does not match and a Critical one does', () => {
@@ -58,10 +59,9 @@ describe('chain packs and converter (AUTO-13/21)', () => {
   });
 });
 
-describe('12830 SQL shape', () => {
-  const sql = readFileSync(new URL('../../db/sql/12830_automation_core.sql', import.meta.url), 'utf8');
-  const mirror = readFileSync(
-    new URL('../prisma/migrations/12830_automation_core/migration.sql', import.meta.url), 'utf8');
+describe('999606 SQL shape', () => {
+  const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '999606_automation_core.sql'), 'utf8');
+  const mirror = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999606_automation_core', 'migration.sql'), 'utf8');
   it('mirror is byte-identical and no stored-body patching is used', () => {
     expect(mirror).toBe(sql);
     // pg_get_functiondef only guards the PMO wrapper install (never patches a body).
@@ -69,7 +69,7 @@ describe('12830 SQL shape', () => {
   });
   it('core actions respect the orchestration switches and PMO runs every action', () => {
     expect(sql).toContain("automation_orchestration_enabled(a ->> 'type')");
-    expect(sql).toContain('12830 pmo wrapper');
+    expect(sql).toContain('999606 pmo wrapper');
     expect(sql).toContain("position('IS DISTINCT FROM ''notify'''");
   });
   it('field_changed keeps its field in the canonical occurrence', () => {
@@ -81,10 +81,9 @@ describe('12830 SQL shape', () => {
   });
 });
 
-describe('12901 SQL shape (AUTO-07/21 tail)', () => {
-  const sql = readFileSync(new URL('../../db/sql/12901_automation_create_door_unwired_drop.sql', import.meta.url), 'utf8');
-  const mirror = readFileSync(
-    new URL('../prisma/migrations/12901_automation_create_door_unwired_drop/migration.sql', import.meta.url), 'utf8');
+describe('999607 SQL shape (AUTO-07/21 tail)', () => {
+  const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '999607_automation_create_door_unwired_drop.sql'), 'utf8');
+  const mirror = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999607_automation_create_door_unwired_drop', 'migration.sql'), 'utf8');
   it('mirror is byte-identical; create goes through the one draft door', () => {
     expect(mirror).toBe(sql);
     expect(sql).toContain('automation_create_draft');

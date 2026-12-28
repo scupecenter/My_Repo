@@ -263,7 +263,7 @@ function RuleProbe({ rule }: { rule: AutomationFlow }) {
 }
 
 
-/** 12830 (AUTO-13/21): chain packs, unified run log with retry, all-rules counts, legacy converter. */
+/** 999606 (AUTO-13/21): chain packs, unified run log with retry, all-rules counts, legacy converter. */
 function AutomationCore({ alertRules }: { alertRules: { id: string; code: string; kind: string; enabled: boolean }[] }) {
   const { i18n } = useTranslation();
   const ar = i18n.language === 'ar';

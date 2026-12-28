@@ -267,7 +267,7 @@ export function buildBlueprintFlows(b: SectorBlueprint, p: BlueprintParams) {
 }
 
 /**
- * AUTO-13 chain packs (migration 12830): six ready end-to-end chains over
+ * AUTO-13 chain packs (migration 999606): six ready end-to-end chains over
  * the one automation-flows engine. A pack lists its rules with full
  * trigger/conditions/actions, the settings switches, registers, roles,
  * jobs and links it needs; readiness/preview/activate/deactivate live in
