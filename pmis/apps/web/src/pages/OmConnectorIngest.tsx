@@ -4,7 +4,7 @@ import {
   useOmConnectorConfig, useOmConnectorSave, useOmConnectorTest, useOmConnectorWipe,
   useOmResolveUnmapped, useOmUnmapped,
 } from "../api/omConnector";
-import { omConnectorHomeCards } from "../../connectmobile/src/om-connector";
+import { omConnectorHomeCards } from "../../../connectmobile/src/om-connector";
 
 const KEYS = ["om.oss_ingestion", "om.snmp_syslog", "om.kafka_mqtt_bridge"] as const;
 
@@ -101,8 +101,8 @@ export function OmConnectorIngest() {
         {(unmapped.data ?? []).map((row) => (
           <li key={row.id}>
             {row.source_ref} · {row.severity} · {row.alarm_code ?? ""} · ×{row.occurrence_count}{" "}
-            <input className="input" aria-label={t("omconn.siteId")}
-              aria-label={`${row.source_ref} site_id`} value={link[row.id] ?? ""}
+            <input className="input"
+              aria-label={`${row.source_ref} ${t("omconn.siteId")}`} value={link[row.id] ?? ""}
               onChange={(e) => setLink({ ...link, [row.id]: e.target.value })} />
             <button type="button" className="btn" disabled={!link[row.id]}
               onClick={() => resolve.mutate({ id: row.id, site_id: link[row.id] })}>
