@@ -213,6 +213,18 @@ describe('external integrations and releases (4296)', () => {
     expect(push.body.status).toBe('failed');
 
     // Legacy alias (9612): the old `jira` paths still work and normalize to `tracker`.
+    // The first save consumed the activation proof; seed a fresh one for the
+    // same connection before the legacy save.
+    await db.query('SET session_replication_role = replica');
+    try {
+      await db.query(
+        `INSERT INTO ext_integration_settings (kind, enabled, config) VALUES ('jira', false, $1::jsonb)
+         ON CONFLICT (kind) DO UPDATE SET config = ext_integration_settings.config || $1::jsonb`,
+        [JSON.stringify({ [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(proofKey,
+          'https://127.0.0.1', 'OPS', SECRET, Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS) })]);
+    } finally {
+      await db.query('SET session_replication_role = origin');
+    }
     const legacySaved = await api.call('put', '/settings/integrations/external/jira', {
       enabled: true,
       config: { base_url: 'https://127.0.0.1', project_key: 'OPS', direction: 'two_way' },

@@ -155,3 +155,19 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Data reset: ext_integration_kinds is organisation configuration (the kind
+-- catalogue), KEEP like ext_integration_settings; classify in data_reset_plan().
+DO $$
+DECLARE def text; marker text := '''api_tokens'', '; changed boolean := false;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  -- INT-02: the replacement for this one signature applies to one text
+  -- and EXECUTEs once; no intermediate body is ever recompiled.
+  IF position('ext_integration_kinds' IN def) = 0 THEN
+    IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
+    def := replace(def, marker, marker || '''ext_integration_kinds'', ');
+    changed := true;
+  END IF;
+  IF changed THEN EXECUTE def; END IF;
+END $$;
