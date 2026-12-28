@@ -17570,6 +17570,43 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /engines/dry-run/user-delete/{userId}:
+    get:
+      operationId: getEngineUserDeleteDryRun
+      summary: 'Dry-run user delete impact (nothing deleted)'
+      description: 'Dry-run user delete impact (nothing deleted)'
+      tags: [engines]
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 'Dry-run user delete impact (nothing deleted)'
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/dry-run/retention/{table}:
+    get:
+      operationId: getEngineRetentionDryRun
+      summary: 'Dry-run retention sweep for one table (nothing deleted)'
+      description: 'Dry-run retention sweep for one table (nothing deleted)'
+      tags: [engines]
+      parameters:
+        - {name: table, in: path, required: true, schema: {type: string}}
+        - {name: before, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: 'Dry-run retention sweep for one table (nothing deleted)'
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /engines/search/coverage:
     get:
       operationId: getEngineSearchCoverage
