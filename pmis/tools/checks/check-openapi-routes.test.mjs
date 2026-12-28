@@ -2,7 +2,7 @@
 // the gate on it. Run: node --test tools/checks/check-openapi-routes.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,4 +89,40 @@ test('an unparseable route decorator fails loudly instead of being skipped', () 
   });
   assert.notEqual(r.code, 0);
   assert.match(r.out, /unparseable route decorator/);
+});
+
+// Regression (merged-fix item 9): the saved initiation resource drafts are
+// served only at the long path (PmoInitiationResourceDraftsController:
+// @Controller('pmo/initiation-resource-drafts') + 'initiation-ai-drafts').
+// The short path was documented a second time, baselined as unserved, and
+// called by the web settings page, so the panel always hit a 404. The web
+// caller, the contract and the baseline must all name the served path only;
+// the short path must not come back in any of the three.
+test('initiation resource drafts: web, contract and baseline name only the served path', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const served = '/pmo/initiation-resource-drafts/initiation-ai-drafts';
+  const contractText = readFileSync(join(root, 'contracts/openapi.yaml'), 'utf8');
+  const baselineText = readFileSync(join(root, 'tools/checks/openapi-routes-baseline.txt'), 'utf8');
+  const webText = readFileSync(join(root, 'apps/web/src/pages/settings/PmoAllocationSettings.tsx'), 'utf8');
+  // Served operations stay documented (no consumer of the long path breaks).
+  for (const suffix of ['', '/{id}', '/{id}/transition']) {
+    assert.match(contractText, new RegExp(`^  ${served.replaceAll('/', '\\/')}${suffix.replaceAll('/', '\\/').replaceAll('{', '\\{').replaceAll('}', '\\}')}:$`, 'm'),
+      `contract must document served path ${served}${suffix}`);
+  }
+  // The duplicate short-path documentation and its baseline lines are gone.
+  assert.doesNotMatch(contractText, /^  \/pmo\/initiation-resource-drafts(\/\{id\}(\/transition)?)?:$/m,
+    'contract must not document the unserved short path');
+  assert.doesNotMatch(baselineText, /\/pmo\/initiation-resource-drafts(\s|\/|$)/m,
+    'baseline must not list initiation-resource-drafts');
+  // The web panel calls the served path (list GET and {id}/transition POST
+  // are built from this endpoint by InitiationDraftsPanel).
+  assert.match(webText, new RegExp(`endpoint="${served}"`),
+    'web settings page must call the served drafts path');
+  assert.doesNotMatch(webText, /endpoint="\/pmo\/initiation-resource-drafts"/,
+    'web settings page must not call the unserved short path');
+  // The redocly ambiguous-paths ignore existed only for the short/long pair;
+  // with the short path gone the entry (and its proof comment) must not linger.
+  const ignoreText = readFileSync(join(root, 'contracts/.redocly.lint-ignore.yaml'), 'utf8');
+  assert.doesNotMatch(ignoreText, /initiation-resource-drafts/,
+    'redocly ignore must not keep the orphaned initiation entry');
 });
