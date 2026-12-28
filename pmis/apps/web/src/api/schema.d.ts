@@ -62584,21 +62584,6 @@ export interface components {
              */
             chain_seq?: number | null;
         };
-        Setting: {
-            /**
-             * @example require_mfa
-             * @example stepup_max_age_seconds
-             * @example geofence_radius_m
-             * @example parallel_run_start
-             * @example legacy_master_import_until
-             */
-            key: string;
-            value: unknown;
-            description?: string | null;
-            updated_by?: components["schemas"]["UserRef"];
-            /** Format: date-time */
-            updated_at?: string;
-        };
         /** @description What the SLA is measured from, as a code of the workflow version in force: a task code, a milestone code or a gate code (D-1 TE Access uses the Site RFI milestone), or one of the reserved values `PRED` (latest date of the predecessors), `OPEN` (the day the task opens) and `DLP:<task code>:<setting key>` (the date of the task plus the DLP months of the setting `dlp.months.cw` or `dlp.months.te`) and, since 0.4.4, `DLPD:<task code>:<setting key>` (the date of the task plus the calendar days of the setting `sla.dlp_days.cw`, default 90), and, since 0.9.0, `PR:<scope>` (the earliest PR date of the approved Procurement records of that scope on the site; C-3 uses `PR:HLC`), and, since 0.12.0, `A|B` (the first of the codes whose task is not N/A on the site; D-1 uses `MS4|MS1`, Q2; a missing date waits, it never starts today). The contract has no separate catalogue; an unknown code is 422 `validation_failed` with `errors[].code` = `unknown_start_event`. */
         SlaStartEvent: string;
         /** @description A different minimum and maximum for one delivery scenario, one region, or one scenario in one region. The most specific override wins (scenario and region, then region, then scenario, then the base rule). */
@@ -76575,119 +76560,6 @@ export interface components {
             /** @description For the confirmation dialog; approved tasks are never touched. */
             affected_open_tasks: number;
         };
-        FormLine: {
-            /** Format: uuid */
-            item_id: string;
-            description?: string;
-            uom?: string;
-            qty_approved?: number | null;
-            /** @description Dispatched (DN) or returned (RN) quantity. */
-            qty: number;
-            serials?: string[];
-            remarks?: string | null;
-        };
-        GeneratedFormFields: {
-            /** Format: uuid */
-            contractor_id?: string | null;
-            po_wo_ref?: string | null;
-            warehouse?: string | null;
-            /** @description DN and RN. Only lines with a quantity are printed. */
-            lines?: components["schemas"]["FormLine"][];
-            /** @description Defaults to the form template setting. */
-            blank_rows?: number;
-            /**
-             * Format: uuid
-             * @description FAC references its PAC; filled automatically when omitted.
-             */
-            reference_form_id?: string | null;
-            notes?: string | null;
-        };
-        GeneratedFormInput: components["schemas"]["GeneratedFormFields"] & {
-            form_kind: components["schemas"]["FormKind"];
-            /** Format: uuid */
-            site_id: string;
-        };
-        GeneratedFormPatch: components["schemas"]["GeneratedFormFields"] & Record<string, never>;
-        GeneratedForm: components["schemas"]["GeneratedFormFields"] & {
-            /** Format: uuid */
-            id: string;
-            form_kind: components["schemas"]["FormKind"];
-            /** Format: uuid */
-            site_id: string;
-            site_code: string;
-            region_id?: components["schemas"]["RegionId"];
-            /** @enum {string} */
-            status: "prepared" | "generated" | "voided";
-            /** @example DN-CW-TR-2026-0001 */
-            number?: string | null;
-            template_version?: number | null;
-            contractor?: components["schemas"]["ExternalPartyRef"];
-            /** @description PAC only: net quantities on site (DN minus RN). */
-            boq_lines?: components["schemas"]["FormLine"][];
-            /** @description PAC and snag list. */
-            snags?: components["schemas"]["Snag"][];
-            /** @description Names and positions from the Responsibility Matrix. Signatures stay blank. */
-            signatories?: {
-                label?: string;
-                user?: components["schemas"]["UserRef"];
-                position?: string | null;
-            }[];
-            /** @description Why generation is blocked, if it is. */
-            guard?: {
-                can_generate?: boolean;
-                open_snag_count?: number;
-                code?: components["schemas"]["ErrorCode"] | null;
-            };
-            qr_url?: string | null;
-            /** Format: uuid */
-            pdf_file_id?: string | null;
-            /**
-             * Format: uuid
-             * @description Slot that receives the signed scan.
-             */
-            slot_id?: string | null;
-            /** Format: date-time */
-            generated_at?: string | null;
-            generated_by?: components["schemas"]["UserRef"];
-            /** Format: date-time */
-            voided_at?: string | null;
-            void_reason?: string | null;
-            /** Format: uuid */
-            replaced_by_id?: string | null;
-            /** Format: uuid */
-            replaces_id?: string | null;
-            /** Format: uuid */
-            stock_movement_id?: string | null;
-            version: number;
-        };
-        VoidFormRequest: components["schemas"]["WithReason"] & {
-            /**
-             * @description Also generate a replacement with a new number from the same data.
-             * @default false
-             */
-            reissue: boolean;
-        };
-        VoidFormResult: {
-            voided: components["schemas"]["GeneratedForm"];
-            reissued?: components["schemas"]["GeneratedForm"] | null;
-        };
-        FormTemplate: {
-            form_kind: components["schemas"]["FormKind"];
-            name_en?: string;
-            current_version: number;
-            blank_rows_default?: number;
-            /** @description Bindings the HTML template may use. */
-            placeholders?: string[];
-            versions: {
-                version: number;
-                /** Format: date-time */
-                uploaded_at: string;
-                uploaded_by?: components["schemas"]["UserRef"];
-                reason?: string | null;
-                /** Format: uuid */
-                file_id?: string;
-            }[];
-        };
         NumberSequence: {
             /** @example DN-CW-TR */
             key: string;
@@ -79548,13 +79420,6 @@ export interface components {
             blocker_reason: string | null;
             open_blocking_tasks: number;
         };
-        NotificationPreference: {
-            kind: components["schemas"]["NotificationKind"];
-            in_app: boolean;
-            email: boolean;
-            /** @description true = mandatory for security or workflow; cannot be switched off. */
-            locked?: boolean;
-        };
         SystemLogEntry: {
             /** Format: int64 */
             id: number;
@@ -79632,77 +79497,6 @@ export interface components {
             task_weight_sum?: number | null;
             task_weight_tasks?: number | null;
         };
-        MilestonePipeline: {
-            meta: components["schemas"]["KpiMeta"];
-            nodes: components["schemas"]["MilestonePipelineNode"][];
-        };
-        RegionKpi: {
-            region_id: components["schemas"]["RegionId"];
-            region_name?: string;
-            sites_total: number;
-            completed: number;
-            in_progress: number;
-            late: number;
-            /** @description Tasks with no eligible holder. */
-            no_holder?: number;
-            progress_pct: number;
-            health_score?: number | null;
-            /**
-             * @description 0.15.4918. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).
-             * @enum {string|null}
-             */
-            site_health?: "green" | "amber" | "red" | "null" | null;
-            /** @description Sites that reached each milestone, by code. */
-            by_milestone?: {
-                [key: string]: number;
-            };
-            /** @description 0.15.10570: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights. */
-            by_milestone_detail?: {
-                [key: string]: {
-                    done?: number;
-                    counts_in_weight?: boolean;
-                    weight_value?: number | null;
-                    weight_group?: string | null;
-                    task_weight_sum?: number | null;
-                    task_weight_tasks?: number | null;
-                };
-            };
-        };
-        KpiByRegion: {
-            meta: components["schemas"]["KpiMeta"];
-            items: components["schemas"]["RegionKpi"][];
-        };
-        DelayAttributionRow: {
-            /** @description Responsible party (for example A&T Global, GECOL, HLC, Sham CW). */
-            party: string;
-            external_party?: components["schemas"]["ExternalPartyRef"];
-            late_tasks: number;
-            late_working_days: number;
-            share_pct: number;
-        };
-        DelayAttribution: {
-            meta: components["schemas"]["KpiMeta"];
-            items: components["schemas"]["DelayAttributionRow"][];
-        };
-        HealthIndex: {
-            meta: components["schemas"]["KpiMeta"];
-            score: number;
-            /** @enum {string} */
-            band: "green" | "amber" | "red";
-            components: {
-                code: string;
-                name_en: string;
-                weight: number;
-                value: number;
-                contribution: number;
-            }[];
-            by_region?: {
-                region_id?: components["schemas"]["RegionId"];
-                score?: number;
-                /** @enum {string} */
-                band?: "green" | "amber" | "red";
-            }[];
-        };
         FinalClosureAging: {
             count: number;
             avg_age_days?: number | null;
@@ -79713,14 +79507,6 @@ export interface components {
                 site_code?: string;
                 age_days?: number;
             }[];
-        };
-        FinalClosureKpi: {
-            meta: components["schemas"]["KpiMeta"];
-            sites_total: number;
-            sites_closed: number;
-            closed_pct: number;
-            pending_cw_fac: components["schemas"]["FinalClosureAging"];
-            pending_te_fac: components["schemas"]["FinalClosureAging"];
         };
         ProjectStatusActivity: {
             code: string;
@@ -86274,10 +86060,6 @@ export interface components {
         TemplateId: string;
         /** @description Import batch. */
         BatchId: string;
-        /** @description Generated form. */
-        FormId: string;
-        /** @description Form kind. */
-        FormKindPath: components["schemas"]["FormKind"];
         /** @description Numbering sequence key. */
         SequenceKey: string;
         /** @description Warehouse item. */
