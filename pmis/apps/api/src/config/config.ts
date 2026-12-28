@@ -90,7 +90,6 @@ const schema = z.object({
   // targets, comma-separated. Operator-owned on purpose: an admin-editable
   // setting would let a settings writer widen the SSRF boundary.
   MAIL_HOST_ALLOWLIST: z.string().optional(),
-  ASK_MODEL_HOST_ALLOWLIST: z.string().optional(),
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -206,8 +205,6 @@ export interface AppConfig {
   appBaseUrl?: string;
   /** Exact private/on-prem mail hosts the operator allowlisted (MAIL_HOST_ALLOWLIST). */
   mailHostAllowlist?: string[];
-  /** Exact private/on-prem Ask model hosts the operator allowlisted (ASK_MODEL_HOST_ALLOWLIST). */
-  askModelHostAllowlist?: string[];
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
   /** Operator trust anchors / integrity paths (never admin settings). */
@@ -389,7 +386,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
     mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
-    askModelHostAllowlist: hostList(v.ASK_MODEL_HOST_ALLOWLIST),
     trustAnchors: {
       vendorPublicKeyPem: v.VENDOR_PUBLIC_KEY_PEM,
       vendorPublicKeyPath: v.VENDOR_PUBLIC_KEY_PATH,

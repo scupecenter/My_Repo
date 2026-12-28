@@ -1,22 +1,29 @@
 /**
- * Operator host allowlists (MAIL_HOST_ALLOWLIST / ASK_MODEL_HOST_ALLOWLIST),
- * parsed once by loadConfig and installed here at bootstrap (app.factory).
- * The pure mail/Ask modules read this state instead of the environment, so the
- * environment has exactly one reader: config/config.ts. The lists stay
- * operator-owned: they widen the private-address boundary, so they are
- * never an admin-editable setting.
+ * Host allowlists. Mail hosts stay operator-owned (MAIL_HOST_ALLOWLIST,
+ * parsed once by loadConfig and installed at bootstrap). Ask model hosts
+ * are the settings_registry key security.ask_model_host_allowlist
+ * (999619, SET-18): AskModelHostsService refreshes this copy from the
+ * stored value, the save door requires reason + step-up, and metadata
+ * addresses are refused even when listed. There is no environment
+ * fallback for the Ask list.
  */
 let mailHosts: readonly string[] = [];
 let askModelHosts: readonly string[] = [];
 
+const norm = (list: string[] | undefined): string[] =>
+  (list ?? []).map((h) => h.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
+
 export function configureHostAllowlists(config: {
   mailHostAllowlist?: string[];
-  askModelHostAllowlist?: string[];
 }): void {
-  const norm = (list: string[] | undefined): string[] =>
-    (list ?? []).map((h) => h.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
   mailHosts = norm(config.mailHostAllowlist);
-  askModelHosts = norm(config.askModelHostAllowlist);
+}
+
+const METADATA_HOSTS = new Set(['169.254.169.254', 'metadata.google.internal', '100.100.100.200']);
+
+/** SET-18 consumer: install the stored security.ask_model_host_allowlist. */
+export function setAskModelHostsFromSettings(hosts: string[]): void {
+  askModelHosts = norm(hosts).filter((h) => !METADATA_HOSTS.has(h));
 }
 
 export function mailHostAllowlisted(host: string): boolean {
@@ -24,5 +31,6 @@ export function mailHostAllowlisted(host: string): boolean {
 }
 
 export function askModelHostAllowlisted(host: string): boolean {
-  return askModelHosts.includes(host.toLowerCase().replace(/\.$/, ''));
+  const h = host.toLowerCase().replace(/\.$/, '');
+  return !METADATA_HOSTS.has(h) && askModelHosts.includes(h);
 }

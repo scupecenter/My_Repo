@@ -294,6 +294,7 @@ import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
 import { TrainingModeService } from './ops/training-mode.service';
 import { FileLimitsService } from './file-limits/file-limits.service';
+import { AskModelHostsService } from './ask/ask-model-hosts.service'; // SET-18 (999619)
 import { MeetingCarryController } from './meeting-carry/meeting-carry.controller';
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsService } from './ops/ops-limits.service';
@@ -764,6 +765,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ...GIS_AREA_PROVIDERS, WeatherService, MapsGoogleService, // 2770 + 9635 + 12308
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
+      AskModelHostsService, // SET-18 (999619): security.ask_model_host_allowlist consumer
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,

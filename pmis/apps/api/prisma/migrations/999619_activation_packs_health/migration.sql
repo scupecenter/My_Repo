@@ -206,16 +206,13 @@ UPDATE public.settings_registry SET editor = coalesce(editor,'{}'::jsonb) || jso
     OR coalesce(editor ->> 'label_en','') = key;
 
 -- SET-18 / PMO-25 registry keys (values stay off/safe until an admin saves).
--- The Ask model host allowlist is NOT a registry key: it widens the SSRF
--- private-address boundary, so it stays operator-owned
--- (ASK_MODEL_HOST_ALLOWLIST via loadConfig -> configureHostAllowlists in
--- app.factory -> askModelHostAllowlisted). Remove any settings copy.
-DELETE FROM public.settings_scoped WHERE key = 'security.ask_model_host_allowlist';
-DELETE FROM public.settings WHERE key = 'security.ask_model_host_allowlist';
-DELETE FROM public.settings_registry WHERE key = 'security.ask_model_host_allowlist';
+-- security.ask_model_host_allowlist is declared below (SET-18): written
+-- through admin_save_setting with reason + step-up, consumed by
+-- AskModelHostsService; there is no environment fallback.
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('system.public_url','system','text','""'::jsonb,NULL,'/settings/data/system-values','Public address used in mail and share links; empty falls back to the server value.','999619 SET-18',now(),ARRAY['global'],'{"max_length":300}'::jsonb,'{"control":"text","section":"data/system-values","label_en":"Public address","label_ar":"العنوان العام","order":10}'::jsonb,'{"reason_required":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/data/system-values","en":"System values","ar":"قيم النظام"}]'::jsonb),
+  ('security.ask_model_host_allowlist','security','array','[]'::jsonb,'admin_save_setting','/settings/security/ask-hosts','Exact on-premises Ask model hosts; metadata addresses stay refused.','999619 SET-18',now(),ARRAY['global'],'{}'::jsonb,'{"control":"json","section":"security/ask-hosts","label_en":"Ask model hosts","label_ar":"مضيفو نموذج اسأل","order":11}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/security/ask-hosts","en":"Ask model hosts","ar":"مضيفو نموذج اسأل"}]'::jsonb),
   ('system.specialist_surfaces','system','object','{"enabled":false}'::jsonb,NULL,'/settings/system/specialist-surfaces','Shows the internal specialist PMO surfaces; off hides routes and stops their ticks.','999619 PMO-25',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"system/specialist-surfaces","label_en":"Specialist surfaces","label_ar":"الأسطح المتخصصة","order":12}'::jsonb,'{"reason_required":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/system/specialist-surfaces","en":"Specialist surfaces","ar":"الأسطح المتخصصة"}]'::jsonb),
   ('dashboard.evm','dashboard','object','{"enabled":false}'::jsonb,NULL,'/settings/screens/dashboard','Earned value CPI/CV cards on the dashboard.','999619 PMO-18',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"screens/dashboard","label_en":"Earned value","label_ar":"القيمة المكتسبة","order":13}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/settings/screens/dashboard","en":"Dashboard settings","ar":"إعدادات لوحة المعلومات"}]'::jsonb),
   ('register.fold','registers','object','{"enabled":false}'::jsonb,NULL,'/settings/registers/fold','Register field fold into the one table.','999619 PMO-18',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"registers/fold","label_en":"Register fold","label_ar":"طي الحقول في السجل","order":14}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/settings/registers/fold","en":"Register fold","ar":"طي الحقول في السجل"}]'::jsonb)
