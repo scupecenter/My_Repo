@@ -520,10 +520,10 @@ DO $$ DECLARE t text; BEGIN
   END LOOP;
 END $$;
 
--- 12731: settings_changed single owner, scoped layer. Fresh-install order
--- runs 12731 before 9152 creates settings_scoped, so the scoped trigger
+-- 99999987: settings_changed single owner, scoped layer. Fresh-install order
+-- runs 99999987 before 9152 creates settings_scoped, so the scoped trigger
 -- is re-asserted here on every deployment once both the table and the
--- trigger function exist. Idempotent; a no-op before 12731/9152.
+-- trigger function exist. Idempotent; a no-op before 99999987/9152.
 DO $$ BEGIN
   IF to_regclass('public.settings_scoped') IS NOT NULL
      AND to_regprocedure('public.automation_settings_changed_trg()') IS NOT NULL THEN

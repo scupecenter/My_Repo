@@ -1,7 +1,8 @@
--- 12732_settings_labels_backfill
--- Mirror: db/sql/12732_settings_labels_backfill.sql (kept byte-identical).
--- NUMBERING: assigned locally after the cached main snapshot (12730);
--- re-check migration-reservations and open carriers at upload time.
+-- 99999988_settings_labels_backfill
+-- Mirror: db/sql/99999988_settings_labels_backfill.sql (kept byte-identical).
+-- NUMBERING: renumbered from 12732 on 2026-12-28 with 99999987: 12732 sorts before
+-- 9639 creates settings_registry, so the backfill was a no-op on a
+-- fresh database. 99999988 sorts after the registry exists.
 --
 -- Registry editor labels: every key renders with a label in both languages.
 -- Rows whose editor jsonb lacks label_en/label_ar get a label derived from

@@ -1,8 +1,10 @@
--- 12731_settings_changed_single_owner
--- Mirror: db/sql/12731_settings_changed_single_owner.sql (kept byte-identical).
--- NUMBERING: assigned locally as the next number after the cached main
--- snapshot (12730); re-check migration-reservations and open carriers at
--- upload time and renumber if taken. The SQL itself is number-independent.
+-- 99999987_settings_changed_single_owner
+-- Mirror: db/sql/99999987_settings_changed_single_owner.sql (kept byte-identical).
+-- NUMBERING: renumbered from 12731 on 2026-12-28: 12731 sorts before 4297 in
+-- lexicographic migration order, and 4297 redefines the emit/trigger
+-- functions, so a fresh database failed at 99950 with an ambiguous
+-- automation_settings_changed_emit call. 99999987 sorts after every
+-- migration that defines those functions.
 --
 -- settings_changed has ONE owner: this trigger family. Before this
 -- migration only INSERT/UPDATE on the global `settings` table emitted;
@@ -92,7 +94,7 @@ CREATE TRIGGER zz_automation_settings_changed AFTER INSERT OR UPDATE OF value OR
   FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg();
 
 -- Fresh-install order: settings_scoped is created by 9152, which sorts
--- AFTER 12731, so the scoped trigger is guarded here and re-asserted on
+-- AFTER 99999987, so the scoped trigger is guarded here and re-asserted on
 -- every deployment by db/sql/app_grants.sql (same carrier) once the
 -- table exists. On an existing database it is created here as before.
 DO $$ BEGIN
