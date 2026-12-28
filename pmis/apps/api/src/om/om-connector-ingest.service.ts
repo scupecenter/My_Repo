@@ -72,12 +72,12 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(APP_CONFIG) private readonly appConfig: AppConfig,
   ) {}
 
   /* ---------- sealed secrets + fingerprint ---------- */
   private encKey(): Buffer {
-    const key = parseEncKey(this.config.totpEncKey);
+    const key = parseEncKey(this.appConfig.totpEncKey);
     if (!key) throw problems.badRequest("The secret encryption key is not configured on the server.");
     return key;
   }
@@ -505,7 +505,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
 
   /* ---------- actual linking: listeners / polling / consumer worker ---------- */
   onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
+    if (!this.appConfig.jobsEnabled) return;
     this.timer = setInterval(() => void this.reconcile(), 30000);
     this.timer.unref();
     void this.reconcile();
