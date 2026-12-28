@@ -70,13 +70,16 @@ DO $$
 BEGIN
   IF to_regprocedure('public.ops_limits_catalogue()') IS NOT NULL THEN
     INSERT INTO public.cat_ops_limit (key, grp, unit, default_value, min, max, step_up, removable, ord, attrs)
-    SELECT e.value ->> 'key', e.value ->> 'group', e.value ->> 'unit',
-           (e.value ->> 'default')::numeric, (e.value ->> 'min')::numeric,
-           (e.value ->> 'max')::numeric,
-           coalesce((e.value ->> 'step_up')::boolean, false),
-           coalesce((e.value ->> 'removable')::boolean, false),
-           e.ord, e.value
-      FROM jsonb_array_elements(public.ops_limits_catalogue()) WITH ORDINALITY AS e(value, ord)
+    SELECT d.value ->> 'key', d.value ->> 'group', d.value ->> 'unit',
+           (d.value ->> 'default')::numeric, (d.value ->> 'min')::numeric,
+           (d.value ->> 'max')::numeric,
+           coalesce((d.value ->> 'step_up')::boolean, false),
+           coalesce((d.value ->> 'removable')::boolean, false),
+           d.ord, d.value
+      FROM (SELECT DISTINCT ON (e.value ->> 'key') e.value, e.ord
+              FROM jsonb_array_elements(public.ops_limits_catalogue())
+                   WITH ORDINALITY AS e(value, ord)
+             ORDER BY e.value ->> 'key', e.ord DESC) d
     ON CONFLICT (key) DO UPDATE SET grp = EXCLUDED.grp, unit = EXCLUDED.unit,
       default_value = EXCLUDED.default_value, min = EXCLUDED.min, max = EXCLUDED.max,
       step_up = EXCLUDED.step_up, removable = EXCLUDED.removable,
@@ -91,7 +94,9 @@ BEGIN
     INSERT INTO public.cat_reset_table (tbl, action, part, parts_expr, delete_order, reason)
     SELECT p.tbl, p.action, p.part, p.parts_expr,
            row_number() OVER (ORDER BY p.tbl), 'legacy data_reset_plan() row (ARC-03 fill)'
-      FROM public.data_reset_plan() p
+      FROM (SELECT DISTINCT ON (tbl) tbl, action, part, parts_expr
+              FROM public.data_reset_plan()
+             ORDER BY tbl, action, part) p
     ON CONFLICT (tbl) DO UPDATE SET action = EXCLUDED.action, part = EXCLUDED.part,
       parts_expr = EXCLUDED.parts_expr, delete_order = EXCLUDED.delete_order,
       reason = EXCLUDED.reason;
@@ -124,11 +129,16 @@ BEGIN
     ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
     IF jsonb_typeof(doc) = 'array' THEN
       INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
-      SELECT fn,
-             coalesce(e.value ->> 'key', e.value ->> 'kind', e.value ->> 'code',
-                      e.value ->> 'name', e.ord::text),
-             e.value, e.ord, '202612282201'
-        FROM jsonb_array_elements(doc) WITH ORDINALITY AS e(value, ord)
+      SELECT fn, d.key, d.value, d.ord, '202612282201'
+        FROM (SELECT DISTINCT ON (coalesce(e.value ->> 'key', e.value ->> 'kind',
+                                           e.value ->> 'code', e.value ->> 'name',
+                                           e.ord::text))
+                     coalesce(e.value ->> 'key', e.value ->> 'kind', e.value ->> 'code',
+                              e.value ->> 'name', e.ord::text) AS key,
+                     e.value, e.ord
+                FROM jsonb_array_elements(doc) WITH ORDINALITY AS e(value, ord)
+               ORDER BY coalesce(e.value ->> 'key', e.value ->> 'kind', e.value ->> 'code',
+                                 e.value ->> 'name', e.ord::text), e.ord DESC) d
       ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs, ord = EXCLUDED.ord;
     ELSIF jsonb_typeof(doc) = 'object' THEN
       INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
@@ -139,8 +149,11 @@ BEGIN
   END LOOP;
   IF to_regprocedure('public.outbound_event_kinds()') IS NOT NULL THEN
     INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
-    SELECT 'outbound_event_kinds', k.value, to_jsonb(k.value), k.ord, '202612282201'
-      FROM unnest(public.outbound_event_kinds()) WITH ORDINALITY AS k(value, ord)
+    SELECT 'outbound_event_kinds', d.value, to_jsonb(d.value), d.ord, '202612282201'
+      FROM (SELECT DISTINCT ON (k.value) k.value, k.ord
+              FROM unnest(public.outbound_event_kinds())
+                   WITH ORDINALITY AS k(value, ord)
+             ORDER BY k.value, k.ord DESC) d
     ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs, ord = EXCLUDED.ord;
   END IF;
 END $$;
