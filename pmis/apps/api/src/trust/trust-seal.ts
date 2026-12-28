@@ -22,6 +22,13 @@ export interface SealVaultRecord {
   unlock_mode?: SealUnlockMode;
   /** Seal key wrapped by the host FILE_ENC_KEY (host_key mode only). */
   host_wrapped_key?: string;
+  /** ARC-06 kms mode: seal key wrapped by the seal_unlock KMS key (base64),
+   * the provider reference it was wrapped under, and the KMS credential
+   * wrapped by the host key so a restarted process can reach the provider
+   * before the vault is open (both factors are needed; neither alone opens). */
+  kms_wrapped_key?: string;
+  kms_key_ref?: { provider: string; key_id: string; endpoint: string; region?: string; key_version?: number };
+  kms_credential_host_wrapped?: string;
 }
 
 const AAD_WRAP = Buffer.from('trust-seal-vault-wrap-v2');
@@ -116,4 +123,21 @@ export function sealVaultProcessState(): SealVaultProcessState {
 /** True when a configured vault is locked in this process (automation needing sealed secrets must pause). */
 export function sealVaultLocked(): boolean {
   return sealProcessState.configured && !sealProcessState.unlocked;
+}
+
+/** ARC-06: verify a seal key unwrapped by an external provider (KMS) against
+ * the stored fingerprint before it is installed; a wrong key never opens. */
+export function verifySealKey(sealKey: Buffer, record: SealVaultRecord): boolean {
+  return sealKey.length === 32 && sealFingerprint(sealKey) === record.fingerprint;
+}
+
+/** ARC-06 kms mode: the KMS credential at rest is wrapped by the host key,
+ * never stored plain and never sealed by the (still locked) seal key. */
+export function wrapKmsCredentialForHost(hostKey: Buffer, credential: string): string {
+  return gcmSeal(hostKey, Buffer.from('trust-seal-kms-credential-host-wrap-v1'), Buffer.from(credential, 'utf8'));
+}
+export function unwrapKmsCredentialForHost(hostKey: Buffer, record: SealVaultRecord): string | null {
+  if (!record?.kms_credential_host_wrapped) return null;
+  const plain = gcmOpen(hostKey, Buffer.from('trust-seal-kms-credential-host-wrap-v1'), record.kms_credential_host_wrapped);
+  return plain ? plain.toString('utf8') : null;
 }

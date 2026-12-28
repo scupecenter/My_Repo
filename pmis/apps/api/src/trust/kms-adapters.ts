@@ -467,3 +467,154 @@ export function nativeKeySigner(transport: PinnedTransport, secret?: string | nu
     },
   };
 }
+
+/** ARC-06 KMS wrap/unwrap of the seal key (encrypt/decrypt, not signing).
+ * The seal key is wrapped by the provider key configured for the
+ * `seal_unlock` purpose and unwrapped at process start, so kms mode
+ * auto-unlocks after a restart like host_key does. Fail-closed: any provider
+ * refusal throws KeyProviderUnavailable and the vault stays locked with its
+ * visible warning; there is no local fallback. PKCS#11 signing tokens and the
+ * generic hsm/kms HTTPS signer cannot decrypt and are refused by name. */
+export interface KeyWrapper {
+  wrap(input: { provider: string; keyId: string; endpoint: string; keyVersion?: number; region?: string; plain: Buffer }): Promise<Buffer>;
+  unwrap(input: { provider: string; keyId: string; endpoint: string; keyVersion?: number; region?: string; wrapped: Buffer }): Promise<Buffer>;
+}
+
+async function awsWrapCall(
+  transport: PinnedTransport, creds: Record<string, string>,
+  input: { keyId: string; endpoint: string; region?: string },
+  action: 'Encrypt' | 'Decrypt', data: Buffer,
+): Promise<Record<string, unknown>> {
+  const region = input.region ?? creds.region ?? 'us-east-1';
+  const endpoint = input.endpoint.replace(/\/+$/, '');
+  const host = new URL(endpoint).host;
+  const body = JSON.stringify(action === 'Encrypt'
+    ? { KeyId: input.keyId, Plaintext: data.toString('base64') }
+    : { KeyId: input.keyId, CiphertextBlob: data.toString('base64') });
+  const headers = awsSigV4Headers(creds, region, host, `TrentService.${action}`, body, new Date());
+  return callJson(transport, `${endpoint}/`, { method: 'POST', headers, body }, 'AWS KMS');
+}
+
+async function azureWrapCall(
+  transport: PinnedTransport, creds: Record<string, string>,
+  input: { keyId: string; endpoint: string },
+  action: 'encrypt' | 'decrypt', data: Buffer,
+): Promise<Record<string, unknown>> {
+  const token = await azureToken(transport, creds);
+  const [name, version] = input.keyId.split('/');
+  const path = `/keys/${encodeURIComponent(name ?? '')}${version ? `/${encodeURIComponent(version)}` : ''}/${action}?api-version=7.4`;
+  return callJson(transport, `${input.endpoint.replace(/\/+$/, '')}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ alg: 'RSA-OAEP-256', value: b64url(data) }),
+  }, 'Azure Key Vault');
+}
+
+async function gcpWrapCall(
+  transport: PinnedTransport, creds: Record<string, string>,
+  input: { keyId: string; endpoint: string },
+  action: 'encrypt' | 'decrypt', data: Buffer,
+): Promise<Record<string, unknown>> {
+  const token = await gcpToken(transport, creds);
+  const keyPath = gcpKeyPath(input.keyId).replace(/\/cryptoKeyVersions\/\d+$/, '');
+  return callJson(
+    transport,
+    `${input.endpoint.replace(/\/+$/, '')}/v1/${keyPath}:${action}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify(action === 'encrypt'
+        ? { plaintext: data.toString('base64') }
+        : { ciphertext: data.toString('base64') }),
+    },
+    'GCP KMS',
+  );
+}
+
+async function vaultWrapCall(
+  transport: PinnedTransport, creds: Record<string, string>,
+  input: { keyId: string; endpoint: string; keyVersion?: number },
+  action: 'encrypt' | 'decrypt', data: Buffer,
+): Promise<Record<string, unknown>> {
+  const token = creds.token ?? need(creds, 'vault_token', 'Vault');
+  const res = await callJson(
+    transport,
+    `${input.endpoint.replace(/\/+$/, '')}/v1/transit/${action}/${encodeURIComponent(input.keyId)}`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json', 'x-vault-token': token,
+        ...(creds.namespace ? { 'x-vault-namespace': creds.namespace } : {}),
+      },
+      body: JSON.stringify(action === 'encrypt'
+        ? { plaintext: data.toString('base64'), ...(input.keyVersion ? { key_version: input.keyVersion } : {}) }
+        : { ciphertext: data.toString('utf8') }),
+    },
+    'Vault transit',
+  );
+  const out = res.data;
+  if (!out || typeof out !== 'object' || Array.isArray(out)) {
+    throw new KeyProviderUnavailable('Vault transit answered without a data object.');
+  }
+  return out as Record<string, unknown>;
+}
+
+export function nativeKeyWrapper(transport: PinnedTransport, secret?: string | null): KeyWrapper {
+  const creds = parseKeyProviderSecret(secret);
+  const refuse = (provider: string): never => {
+    throw new KeyProviderUnavailable(
+      `Provider ${provider} cannot wrap/unwrap the seal key; choose aws_kms, azure_key_vault, gcp_kms or vault for the seal_unlock purpose. The vault stays locked.`);
+  };
+  return {
+    async wrap(input) {
+      switch (input.provider) {
+        case 'aws_kms': {
+          const res = await awsWrapCall(transport, creds, input, 'Encrypt', input.plain);
+          if (typeof res.CiphertextBlob !== 'string' || !res.CiphertextBlob) throw new KeyProviderUnavailable('AWS KMS answered without a ciphertext blob.');
+          return Buffer.from(res.CiphertextBlob, 'base64');
+        }
+        case 'azure_key_vault': {
+          const res = await azureWrapCall(transport, creds, input, 'encrypt', input.plain);
+          if (typeof res.value !== 'string' || !res.value) throw new KeyProviderUnavailable('Azure Key Vault answered without a wrapped value.');
+          return Buffer.from(res.value, 'base64url');
+        }
+        case 'gcp_kms': {
+          const res = await gcpWrapCall(transport, creds, input, 'encrypt', input.plain);
+          if (typeof res.ciphertext !== 'string' || !res.ciphertext) throw new KeyProviderUnavailable('GCP KMS answered without a ciphertext.');
+          return Buffer.from(res.ciphertext, 'base64');
+        }
+        case 'vault': {
+          const data = await vaultWrapCall(transport, creds, input, 'encrypt', input.plain);
+          if (typeof data.ciphertext !== 'string' || !data.ciphertext) throw new KeyProviderUnavailable('Vault transit answered without a ciphertext.');
+          return Buffer.from(data.ciphertext, 'utf8');
+        }
+        default: return refuse(input.provider);
+      }
+    },
+    async unwrap(input) {
+      switch (input.provider) {
+        case 'aws_kms': {
+          const res = await awsWrapCall(transport, creds, input, 'Decrypt', input.wrapped);
+          if (typeof res.Plaintext !== 'string' || !res.Plaintext) throw new KeyProviderUnavailable('AWS KMS answered without plaintext.');
+          return Buffer.from(res.Plaintext, 'base64');
+        }
+        case 'azure_key_vault': {
+          const res = await azureWrapCall(transport, creds, input, 'decrypt', input.wrapped);
+          if (typeof res.value !== 'string' || !res.value) throw new KeyProviderUnavailable('Azure Key Vault answered without a value.');
+          return Buffer.from(res.value, 'base64url');
+        }
+        case 'gcp_kms': {
+          const res = await gcpWrapCall(transport, creds, input, 'decrypt', input.wrapped);
+          if (typeof res.plaintext !== 'string' || !res.plaintext) throw new KeyProviderUnavailable('GCP KMS answered without plaintext.');
+          return Buffer.from(res.plaintext, 'base64');
+        }
+        case 'vault': {
+          const data = await vaultWrapCall(transport, creds, input, 'decrypt', input.wrapped);
+          if (typeof data.plaintext !== 'string' || !data.plaintext) throw new KeyProviderUnavailable('Vault transit answered without plaintext.');
+          return Buffer.from(data.plaintext, 'base64');
+        }
+        default: return refuse(input.provider);
+      }
+    },
+  };
+}

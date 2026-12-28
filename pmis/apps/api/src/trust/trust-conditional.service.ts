@@ -9,14 +9,14 @@ import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 import { isSigningPurpose, keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, type KeyPurpose, type KeyRecord } from './key-rotation';
 import { KeyProviderUnavailable, normalizeKeyProviderSettings, pinnedExternalSigner, signWithProvider, verifyWithProvider, type ExternalSigner, type KeyProviderSettings } from './key-provider';
-import { nativeKeySigner, NATIVE_KEY_PROVIDERS } from './kms-adapters';
+import { nativeKeySigner, nativeKeyWrapper, NATIVE_KEY_PROVIDERS } from './kms-adapters';
 import { createHash } from 'node:crypto';
 import { configurePurposeSigningDoor, type RoutedSignature } from './signing-consumer';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { configureExcelSigningKeys } from '../imports/excel-identity';
 import { configureVendorPublicKeys } from '../sales-readiness/signed-license';
 import { credentialBody, credentialMessage, issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
-import { createSealVault, isVaultEnvelope, openSealedSecret, sealSecret, noteSealVaultState, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost, type SealUnlockMode, type SealVaultRecord } from './trust-seal';
+import { createSealVault, isVaultEnvelope, openSealedSecret, sealSecret, noteSealVaultState, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost, verifySealKey, wrapKmsCredentialForHost, unwrapKmsCredentialForHost, type SealUnlockMode, type SealVaultRecord } from './trust-seal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
 
@@ -32,6 +32,8 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
 
   /** Register the routed signing door so consumers outside this slice reach the imposed provider. */
   private sealListener: PgClient | undefined;
+  private sealListenerStopped = false;
+  private sealReconnectTimer: NodeJS.Timeout | undefined;
   onModuleInit() {
     // ARC-06: automatic unlock at start in every PROCESS_ROLE (api/worker/all),
     // then LISTEN trust_seal so a setup/unlock/lock/rotation in another process
@@ -47,14 +49,17 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.sealListenerStopped = true;
+    if (this.sealReconnectTimer) clearTimeout(this.sealReconnectTimer);
     if (this.sealListener) await this.sealListener.end().catch(() => undefined);
     this.sealListener = undefined;
   }
 
-  /** ARC-06: pg_notify('trust_seal') listener; polling-free, reconnect is the
-   * next process start / next notify after a drop (auto-unlock also runs at
-   * every start, so a missed notify never strands a host_key process). */
-  private async listenSealChanges(): Promise<void> {
+  /** ARC-06: pg_notify('trust_seal') listener in every process; a dropped
+   * listener reconnects with bounded backoff and re-runs auto-unlock, so a
+   * setup/unlock/lock/rotation in another process is never missed for long. */
+  private async listenSealChanges(attempt = 0): Promise<void> {
+    if (this.sealListenerStopped) return;
     try {
       const client = new PgClient({ connectionString: this.config.databaseUrl });
       this.sealListener = client;
@@ -69,11 +74,29 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
           void this.autoUnlockSealVault().catch(() => undefined);
         }
       });
-      client.on('error', () => { this.sealListener = undefined; });
+      const reconnect = () => {
+        if (this.sealListener === client) this.sealListener = undefined;
+        if (this.sealListenerStopped) return;
+        const delay = Math.min(30000, 1000 * 2 ** Math.min(attempt, 5));
+        this.sealReconnectTimer = setTimeout(() => {
+          void this.autoUnlockSealVault().catch(() => undefined);
+          void this.listenSealChanges(attempt + 1).catch(() => undefined);
+        }, delay);
+        this.sealReconnectTimer.unref?.();
+      };
+      client.on('error', reconnect);
+      client.on('end', reconnect);
       await client.connect();
       await client.query('LISTEN trust_seal');
     } catch {
       this.sealListener = undefined;
+      if (!this.sealListenerStopped) {
+        const delay = Math.min(30000, 1000 * 2 ** Math.min(attempt, 5));
+        this.sealReconnectTimer = setTimeout(() => {
+          void this.listenSealChanges(attempt + 1).catch(() => undefined);
+        }, delay);
+        this.sealReconnectTimer.unref?.();
+      }
     }
   }
 
@@ -296,25 +319,81 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     return (id && id !== 'vault1' ? this.config.fileEnc.keys.get(id) : undefined)
       ?? [...this.config.fileEnc.keys.entries()].find(([k]) => k !== 'vault1')?.[1] ?? null;
   }
-  /** ARC-06: unwrap in onModuleInit for host_key mode; kms/passphrase stay manual
-   * (kms signing providers cannot decrypt) and surface locked_warning instead. */
+  /** ARC-06: unwrap in onModuleInit for host_key and kms modes in every
+   * PROCESS_ROLE; passphrase stays manual by the admin's choice and surfaces
+   * locked_warning plus an admin alert instead of failing silently. */
   async autoUnlockSealVault(): Promise<boolean> {
     if (this.unlockedSealKey) return true;
     const record = await this.sealVaultRecord();
     if (!record) { noteSealVaultState({ configured: false, unlocked: false, unlock_mode: 'host_key' }); return false; }
     const mode = await this.sealUnlockMode(record);
     noteSealVaultState({ configured: true, unlocked: false, unlock_mode: mode });
-    if (mode !== 'host_key') return false;
-    const host = this.hostFileKey();
-    if (!host) return false;
-    const sealKey = unwrapSealKeyForHost(host, record);
-    if (!sealKey) return false;
+    let sealKey: Buffer | null = null;
+    if (mode === 'host_key') {
+      const host = this.hostFileKey();
+      sealKey = host ? unwrapSealKeyForHost(host, record) : null;
+    } else if (mode === 'kms') {
+      sealKey = await this.unwrapSealKeyViaKms(record).catch(() => null);
+    }
+    if (!sealKey) {
+      await this.emitTrust('trust_seal_vault_locked',
+        { unlock_mode: mode, fingerprint: record.fingerprint },
+        `trust-seal-locked:${record.fingerprint}:${mode}`).catch(() => undefined);
+      return false;
+    }
     this.unlockedSealKey = sealKey;
     this.installVaultFileKey(sealKey);
     noteSealVaultState({ configured: true, unlocked: true, unlock_mode: mode });
     await this.applySealedActivationKeys().catch(() => undefined);
     return true;
   }
+  /** ARC-06 kms unlock: the credential is host-wrapped in the record, the
+   * seal key is KMS-wrapped under the seal_unlock purpose; both are needed. */
+  private async unwrapSealKeyViaKms(record: SealVaultRecord): Promise<Buffer | null> {
+    if (!record.kms_wrapped_key || !record.kms_key_ref) return null;
+    const host = this.hostFileKey();
+    if (!host) return null;
+    const credential = unwrapKmsCredentialForHost(host, record);
+    if (!credential) return null;
+    const transport = { resolve: resolveWebhookUrl, request: (target: unknown, opts: never) => requestPinnedHttpsBody(target as never, opts) };
+    const wrapper = nativeKeyWrapper(transport as never, credential);
+    const sealKey = await wrapper.unwrap({
+      provider: record.kms_key_ref.provider, keyId: record.kms_key_ref.key_id,
+      endpoint: record.kms_key_ref.endpoint, region: record.kms_key_ref.region,
+      keyVersion: record.kms_key_ref.key_version,
+      wrapped: Buffer.from(record.kms_wrapped_key, 'base64'),
+    });
+    return verifySealKey(sealKey, record) ? sealKey : null;
+  }
+
+  /** ARC-06: while unlocked, (re)wrap the seal key under the seal_unlock KMS
+   * key and host-wrap the credential, so the next restart auto-unlocks and a
+   * KMS key rotation is picked up by saving the mode again. */
+  private async wrapSealKeyViaKms(record: SealVaultRecord): Promise<boolean> {
+    if (!this.unlockedSealKey) return false;
+    const cfg = normalizeKeyProviderSettings(await this.setting('trust.key_provider'));
+    const choice = cfg.by_purpose.seal_unlock;
+    if (!choice || choice.provider === 'local' || !choice.key_id || !choice.endpoint) return false;
+    const host = this.hostFileKey();
+    if (!host) return false;
+    const credential = await this.readSecret('key_provider').catch(() => null);
+    if (!credential) return false;
+    const transport = { resolve: resolveWebhookUrl, request: (target: unknown, opts: never) => requestPinnedHttpsBody(target as never, opts) };
+    const wrapper = nativeKeyWrapper(transport as never, credential);
+    const wrapped = await wrapper.wrap({
+      provider: choice.provider, keyId: choice.key_id, endpoint: choice.endpoint,
+      region: choice.region, keyVersion: choice.key_version, plain: this.unlockedSealKey,
+    });
+    record.kms_wrapped_key = wrapped.toString('base64');
+    record.kms_key_ref = { provider: choice.provider, key_id: choice.key_id, endpoint: choice.endpoint,
+      region: choice.region, key_version: choice.key_version };
+    record.kms_credential_host_wrapped = wrapKmsCredentialForHost(host, credential);
+    record.unlock_mode = 'kms';
+    await this.db.queryRows(Prisma.sql`
+      SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`);
+    return true;
+  }
+
   private async notifySealChange(event: string): Promise<void> {
     await this.db.queryRows(Prisma.sql`SELECT pg_notify('trust_seal', ${event}::text) AS j`).catch(() => undefined);
   }
@@ -756,6 +835,12 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
             SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`).catch(() => undefined);
         }
       }
+      if (record && b.seal_unlock_mode === 'kms' && this.unlockedSealKey) {
+        const wrapped = await this.wrapSealKeyViaKms(record).catch(() => false);
+        if (!wrapped) {
+          throw problems.badRequest('KMS unlock needs a seal_unlock key provider (aws_kms, azure_key_vault, gcp_kms or vault) with key_id, endpoint and the stored credential, plus the host key; the mode was not changed.');
+        }
+      }
       if (record) record.unlock_mode = b.seal_unlock_mode;
       noteSealVaultState({ configured: Boolean(record), unlocked: Boolean(this.unlockedSealKey), unlock_mode: b.seal_unlock_mode });
     }
@@ -776,10 +861,11 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     // the secret the probe just used.
     if (b.clear_key_provider_secret) providerCfg.imposed = false;
     for (const [purpose, c] of Object.entries(providerCfg.by_purpose)) {
-      if (c.provider !== 'local') this.assertSigningPurpose(purpose);
+      // seal_unlock is the ARC-06 wrap/unwrap purpose, not a signing purpose.
+      if (c.provider !== 'local' && purpose !== 'seal_unlock') this.assertSigningPurpose(purpose);
     }
     if (providerCfg.imposed && (b.key_provider !== undefined || b.key_provider_secret !== undefined)) {
-      const purposes = Object.entries(providerCfg.by_purpose).filter(([, c]) => c.provider !== 'local');
+      const purposes = Object.entries(providerCfg.by_purpose).filter(([purpose, c]) => c.provider !== 'local' && purpose !== 'seal_unlock');
       if (purposes.length === 0) throw problems.badRequest('Imposing a key provider needs at least one purpose set to hsm, kms or pkcs11.');
       for (const [purpose, c] of purposes) {
         if (!c.key_id || !c.endpoint) {
