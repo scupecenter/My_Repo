@@ -501,6 +501,8 @@ import { FinanceBudgetController } from './finance-hub/finance-budget.controller
 import { PmoFinanceController } from './finance-hub/pmo-finance.controller';
 import { FinanceBudgetService } from './finance-hub/finance-budget.service';
 import { PmoFinanceService } from './finance-hub/pmo-finance.service';
+import { PmoTailController } from './pmo-tail/pmo-tail.controller';
+import { PmoTailService } from './pmo-tail/pmo-tail.service';
 import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
@@ -668,6 +670,7 @@ GuestAccessController,
       ...RELATIONS_CONTROLLERS,
       ContractLifecycleController, // PMO-12 (9636): contract lifecycle
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
+      PmoTailController, // 1D-C (12870-12874): PMO/settings tail doors
     ],
     providers: [
       ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
@@ -800,6 +803,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       FinanceBudgetService, // 0.15.673 (0673)
       ContractLifecycleService, // PMO-12 (9636)
       PmoFinanceService, // 0.15.9613 (9613)
+      PmoTailService, // 1D-C (12870-12874)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       ApiPerfService, // 9612 measurement buffer and flush
       Perf57MeasureService, // PERF-05/PERF-07 persisted measurement surface

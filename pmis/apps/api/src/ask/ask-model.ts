@@ -29,8 +29,19 @@ const TIMEOUT_MS = 15_000;
 const MAX_RESPONSE_BYTES = 1_000_000;
 
 /** Exact hosts an operator allowlisted for a legitimate private/on-prem target (env ASK_MODEL_HOST_ALLOWLIST, comma-separated). */
+let settingsAllowlist: string[] = [];
+/** SET-18: Settings > Security > Ask model hosts feeds this list (exact hosts,
+ *  step-up on save); the server value stays as fallback. Metadata addresses
+ *  are refused even when listed. */
+export function setAskModelHostAllowlist(hosts: string[]): void {
+  settingsAllowlist = hosts.map((h) => h.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
+}
+const METADATA_HOSTS = new Set(['169.254.169.254', 'metadata.google.internal', '100.100.100.200']);
 function hostAllowlisted(host: string): boolean {
-  return (process.env.ASK_MODEL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean).includes(host.toLowerCase());
+  const h = host.toLowerCase();
+  if (METADATA_HOSTS.has(h)) return false;
+  return settingsAllowlist.includes(h)
+    || (process.env.ASK_MODEL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean).includes(h);
 }
 
 function isPrivateAddress(address: string): boolean {
