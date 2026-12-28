@@ -113,3 +113,28 @@ ON CONFLICT (key) DO UPDATE SET
   source = EXCLUDED.source, updated_at = now(), scopes = EXCLUDED.scopes,
   validation = EXCLUDED.validation, editor = EXCLUDED.editor,
   audit_policy = EXCLUDED.audit_policy, consumers = EXCLUDED.consumers;
+
+-- Dashboard cache TTL (env closure, same 12733): the last functional
+-- tuning value in the loadConfig schema (DASHBOARD_CACHE_TTL_MS) moves to
+-- settings_registry; OpsLimitsService refresh applies it to
+-- DashboardCacheService. 0 turns the cache off; default 30000 ms.
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('dashboard.cache_ttl_ms', '{"ttl_ms": 30000}'::jsonb,
+   'Dashboard figures cache TTL in milliseconds (0 turns the cache off).', now())
+ON CONFLICT (key) DO NOTHING;
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('dashboard.cache_ttl_ms', 'dashboard', 'object', '{"ttl_ms": 30000}'::jsonb, 'admin_save_setting', '/settings/registry',
+   'Dashboard figures cache TTL: ttl_ms 0 to 3600000 (0 turns the cache off, 30000 by default). Replaces the DASHBOARD_CACHE_TTL_MS environment value.',
+   'orphan settings wired (12733): env closure, consumer DashboardCacheService via OpsLimitsService refresh', now(), ARRAY['global'],
+   '{"required_keys":["ttl_ms"]}'::jsonb,
+   '{"control":"json","section":"dashboard/cache","label_en":"Dashboard cache TTL (ms)","label_ar":"مدة ذاكرة لوحة المؤشرات (مللي ثانية)","order":14}'::jsonb,
+   '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb,
+   '[{"surface":"api","route":"/dashboard","en":"Dashboard figures cache","ar":"ذاكرة أرقام لوحة المؤشرات"}]'::jsonb)
+ON CONFLICT (key) DO UPDATE SET
+  group_name = EXCLUDED.group_name, kind = EXCLUDED.kind,
+  default_value = EXCLUDED.default_value, owner_door = EXCLUDED.owner_door,
+  screen = EXCLUDED.screen, description = EXCLUDED.description,
+  source = EXCLUDED.source, updated_at = now(), scopes = EXCLUDED.scopes,
+  validation = EXCLUDED.validation, editor = EXCLUDED.editor,
+  audit_policy = EXCLUDED.audit_policy, consumers = EXCLUDED.consumers;

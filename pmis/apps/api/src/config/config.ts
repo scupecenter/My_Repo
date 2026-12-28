@@ -83,10 +83,9 @@ const schema = z.object({
   SMTP_HELO_NAME: z.string().optional(),
   // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
   APP_PUBLIC_URL: z.string().optional(),
-  // Functional tuning that used to be read from the environment inside services.
-  // One owner (this schema); services receive the parsed values through
-  // APP_CONFIG and never read the environment themselves.
-  DASHBOARD_CACHE_TTL_MS: z.coerce.number().int().min(0).max(3_600_000).default(30_000),
+  // Functional tuning never lives here: it is a settings_registry value
+  // with a production consumer (dashboard.cache_ttl_ms in 12733 is the
+  // last one moved out of this schema).
   // Exact hosts an operator allowlisted for legitimate private/on-prem
   // targets, comma-separated. Operator-owned on purpose: an admin-editable
   // setting would let a settings writer widen the SSRF boundary.
@@ -205,8 +204,6 @@ export interface AppConfig {
   mail?: MailConfig;
   /** Base of the links in mails. */
   appBaseUrl?: string;
-  /** Dashboard figures cache TTL in ms (DASHBOARD_CACHE_TTL_MS, default 30000; 0 turns the cache off). */
-  dashboardCacheTtlMs?: number;
   /** Exact private/on-prem mail hosts the operator allowlisted (MAIL_HOST_ALLOWLIST). */
   mailHostAllowlist?: string[];
   /** Exact private/on-prem Ask model hosts the operator allowlisted (ASK_MODEL_HOST_ALLOWLIST). */
@@ -389,7 +386,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
-    dashboardCacheTtlMs: v.DASHBOARD_CACHE_TTL_MS,
     mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
     askModelHostAllowlist: hostList(v.ASK_MODEL_HOST_ALLOWLIST),
     trustAnchors: {

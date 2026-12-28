@@ -1,5 +1,4 @@
-import { CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor, Optional } from '@nestjs/common';
-import { APP_CONFIG, type AppConfig } from '../config/config';
+import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Observable, finalize } from 'rxjs';
 
 type Json = Record<string, unknown>;
@@ -50,14 +49,19 @@ function cloneJson(value: Json): Json {
  * Staleness (stated in the docs): an execution write (a task or site write, PMO item 8) and a change to settings, goals, weights,
  * calendars, SLA rules, delay periods, imports, portfolios or a data reset clear the cache at once (DashboardCacheInvalidator), so the
  * dashboard and the portfolio rollup return the live execution figure on the next read; other register data shows within the TTL
- * (30 s by default, DASHBOARD_CACHE_TTL_MS through APP_CONFIG; 0 turns it off).
+ * (30 s by default, settings_registry dashboard.cache_ttl_ms applied by OpsLimitsService refresh; 0 turns it off).
  */
+let ttlMs = 30_000;
+
+/** Applies the stored dashboard.cache_ttl_ms value (OpsLimitsService refresh is the caller); invalid values keep the last TTL. */
+export function applyDashboardCacheTtl(value: unknown): void {
+  const raw = (value as { ttl_ms?: unknown } | null)?.ttl_ms;
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 3_600_000) ttlMs = raw;
+}
+
 @Injectable()
 export class DashboardCacheService {
-  private readonly ttl: number;
-  constructor(@Optional() @Inject(APP_CONFIG) config?: AppConfig) {
-    this.ttl = Math.max(0, config?.dashboardCacheTtlMs ?? 30_000);
-  }
+  private get ttl(): number { return ttlMs; }
   private readonly max = 200;
   private readonly entries = new Map<string, Entry>();
   private readonly flying = new Map<string, Promise<Entry>>();
