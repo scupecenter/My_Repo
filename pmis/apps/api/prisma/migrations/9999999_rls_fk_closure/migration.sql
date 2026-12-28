@@ -1,5 +1,5 @@
--- 9999996_rls_fk_closure (PR10 #4530, items 337+338; audit 2026-12-28).
--- Mirror: db/sql/9999996_rls_fk_closure.sql (byte-identical).
+-- 9999999_rls_fk_closure (PR10 #4530, items 337+338; audit 2026-12-28).
+-- Mirror: db/sql/9999999_rls_fk_closure.sql (byte-identical).
 -- Closure pass over the live catalogue (every migration file in the tree
 -- was read locally for this audit; the runtime catalogue is the authority,
 -- so dynamic DO-block tables/policies are covered too):
@@ -375,7 +375,7 @@ BEGIN
   SELECT count(*) INTO bad FROM public.rls_closure_report()
    WHERE verdict <> 'closed';
   IF bad > 0 THEN
-    RAISE EXCEPTION '9999996: % tables not RLS-closed after the closure pass', bad;
+    RAISE EXCEPTION '9999999: % tables not RLS-closed after the closure pass', bad;
   END IF;
 END $$;
 
@@ -682,13 +682,13 @@ BEGIN
                       WHERE r.child_table = c.relname
                         AND r.child_column = a.attname);
   IF bad > 0 THEN
-    RAISE EXCEPTION '9999996: % *_id columns without FK or registration',
+    RAISE EXCEPTION '9999999: % *_id columns without FK or registration',
       bad;
   END IF;
   SELECT count(*) INTO bad FROM public.rls_closure_report()
    WHERE verdict <> 'closed';
   IF bad > 0 THEN
-    RAISE EXCEPTION '9999996: % tables not RLS-closed at end', bad;
+    RAISE EXCEPTION '9999999: % tables not RLS-closed at end', bad;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     GRANT SELECT ON public.entity_link_registry,
