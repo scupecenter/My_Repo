@@ -34,3 +34,17 @@ DO $$ BEGIN
     ('system.public_url','system','text','""'::jsonb,'admin_save_setting','/settings/data/system-values','Public address used in mail and share links; empty falls back to the server value.','999637 INT-13',now(),ARRAY['global'],'{"max_length":300}'::jsonb,'{"control":"text","section":"data/system-values","label_en":"Public address","label_ar":"العنوان العام","order":10}'::jsonb,'{"reason_required":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/data/system-values","en":"System values","ar":"قيم النظام"}]'::jsonb)
   ON CONFLICT (key) DO NOTHING;
 END $$;
+
+-- PUBLIC EXECUTE gate: definer doors are executable by the app/definer roles only.
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['system_public_url_json()'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;

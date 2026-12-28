@@ -19,3 +19,17 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
       'has_secret', secret_enc IS NOT NULL) FROM public.ext_integration_settings WHERE kind='jira'),
     jsonb_build_object('enabled', false, 'config', '{}'::jsonb, 'has_secret', false))
 $$;
+
+-- PUBLIC EXECUTE gate: definer doors are executable by the app/definer roles only.
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['jira_owner_connection_json()'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;

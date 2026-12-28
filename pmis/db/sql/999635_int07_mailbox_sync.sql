@@ -63,3 +63,17 @@ BEGIN
   VALUES (v_user, p_account, 'sync', CASE WHEN p_status='ok' THEN 'ok' ELSE 'error' END, left(coalesce(p_detail,''),1000));
   RETURN jsonb_build_object('stored', v_stored);
 END $$;
+
+-- PUBLIC EXECUTE gate: definer doors are executable by the app/definer roles only.
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['mailbox_sync_claim(integer)','mailbox_sync_record(uuid,text,text,jsonb,text,text)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;

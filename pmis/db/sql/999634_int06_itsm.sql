@@ -79,3 +79,17 @@ DO $$ BEGIN
       FOR EACH ROW EXECUTE FUNCTION public.itsm_ticket_enqueue();
   END IF;
 END $$;
+
+-- PUBLIC EXECUTE gate: definer doors are executable by the app/definer roles only.
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['itsm_claim(integer)','itsm_record(uuid,boolean,text)','itsm_ticket_enqueue()','itsm_webhook_record(text,text,jsonb)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
