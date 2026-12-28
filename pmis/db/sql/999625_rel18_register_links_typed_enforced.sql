@@ -180,11 +180,15 @@ INSERT INTO public.register_field_targets (register_key, field_code, target_kind
 ON CONFLICT (register_key, field_code) DO NOTHING;
 
 -- Enforce only where orphan-free right now; historical orphans keep the
--- link in report mode and stay visible in register_link_orphans().
+-- link in report mode and stay visible in register_link_orphans(). Only the
+-- links wired by this migration (sort_order 910-930) are switched: a
+-- pre-existing enforce=false is a deliberate per-register decision (draft
+-- targets stay linkable, e.g. tenders/permits) and is never overridden here.
 DO $$
 DECLARE k record; orphans bigint; switched int := 0; held int := 0;
 BEGIN
-  FOR k IN SELECT * FROM public.register_links WHERE is_active LOOP
+  FOR k IN SELECT * FROM public.register_links
+            WHERE is_active AND sort_order BETWEEN 910 AND 930 LOOP
     SELECT count(*) INTO orphans
       FROM public.register_records r
      WHERE r.register_key = k.register_key AND r.is_current AND r.state <> 'voided'

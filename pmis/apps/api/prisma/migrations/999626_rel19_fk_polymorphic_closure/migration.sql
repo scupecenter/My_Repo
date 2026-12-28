@@ -105,9 +105,17 @@ BEGIN
   IF NOT FOUND THEN RETURN NEW; END IF;
   IF to_regclass('public.' || k.source_table) IS NULL THEN RETURN NEW; END IF;
   IF v_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN RETURN NEW; END IF;
-  EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I t WHERE t.%I = $1::uuid%s)',
-                 k.source_table, k.id_column,
-                 coalesce(' AND ' || k.where_extra, '')) INTO ok USING v_id;
+  -- Existence only: where_extra is a visibility/state filter (approved,
+  -- current, ...), never an integrity rule, so a draft target still counts.
+  -- register_record references may carry the stable entity_id shared by all
+  -- versions instead of one version's id.
+  IF k.source_table = 'register_records' THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM public.register_records t WHERE t.id = $1::uuid OR t.entity_id = $1::uuid)'
+      INTO ok USING v_id;
+  ELSE
+    EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I t WHERE t.%I = $1::uuid)',
+                   k.source_table, k.id_column) INTO ok USING v_id;
+  END IF;
   IF NOT ok THEN
     RAISE EXCEPTION 'polymorphic reference %.% -> % % has no target row',
       TG_TABLE_NAME, TG_ARGV[1], v_kind, v_id USING ERRCODE = 'foreign_key_violation';
@@ -198,7 +206,13 @@ BEGIN
              WHEN a.attname = 'steering_decision_id' THEN 'steering_decisions'
              WHEN a.attname = 'region_id' THEN 'regions'
              ELSE NULL END AS parent,
-           (c.relname ~ '(^audit_|_archive$|_history$)') AS is_exempt
+           (c.relname ~ '(^audit_|_archive$|_history$)'
+            -- Context references, not ownership: notify/mail doors accept a
+            -- task context id that may name no task_instances row (bad ids
+            -- are dropped by the door, history outlives the task).
+            OR (c.relname IN ('notifications','mail_outbox') AND a.attname = 'task_id')
+            -- Frozen plan rows are a historical snapshot; they outlive the site.
+            OR (c.relname = 'plan_freeze_rows' AND a.attname = 'site_id')) AS is_exempt
       FROM pg_class c
       JOIN pg_namespace ns ON ns.oid = c.relnamespace AND ns.nspname = 'public'
       JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
@@ -216,7 +230,7 @@ BEGIN
       INSERT INTO public.entity_link_registry
         (child_table, child_column, column_type, disposition, parent_table, reason)
       VALUES (d.child, d.col, 'uuid', 'registry_guarded', NULL,
-              'REL-19: audit/archive/history table exempt from FK; history outlives its target')
+              'REL-19: audit/archive/history/context/snapshot column exempt from FK; history outlives its target')
       ON CONFLICT (child_table, child_column) DO NOTHING;
       exempt := exempt + 1;
       CONTINUE;

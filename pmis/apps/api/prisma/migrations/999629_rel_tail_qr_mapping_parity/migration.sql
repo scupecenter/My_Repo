@@ -206,7 +206,9 @@ BEGIN
   RETURN jsonb_build_object('queue', out_rows);
 END $$;
 
--- REL-18: re-run the orphan-free enforce switch after mapping.
+-- REL-18: re-run the orphan-free enforce switch after mapping. Only the
+-- links wired by 999625 (sort_order 910-930) are switched; a deliberate
+-- pre-existing enforce=false decision is preserved.
 CREATE OR REPLACE FUNCTION public.rel_register_links_reenforce() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE k record; orphans bigint; switched int := 0; held int := 0;
@@ -214,7 +216,8 @@ BEGIN
   IF to_regprocedure('public.calc_require_admin(text,boolean)') IS NOT NULL THEN
     PERFORM public.calc_require_admin('admin.settings', true);
   END IF;
-  FOR k IN SELECT * FROM public.register_links WHERE is_active LOOP
+  FOR k IN SELECT * FROM public.register_links
+            WHERE is_active AND sort_order BETWEEN 910 AND 930 LOOP
     SELECT count(*) INTO orphans
       FROM public.register_records r
      WHERE r.register_key = k.register_key AND r.is_current AND r.state <> 'voided'
