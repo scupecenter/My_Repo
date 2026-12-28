@@ -1,0 +1,214 @@
+#!/usr/bin/env node
+/**
+ * Engines guards (unified audit 2026-12-28, engines batch 3/3).
+ * One ratchet for the fragmentation the audit measured; every baseline
+ * below is shrink-only. A new violation fails the pull request that
+ * introduces it; removing one deletes its baseline entry in the same
+ * change. Never add a baseline row to make a run pass.
+ *
+ *  1. Engine duplication: no new outbox/queue/deliveries table beyond
+ *     the 19 measured (audit said 8 outbox; static CREATE TABLE count
+ *     is 19 incl. queue/deliveries). New side effects ride
+ *     automation_event_outbox (4297) or an existing channel table.
+ *  2. Scheduler: no new setInterval outside the Unified Job Scheduler
+ *     wheel and the measured legacy files (35 calls / 27 files).
+ *     New loops register on unifiedScheduler with a job-gate code.
+ *  3. Contracts mirror: the 15 byte-identical api<->packages/contracts
+ *     twins stay identical until single-sourced; drift fails.
+ *  4. OpenAPI baseline: contract operations without a controller only
+ *     shrink from 29 measured lines (audit text said 28) (check-openapi-routes.mjs owns the exact match).
+ *  5. Dead web exports baseline only shrinks from 240 rows
+ *     (check-dead-web-exports.mjs owns the exact match; audit
+ *     candidates were 242 incl. api).
+ *  6. parseLimit: a controller reading a `limit` query must route it
+ *     through parseLimit (common/cursor.ts, 1..200) — no raw Number().
+ *  7. External Sham: user-visible "Sham EPM" in artifact/mail builders
+ *     only shrinks; internal identifiers (env/cookie/savepoint/definer)
+ *     are the naming carrier's scope and are not counted here.
+ *  8. Raw SQL: $queryRawUnsafe/$executeRawUnsafe stay at zero.
+ *  9. Docs automation: relations-map.md and its generator exist as a
+ *     pair; the generator --check in CI owns freshness (816/809 count
+ *     reconciliation lives in generate-diagrams.mjs). This guard only
+ *     fails if one half of the pair disappears.
+ *
+ * Usage: node pmis/tools/checks/check-engines-guards.mjs [repo-root]
+ */
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const BASELINES = {
+  outboxTables: [
+    'ai48_outbox', 'automation_event_outbox', 'integration_deliveries',
+    'integration_outbox', 'm365_decision_queue', 'mail_outbox',
+    'mail_outbox_attachments', 'outbound_deliveries', 'perf57_outbox',
+    'plc15_outbox', 'plc22_outbox', 'plc28_outbox', 'plc_governance_outbox',
+    'pmo_demand_project_queue', 'pmo_gate_decision_deliveries',
+    'pmo_gate_execution_queue', 'steering_connect_alert_deliveries',
+    'support_ticket_deliveries', 'zoom_sync_queue',
+  ],
+  setIntervalFiles: 27,
+  setIntervalCalls: 35,
+  contractsTwins: [
+    ['pmis/apps/api/src/ask/ask-bundle.ts', 'pmis/packages/contracts/src/shared/ask-bundle.ts'],
+    ['pmis/apps/api/src/ask/plc-draft-ask.rules.ts', 'pmis/packages/contracts/src/shared/plc-draft-ask.rules.ts'],
+    ['pmis/apps/api/src/automation-suite/automation-suite.types.ts', 'pmis/packages/contracts/src/shared/automation-suite.types.ts'],
+    ['pmis/apps/api/src/common/system-identifier.ts', 'pmis/packages/contracts/src/shared/system-identifier.ts'],
+    ['pmis/apps/api/src/contract-lifecycle/contract-lifecycle.types.ts', 'pmis/packages/contracts/src/shared/contract-lifecycle.types.ts'],
+    ['pmis/apps/api/src/engines/graph.ts', 'pmis/packages/contracts/src/shared/graph.ts'],
+    ['pmis/apps/api/src/exports/report-calendar.types.ts', 'pmis/packages/contracts/src/shared/report-calendar.types.ts'],
+    ['pmis/apps/api/src/meetings/meetings.types.ts', 'pmis/packages/contracts/src/shared/meetings.types.ts'],
+    ['pmis/apps/api/src/messages/link-url.ts', 'pmis/packages/contracts/src/shared/link-url.ts'],
+    ['pmis/apps/api/src/platform/ui-pref-options.ts', 'pmis/packages/contracts/src/shared/ui-pref-options.ts'],
+    ['pmis/apps/api/src/qr/qr-labels.rules.ts', 'pmis/packages/contracts/src/shared/qr-labels.rules.ts'],
+    ['pmis/apps/api/src/registers/quality-capa.rules.ts', 'pmis/packages/contracts/src/shared/quality-capa.rules.ts'],
+    ['pmis/apps/api/src/reports/report-library.ts', 'pmis/packages/contracts/src/shared/report-library.ts'],
+    ['pmis/apps/api/src/reports/report-template.ts', 'pmis/packages/contracts/src/shared/report-template.ts'],
+    ['pmis/apps/api/src/wiki/wiki.types.ts', 'pmis/packages/contracts/src/shared/wiki.types.ts'],
+  ],
+  openapiUnserved: 29, // measured lines; audit text said 28
+  deadWebExports: 240,
+  shamEpmMentions: 126, // measured on main 7391012; PR5 (item 330) shrinks it to 46, then delete down
+  settingsTables: 18, // measured: distinct *settings* CREATE TABLE in migrations
+  distinctTriggers: 672, // measured: distinct CREATE TRIGGER names in migrations (audit 372 = live settings guard triggers, unified by 9999991)
+  controllerRoutes: 3060, // measured: @(Get|Post|Put|Patch|Delete) in api controllers (audit 254 = settings routes subset)
+};
+
+function walk(dir, exts, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) {
+      if (name !== 'node_modules' && name !== 'dist') walk(p, exts, out);
+    } else if (exts.some((e) => name.endsWith(e))) out.push(p);
+  }
+  return out;
+}
+
+export function checkEngines(root, baselines = BASELINES) {
+  const failures = [];
+  const counts = {};
+  const rel = (p) => relative(root, p).split('\\').join('/');
+  const apiSrc = join(root, 'pmis/apps/api/src');
+  const apiFiles = walk(apiSrc, ['.ts']);
+
+  // 1. engine duplication: outbox/queue tables in migrations
+  const migFiles = walk(join(root, 'pmis/apps/api/prisma/migrations'), ['.sql']);
+  const tables = new Set();
+  for (const f of migFiles) {
+    for (const m of readFileSync(f, 'utf8').matchAll(
+      /CREATE TABLE(?: IF NOT EXISTS)?\s+(?:public\.)?"?([a-z0-9_]*(?:outbox|queue|deliveries)[a-z0-9_]*)/gi)) {
+      tables.add(m[1].toLowerCase());
+    }
+  }
+  counts.outboxTables = tables.size;
+  for (const t of tables) {
+    if (!baselines.outboxTables.includes(t)) {
+      failures.push(`new outbox/queue table ${t}: ride automation_event_outbox or an existing channel (engines guard 1)`);
+    }
+  }
+
+  // 2 + 6 + 7 + 8 over api/src
+  let intervalFiles = 0; let intervalCalls = 0; let unsafe = 0; let shamExternal = 0;
+  for (const f of apiFiles) {
+    const r = rel(f);
+    const text = readFileSync(f, 'utf8');
+    const calls = (text.match(/\bsetInterval\s*\(/g) || []).length;
+    if (calls > 0 && !r.endsWith('jobs/unified-scheduler.ts')) {
+      intervalFiles += 1; intervalCalls += calls;
+    }
+    unsafe += (text.match(/\$(?:query|execute)RawUnsafe/g) || []).length;
+    if (/\.controller\.ts$/.test(r) && (/Number\s*\([^)]*\blimit\b/.test(text)
+        || (/['"]limit['"]/.test(text) && !text.includes('parseLimit') && /Number\s*\(/.test(text)))) {
+      failures.push(`${r}: limit query parsed without parseLimit (engines guard 6)`);
+    }
+    shamExternal += (text.match(/Sham EPM/g) || []).length;
+  }
+  counts.setIntervalFiles = intervalFiles;
+  counts.setIntervalCalls = intervalCalls;
+  counts.rawUnsafe = unsafe;
+  counts.shamEpmMentions = shamExternal;
+  if (intervalFiles > baselines.setIntervalFiles || intervalCalls > baselines.setIntervalCalls) {
+    failures.push(`setInterval grew to ${intervalCalls} calls/${intervalFiles} files (baseline ${baselines.setIntervalCalls}/${baselines.setIntervalFiles}): register on unifiedScheduler (engines guard 2)`);
+  }
+  if (unsafe > 0) failures.push(`raw SQL unsafe calls: ${unsafe}, must stay 0 (engines guard 8)`);
+  if (shamExternal > baselines.shamEpmMentions) {
+    failures.push(`external Sham EPM mentions grew to ${shamExternal} (baseline ${baselines.shamEpmMentions}) (engines guard 7)`);
+  }
+
+  // 3. contracts twins byte-identical (only where both halves exist)
+  let twinsChecked = 0;
+  for (const [a, b] of baselines.contractsTwins) {
+    const pa = join(root, a); const pb = join(root, b);
+    if (!existsSync(pa) || !existsSync(pb)) {
+      failures.push(`contracts twin half missing: ${a} / ${b} (engines guard 3)`);
+      continue;
+    }
+    twinsChecked += 1;
+    if (readFileSync(pa, 'utf8') !== readFileSync(pb, 'utf8')) {
+      failures.push(`contracts twin drift: ${a} != ${b} (engines guard 3)`);
+    }
+  }
+  counts.contractsTwinsChecked = twinsChecked;
+
+  // 4 + 5. shrink-only baselines
+  const openapiBaseline = join(root, 'pmis/tools/checks/openapi-routes-baseline.txt');
+  if (!existsSync(openapiBaseline)) failures.push('openapi-routes-baseline.txt missing (engines guard 4)');
+  if (existsSync(openapiBaseline)) {
+    const rows = readFileSync(openapiBaseline, 'utf8').split('\n')
+      .filter((l) => /^(GET|POST|PUT|PATCH|DELETE) \//.test(l)).length;
+    counts.openapiUnserved = rows;
+    if (rows > baselines.openapiUnserved) {
+      failures.push(`openapi unserved operations grew to ${rows} (baseline ${baselines.openapiUnserved}) (engines guard 4)`);
+    }
+  }
+  const deadBaseline = join(root, 'pmis/tools/checks/dead-web-exports-baseline.txt');
+  if (!existsSync(deadBaseline)) failures.push('dead-web-exports-baseline.txt missing (engines guard 5)');
+  if (existsSync(deadBaseline)) {
+    const rows = readFileSync(deadBaseline, 'utf8').split('\n').filter(Boolean).length;
+    counts.deadWebExports = rows;
+    if (rows > baselines.deadWebExports) {
+      failures.push(`dead web exports baseline grew to ${rows} (baseline ${baselines.deadWebExports}) (engines guard 5)`);
+    }
+  }
+
+  // 9. docs automation pair
+  const mapDoc = existsSync(join(root, 'pmis/docs/reference/relations-map.md'));
+  const generator = existsSync(join(root, 'pmis/tools/quality/architecture/generate-diagrams.mjs'));
+  counts.docsPair = mapDoc && generator ? 'present' : 'partial';
+  if (mapDoc !== generator) {
+    failures.push('relations-map.md / generate-diagrams.mjs pair broken (engines guard 9)');
+  }
+
+  // 10. unification ratchets: settings tables / triggers / routes only shrink
+  const settingsTables = new Set();
+  const triggerNames = new Set();
+  for (const f of migFiles) {
+    const text = readFileSync(f, 'utf8');
+    for (const m of text.matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+(?:public\.)?"?([a-z0-9_]*settings[a-z0-9_]*)/gi)) settingsTables.add(m[1].toLowerCase());
+    for (const m of text.matchAll(/CREATE TRIGGER\s+([a-z0-9_]+)/gi)) triggerNames.add(m[1].toLowerCase());
+  }
+  counts.settingsTables = settingsTables.size;
+  counts.distinctTriggers = triggerNames.size;
+  let routes = 0;
+  for (const f of apiFiles) {
+    if (/\.controller\.ts$/.test(rel(f))) routes += (readFileSync(f, 'utf8').match(/@(?:Get|Post|Put|Patch|Delete)\(/g) || []).length;
+  }
+  counts.controllerRoutes = routes;
+  if (settingsTables.size > baselines.settingsTables) failures.push(`settings tables grew to ${settingsTables.size} (baseline ${baselines.settingsTables}): declare in settings_registry (engines guard 10)`);
+  if (triggerNames.size > baselines.distinctTriggers) failures.push(`distinct triggers grew to ${triggerNames.size} (baseline ${baselines.distinctTriggers}): emit through automation_emit_event (engines guard 10)`);
+  if (routes > baselines.controllerRoutes) failures.push(`controller routes grew to ${routes} (baseline ${baselines.controllerRoutes}): reuse an existing door (engines guard 10)`);
+
+  return { failures, counts };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const root = resolve(process.argv[2] || join(fileURLToPath(import.meta.url), '..', '..', '..', '..'));
+  const { failures, counts } = checkEngines(root);
+  console.log('engines guards counts:', JSON.stringify(counts));
+  if (failures.length) {
+    for (const f of failures) console.error('FAIL', f);
+    process.exit(1);
+  }
+  console.log('engines guards: ok');
+}

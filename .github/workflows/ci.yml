@@ -699,6 +699,12 @@ jobs:
         run: |
           node pmis/tools/checks/check-unification-guards.mjs
           node --test pmis/tools/checks/check-unification-guards.test.mjs
+      # Engines guards (item 333): no new outbox/queue table, setInterval,
+      # contracts-twin drift, OpenAPI/dead-export/Sham growth, raw unsafe SQL.
+      - name: Engines guards (item 333)
+        run: |
+          node pmis/tools/checks/check-engines-guards.mjs
+          node --test pmis/tools/checks/check-engines-guards.test.mjs
 
   rls-gate:
     name: RLS coverage
