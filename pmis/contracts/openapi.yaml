@@ -4,6 +4,7 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - Contract cleanup (2026-12-28): removed 19 unused components with no $ref and no operation (parameters FormId, FormKindPath; schemas Setting, GeneratedFormInput, GeneratedFormPatch, VoidFormRequest, VoidFormResult, FormTemplate, NotificationPreference, MilestonePipeline, KpiByRegion, DelayAttribution, HealthIndex, FinalClosureKpi, GeneratedForm, RegionKpi, DelayAttributionRow, GeneratedFormFields, FormLine) left behind by earlier operation removals; Spectral oas3-unused-component warnings 14 to 0. No path, operation, permission or behaviour change; info.version unchanged.
     - 0.15.999695 (2026-12-25, migration 999695, mirror `db/sql/999695_change_control_loop.sql`): change_control loop closure (gap 1 of 6). Submit/approve of a change_control record evaluates the Authority & Tolerance Matrix in the database; inside tolerance the L2 approval stands, outside it a steering submission linked to the record opens at submit and final approval waits for the approved signed steering decision with its existing baseline effect delivered. Final approval applies the change in the same transaction: PMO projection folded onto the one register record, a draft baseline opened from the approved one (or the steering-frozen baseline linked; the loop never approves a baseline itself), planned costs with the cost impact for EVM, one linked risks entry, and one transactional Outbox event; the transition response carries `change_control_loop`. CCB holes closed: gate enforcement only on the project/gate the change names by a board chair/member, no direct approved/rejected/implemented minting through the save door, deciding requires board chair/member membership, What-If governance links require project/site belonging, and AI record reads require the record module permission on top of the ai_read scope. No new path, table, engine or committee.
     - 0.15.12730 (2026-12-24, migration 12730 + guard 999682, mirrors `db/sql/12730_contractors_vendors_portal_workspace.sql` and `db/sql/999682_contractors_portal_registry_guard.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
@@ -73842,18 +73843,6 @@ components:
       required: true
       description: Import batch.
       schema: {type: string, format: uuid}
-    FormId:
-      name: form_id
-      in: path
-      required: true
-      description: Generated form.
-      schema: {type: string, format: uuid}
-    FormKindPath:
-      name: form_kind
-      in: path
-      required: true
-      description: Form kind.
-      schema: {$ref: '#/components/schemas/FormKind'}
     SequenceKey:
       name: sequence_key
       in: path
@@ -82017,16 +82006,6 @@ components:
         batch_row: { type: [string, 'null'], format: uuid }
         chain_seq: { type: [integer, 'null'], format: int64, description: 'Position in the hash chain (null only for a row that bypassed sealing).' }
 
-    # ---------------------------------------------------------- settings
-    Setting:
-      type: object
-      required: [key, value]
-      properties:
-        key: { type: string, examples: [require_mfa, stepup_max_age_seconds, geofence_radius_m, parallel_run_start, legacy_master_import_until] }
-        value: {}
-        description: { type: [string, 'null'] }
-        updated_by: { $ref: '#/components/schemas/UserRef' }
-        updated_at: { type: string, format: date-time }
     SlaStartEvent:
       type: string
       minLength: 1
@@ -96130,116 +96109,6 @@ components:
         published_version: { type: integer }
         affected_open_tasks: { type: integer, description: 'For the confirmation dialog; approved tasks are never touched.' }
     # ---------------------------------------------------------- generated forms
-    FormLine:
-      type: object
-      required: [item_id, qty]
-      properties:
-        item_id: { type: string, format: uuid }
-        description: { type: string }
-        uom: { type: string }
-        qty_approved: { type: [number, 'null'] }
-        qty: { type: number, description: 'Dispatched (DN) or returned (RN) quantity.' }
-        serials: { type: array, items: { type: string } }
-        remarks: { type: [string, 'null'] }
-    GeneratedFormFields:
-      type: object
-      properties:
-        contractor_id: { type: [string, 'null'], format: uuid }
-        po_wo_ref: { type: [string, 'null'] }
-        warehouse: { type: [string, 'null'] }
-        lines: { type: array, items: { $ref: '#/components/schemas/FormLine' }, description: 'DN and RN. Only lines with a quantity are printed.' }
-        blank_rows: { type: integer, minimum: 0, description: 'Defaults to the form template setting.' }
-        reference_form_id: { type: [string, 'null'], format: uuid, description: 'FAC references its PAC; filled automatically when omitted.' }
-        notes: { type: [string, 'null'] }
-    GeneratedFormInput:
-      allOf:
-        - $ref: '#/components/schemas/GeneratedFormFields'
-        - type: object
-          required: [form_kind, site_id]
-          properties:
-            form_kind: { $ref: '#/components/schemas/FormKind' }
-            site_id: { type: string, format: uuid }
-    GeneratedFormPatch:
-      allOf:
-        - $ref: '#/components/schemas/GeneratedFormFields'
-        - type: object
-          minProperties: 1
-    GeneratedForm:
-      allOf:
-        - $ref: '#/components/schemas/GeneratedFormFields'
-        - type: object
-          required: [id, form_kind, site_id, site_code, status, version]
-          properties:
-            id: { type: string, format: uuid }
-            form_kind: { $ref: '#/components/schemas/FormKind' }
-            site_id: { type: string, format: uuid }
-            site_code: { type: string }
-            region_id: { $ref: '#/components/schemas/RegionId' }
-            status: { type: string, enum: [prepared, generated, voided] }
-            number: { type: [string, 'null'], examples: ['DN-CW-TR-2026-0001'] }
-            template_version: { type: [integer, 'null'] }
-            contractor: { $ref: '#/components/schemas/ExternalPartyRef' }
-            boq_lines: { type: array, items: { $ref: '#/components/schemas/FormLine' }, description: 'PAC only: net quantities on site (DN minus RN).' }
-            snags: { type: array, items: { $ref: '#/components/schemas/Snag' }, description: 'PAC and snag list.' }
-            signatories:
-              type: array
-              description: Names and positions from the Responsibility Matrix. Signatures stay blank.
-              items:
-                type: object
-                properties:
-                  label: { type: string }
-                  user: { $ref: '#/components/schemas/UserRef' }
-                  position: { type: [string, 'null'] }
-            guard:
-              type: object
-              description: Why generation is blocked, if it is.
-              properties:
-                can_generate: { type: boolean }
-                open_snag_count: { type: integer }
-                code: { oneOf: [{ $ref: '#/components/schemas/ErrorCode' }, { type: 'null' }] }
-            qr_url: { type: [string, 'null'] }
-            pdf_file_id: { type: [string, 'null'], format: uuid }
-            slot_id: { type: [string, 'null'], format: uuid, description: 'Slot that receives the signed scan.' }
-            generated_at: { type: [string, 'null'], format: date-time }
-            generated_by: { $ref: '#/components/schemas/UserRef' }
-            voided_at: { type: [string, 'null'], format: date-time }
-            void_reason: { type: [string, 'null'] }
-            replaced_by_id: { type: [string, 'null'], format: uuid }
-            replaces_id: { type: [string, 'null'], format: uuid }
-            stock_movement_id: { type: [string, 'null'], format: uuid }
-            version: { type: integer }
-    VoidFormRequest:
-      allOf:
-        - $ref: '#/components/schemas/WithReason'
-        - type: object
-          properties:
-            reissue: { type: boolean, default: false, description: 'Also generate a replacement with a new number from the same data.' }
-    VoidFormResult:
-      type: object
-      required: [voided]
-      properties:
-        voided: { $ref: '#/components/schemas/GeneratedForm' }
-        reissued: { oneOf: [{ $ref: '#/components/schemas/GeneratedForm' }, { type: 'null' }] }
-    FormTemplate:
-      type: object
-      required: [form_kind, current_version, versions]
-      properties:
-        form_kind: { $ref: '#/components/schemas/FormKind' }
-        name_en: { type: string }
-        current_version: { type: integer }
-        blank_rows_default: { type: integer }
-        placeholders: { type: array, items: { type: string }, description: 'Bindings the HTML template may use.' }
-        versions:
-          type: array
-          items:
-            type: object
-            required: [version, uploaded_at]
-            properties:
-              version: { type: integer }
-              uploaded_at: { type: string, format: date-time }
-              uploaded_by: { $ref: '#/components/schemas/UserRef' }
-              reason: { type: [string, 'null'] }
-              file_id: { type: string, format: uuid }
     NumberSequence:
       type: object
       required: [key, pattern, reset, next_value, version]
@@ -98832,14 +98701,6 @@ components:
         category: {type: string}
         blocker_reason: {type: [string, 'null']}
         open_blocking_tasks: {type: integer}
-    NotificationPreference:
-      type: object
-      required: [kind, in_app, email]
-      properties:
-        kind: { $ref: '#/components/schemas/NotificationKind' }
-        in_app: { type: boolean }
-        email: { type: boolean }
-        locked: { type: boolean, description: 'true = mandatory for security or workflow; cannot be switched off.' }
     SystemLogEntry:
       type: object
       required: [id, at, level, source, message]
@@ -98901,68 +98762,6 @@ components:
         weight_group: { type: [string, 'null'] }
         task_weight_sum: { type: [number, 'null'], description: '0.15.10570: sum of the weights of its counting tasks, shown next to the milestone weight.' }
         task_weight_tasks: { type: [integer, 'null'] }
-    MilestonePipeline:
-      type: object
-      required: [meta, nodes]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        nodes: { type: array, items: { $ref: '#/components/schemas/MilestonePipelineNode' } }
-    RegionKpi:
-      type: object
-      required: [region_id, sites_total, completed, in_progress, late, progress_pct]
-      properties:
-        region_id: { $ref: '#/components/schemas/RegionId' }
-        region_name: { type: string }
-        sites_total: { type: integer }
-        completed: { type: integer }
-        in_progress: { type: integer }
-        late: { type: integer }
-        no_holder: { type: integer, description: 'Tasks with no eligible holder.' }
-        progress_pct: { type: number }
-        health_score: { type: [number, 'null'] }
-        site_health: { type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.4918. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).' }
-        by_milestone: { type: object, additionalProperties: { type: integer }, description: 'Sites that reached each milestone, by code.' }
-        by_milestone_detail: { type: object, additionalProperties: { type: object, properties: { done: { type: integer }, counts_in_weight: { type: boolean }, weight_value: { type: [number, 'null'] }, weight_group: { type: [string, 'null'] }, task_weight_sum: { type: [number, 'null'] }, task_weight_tasks: { type: [integer, 'null'] } } }, description: '0.15.10570: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights.' }
-    KpiByRegion:
-      type: object
-      required: [meta, items]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        items: { type: array, items: { $ref: '#/components/schemas/RegionKpi' } }
-    DelayAttributionRow:
-      type: object
-      required: [party, late_tasks, late_working_days, share_pct]
-      properties:
-        party: { type: string, description: 'Responsible party (for example A&T Global, GECOL, HLC, Sham CW).' }
-        external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
-        late_tasks: { type: integer }
-        late_working_days: { type: integer }
-        share_pct: { type: number }
-    DelayAttribution:
-      type: object
-      required: [meta, items]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        items: { type: array, items: { $ref: '#/components/schemas/DelayAttributionRow' } }
-    HealthIndex:
-      type: object
-      required: [meta, score, band, components]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        score: { type: number, minimum: 0, maximum: 100 }
-        band: { type: string, enum: [green, amber, red] }
-        components:
-          type: array
-          items:
-            type: object
-            required: [code, name_en, weight, value, contribution]
-            properties:
-              code: { type: string }
-              name_en: { type: string }
-              weight: { type: number }
-              value: { type: number }
-              contribution: { type: number }
-        by_region: { type: array, items: { type: object, properties: { region_id: { $ref: '#/components/schemas/RegionId' }, score: { type: number }, band: { type: string, enum: [green, amber, red] } } } }
     FinalClosureAging:
       type: object
       required: [count]
@@ -98978,16 +98777,6 @@ components:
               site_id: { type: string, format: uuid }
               site_code: { type: string }
               age_days: { type: integer }
-    FinalClosureKpi:
-      type: object
-      required: [meta, sites_total, sites_closed, closed_pct, pending_cw_fac, pending_te_fac]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        sites_total: { type: integer }
-        sites_closed: { type: integer }
-        closed_pct: { type: number }
-        pending_cw_fac: { $ref: '#/components/schemas/FinalClosureAging' }
-        pending_te_fac: { $ref: '#/components/schemas/FinalClosureAging' }
     ProjectStatusActivity:
       type: object
       required: [code, name_en, weight, progress_pct]
