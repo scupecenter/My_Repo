@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { TickingJobService } from '../platform/ticking-job.service';
 import { gated } from '../jobs/job-gate';
 import { applyContext, jobContext } from '../common/context';
 import { Prisma } from '../generated/prisma/client';
@@ -21,19 +22,14 @@ type J = Record<string, unknown>;
  * provider calls and the body sanitizing (the same allow-list as the Library forms, W5).
  */
 @Injectable()
-export class MailboxService implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly log = new Logger('Mailbox');
-  private timer: NodeJS.Timeout | undefined;
-  constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+export class MailboxService extends TickingJobService {
+  constructor(db: DbService, @Inject(APP_CONFIG) config: AppConfig) { super(db, 'Mailbox', config, 60_000); }
 
   /** INT-07: automatic sync for due accounts (job mailbox_sync, seeded OFF until enabled in Settings). */
-  onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'mailbox_sync', () => this.syncDue())
-      .catch((e: unknown) => this.log.warn(`mailbox_sync failed: ${e instanceof Error ? e.message : 'error'}`)), 60_000);
-    this.timer.unref();
+  protected tick(): void {
+    void gated(this.db, 'mailbox_sync', () => this.syncDue())
+      .catch((e: unknown) => this.log.warn(`mailbox_sync failed: ${e instanceof Error ? e.message : 'error'}`));
   }
-  onModuleDestroy(): void { if (this.timer) clearInterval(this.timer); this.timer = undefined; }
 
   /** Claim due accounts (SKIP LOCKED in the door), sync each as the signed job, record outcome/backoff. */
   async syncDue(): Promise<{ claimed: number; ok: number; failed: number }> {

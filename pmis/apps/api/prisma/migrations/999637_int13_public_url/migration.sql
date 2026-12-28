@@ -1,4 +1,4 @@
--- 12916 INT-13: system.public_url in Settings (env fallback in API), audit-anchor sealed settings.
+-- 999637 INT-13: system.public_url in Settings (env fallback in API), audit-anchor sealed settings.
 CREATE TABLE IF NOT EXISTS public.audit_anchor_settings (
   id integer PRIMARY KEY CHECK (id=1), url text, secret_enc text,
   last_test_status text, last_test_at timestamptz, updated_at timestamptz NOT NULL DEFAULT now());
@@ -25,18 +25,12 @@ BEGIN
       'last_test_status', last_test_status, 'last_test_at', last_test_at)
       FROM public.audit_anchor_settings WHERE id=1));
 END $$;
-CREATE OR REPLACE FUNCTION public.admin_set_public_url(p_url text, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v text := rtrim(btrim(coalesce(p_url,'')), '/'); v_before jsonb;
-BEGIN
-  IF NOT public.app_user_is_system_admin(public.app_actor()) THEN
-    RAISE EXCEPTION 'system admin required' USING ERRCODE='insufficient_privilege'; END IF;
-  IF v !~ '^https://[^/\s]+$' THEN RAISE EXCEPTION 'https origin required' USING ERRCODE='check_violation'; END IF;
-  IF char_length(btrim(coalesce(p_reason,''))) < 3 THEN RAISE EXCEPTION 'reason required' USING ERRCODE='check_violation'; END IF;
-  SELECT value INTO v_before FROM public.settings WHERE key='system.public_url';
-  INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('system.public_url', to_jsonb(v), 'Public address (INT-13); env is fallback only.', now())
-  ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=now();
-  PERFORM public.ext_audit('public_url_update','setting','system.public_url', v_before, to_jsonb(v), btrim(p_reason));
-  RETURN public.system_public_url_json();
+DROP FUNCTION IF EXISTS public.admin_set_public_url(text, text);
+-- INT-13: declared once in the registry; writes go through admin_save_setting.
+DO $$ BEGIN
+  IF to_regclass('public.settings_registry') IS NULL THEN RETURN; END IF;
+  INSERT INTO public.settings_registry
+    (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+    ('system.public_url','system','text','""'::jsonb,'admin_save_setting','/settings/data/system-values','Public address used in mail and share links; empty falls back to the server value.','999637 INT-13',now(),ARRAY['global'],'{"max_length":300}'::jsonb,'{"control":"text","section":"data/system-values","label_en":"Public address","label_ar":"العنوان العام","order":10}'::jsonb,'{"reason_required":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/data/system-values","en":"System values","ar":"قيم النظام"}]'::jsonb)
+  ON CONFLICT (key) DO NOTHING;
 END $$;

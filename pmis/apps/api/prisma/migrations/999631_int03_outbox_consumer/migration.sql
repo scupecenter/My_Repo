@@ -1,4 +1,4 @@
--- 12910 INT-03: automation drain must never consume other workers' deliveries.
+-- 999631 INT-03: automation drain must never consume other workers' deliveries.
 -- consumer column + writer trigger (covers every writer, incl. open carriers) + drain filter.
 ALTER TABLE IF EXISTS public.automation_event_outbox
   ADD COLUMN IF NOT EXISTS consumer text NOT NULL DEFAULT 'automation';

@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { TickingJobService } from '../../platform/ticking-job.service';
 import { DbService } from '../../db/db.service';
 import { gated } from '../../jobs/job-gate';
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -21,7 +22,7 @@ import {
 import { StepUpService } from '../../auth/step-up.service';
 import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
-import { visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
+import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
 
@@ -206,24 +207,20 @@ const callbackBody = z.object({
  * database (admin.settings permission + forced RLS there).
  */
 @Injectable()
-export class IntegrationFrameworkService implements OnApplicationBootstrap, OnModuleDestroy {
+export class IntegrationFrameworkService extends TickingJobService {
   private readonly itsmLog = new Logger('ItsmSync');
-  private itsmTimer: NodeJS.Timeout | undefined;
   constructor(
     private readonly doorSvc: DbDoorService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(APP_CONFIG) config: AppConfig,
     private readonly stepUp: StepUpService,
-    private readonly db: DbService,
-  ) {}
+    db: DbService,
+  ) { super(db, 'ItsmSync', config, 60_000); }
 
   /** INT-06: scheduled ServiceNow/Zendesk sync (job itsm_sync, seeded OFF until enabled). */
-  onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
-    this.itsmTimer = setInterval(() => void gated(this.db, 'itsm_sync', () => this.itsmSyncTick())
-      .catch((e: unknown) => this.itsmLog.warn(`itsm_sync failed: ${e instanceof Error ? e.message : 'error'}`)), 60_000);
-    this.itsmTimer.unref();
+  protected tick(): void {
+    void gated(this.db, 'itsm_sync', () => this.itsmSyncTick())
+      .catch((e: unknown) => this.itsmLog.warn(`itsm_sync failed: ${e instanceof Error ? e.message : 'error'}`));
   }
-  onModuleDestroy(): void { if (this.itsmTimer) clearInterval(this.itsmTimer); this.itsmTimer = undefined; }
 
   /** Claim consumer='itsm' deliveries exactly once and push each to its provider. */
   async itsmSyncTick(): Promise<{ claimed: number; sent: number; failed: number }> {
@@ -950,7 +947,15 @@ export class IntegrationFrameworkService implements OnApplicationBootstrap, OnMo
   }
   async setPublicUrl(raw: unknown): Promise<Json> {
     const b = parse(z.object({ url: z.string().trim().url().max(500), reason }).strict(), raw);
-    return this.door(Prisma.sql`SELECT admin_set_public_url(${b.url}::text, ${b.reason}::text) AS j`);
+    const origin = b.url.replace(/\/+$/, '');
+    if (!/^https:\/\/[^/\s]+$/.test(origin)) {
+      throw problems.validation([{ path: '/url', code: 'invalid', message: 'An https origin without a path is required.' }]);
+    }
+    // INT-13: declared in settings_registry (999637) and written through
+    // the one settings engine door, never a per-key admin_set_* door.
+    await this.door(Prisma.sql`SELECT admin_save_setting('system.public_url'::text, 'global'::text,
+      NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(origin)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
+    return this.publicUrl();
   }
 
   /** INT-11: run acceptance proofs and record them as system state (stale on config change). */

@@ -1,4 +1,4 @@
--- 12911 INT-17/INT-16: seed scheduler codes; one guided switch activates the matching loop.
+-- 999632 INT-17/INT-16: seed scheduler codes; one guided switch activates the matching loop.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
              WHERE n.nspname='public' AND c.relname='job_registry' AND c.relkind IN ('r','p')) THEN

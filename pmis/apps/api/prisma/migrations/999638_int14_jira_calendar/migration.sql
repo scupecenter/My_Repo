@@ -1,4 +1,4 @@
--- 12917 INT-14: one Jira owner (sealed Settings connection); calendar one link table.
+-- 999638 INT-14: one Jira owner (sealed Settings connection); calendar one link table.
 CREATE TABLE IF NOT EXISTS public.calendar_links (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   scope text NOT NULL CHECK (scope IN ('org','user')),

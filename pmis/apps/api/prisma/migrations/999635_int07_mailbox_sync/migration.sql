@@ -1,4 +1,4 @@
--- 12914 INT-07: mailbox automatic sync claim/record (job door, SKIP LOCKED, backoff, error after N).
+-- 999635 INT-07: mailbox automatic sync claim/record (job door, SKIP LOCKED, backoff, error after N).
 ALTER TABLE IF EXISTS public.mail_accounts
   ADD COLUMN IF NOT EXISTS sync_interval_minutes integer NOT NULL DEFAULT 15
     CHECK (sync_interval_minutes BETWEEN 1 AND 1440),

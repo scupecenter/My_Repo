@@ -1,4 +1,4 @@
--- 12912 INT-11: connector acceptance as system state; config change makes proof stale.
+-- 999633 INT-11: connector acceptance as system state; config change makes proof stale.
 CREATE TABLE IF NOT EXISTS public.connector_acceptance_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   kind text NOT NULL CHECK (kind ~ '^[a-z][a-z0-9_-]{1,60}$'),

@@ -70,7 +70,7 @@ export class AiVisualService {
     if (settings.emergency_stop) return { skipped: true, status: "emergency_stop" };
     const key = String(row.storage_key ?? "");
     if (!key) throw new Error("queued inspection has no stored photo");
-    const bytes = await this.storage.readPlain(key);
+    const bytes = await this.storage.store.readPlain(key);
     const mime = String(row.mime_type ?? "image/jpeg") as ImageIn["mime"];
     return this.runDraft(id, [{ filename: String(row.photo_name ?? "photo"), mime,
       content_base64: bytes.toString("base64") }], undefined,

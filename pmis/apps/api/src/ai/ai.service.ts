@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
+import { TickingJobService } from "../platform/ticking-job.service";
 import { gated } from "../jobs/job-gate";
 import { Prisma } from "../generated/prisma/client";
 import { ProblemException } from "../common/problem";
@@ -230,28 +231,24 @@ export interface AiState extends Record<string, unknown> {
  * already see, and the client only sends text.
  */
 @Injectable()
-export class AiService implements OnApplicationBootstrap, OnModuleDestroy {
+export class AiService extends TickingJobService {
   private readonly evalLog = new Logger('AiEval');
-  private evalTimer: NodeJS.Timeout | undefined;
   /** Item 138 circuit breaker state per provider kind (gateway-local). */
   private readonly breaker = new Map<string, { failures: number; opened_at: number | null }>();
   constructor(
-    private readonly db: DbService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    db: DbService,
+    @Inject(APP_CONFIG) config: AppConfig,
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly syslog: SyslogService,
     @Optional() private readonly registry81?: AiRegistry81Service,
-  ) {}
+  ) { super(db, 'AiEval', config, 3_600_000); }
 
   /** INT-18: weekly scheduled evaluation (job ai_eval_scheduled, seeded OFF; cost-capped by governance). */
-  onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
-    this.evalTimer = setInterval(() => void gated(this.db, 'ai_eval_scheduled', () => this.evalScheduled())
-      .catch((e: unknown) => this.evalLog.warn(`ai_eval_scheduled failed: ${e instanceof Error ? e.message : 'error'}`)), 3_600_000);
-    this.evalTimer.unref();
+  protected tick(): void {
+    void gated(this.db, 'ai_eval_scheduled', () => this.evalScheduled())
+      .catch((e: unknown) => this.evalLog.warn(`ai_eval_scheduled failed: ${e instanceof Error ? e.message : 'error'}`));
   }
-  onModuleDestroy(): void { if (this.evalTimer) clearInterval(this.evalTimer); this.evalTimer = undefined; }
 
   /** Runs every golden set once when due (weekly, or after a model/prompt/provider change marks it due). */
   async evalScheduled(): Promise<{ ran: number; skipped: string | null }> {

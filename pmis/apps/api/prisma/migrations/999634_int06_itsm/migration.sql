@@ -1,4 +1,4 @@
--- 12913 INT-06: ITSM cursor/nonce state, ticket trigger enqueue (consumer='itsm'), claim/record doors.
+-- 999634 INT-06: ITSM cursor/nonce state, ticket trigger enqueue (consumer='itsm'), claim/record doors.
 CREATE TABLE IF NOT EXISTS public.itsm_sync_state (
   connection_key text PRIMARY KEY, cursor text, last_sync_at timestamptz,
   last_error text, dead_letters integer NOT NULL DEFAULT 0, updated_at timestamptz NOT NULL DEFAULT now());

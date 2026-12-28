@@ -1,4 +1,4 @@
--- 12918 REL-22/INT-10: O&M connector sources (many, per region), persisted agent state, bridge subscriptions.
+-- 999639 REL-22/INT-10: O&M connector sources (many, per region), persisted agent state, bridge subscriptions.
 CREATE TABLE IF NOT EXISTS public.om_connector_sources (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   kind text NOT NULL CHECK (kind IN ('snmp','syslog','oss','kafka','mqtt')),
