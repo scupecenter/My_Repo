@@ -235,3 +235,17 @@ describe('Registers reachable from the navigation', () => {
     if (key === 'as_built') { await userEvent.click(screen.getByTestId('more-menu')); expect(await screen.findByTestId('register-asbuilt-items')).toBeInTheDocument(); }
   });
 });
+
+describe('Spare parts custody and material reconciliation (999730)', () => {
+  it('shows the spare allocation and reconciliation variance in the Flow tab', async () => {
+    await signIn('pm');
+    show('/warehouse', 'en');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-flow'));
+    const spare = await screen.findByTestId('wh-spare-ODF-02');
+    expect(within(spare).getByText('DELIVERY')).toBeInTheDocument();
+    expect(within(spare).getByText('Transfer to O&M')).toBeInTheDocument();
+    expect(await screen.findByTestId('wh-recon-table')).toBeInTheDocument();
+    expect(screen.getByTestId('wh-recon-variance')).toHaveTextContent('Variance: 0');
+  });
+});

@@ -49,6 +49,8 @@ export interface DailyJobResult {
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
   assignmentLifecycleNotices?: number;
+  /** 999722: DLP expiry alerts (60/30/7) written by this run */
+  dlpAlerts?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
@@ -241,6 +243,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (expiring > 0) result.expiryNotices = expiring;
         const assignmentLifecycle = await this.fieldAssignmentLifecycle();
         if (assignmentLifecycle > 0) result.assignmentLifecycleNotices = assignmentLifecycle;
+        const dlpAlerts = await this.omDlpAlerts();
+        if (dlpAlerts > 0) result.dlpAlerts = dlpAlerts;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
         const overdue = await this.checklistOverdue();
@@ -864,6 +868,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('field assignment lifecycle failed');
       await this.syslog.write('error', 'field assignment lifecycle failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 999722: DLP expiry alerts at 60/30/7 days (setting om.handover; off by default). */
+  private async omDlpAlerts(): Promise<number> {
+    if (!(await this.jobEnabled('om_dlp_alerts'))) return 0;
+    const n = await this.runs.run('om_dlp_alerts', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT om_dlp_alerts_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('om dlp alerts failed');
+      await this.syslog.write('error', 'om dlp alerts failed', {});
       return 0;
     }
     return n;

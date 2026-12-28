@@ -47,7 +47,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'issues', name_en: 'Issue Log', actions: OPERATIONAL },
   { key: 'risks', name_en: 'Risk Register', actions: OPERATIONAL },
   { key: 'change_control', name_en: 'Change Control', actions: OPERATIONAL },
-  { key: 'readiness', name_en: 'Readiness and Handover', actions: OPERATIONAL },
+  { key: 'readiness', name_en: 'Readiness and Handover', screens: [{ key: 'readiness.handover', name_en: 'PAC/DLP/FAC handover' }], actions: OPERATIONAL }, // 999722 screen
   { key: 'as_built', name_en: 'As-Built', actions: OPERATIONAL },
   { key: 'meetings', name_en: 'Meetings', actions: OPERATIONAL },
   { key: 'dismantle', name_en: 'Dismantle', actions: OPERATIONAL },
@@ -60,6 +60,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
   // 999685 (item 178): QR labels over sites, warehouse lots/serials, tools, vehicles, as-built and deliverables; the entity module right still decides each label.
   { key: 'qr', name_en: 'QR labels', screens: [{ key: 'qr.labels', name_en: 'QR labels' }], actions: ['view', 'create', 'edit', 'export', 'view_audit'] },
+  // 999722: O&M core dual custody + Batch Handover over Site Hub; the sites module right still decides each site.
+  { key: 'om', name_en: 'Operations & Maintenance', screens: [{ key: 'om.core', name_en: 'O&M core' }, { key: 'om.handover', name_en: 'Batch Handover' }], actions: ['view', 'create', 'edit', 'approve', 'export', 'view_audit'] },
   { key: 'sms_connectors', name_en: 'SMS Connectors', actions: OPERATIONAL },
   { key: 'calendar_connectors', name_en: 'Calendar Connectors', actions: OPERATIONAL },
   { key: 'permit_to_work', name_en: 'Permit to Work', actions: OPERATIONAL },
