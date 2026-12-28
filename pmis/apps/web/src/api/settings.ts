@@ -949,7 +949,7 @@ export const useCreateAutomationFlow = () => {
 type OrchestrationSettings = import('./schema').components['schemas']['OrchestrationSettings'];
 export const useSetOrchestrationSettings = () => {
   const qc = useQueryClient();
-  return useMutation<OrchestrationSettings, ApiError, Omit<OrchestrationSettings, 'version'> & { reason: string }>({
+  return useMutation<OrchestrationSettings, ApiError, Omit<OrchestrationSettings, 'version'> & { reason: string; activation_level?: 'off' | 'notify_only' | 'assist' | 'full' }>({
     mutationFn: (body) => api.put('/settings/automation-flows/orchestration-settings', { body }),
     onSettled: () => refresh(qc, 'automationFlows'),
   });

@@ -194,7 +194,6 @@ export const CANDIDATE_VERBS = new Set([
   'provision',
   'quarantine',
   'rebuild',
-  'reconcile',
   'recover',
   'regenerate',
   'rehearse',
