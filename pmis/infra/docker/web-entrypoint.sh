@@ -6,7 +6,7 @@ set -euo pipefail
 . /opt/sham/tools/install/lib-csp.sh
 SERVER_NAME=${SERVER_NAME:-localhost}
 PUBLIC_HTTPS_PORT=${PUBLIC_HTTPS_PORT:-443}
-CSP_MODE=${CSP_MODE:-report-only}
+CSP_MODE=${CSP_MODE:-enforce}
 CERT_DIR=/certs
 if [[ ! -s $CERT_DIR/fullchain.pem || ! -s $CERT_DIR/privkey.pem ]]; then
   echo "No certificate in $CERT_DIR: making a self-signed one for $SERVER_NAME (replace it with your own files in that folder)."
