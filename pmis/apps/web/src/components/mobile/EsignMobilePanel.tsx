@@ -6,7 +6,7 @@ import {
   ESIGN_ENDPOINTS, ESIGN_LABELS, ESIGN_PROVIDERS, esignEnvelopeSummary,
   esignPageQuery, esignSigningAvailable, esignTerminal,
   type EsignEnvelopeSummary, type EsignProvider,
-} from '../../../connectmobile/src/esign';
+} from '../../../../connectmobile/src/esign';
 
 /**
  * Connect Mobile e-signature surface, rendered by the Capacitor app
