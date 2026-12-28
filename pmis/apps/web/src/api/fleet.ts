@@ -3,9 +3,9 @@ import { api, ApiError } from './client';
 import type { RegisterRecord } from './types';
 
 /** Contract 0.15.0: fleet availability, assignment readiness, booking extension and advance top-up. */
-export type FleetVehicle = { vehicle_id: string; plate_no: string; vehicle_type?: string | null; model?: string | null; home_region?: string | null; driver_name?: string | null };
+type FleetVehicle = { vehicle_id: string; plate_no: string; vehicle_type?: string | null; model?: string | null; home_region?: string | null; driver_name?: string | null };
 export type Readiness = { readiness: 'awaiting_vehicle' | 'awaiting_advance' | 'awaiting_both' | 'ready_to_mobilize' | null; ready_date?: string | null; approved: boolean };
-export type FleetQuery = { from?: string; to?: string; home_region?: string; vehicle_type?: string; exclude_booking_id?: string };
+type FleetQuery = { from?: string; to?: string; home_region?: string; vehicle_type?: string; exclude_booking_id?: string };
 
 export const useFleetAvailability = (q: FleetQuery) =>
   useQuery({
@@ -33,7 +33,7 @@ export const useTopUp = (id: string) => {
 };
 
 /** 0.15.803 (migration 0824): the field trip request - a vehicle and/or an advance from any plan step or visit. */
-export type TripRequest = {
+type TripRequest = {
   site_id: string;
   task_id?: string | null;
   engineer_user_ids: string[];
@@ -46,8 +46,8 @@ export type TripRequest = {
   note?: string | null;
 };
 export type TripReason = 'installation' | 'handover' | 'inspection' | 'warranty' | 'surprise' | 'theft' | 'other';
-export type TripResult = { field_trip_ref: string; bookings: { record_id: string; engineer: string }[]; advances: { record_id: string; engineer: string }[]; existing: { kind: string; engineer: string }[] };
-export type TripOpenItem = { kind: 'advance' | 'booking'; entity_id: string; label: string; state: string; amount: number | null };
+type TripResult = { field_trip_ref: string; bookings: { record_id: string; engineer: string }[]; advances: { record_id: string; engineer: string }[]; existing: { kind: string; engineer: string }[] };
+type TripOpenItem = { kind: 'advance' | 'booking'; entity_id: string; label: string; state: string; amount: number | null };
 
 export const useRequestTrip = () => {
   const qc = useQueryClient();
@@ -72,7 +72,7 @@ export const useTripOpen = (siteId: string | null, engineerId: string | null) =>
 type TripDotState = 'green' | 'yellow' | 'red';
 export type TripKindStatus = { record_id: string; state: TripDotState; holder: string | null; engineer: string | null };
 type TripBlockers = { procurement: boolean; access: boolean };
-export type TripStatus = { blockers?: TripBlockers; vehicle: TripKindStatus | null; advance: TripKindStatus | null; letter: TripKindStatus | null };
+type TripStatus = { blockers?: TripBlockers; vehicle: TripKindStatus | null; advance: TripKindStatus | null; letter: TripKindStatus | null };
 
 export const useTripStatus = (siteId: string | null) =>
   useQuery({

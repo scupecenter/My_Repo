@@ -16,14 +16,14 @@ import { PmoBaselineService } from "./pmo-baseline.service";
 export class PmoBaselineController {
   constructor(private readonly svc: PmoBaselineService) {}
 
-  @Get("orchestration/readiness/:project_id")
-  orchestrationReadiness(@Param("project_id") projectId: string) {
-    return this.svc.orchestrationReadiness(projectId);
-  }
-
   @Get("status")
-  status() {
-    return this.svc.status();
+  status(@Query("project_id") projectId?: string) {
+    // Engines guard 10 (routes only shrink): the project initiation
+    // orchestration readiness read rides this existing door as
+    // ?project_id=<uuid> instead of a new route; the database door keeps
+    // its membership/System-Admin check, and no baseline counters or
+    // settings are returned on that read.
+    return projectId ? this.svc.orchestrationReadiness(projectId) : this.svc.status();
   }
 
   @Get("versions")

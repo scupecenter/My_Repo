@@ -6,32 +6,32 @@ import type { components } from "./schema";
 type S = components["schemas"];
 
 /** PMO bundle J-3 (migrations 9680-9686): the baseline and measurement surface (chosen writer with cut-off date, cost matching and the earned-value gate, financial periods, the "unavailable" state, the timesheet actuals feed, the shared scenario identity, settings and counters). */
-export type PmoBaselineStatus = S["PmoBaselineStatus"];
-export type BaselineVersion = S["BaselineVersion"];
-export type BaselineVersions = S["BaselineVersions"];
-export type EvmStatus = S["EvmStatus"];
-export type EvmAvailability = S["EvmAvailability"];
-export type TaskProgress = S["TaskProgress"];
-export type ActualsSummary = S["ActualsSummary"];
-export type FinancialPeriod = S["FinancialPeriod"];
-export type FinancialPeriods = S["FinancialPeriods"];
-export type FinancialPeriodMatch = S["FinancialPeriodMatch"];
-export type PersonRate = S["PersonRate"];
-export type PmoScenario = S["PmoScenario"];
-export type PmoScenarios = S["PmoScenarios"];
-export type PmoBaselineCounters = S["PmoBaselineCounters"];
-export type PmoBaselineRollup = S["PmoBaselineRollup"];
-export type PmoBaselineCreateDraftInput = S["PmoBaselineCreateDraftInput"];
-export type PmoBaselineEntryInput = S["PmoBaselineEntryInput"];
-export type PmoBaselineApproveInput = S["PmoBaselineApproveInput"];
-export type PmoBaselineCostInput = S["PmoBaselineCostInput"];
-export type PmoBaselineReasonInput = S["PmoBaselineReasonInput"];
-export type FinancialPeriodInput = S["FinancialPeriodInput"];
-export type PersonRateInput = S["PersonRateInput"];
-export type PmoScenarioInput = S["PmoScenarioInput"];
-export type PmoScenarioLinkInput = S["PmoScenarioLinkInput"];
-export type PmoScenarioStatusInput = S["PmoScenarioStatusInput"];
-export type PmoBaselineRollupInput = S["PmoBaselineRollupInput"];
+type PmoBaselineStatus = S["PmoBaselineStatus"];
+type BaselineVersion = S["BaselineVersion"];
+type BaselineVersions = S["BaselineVersions"];
+type EvmStatus = S["EvmStatus"];
+type EvmAvailability = S["EvmAvailability"];
+type TaskProgress = S["TaskProgress"];
+type ActualsSummary = S["ActualsSummary"];
+type FinancialPeriod = S["FinancialPeriod"];
+type FinancialPeriods = S["FinancialPeriods"];
+type FinancialPeriodMatch = S["FinancialPeriodMatch"];
+type PersonRate = S["PersonRate"];
+type PmoScenario = S["PmoScenario"];
+type PmoScenarios = S["PmoScenarios"];
+type PmoBaselineCounters = S["PmoBaselineCounters"];
+type PmoBaselineRollup = S["PmoBaselineRollup"];
+type PmoBaselineCreateDraftInput = S["PmoBaselineCreateDraftInput"];
+type PmoBaselineEntryInput = S["PmoBaselineEntryInput"];
+type PmoBaselineApproveInput = S["PmoBaselineApproveInput"];
+type PmoBaselineCostInput = S["PmoBaselineCostInput"];
+type PmoBaselineReasonInput = S["PmoBaselineReasonInput"];
+type FinancialPeriodInput = S["FinancialPeriodInput"];
+type PersonRateInput = S["PersonRateInput"];
+type PmoScenarioInput = S["PmoScenarioInput"];
+type PmoScenarioLinkInput = S["PmoScenarioLinkInput"];
+type PmoScenarioStatusInput = S["PmoScenarioStatusInput"];
+type PmoBaselineRollupInput = S["PmoBaselineRollupInput"];
 
 const KEY = "pmoBaseline";
 
@@ -52,7 +52,7 @@ export const useProjectOrchestrationReadiness = (projectId: string) =>
     queryKey: [KEY, "orchestration-readiness", projectId],
     queryFn: () =>
       api.get<ProjectOrchestrationReadiness>(
-        `/pmo-baseline/orchestration/readiness/${projectId}`),
+        `/pmo-baseline/status?project_id=${encodeURIComponent(projectId)}`),
     enabled: projectId.length > 0,
   });
 

@@ -347,10 +347,14 @@ BEGIN
   IF (st ->> 'enabled')::boolean AND NOT public.app_is_seeding()
      AND NEW.status = 'active' AND (TG_OP = 'INSERT' OR OLD.status <> 'active') THEN
     r := public.project_orchestration_readiness(NEW.id);
-    IF NOT (r ->> 'ready')::boolean THEN
-      RAISE EXCEPTION 'project orchestration: activation refused, missing %',
-        (SELECT string_agg(x, ', ') FROM jsonb_array_elements_text(r -> 'missing') x)
-        USING ERRCODE = 'check_violation';
+    IF NOT coalesce((r ->> 'ready')::boolean, false) THEN
+      -- PMO-06 one guard (folded project_activation_chain_guard): refuse
+      -- exactly when readiness says not ready, naming its machine keys.
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/status', 'invalid',
+          'Activation refused by project orchestration; missing: '
+          || coalesce((SELECT string_agg(x, ', ') FROM jsonb_array_elements_text(r -> 'missing') x), '')
+          || '.'))));
     END IF;
   END IF;
   RETURN NEW;
@@ -364,6 +368,14 @@ CREATE OR REPLACE FUNCTION public.project_orchestration_project_event() RETURNS 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
+    -- Founding chain first (folded projects_initiation_orchestration
+    -- trigger): PLC package, plans, WBS, stage gates, steering, in the
+    -- same transaction as the project insert, by any door.
+    IF coalesce(current_setting('app.initiation_orchestration', true), '') <> '1'
+       AND NOT public.app_is_seeding()
+       AND to_regprocedure('public.project_initiation_orchestrate(uuid)') IS NOT NULL THEN
+      PERFORM public.project_initiation_orchestrate(NEW.id);
+    END IF;
     PERFORM public.project_orchestration_emit(NEW.id, 'project_created',
       'orchestration:project_created:' || NEW.id::text,
       jsonb_build_object('project_code', NEW.code, 'status', NEW.status));
@@ -384,6 +396,13 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE dom text;
 BEGIN
   IF NEW.project_id IS NULL THEN RETURN NEW; END IF;
+  -- Founding chain on package link/approval (folded
+  -- plc22_packages_initiation_orchestration trigger).
+  IF coalesce(current_setting('app.initiation_orchestration', true), '') <> '1'
+     AND NOT public.app_is_seeding()
+     AND to_regprocedure('public.project_initiation_orchestrate(uuid)') IS NOT NULL THEN
+    PERFORM public.project_initiation_orchestrate(NEW.project_id);
+  END IF;
   IF TG_OP = 'INSERT' OR NEW.status IS DISTINCT FROM OLD.status THEN
     PERFORM public.project_orchestration_emit(NEW.project_id, 'plc_package_' || NEW.status,
       'orchestration:plc_package:' || NEW.id::text || ':' || NEW.status || ':' || NEW.version::text,
@@ -402,7 +421,7 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS plc22_packages_orchestration_event ON public.plc22_initiation_packages;
 CREATE TRIGGER plc22_packages_orchestration_event
-  AFTER INSERT OR UPDATE OF status ON public.plc22_initiation_packages
+  AFTER INSERT OR UPDATE OF project_id, status ON public.plc22_initiation_packages
   FOR EACH ROW EXECUTE FUNCTION public.project_orchestration_package_event();
 
 CREATE OR REPLACE FUNCTION public.project_orchestration_plan_event() RETURNS trigger

@@ -8,8 +8,8 @@ export type MeetingUpsert = {
   title: string; body?: string; site_id?: string | null; starts_at: string; ends_at: string;
   provider?: 'none' | 'zoom' | 'google_meet' | 'teams' | 'other'; join_url?: string | null; location?: string | null;
 };
-export type MeetingCreate = MeetingUpsert & { participants: { user_id: string; role?: 'required' | 'optional' }[] };
-export type PresenceInput = { status: 'available' | 'busy' | 'away' | 'dnd'; message?: string | null; until?: string | null };
+type MeetingCreate = MeetingUpsert & { participants: { user_id: string; role?: 'required' | 'optional' }[] };
+type PresenceInput = { status: 'available' | 'busy' | 'away' | 'dnd'; message?: string | null; until?: string | null };
 
 const refreshMeetings = (qc: QueryClient) => { void qc.invalidateQueries({ queryKey: ['meetings'] }); };
 

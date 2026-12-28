@@ -41,8 +41,8 @@ export interface InboundSource {
   keys: InboundKey[];
   today: { accepted: number; dry_run: number; rejected: number; retry: number };
 }
-export interface InboundOverview { sources: InboundSource[] }
-export interface InboundRequest {
+interface InboundOverview { sources: InboundSource[] }
+interface InboundRequest {
   id: string;
   key_id: string | null;
   received_at: string;
@@ -54,7 +54,7 @@ export interface InboundRequest {
   attempts: number;
   can_retry: boolean;
 }
-export interface InboundSourceInput {
+interface InboundSourceInput {
   code: string;
   label: string;
   register_key: string;
@@ -114,7 +114,7 @@ export function useRetryInboundRequest() {
 export const previewInbound = (id: string, body: Record<string, unknown>) =>
   api.post<{ mapped: Record<string, unknown>; errors: string[]; register_key: string }>(`${BASE}/sources/${id}/preview`, { body: { body } });
 
-export interface InboundPullInput { pull_url: string | null; pull_interval_min: number; pull_token: string | null; clear_token: boolean; reason: string }
+interface InboundPullInput { pull_url: string | null; pull_interval_min: number; pull_token: string | null; clear_token: boolean; reason: string }
 export function useSaveInboundPull() {
   const qc = useQueryClient();
   return useMutation<InboundOverview, ApiError, { id: string; body: InboundPullInput }>({
@@ -142,7 +142,7 @@ export function useSaveInboundRetryPolicy() {
   });
 }
 
-export interface InboundProposal {
+interface InboundProposal {
   id: string;
   record_id: string;
   patch: Record<string, unknown>;

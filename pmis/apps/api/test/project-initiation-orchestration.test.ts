@@ -344,7 +344,7 @@ describe('project initiation orchestration (999715)', () => {
       const on = await counts(onProject.id);
       expect(on.automation).toHaveLength(1);
       expect(['project_initiation_orchestrated',
-        'project_orchestration_project_created']).toContain(on.automation[0].event);
+        'project_orchestration_project_created']).toContain(on.automation[0]?.event);
       expect(on.integration).toBe(0);
 
       // Re-emitting project_created is a proven duplicate, still one row.
