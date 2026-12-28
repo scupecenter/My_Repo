@@ -25914,7 +25914,7 @@ paths:
       operationId: getAutomationEventBus
       summary: Automation event bus health and dead letters (0.15.4298)
       description: |
-        0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+        0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only), plus `queue` (0.15.12734): the unified queue contract over the same outbox — the closed channel and outcome lists with live row counts grouped by channel and status. Writes nothing.
       x-db-path: automation_event_bus_json
       responses:
         '200': {description: The event bus state., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationEventBus'}}}}
@@ -25926,10 +25926,10 @@ paths:
       operationId: replayAutomationEvent
       summary: Replay one dead automation event (0.15.4298)
       description: |
-        0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+        0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off. A uuid in place of the seq (0.15.12734) replays one dead/no-listener outbox row by id through `queue_replay` as a new occurrence linked by `replay_of`; the original row stays for audit and the answer carries the new row `id`.
       x-db-path: admin_automation_event_replay
       parameters:
-        - { name: seq, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: seq, in: path, required: true, schema: { type: string }, description: 'The event seq, or a dead/no-listener outbox row uuid (0.15.12734).' }
       requestBody:
         required: true
         content:
@@ -25940,7 +25940,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-flows/{id}/preview:
     get:
       tags: [settings]
@@ -86876,6 +86875,8 @@ components:
               last_error: { type: [string, 'null'] }
               created_at: { type: string, format: date-time }
               processed_at: { type: [string, 'null'], format: date-time }
+        queue:
+          $ref: '#/components/schemas/AutomationQueueContract'
     AutomationEventReplay:
       type: object
       required: [status, seq]
@@ -86885,6 +86886,26 @@ components:
         source: { type: string }
         event: { type: string }
         current_status: { type: string }
+        id: { type: [string, 'null'], format: uuid, description: 'The new outbox row id, when a row uuid was replayed (0.15.12734).' }
+    AutomationQueueContract:
+      type: object
+      required: [channels, outcomes, rows]
+      properties:
+        channels:
+          type: array
+          items: { type: string, enum: [automation, notification, mail, integration, backup, attachment] }
+        outcomes:
+          type: array
+          items: { type: string, enum: [pending, processing, done, no_listener, suppressed, dead] }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [channel, status, n]
+            properties:
+              channel: { type: string }
+              status: { type: string }
+              n: { type: integer }
     AutomationFlowsResponse:
       type: object
       required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance, event_bus]
