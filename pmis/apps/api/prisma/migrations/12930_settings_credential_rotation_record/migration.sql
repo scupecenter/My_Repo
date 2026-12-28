@@ -18,6 +18,7 @@ ALTER TABLE public.settings_credential_rotations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings_credential_rotations FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS settings_credential_rotations_admin ON public.settings_credential_rotations;
 CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_rotations
+  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner
   USING (public.app_is_system_admin()) WITH CHECK (public.app_is_system_admin());
 
 CREATE OR REPLACE FUNCTION public.settings_credential_rotation_record(p_key text, p_note text DEFAULT '')
