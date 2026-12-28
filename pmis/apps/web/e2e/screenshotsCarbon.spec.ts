@@ -13,7 +13,7 @@ for (const locale of ['en', 'ar'] as const) {
   for (const theme of ['light', 'dark'] as const) {
     test(`carbon dashboard ${locale} ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); localStorage.setItem('sham.brand', 'carbon'); }, [locale, theme]);
+      await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); localStorage.setItem('workspace.brand', 'carbon'); }, [locale, theme]);
       await login(page, 'pm');
       await page.goto('/dashboard');
       await page.getByTestId('page-dashboard').waitFor({ timeout: 15000 }).catch(() => undefined);

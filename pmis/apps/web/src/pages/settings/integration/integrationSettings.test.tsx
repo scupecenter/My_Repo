@@ -87,7 +87,7 @@ describe('Integration settings', () => {
     await u.type(screen.getByTestId('identity-reason'), 'Staging middleware');
     await u.click(screen.getByTestId('identity-save'));
     const secret = await screen.findByTestId('identity-secret-value');
-    expect(secret.textContent).toContain('sham_int_secret_');
+    expect(secret.textContent).toContain('workspace_int_secret_');
     await u.click(screen.getByTestId('identity-secret-done'));
     await waitFor(() => expect(screen.getByTestId('integration-identities-table').textContent).toContain('middleware-staging'));
   });

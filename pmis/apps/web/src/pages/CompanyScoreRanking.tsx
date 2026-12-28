@@ -10,7 +10,7 @@ import { ragContext } from '@/lib/rag';
 import { MonthRanking } from '@/components/ScoreHistory';
 import { QueryFallback } from '@/components/States';
 
-const VIEW_KEY = 'sham.companyScoreView';
+const VIEW_KEY = 'workspace.companyScoreView';
 
 /**
  * Company score ranking (K5, K6): best first; a row or card opens the figures behind its score. Two views (table, cards, kept on this device) and a tab per

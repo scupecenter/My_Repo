@@ -738,7 +738,7 @@ describe("permission denied", () => {
     // anonymous
     const anon = await noDash.api
       .raw("get", "/saved-views/filter-fields?screen_key=dashboard")
-      .set("Cookie", "sham_session=bad");
+      .set("Cookie", "workspace_session=bad");
     expect(anon.status).toBe(401);
   });
 
