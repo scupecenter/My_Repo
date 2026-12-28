@@ -401,16 +401,47 @@ END $$;
 CREATE OR REPLACE FUNCTION public.legacy_mail_outbox_io() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE subj jsonb; dk text;
+DECLARE subj jsonb; dk text; cfg jsonb;
 BEGIN
   IF TG_OP = 'INSERT' THEN
+    -- The two BEFORE INSERT suppression guards on the old table
+    -- (mail_outbox_suppression_bi, 99985; z_mail_suppression_guard,
+    -- 12702) die with the table and a view takes no BEFORE trigger, so
+    -- their exact checks run here, in trigger-name order, before the
+    -- row lands. Each is guarded on its objects existing, so a mail
+    -- queued before those migrations apply keeps the old behaviour.
+    IF coalesce(NEW.status, 'queued') = 'queued'
+       AND to_regclass('public.mail_suppressions') IS NOT NULL
+       AND to_regprocedure('public.mail_bounce_cfg()') IS NOT NULL THEN
+      cfg := public.mail_bounce_cfg();
+      IF coalesce((cfg ->> 'enabled')::boolean, false)
+         AND NOT (coalesce((NEW.source ->> 'mandatory')::boolean, false)
+                  AND coalesce((cfg ->> 'exempt_mandatory')::boolean, true))
+         AND EXISTS (SELECT 1 FROM public.mail_suppressions
+                      WHERE address = NEW.to_address AND active
+                        AND (expires_at IS NULL OR expires_at > now())) THEN
+        NEW.status := 'suppressed';
+        NEW.last_error := 'suppressed: address on the suppression list';
+      END IF;
+    END IF;
+    IF coalesce(NEW.status, 'queued') = 'queued'
+       AND to_regprocedure('public.outbound_is_suppressed(text,text)') IS NOT NULL
+       AND to_regprocedure('public.outbound_suppression_cfg()') IS NOT NULL THEN
+      cfg := public.outbound_suppression_cfg();
+      IF NOT (NEW.kind LIKE 'security_alert%'
+              AND coalesce((cfg ->> 'exempt_mandatory')::boolean, true))
+         AND public.outbound_is_suppressed('email', NEW.to_address) THEN
+        NEW.status := 'suppressed';
+      END IF;
+    END IF;
     subj := jsonb_build_object('kind', NEW.kind, 'to_address', NEW.to_address,
       'to_user_id', NEW.to_user_id, 'subject', NEW.subject,
       'body_text', NEW.body_text, 'sensitive', NEW.sensitive,
       'message_id', NEW.message_id, 'dedup_key', NEW.dedup_key,
       'source', NEW.source, 'created_by', NEW.created_by,
       'register_key', NEW.register_key, 'record_id', NEW.record_id,
-      'task_id', NEW.task_id);
+      'task_id', NEW.task_id,
+      'mail_status', coalesce(NEW.status, 'queued'));
     dk := coalesce('mail:' || NEW.dedup_key,
              'legacy:mail_outbox:' || coalesce(NEW.id, gen_random_uuid())::text);
     INSERT INTO public.automation_event_outbox
@@ -421,6 +452,7 @@ BEGIN
       public.automation_event_subject_key(subj, dk),
       CASE NEW.status WHEN 'sent' THEN 'done' WHEN 'logged' THEN 'done'
                       WHEN 'suppressed' THEN 'suppressed' WHEN 'dead' THEN 'dead'
+                      WHEN 'sending' THEN 'processing'
                       ELSE 'pending' END,
       coalesce(NEW.attempts, 0), coalesce(NEW.next_attempt_at, now()),
       NEW.last_error, 'mail', NEW.to_user_id,
@@ -432,11 +464,14 @@ BEGIN
     UPDATE public.automation_event_outbox SET
       status = CASE NEW.status WHEN 'sent' THEN 'done' WHEN 'logged' THEN 'done'
                                WHEN 'suppressed' THEN 'suppressed'
-                               WHEN 'dead' THEN 'dead' ELSE 'pending' END,
+                               WHEN 'dead' THEN 'dead'
+                               WHEN 'sending' THEN 'processing'
+                               ELSE 'pending' END,
       attempts = NEW.attempts, available_at = NEW.next_attempt_at,
       locked_until = NEW.locked_until, last_error = NEW.last_error,
       processed_at = NEW.sent_at, updated_at = now(),
-      subject = subject || jsonb_build_object('message_id', NEW.message_id)
+      subject = subject || jsonb_build_object('message_id', NEW.message_id,
+                                              'mail_status', NEW.status)
     WHERE automation_event_outbox.id = OLD.id;
     RETURN NEW;
   ELSE
@@ -796,17 +831,18 @@ BEGIN
         'sensitive', sensitive, 'locked_until', locked_until,
         'message_id', message_id, 'dedup_key', dedup_key, 'source', source,
         'created_by', created_by, 'register_key', register_key,
-        'record_id', record_id, 'task_id', task_id),
+        'record_id', record_id, 'task_id', task_id, 'mail_status', status),
       public.automation_event_subject_key(
         jsonb_build_object('kind', kind, 'to_address', to_address,
           'to_user_id', to_user_id, 'subject', subject, 'body_text', body_text,
           'sensitive', sensitive, 'locked_until', locked_until,
           'message_id', message_id, 'dedup_key', dedup_key, 'source', source,
           'created_by', created_by, 'register_key', register_key,
-          'record_id', record_id, 'task_id', task_id),
+          'record_id', record_id, 'task_id', task_id, 'mail_status', status),
         coalesce('mail:' || dedup_key, 'legacy:mail_outbox:' || id::text)),
       CASE status WHEN 'sent' THEN 'done' WHEN 'logged' THEN 'done'
                   WHEN 'suppressed' THEN 'suppressed' WHEN 'dead' THEN 'dead'
+                  WHEN 'sending' THEN 'processing'
                   ELSE 'pending' END,
       attempts, next_attempt_at, last_error, 'mail', to_user_id,
       created_at, created_at, sent_at
@@ -830,8 +866,11 @@ SELECT id, created_at, subject ->> 'kind' AS kind,
   (subject ->> 'to_user_id')::uuid AS to_user_id,
   subject ->> 'subject' AS subject, subject ->> 'body_text' AS body_text,
   coalesce((subject ->> 'sensitive')::boolean, false) AS sensitive,
-  CASE status WHEN 'done' THEN 'sent' WHEN 'dead' THEN 'dead'
-              WHEN 'suppressed' THEN 'suppressed' ELSE 'queued' END AS status,
+  coalesce(subject ->> 'mail_status',
+           CASE status WHEN 'done' THEN 'sent' WHEN 'dead' THEN 'dead'
+                       WHEN 'suppressed' THEN 'suppressed'
+                       WHEN 'processing' THEN 'sending'
+                       ELSE 'queued' END) AS status,
   attempts, available_at AS next_attempt_at, locked_until, last_error,
   processed_at AS sent_at, subject ->> 'message_id' AS message_id,
   subject ->> 'dedup_key' AS dedup_key, subject -> 'source' AS source,
@@ -853,6 +892,25 @@ DO $$ BEGIN
             'EXECUTE FUNCTION public.legacy_mail_outbox_io()';
   END IF;
 END $$;
+
+DO $mail_enqueue_patch$
+DECLARE def text;
+BEGIN
+  IF to_regclass('public.mail_outbox') IS NOT NULL
+     AND (SELECT relkind FROM pg_class WHERE oid = to_regclass('public.mail_outbox')) = 'v'
+     AND to_regprocedure('public.mail_enqueue_internal(text,text,uuid,text,text,text,boolean,jsonb)') IS NOT NULL THEN
+    def := pg_get_functiondef('public.mail_enqueue_internal(text,text,uuid,text,text,text,boolean,jsonb)'::regprocedure);
+    IF position('ON CONFLICT (dedup_key) DO NOTHING RETURNING id INTO nid' IN def) > 0 THEN
+      def := replace(def,
+        'ON CONFLICT (dedup_key) DO NOTHING RETURNING id INTO nid',
+        'RETURNING id INTO nid');
+      EXECUTE def;
+    ELSIF position('INSERT INTO public.mail_outbox' IN def) > 0
+          AND position('RETURNING id INTO nid' IN def) = 0 THEN
+      RAISE EXCEPTION 'mail_enqueue_internal: the expected dedup insert anchor was not found';
+    END IF;
+  END IF;
+END $mail_enqueue_patch$;
 
 -- Grants on the legacy views: the definer functions that read/write the
 -- old table names (ai48_trigger_tick, mail_enqueue_internal, the
