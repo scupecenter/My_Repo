@@ -323,3 +323,29 @@ describe('automation recipes: I-1 gaps (8038)', () => {
     await db.query(`DELETE FROM notifications WHERE user_id = $1 AND kind = 'automation'`, [adminId]);
   });
 });
+
+describe('idle recipe seeds (9556, automation gap 10)', () => {
+  it('seeds one switched-off record_idle recipe per main register, and never touches an existing one', async () => {
+    const rows = (await db.query(
+      `SELECT register_key, trigger_value, trigger_days, enabled, actions FROM automation_recipes WHERE trigger_event = 'record_idle' ORDER BY register_key`)).rows as J[];
+    const keys = rows.map((r) => r.register_key);
+    for (const k of ['acquisition', 'change_control', 'gecol', 'hlc', 'issues', 'permits_hse', 'procurement', 'rf_design', 'risks']) {
+      expect(keys).toContain(k);
+    }
+    for (const r of rows) {
+      expect(r.enabled).toBe(false); // every default starts off (the standing rule for new automatic options)
+      expect(r.trigger_value).toBe('entry');
+      expect(r.trigger_days).toBe(14);
+      expect(r.actions[0].kind).toBe('notify');
+      expect(r.actions[0].target).toBe('entry_holders');
+      expect(r.actions[0].title_en).toContain('{{record}}');
+      expect(r.actions[0].title_ar).toBeTruthy();
+    }
+    // idempotent: re-running the seed inserts nothing (a recipe that exists is never touched)
+    const before = (await db.query(`SELECT count(*)::int AS c FROM automation_recipes WHERE trigger_event = 'record_idle'`)).rows[0].c as number;
+    const fs = await import('node:fs');
+    await db.query(fs.readFileSync('prisma/migrations/9556_idle_recipe_seeds/migration.sql', 'utf8'));
+    const after = (await db.query(`SELECT count(*)::int AS c FROM automation_recipes WHERE trigger_event = 'record_idle'`)).rows[0].c as number;
+    expect(after).toBe(before);
+  });
+});
