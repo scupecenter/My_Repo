@@ -47,7 +47,7 @@ BEGIN
            (SELECT string_agg(quote_ident(a.name), ', ' ORDER BY a.ord)
               FROM unnest(p.proargnames) WITH ORDINALITY AS a(name, ord)
              WHERE coalesce(p.proargmodes[a.ord], 'i') IN ('i', 'b', 'v')) AS arg_names,
-           p.pronargtypes::integer AS nargs
+           p.pronargs::integer AS nargs
       FROM pg_proc p
       JOIN pg_namespace ns ON ns.oid = p.pronamespace AND ns.nspname = 'public'
      WHERE p.prosecdef AND p.prokind IN ('f', 'p')
