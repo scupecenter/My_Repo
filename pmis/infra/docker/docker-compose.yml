@@ -47,8 +47,9 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
       clamav: {condition: service_healthy}
-    environment:
+    environment: &api-env
       NODE_ENV: production
+      PROCESS_ROLE: api
       HOST: 0.0.0.0
       PORT: "3000"
       APP_URL: https://${SERVER_NAME:-localhost}${APP_URL_PORT:-}
@@ -82,6 +83,25 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+
+  worker:
+    # ARC-10: background jobs in their own process; no HTTP port.
+    image: sham-api:local
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      clamav: {condition: service_healthy}
+    environment:
+      <<: *api-env
+      PROCESS_ROLE: worker
+    volumes:
+      - storage:/var/lib/sham/storage
+      - anchors:/var/lib/sham/log-anchors
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   clamav:
     # Virus scan for uploads, on by default and fail_closed (Strix 2026-12-18), the same

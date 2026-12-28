@@ -1,0 +1,68 @@
+# ARC 1E operations (migrations 12920-12926)
+
+- **Worker (ARC-10).** The installer renders two units: the API
+  (`PROCESS_ROLE=api`) and the worker (`PROCESS_ROLE=worker`, no HTTP
+  port, own `MemoryMax`). Compose has a matching `worker` service.
+  `worker_instances` heartbeats every 30 s; Settings > System health >
+  Processes (`GET /settings/system-health/processes`) shows both roles
+  and flags a worker stale after 90 s. Background loops already refuse
+  to run in the api role (`jobsEnabled` is false there), and every gated
+  pass holds a per-code advisory lock, so two workers never run one code
+  twice. If no worker heartbeat exists, the all-in-one role still runs
+  the loops, so a small install never stops.
+- **Queues (ARC-13).** `queue_census_json()` counts every known queue
+  table that exists as a plain or partitioned table (relkind `r`/`p`;
+  views are never counted). `plc_governance_dispatch()` is the consumer
+  the governance outbox lacked: pending rows younger than 7 days route
+  to the one automation outbox door when present and are marked sent;
+  older rows are marked dead, never silently dropped. The worker drains
+  it every minute.
+- **Standby (ARC-11).** `tools/install/install-standby.sh <primary>
+  <join-token>` builds a streaming replica with a slot; set
+  `max_slot_wal_keep_size` on the primary so a dead standby cannot fill
+  its disk. `promote-standby.sh` refuses while the primary answers or
+  lag exceeds the threshold, then promotes and starts worker then API.
+  `GET /settings/system-health/replication` reads
+  `replication_status_json()` (lag, slots, `pg_is_in_recovery`).
+  Thresholds: `standby.enabled`, `standby.max_lag_seconds` (off/60).
+  A live two-host promotion test is a host acceptance step, not code.
+- **Retention and partitioning (ARC-14).** `partition_maintain(3)`
+  creates three months of partitions ahead on parents that are already
+  partitioned and reports the rest with their relkind; converting a
+  populated plain table is a maintenance-window host operation.
+  `retention_runs` records archive path, SHA-256, moved/held rows and a
+  30-day grace window for undo.
+- **SIEM (ARC-15).** Settings > Security > SIEM export
+  (`GET/PUT /settings/siem-export`, `POST .../test`): transport
+  HTTPS-JSON (pinned client) or syslog-TLS (RFC 5424), format ECS or
+  CEF, streams audit/security/sign-in/admin. `siem_cursor` advances
+  only after the receiver accepts a batch, so a stopped receiver loses
+  no row. Off by default.
+- **Privacy (ARC-16).** `personal_data_map` seeds the mapped columns
+  with their erase action; `data_subject_requests` carries
+  access/erase/correct/restrict with a deadline from
+  `privacy.dsar_deadline_days`. Erase anonymises with a stable
+  pseudonym and never touches the audit chain. Off by default
+  (`privacy.dsar_enabled`).
+- **Step-up (ARC-17).** Migration 12925 declares `step_up=true` for
+  every `security.*`, `data_reset.*`, `integrations.*`, retention,
+  backup and `ai.actions.*` registry row and backfills registry rows
+  for settings keys that had none. The imports excel-security write
+  now demands a fresh step-up in code.
+- **Release (ARC-21).** `.github/workflows/release.yml` on a tag builds
+  API/web, an SPDX SBOM, `manifest.json` and checksums, and stops at an
+  unsigned draft. `tools/vendor/sign-release.sh` signs offline and
+  refuses while the embedded public key is the REPLACE placeholder or
+  the signing key does not match it. Embedding the real vendor key is
+  the owner's key-custody decision.
+- **Cache (ARC-22).** Statement triggers on `settings`,
+  `user_role_assignments` and `users` NOTIFY `cache_invalidate` with
+  the group name; a 30 s poll fallback clears the dashboard cache when
+  another process moved settings, bounding staleness without a
+  dedicated LISTEN connection.
+- **Performance (ARC-23).** `perf_trigger_census_json()` counts user
+  triggers per table (relkind `r`/`p`); `perf_budget_runs` records each
+  budget evaluation. Enforcement binds only in `enforce` mode with an
+  established baseline from 10 main runs; until those runs are recorded
+  the gate warns. Splitting the entry chunk and merging the register
+  triggers need live volume measurements first.
