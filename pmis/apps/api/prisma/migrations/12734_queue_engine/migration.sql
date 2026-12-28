@@ -719,10 +719,24 @@ END $$;
 -- (FOR UPDATE SKIP LOCKED does not work on views) before upload — if the
 -- unseen mail claim uses it, point it at automation_event_outbox
 -- channel='mail' in the same PR.
+-- Fresh-install order: mail_outbox exists before 12734 (0055) but its
+-- final columns register_key/record_id/task_id are added by 8110, which
+-- runs AFTER 12734 in lexicographic order with unguarded
+-- ALTER TABLE mail_outbox ADD COLUMN. Converting mail_outbox to a view
+-- here would break 8110 (and this INSERT, which reads those columns:
+-- "column register_key does not exist"). So convert only once the
+-- final shape is present: on a fresh install that is the app_grants.sql
+-- sweep re-run after all migrations; on an already-migrated database
+-- it is this migration itself.
 DO $$
 BEGIN
   IF to_regclass('public.mail_outbox') IS NOT NULL
-     AND (SELECT relkind FROM pg_class WHERE oid = 'public.mail_outbox'::regclass) = 'r' THEN
+     AND (SELECT relkind FROM pg_class WHERE oid = 'public.mail_outbox'::regclass) = 'r'
+     AND EXISTS (SELECT 1 FROM pg_attribute
+                  WHERE attrelid = 'public.mail_outbox'::regclass
+                    AND attname IN ('register_key','record_id','task_id')
+                    AND NOT attisdropped
+                  GROUP BY attrelid HAVING count(*) = 3) THEN
     INSERT INTO public.automation_event_outbox
       (id, dedupe_key, source, event, subject, status, attempts, available_at,
        last_error, channel, recipient_id, created_at, updated_at, processed_at)
@@ -743,6 +757,13 @@ BEGIN
     DROP TABLE public.mail_outbox CASCADE;
   END IF;
 END $$;
+-- The view exists only once the table above was converted (or was
+-- already converted by an earlier sweep run); while the pre-8110 table
+-- is still in place it must stay a table for 8110's ALTER TABLE.
+DO $$ BEGIN
+  IF to_regclass('public.mail_outbox') IS NULL
+     OR (SELECT relkind FROM pg_class WHERE oid = 'public.mail_outbox'::regclass) = 'v' THEN
+    EXECUTE $mail_view$
 CREATE OR REPLACE VIEW public.mail_outbox AS
 SELECT id, created_at, subject ->> 'kind' AS kind,
   subject ->> 'to_address' AS to_address,
@@ -758,7 +779,10 @@ SELECT id, created_at, subject ->> 'kind' AS kind,
   subject ->> 'register_key' AS register_key,
   (subject ->> 'record_id')::uuid AS record_id,
   (subject ->> 'task_id')::uuid AS task_id
-FROM public.automation_event_outbox WHERE channel = 'mail';
+FROM public.automation_event_outbox WHERE channel = 'mail'
+$mail_view$;
+  END IF;
+END $$;
 
 DO $$ BEGIN
   IF to_regclass('public.mail_outbox') IS NOT NULL
