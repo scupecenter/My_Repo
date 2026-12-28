@@ -10,7 +10,7 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'check-migration-re
 
 // Build a minimal tree the checker can run against: migrations, mirrors and
 // the reservation registry. No database, no network.
-function fixture({ migrations = ['9601_alpha'], mirrors = ['9601_alpha.sql'], rows = ['| 9601 | alpha | #1 |'] } = {}) {
+function fixture({ migrations = ['9601_alpha'], mirrors = ['9601_alpha.sql'], rows = ['| 9601 | alpha | #1 |'], dupBaseline = '' } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'migration-reservations-'));
   for (const name of migrations) {
     mkdirSync(join(root, 'pmis/apps/api/prisma/migrations', name), { recursive: true });
@@ -23,6 +23,8 @@ function fixture({ migrations = ['9601_alpha'], mirrors = ['9601_alpha.sql'], ro
     join(root, 'pmis/docs/reference/migration-reservations.md'),
     ['| Number | Migration | Owner |', '| --- | --- | --- |', ...rows, ''].join('\n'),
   );
+  mkdirSync(join(root, 'pmis/tools/checks'), { recursive: true });
+  writeFileSync(join(root, 'pmis/tools/checks/migration-duplicates-baseline.txt'), dupBaseline);
   return root;
 }
 
@@ -124,4 +126,47 @@ test('a six-digit registry row listed twice fails', () => {
   }));
   assert.equal(r.code, 1);
   assert.match(r.out, /registry duplicate row: 999945/);
+});
+
+test('a repeated migration name under a new number fails (MRG-04)', () => {
+  const r = run(fixture({
+    migrations: ['9601_alpha', '9602_alpha'],
+    mirrors: ['9601_alpha.sql', '9602_alpha.sql'],
+    rows: ['| 9601 | alpha | #1 |', '| 9602 | alpha | #2 |'],
+  }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /duplicate migration name alpha: 9601_alpha, 9602_alpha/);
+});
+
+test('a duplicate below the reserved range fails without a baseline line', () => {
+  const r = run(fixture({
+    migrations: ['8040_alpha', '8040_beta'],
+    mirrors: [],
+    rows: [],
+  }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /duplicate migration number 8040/);
+});
+
+test('a baselined duplicate passes, growth above it and stale lines fail', () => {
+  const atBaseline = run(fixture({
+    migrations: ['2100_msg_open', '8056_msg_open'],
+    mirrors: [],
+    rows: [],
+    dupBaseline: 'name msg_open 2\n',
+  }));
+  assert.equal(atBaseline.code, 0, atBaseline.out);
+
+  const above = run(fixture({
+    migrations: ['2100_msg_open', '8056_msg_open', '9601_msg_open'],
+    mirrors: ['9601_msg_open.sql'],
+    rows: ['| 9601 | msg_open | #1 |'],
+    dupBaseline: 'name msg_open 2\n',
+  }));
+  assert.equal(above.code, 1);
+  assert.match(above.out, /above the baseline count 2/);
+
+  const stale = run(fixture({ dupBaseline: 'name msg_open 2\n' }));
+  assert.equal(stale.code, 1);
+  assert.match(stale.out, /stale migration-duplicates-baseline\.txt line/);
 });
