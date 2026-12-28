@@ -34,9 +34,18 @@ ALTER TABLE public.attachment_records FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'attachment_records' AND policyname = 'rls_seed_write') THEN
+    -- Reads need a signed session; writes are the sync trigger and
+    -- register door only (SECURITY DEFINER, BYPASSRLS owner), so the
+    -- app role can never forge an engine record directly.
     CREATE POLICY rls_seed_write ON public.attachment_records
-      FOR ALL USING (public.app_is_seeding() OR public.app_has_session())
-      WITH CHECK (public.app_is_seeding() OR public.app_has_session());
+      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session());
+    CREATE POLICY rls_seed_insert ON public.attachment_records
+      FOR INSERT WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_seed_update ON public.attachment_records
+      FOR UPDATE USING (public.app_is_seeding())
+      WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_seed_delete ON public.attachment_records
+      FOR DELETE USING (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.attachment_records FROM PUBLIC;
@@ -67,7 +76,7 @@ BEGIN
     j ->> 'storage_key',
     coalesce(j ->> 'original_name', j ->> 'filename', j ->> 'file_name', j ->> 'name'),
     j ->> 'mime_type',
-    nullif(j ->> 'size_bytes', '')::bigint,
+    CASE WHEN j ->> 'size_bytes' ~ '^[0-9]+$' THEN (j ->> 'size_bytes')::bigint END,
     coalesce(j ->> 'sha256', j ->> 'file_sha256'),
     nullif(coalesce(j ->> 'created_at', j ->> 'uploaded_at', j ->> 'added_at'), '')::timestamptz,
     j, now())
@@ -98,7 +107,7 @@ BEGIN
       'SELECT %L, %L, coalesce(j ->> ''id'', j ->> ''file_id'', j ->> ''request_id''), '
       ' j ->> ''storage_key'', '
       ' coalesce(j ->> ''original_name'', j ->> ''filename'', j ->> ''file_name'', j ->> ''name''), '
-      ' j ->> ''mime_type'', nullif(j ->> ''size_bytes'', '''')::bigint, '
+      ' j ->> ''mime_type'', CASE WHEN j ->> ''size_bytes'' ~ ''^[0-9]+$'' THEN (j ->> ''size_bytes'')::bigint END, '
       ' coalesce(j ->> ''sha256'', j ->> ''file_sha256''), '
       ' nullif(coalesce(j ->> ''created_at'', j ->> ''uploaded_at'', j ->> ''added_at''), '''')::timestamptz, '
       ' j, now() '
@@ -181,6 +190,17 @@ BEGIN
     n := n + 1;
   END LOOP;
   RETURN n;
+END $$;
+
+-- The sync trigger / register door / retention sweep run as
+-- pmis_definer (BYPASSRLS, but table grants are still required);
+-- attachment_enqueue (9999995) reads the owner registry the same way.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.attachment_records
+      TO pmis_definer;
+    GRANT SELECT ON public.attachment_owner_registry TO pmis_definer;
+  END IF;
 END $$;
 
 DO $$

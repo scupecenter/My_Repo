@@ -40,6 +40,7 @@ DECLARE
     ['approval','approval_escalation_tick','approval_escalation'],
     ['due_date','due_date_escalation_scan','task_due']];
   i int; n int; result jsonb := '{}'::jsonb; bucket text; claim_id uuid;
+  enabled boolean;
 BEGIN
   -- one tick per minute bucket: a second caller in the same minute is a
   -- no-op, so the daily pass and an hourly pass can never double-notify
@@ -51,8 +52,14 @@ BEGIN
     -- disabled/missing checks run BEFORE the bucket claim, so enabling
     -- a ladder takes effect in the same minute instead of being
     -- swallowed by a skipped claim.
-    IF to_regprocedure('public.job_enabled(text)') IS NOT NULL
-       AND NOT coalesce(public.job_enabled(ladders[i][3]), false) THEN
+    -- Dynamic call: a static reference would fail to parse on a
+    -- database where job_enabled has not landed yet, guard or not.
+    enabled := true;
+    IF to_regprocedure('public.job_enabled(text)') IS NOT NULL THEN
+      EXECUTE 'SELECT coalesce(public.job_enabled($1), false)'
+        INTO enabled USING ladders[i][3];
+    END IF;
+    IF NOT enabled THEN
       result := result || jsonb_build_object(ladders[i][1], 'skipped_disabled');
       CONTINUE;
     END IF;
@@ -74,8 +81,15 @@ BEGIN
          SET outcome = 'ok', notices = coalesce(n, 0) WHERE id = claim_id;
       result := result || jsonb_build_object(ladders[i][1], coalesce(n, 0));
     EXCEPTION WHEN OTHERS THEN
-      UPDATE public.escalation_events
-         SET outcome = 'failed', detail = left(SQLERRM, 500) WHERE id = claim_id;
+      -- The subtransaction rollback also undid the claim insert, so
+      -- record the failure as its own row (same dedupe key) instead
+      -- of updating a row that no longer exists.
+      INSERT INTO public.escalation_events
+        (ladder, outcome, detail, dedupe_key)
+      VALUES (ladders[i][1], 'failed', left(SQLERRM, 500),
+              ladders[i][1] || ':' || bucket)
+      ON CONFLICT (dedupe_key) DO UPDATE
+        SET outcome = 'failed', detail = EXCLUDED.detail;
       result := result || jsonb_build_object(ladders[i][1], 'failed');
     END;
   END LOOP;
@@ -278,6 +292,19 @@ BEGIN
    WHERE code = p_code
   RETURNING next_run_at INTO nxt;
   RETURN nxt;
+END $$;
+
+-- The definer doors write their own state tables as pmis_definer
+-- (BYPASSRLS, but table grants are still required).
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT, INSERT, UPDATE ON public.escalation_events,
+      public.job_schedule_state TO pmis_definer;
+    GRANT SELECT ON public.retention_policies TO pmis_definer;
+    IF to_regclass('public.legal_holds') IS NOT NULL THEN
+      GRANT SELECT ON public.legal_holds TO pmis_definer;
+    END IF;
+  END IF;
 END $$;
 
 DO $$
