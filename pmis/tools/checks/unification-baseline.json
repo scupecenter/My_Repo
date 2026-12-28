@@ -502,7 +502,8 @@
       "pmo-features",
       "pmo-governance",
       "pmo-integration",
-      "pmo14"
+      "pmo14",
+      "pmo-tail"
     ],
     "risk": [
       "pmo-predictive",
@@ -512,5 +513,10 @@
       "pmo-exports",
       "pmo-reports"
     ]
-  }
+  },
+  "processEnvFiles": [],
+  "processEnvInfraExceptions": [
+    "pmis/apps/api/src/config/config.ts",
+    "pmis/apps/api/src/common/infra-env.ts"
+  ]
 }

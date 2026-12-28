@@ -1,4 +1,4 @@
--- 12870 (PMO-15): manual drain must create even when auto-create is off, and the
+-- 999618 (PMO-15): manual drain must create even when auto-create is off, and the
 -- born project copies region/owner/budget/type/dates/portfolio where those
 -- columns exist. The 2-argument door stays for existing callers.
 CREATE OR REPLACE FUNCTION public.pmo_demand_create_project(p_demand_id uuid, p_actor uuid, p_force boolean)

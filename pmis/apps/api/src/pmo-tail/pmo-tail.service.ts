@@ -4,13 +4,13 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 
 const reason = z.string().trim().min(3).max(1000);
 type Json = Record<string, unknown>;
 
 /**
- * PMO/settings tail (batch 1D path C, migrations 12870-12874): the production
+ * PMO/settings tail (batch 1D path C, migrations 999618-999622): the production
  * callers for demand drain, payment milestones, launch scenarios, activation
  * packs, settings health, WBS templates, content library, vendor SLA, EVM and
  * register fold. Rules live in the SQL doors; this service validates shape and
@@ -18,14 +18,14 @@ type Json = Record<string, unknown>;
  */
 @Injectable()
 export class PmoTailService {
-  constructor(private readonly db: DbService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbDoorService, private readonly access: AccessService) {}
 
   private async one(sql: Prisma.Sql): Promise<Json> {
-    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(sql);
+    const r = await this.db.queryRows<{ j: Json }[]>(sql);
     return (r[0]?.j ?? {}) as Json;
   }
   private async rows(sql: Prisma.Sql): Promise<Json[]> {
-    return this.db.tx.$queryRaw<Json[]>(sql);
+    return this.db.queryRows<Json[]>(sql);
   }
   private async admin(auth: AuthContext) { await this.access.requireModuleView(auth, 'admin.settings'); }
 
@@ -37,7 +37,7 @@ export class PmoTailService {
   async demandCreateNow(auth: AuthContext, rawId: string) {
     await this.access.requireAdmin('settings', 'edit');
     const id = parse(uuidSchema, rawId);
-    const r = await this.db.tx.$queryRaw<{ pid: string | null }[]>(
+    const r = await this.db.queryRows<{ pid: string | null }[]>(
       Prisma.sql`SELECT pmo_demand_create_project(${id}::uuid, ${auth.user.id}::uuid, true) AS pid`);
     return { demand_id: id, project_id: r[0]?.pid ?? null, queued: !r[0]?.pid };
   }
@@ -150,7 +150,7 @@ export class PmoTailService {
   }
   async settingsHealth(auth: AuthContext) {
     await this.admin(auth);
-    const r = await this.db.tx.$queryRaw<{ j: Json[] }[]>(Prisma.sql`SELECT settings_health_json() AS j`);
+    const r = await this.db.queryRows<{ j: Json[] }[]>(Prisma.sql`SELECT settings_health_json() AS j`);
     return { items: r[0]?.j ?? [] };
   }
   async settingsHealthRun(auth: AuthContext) {
@@ -160,7 +160,7 @@ export class PmoTailService {
 
   // PMO-22 WBS templates / copy-from-project seam
   async wbsTemplates() {
-    const r = await this.db.tx.$queryRaw<{ j: Json[] }[]>(Prisma.sql`SELECT wbs_templates_json() AS j`);
+    const r = await this.db.queryRows<{ j: Json[] }[]>(Prisma.sql`SELECT wbs_templates_json() AS j`);
     return { items: r[0]?.j ?? [] };
   }
   async wbsApplyTemplate(auth: AuthContext, site: string, raw: unknown) {
@@ -172,7 +172,7 @@ export class PmoTailService {
         FROM wbs_template_nodes WHERE template_code = ${b.template_code}::text ORDER BY sort_order`);
     let created = 0;
     for (const n of nodes) {
-      await this.db.tx.$executeRaw(Prisma.sql`
+      await this.db.execute(Prisma.sql`
         INSERT INTO pmo_wbs_nodes (site_id, node_kind, name_en, name_ar, dictionary_description,
           acceptance_criteria, created_by)
         VALUES (${siteId}::uuid, ${String(n.kind)}::text, ${String(n.name_en)}::text, ${String(n.name_ar)}::text,
@@ -185,7 +185,7 @@ export class PmoTailService {
   // PMO-26 content library
   async contentLibrary(q: Record<string, unknown>) {
     const kind = typeof q.kind === 'string' && q.kind ? q.kind : null;
-    const r = await this.db.tx.$queryRaw<{ j: Json[] }[]>(Prisma.sql`SELECT pmo_content_library_json(${kind}::text) AS j`);
+    const r = await this.db.queryRows<{ j: Json[] }[]>(Prisma.sql`SELECT pmo_content_library_json(${kind}::text) AS j`);
     return { items: r[0]?.j ?? [] };
   }
   async contentSave(auth: AuthContext, raw: unknown) {
@@ -255,12 +255,12 @@ export class PmoTailService {
   async dashboardEvm() {
     return this.one(Prisma.sql`SELECT dashboard_evm_json() AS j`);
   }
-  /** GET /settings/label-gaps (SET-20, 12936). */
+  /** GET /settings/label-gaps (SET-20, 999623). */
   async labelGaps(auth: AuthContext) {
     await this.admin(auth);
     return this.one(Prisma.sql`SELECT settings_label_gaps_json() AS j`);
   }
-  /** GET /settings/system-values/engines (SET-18, 12936): read-only paths. */
+  /** GET /settings/system-values/engines (SET-18, 999623): read-only paths. */
   async enginePaths(auth: AuthContext) {
     await this.admin(auth);
     return this.one(Prisma.sql`SELECT system_engine_paths_json() AS j`);

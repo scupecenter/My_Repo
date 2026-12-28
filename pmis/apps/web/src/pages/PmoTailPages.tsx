@@ -10,7 +10,8 @@ import {
   useSpecialistSurfaces, useVendorSla, useWaveReadiness, useWbsTemplates,
   useQuorumPolicies, useSaveQuorumPolicy, useCastVote, useEvaluateQuorum,
   useMaturityAssessment, useAssuranceAssess, useCopyProjectPreview, useCopyProjectApprove,
-  useFacRetention, useLabelGaps, useEnginePaths, useCreateSigningKey, type Row,
+  useFacRetention, useLabelGaps, useEnginePaths, useCreateSigningKey, useApplyWbsTemplate,
+  useDeleteReportSchedule, useMetricDrill, useOrchestrationReadiness, type Row,
 } from '@/api/pmoTail';
 import { useSettingsRegistry, useSaveSettingValue } from '@/api/settingsRegistry';
 import { QueryFallback } from '@/components/States';
@@ -25,7 +26,8 @@ function Shell({ testid, title, children }: { testid: string; title: string; chi
 export function PmoReportsPage() {
   const { t, i18n } = useTranslation(); const toast = useToast();
   const schedules = useReportSchedules(); const runs = useReportRuns();
-  const save = useSaveReportSchedules(); const run = useRunReportSchedule();
+  const save = useSaveReportSchedules(); const run = useRunReportSchedule(); const del = useDeleteReportSchedule();
+  const [metricKey, setMetricKey] = useState(''); const drill = useMetricDrill(metricKey);
   const [name, setName] = useState(''); const [cadence, setCadence] = useState('weekly');
   if (!schedules.data) return <QueryFallback queries={[schedules]} testid="pmo-reports-loading" />;
   const items = schedules.data.items;
@@ -44,6 +46,8 @@ export function PmoReportsPage() {
         {it.enabled ? t('pmoTail.off') : t('pmoTail.on')}</button>
       <button type="button" className="btn btn-accent" data-testid={`schedule-run-${s(it.id)}`}
         onClick={() => run.mutate(s(it.id), { onSuccess: () => toast(t('pmoTail.run_now')) })}>{t('pmoTail.run_now')}</button>
+      <button type="button" className="btn" data-testid={`schedule-delete-${s(it.id)}`}
+        onClick={() => del.mutate(s(it.id), { onSuccess: () => toast(t('pmoTail.save')) })}>{t('pmoTail.delete', { defaultValue: 'Delete' })}</button>
     </li>)}</ul>
     <div className="flex flex-wrap gap-2">
       <input className="input" data-testid="schedule-name" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('pmoTail.schedules')} />
@@ -51,6 +55,11 @@ export function PmoReportsPage() {
         <option value="weekly">weekly</option><option value="monthly">monthly</option><option value="quarterly">quarterly</option></select>
       <button type="button" className="btn" data-testid="schedule-add" disabled={!name.trim()}
         onClick={() => save.mutate([...items, { id: `s-${Date.now()}`, name_en: name, name_ar: name, cadence, enabled: false, recipients: [] }])}>{t('pmoTail.add')}</button>
+    </div>
+    <div className="flex flex-wrap gap-2">
+      <input className="input" data-testid="metric-drill-key" value={metricKey}
+        onChange={(e) => setMetricKey(e.target.value)} aria-label={t('pmoTail.metric_drill', { defaultValue: 'Metric drill' })} />
+      {drill.data && <span className="mono text-xs" data-testid="metric-drill-out">{JSON.stringify(drill.data).slice(0, 300)}</span>}
     </div>
     <h3 className="font-semibold">{t('pmoTail.runs')}</h3>
     <ul className="space-y-2">{(runs.data?.items ?? []).map((r) => <li key={s(r.id)} className="flex flex-wrap gap-2 rounded border border-line p-2" data-testid={`run-${s(r.id)}`}>
@@ -78,7 +87,13 @@ export function ActivationCentrePage() {
       </div></div>)}</div>
     {code && preview.data && <pre className="overflow-auto rounded bg-surface p-2 text-xs" data-testid="pack-preview">{JSON.stringify(preview.data, null, 2)}</pre>}
     <ActivationWizardPanel />
+    <WbsTemplatesPanel />
     <SystemValuesPanel />
+    <div className="flex flex-wrap gap-2">
+      <input className="input" data-testid="metric-drill-key" value={metricKey}
+        onChange={(e) => setMetricKey(e.target.value)} aria-label={t('pmoTail.metric_drill', { defaultValue: 'Metric drill' })} />
+      {drill.data && <span className="mono text-xs" data-testid="metric-drill-out">{JSON.stringify(drill.data).slice(0, 300)}</span>}
+    </div>
     <h3 className="font-semibold">{t('pmoTail.runs')}</h3>
     <ul className="space-y-1">{packs.data.runs.map((r) => <li key={s(r.id)} className="flex gap-2 text-sm">
       <span>{s(r.pack_code)} · {s(r.action)} · {s(r.created_at)}</span>
@@ -243,12 +258,18 @@ export function VendorSlaPanel() {
     <ul className="space-y-1">{q.data.scorecards.map((c) => <li key={s(c.id)} className="text-sm">{s(c.vendor_name)} · {s(c.period_label)} · {s(c.score)}</li>)}</ul>
   </div>;
 }
-export function WbsTemplatesPanel() {
-  const { t, i18n } = useTranslation(); const q = useWbsTemplates();
+function WbsTemplatesPanel() {
+  const { t, i18n } = useTranslation(); const toast = useToast(); const q = useWbsTemplates();
+  const apply = useApplyWbsTemplate(); const [site, setSite] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="wbs-templates-loading" />;
   return <div data-testid="wbs-templates"><h3 className="font-semibold">{t('pmoTail.templates')}</h3>
-    <ul className="space-y-1">{q.data.items.map((x) => <li key={s(x.code)} className="text-sm">
-      {i18n.language === 'ar' ? s(x.name_ar) : s(x.name_en)} ({Array.isArray(x.nodes) ? x.nodes.length : 0})</li>)}</ul>
+    <input className="input" data-testid="wbs-apply-site" value={site}
+      onChange={(e) => setSite(e.target.value)} aria-label={t('pmoTail.templates')} />
+    <ul className="space-y-1">{q.data.items.map((x) => <li key={s(x.code)} className="flex gap-2 text-sm">
+      <span>{i18n.language === 'ar' ? s(x.name_ar) : s(x.name_en)} ({Array.isArray(x.nodes) ? x.nodes.length : 0})</span>
+      <button type="button" className="btn" data-testid={`wbs-apply-${s(x.code)}`} disabled={!site.trim()}
+        onClick={() => apply.mutate({ site: site.trim(), template_code: s(x.code), reason: 'Apply WBS template' },
+          { onSuccess: () => toast(t('pmoTail.apply')) })}>{t('pmoTail.apply')}</button></li>)}</ul>
     <Link className="text-sm underline" to="/pmo/initiation">{t('pmoTail.templates')}</Link></div>;
 }
 export function GatePresetsPanel({ onLoad }: { onLoad?: (gates: Row[]) => void }) {
@@ -296,11 +317,12 @@ export function QuorumVotePanel() {
 }
 
 /** PMO-22: activation wizard steps + copy-from-project. */
-export function ActivationWizardPanel() {
+function ActivationWizardPanel() {
   const { t } = useTranslation(); const toast = useToast();
   const packs = useActivationPacks(); const templates = useWbsTemplates();
   const preview = useCopyProjectPreview(); const approve = useCopyProjectApprove();
   const [source, setSource] = useState(''); const [target, setTarget] = useState('');
+  const readiness = useOrchestrationReadiness(target.trim());
   const steps = [
     { key: 'packs', done: (packs.data?.items.length ?? 0) > 0 },
     { key: 'templates', done: (templates.data?.items.length ?? 0) > 0 },
@@ -332,7 +354,7 @@ export function RetentionPanel() {
 }
 
 /** SET-18/20: engine paths + signing key + label gaps. */
-export function SystemValuesPanel() {
+function SystemValuesPanel() {
   const { t } = useTranslation(); const toast = useToast();
   const engines = useEnginePaths(); const gaps = useLabelGaps(); const sign = useCreateSigningKey();
   return <div data-testid="system-values"><h3 className="font-semibold">{t('pmoTail.engines')}</h3>

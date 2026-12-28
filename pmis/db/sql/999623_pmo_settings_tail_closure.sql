@@ -1,4 +1,4 @@
--- 12936_pmo_settings_tail_closure: PMO-17/18/21/22/25/26 + SET-18/20/21 tail.
+-- 999623_pmo_settings_tail_closure: PMO-17/18/21/22/25/26 + SET-18/20/21 tail.
 -- SET-21: the nightly health run now opens an admin notice when a key fails
 -- (guarded notify doors; absent doors never fail the run).
 -- PMO-25: specialist_tick_allowed is the one tick gate: off means specialist
@@ -10,7 +10,7 @@
 -- enum options carry no label_ar/label_en.
 -- SET-18: system_engine_paths_json reports installer-managed engine paths
 -- from settings (read-only, with a test state), never from the environment.
--- Mirror: db/sql/12936_pmo_settings_tail_closure.sql (byte-identical).
+-- Mirror: db/sql/999623_pmo_settings_tail_closure.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION public.settings_health_run() RETURNS jsonb
@@ -133,3 +133,48 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- data_reset classification (union repair): every table this carrier creates
+-- has a decision in data_reset_plan() and docs/ops/data-reset.md, patched in
+-- place (0361/99965 pattern), never redefined from an old base. Delete tables
+-- take the first places in data_reset_core's delete order (children first).
+DO $$
+DECLARE def text; t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['activation_packs','activation_pack_items','wbs_templates','wbs_template_nodes','pmo_content_library','pmo_gate_presets'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''automation_flows''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flows anchor was not found'; END IF;
+      def := replace(def, '''automation_flows''', '''automation_flows'', ''' || t || '''');
+      EXECUTE def;
+    END IF;
+  END LOOP;
+  FOREACH t IN ARRAY ARRAY['activation_pack_runs'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''automation_flow_fires''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flow_fires anchor was not found'; END IF;
+      def := replace(def, '''automation_flow_fires''', '''automation_flow_fires'', ''' || t || '''');
+      EXECUTE def;
+    END IF;
+  END LOOP;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_milestone_ledger_links''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_milestone_ledger_links'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''pmo_milestone_ledger_links''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''pmo_milestone_ledger_links'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.activation_packs TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.activation_pack_items TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.activation_pack_runs TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.wbs_templates TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.wbs_template_nodes TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_content_library TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.pmo_milestone_ledger_links TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_gate_presets TO sham_reset_owner'; END IF; END $$;

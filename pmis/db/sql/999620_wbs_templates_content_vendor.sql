@@ -1,4 +1,4 @@
--- 12872 (PMO-16, PMO-17, PMO-22, PMO-26): WBS start-up templates, PMO content
+-- 999620 (PMO-16, PMO-17, PMO-22, PMO-26): WBS start-up templates, PMO content
 -- library, vendor SLA rules/scorecards, and disabled example report schedules.
 CREATE TABLE IF NOT EXISTS public.wbs_templates (
   code text PRIMARY KEY CHECK (code ~ '^[a-z][a-z0-9_]{1,40}$'),
@@ -45,7 +45,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
   END LOOP;
 END $$;
 

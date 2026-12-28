@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { PmoTailService } from './pmo-tail.service';
+import { PmoTailService } from '../pmo-tail/pmo-tail.service';
 
 /** PMO/settings tail doors (batch 1D path C): one registered controller for
  *  demand drain, milestones, launch, activation, health, templates, library,

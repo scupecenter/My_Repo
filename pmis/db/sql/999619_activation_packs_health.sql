@@ -1,4 +1,4 @@
--- 12871 (SET-08, SET-16, SET-18, SET-20, SET-21, PMO-25): activation packs
+-- 999619 (SET-08, SET-16, SET-18, SET-20, SET-21, PMO-25): activation packs
 -- with prerequisite check / preview / apply / undo, settings health state,
 -- bilingual label repair, public-url + ask-host registry keys, specialist
 -- surfaces switch, and the AI-actions project-code scope fix.
@@ -37,11 +37,11 @@ ALTER TABLE public.activation_pack_items FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.activation_pack_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activation_pack_runs FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_seed_write ON public.activation_packs;
-CREATE POLICY rls_seed_write ON public.activation_packs FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.activation_packs FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 DROP POLICY IF EXISTS rls_seed_write ON public.activation_pack_items;
-CREATE POLICY rls_seed_write ON public.activation_pack_items FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.activation_pack_items FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 DROP POLICY IF EXISTS rls_seed_write ON public.activation_pack_runs;
-CREATE POLICY rls_seed_write ON public.activation_pack_runs FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.activation_pack_runs FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 INSERT INTO public.activation_packs (code, name_en, name_ar, description_en, description_ar) VALUES
  ('core_pmo','Core PMO','مكتب إدارة المشاريع الأساسي','Demands, gates and reports on.','تفعيل الطلبات والبوابات والتقارير.'),
@@ -206,11 +206,17 @@ UPDATE public.settings_registry SET editor = coalesce(editor,'{}'::jsonb) || jso
     OR coalesce(editor ->> 'label_en','') = key;
 
 -- SET-18 / PMO-25 registry keys (values stay off/safe until an admin saves).
+-- The Ask model host allowlist is NOT a registry key: it widens the SSRF
+-- private-address boundary, so it stays operator-owned
+-- (ASK_MODEL_HOST_ALLOWLIST via loadConfig -> configureHostAllowlists in
+-- app.factory -> askModelHostAllowlisted). Remove any settings copy.
+DELETE FROM public.settings_scoped WHERE key = 'security.ask_model_host_allowlist';
+DELETE FROM public.settings WHERE key = 'security.ask_model_host_allowlist';
+DELETE FROM public.settings_registry WHERE key = 'security.ask_model_host_allowlist';
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('system.public_url','system','text','""'::jsonb,NULL,'/settings/data/system-values','Public address used in mail and share links; empty falls back to the server value.','12871 SET-18',now(),ARRAY['global'],'{"max_length":300}'::jsonb,'{"control":"text","section":"data/system-values","label_en":"Public address","label_ar":"العنوان العام","order":10}'::jsonb,'{"reason_required":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/data/system-values","en":"System values","ar":"قيم النظام"}]'::jsonb),
-  ('security.ask_model_host_allowlist','security','array','[]'::jsonb,NULL,'/settings/security/ask-hosts','Exact on-premises Ask model hosts; metadata addresses stay refused.','12871 SET-18',now(),ARRAY['global'],'{}'::jsonb,'{"control":"json","section":"security/ask-hosts","label_en":"Ask model hosts","label_ar":"مضيفو نموذج اسأل","order":11}'::jsonb,'{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/security/ask-hosts","en":"Ask model hosts","ar":"مضيفو نموذج اسأل"}]'::jsonb),
-  ('system.specialist_surfaces','system','object','{"enabled":false}'::jsonb,NULL,'/settings/system/specialist-surfaces','Shows the internal specialist PMO surfaces; off hides routes and stops their ticks.','12871 PMO-25',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"system/specialist-surfaces","label_en":"Specialist surfaces","label_ar":"الأسطح المتخصصة","order":12}'::jsonb,'{"reason_required":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/system/specialist-surfaces","en":"Specialist surfaces","ar":"الأسطح المتخصصة"}]'::jsonb),
-  ('dashboard.evm','dashboard','object','{"enabled":false}'::jsonb,NULL,'/settings/screens/dashboard','Earned value CPI/CV cards on the dashboard.','12871 PMO-18',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"screens/dashboard","label_en":"Earned value","label_ar":"القيمة المكتسبة","order":13}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/settings/screens/dashboard","en":"Dashboard settings","ar":"إعدادات لوحة المعلومات"}]'::jsonb),
-  ('register.fold','registers','object','{"enabled":false}'::jsonb,NULL,'/settings/registers/fold','Register field fold into the one table.','12871 PMO-18',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"registers/fold","label_en":"Register fold","label_ar":"طي الحقول في السجل","order":14}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/settings/registers/fold","en":"Register fold","ar":"طي الحقول في السجل"}]'::jsonb)
+  ('system.public_url','system','text','""'::jsonb,NULL,'/settings/data/system-values','Public address used in mail and share links; empty falls back to the server value.','999619 SET-18',now(),ARRAY['global'],'{"max_length":300}'::jsonb,'{"control":"text","section":"data/system-values","label_en":"Public address","label_ar":"العنوان العام","order":10}'::jsonb,'{"reason_required":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/data/system-values","en":"System values","ar":"قيم النظام"}]'::jsonb),
+  ('system.specialist_surfaces','system','object','{"enabled":false}'::jsonb,NULL,'/settings/system/specialist-surfaces','Shows the internal specialist PMO surfaces; off hides routes and stops their ticks.','999619 PMO-25',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"system/specialist-surfaces","label_en":"Specialist surfaces","label_ar":"الأسطح المتخصصة","order":12}'::jsonb,'{"reason_required":true,"confirm":true}'::jsonb,'[{"surface":"web","route":"/settings/system/specialist-surfaces","en":"Specialist surfaces","ar":"الأسطح المتخصصة"}]'::jsonb),
+  ('dashboard.evm','dashboard','object','{"enabled":false}'::jsonb,NULL,'/settings/screens/dashboard','Earned value CPI/CV cards on the dashboard.','999619 PMO-18',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"screens/dashboard","label_en":"Earned value","label_ar":"القيمة المكتسبة","order":13}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/settings/screens/dashboard","en":"Dashboard settings","ar":"إعدادات لوحة المعلومات"}]'::jsonb),
+  ('register.fold','registers','object','{"enabled":false}'::jsonb,NULL,'/settings/registers/fold','Register field fold into the one table.','999619 PMO-18',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,'{"control":"json","section":"registers/fold","label_en":"Register fold","label_ar":"طي الحقول في السجل","order":14}'::jsonb,'{"reason_required":true}'::jsonb,'[{"surface":"web","route":"/settings/registers/fold","en":"Register fold","ar":"طي الحقول في السجل"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
