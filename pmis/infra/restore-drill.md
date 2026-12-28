@@ -58,3 +58,17 @@ and, for the mobile surface, a signed real-device run sheet from
 with every matrix case passed on a real reference device. Until both
 exist, restore and device acceptance are outstanding — an automated
 script test or an emulator pass never satisfies either gate.
+
+The gate has one checker, run by the operator before go-live (it is not a
+CI gate: it must stay red until the signed evidence exists):
+
+    node pmis/tools/checks/check-acceptance-gates.mjs [device-run-sheet.csv]
+
+A signed server drill entry in this file carries all of: a heading under
+`## Entries`, `- Signed: <operator name> <YYYY-MM-DD>`, a snapshot id line
+(`- Snapshot id: <id>`), a scratch database line
+(`- Scratch database: <name>`), an RTO line (`- RTO: <result>`) and
+`- Result: pass`. The local demo entry above has none of the signed
+markers and never satisfies the gate. The device sheet comes from
+`npm --prefix pmis/apps/connectmobile run device-acceptance -- sheet`
+and is checked with `... run device-acceptance -- check <sheet.csv>`.

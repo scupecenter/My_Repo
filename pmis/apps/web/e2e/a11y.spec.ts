@@ -24,15 +24,17 @@ async function scan(page: Page, name: string, into?: string[]) {
   expect(report, `${name}\n${report.join('\n')}`).toEqual([]);
 }
 
-const PAGES: { name: string; path: string; testid?: string }[] = [
+// Every screen is proven rendered by its own page testid before scanning;
+// settings and connect land on their canonical routes after the redirect.
+const PAGES: { name: string; path: string; testid: string; finalPath?: string }[] = [
   { name: 'dashboard', path: '/dashboard', testid: 'page-dashboard' },
   { name: 'site-master', path: '/sites', testid: 'page-sites' },
   { name: 'approvals', path: '/approvals', testid: 'page-approvals' },
   { name: 'data-hub', path: '/data-hub', testid: 'page-data-hub' },
-  { name: 'projects', path: '/projects' },
-  { name: 'settings', path: '/settings' },
-  { name: 'reports', path: '/reports' },
-  { name: 'connect', path: '/connect' },
+  { name: 'projects', path: '/projects', testid: 'project-picker-header' },
+  { name: 'settings', path: '/settings', testid: 'page-settings', finalPath: '/admin/settings/all' },
+  { name: 'reports', path: '/reports', testid: 'page-reports' },
+  { name: 'connect', path: '/connect', testid: 'page-connect', finalPath: '/connect/chat' },
 ];
 
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
@@ -54,13 +56,8 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
       await page.goto(p.path);
       // The dev server compiles each screen on first visit; on a busy runner that takes far longer than
       // Playwright's 5 s default (the dashboard is the first screen of this walk), so wait up to 30 s.
-      if (p.testid) await expect(page.getByTestId(p.testid)).toBeVisible({ timeout: 30_000 });
-      else {
-        // No testid on these screens yet: prove the route itself rendered
-        // (not a redirect to sign-in or a blank shell) before scanning it.
-        await expect(page).toHaveURL(new RegExp(`${p.path}(\\?|#|$)`), { timeout: 30_000 });
-        await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 30_000 });
-      }
+      await expect(page.getByTestId(p.testid)).toBeVisible({ timeout: 30_000 });
+      await expect(page).toHaveURL(new RegExp(`${p.finalPath ?? p.path}(\\?|#|$)`), { timeout: 30_000 });
       await page.waitForLoadState('networkidle');
       await scan(page, `${p.name} ${c.locale}/${c.theme}`, found);
     }
