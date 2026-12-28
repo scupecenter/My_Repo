@@ -145,7 +145,10 @@ BEGIN
     INTO wbs_count, dict_missing
     FROM public.pmo_wbs_nodes n JOIN public.sites s ON s.id = n.site_id
    WHERE s.project_id = p_project AND n.removed_at IS NULL;
-  IF (st ->> 'require_wbs')::boolean AND wbs_count = 0 THEN
+  IF (st ->> 'require_wbs')::boolean AND (wbs_count = 0 OR NOT EXISTS (
+       SELECT 1 FROM public.plc22_records
+        WHERE project_code = proj.code AND kind = 'wbs_package' AND deleted_at IS NULL)) THEN
+    -- PMO-06: the root WBS package is part of require_wbs, reported as the one machine key 'wbs'.
     missing := missing || 'wbs'::text;
   END IF;
   IF (st ->> 'require_wbs')::boolean AND (st ->> 'require_wbs_dictionary')::boolean
