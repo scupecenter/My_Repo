@@ -360,12 +360,27 @@ DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.automation_outbox_drain(integer)'::regprocedure);
+  IF position('queue_backoff_seconds(o.attempts, base_min * 60, o.dedupe_key)' IN def) > 0 THEN
+    -- 12734 already landed in its unified seeded form (it sorts before
+    -- 9999991 on a fresh install): the upgrade below is already done and
+    -- outcome/no_listener handling is already in that body, so there is
+    -- nothing to patch and no fixed-retry anchor to look for.
+    RETURN;
+  END IF;
   IF position('public.queue_backoff_seconds(o.attempts, base_min * 60)' IN def) > 0 THEN
-    -- 12734 drain already landed: its 2-argument call is upgraded in place
-    -- to the seeded form of the one unified definition; outcome/no_listener
-    -- handling is already in that body, nothing else is patched.
+    -- 12734 drain landed with the older 2-argument call (reverse merge
+    -- order): upgrade it in place to the seeded form of the one unified
+    -- definition; outcome/no_listener handling is already in that body,
+    -- nothing else is patched.
     def := replace(def, 'public.queue_backoff_seconds(o.attempts, base_min * 60)',
       'public.queue_backoff_seconds(o.attempts, base_min * 60, o.dedupe_key)');
+    EXECUTE def;
+    RETURN;
+  END IF;
+  IF position('queue_backoff_seconds(o.attempts, base_min * 60)' IN def) > 0 THEN
+    -- Same older 2-argument call without the schema qualifier.
+    def := replace(def, 'queue_backoff_seconds(o.attempts, base_min * 60)',
+      'queue_backoff_seconds(o.attempts, base_min * 60, o.dedupe_key)');
     EXECUTE def;
     RETURN;
   END IF;
