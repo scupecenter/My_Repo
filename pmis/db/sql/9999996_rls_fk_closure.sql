@@ -15,6 +15,14 @@
 --   3. A classification registry for every table (isolated / hub / leaf /
 --      linked) and a column-class census (text *_id, *_ref, *_by), so the
 --      isolated/other counts are read from data, not asserted.
+--   4. entity_link_registry: every *_id column still without a fixed FK
+--      after step 2, registered with its disposition and reason, so the
+--      count of unqualified columns without constraint or registration
+--      is zero by construction and proven by the self-check.
+--   5. CHECK closure for the remaining provably-safe classes (latitude,
+--      longitude, port, *_count, *_bytes): NOT VALID first, validated
+--      only when existing rows satisfy the rule, violations reported in
+--      check_closure_report instead of guessed or deleted.
 -- No row is deleted or edited; no permission is widened.
 
 SELECT set_config('app.region_ids', '*', true);
@@ -198,7 +206,10 @@ BEGIN
          WHERE c2.relkind IN ('r', 'p')
            AND c2.relname IN (left(m.col, length(m.col) - 3),
                               left(m.col, length(m.col) - 3) || 's',
-                              left(m.col, length(m.col) - 3) || 'es')
+                              left(m.col, length(m.col) - 3) || 'es',
+                              CASE WHEN left(m.col, length(m.col) - 3) LIKE '%y'
+                                   THEN left(m.col, length(m.col) - 4)
+                                        || 'ies' END)
            AND c2.relname <> m.child
          ORDER BY (c2.relname = left(m.col, length(m.col) - 3) || 's') DESC
          LIMIT 1
@@ -365,5 +376,326 @@ BEGIN
    WHERE verdict <> 'closed';
   IF bad > 0 THEN
     RAISE EXCEPTION '9999996: % tables not RLS-closed after the closure pass', bad;
+  END IF;
+END $$;
+
+-- =====================================================================
+-- 4. Link registry: every *_id column without a fixed FK after step 2
+--    is registered with disposition + reason (0 unqualified columns
+--    without constraint or registration).
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS public.entity_link_registry (
+  child_table text NOT NULL,
+  child_column text NOT NULL,
+  column_type text NOT NULL,
+  disposition text NOT NULL CHECK (disposition IN
+    ('registry_guarded', 'text_id_no_fk', 'no_parent_table',
+     'parent_no_single_id_pk', 'parent_type_mismatch',
+     'self_reference_unconfirmed')),
+  parent_table text,
+  reason text NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (child_table, child_column)
+);
+ALTER TABLE public.entity_link_registry ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entity_link_registry FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+      AND tablename = 'entity_link_registry'
+      AND policyname = 'rls_closure_select') THEN
+    CREATE POLICY rls_closure_select ON public.entity_link_registry
+      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session()
+                        OR public.app_is_system_job());
+    CREATE POLICY rls_closure_insert ON public.entity_link_registry
+      FOR INSERT WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_closure_update ON public.entity_link_registry
+      FOR UPDATE USING (public.app_is_seeding())
+      WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_closure_delete ON public.entity_link_registry
+      FOR DELETE USING (public.app_is_seeding());
+  END IF;
+END $$;
+REVOKE ALL ON public.entity_link_registry FROM PUBLIC;
+
+DO $$
+DECLARE n int;
+BEGIN
+  DELETE FROM public.entity_link_registry x
+   WHERE EXISTS (
+     SELECT 1 FROM pg_class c
+       JOIN pg_namespace ns ON ns.oid = c.relnamespace
+        AND ns.nspname = 'public'
+       JOIN pg_attribute a ON a.attrelid = c.oid
+        AND a.attname = x.child_column AND a.attnum > 0
+        AND NOT a.attisdropped
+       JOIN pg_constraint k ON k.contype = 'f' AND k.conrelid = c.oid
+        AND a.attnum = ANY (k.conkey)
+      WHERE c.relname = x.child_table)
+      OR to_regclass('public.' || x.child_table) IS NULL;
+  INSERT INTO public.entity_link_registry
+    (child_table, child_column, column_type, disposition, parent_table,
+     reason)
+  WITH cols AS (
+    SELECT c.relname AS child, a.attname AS col,
+           format_type(a.atttypid, a.atttypmod) AS typ
+      FROM pg_class c
+      JOIN pg_namespace ns ON ns.oid = c.relnamespace
+       AND ns.nspname = 'public'
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0
+       AND NOT a.attisdropped
+     WHERE c.relkind IN ('r', 'p')
+       AND a.attname LIKE '%\_id'
+       AND NOT EXISTS (
+         SELECT 1 FROM pg_constraint k
+          WHERE k.contype = 'f' AND k.conrelid = c.oid
+            AND a.attnum = ANY (k.conkey))
+  ),
+  cand AS (
+    SELECT cols.child, cols.col, cols.typ,
+           CASE cols.col
+             WHEN 'region_id' THEN 'regions'
+             WHEN 'site_id' THEN 'sites'
+             WHEN 'project_id' THEN 'projects'
+             WHEN 'portfolio_id' THEN 'portfolios'
+             WHEN 'user_id' THEN 'users'
+             WHEN 'actor_id' THEN 'users'
+             WHEN 'task_id' THEN 'task_instances'
+             WHEN 'steering_submission_id' THEN 'steering_submissions'
+             WHEN 'steering_decision_id' THEN 'steering_decisions'
+             ELSE (SELECT c2.relname FROM pg_class c2
+                     JOIN pg_namespace ns2 ON ns2.oid = c2.relnamespace
+                      AND ns2.nspname = 'public'
+                    WHERE c2.relkind IN ('r', 'p')
+                      AND c2.relname IN
+                        (left(cols.col, length(cols.col) - 3),
+                         left(cols.col, length(cols.col) - 3) || 's',
+                         left(cols.col, length(cols.col) - 3) || 'es',
+                         CASE WHEN left(cols.col, length(cols.col) - 3)
+                                   LIKE '%y'
+                              THEN left(cols.col, length(cols.col) - 4)
+                                   || 'ies' END)
+                    ORDER BY (c2.relname =
+                      left(cols.col, length(cols.col) - 3) || 's') DESC
+                    LIMIT 1)
+           END AS parent
+      FROM cols
+  )
+  SELECT cand.child, cand.col, cand.typ,
+         CASE
+           WHEN cand.col IN ('entity_id', 'record_id', 'target_id',
+                             'subject_id', 'owner_id', 'ref_id',
+                             'session_id', 'batch_id',
+                             'register_entity_id',
+                             'procurement_entity_id', 'parent_id',
+                             'source_id', 'object_id')
+             OR (to_regclass('public.polymorphic_ref_registry')
+                   IS NOT NULL
+                 AND EXISTS (SELECT 1
+                               FROM public.polymorphic_ref_registry r
+                              WHERE r.child_table = cand.child
+                                AND r.id_column = cand.col))
+             THEN 'registry_guarded'
+           WHEN cand.typ IN ('text', 'character varying')
+             THEN 'text_id_no_fk'
+           WHEN cand.parent IS NULL
+             OR to_regclass('public.' || cand.parent) IS NULL
+             THEN 'no_parent_table'
+           WHEN cand.parent = cand.child
+             THEN 'self_reference_unconfirmed'
+           WHEN NOT EXISTS (
+             SELECT 1 FROM pg_constraint k
+               JOIN pg_attribute pa ON pa.attrelid = k.conrelid
+                AND pa.attnum = k.conkey[1]
+              WHERE k.contype = 'p'
+                AND k.conrelid = ('public.' || cand.parent)::regclass
+                AND cardinality(k.conkey) = 1 AND pa.attname = 'id')
+             THEN 'parent_no_single_id_pk'
+           ELSE 'parent_type_mismatch'
+         END,
+         cand.parent,
+         CASE
+           WHEN cand.col IN ('entity_id', 'record_id', 'target_id',
+                             'subject_id', 'owner_id', 'ref_id',
+                             'session_id', 'batch_id',
+                             'register_entity_id',
+                             'procurement_entity_id', 'parent_id',
+                             'source_id', 'object_id')
+             THEN 'polymorphic/ambiguous target: entity registry guard '
+                  || '(9999992), never a guessed FK'
+           WHEN cand.typ IN ('text', 'character varying')
+             THEN 'text identifier: no FK possible, registry/census '
+                  || 'guarded (column_class_census)'
+           WHEN cand.parent IS NULL
+             OR to_regclass('public.' || cand.parent) IS NULL
+             THEN 'no parent table confirmed from the schema for this '
+                  || 'column name; writing door owns the reference'
+           WHEN cand.parent = cand.child
+             THEN 'only candidate parent is the table itself; self-'
+                  || 'reference not confirmed from the schema'
+           ELSE 'candidate parent exists but its single-column id '
+                || 'primary key does not match this column type; '
+                || 'owner must align types before an FK can bind'
+         END
+    FROM cand
+  ON CONFLICT (child_table, child_column) DO UPDATE
+    SET column_type = EXCLUDED.column_type,
+        disposition = EXCLUDED.disposition,
+        parent_table = EXCLUDED.parent_table,
+        reason = EXCLUDED.reason, recorded_at = now();
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RAISE NOTICE 'entity link registry: % *_id columns without fixed FK '
+               'registered with disposition and reason', n;
+END $$;
+
+-- =====================================================================
+-- 5. CHECK closure, remaining provably-safe classes only.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS public.check_closure_report (
+  table_name text NOT NULL,
+  column_name text NOT NULL,
+  rule text NOT NULL,
+  violations bigint NOT NULL,
+  validated boolean NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (table_name, column_name)
+);
+ALTER TABLE public.check_closure_report ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.check_closure_report FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+      AND tablename = 'check_closure_report'
+      AND policyname = 'rls_closure_select') THEN
+    CREATE POLICY rls_closure_select ON public.check_closure_report
+      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session()
+                        OR public.app_is_system_job());
+    CREATE POLICY rls_closure_insert ON public.check_closure_report
+      FOR INSERT WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_closure_update ON public.check_closure_report
+      FOR UPDATE USING (public.app_is_seeding())
+      WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_closure_delete ON public.check_closure_report
+      FOR DELETE USING (public.app_is_seeding());
+  END IF;
+END $$;
+REVOKE ALL ON public.check_closure_report FROM PUBLIC;
+
+DO $$
+DECLARE d record; bad bigint; cname text; added int := 0; held int := 0;
+BEGIN
+  FOR d IN
+    SELECT c.relname AS tbl, a.attname AS col,
+           CASE
+             WHEN a.attname = 'latitude' OR a.attname LIKE '%\_latitude'
+               THEN 'latitude'
+             WHEN a.attname = 'longitude' OR a.attname LIKE '%\_longitude'
+               THEN 'longitude'
+             WHEN a.attname = 'port' OR a.attname LIKE '%\_port'
+               THEN 'port'
+             ELSE 'nonneg' END AS kind,
+           CASE
+             WHEN a.attname = 'latitude' OR a.attname LIKE '%\_latitude'
+               THEN '-90..90'
+             WHEN a.attname = 'longitude' OR a.attname LIKE '%\_longitude'
+               THEN '-180..180'
+             WHEN a.attname = 'port' OR a.attname LIKE '%\_port'
+               THEN '1..65535'
+             ELSE '>=0' END AS rule
+      FROM pg_class c
+      JOIN pg_namespace ns ON ns.oid = c.relnamespace
+       AND ns.nspname = 'public'
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0
+       AND NOT a.attisdropped
+     WHERE c.relkind IN ('r', 'p')
+       AND format_type(a.atttypid, a.atttypmod) IN
+           ('integer', 'bigint', 'smallint', 'numeric', 'real',
+            'double precision')
+       AND (a.attname IN ('latitude', 'longitude', 'port')
+            OR a.attname LIKE '%\_latitude'
+            OR a.attname LIKE '%\_longitude'
+            OR a.attname LIKE '%\_port'
+            OR a.attname LIKE '%\_count'
+            OR a.attname LIKE '%\_bytes')
+     ORDER BY c.relname, a.attname
+  LOOP
+    cname := left(d.tbl || '_' || d.col, 48) || '_'
+             || substr(md5(d.tbl || '.' || d.col || '.closure'), 1, 8)
+             || '_chk';
+    CONTINUE WHEN EXISTS (SELECT 1 FROM pg_constraint k
+      WHERE k.conrelid = ('public.' || d.tbl)::regclass
+        AND k.conname = cname);
+    EXECUTE format(
+      'SELECT count(*) FROM public.%I WHERE %I IS NOT NULL AND %s',
+      d.tbl, d.col,
+      CASE d.kind
+        WHEN 'latitude' THEN format('(%I < -90 OR %I > 90)', d.col, d.col)
+        WHEN 'longitude' THEN format('(%I < -180 OR %I > 180)', d.col, d.col)
+        WHEN 'port' THEN format('(%I < 1 OR %I > 65535)', d.col, d.col)
+        ELSE format('%I < 0', d.col) END) INTO bad;
+    IF bad = 0 THEN
+      EXECUTE format(
+        'ALTER TABLE public.%I ADD CONSTRAINT %I CHECK (%s) NOT VALID',
+        d.tbl, cname,
+        CASE d.kind
+          WHEN 'latitude' THEN format('%I IS NULL OR (%I >= -90 AND %I <= 90)',
+                                      d.col, d.col, d.col)
+          WHEN 'longitude' THEN format('%I IS NULL OR (%I >= -180 AND %I <= 180)',
+                                       d.col, d.col, d.col)
+          WHEN 'port' THEN format('%I IS NULL OR (%I >= 1 AND %I <= 65535)',
+                                  d.col, d.col, d.col)
+          ELSE format('%I IS NULL OR %I >= 0', d.col, d.col) END);
+      EXECUTE format('ALTER TABLE public.%I VALIDATE CONSTRAINT %I',
+                     d.tbl, cname);
+      added := added + 1;
+    ELSE
+      held := held + 1;
+      RAISE NOTICE 'check closure %.% (%): % violating row(s), '
+                   'constraint NOT added (owner decision, reported)',
+        d.tbl, d.col, d.rule, bad;
+    END IF;
+    INSERT INTO public.check_closure_report
+      (table_name, column_name, rule, violations, validated)
+    VALUES (d.tbl, d.col, d.rule, bad, bad = 0)
+    ON CONFLICT (table_name, column_name) DO UPDATE
+      SET rule = EXCLUDED.rule, violations = EXCLUDED.violations,
+          validated = EXCLUDED.validated, recorded_at = now();
+  END LOOP;
+  RAISE NOTICE 'check closure: % added+validated, % held with violations',
+    added, held;
+END $$;
+
+-- Final self-check: 0 *_id columns without FK or registration, and the
+-- two new registries are themselves RLS-closed.
+DO $$
+DECLARE bad int;
+BEGIN
+  SELECT count(*) INTO bad
+    FROM pg_class c
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace
+     AND ns.nspname = 'public'
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0
+     AND NOT a.attisdropped
+   WHERE c.relkind IN ('r', 'p') AND a.attname LIKE '%\_id'
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint k
+                      WHERE k.contype = 'f' AND k.conrelid = c.oid
+                        AND a.attnum = ANY (k.conkey))
+     AND NOT EXISTS (SELECT 1 FROM public.entity_link_registry r
+                      WHERE r.child_table = c.relname
+                        AND r.child_column = a.attname);
+  IF bad > 0 THEN
+    RAISE EXCEPTION '9999996: % *_id columns without FK or registration',
+      bad;
+  END IF;
+  SELECT count(*) INTO bad FROM public.rls_closure_report()
+   WHERE verdict <> 'closed';
+  IF bad > 0 THEN
+    RAISE EXCEPTION '9999996: % tables not RLS-closed at end', bad;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT ON public.entity_link_registry,
+      public.check_closure_report TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT SELECT ON public.entity_link_registry,
+      public.check_closure_report TO pmis_app;
   END IF;
 END $$;

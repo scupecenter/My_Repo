@@ -235,3 +235,32 @@ read locally 2026-12-28). The runtime authority after migration
 - *_ref: 77 — declared register links / external references.
 - *_by: 525 — actor stamps written by doors; census at runtime by
   column_class_census().
+
+## Closure pass 2026-12-28 (9999996 sections 4-5)
+
+- Every `*_id` column still without a fixed FK after the FK closure is
+  registered in `entity_link_registry` with disposition
+  (`registry_guarded` / `text_id_no_fk` / `no_parent_table` /
+  `parent_no_single_id_pk` / `parent_type_mismatch` /
+  `self_reference_unconfirmed`) and reason; the migration self-check
+  fails if any `*_id` column has neither FK nor registration, so the
+  unqualified remainder is 0 by construction, read live from the
+  registry (surfaced in `EnginesService.entityReports()`), not asserted
+  here. Priority columns region_id/project_id/site_id bind to
+  regions/projects/sites in section 2 where type and single-column id
+  PK confirm the target; any that cannot bind land in the registry
+  with the exact reason instead of a guessed FK.
+- CHECK closure (section 5) covers latitude/longitude/port/*_count/
+  *_bytes on top of 9999994 (created_at/updated_at pair, *_pct,
+  count/attempts): NOT VALID first, validated only when existing rows
+  satisfy the rule; violating columns are reported in
+  `check_closure_report` for their owner, never silently constrained
+  or cleaned. Domain status vocabularies remain unguessed.
+- Weak components: the static recount above (190 components, 167
+  isolated singletons, 22 small) is the pre-closure graph; 9999996
+  adds the missing fixed FKs at runtime, which merges components, and
+  `entity_table_classification` holds the live per-table class after
+  the closure. Isolated classes are documented above (ledger/queue
+  and registry/settings are intentional islands; domain tables without
+  static FK get their runtime class from the registry). No island is
+  force-linked without a confirmed target.

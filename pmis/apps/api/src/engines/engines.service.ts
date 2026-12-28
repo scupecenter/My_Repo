@@ -73,7 +73,10 @@ export class EnginesService extends DoorService {
       'fk_closure', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM fk_closure_report r), '[]'::jsonb),
       'table_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM (
           SELECT class, count(*) AS tables FROM entity_table_classification GROUP BY class) r), '[]'::jsonb),
-      'column_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM column_class_census() r), '[]'::jsonb)) AS j`);
+      'column_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM column_class_census() r), '[]'::jsonb),
+      'link_registry', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM (
+          SELECT disposition, count(*) AS columns FROM entity_link_registry GROUP BY disposition) r), '[]'::jsonb),
+      'check_closure_held', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM check_closure_report r WHERE NOT r.validated), '[]'::jsonb)) AS j`);
   }
 
   /** Lineage for one record (9999992 edges + 9999991 record_lineage). Reads only. */
