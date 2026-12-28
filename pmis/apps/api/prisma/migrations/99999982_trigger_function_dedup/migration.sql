@@ -45,15 +45,11 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'function_dedup_report'
       AND policyname = 'rls_closure_select') THEN
-    CREATE POLICY rls_closure_select ON public.function_dedup_report
-      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session());
-    CREATE POLICY rls_closure_insert ON public.function_dedup_report
-      FOR INSERT WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_update ON public.function_dedup_report
-      FOR UPDATE USING (public.app_is_seeding())
+    CREATE POLICY rls_closure_select ON public.function_dedup_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session());
+    CREATE POLICY rls_closure_insert ON public.function_dedup_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_closure_update ON public.function_dedup_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding())
       WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_delete ON public.function_dedup_report
-      FOR DELETE USING (public.app_is_seeding());
+    CREATE POLICY rls_closure_delete ON public.function_dedup_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.function_dedup_report FROM PUBLIC;
@@ -190,3 +186,27 @@ BEGIN
     GRANT SELECT ON public.function_dedup_report TO pmis_app;
   END IF;
 END $$;
+
+-- Late binding for 12844 (same carrier): warehouse.auto_pr registration.
+-- Fresh-install order runs 12844 before 9639 creates settings_registry,
+-- so 12844 guards its registration and this migration (sorts after 9639)
+-- re-asserts it; ON CONFLICT keeps an existing registration untouched.
+DO $reg99999982$ BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'settings_registry'
+                    AND column_name = 'editor') THEN
+    EXECUTE $ins99999982$INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('warehouse.auto_pr', 'registers', 'object',
+   '{"enabled":false,"scope":"CW","max_value_per_draft":0,"finance_role":"FINANCE","unit_prices":{}}'::jsonb,
+   'admin_save_setting', '/admin/settings/registers',
+   'Warehouse shortage to purchase request (12844): enable switch, procurement scope, draft value cap, finance role, per-item unit prices by item_code.',
+   'warehouse auto pr (12844)', now(), ARRAY['global'],
+   '{"required_keys":["enabled","scope","max_value_per_draft","finance_role"]}'::jsonb,
+   '{"control":"json","section":"registers/warehouse-auto-pr","label_en":"Warehouse auto PR","label_ar":"طلب شراء تلقائي من المستودع","order":844}'::jsonb,
+   '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/warehouse","en":"Warehouse","ar":"المستودع"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;$ins99999982$;
+  END IF;
+END $reg99999982$;

@@ -25,7 +25,16 @@ VALUES ('warehouse.auto_pr',
   'Warehouse shortage to purchase request (12844): OFF by default; scope is the procurement scope of generated drafts, max_value_per_draft caps one draft when prices are known, finance_role is notified on receipt mismatch.',
   now())
 ON CONFLICT (key) DO NOTHING;
-INSERT INTO public.settings_registry
+-- Fresh-install order: settings_registry is created by 9639, which sorts
+-- AFTER 12844, so this registration is guarded here and re-asserted by
+-- the carrier's late migration 99999982 (sorts after 9639). On an
+-- existing database it registers here exactly as before.
+DO $reg12844$ BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'settings_registry'
+                    AND column_name = 'editor') THEN
+    EXECUTE $ins12844$INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('warehouse.auto_pr', 'registers', 'object',
    '{"enabled":false,"scope":"CW","max_value_per_draft":0,"finance_role":"FINANCE","unit_prices":{}}'::jsonb,
@@ -36,7 +45,9 @@ INSERT INTO public.settings_registry
    '{"control":"json","section":"registers/warehouse-auto-pr","label_en":"Warehouse auto PR","label_ar":"طلب شراء تلقائي من المستودع","order":844}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/warehouse","en":"Warehouse","ar":"المستودع"}]'::jsonb)
-ON CONFLICT (key) DO NOTHING;
+ON CONFLICT (key) DO NOTHING;$ins12844$;
+  END IF;
+END $reg12844$;
 INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES
   ('material_replenishment', 'Material replenishment (shortage to PR)', 'تجديد المواد (النقص إلى طلب شراء)', 'daily', true)
 ON CONFLICT (code) DO NOTHING;
