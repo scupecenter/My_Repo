@@ -42485,7 +42485,7 @@ paths:
       operationId: outboundConnectorCatalogue
       summary: Central catalogue tab 2 Custom/Webhooks entries, report rows and mobile status (packages 6/9, OFF by default)
       responses:
-        '200': {description: Catalogue packages and report rows, no secret material., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Catalogue packages and report rows, no secret material.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/outbound/inbound:
@@ -42497,9 +42497,9 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [reason, destination_id, external_id, row, field_map], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 1000}, destination_id: {type: string, format: uuid}, external_id: {type: string}, row: {type: object, additionalProperties: true}, field_map: {type: array, items: {type: object, additionalProperties: true}}, conflict_policy: {type: string, enum: [manual, external_wins, local_wins, newest_wins]}, local: {type: object, nullable: true, additionalProperties: true}, provider_updated_at: {type: string, format: date-time, nullable: true}, local_updated_at: {type: string, format: date-time, nullable: true}, fk_links: {type: object, additionalProperties: true}}}
+            schema: {type: object, required: [reason, destination_id, external_id, row, field_map], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 1000}, destination_id: {type: string, format: uuid}, external_id: {type: string}, row: {type: object, additionalProperties: true}, field_map: {type: array, items: {type: object, additionalProperties: true}}, conflict_policy: {type: string, enum: [manual, external_wins, local_wins, newest_wins]}, local: {type: [object, 'null'], additionalProperties: true}, provider_updated_at: {type: [string, 'null'], format: date-time}, local_updated_at: {type: [string, 'null'], format: date-time}, fk_links: {type: object, additionalProperties: true}}}
       responses:
-        '200': {description: Applied/conflict/skipped result with mapped row and warnings, no secret material., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '200': {description: 'Applied/conflict/skipped result with mapped row and warnings, no secret material.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
