@@ -249,3 +249,29 @@ describe('QA corrective escalation (999713)', () => {
     });
   });
 });
+
+describe('AUTO-15 qa auto loops (12845)', () => {
+  it('migration mirror identical; doors, snag emit and OFF defaults present', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const sql = readFileSync(
+      join(__dirname, '../prisma/migrations/12845_qa_auto_loops/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname, '../../../db/sql/12845_qa_auto_loops.sql'), 'utf8');
+    expect(mirror).toBe(sql);
+    expect(sql).toContain('cwo_closes_defect');
+    expect(sql).toContain('qa_corrective_draft_ensure');
+    expect(sql).toContain('quality.snag_created');
+    expect(sql).toContain('corrective_draft_enabled');
+    expect(sql).not.toContain('pg_get_functiondef');
+    expect(sql).not.toContain('pmis_definer');
+    const { correctiveDraftVerdict, cwoClosesDefectVerdict, DEFAULT_QA_ESCALATION } =
+      await import('../src/registers/qa-escalation.rules');
+    expect(DEFAULT_QA_ESCALATION.corrective_draft_enabled).toBe(false);
+    expect(correctiveDraftVerdict(DEFAULT_QA_ESCALATION, { severity: 'low' }).create).toBe(false);
+    const on = { ...DEFAULT_QA_ESCALATION, corrective_draft_enabled: true };
+    expect(correctiveDraftVerdict(on, { severity: 'low' }).create).toBe(true);
+    expect(cwoClosesDefectVerdict(on, { cwo_status: 'Closed', verifier_ref: 'u1', executor_ref: 'u1' }).move).toBe(false);
+    expect(cwoClosesDefectVerdict(on, { cwo_status: 'Closed', verifier_ref: 'u2', executor_ref: 'u1' }).ncr_status)
+      .toBe('Pending verification');
+  });
+});

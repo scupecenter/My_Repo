@@ -16,6 +16,11 @@ export interface QaEscalationSettings {
   create_corrective_work_order: boolean;
   escalate_role: string;
   fallback_roles: string[];
+  /** AUTO-15: quality approved -> corrective draft, all configured severities. OFF. */
+  corrective_draft_enabled: boolean;
+  corrective_severities: string[];
+  /** AUTO-15: verified CWO closes the defect outright instead of pending verification. OFF. */
+  auto_close_on_verified: boolean;
   can_execute: false;
 }
 
@@ -25,6 +30,9 @@ export const DEFAULT_QA_ESCALATION: QaEscalationSettings = {
   create_corrective_work_order: true,
   escalate_role: "QA_ASSURANCE",
   fallback_roles: ["PROJECT_ASSURANCE", "QUALITY_MANAGER"],
+  corrective_draft_enabled: false,
+  corrective_severities: ["critical", "high", "medium", "low"],
+  auto_close_on_verified: false,
   can_execute: false,
 };
 
@@ -42,6 +50,9 @@ export function qaEscalationSettings(stored: unknown): QaEscalationSettings {
     escalate_role: typeof s.escalate_role === "string" && s.escalate_role.trim()
       ? s.escalate_role.trim() : DEFAULT_QA_ESCALATION.escalate_role,
     fallback_roles: list(s.fallback_roles, DEFAULT_QA_ESCALATION.fallback_roles),
+    corrective_draft_enabled: s.corrective_draft_enabled === true,
+    corrective_severities: list(s.corrective_severities, DEFAULT_QA_ESCALATION.corrective_severities),
+    auto_close_on_verified: s.auto_close_on_verified === true,
     can_execute: false,
   };
 }
@@ -81,4 +92,39 @@ export function qaEscalationVerdict(
 /** Deterministic idempotency key: one CWO + one escalation per quality record. */
 export function qaEscalationKey(entityId: string): string {
   return `qa-escalation:quality:${entityId}`;
+}
+
+/** AUTO-15: a corrective draft opens for every configured severity while the switch is on. */
+export function correctiveDraftVerdict(
+  settings: QaEscalationSettings,
+  input: { severity: string | null | undefined; status?: string | null },
+): { create: boolean; reason: string; can_execute: false } {
+  if (!settings.corrective_draft_enabled) return { create: false, reason: "corrective_draft_off", can_execute: false };
+  if (["closed", "verified", "cancelled"].includes(norm(input.status))) {
+    return { create: false, reason: "closed", can_execute: false };
+  }
+  if (!settings.corrective_severities.some((x) => norm(x) === norm(input.severity))) {
+    return { create: false, reason: "severity_not_configured", can_execute: false };
+  }
+  return { create: true, reason: "severity_configured", can_execute: false };
+}
+
+/** AUTO-15: only an independent verifier moves the defect; auto-close is its own switch. */
+export function cwoClosesDefectVerdict(
+  settings: QaEscalationSettings,
+  input: { cwo_status: string | null | undefined; verifier_ref?: string | null; executor_ref?: string | null },
+): { move: boolean; ncr_status: "Pending verification" | "Closed" | null; reason: string; can_execute: false } {
+  if (!["closed", "verified"].includes(norm(input.cwo_status))) {
+    return { move: false, ncr_status: null, reason: "cwo_not_closed", can_execute: false };
+  }
+  const verifier = norm(input.verifier_ref);
+  if (!verifier || verifier === norm(input.executor_ref)) {
+    return { move: false, ncr_status: null, reason: "independent_verifier_missing", can_execute: false };
+  }
+  return {
+    move: true,
+    ncr_status: settings.auto_close_on_verified ? "Closed" : "Pending verification",
+    reason: "independent_verifier",
+    can_execute: false,
+  };
 }
