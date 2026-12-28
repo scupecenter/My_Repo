@@ -7,10 +7,13 @@ import { DbCallService } from "../db/db-call.service";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "./jira-sync.providers";
 import { jiraRunSchema } from "./jira-sync.schema";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../common/pinned-https";
+import { privateDestinationTransport } from "../common/private-destinations";
+import { makeVault } from "../common/secret-vault";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
-const USER_AGENT = "sham-jira-sync/1.0 (issue mirror; non-personal)";
+const USER_AGENT = "app-jira-sync/1.0 (issue mirror; non-personal)";
 
 interface JiraConfig {
   enabled: boolean;
@@ -111,13 +114,23 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);
     if (!url) return null;
     try {
-      const res = await fetch(url, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+      // INT-04: pinned transport (no bare fetch); an on-premise Jira opens
+      // only through an admin-approved security.private_destinations row
+      // (kind 'jira', optional CA/mTLS), metadata/link-local always refused.
+      const pd = await this.db.rows<{ value: unknown }>(
+        Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+        .catch(() => [] as { value: unknown }[]);
+      const transport = privateDestinationTransport(pd[0]?.value, url, "jira", new Date(),
+        (enc) => { try { return makeVault(this.config.fileEnc).decrypt("security.private_destination_mtls", enc); } catch { return null; } });
+      const resolved = await resolveWebhookUrl(url, transport);
+      if ("error" in resolved) return null;
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: "GET", timeoutMs: TIMEOUT_MS, maxResponseBytes: 4_000_000,
+        ca: transport?.ca, mtls: transport?.mtls,
         headers: { accept: "application/json", authorization: jiraAuthHeader(j.email, j.token), "user-agent": USER_AGENT },
       });
       if (res.status !== 200) return null;
-      return parseJiraSearch(await res.json(), j.projectKey);
+      return parseJiraSearch(JSON.parse(res.body.toString("utf8")) as unknown, j.projectKey);
     } catch {
       return null;
     }

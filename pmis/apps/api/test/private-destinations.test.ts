@@ -28,6 +28,18 @@ describe("INT-04 private destinations", () => {
       { allowPrivateHosts: ["169.254.169.254"] });
     expect("error" in r).toBe(true);
   });
+  it("mTLS: sealed key opens only through the caller's vault opener", () => {
+    const withMtls = { rows: [{ host: "10.20.0.0/16", kinds: ["erp"], ca_pem: "CA",
+      mtls_cert_pem: "CERT", mtls_key_enc: "sealed-key" }] };
+    const t = privateDestinationTransport(withMtls, "https://10.20.3.4/erp", "erp",
+      new Date(), (enc) => (enc === "sealed-key" ? "KEY" : null));
+    expect(t?.mtls).toEqual({ cert: "CERT", key: "KEY", ca: "CA" });
+    const noOpener = privateDestinationTransport(withMtls, "https://10.20.3.4/erp", "erp");
+    expect(noOpener?.mtls).toBeUndefined();
+    const badKey = privateDestinationTransport(withMtls, "https://10.20.3.4/erp", "erp",
+      new Date(), () => null);
+    expect(badKey?.mtls).toBeUndefined();
+  });
   it("port and kind scope the row", () => {
     expect(privateDestinationTransport(setting, "https://jira.corp.internal:8443/", "jira"))
       .toBeDefined();

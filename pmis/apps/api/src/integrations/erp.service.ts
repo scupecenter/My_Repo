@@ -14,6 +14,7 @@ import { signPayload } from "./outbound.service";
 import { ErpSyncService } from "../erp-sync/erp-sync.service";
 import { requestPinnedHttps, resolveWebhookUrl } from "../common/pinned-https";
 import { privateDestinationTransport } from "../common/private-destinations";
+import { makeVault } from "../common/secret-vault";
 import {
   integrationArchiveSchema,
   integrationEdiTemplateSchema,
@@ -576,7 +577,8 @@ export class ErpIntegrationService extends TickingJobService {
       const pd = await this.db.client.$queryRaw<{ value: unknown }[]>(
         Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
         .catch(() => [] as { value: unknown }[]);
-      const transport = privateDestinationTransport(pd[0]?.value, d.target, "erp");
+      const transport = privateDestinationTransport(pd[0]?.value, d.target, "erp", new Date(),
+        (enc) => { try { return makeVault(this.config.fileEnc).decrypt("security.private_destination_mtls", enc); } catch { return null; } });
       const resolved = await resolveWebhookUrl(d.target, transport);
       if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
       const body = JSON.stringify(d.payload);
@@ -587,7 +589,7 @@ export class ErpIntegrationService extends TickingJobService {
         headers["x-integration-timestamp"] = ts;
         headers["x-integration-signature"] = `sha256=${signPayload(secret, ts, body)}`;
       }
-      const status = await requestPinnedHttps(resolved.target, { method: "POST", headers, body, ca: transport?.ca });
+      const status = await requestPinnedHttps(resolved.target, { method: "POST", headers, body, ca: transport?.ca, mtls: transport?.mtls });
       return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };
     } catch (e) {
       return { ok: false, http: null, error: e instanceof Error ? e.message.split("\n")[0] ?? "error" : "error" };

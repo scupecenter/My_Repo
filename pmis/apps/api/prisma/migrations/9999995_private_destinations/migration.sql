@@ -1,5 +1,6 @@
 -- 9999995_private_destinations (INT-04, Wave 0): Settings > Security private
 -- destinations. security.private_destinations rows {host, port, kinds, ca_pem,
+-- mtls_cert_pem, mtls_key_enc (secret-vault envelope, never a plain key),
 -- owner, expires_at} open exactly those on-premise hosts/CIDRs for the named
 -- connector kinds through common/pinned-https (allowPrivateHosts + mTLS/CA);
 -- metadata/link-local stay refused under every row. Empty by default: no
@@ -16,7 +17,7 @@ BEGIN
     EXECUTE $reg$
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('security.private_destinations', 'security', 'object', '{"rows": []}'::jsonb, 'admin_save_setting', '/settings/security/private-destinations', 'Private destinations (migration 9999995): admin-approved on-premise hosts/CIDRs, port, connector kinds, CA PEM, owner and expiry for outbound connectors. Empty by default; metadata/link-local always refused.', 'private destinations (9999995): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["rows"]}'::jsonb, '{"control":"json","section":"security","label_en":"Private destinations","label_ar":"الوجهات الخاصة","order":95}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/security/private-destinations","en":"Private destinations screen","ar":"شاشة الوجهات الخاصة"},{"surface":"api","route":"erp","en":"ERP outbound transport","ar":"نقل ERP الصادر"}]'::jsonb)
+  ('security.private_destinations', 'security', 'object', '{"rows": []}'::jsonb, 'admin_save_setting', '/settings/security/private-destinations', 'Private destinations (migration 9999995): admin-approved on-premise hosts/CIDRs, port, connector kinds, CA PEM, owner and expiry for outbound connectors. Empty by default; metadata/link-local always refused.', 'private destinations (9999995): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["rows"]}'::jsonb, '{"control":"json","section":"security","label_en":"Private destinations","label_ar":"الوجهات الخاصة","order":95}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/security/private-destinations","en":"Private destinations screen","ar":"شاشة الوجهات الخاصة"},{"surface":"api","route":"erp","en":"ERP outbound transport","ar":"نقل ERP الصادر"},{"surface":"api","route":"otel","en":"OTel collector transport","ar":"نقل مجمّع OTel"},{"surface":"api","route":"jira","en":"Jira sync transport","ar":"نقل مزامنة Jira"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
     $reg$;
   END IF;

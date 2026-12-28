@@ -12,6 +12,8 @@ import { DbService } from '../db/db.service';
 import { gated } from '../jobs/job-gate';
 import { requestPinnedHttpOrHttps, resolvePinnedUrl } from '../common/pinned-https';
 import { makeVault } from '../common/secret-vault';
+import { privateDestinationTransport } from '../common/private-destinations';
+import type { PinnedTransportOptions } from '../common/pinned-https';
 import { SettingsEngineService } from '../platform/settings-engine.service';
 import {
   OTEL_DEFAULTS, dedupeSpans, evaluateSlo, exporterFingerprint, exporterMayReceiveSecret, isSloEcho, safeExporterEndpoint,
@@ -279,16 +281,29 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     return headers;
   }
 
+  /** INT-04: the admin-approved private destination row for this collector
+   * (kind 'otel'), or undefined; metadata/link-local stay refused in pinned-https. */
+  private async privateTransport(url: string): Promise<PinnedTransportOptions | undefined> {
+    const rows = await this.db.client.$queryRaw<{ value: unknown }[]>(
+      Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+      .catch(() => [] as { value: unknown }[]);
+    return privateDestinationTransport(rows[0]?.value, url, 'otel', new Date(),
+      (enc) => { try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); } catch { return null; } });
+  }
+
   /** One pinned POST to the collector; throws with the HTTP status on refusal. */
   private async postPinned(
     cfg: OtelSettings, path: string, body: string, headers: Record<string, string>,
   ): Promise<number> {
+    const transport = await this.privateTransport(`${cfg.exporter.endpoint}${path}`);
     const resolved = await resolvePinnedUrl(`${cfg.exporter.endpoint}${path}`, {
       allowHttp: true, allowPrivate: cfg.exporter.allow_private_endpoint,
+      allowPrivateHosts: transport?.allowPrivateHosts,
     });
     if ('error' in resolved) throw new Error(`OTLP endpoint refused: ${resolved.error}`);
     const status = await requestPinnedHttpOrHttps(resolved.target, {
       method: 'POST', headers, body, timeoutMs: cfg.exporter.timeout_ms,
+      ca: transport?.ca, mtls: transport?.mtls,
     });
     if (status < 200 || status >= 300) throw new Error(`OTLP export ${path} answered ${status}`);
     return status;
@@ -303,8 +318,10 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
 
   /** OTLP/gRPC export of one batch to the pinned collector (package 40). */
   private async exportGrpc(cfg: OtelSettings, spans: SpanRecord[]): Promise<void> {
+    const transport = await this.privateTransport(cfg.exporter.endpoint);
     const resolved = await resolvePinnedUrl(cfg.exporter.endpoint, {
       allowHttp: true, allowPrivate: cfg.exporter.allow_private_endpoint,
+      allowPrivateHosts: transport?.allowPrivateHosts,
     });
     if ('error' in resolved) throw new Error(`OTLP gRPC endpoint refused: ${resolved.error}`);
     const headers = await this.exporterHeaders(cfg);
@@ -444,8 +461,10 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     try {
       const headers = await this.exporterHeaders(cfg, b.secret, auth);
       if (cfg.exporter.protocol === 'grpc') {
+        const transport = await this.privateTransport(endpoint);
         const resolved = await resolvePinnedUrl(endpoint, {
           allowHttp: true, allowPrivate: cfg.exporter.allow_private_endpoint,
+          allowPrivateHosts: transport?.allowPrivateHosts,
         });
         if ('error' in resolved) throw new Error(`OTLP gRPC endpoint refused: ${resolved.error}`);
         const grpcHeaders = { ...headers };
