@@ -42,7 +42,15 @@ export function assetBookValue(input: {
   const start = Date.parse(`${commissionedAt}T00:00:00Z`);
   const now = Date.parse(`${input.today}T00:00:00Z`);
   if (Number.isNaN(start) || Number.isNaN(now)) return null;
-  const ageMonths = Math.max(0, (now - start) / 2629800000);
+  // Straight-line by calendar month: whole months plus the fraction of the
+  // current month, so an exact month anniversary depreciates exactly.
+  const s = new Date(start); const n = new Date(now);
+  let whole = (n.getUTCFullYear() - s.getUTCFullYear()) * 12 + (n.getUTCMonth() - s.getUTCMonth());
+  const anchor = Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + whole, s.getUTCDate());
+  if (anchor > now) whole -= 1;
+  const from = Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + whole, s.getUTCDate());
+  const to = Date.UTC(s.getUTCFullYear(), s.getUTCMonth() + whole + 1, s.getUTCDate());
+  const ageMonths = Math.max(0, whole + (to > from ? (now - from) / (to - from) : 0));
   const salvage = input.salvageValue ?? 0;
   const value = purchaseCost - (purchaseCost - salvage) * Math.min(1, ageMonths / usefulLifeMonths);
   return Math.round(Math.max(salvage, value) * 100) / 100;

@@ -163,6 +163,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   connector_maintenance: 'hourly connector maintenance tick owns its renewals',
   connector_self_healing: 'self-healing tick owns its probes',
   field_assignment_lifecycle: 'runs inside the daily pass',
+  asset_decommission: 'runs inside the daily pass, seeded OFF until assets.decommission is enabled',
 };
 
 /** Retryable = registered in job_registry AND backed by a real runner. */
