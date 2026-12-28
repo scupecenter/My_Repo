@@ -1,5 +1,11 @@
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Agent as HttpsAgent } from 'node:https';
+import { rootCertificates } from 'node:tls';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
+import { privateDestinationTransport } from '../common/private-destinations';
+import type { PinnedTransportOptions } from '../common/pinned-https';
+import { makeVault } from '../common/secret-vault';
 import { Prisma } from '../generated/prisma/client';
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
@@ -85,16 +91,39 @@ export class LocalStorage implements ObjectStorage {
 /** S3-compatible storage (MinIO on-prem) through the AWS SDK v3 client. Path-style addressing, as MinIO expects. */
 export class S3Storage implements ObjectStorage {
   readonly driver = 's3' as const;
-  private readonly client: S3Client;
-  constructor(private readonly cfg: NonNullable<AppConfig['storage']['s3']>) {
-    this.client = new S3Client({
-      endpoint: cfg.endpoint,
-      region: cfg.region,
+  private client: S3Client;
+  constructor(private readonly cfg: NonNullable<AppConfig['storage']['s3']>,
+              transport?: PinnedTransportOptions) {
+    this.client = this.build(transport);
+  }
+  /** INT-04: an on-premise S3/MinIO endpoint behind a private CA and/or mTLS
+   * client certificate (security.private_destinations row of kind 'storage')
+   * rebuilds the client with that CA added to verification (never a
+   * substitute) and the sealed client certificate presented. */
+  configurePrivateDestination(transport: PinnedTransportOptions): void {
+    const old = this.client;
+    this.client = this.build(transport);
+    old.destroy();
+  }
+  private build(transport?: PinnedTransportOptions): S3Client {
+    const ca = transport?.mtls?.ca ?? transport?.ca;
+    return new S3Client({
+      endpoint: this.cfg.endpoint,
+      region: this.cfg.region,
       forcePathStyle: true,
-      credentials: { accessKeyId: cfg.accessKey, secretAccessKey: cfg.secretKey },
+      credentials: { accessKeyId: this.cfg.accessKey, secretAccessKey: this.cfg.secretKey },
       // MinIO and other S3-compatible servers do not all accept the newer default checksum trailers.
       requestChecksumCalculation: 'WHEN_REQUIRED',
       responseChecksumValidation: 'WHEN_REQUIRED',
+      ...(ca || transport?.mtls ? {
+        requestHandler: new NodeHttpHandler({
+          httpsAgent: new HttpsAgent({
+            rejectUnauthorized: true,
+            ...(ca ? { ca: [...rootCertificates, ca] } : {}),
+            ...(transport?.mtls ? { cert: transport.mtls.cert, key: transport.mtls.key } : {}),
+          }),
+        }),
+      } : {}),
     });
   }
   async put(key: string, body: Buffer): Promise<void> {
@@ -120,8 +149,8 @@ export class S3Storage implements ObjectStorage {
   }
 }
 
-export function storageFor(cfg: AppConfig['storage']): ObjectStorage {
-  return cfg.driver === 's3' && cfg.s3 ? new S3Storage(cfg.s3) : new LocalStorage(cfg.localDir);
+export function storageFor(cfg: AppConfig['storage'], transport?: PinnedTransportOptions): ObjectStorage {
+  return cfg.driver === 's3' && cfg.s3 ? new S3Storage(cfg.s3, transport) : new LocalStorage(cfg.localDir);
 }
 
 /** Random object key under a prefix: `docs/2026/11/<uuid>`. Never derived from a file name. */
@@ -515,17 +544,36 @@ export function scannerFor(scan: ScanConfig): Scanner | null {
 const VERIFY_IN_MEMORY_BYTES = 4 * 1024 * 1024;
 
 @Injectable()
-export class StorageService {
+export class StorageService implements OnModuleInit {
   readonly store: ProtectedStorage;
   readonly meta: MetaStore;
   private readonly logger = new Logger('StorageService');
-  constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
+  private readonly raw: ObjectStorage;
+  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig,
+              private readonly db: DbService, syslog: SyslogService) {
     const scanner = scannerFor(config.scan);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
     this.meta = new DbMetaStore(db);
-    this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
+    this.raw = storageFor(config.storage);
+    this.store = new ProtectedStorage(this.raw, this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
     });
+  }
+  /** INT-04: apply the admin's private-destination row (kind 'storage') for
+   * the S3 endpoint at start: private CA and/or sealed mTLS client key.
+   * No matching row keeps the public-CA client exactly as before. */
+  async onModuleInit(): Promise<void> {
+    const s3 = this.config.storage.s3;
+    if (!(this.raw instanceof S3Storage) || !s3) return;
+    const rows = await this.db.client.$queryRaw<{ value: unknown }[]>(
+      Prisma.sql`SELECT value FROM settings WHERE key = ${'security.private_destinations'}`)
+      .catch(() => [] as { value: unknown }[]);
+    const transport = privateDestinationTransport(rows[0]?.value, s3.endpoint, 'storage', new Date(),
+      (enc) => { try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); } catch { return null; } });
+    if (transport && (transport.ca || transport.mtls)) {
+      this.raw.configurePrivateDestination(transport);
+      this.logger.log('storage endpoint uses the private-destination CA/mTLS row (INT-04)');
+    }
   }
 }
 

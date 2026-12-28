@@ -13,6 +13,9 @@ import { SettingsEngineService } from '../platform/settings-engine.service';
 const KEY = 'security.private_destinations';
 export const PRIVATE_DESTINATION_KINDS = [
   'erp', 'jira', 'itsm', 'integration', 'oidc', 'ai', 'otel', 'mail', 'storage',
+  // INT-04: LiveKit / OSS-NMS / SFTP rows are valid now so an admin can stage
+  // the destination before those carriers merge; no caller opens them yet.
+  'livekit', 'oss', 'sftp',
 ] as const;
 
 interface RowIn extends PrivateDestinationRow { mtls_key?: string; has_mtls_key?: boolean }

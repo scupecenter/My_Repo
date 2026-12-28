@@ -56,6 +56,21 @@ describe("INT-04 private destinations", () => {
     expect(await loadPrivateDestinationTransport(undefined, "https://10.20.3.4/erp", "erp"))
       .toBeUndefined();
   });
+  it("storage/livekit/oss rows scope by kind with CA and sealed mTLS (INT-04)", () => {
+    const v = { rows: [
+      { host: "minio.corp.internal", port: 9000, kinds: ["storage"], ca_pem: "CA",
+        mtls_cert_pem: "CERT", mtls_key_enc: "sealed" },
+      { host: "livekit.corp.internal", kinds: ["livekit"] },
+      { host: "10.40.0.0/16", kinds: ["oss", "sftp"] },
+    ] };
+    const t = privateDestinationTransport(v, "https://minio.corp.internal:9000/bucket", "storage",
+      new Date(), (enc) => (enc === "sealed" ? "KEY" : null));
+    expect(t?.ca).toBe("CA");
+    expect(t?.mtls).toEqual({ cert: "CERT", key: "KEY", ca: "CA" });
+    expect(privateDestinationTransport(v, "https://minio.corp.internal:9000/bucket", "erp")).toBeUndefined();
+    expect(privateDestinationTransport(v, "https://livekit.corp.internal/", "livekit")).toBeDefined();
+    expect(privateDestinationTransport(v, "https://10.40.1.2/", "oss")?.allowPrivateHosts).toEqual(["10.40.0.0/16"]);
+  });
   it("mail hosts come from rows of kind mail, expired excluded (allowlist retired)", () => {
     const v = { rows: [
       { host: "mail.corp.internal", kinds: ["mail"] },
