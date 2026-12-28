@@ -410,13 +410,18 @@ END $$;
 --     order, idempotent, re-run by db/sql/app_grants.sql on every
 --     deployment after all migrations. The drain is re-asserted here
 --     because 4297/4298 redefine it after 12734 on a fresh install.
+-- The sweep is SECURITY INVOKER and stays owned by the migration role,
+-- exactly like ren_sham_sweep/rls_policy_roles_sweep: it performs DDL
+-- (ALTER TABLE, CREATE/DROP VIEW/TRIGGER, ALTER FUNCTION ... OWNER TO)
+-- on migration-owned objects, so running it as pmis_definer (SECURITY
+-- DEFINER owned by pmis_definer) fails with "must be owner of table
+-- automation_event_outbox". EXECUTE is revoked from PUBLIC below, so
+-- only its owner (the migration role / superuser) can call it; no
+-- application caller can reach it.
 CREATE OR REPLACE FUNCTION public.queue_engine_sweep() RETURNS void
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+LANGUAGE plpgsql VOLATILE
 SET search_path = pg_catalog, public, pg_temp AS $sweep_fn$
 BEGIN
-  -- grant-gate: deployment convergence step, run by the migration and by
-  -- app_grants.sql as the migration role; EXECUTE is revoked from PUBLIC
-  -- below and no application caller can reach it.
   EXECUTE $queue_sweep$
 ALTER TABLE public.automation_event_outbox
   ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'automation'
@@ -794,11 +799,8 @@ $queue_sweep$;
 END
 $sweep_fn$;
 REVOKE ALL ON FUNCTION public.queue_engine_sweep() FROM PUBLIC;
-DO $$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    ALTER FUNCTION public.queue_engine_sweep() OWNER TO pmis_definer;
-    GRANT EXECUTE ON FUNCTION public.queue_engine_sweep() TO pmis_definer;
-  END IF;
-END $$;
+-- No OWNER TO pmis_definer / GRANT to pmis_definer here (see the sweep
+-- definition above): ownership stays with the migration role so the
+-- DDL inside runs as the object owner, in this migration and on every
+-- app_grants.sql re-run.
 SELECT public.queue_engine_sweep();
