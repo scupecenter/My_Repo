@@ -828,7 +828,9 @@ describe('site hub automation guard (doors and database)', () => {
       const done = await db.query(
         `SELECT status FROM automation_event_outbox
           WHERE source = 'settings' AND subject ->> 'setting_key' = $1`, [probeKey]);
-      expect(done.rows[0].status).toBe('done');
+      // No flow listens to the probe key: queue taxonomy (12734) terminates
+      // it as auditable no_listener rather than silently done.
+      expect(['done', 'no_listener']).toContain(done.rows[0].status);
     } finally {
       await db.query(def.rows[0].def).catch(() => undefined);
       await admin.api.call('put', `${FLOWS}/orchestration-settings`, OFF);
