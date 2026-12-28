@@ -55,6 +55,8 @@ export function PmoDemands() {
   const isAdmin = me.data?.is_system_admin === true;
   const myId = me.data?.user.id;
   const list = isAdmin ? all : mine;
+  const dedupe = useDemandDedupe(siteId, title);
+  const capacity = useDemandCapacity(siteId, amount);
   if (!settings.data) return <QueryFallback queries={[settings]} testid="pmodemands-loading" />;
   const criteria = settings.data.scoring_criteria;
   const close = () => setDlg(null);
@@ -62,8 +64,6 @@ export function PmoDemands() {
   const when = (iso: string | null) => (iso ? fmtDateTime(iso, i18n.language) : '');
   const siteItems = sites.data?.pages.flatMap((p) => p.items) ?? [];
   const openNew = () => { setTitle(''); setDescription(''); setSiteId(''); setAmount(''); setDlg({ t: 'new' }); };
-  const dedupe = useDemandDedupe(siteId, title);
-  const capacity = useDemandCapacity(siteId, amount);
   const openScore = (d: PmoDemand) => {
     const init: Record<string, number> = {};
     for (const c of criteria) init[c.code] = d.scores?.find((s) => s.criterion_code === c.code)?.score ?? 0;

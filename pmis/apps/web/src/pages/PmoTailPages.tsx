@@ -322,6 +322,7 @@ function ActivationWizardPanel() {
     { key: 'packs', done: (packs.data?.items.length ?? 0) > 0 },
     { key: 'templates', done: (templates.data?.items.length ?? 0) > 0 },
     { key: 'runs', done: (packs.data?.runs.length ?? 0) > 0 },
+    { key: 'readiness', done: readiness.data != null },
   ];
   return <div data-testid="activation-wizard"><h3 className="font-semibold">{t('pmoTail.wizard')}</h3>
     <ol className="space-y-1">{steps.map((st) => <li key={st.key} className="text-sm">
