@@ -22,6 +22,8 @@ export type PolicyTickResult = Record<string, number>;
 const POLICY_TICK_MS = 3_600_000;
 /** FT-42 (migration 9625): the Jira sync tick, every 5 minutes; the stored sync_interval_minutes decides whether a pass is due. */
 const JIRA_SYNC_TICK_MS = 300_000;
+/** AUTO-18: the automation event bus drains every minute (was hourly-only), so an activated flow fires within 2 minutes; the registry switch + orchestration switches still gate it. */
+const EVENT_BUS_TICK_MS = 60_000;
 
 export interface DailyJobResult {
   /** open tasks whose SLA terms changed because a future-dated SLA version took effect */
@@ -110,6 +112,8 @@ export function nextRunAt(now: Date, tz: string = JOB_TIME_ZONE, hour: number = 
 export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Jobs');
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
+  private jiraSyncTimer: NodeJS.Timeout | undefined;
+  private minuteTicks = 0;
   private jiraSyncInflight: Promise<Record<string, unknown> | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -155,7 +159,15 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     void this.runScheduled();                               // once at start-up; never blocks the listen
     unifiedScheduler.register('notification_policy', POLICY_TICK_MS, () => this.runPolicyTick());   // 0530 (B1): the notification policy, every hour
     void this.runPolicyTick();
-    unifiedScheduler.register('jira_sync_tick', JIRA_SYNC_TICK_MS, () => this.runJiraSyncTick());   // FT-42 (9625): the Jira sync, every 5 minutes
+    // One minute wheel, no new timer (engines guard 2): the event bus
+    // drains every minute (AUTO-18) and the Jira sync rides every fifth
+    // tick (FT-42, every 5 minutes; its stored interval still gates a pass).
+    this.jiraSyncTimer = setInterval(() => {
+      this.minuteTicks += 1;
+      void this.automationEventBusTick().catch(() => undefined);
+      if (this.minuteTicks % (JIRA_SYNC_TICK_MS / EVENT_BUS_TICK_MS) === 0) void this.runJiraSyncTick();
+    }, EVENT_BUS_TICK_MS);
+    this.jiraSyncTimer.unref();
     void this.runJiraSyncTick();
   }
 
