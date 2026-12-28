@@ -117,7 +117,7 @@ export class SettingsScreensService {
     await this.stepUp.require(auth);
     const body = (raw ?? {}) as { key?: unknown; note?: unknown };
     const key = typeof body.key === 'string' ? body.key.trim() : '';
-    if (!key) throw new ProblemException('validation', 'key is required');
+    if (!key) throw problems.validation([{ path: '/key', code: 'required', message: 'key is required' }]);
     const note = typeof body.note === 'string' ? body.note : '';
     return this.one(Prisma.sql`SELECT settings_credential_rotation_record(${key}::text, ${note}::text) AS j`);
   }

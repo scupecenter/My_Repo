@@ -73,7 +73,7 @@ export const useSettingsRegistryCompleteness = () =>
     queryFn: () => api.get<SettingsRegistryCompleteness>('/settings/registry/completeness'),
   });
 
-export interface CredentialRotationHealth {
+interface CredentialRotationHealth {
   affected_rows: { audit_id: number; at: string; action: string; key: string }[];
   affected_count: number;
   keys_to_rotate: string[];
