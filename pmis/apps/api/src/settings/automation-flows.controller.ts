@@ -42,6 +42,60 @@ export class AutomationFlowsController extends RulesController<AutomationFlowsSe
   preview(@Param('id') id: string) {
     return this.svc.preview(id);
   }
+
+  /** AUTO-21 (12830): every automation in one list. */
+  @Get('core/all-rules')
+  allRules() {
+    return this.svc.allRules();
+  }
+
+  /** AUTO-21 (12830): the unified run log with skipped_conditions. */
+  @Get('core/run-log')
+  runLog() {
+    return this.svc.runLog();
+  }
+
+  /** AUTO-21 (12830): retry one failed/skipped occurrence. */
+  @Post('core/run-log/retry')
+  retryRun(@Body() body: unknown) {
+    return this.svc.retryRun(body);
+  }
+
+  /** AUTO-21 (12830): convert a legacy alert rule / recipe to a flow body. */
+  @Post('core/convert')
+  convertLegacy(@Body() body: unknown) {
+    return this.svc.convertLegacy(body);
+  }
+
+  /** AUTO-22 (12830): test a rule against one record. */
+  @Post(':id/test-with-record')
+  testWithRecord(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.testWithRecord(id, body);
+  }
+
+  /** AUTO-13 (12830): six chain packs with readiness. */
+  @Get('core/chain-packs')
+  chainPacks() {
+    return this.svc.chainPacks();
+  }
+
+  /** AUTO-13 (12830): preview a chain pack on live data; writes nothing. */
+  @Post('core/chain-packs/preview')
+  chainPackPreview(@Body() body: unknown) {
+    return this.svc.chainPackPreview(body);
+  }
+
+  /** AUTO-13 (12830): activate a chain pack (reversible). */
+  @Post('core/chain-packs/activation')
+  chainPackActivate(@Body() body: unknown) {
+    return this.svc.chainPackSetActive(body, true);
+  }
+
+  /** AUTO-13 (12830): deactivate a chain pack, restoring previous state. */
+  @Post('core/chain-packs/deactivation')
+  chainPackDeactivate(@Body() body: unknown) {
+    return this.svc.chainPackSetActive(body, false);
+  }
 }
 
 /** GET /register-records/{record_id}/automations (99982): the Automations tab of a record. The caller must read the record; the service and the database both decide. */

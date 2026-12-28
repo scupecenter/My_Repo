@@ -924,6 +924,19 @@ export type AutomationFlowLog = import('./schema').components['schemas']['Automa
 export const useAutomationFlows = () => useQuery({ queryKey: ['automationFlows'], queryFn: () => api.get<AutomationFlowsData>('/settings/automation-flows') });
 export const getAutomationFlowPreview = (id: string) => api.get<AutomationFlowPreview>(`/settings/automation-flows/${id}/preview`);
 export const getAutomationFlowLog = (id: string) => api.get<AutomationFlowLog>(`/settings/automation-flows/${id}/log`);
+
+/** 12830 automation core (AUTO-13/21/22): unified list/log, converter, test-with-record, chain packs. */
+export interface AutomationCoreRun { kind: string; code?: string; period_key?: string; target?: string; status?: string; reason?: string; detail?: string; correlation_id?: string; at?: string }
+export interface AutomationChainPack { id: string; name_en: string; name_ar: string; description_en: string; description_ar: string; required_switches: string[]; registers: string[]; roles: string[]; jobs: string[]; links: string[]; readiness?: { ready: boolean; missing: { kind: string; key: string }[] } }
+export interface ChainPackParams { pack_id: string; instance_code: string; source_register: string | null; target_register: string | null; link_field: string | null; enabled_on_apply: boolean; reason?: string }
+export const getAutomationAllRules = () => api.get<{ flows: unknown[]; alert_rules: unknown; link_triggers: unknown[]; recipes: unknown[] }>('/settings/automation-flows/core/all-rules');
+export const getAutomationRunLog = () => api.get<{ runs: AutomationCoreRun[]; skipped_conditions: number }>('/settings/automation-flows/core/run-log');
+export const retryAutomationRun = (correlation_id: string, reason: string) => api.post('/settings/automation-flows/core/run-log/retry', { body: { correlation_id, reason } });
+export const convertLegacyRule = (kind: 'alert_rule' | 'recipe', row: Record<string, unknown>) => api.post<Record<string, unknown>>('/settings/automation-flows/core/convert', { body: { kind, row } });
+export const testAutomationFlowWithRecord = (id: string, record_id: string | null) => api.post<{ matched: boolean; actions_that_would_run: unknown[] }>(`/settings/automation-flows/${id}/test-with-record`, { body: { record_id, subject: {} } });
+export const getAutomationChainPacks = () => api.get<{ packs: AutomationChainPack[] }>('/settings/automation-flows/core/chain-packs');
+export const previewAutomationChainPack = (body: ChainPackParams) => api.post<{ pack_id: string; readiness: { ready: boolean; missing: { kind: string; key: string }[] }; flows: Record<string, unknown>[] }>('/settings/automation-flows/core/chain-packs/preview', { body });
+export const setAutomationChainPackActive = (body: ChainPackParams, active: boolean) => api.post(`/settings/automation-flows/core/chain-packs/${active ? 'activation' : 'deactivation'}`, { body });
 type RecordAutomations = import('./schema').components['schemas']['RecordAutomations'];
 /** 99982: the Automations tab of a record (fired + watching); any reader of the record, not admin-only. */
 export const useRecordAutomations = (recordId: string | null, enabled: boolean) => useQuery({
