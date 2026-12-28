@@ -6,6 +6,7 @@ import { RateLimiter } from '../auth/rate-limiter';
 import { decryptSecret, encryptSecret } from '../common/totp';
 import { vaultForConfig } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
 import { integrationEncKeys } from '../config/enc-keys';
+export { integrationEncKeys } from '../config/enc-keys';
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
