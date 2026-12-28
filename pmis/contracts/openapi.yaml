@@ -17570,6 +17570,80 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
+  /engines/entity-reports:
+    get:
+      operationId: getEngineEntityReports
+      summary: 'Entity registry, RLS/FK closure and check-closure reports'
+      description: 'Entity registry, RLS/FK closure and check-closure reports'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Entity registry, RLS/FK closure and check-closure reports'
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/lineage/{kind}/{id}:
+    get:
+      operationId: getEngineLineage
+      summary: 'Recorded lineage edges for one entity'
+      description: 'Recorded lineage edges for one entity'
+      tags: [engines]
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 'Recorded lineage edges for one entity'
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/lineage:
+    post:
+      operationId: captureEngineLineage
+      summary: 'Capture lineage edges for one entity record'
+      description: 'Capture lineage edges for one entity record'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: 'Capture lineage edges for one entity record'
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/dry-run/delete-impact/{table}:
+    get:
+      operationId: getEngineDeleteImpactDryRun
+      summary: 'Dry-run delete impact for one table (nothing deleted)'
+      description: 'Dry-run delete impact for one table (nothing deleted)'
+      tags: [engines]
+      parameters:
+        - {name: table, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 'Dry-run delete impact for one table (nothing deleted)'
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /engines/search/coverage:
     get:
       operationId: getEngineSearchCoverage
