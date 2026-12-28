@@ -14,6 +14,7 @@ export const ICONS = {
   viewCompact: List, tune: SlidersHorizontal, ask: Search,
   // the Finance hub (owner decision D57, 2026-11-27)
   financeHub: Wallet, link: Link2, integration: Plug,
+  asset: PackageCheck, // 12800: asset register
 } satisfies Record<string, LucideIcon>;
 export type Concept = keyof typeof ICONS;
 
