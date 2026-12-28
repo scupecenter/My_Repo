@@ -5,7 +5,7 @@ import { api } from '@/api/client';
 import {
   mobileObservabilitySummary, nextTracesCursor,
   type MobileObservabilitySummary, type MobileSloRow,
-} from '../../../connectmobile/src/observability';
+} from '../../../../connectmobile/src/observability';
 
 /**
  * Connect Mobile OpenTelemetry / SLO surface, rendered by the Capacitor
