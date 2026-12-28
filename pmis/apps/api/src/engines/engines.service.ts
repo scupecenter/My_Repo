@@ -68,7 +68,12 @@ export class EnginesService extends DoorService {
       'link_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM link_column_gaps() r), '[]'::jsonb),
       'check_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM check_constraint_gaps() r), '[]'::jsonb),
       'delete_matrix', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM delete_retention_matrix() r), '[]'::jsonb),
-      'attachment_owners', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM attachment_owner_report() r), '[]'::jsonb)) AS j`);
+      'attachment_owners', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM attachment_owner_report() r), '[]'::jsonb),
+      'rls_closure', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM rls_closure_report() r WHERE r.verdict <> 'closed'), '[]'::jsonb),
+      'fk_closure', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM fk_closure_report r), '[]'::jsonb),
+      'table_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM (
+          SELECT class, count(*) AS tables FROM entity_table_classification GROUP BY class) r), '[]'::jsonb),
+      'column_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM column_class_census() r), '[]'::jsonb)) AS j`);
   }
 
   /** Lineage for one record (9999992 edges + 9999991 record_lineage). Reads only. */

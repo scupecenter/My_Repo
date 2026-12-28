@@ -1,0 +1,338 @@
+-- 9999996_rls_fk_closure (PR10 #4530, items 337+338; audit 2026-12-28).
+-- Mirror: db/sql/9999996_rls_fk_closure.sql (byte-identical).
+-- Closure pass over the live catalogue (every migration file in the tree
+-- was read locally for this audit; the runtime catalogue is the authority,
+-- so dynamic DO-block tables/policies are covered too):
+--   1. FORCE ROW LEVEL SECURITY on every public table, with a correct
+--      policy created first where none exists (region shape, global-row
+--      shape, or signed-session shape). No table is left policy-less.
+--   2. A fixed foreign key for every typed *_id column whose target is
+--      unambiguous (explicit map first, then singular/plural table with a
+--      single-column id primary key of the same type): NOT VALID first,
+--      VALIDATEd when the orphan count is zero, left NOT VALID with a
+--      report row otherwise. Polymorphic columns stay with the entity
+--      registry guard (9999992), never a guessed FK.
+--   3. A classification registry for every table (isolated / hub / leaf /
+--      linked) and a column-class census (text *_id, *_ref, *_by), so the
+--      isolated/other counts are read from data, not asserted.
+-- No row is deleted or edited; no permission is widened.
+
+SELECT set_config('app.region_ids', '*', true);
+
+-- =====================================================================
+-- 1. RLS closure: policy where missing, FORCE everywhere.
+-- =====================================================================
+CREATE OR REPLACE FUNCTION public.rls_closure_report()
+RETURNS TABLE (table_name text, rls_enabled boolean, rls_forced boolean,
+               policy_count bigint, verdict text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
+         count(p.polname),
+         CASE WHEN c.relforcerowsecurity AND count(p.polname) > 0 THEN 'closed'
+              WHEN count(p.polname) = 0 THEN 'no policy'
+              ELSE 'force pending' END
+    FROM pg_class c
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace AND ns.nspname = 'public'
+    LEFT JOIN pg_policy p ON p.polrelid = c.oid
+   WHERE c.relkind IN ('r', 'p')
+   GROUP BY c.relname, c.relrowsecurity, c.relforcerowsecurity
+   ORDER BY 5, 1
+$$;
+
+DO $$
+DECLARE
+  t record; read_expr text; write_expr text;
+  made int := 0; forced int := 0;
+BEGIN
+  FOR t IN
+    SELECT c.relname AS name,
+           EXISTS (SELECT 1 FROM pg_attribute a
+                    WHERE a.attrelid = c.oid AND a.attname = 'region_id'
+                      AND format_type(a.atttypid, a.atttypmod) IN ('integer', 'smallint')
+                      AND a.attnum > 0 AND NOT a.attisdropped) AS has_region,
+           EXISTS (SELECT 1 FROM pg_attribute a
+                    WHERE a.attrelid = c.oid AND a.attname = 'is_global'
+                      AND format_type(a.atttypid, a.atttypmod) = 'boolean'
+                      AND a.attnum > 0 AND NOT a.attisdropped) AS has_global,
+           EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid) AS has_policy,
+           c.relforcerowsecurity AS is_forced
+      FROM pg_class c
+      JOIN pg_namespace ns ON ns.oid = c.relnamespace AND ns.nspname = 'public'
+     WHERE c.relkind IN ('r', 'p')
+     ORDER BY c.relname
+  LOOP
+    IF NOT t.has_policy THEN
+      IF t.has_region AND t.has_global THEN
+        read_expr  := 'public.app_is_seeding() OR public.app_region_read(is_global, region_id)';
+        write_expr := 'public.app_is_seeding() OR public.app_region_write(is_global, region_id)';
+      ELSIF t.has_region THEN
+        read_expr  := 'public.app_is_seeding() OR public.app_region_check(region_id)';
+        write_expr := read_expr;
+      ELSE
+        -- No region column: the signed session is the boundary. A
+        -- transaction without a verified context (app_begin) sees and
+        -- writes nothing; the migration/seed role keeps its path.
+        read_expr  := 'public.app_is_seeding() OR public.app_has_session()';
+        write_expr := read_expr;
+      END IF;
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.name);
+      EXECUTE format('CREATE POLICY rls_closure_select ON public.%I FOR SELECT USING (%s)',
+                     t.name, read_expr);
+      EXECUTE format('CREATE POLICY rls_closure_insert ON public.%I FOR INSERT WITH CHECK (%s)',
+                     t.name, write_expr);
+      EXECUTE format('CREATE POLICY rls_closure_update ON public.%I FOR UPDATE USING (%s) WITH CHECK (%s)',
+                     t.name, write_expr, write_expr);
+      EXECUTE format('CREATE POLICY rls_closure_delete ON public.%I FOR DELETE USING (%s)',
+                     t.name, write_expr);
+      made := made + 1;
+    END IF;
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.name);
+    IF NOT t.is_forced THEN
+      EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t.name);
+      forced := forced + 1;
+    END IF;
+  END LOOP;
+  RAISE NOTICE 'rls closure: policies created for % tables, FORCE applied to % tables', made, forced;
+END $$;
+
+-- =====================================================================
+-- 2. FK closure for typed *_id columns without a foreign key.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS public.fk_closure_report (
+  child_table text NOT NULL,
+  child_column text NOT NULL,
+  parent_table text NOT NULL,
+  orphans bigint NOT NULL,
+  validated boolean NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (child_table, child_column)
+);
+ALTER TABLE public.fk_closure_report ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fk_closure_report FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+      AND tablename = 'fk_closure_report' AND policyname = 'rls_closure_select') THEN
+    CREATE POLICY rls_closure_select ON public.fk_closure_report
+      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session());
+    CREATE POLICY rls_closure_insert ON public.fk_closure_report
+      FOR INSERT WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_closure_update ON public.fk_closure_report
+      FOR UPDATE USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_closure_delete ON public.fk_closure_report
+      FOR DELETE USING (public.app_is_seeding());
+  END IF;
+END $$;
+REVOKE ALL ON public.fk_closure_report FROM PUBLIC;
+
+DO $$
+DECLARE
+  d record; n bigint; cname text;
+  added int := 0; validated int := 0; held int := 0;
+  -- Polymorphic / ambiguous columns: guarded by the entity registry
+  -- (9999992) or by their writing door, never a guessed FK target.
+  polymorphic CONSTANT text[] := ARRAY[
+    'entity_id', 'record_id', 'target_id', 'subject_id', 'owner_id',
+    'ref_id', 'session_id', 'batch_id', 'register_entity_id',
+    'procurement_entity_id', 'parent_id', 'source_id', 'object_id'];
+BEGIN
+  FOR d IN
+    WITH cols AS (
+      SELECT c.relname AS child, a.attname AS col,
+             format_type(a.atttypid, a.atttypmod) AS typ
+        FROM pg_class c
+        JOIN pg_namespace ns ON ns.oid = c.relnamespace AND ns.nspname = 'public'
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+       WHERE c.relkind IN ('r', 'p')
+         AND a.attname LIKE '%\_id'
+         AND format_type(a.atttypid, a.atttypmod) IN
+             ('uuid', 'bigint', 'integer', 'smallint')
+         AND NOT EXISTS (
+           SELECT 1 FROM pg_constraint k
+            WHERE k.contype = 'f' AND k.conrelid = c.oid
+              AND a.attnum = ANY (k.conkey))
+    ),
+    mapped AS (
+      SELECT child, col, typ,
+             CASE col
+               WHEN 'region_id' THEN 'regions'
+               WHEN 'site_id' THEN 'sites'
+               WHEN 'project_id' THEN 'projects'
+               WHEN 'portfolio_id' THEN 'portfolios'
+               WHEN 'user_id' THEN 'users'
+               WHEN 'actor_id' THEN 'users'
+               WHEN 'task_id' THEN 'task_instances'
+               WHEN 'steering_submission_id' THEN 'steering_submissions'
+               WHEN 'steering_decision_id' THEN 'steering_decisions'
+               ELSE NULL
+             END AS parent
+        FROM cols
+    )
+    SELECT m.child, m.col, m.typ,
+           coalesce(m.parent, cand.relname) AS parent
+      FROM mapped m
+      LEFT JOIN LATERAL (
+        SELECT c2.relname
+          FROM pg_class c2
+          JOIN pg_namespace ns2 ON ns2.oid = c2.relnamespace AND ns2.nspname = 'public'
+         WHERE c2.relkind IN ('r', 'p')
+           AND c2.relname IN (left(m.col, length(m.col) - 3),
+                              left(m.col, length(m.col) - 3) || 's',
+                              left(m.col, length(m.col) - 3) || 'es')
+           AND c2.relname <> m.child
+         ORDER BY (c2.relname = left(m.col, length(m.col) - 3) || 's') DESC
+         LIMIT 1
+      ) cand ON m.parent IS NULL
+     WHERE NOT (m.col = ANY (polymorphic))
+     ORDER BY m.child, m.col
+  LOOP
+    CONTINUE WHEN d.parent IS NULL;
+    CONTINUE WHEN to_regclass('public.' || d.parent) IS NULL;
+    -- Parent must carry a single-column id primary key of the same type.
+    CONTINUE WHEN NOT EXISTS (
+      SELECT 1
+        FROM pg_constraint k
+        JOIN pg_attribute pa ON pa.attrelid = k.conrelid AND pa.attnum = k.conkey[1]
+       WHERE k.contype = 'p'
+         AND k.conrelid = ('public.' || d.parent)::regclass
+         AND cardinality(k.conkey) = 1
+         AND pa.attname = 'id'
+         AND format_type(pa.atttypid, pa.atttypmod) = d.typ);
+    cname := left(d.child || '_' || d.col, 48) || '_' ||
+             substr(md5(d.child || '.' || d.col), 1, 8) || '_fk';
+    CONTINUE WHEN EXISTS (SELECT 1 FROM pg_constraint k
+      WHERE k.conrelid = ('public.' || d.child)::regclass AND k.conname = cname);
+    EXECUTE format(
+      'SELECT count(*) FROM public.%I ch WHERE ch.%I IS NOT NULL '
+      'AND NOT EXISTS (SELECT 1 FROM public.%I p WHERE p.id = ch.%I)',
+      d.child, d.col, d.parent, d.col) INTO n;
+    EXECUTE format(
+      'ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (%I) '
+      'REFERENCES public.%I (id) NOT VALID',
+      d.child, cname, d.col, d.parent);
+    added := added + 1;
+    IF n = 0 THEN
+      EXECUTE format('ALTER TABLE public.%I VALIDATE CONSTRAINT %I', d.child, cname);
+      validated := validated + 1;
+    ELSE
+      held := held + 1;
+      RAISE NOTICE 'fk closure %.% -> %: % orphan row(s), left NOT VALID (new rows checked)',
+        d.child, d.col, d.parent, n;
+    END IF;
+    INSERT INTO public.fk_closure_report
+      (child_table, child_column, parent_table, orphans, validated)
+    VALUES (d.child, d.col, d.parent, n, n = 0)
+    ON CONFLICT (child_table, child_column) DO UPDATE
+      SET parent_table = EXCLUDED.parent_table, orphans = EXCLUDED.orphans,
+          validated = EXCLUDED.validated, recorded_at = now();
+  END LOOP;
+  RAISE NOTICE 'fk closure: % added, % validated clean, % held NOT VALID with orphans',
+    added, validated, held;
+END $$;
+
+-- =====================================================================
+-- 3. Classification registry: every table, by its live FK graph class;
+--    column-class census for text *_id / *_ref / *_by.
+-- =====================================================================
+CREATE TABLE IF NOT EXISTS public.entity_table_classification (
+  table_name text PRIMARY KEY,
+  class text NOT NULL CHECK (class IN ('isolated', 'hub', 'leaf', 'linked')),
+  fk_out int NOT NULL DEFAULT 0,
+  fk_in int NOT NULL DEFAULT 0,
+  classified_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.entity_table_classification ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.entity_table_classification FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+      AND tablename = 'entity_table_classification' AND policyname = 'rls_closure_select') THEN
+    CREATE POLICY rls_closure_select ON public.entity_table_classification
+      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session());
+    CREATE POLICY rls_closure_insert ON public.entity_table_classification
+      FOR INSERT WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_closure_update ON public.entity_table_classification
+      FOR UPDATE USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    CREATE POLICY rls_closure_delete ON public.entity_table_classification
+      FOR DELETE USING (public.app_is_seeding());
+  END IF;
+END $$;
+REVOKE ALL ON public.entity_table_classification FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.entity_table_classification_refresh()
+RETURNS int LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public AS $$
+DECLARE n int;
+BEGIN
+  INSERT INTO public.entity_table_classification (table_name, class, fk_out, fk_in)
+  SELECT c.relname,
+         CASE WHEN coalesce(o.n, 0) = 0 AND coalesce(i.n, 0) = 0 THEN 'isolated'
+              WHEN coalesce(i.n, 0) >= 10 THEN 'hub'
+              WHEN coalesce(o.n, 0) > 0 AND coalesce(i.n, 0) = 0 THEN 'leaf'
+              ELSE 'linked' END,
+         coalesce(o.n, 0), coalesce(i.n, 0)
+    FROM pg_class c
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace AND ns.nspname = 'public'
+    LEFT JOIN (SELECT conrelid, count(*) AS n FROM pg_constraint
+                WHERE contype = 'f' GROUP BY conrelid) o ON o.conrelid = c.oid
+    LEFT JOIN (SELECT confrelid, count(*) AS n FROM pg_constraint
+                WHERE contype = 'f' GROUP BY confrelid) i ON i.confrelid = c.oid
+   WHERE c.relkind IN ('r', 'p')
+  ON CONFLICT (table_name) DO UPDATE
+    SET class = EXCLUDED.class, fk_out = EXCLUDED.fk_out,
+        fk_in = EXCLUDED.fk_in, classified_at = now();
+  GET DIAGNOSTICS n = ROW_COUNT;
+  DELETE FROM public.entity_table_classification x
+   WHERE to_regclass('public.' || x.table_name) IS NULL;
+  RETURN n;
+END $$;
+
+SELECT public.entity_table_classification_refresh();
+
+CREATE OR REPLACE FUNCTION public.column_class_census()
+RETURNS TABLE (column_class text, columns bigint, tables bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT CASE
+           WHEN a.attname LIKE '%\_id'
+                AND format_type(a.atttypid, a.atttypmod) IN ('text', 'character varying')
+             THEN 'text_id (registry-guarded, no FK possible)'
+           WHEN a.attname LIKE '%\_ref' THEN 'ref (declared link / external reference)'
+           WHEN a.attname LIKE '%\_by' THEN 'by (actor stamp, users door)'
+           WHEN a.attname LIKE '%\_id' THEN 'typed_id'
+           ELSE 'other' END,
+         count(*), count(DISTINCT c.relname)
+    FROM pg_class c
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace AND ns.nspname = 'public'
+    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+   WHERE c.relkind IN ('r', 'p')
+     AND (a.attname LIKE '%\_id' OR a.attname LIKE '%\_ref' OR a.attname LIKE '%\_by')
+   GROUP BY 1
+   ORDER BY 1
+$$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'rls_closure_report()',
+    'entity_table_classification_refresh()',
+    'column_class_census()'
+  ] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    END IF;
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Self-check: closure is proven from the catalogue, not asserted.
+DO $$
+DECLARE bad int;
+BEGIN
+  SELECT count(*) INTO bad FROM public.rls_closure_report()
+   WHERE verdict <> 'closed';
+  IF bad > 0 THEN
+    RAISE EXCEPTION '9999996: % tables not RLS-closed after the closure pass', bad;
+  END IF;
+END $$;
