@@ -1,5 +1,10 @@
--- 9999998_trigger_function_dedup (PR6 #4526, items 332+340 closure pass).
--- Mirror: db/sql/9999998_trigger_function_dedup.sql (byte-identical).
+-- 9999990_trigger_function_dedup (PR6 #4526, items 332+340 closure pass).
+-- Mirror: db/sql/9999990_trigger_function_dedup.sql (byte-identical).
+-- Renumbered 9999998 -> 9999990 on 2026-12-28: 9999998 is owned by
+-- workspace_external_name in #4525 (one number, one owner); 9999990
+-- verified free on main 7391012dc86d, in reservations, and among the
+-- 11 engines PRs. This migration is order-insensitive (live drift
+-- guard), so running first in the 999999x block changes nothing.
 --
 -- Census first (local, 2026-12-28, every db/sql file on main
 -- 7391012dc86d read in numeric migration order, last definition wins):
