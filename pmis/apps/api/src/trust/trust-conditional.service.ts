@@ -1,4 +1,5 @@
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { Client as PgClient } from 'pg';
 import { createPrivateKey, createPublicKey, generateKeyPairSync, hkdfSync, randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -15,7 +16,7 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinne
 import { configureExcelSigningKeys } from '../imports/excel-identity';
 import { configureVendorPublicKeys } from '../sales-readiness/signed-license';
 import { credentialBody, credentialMessage, issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
-import { createSealVault, isVaultEnvelope, openSealedSecret, sealSecret, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost, type SealUnlockMode, type SealVaultRecord } from './trust-seal';
+import { createSealVault, isVaultEnvelope, openSealedSecret, sealSecret, noteSealVaultState, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost, type SealUnlockMode, type SealVaultRecord } from './trust-seal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
 
@@ -25,20 +26,55 @@ import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret,
  * never private material.
  */
 @Injectable()
-export class TrustConditionalService implements OnModuleInit {
+export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   private readonly svcQuota = new QuotaWindow();
   constructor(private readonly db: DbDoorService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   /** Register the routed signing door so consumers outside this slice reach the imposed provider. */
+  private sealListener: PgClient | undefined;
   onModuleInit() {
-    // ARC-06: automatic unlock at start in every PROCESS_ROLE (api/worker/all).
+    // ARC-06: automatic unlock at start in every PROCESS_ROLE (api/worker/all),
+    // then LISTEN trust_seal so a setup/unlock/lock/rotation in another process
+    // is applied here without a restart (host_key re-unwraps; lock drops).
     void this.autoUnlockSealVault().catch(() => undefined);
+    void this.listenSealChanges().catch(() => undefined);
     void this.applySealedActivationKeys().catch(() => undefined);
     configurePurposeSigningDoor({
       sign: (purpose, message, localSign) => this.signForPurpose(purpose, message, localSign),
       verify: (purpose, message, signature, keyVersion, localVerify) =>
         this.verifyForPurpose(purpose, message, signature, keyVersion, localVerify),
     });
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.sealListener) await this.sealListener.end().catch(() => undefined);
+    this.sealListener = undefined;
+  }
+
+  /** ARC-06: pg_notify('trust_seal') listener; polling-free, reconnect is the
+   * next process start / next notify after a drop (auto-unlock also runs at
+   * every start, so a missed notify never strands a host_key process). */
+  private async listenSealChanges(): Promise<void> {
+    try {
+      const client = new PgClient({ connectionString: this.config.databaseUrl });
+      this.sealListener = client;
+      client.on('notification', (msg) => {
+        if (msg.channel !== 'trust_seal') return;
+        if (msg.payload === 'lock') {
+          this.removeVaultFileKey();
+          this.unlockedSealKey?.fill(0);
+          this.unlockedSealKey = null;
+          void this.sealStatus().catch(() => undefined);
+        } else {
+          void this.autoUnlockSealVault().catch(() => undefined);
+        }
+      });
+      client.on('error', () => { this.sealListener = undefined; });
+      await client.connect();
+      await client.query('LISTEN trust_seal');
+    } catch {
+      this.sealListener = undefined;
+    }
   }
 
   private externalSigner(secret: string | null): ExternalSigner {
@@ -236,6 +272,7 @@ export class TrustConditionalService implements OnModuleInit {
     const record = await this.sealVaultRecord();
     const mode = await this.sealUnlockMode(record);
     const unlocked = Boolean(this.unlockedSealKey);
+    noteSealVaultState({ configured: Boolean(record), unlocked, unlock_mode: mode });
     return { configured: Boolean(record), unlocked,
       fingerprint: record?.fingerprint ?? null,
       unlock_mode: mode,
@@ -264,8 +301,9 @@ export class TrustConditionalService implements OnModuleInit {
   async autoUnlockSealVault(): Promise<boolean> {
     if (this.unlockedSealKey) return true;
     const record = await this.sealVaultRecord();
-    if (!record) return false;
+    if (!record) { noteSealVaultState({ configured: false, unlocked: false, unlock_mode: 'host_key' }); return false; }
     const mode = await this.sealUnlockMode(record);
+    noteSealVaultState({ configured: true, unlocked: false, unlock_mode: mode });
     if (mode !== 'host_key') return false;
     const host = this.hostFileKey();
     if (!host) return false;
@@ -273,6 +311,7 @@ export class TrustConditionalService implements OnModuleInit {
     if (!sealKey) return false;
     this.unlockedSealKey = sealKey;
     this.installVaultFileKey(sealKey);
+    noteSealVaultState({ configured: true, unlocked: true, unlock_mode: mode });
     await this.applySealedActivationKeys().catch(() => undefined);
     return true;
   }
@@ -313,8 +352,12 @@ export class TrustConditionalService implements OnModuleInit {
     }
     await this.db.queryRows(Prisma.sql`
       SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`);
+    // ARC-06: the chosen unlock mode is the trust.seal_unlock_mode setting
+    // (declared in 999843), so every process reads the same choice.
+    await this.writeSetting('trust.seal_unlock_mode', { mode: b.unlock_mode }, b.reason).catch(() => undefined);
     this.unlockedSealKey = sealKey;
     this.installVaultFileKey(sealKey);
+    noteSealVaultState({ configured: true, unlocked: true, unlock_mode: b.unlock_mode });
     await this.applySealedActivationKeys();
     await this.emitTrust('trust_seal_vault_created', { fingerprint: record.fingerprint },
       `trust-seal-setup:${record.fingerprint}`);
@@ -331,6 +374,7 @@ export class TrustConditionalService implements OnModuleInit {
     if (!sealKey) throw problems.forbidden('action_forbidden', 'Wrong seal passphrase.');
     this.unlockedSealKey = sealKey;
     this.installVaultFileKey(sealKey);
+    noteSealVaultState({ configured: true, unlocked: true, unlock_mode: await this.sealUnlockMode(record) });
     // ARC-06 migration: a vault created before host_key mode gains its host
     // wrap on the next manual unlock, so later restarts auto-unlock.
     if ((await this.sealUnlockMode(record)) === 'host_key' && !record.host_wrapped_key) {
@@ -353,6 +397,7 @@ export class TrustConditionalService implements OnModuleInit {
     this.unlockedSealKey?.fill(0);
     this.unlockedSealKey = null;
     await this.applySealedActivationKeys();
+    await this.sealStatus().catch(() => undefined);
     await this.notifySealChange('lock');
     return { configured: Boolean(await this.sealVaultRecord()), unlocked: false };
   }
@@ -680,6 +725,7 @@ export class TrustConditionalService implements OnModuleInit {
     const b = parse(z.object({
       reason: z.string().trim().min(3).max(500),
       key_rotation: z.unknown().optional(),
+      seal_unlock_mode: z.enum(['host_key', 'kms', 'passphrase']).optional(),
       key_provider: z.unknown().optional(),
       verifiable_credential: z.unknown().optional(),
       oauth_service: z.unknown().optional(),
@@ -695,6 +741,24 @@ export class TrustConditionalService implements OnModuleInit {
     }).strict(), raw);
     const writes: [string, unknown][] = [];
     if (b.key_rotation !== undefined) writes.push(['trust.key_rotation', normalizeRotationSettings(b.key_rotation)]);
+    if (b.seal_unlock_mode !== undefined) {
+      // ARC-06: changing the unlock mode after setup. Switching to host_key
+      // while unlocked adds the host wrap so later restarts auto-unlock;
+      // switching away keeps the wrap but no process uses it.
+      writes.push(['trust.seal_unlock_mode', { mode: b.seal_unlock_mode }]);
+      const record = await this.sealVaultRecord();
+      if (record && b.seal_unlock_mode === 'host_key' && this.unlockedSealKey && !record.host_wrapped_key) {
+        const host = this.hostFileKey();
+        if (host) {
+          record.host_wrapped_key = wrapSealKeyForHost(host, this.unlockedSealKey);
+          record.unlock_mode = 'host_key';
+          await this.db.queryRows(Prisma.sql`
+            SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`).catch(() => undefined);
+        }
+      }
+      if (record) record.unlock_mode = b.seal_unlock_mode;
+      noteSealVaultState({ configured: Boolean(record), unlocked: Boolean(this.unlockedSealKey), unlock_mode: b.seal_unlock_mode });
+    }
     // Activation gate (test before activation, enforced): imposing the provider or enabling
     // VC runs the live probe with the entered-or-stored secret/key first and refuses the
     // whole save when it fails, so a slice is never half-activated. Clearing a secret while
@@ -810,12 +874,13 @@ export class TrustConditionalService implements OnModuleInit {
     if (b.key_rotation === undefined && b.key_provider === undefined && b.verifiable_credential === undefined && b.oauth_service === undefined && b.key_provider_secret === undefined && !b.clear_key_provider_secret
       && b.vc_signing_key_pem === undefined && !b.vc_generate_key && !b.clear_vc_secret
       && b.excel_signing_key === undefined && b.excel_signing_old_keys === undefined
-      && b.vendor_public_key_pem === undefined && b.license_public_key_pem === undefined) {
+      && b.vendor_public_key_pem === undefined && b.license_public_key_pem === undefined && b.seal_unlock_mode === undefined) {
       throw problems.badRequest('No trust setting was given.');
     }
     for (const [key, value] of writes) {
       await this.writeSetting(key, value, b.reason);
     }
+    if (b.seal_unlock_mode !== undefined) await this.notifySealChange('mode');
     return this.status();
   }
 

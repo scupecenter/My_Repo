@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSealVault, openSealedSecret, sealSecret, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost } from '../src/trust/trust-seal';
+import { createSealVault, noteSealVaultState, openSealedSecret, sealSecret, sealVaultLocked, sealVaultProcessState, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost } from '../src/trust/trust-seal';
 import { randomBytes } from 'node:crypto';
 import { pkcs11LibraryFor, resolvePkcs11Target } from '../src/trust/kms-adapters';
 
@@ -23,6 +23,15 @@ describe('trust seal vault (screen passphrase, no env key)', () => {
     expect(unwrapSealKeyForHost(host, record)?.equals(sealKey)).toBe(true);
     expect(unwrapSealKeyForHost(randomBytes(32), record)).toBeNull();
     expect(unwrapSealKeyForHost(host, { ...record, host_wrapped_key: undefined })).toBeNull();
+  });
+  it('ARC-06 process state: locked is visible for health/job pause, unlocked clears it', () => {
+    noteSealVaultState({ configured: true, unlocked: false, unlock_mode: 'passphrase' });
+    expect(sealVaultLocked()).toBe(true);
+    expect(sealVaultProcessState().unlock_mode).toBe('passphrase');
+    noteSealVaultState({ configured: true, unlocked: true, unlock_mode: 'host_key' });
+    expect(sealVaultLocked()).toBe(false);
+    noteSealVaultState({ configured: false, unlocked: false, unlock_mode: 'host_key' });
+    expect(sealVaultLocked()).toBe(false);
   });
   it('PKCS#11 uses a shipped library profile or https HSM, never a typed server path', () => {
     expect(pkcs11LibraryFor('softhsm', 'linux')).toContain('libsofthsm2.so');

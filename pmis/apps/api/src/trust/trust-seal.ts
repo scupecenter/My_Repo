@@ -96,3 +96,24 @@ export function unwrapSealKeyForHost(hostKey: Buffer, record: SealVaultRecord): 
   if (!sealKey || sealKey.length !== 32) return null;
   return sealFingerprint(sealKey) === record.fingerprint ? sealKey : null;
 }
+
+/** ARC-06 process-local seal state, noted by TrustConditionalService on every
+ * setup/unlock/lock/auto-unlock and read by the health checks and the durable
+ * job loop: a locked vault is a visible word and a pause reason, never a
+ * silent failure that burns job attempts. */
+export interface SealVaultProcessState {
+  configured: boolean;
+  unlocked: boolean;
+  unlock_mode: SealUnlockMode;
+}
+let sealProcessState: SealVaultProcessState = { configured: false, unlocked: false, unlock_mode: 'host_key' };
+export function noteSealVaultState(state: SealVaultProcessState): void {
+  sealProcessState = { ...state };
+}
+export function sealVaultProcessState(): SealVaultProcessState {
+  return { ...sealProcessState };
+}
+/** True when a configured vault is locked in this process (automation needing sealed secrets must pause). */
+export function sealVaultLocked(): boolean {
+  return sealProcessState.configured && !sealProcessState.unlocked;
+}

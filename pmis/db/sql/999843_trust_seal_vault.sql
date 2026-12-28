@@ -52,13 +52,36 @@ DO $$
 DECLARE r text; f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['trust_secret_save(text, text, boolean)','trust_secret_status()'] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
-    FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
+    END IF;
+    FOREACH r IN ARRAY ARRAY['sham_app'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;
     END LOOP;
   END LOOP;
+END $$;
+
+-- ARC-06: trust.seal_unlock_mode is a declared setting (host_key default,
+-- kms, passphrase), chosen in Settings > Security > Trust and read by every
+-- process at start; admin_save_setting validates it through this registry row.
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('trust.seal_unlock_mode', '{"mode": "host_key"}'::jsonb,
+        'Seal vault unlock mode: host_key (automatic at start), kms, or passphrase (manual).', now())
+ON CONFLICT (key) DO NOTHING;
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('trust.seal_unlock_mode', 'trust', 'object', '{"mode": "host_key"}'::jsonb, 'trust_settings_save', '/settings/security/trust', 'Seal vault unlock mode (ARC-06): host_key automatic at process start, kms provider, or passphrase manual with automation paused after a restart.', 'seal unlock mode (999843): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["mode"]}'::jsonb, '{"control":"json","section":"security","label_en":"Seal unlock mode","label_ar":"وضع فتح الخزنة","order":96}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/security/trust","en":"Trust settings seal vault","ar":"خزنة إعدادات الثقة"},{"surface":"api","route":"trust","en":"Seal vault auto-unlock","ar":"فتح الخزنة التلقائي"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+    $reg$;
+  END IF;
 END $$;

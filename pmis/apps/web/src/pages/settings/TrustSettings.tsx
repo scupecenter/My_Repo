@@ -42,6 +42,7 @@ export function TrustSettings() {
   const sealUnlock = useUnlockSealVault();
   const sealLock = useLockSealVault();
   const [sealPassphrase, setSealPassphrase] = useState('');
+  const [sealUnlockMode, setSealUnlockMode] = useState<'host_key' | 'kms' | 'passphrase'>('host_key');
   const [providerDraft, setProviderDraft] = useState<Record<string, { provider: string; key_id: string; endpoint: string; key_version: string }>>({});
   const [providerSecret, setProviderSecret] = useState('');
   const [did, setDid] = useState('');
@@ -91,6 +92,25 @@ export function TrustSettings() {
                 { fingerprint: s.seal_vault.fingerprint ?? '' })
             : t('trust.seal_not_configured')}
         </p>
+        {s.seal_vault?.locked_warning && (
+          <p className="text-sm text-lateInk" role="alert" data-testid="trust-seal-locked-warning">{s.seal_vault.locked_warning}</p>)}
+        {s.seal_vault?.configured && (
+          <label className="block text-sm">{t('trust.seal_unlock_mode', { defaultValue: 'Unlock mode' })}
+            <select className="input mt-1 w-full" data-testid="trust-seal-unlock-mode"
+              value={s.seal_vault.unlock_mode ?? 'host_key'} disabled={busy || reason.trim().length < 3}
+              onChange={(e) => void saveSettings({ seal_unlock_mode: e.target.value })}>
+              <option value="host_key">{t('trust.seal_mode_host_key', { defaultValue: 'Automatic (host key)' })}</option>
+              <option value="kms">{t('trust.seal_mode_kms', { defaultValue: 'KMS / HSM provider' })}</option>
+              <option value="passphrase">{t('trust.seal_mode_passphrase', { defaultValue: 'Passphrase (manual; automation stops after a restart)' })}</option>
+            </select></label>)}
+        {!s.seal_vault?.configured && (
+          <label className="block text-sm">{t('trust.seal_unlock_mode', { defaultValue: 'Unlock mode' })}
+            <select className="input mt-1 w-full" data-testid="trust-seal-unlock-mode"
+              value={sealUnlockMode} onChange={(e) => setSealUnlockMode(e.target.value as typeof sealUnlockMode)}>
+              <option value="host_key">{t('trust.seal_mode_host_key', { defaultValue: 'Automatic (host key)' })}</option>
+              <option value="kms">{t('trust.seal_mode_kms', { defaultValue: 'KMS / HSM provider' })}</option>
+              <option value="passphrase">{t('trust.seal_mode_passphrase', { defaultValue: 'Passphrase (manual; automation stops after a restart)' })}</option>
+            </select></label>)}
         <label className="block text-sm">{t('trust.seal_passphrase')}
           <input type="password" className="input mt-1 w-full" data-testid="trust-seal-passphrase"
             value={sealPassphrase} autoComplete="new-password"
@@ -99,7 +119,7 @@ export function TrustSettings() {
           {!s.seal_vault?.configured && (
             <button type="button" className="btn btn-accent" data-testid="trust-seal-setup"
               disabled={sealPassphrase.length < 12 || reason.trim().length < 3}
-              onClick={() => void run(() => sealSetup.mutateAsync({ passphrase: sealPassphrase, reason: reason.trim() }), t('trust.seal_saved'))}>
+              onClick={() => void run(() => sealSetup.mutateAsync({ passphrase: sealPassphrase, reason: reason.trim(), unlock_mode: sealUnlockMode }), t('trust.seal_saved'))}>
               {t('trust.seal_setup')}</button>)}
           {s.seal_vault?.configured && !s.seal_vault.unlocked && (
             <button type="button" className="btn btn-accent" data-testid="trust-seal-unlock"
