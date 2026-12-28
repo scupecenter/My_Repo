@@ -1,5 +1,7 @@
 # API verb segments — inventory and classification
 
+Re-measured 2026-12-28 on carrier #4528 (items 334+335, orphan settings wired) unioned with main 6da8fde545bb: the grown segments (`evaluate` 3 -> 4 on `POST /engines/platform/test-matrix/evaluate`, `search` 11 -> 13 on `GET /engines/search/coverage` and `POST /engines/search/expand`) keep the classification of their existing rows below — the same job/operation evaluation and search actions on the engines resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+
 Re-measured 2026-12-27 on carrier #4420 (e-sign envelope lifecycle, points 24/48) unioned with current main: the grown segments (`sweep` 1 -> 2, `POST /integrations/esign/sweep`; `verify` 4 -> 5, `GET /integrations/esign/envelopes/:id/verify`; `void` 3 -> 4, `POST /integrations/esign/envelopes/:id/void`; `sync` 9 -> 10, `POST /integrations/esign/sync`) keep the classification of their existing rows below — the same job/operation and workflow-transition actions on the e-sign envelope resource — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 
 Re-measured 2026-12-25 on carrier #4413 (contractors/vendors portal workspace 12730) unioned with #4412 head 0b9439b624aa: the grown segments (`decide` 13 -> 14 on `POST /portal/admin/date-proposals/:id/decide`, `download` 18 -> 19 on `GET /portal/documents/download/:token`) keep the classification of their existing rows below — the same workflow-transition decision and file-transfer actions on the portal resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
@@ -44,7 +46,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `run` | 26 | `POST /ai/design48/ask29/run` |
 | `sync` | 10 | `GET /settings/integrations/external/:kind/sync/links`, `POST /integrations/esign/sync` (paginated inbound pull, 999948) |
 | `test` | 8 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302) |
-| `evaluate` | 3 | `POST /approval-quorum/evaluate` |
+| `evaluate` | 4 | `POST /approval-quorum/evaluate`, `POST /engines/platform/test-matrix/evaluate` (stored test-matrix decision, items 334+335) |
 | `generate` | 4 | `POST /library/forms/:id/generate`, `POST /admin/web-push/generate` (VAPID generation, item 23) |
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
@@ -150,7 +152,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `retire` | 1 | `POST /library/form-templates/:id/retire` |
 | `revert` | 4 | `POST /document-overrides/:override_id/revert` |
 | `rollback` | 25 | `POST /ai/design48/ask29/settings/rollback` |
-| `search` | 11 | `POST /connect/advanced/ediscovery/search` |
+| `search` | 13 | `POST /connect/advanced/ediscovery/search`, `GET /engines/search/coverage`, `POST /engines/search/expand` (stored unified-search completion, items 334+335) |
 | `simulate` | 3 | `GET /matrix/simulate` |
 | `snooze` | 2 | `POST /me/notification-prefs/snooze` |
 | `suggest` | 4 | `POST /tasks/:id/slots/suggest` |

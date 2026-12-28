@@ -613,7 +613,7 @@ sham_apply_migrations
 # The level is the last migration in the official lexicographic order (every
 # numeric folder, not only 0* ones: a leading-0 glob froze the level at 0995).
 LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*' -printf '%f\n' | LC_ALL=C sort | tail -1)
-printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
+printf 'ALTER DATABASE "%s" SET workspace.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
 psql_su --single-transaction -d "$DB_NAME" -f - < "$SYSTEM_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 

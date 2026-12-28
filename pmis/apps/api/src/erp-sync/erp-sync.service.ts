@@ -249,7 +249,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
           accept: "application/json",
           ...(cfg.readMethod === "POST" ? { "content-type": "application/json" } : {}),
           ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-          "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)",
+          "user-agent": "workspace-erp-sync/1.0 (item mirror; non-personal)",
         },
         ...(cfg.readMethod === "POST" ? { body: JSON.stringify({ [cfg.readLimitParam]: cfg.maxItemsPerRun }) } : {}),
       });
@@ -285,7 +285,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
         method: "POST",
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: MAX_BODY_BYTES,
-        headers: { accept: "application/json", "content-type": "application/json", ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "sham-erp-sync/1.0 (item mirror; non-personal)" },
+        headers: { accept: "application/json", "content-type": "application/json", ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "workspace-erp-sync/1.0 (item mirror; non-personal)" },
         body: JSON.stringify(erpPushPayload(items, cfg.companyCode, cfg.mapping)),
       });
       const ok = res.status >= 200 && res.status < 300;

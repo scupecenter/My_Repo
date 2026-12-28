@@ -95,7 +95,7 @@ describe('Audit Log screen', () => {
     await pickSelect(u, screen.getByTestId('views-select'), { name: 'API writes' });
     expect(screen.getByTestId('f-via')).toHaveValue('api');
     // P10: the view is kept on the server (mocked), never in the browser
-    expect(localStorage.getItem('sham.logviews.audit-log')).toBeNull();
+    expect(localStorage.getItem('workspace.logviews.audit-log')).toBeNull();
   });
 
   it('hides and shows a column through the column control', async () => {

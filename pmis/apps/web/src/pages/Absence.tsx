@@ -41,7 +41,7 @@ function ActDialog({ alert, onClose }: { alert: ReassignmentAlert; onClose: () =
 }
 
 /** What a lead decision is about: one task (or its site, or all the person's tasks) of a holder. `personOnly` (the Workload view, X5) offers the person's open tasks only. */
-export type CoverTarget = { holder?: ReassignmentAlert['holder']; task?: ReassignmentAlert['task'] };
+type CoverTarget = { holder?: ReassignmentAlert['holder']; task?: ReassignmentAlert['task'] };
 
 export function CoverDialog({ alert, decision, onClose, personOnly = false }: { alert: CoverTarget; decision: Decision; onClose: () => void; personOnly?: boolean }) {
   const { t } = useTranslation();
