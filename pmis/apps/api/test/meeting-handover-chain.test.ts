@@ -618,4 +618,14 @@ describe('meeting/handover chain in the database (999996)', () => {
     expect(sql).not.toContain('pg_get_functiondef');
     expect(sql).not.toContain('pmis_definer');
   });
+  it('AUTO-10 tail 12893: index retried by the warranty door', () => {
+    const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '12893_warranty_index', 'migration.sql'), 'utf8');
+    const mirror12893 = readFileSync(join(root, 'db', 'sql', '12893_warranty_index.sql'), 'utf8');
+    expect(mirror12893).toBe(sql);
+    expect(sql).toContain('warranty_dlp_index_ensure');
+    expect(sql).toContain('skipped_duplicates');
+    expect(sql).not.toContain('pg_get_functiondef');
+    expect(sql).not.toContain('pmis_definer');
+  });
 });
