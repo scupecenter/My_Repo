@@ -49,12 +49,26 @@
   backup and `ai.actions.*` registry row and backfills registry rows
   for settings keys that had none. The imports excel-security write
   now demands a fresh step-up in code.
-- **Release (ARC-21).** `.github/workflows/release.yml` on a tag builds
-  API/web, an SPDX SBOM, `manifest.json` and checksums, and stops at an
-  unsigned draft. `tools/vendor/sign-release.sh` signs offline and
-  refuses while the embedded public key is the REPLACE placeholder or
-  the signing key does not match it. Embedding the real vendor key is
-  the owner's key-custody decision.
+- **Release (ARC-21, Master decision 804).** REPLACE may stay only
+  temporarily as an unsigned draft, with complete generation/rotation
+  settings and secure vault custody in place. Settings > Security >
+  Release signing (`GET/PUT /settings/release-signing`, key
+  `security.release_signing`, step-up + reason) records only mode
+  (`unsigned_draft`/`signed`), `key_custody=offline_vault`,
+  `rotation_days` (default 365), the public-key SHA-256 fingerprint and
+  whether the public key is embedded; private key material is refused
+  and never stored. Signed mode is refused while the embedded key is
+  REPLACE or no fingerprint is recorded.
+  `tools/vendor/release-key.sh generate|rotate|fingerprint <vault-dir>`
+  runs only on the vendor machine: it refuses a vault inside a git tree,
+  writes the Ed25519 private key 0600 in a 0700 vault, never overwrites
+  (rotation archives the old key 0600 and writes a rotation record with
+  old/new fingerprints and the trust-overlap rule), and prints only the
+  public key path and fingerprint. No vendor key is fabricated by the
+  system, CI or this tooling. `.github/workflows/release.yml` on a tag
+  builds API/web, an SPDX SBOM, `manifest.json` and checksums, and stops
+  at an unsigned draft; `tools/vendor/sign-release.sh` signs offline and
+  refuses while the embedded public key is REPLACE or mismatched.
 - **Cache (ARC-22).** Statement triggers on `settings`,
   `user_role_assignments` and `users` NOTIFY `cache_invalidate` with
   the group name; a 30 s poll fallback clears the dashboard cache when

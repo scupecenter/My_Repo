@@ -33250,6 +33250,29 @@ paths:
         '200': {description: Replication status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/release-signing:
+    get:
+      tags: [settings]
+      operationId: getReleaseSigning
+      summary: Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+      x-db-path: admin_save_setting
+      responses:
+        '200': {description: Release-signing settings and verdict., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReleaseSigning
+      summary: Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/siem-export:
     get:
       tags: [settings]

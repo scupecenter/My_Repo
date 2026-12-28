@@ -84,3 +84,36 @@ export type CacheGroup = (typeof CACHE_GROUPS)[number];
 export function isCacheGroup(v: string): v is CacheGroup {
   return (CACHE_GROUPS as readonly string[]).includes(v);
 }
+
+/** ARC-21 release signing (Master decision 804): REPLACE may stay only
+ * temporarily, as an unsigned draft, while complete key generation/rotation
+ * settings and secure offline vault custody exist. The private key never
+ * enters this system, CI or a customer host; only the public fingerprint,
+ * custody mode and rotation policy are settings. */
+export interface ReleaseSigningSettings {
+  mode: 'unsigned_draft' | 'signed';
+  key_custody: 'offline_vault';
+  rotation_days: number;
+  public_key_fingerprint: string | null;
+  embedded_public_key: 'REPLACE' | 'embedded';
+}
+export const RELEASE_SIGNING_DEFAULTS: ReleaseSigningSettings = {
+  mode: 'unsigned_draft', key_custody: 'offline_vault', rotation_days: 365,
+  public_key_fingerprint: null, embedded_public_key: 'REPLACE',
+};
+export function releaseSigningVerdict(v: ReleaseSigningSettings): { ok: boolean; reason: string } {
+  if (v.key_custody !== 'offline_vault') return { ok: false, reason: 'private key custody must stay in the offline vault' };
+  if (!Number.isInteger(v.rotation_days) || v.rotation_days < 30 || v.rotation_days > 3650) {
+    return { ok: false, reason: 'rotation_days must be between 30 and 3650' };
+  }
+  if (v.public_key_fingerprint !== null && !/^[0-9a-f]{64}$/.test(v.public_key_fingerprint)) {
+    return { ok: false, reason: 'public_key_fingerprint must be a SHA-256 hex fingerprint or null' };
+  }
+  if (v.mode === 'signed' && (v.embedded_public_key === 'REPLACE' || !v.public_key_fingerprint)) {
+    return { ok: false, reason: 'signed mode needs the embedded vendor public key and its recorded fingerprint; until then releases stay unsigned drafts' };
+  }
+  return { ok: true, reason: v.mode === 'signed' ? 'signed releases with offline vault custody' : 'temporary REPLACE: unsigned draft only, generation/rotation settings and vault custody in place' };
+}
+export function containsPrivateKeyMaterial(v: unknown): boolean {
+  return /BEGIN (?:[A-Z ]+ )?PRIVATE KEY/.test(JSON.stringify(v ?? ''));
+}

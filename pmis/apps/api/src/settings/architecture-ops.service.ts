@@ -15,7 +15,7 @@ import { TickingJobService } from '../platform/ticking-job.service';
 import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
-import { isCacheGroup, pseudonymFor, siemEcsDocument, siemSyslogLine, type SiemEvent, type SiemStream } from './architecture-ops.rules';
+import { containsPrivateKeyMaterial, isCacheGroup, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -33,6 +33,14 @@ const dsrBody = z.object({
   subject_user_id: z.string().uuid().nullable().optional(),
   subject_email: z.string().trim().max(320).default(''),
   kind: z.enum(['access', 'erase', 'correct', 'restrict']),
+  reason,
+}).strict();
+const releaseSigningBody = z.object({
+  mode: z.enum(['unsigned_draft', 'signed']),
+  key_custody: z.literal('offline_vault'),
+  rotation_days: z.number().int().min(30).max(3650),
+  public_key_fingerprint: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  embedded_public_key: z.enum(['REPLACE', 'embedded']),
   reason,
 }).strict();
 const dsrTransitionBody = z.object({
@@ -283,5 +291,34 @@ export class ArchitectureOpsService extends TickingJobService {
     await this.stepUp.require(auth);
     const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT partition_maintain(3) AS r`);
     return rows[0]?.r ?? {};
+  }
+
+  /** ARC-21: release-signing settings (security.release_signing). Only the
+   * public fingerprint, custody mode and rotation policy live here; private
+   * key material is refused, never stored or displayed. */
+  async releaseSigningState(): Promise<Json> {
+    await this.requireAdmin();
+    const stored = await this.setting('security.release_signing');
+    const value = { ...RELEASE_SIGNING_DEFAULTS, ...((stored as Json | null) ?? {}) } as ReleaseSigningSettings;
+    return { ...value, verdict: releaseSigningVerdict(value),
+      generation: 'pmis/tools/vendor/release-key.sh generate <vault-dir>',
+      rotation: 'pmis/tools/vendor/release-key.sh rotate <vault-dir>',
+      signing: 'pmis/tools/vendor/sign-release.sh release' };
+  }
+
+  async saveReleaseSigning(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.requireAdmin();
+    if (containsPrivateKeyMaterial(raw)) {
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'Private key material never enters this system; keep it in the offline vault and record only the public fingerprint.' }]);
+    }
+    const b = parse(releaseSigningBody, raw);
+    const value: ReleaseSigningSettings = { mode: b.mode, key_custody: b.key_custody,
+      rotation_days: b.rotation_days, public_key_fingerprint: b.public_key_fingerprint,
+      embedded_public_key: b.embedded_public_key };
+    const verdict = releaseSigningVerdict(value);
+    if (!verdict.ok) throw problems.validation([{ path: '/mode', code: 'invalid', message: verdict.reason }]);
+    await this.stepUp.require(auth);
+    await this.saveSetting('security.release_signing', value, b.reason);
+    return this.releaseSigningState();
   }
 }

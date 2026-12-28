@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  isCacheGroup, perfRegressionVerdict, pseudonymFor, siemEcsDocument,
+  containsPrivateKeyMaterial, isCacheGroup, perfRegressionVerdict, pseudonymFor,
+  RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument,
   siemSyslogLine, stepUpRequiredForKey,
 } from '../src/settings/architecture-ops.rules';
 
@@ -26,6 +27,16 @@ describe('ARC 1E rules', () => {
       expect(stepUpRequiredForKey(k)).toBe(true);
     }
     expect(stepUpRequiredForKey('dashboard.title')).toBe(false);
+  });
+  it('ARC-21: REPLACE stays an unsigned draft until key, fingerprint and vault custody are complete', () => {
+    expect(releaseSigningVerdict(RELEASE_SIGNING_DEFAULTS).ok).toBe(true);
+    expect(releaseSigningVerdict({ ...RELEASE_SIGNING_DEFAULTS, mode: 'signed' }).ok).toBe(false);
+    expect(releaseSigningVerdict({ ...RELEASE_SIGNING_DEFAULTS, mode: 'signed',
+      embedded_public_key: 'embedded', public_key_fingerprint: 'a'.repeat(64) }).ok).toBe(true);
+    expect(releaseSigningVerdict({ ...RELEASE_SIGNING_DEFAULTS, rotation_days: 7 }).ok).toBe(false);
+    expect(stepUpRequiredForKey('security.release_signing')).toBe(true);
+    expect(containsPrivateKeyMaterial({ x: '-----BEGIN PRIVATE KEY-----' })).toBe(true);
+    expect(containsPrivateKeyMaterial(RELEASE_SIGNING_DEFAULTS)).toBe(false);
   });
   it('cache groups are the three NOTIFY groups', () => {
     expect(isCacheGroup('settings')).toBe(true);

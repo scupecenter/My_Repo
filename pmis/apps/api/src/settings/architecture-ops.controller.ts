@@ -42,6 +42,14 @@ export class ArchitectureOpsController {
   @HttpCode(200)
   siemTest(@Auth() auth: AuthContext): Promise<Record<string, unknown>> { return this.svc.siemTest(auth); }
 
+  @Get('settings/release-signing')
+  releaseSigning(): Promise<Record<string, unknown>> { return this.svc.releaseSigningState(); }
+
+  @Put('settings/release-signing')
+  saveReleaseSigning(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.saveReleaseSigning(auth, body);
+  }
+
   @Get('settings/privacy/requests')
   dsrList(): Promise<Record<string, unknown>> { return this.svc.dsrList(); }
 
