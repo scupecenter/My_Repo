@@ -84,7 +84,7 @@ const schema = z.object({
   // Base of the links in mails, for example https://workspace.example.local (no trailing slash). Empty: the links stay relative.
   APP_PUBLIC_URL: z.string().optional(),
   // Functional tuning never lives here: it is a settings_registry value
-  // with a production consumer (dashboard.cache_ttl_ms in 12733 is the
+  // with a production consumer (dashboard.cache_ttl_ms in 9999999 is the
   // last one moved out of this schema).
   // Exact hosts an operator allowlisted for legitimate private/on-prem
   // targets, comma-separated. Operator-owned on purpose: an admin-editable
@@ -95,7 +95,7 @@ const schema = z.object({
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
   LOG_ANCHOR_DIR: z.string().optional(),
-  // Infrastructure / trust-anchor values (12733 env closure): operator-owned
+  // Infrastructure / trust-anchor values (9999999 env closure): operator-owned
   // paths and public keys that must never become admin-editable settings.
   // loadConfig is their one reader; app.factory installs them into
   // common/trust-anchors for the pure license/integrity/signing modules.

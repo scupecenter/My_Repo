@@ -334,7 +334,7 @@ export function normalizeAiActionsSettings(raw: Record<string, unknown> | null |
 }
 
 /**
- * Operator lock (registry key ai.actions.operator_lock, 12733): restricted
+ * Operator lock (registry key ai.actions.operator_lock, 9999999): restricted
  * forces every capability to suggest_only; the daily cost cap and the
  * circuit breaker likewise stop auto and fall back to suggest_only. The
  * stored registry value is refreshed into common/operator-lock by

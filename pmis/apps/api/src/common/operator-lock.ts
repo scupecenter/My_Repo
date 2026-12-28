@@ -1,6 +1,6 @@
 /**
  * AI actions operator lock (registry key ai.actions.operator_lock, declared
- * in migration 12733 with Arabic/English labels): the narrowing-only stops
+ * in migration 9999999 with Arabic/English labels): the narrowing-only stops
  * over auto execution that used to live only in AI_ACTIONS_ENV_LOCK,
  * AI_ACTIONS_COST_CAP_PER_DAY and AI_ACTIONS_CIRCUIT_BREAKER. The stored
  * registry value is the functional setting, refreshed into this cache by

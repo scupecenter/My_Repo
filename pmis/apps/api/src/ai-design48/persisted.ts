@@ -208,7 +208,7 @@ export class Ai48Store {
    * (P02): the one ai48 tick is also a job_registry loop (code ai48_triggers, seeded in
    * migration 9982), so an admin can switch it off in Logs > Job runs with a reason. */
   async backgroundTick(group?: string): Promise<void> {
-    // Engine switches (12733): kill switch stops the tick, dry-run reports
+    // Engine switches (9999999): kill switch stops the tick, dry-run reports
     // instead of writing, and a group named in engines.background_tick
     // never ticks. Read from the database on every tick so an admin change
     // applies without a restart; unreadable switches fail closed.

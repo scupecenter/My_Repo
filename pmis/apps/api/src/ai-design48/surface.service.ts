@@ -81,7 +81,7 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
   onModuleInit(): void {
     // P02: one owner per distinct tick, under the same process gates as every other background loop.
     // The kill switch, dry-run and per-group tick disable are registry
-    // settings read on every tick (engines.* switches, 12733), not env flags.
+    // settings read on every tick (engines.* switches, 9999999), not env flags.
     if (!backgroundJobsAllowed()) return;
     if (!claimBackgroundTick(`${this.store.tickKey()}:${this.cfg.group}`)) return;
     this.timer = setInterval(() => {

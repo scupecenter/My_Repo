@@ -57,7 +57,7 @@ export class EnginesService extends DoorService {
   }
 
 
-  /** Kill Switch + Dry-Run + background-tick + AI operator lock state (12733 registry keys, OFF by default). */
+  /** Kill Switch + Dry-Run + background-tick + AI operator lock state (9999999 registry keys, OFF by default). */
   async switches(): Promise<unknown> {
     return this.callJ(Prisma.sql`SELECT jsonb_build_object(
       'kill_switch', engines_kill_switch_on(),

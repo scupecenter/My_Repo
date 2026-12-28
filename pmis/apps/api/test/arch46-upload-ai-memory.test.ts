@@ -22,10 +22,11 @@ describe('upload/AI memory settings (ARCH46-24)', () => {
     expect(OPS_LIMIT_DEFAULTS['upload.heavy_memory_budget_mb']).toBe(256);
   });
 
-  it('a ceiling of 0 removes it; a positive ceiling is exact bytes', () => {
-    expect(parserLimitBytes(100, 1024)).toBe(102_400);
-    expect(parserLimitBytes(56, 1024 * 1024)).toBe(56 * 1024 * 1024);
-    expect(parserLimitBytes(0, 1024)).toBe(Number.MAX_SAFE_INTEGER);
+  it('a positive ceiling is exact bytes; 0 or negative falls back to the shipped default floor', () => {
+    expect(parserLimitBytes(100, 1024, 100)).toBe(102_400);
+    expect(parserLimitBytes(56, 1024 * 1024, 56)).toBe(56 * 1024 * 1024);
+    expect(parserLimitBytes(0, 1024, 100)).toBe(102_400);
+    expect(parserLimitBytes(-5, 1024, 100)).toBe(102_400);
   });
 
   it('only declared payloads over the threshold reserve; chunked heavy types reserve the ceiling', () => {
