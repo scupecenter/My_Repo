@@ -12,6 +12,7 @@ const baseline = {
   channelAdapterFiles: ['pmis/apps/api/src/notifications/channel-registry.ts'],
   adminSetFunctions: ['admin_set_existing'],
   settingsPages: ['ExistingSettings.tsx'],
+  processEnvFiles: ['pmis/apps/api/src/config/config.ts'],
   pmoFacades: { planning: ['pmo-wbs'], governance: [], risk: ['pmo-risk'], reporting: [] },
 };
 const arch = { rawSqlOutsideDbEngines: ['pmis/apps/api/src/legacy/old.service.ts'], pmoDirectDb: [] };
@@ -122,4 +123,36 @@ test('PMO folder in no facade, or in two, fails (area 8)', () => {
   assert.match(checkUnification(root, baseline, arch)[0], /no facade/);
   const dup = { ...baseline, pmoFacades: { ...baseline.pmoFacades, governance: ['pmo-wbs'] } };
   assert.match(checkUnification(fixture(clean), dup, arch)[0], /two facades/);
+});
+
+test('second settings_changed emitter in TypeScript fails (decisions 782/783)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/x/x.service.ts': "db.$queryRaw`SELECT automation_emit_event('settings', 'settings_changed', $1::jsonb, $2)`;" });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /second settings_changed emitter/);
+});
+
+test('direct makeVault construction fails (decisions 782/783)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/x/x.service.ts': 'const v = makeVault(keys, legacy);' });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /direct makeVault/);
+});
+
+test('new direct process.env reader fails (decisions 782/783)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/x/x.service.ts': 'const t = process.env.SOME_TTL;' });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /new direct process\.env reader/);
+});
+
+test('duplicate controller route fails (decisions 782/783)', () => {
+  const root = fixture({
+    ...clean,
+    'pmis/apps/api/src/a/a.controller.ts': "@Controller('things') export class A { @Get('list') list() {} }",
+    'pmis/apps/api/src/b/b.controller.ts': "@Controller('things') export class B { @Get('list') list() {} }",
+  });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /duplicate controller route GET \/things\/list/);
+});
+
+test('new parallel settings table after 12730 fails (decisions 782/783)', () => {
+  const root = fixture({
+    ...clean,
+    'pmis/apps/api/prisma/migrations/12740_new_thing/migration.sql': 'CREATE TABLE public.thing_settings (id uuid PRIMARY KEY);',
+  });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /new parallel settings table thing_settings/);
 });

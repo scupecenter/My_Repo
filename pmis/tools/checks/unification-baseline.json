@@ -512,5 +512,18 @@
       "pmo-exports",
       "pmo-reports"
     ]
-  }
+  },
+  "processEnvFiles": [
+    "pmis/apps/api/src/ai-design48/persisted.ts",
+    "pmis/apps/api/src/ai-design48/surface.service.ts",
+    "pmis/apps/api/src/ai/ai-actions.rules.ts",
+    "pmis/apps/api/src/cli.ts",
+    "pmis/apps/api/src/common/env-fallback.ts",
+    "pmis/apps/api/src/config/config.ts",
+    "pmis/apps/api/src/connect-mobile/signing-key.ts",
+    "pmis/apps/api/src/imports/excel-upload-gate.ts",
+    "pmis/apps/api/src/pdf/pdf.service.ts",
+    "pmis/apps/api/src/sales-readiness/signed-license.ts",
+    "pmis/apps/api/src/security/code-integrity.service.ts"
+  ]
 }

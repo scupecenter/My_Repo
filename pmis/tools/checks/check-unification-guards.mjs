@@ -197,6 +197,54 @@ export function checkUnification(root, baseline, archBaseline) {
     }
   }
 
+  // 5. Settings duplication guard (decisions 782/783).
+  const envAllow = new Set(baseline.processEnvFiles || []);
+  const routeOwner = new Map();
+  for (const f of apiFiles) {
+    const r = rel(f);
+    const text = read(f);
+    if (/automation_emit_event\([^)]*'settings_changed'|emit\w*\(\s*'settings_changed'|settingsChangedDedupe|settingsChangedSubject/.test(text)) {
+      failures.push(`second settings_changed emitter in TypeScript: ${r}; the database trigger on settings/settings_scoped is the one owner (decisions 782/783)`);
+    }
+    if (r !== 'pmis/apps/api/src/integrations/framework/secret-vault.ts' && /\bmakeVault\s*\(/.test(text)) {
+      failures.push(`direct makeVault construction: ${r}; build the one vault through vaultForConfig (decisions 782/783)`);
+    }
+    if (/process\.env\b/.test(text) && !envAllow.has(r)) {
+      failures.push(`new direct process.env reader: ${r}; functional values go through APP_CONFIG (loadConfig) or the settings registry (decisions 782/783)`);
+    }
+    if (r.endsWith('.controller.ts')) {
+      for (const cm of text.matchAll(/@Controller\(([^)]*)\)/g)) {
+        const pm = cm[1].match(/path\s*:\s*'([^']*)'|path\s*:\s*"([^"]*)"|'([^']*)'|"([^"]*)"/);
+        const prefix = pm ? (pm[1] ?? pm[2] ?? pm[3] ?? pm[4] ?? '') : '';
+        const rest = text.slice(cm.index + cm[0].length);
+        const next = rest.indexOf('@Controller(');
+        const segment = next === -1 ? rest : rest.slice(0, next);
+        for (const rm of segment.matchAll(/@(Get|Post|Put|Patch|Delete|All)\(\s*(?:'([^']*)'|"([^"]*)"|)/g)) {
+          const route = rm[2] ?? rm[3] ?? '';
+          const full = [prefix, route].filter(Boolean).join('/');
+          const key = `${rm[1].toUpperCase()} /${full}`;
+          const owner = routeOwner.get(key);
+          if (owner && owner !== r) {
+            failures.push(`duplicate controller route ${key}: ${owner} and ${r}; one route, one owner (decisions 782/783)`);
+          } else {
+            routeOwner.set(key, r);
+          }
+        }
+      }
+    }
+  }
+  const sqlMirrors = walk(join(root, 'pmis/db/sql'), ['.sql']);
+  for (const f of [...migrations, ...sqlMirrors]) {
+    const dir = rel(f).split('/').slice(-2)[0] || '';
+    const num = Number(((rel(f).split('/').pop() || '').match(/^(\d+)_/) || (dir.match(/^(\d+)_/) || []))[1] || 0);
+    if (num <= 12730) continue;
+    for (const m of read(f).matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+(?:public\.)?"?([a-z0-9_]+)"?/gi)) {
+      if (m[1].endsWith('_settings') && !['settings', 'settings_scoped', 'settings_registry'].includes(m[1])) {
+        failures.push(`new parallel settings table ${m[1]} in ${dir}; declare keys in settings_registry and store through the one settings engine (decisions 782/783)`);
+      }
+    }
+  }
+
   return failures;
 }
 
@@ -212,5 +260,5 @@ if (isMain) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log('unification guards OK: database door ratchet, single owner, schema-driven screens, PMO facades (decision 520)');
+  console.log('unification guards OK: database door ratchet, single owner, schema-driven screens, PMO facades, settings duplication guard (decisions 520/782/783)');
 }

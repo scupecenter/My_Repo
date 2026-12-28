@@ -43,7 +43,7 @@ const err = (m) => { console.error(m); fail = 1; };
 // --- migrations in this tree -------------------------------------------------
 const byNumber = new Map(); // number -> [names]
 for (const name of readdirSync(MIG_DIR)) {
-  const m = name.match(/^(\d{4,6})_(.+)$/);
+  const m = name.match(/^(\d{4,7})_(.+)$/);
   if (!m) continue;
   const num = Number(m[1]);
   if (!byNumber.has(num)) byNumber.set(num, []);
