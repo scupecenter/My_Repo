@@ -180,6 +180,25 @@ function splitStatements(sql) {
   if (cur.trim()) out.push(cur);
   return out;
 }
+// Audit 2026-12-28 item 12: foreign keys declared inside DO blocks, EXECUTE
+// string literals and VALUES tuples (0182, 9796) are real constraints; the
+// old parser swallowed each dollar-quoted body as one statement and missed
+// 61+ of them. Collect nested statements recursively (bounded depth) and
+// tag them dynamic so the appendix can count them separately.
+function collectStatements(sql, depth = 0, out = []) {
+  for (const stmt of splitStatements(sql)) {
+    out.push({ text: stmt, dynamic: depth > 0 });
+    if (depth >= 3) continue;
+    for (const m of stmt.matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)?\$([\s\S]*?)\$\1\$/g))
+      collectStatements(m[2], depth + 1, out);
+    for (const m of stmt.matchAll(/'((?:[^']|'')*)'/g)) {
+      const inner = m[1].replace(/''/g, "'");
+      if (/\b(ALTER\s+TABLE|CREATE\s+TABLE|DROP\s+TABLE)\b/i.test(inner))
+        collectStatements(inner, depth + 1, out);
+    }
+  }
+  return out;
+}
 const ident = (s) => s.replace(/"/g, "").split(".").pop().trim().toLowerCase();
 function topSplit(body) {
   const parts = []; let cur = "", depth = 0;
@@ -194,16 +213,18 @@ function parseMigrations() {
   const dir = join(root, P.migrations);
   const folders = readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory()).map((e) => e.name).sort();
-  const tables = new Set(); const fks = new Map(); // key -> {child, cols, parent, constraint}
-  const addFk = (child, cols, parent, constraint) => {
+  const tables = new Set(); const fks = new Map(); // key -> {child, cols, parent, constraint, dynamic}
+  let dynamicFks = 0;
+  const addFk = (child, cols, parent, constraint, dynamic = false) => {
     const key = `${child}|${cols.join(",")}|${parent}`;
-    fks.set(key, { child, cols, parent, constraint: constraint || null });
+    if (!fks.has(key) && dynamic) dynamicFks++;
+    fks.set(key, { child, cols, parent, constraint: constraint || null, dynamic });
   };
-  const fkFrom = (child, text) => {
+  const fkFrom = (child, text, dynamic = false) => {
     let m = text.match(/FOREIGN\s+KEY\s*\(([^)]*)\)\s*REFERENCES\s+("?[A-Za-z_][\w."]*"?)/i);
     if (m) {
       const cm = text.match(/CONSTRAINT\s+"?([A-Za-z_][\w]*)"?/i);
-      addFk(child, m[1].split(",").map((c) => ident(c)), ident(m[2]), cm && cm[1].toLowerCase());
+      addFk(child, m[1].split(",").map((c) => ident(c)), ident(m[2]), cm && cm[1].toLowerCase(), dynamic);
       return true;
     }
     return false;
@@ -211,27 +232,41 @@ function parseMigrations() {
   for (const folder of folders) {
     const file = join(dir, folder, "migration.sql");
     if (!existsSync(file)) continue;
-    for (const stmt of splitStatements(readFileSync(file, "utf8"))) {
-      const s = stmt.trim(); if (!s) continue;
+    for (const { text: rawStmt, dynamic } of collectStatements(readFileSync(file, "utf8"))) {
+      const s = rawStmt.trim(); if (!s) continue;
+      // VALUES-tuple FK declarations (0182 pattern): the loop body adds
+      // FOREIGN KEY (%I) REFERENCES %I per tuple (child, col, parent, pcol, action).
+      if (/FOREIGN\s+KEY\s*\(%I\)\s*REFERENCES/i.test(s) || /_idfk/.test(s)) {
+        for (const vm of s.matchAll(/\(\s*'([a-z_][\w]*)'\s*,\s*'([a-z_][\w]*)'\s*,\s*'([a-z_][\w]*)'\s*,\s*'([a-z_][\w]*)'\s*,\s*'(?:RESTRICT|CASCADE|SET NULL|SET DEFAULT|NO ACTION)'\s*\)/gi))
+          addFk(vm[1].toLowerCase(), [vm[2].toLowerCase()], vm[3].toLowerCase(), null, true);
+      }
+      if (dynamic) {
+        // Guarded DDL inside IF blocks: ALTER TABLE ... FOREIGN KEY anywhere
+        // in the nested statement, and CREATE TABLE for the table count.
+        for (const am of s.matchAll(/ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?("?[A-Za-z_][\w."]*"?)\s+[\s\S]*?FOREIGN\s+KEY\s*\(([^)]*)\)\s*REFERENCES\s+("?[A-Za-z_][\w."]*"?)/gi))
+          addFk(ident(am[1]), am[2].split(",").map((c) => ident(c)), ident(am[3]), null, true);
+        for (const cm of s.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[A-Za-z_][\w."]*"?)/gi))
+          tables.add(ident(cm[1]));
+      }
       let m;
       if ((m = s.match(/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[A-Za-z_][\w."]*"?)\s*\(([\s\S]*)\)\s*(?:PARTITION|INHERITS|TABLESPACE|;|$)/i)) ||
           (m = s.match(/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?("?[A-Za-z_][\w."]*"?)\s*\(([\s\S]*)\)/i))) {
         const table = ident(m[1]); tables.add(table);
         for (const part of topSplit(m[2])) {
           const t = part.trim();
-          if (fkFrom(table, t)) continue;
+          if (fkFrom(table, t, dynamic)) continue;
           const cm = t.match(/^"?([A-Za-z_][\w]*)"?\s+[\s\S]*?\bREFERENCES\s+("?[A-Za-z_][\w."]*"?)/i);
           if (cm && !/^(PRIMARY|UNIQUE|CHECK|CONSTRAINT|FOREIGN|EXCLUDE|LIKE)$/i.test(cm[1]))
-            addFk(table, [cm[1].toLowerCase()], ident(cm[2]), null);
+            addFk(table, [cm[1].toLowerCase()], ident(cm[2]), null, dynamic);
         }
       } else if ((m = s.match(/^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?("?[A-Za-z_][\w."]*"?)\s+([\s\S]*)$/i))) {
-        const table = ident(m[1]); tables.add(table);
+        const table = ident(m[1]); // counted only where CREATE TABLE declares it
         for (const action of topSplit(m[2])) {
           const a = action.trim();
-          if (fkFrom(table, a)) continue;
+          if (fkFrom(table, a, dynamic)) continue;
           let am;
           if ((am = a.match(/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?\s+[\s\S]*?\bREFERENCES\s+("?[A-Za-z_][\w."]*"?)/i)))
-            addFk(table, [am[1].toLowerCase()], ident(am[2]), null);
+            addFk(table, [am[1].toLowerCase()], ident(am[2]), null, dynamic);
           else if ((am = a.match(/DROP\s+CONSTRAINT\s+(?:IF\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?/i))) {
             for (const [k, v] of fks) if (v.child === table && v.constraint === am[1].toLowerCase()) fks.delete(k);
           } else if ((am = a.match(/DROP\s+COLUMN\s+(?:IF\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?/i))) {
@@ -254,12 +289,12 @@ function parseMigrations() {
       }
     }
   }
-  return { folders: folders.length, tables, fks: [...fks.values()] };
+  return { folders: folders.length, tables, fks: [...fks.values()], dynamicFks };
 }
 const FK_START = "<!-- generated:fk-appendix:start -->";
 const FK_END = "<!-- generated:fk-appendix:end -->";
 function relationsMap() {
-  const { folders, tables, fks } = parseMigrations();
+  const { folders, tables, fks, dynamicFks } = parseMigrations();
   const byParent = new Map();
   for (const fk of fks) {
     if (!byParent.has(fk.parent)) byParent.set(fk.parent, []);
@@ -267,7 +302,7 @@ function relationsMap() {
   }
   const lines = [FK_START,
     `Generated from the ${folders} migration folders under \`${P.migrations}\` on main`,
-    `(${tables.size} tables, ${fks.length} foreign keys) by`,
+    `(${tables.size} persistent tables counted at CREATE TABLE, temp tables and views excluded, ${fks.length} foreign keys, ${dynamicFks} of them dynamic inside DO/EXECUTE/VALUES) by`,
     "`pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on",
     "every push to main and fails on drift. The part in brackets is the",
     "referencing column(s). Do not hand-edit between the markers.",
@@ -278,6 +313,22 @@ function relationsMap() {
       .map((fk) => `\`${fk.child}\` (${fk.cols.join(",")})`);
     lines.push(`- **${parent}**: ${kids.join(", ")}`);
   }
+  // Item 12: every table with no foreign key in or out is classified, never
+  // silently "other": queue/log/settings/polymorphic/temp-seed/standalone.
+  const linked = new Set(fks.flatMap((fk) => [fk.child, fk.parent]));
+  const classify = (t) =>
+    /^_/.test(t) ? "temp/seed" :
+    /(outbox|queue|deliveries|jobs|dead_letter)/.test(t) ? "queue/outbox" :
+    /(log|audit|history|events|snapshots|archive)/.test(t) ? "log/history" :
+    /(settings|config|registry|catalog|kinds|types|definitions|profiles|policies)/.test(t) ? "settings/catalogue" :
+    /(links|labels|watches|comments|attachments|locks|aliases)/.test(t) ? "polymorphic/link" :
+    "domain standalone";
+  const isolated = [...tables].filter((t) => !linked.has(t)).sort();
+  const byClass = new Map();
+  for (const t of isolated) { const c = classify(t); if (!byClass.has(c)) byClass.set(c, []); byClass.get(c).push(t); }
+  lines.push("", `Tables with no foreign key in or out: ${isolated.length} of ${tables.size}, classified:`);
+  for (const c of [...byClass.keys()].sort())
+    lines.push(`- ${c} (${byClass.get(c).length}): ${byClass.get(c).map((t) => "\`" + t + "\`").join(", ")}`);
   lines.push(FK_END);
   const current = read(P.relations);
   const start = current.indexOf(FK_START), end = current.indexOf(FK_END);

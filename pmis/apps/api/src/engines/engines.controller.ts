@@ -13,6 +13,32 @@ import { EnginesService } from './engines.service';
 export class EnginesController {
   constructor(private readonly engines: EnginesService) {}
 
+
+  @Get('entity-reports')
+  entityReports(@Auth() _auth: AuthContext) {
+    void _auth;
+    return this.engines.entityReports();
+  }
+
+  @Get('lineage/:kind/:id')
+  lineage(@Auth() _auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string) {
+    void _auth;
+    return this.engines.lineage(kind, id);
+  }
+
+  @Post('lineage')
+  @HttpCode(200)
+  lineageCapture(@Auth() _auth: AuthContext, @Body() body: unknown) {
+    void _auth;
+    return this.engines.lineageCapture(body);
+  }
+
+  @Get('dry-run/delete-impact/:table')
+  deleteImpactDryRun(@Auth() _auth: AuthContext, @Param('table') table: string) {
+    void _auth;
+    return this.engines.deleteImpactDryRun(table);
+  }
+
   @Get('status')
   status(@Auth() _auth: AuthContext) {
     void _auth;

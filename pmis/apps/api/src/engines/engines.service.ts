@@ -58,6 +58,42 @@ export class EnginesService extends DoorService {
   }
 
 
+
+  /** Entity/relations reports (9999991/9999992/9999994): orphans, enforce ratio, RLS coverage, link gaps. Reads only. */
+  async entityReports(): Promise<unknown> {
+    return this.callJ(Prisma.sql`SELECT jsonb_build_object(
+      'orphans', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM polymorphic_orphan_report() r), '[]'::jsonb),
+      'enforce', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM register_link_enforce_report() r), '[]'::jsonb),
+      'rls', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM rls_coverage_report() r), '[]'::jsonb),
+      'link_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM link_column_gaps() r), '[]'::jsonb),
+      'check_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM check_constraint_gaps() r), '[]'::jsonb),
+      'delete_matrix', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM delete_retention_matrix() r), '[]'::jsonb),
+      'attachment_owners', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM attachment_owner_report() r), '[]'::jsonb)) AS j`);
+  }
+
+  /** Lineage for one record (9999992 edges + 9999991 record_lineage). Reads only. */
+  async lineage(kind: string, id: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,60}$/.test(kind) || !id || id.length > 200) {
+      throw problems.validation([{ path: '/kind', code: 'invalid', message: 'The entity kind and id.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT jsonb_build_object(
+      'edges', lineage_of(${kind}, ${id}), 'record', record_lineage(${kind}, ${id})) AS j`);
+  }
+
+  /** Capture one lineage edge (9999992 lineage_capture). */
+  async lineageCapture(body: unknown): Promise<unknown> {
+    const b = body as { subject_kind?: string; subject_id?: string; source_kind?: string; source_id?: string; snapshot?: unknown };
+    if (!b?.subject_kind || !b?.subject_id || !b?.source_kind || !b?.source_id) {
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'subject_kind, subject_id, source_kind and source_id are required.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT lineage_capture(${b.subject_kind}, ${b.subject_id}, ${b.source_kind}, ${b.source_id}, ${JSON.stringify(b.snapshot ?? {})}::jsonb) AS j`);
+  }
+
+  async deleteImpactDryRun(table: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,60}$/.test(table)) throw problems.validation([{ path: '/table', code: 'invalid', message: 'The table.' }]);
+    return this.callJ(Prisma.sql`SELECT delete_impact_dry_run(${table}) AS j`);
+  }
+
   /** Counters and settings of all five engines, for the settings screens and health checks. */
   async status(): Promise<unknown> {
     return this.callJ(Prisma.sql`SELECT jsonb_build_object(
