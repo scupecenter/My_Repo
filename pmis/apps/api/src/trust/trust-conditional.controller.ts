@@ -46,6 +46,9 @@ export class TrustConditionalController {
   @Post('seal/lock') @HttpCode(200)
   lockSeal(@Auth() auth: AuthContext) { return this.svc.lockSealVault(auth); }
 
+  @Post('seal/rewrap') @HttpCode(200)
+  rewrapSecrets(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.rewrapSecrets(auth, body); }
+
   @Post('secrets/wipe') @HttpCode(200)
   wipeSecret(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.wipeSecret(auth, body); }
 

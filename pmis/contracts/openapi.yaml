@@ -73889,6 +73889,20 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/seal/rewrap:
+    post:
+      tags: [settings]
+      operationId: trustSealRewrap
+      summary: Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: 'Re-wrap results with KEK metadata only.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /trust/secrets/wipe:
     post:
       tags: [settings]

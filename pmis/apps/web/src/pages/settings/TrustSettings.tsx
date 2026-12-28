@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react';
 import { apiErrorText as errText, type ApiError } from '@/api/client';
 import {
   useTrustStatus, useSaveTrustSettings, useRegisterTrustKey, useRevokeTrustKey,
-  useCreateOAuthClient, useIssueVc, useRotateTrustKey, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestOAuth, useTestVc, useWipeTrustSecret, useSetupSealVault, useUnlockSealVault, useLockSealVault,
+  useCreateOAuthClient, useIssueVc, useRotateTrustKey, useRevokeDevice, useRevokeOAuthClient, useTestKeyProvider, useTestOAuth, useTestVc, useWipeTrustSecret, useSetupSealVault, useUnlockSealVault, useLockSealVault, useRewrapTrustSecrets,
 } from '@/api/trust';
 import { QueryFallback } from '@/components/States';
 import { SwitchRow } from '@/components/SwitchRow';
@@ -44,6 +44,7 @@ export function TrustSettings() {
   const sealSetup = useSetupSealVault();
   const sealUnlock = useUnlockSealVault();
   const sealLock = useLockSealVault();
+  const rewrap = useRewrapTrustSecrets();
   const [sealPassphrase, setSealPassphrase] = useState('');
   const [sealUnlockMode, setSealUnlockMode] = useState<'host_key' | 'kms' | 'passphrase'>('host_key');
   const [providerDraft, setProviderDraft] = useState<Record<string, { provider: string; key_id: string; endpoint: string; key_version: string }>>({});
@@ -134,6 +135,43 @@ export function TrustSettings() {
               onClick={() => void run(() => sealLock.mutateAsync({}), t('trust.seal_saved'))}>
               {t('trust.seal_lock')}</button>)}
         </div>
+      </fieldset>
+      <fieldset className="space-y-2" data-testid="trust-kek-provider">
+        <legend className="font-semibold">{t('trust.kek_title', { defaultValue: 'Envelope KEK provider (ARC-06)' })}</legend>
+        <p className="text-sm text-mute">{t('trust.kek_note', { defaultValue: 'Each secret has its own random DEK; the KEK wraps only the DEK and stays outside the database (0400 file, Docker secret, systemd credential, or Vault transit).' })}</p>
+        <p className="text-sm" data-testid="trust-kek-status">
+          {s.kek_status
+            ? `${s.kek_status.provider} · ${s.kek_status.key_id} · v${s.kek_status.kek_version} · ${s.kek_status.present ? t('trust.kek_present', { defaultValue: 'present' }) : t('trust.kek_missing', { defaultValue: 'missing' })} · ${s.kek_status.detail}`
+            : t('trust.kek_missing', { defaultValue: 'missing' })}
+        </p>
+        <div className="grid gap-2 md:grid-cols-3">
+          <label className="text-sm">{t('trust.kek_provider', { defaultValue: 'Provider' })}
+            <select className="input mt-1 w-full" data-testid="trust-kek-provider-select"
+              value={s.kek_provider?.provider ?? 'local-file'} disabled={busy || reason.trim().length < 3}
+              onChange={(e) => void saveSettings({ kek_provider: { ...s.kek_provider, provider: e.target.value } })}>
+              <option value="local-file">local-file (0400)</option>
+              <option value="docker-secret">docker-secret (/run/secrets)</option>
+              <option value="systemd-credential">systemd-credential (LoadCredential)</option>
+              <option value="vault-transit">vault-transit (OpenBao/HashiCorp)</option>
+            </select></label>
+          <label className="text-sm">{t('trust.kek_path', { defaultValue: 'KEK file path / secret name' })}
+            <input className="input mt-1 w-full" data-testid="trust-kek-path" defaultValue={s.kek_provider?.path ?? ''}
+              onBlur={(e) => { if (e.target.value && e.target.value !== s.kek_provider?.path) void saveSettings({ kek_provider: { ...s.kek_provider, path: e.target.value, name: e.target.value.split('/').pop() } }); }} /></label>
+          <label className="text-sm">{t('trust.kek_version', { defaultValue: 'KEK version' })}
+            <input className="input mt-1 w-full" type="number" min={1} data-testid="trust-kek-version" defaultValue={s.kek_provider?.kek_version ?? 1}
+              onBlur={(e) => { const v = Number(e.target.value); if (v >= 1 && v !== s.kek_provider?.kek_version) void saveSettings({ kek_provider: { ...s.kek_provider, kek_version: v } }); }} /></label>
+        </div>
+        {s.secret_envelopes && (
+          <ul className="space-y-1 text-sm" data-testid="trust-secret-envelopes">
+            {Object.entries(s.secret_envelopes).map(([kind, meta]) => (
+              <li key={kind}>{kind}: {meta ? `${meta.provider} · ${meta.key_id ?? '—'} · v${meta.kek_version ?? '—'}` : '—'}</li>
+            ))}
+          </ul>
+        )}
+        <button type="button" className="btn" data-testid="trust-kek-rewrap"
+          disabled={busy || rewrap.isPending || reason.trim().length < 3}
+          onClick={() => void run(() => rewrap.mutateAsync({ reason: reason.trim() }), t('trust.kek_rewrapped', { defaultValue: 'Secrets re-wrapped under the current KEK.' }))}>
+          {t('trust.kek_rewrap', { defaultValue: 'Re-wrap all secrets (rotation)' })}</button>
       </fieldset>
       <fieldset className="space-y-2">
         <legend className="font-semibold">{t('trust.rotation')}</legend>

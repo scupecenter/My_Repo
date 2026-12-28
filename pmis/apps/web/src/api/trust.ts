@@ -11,6 +11,9 @@ interface TrustStatus {
   oauth_service: { enabled: boolean; token_ttl_seconds: number; default_quota_per_minute: number };
   activation_secrets?: { key_provider: boolean; verifiable_credential: boolean; excel_signing?: boolean; vendor_keys?: boolean; seal_vault?: boolean };
   seal_vault?: { configured: boolean; unlocked: boolean; fingerprint: string | null; file_key_source: string; unlock_mode?: 'host_key' | 'kms' | 'passphrase'; locked_warning?: string | null };
+  kek_provider?: { enabled: boolean; provider: string; path: string; name: string; key_id: string; kek_version: number; endpoint: string; token_path: string };
+  kek_status?: { provider: string; key_id: string; kek_version: number; present: boolean; mode_ok: boolean; versions: number[]; detail: string };
+  secret_envelopes?: Record<string, { kind: string; provider: string; key_id: string | null; kek_version: number | null } | null>;
   kms_restart_readiness?: { configured: boolean; unlock_mode: string; unlocked_in_this_process: boolean; auto_unlock_material_present: boolean; blockers: string[] };
 }
 
@@ -40,3 +43,4 @@ export const useTestOAuth = () => useTrustMutation<{ token_ttl_seconds?: number;
 export const useSetupSealVault = () => useTrustMutation<{ passphrase: string; reason: string; unlock_mode?: 'host_key' | 'kms' | 'passphrase' }>('/trust/seal/setup');
 export const useUnlockSealVault = () => useTrustMutation<{ passphrase: string }>('/trust/seal/unlock');
 export const useLockSealVault = () => useTrustMutation<Record<string, never>>('/trust/seal/lock');
+export const useRewrapTrustSecrets = () => useTrustMutation<{ reason: string }>('/trust/seal/rewrap');

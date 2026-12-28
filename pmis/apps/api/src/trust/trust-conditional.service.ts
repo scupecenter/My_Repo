@@ -18,6 +18,9 @@ import { configureVendorPublicKeys } from '../sales-readiness/signed-license';
 import { credentialBody, credentialMessage, issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
 import { createSealVault, isVaultEnvelope, openSealedSecret, sealSecret, noteSealVaultState, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost, verifySealKey, wrapKmsCredentialForHost, unwrapKmsCredentialForHost, type SealUnlockMode, type SealVaultRecord } from './trust-seal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
+import { decryptSecretEnvelope, encryptSecretEnvelope, envelopeMetadata, isSecretEnvelope, rewrapSecretEnvelope } from './envelope';
+import { KekProvider, normalizeKekSettings, type KekSettings, type VaultTransitDoor } from './kek-provider';
+import { readFileSync, statSync } from 'node:fs';
 import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
 
 /**
@@ -223,6 +226,9 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       oauth_service: normalizeSvcSettings(await this.setting('trust.oauth_service')),
       activation_secrets: await this.secretStatus(),
       seal_vault: await this.sealStatus(),
+      kek_provider: normalizeKekSettings(await this.setting('trust.kek_provider')),
+      kek_status: (await this.kekProvider()).status(),
+      secret_envelopes: await this.secretEnvelopeMetadata(),
       kms_restart_readiness: await this.kmsRestartReadiness(),
     };
   }
@@ -236,13 +242,98 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       Prisma.sql`SELECT trust_secret_status() AS j`).catch(() => []);
     return rows[0]?.j ?? { key_provider: false, verifiable_credential: false, excel_signing: false, vendor_keys: false };
   }
+  /** ARC-06 (decision 806): the unified KEK provider. The KEK is outside
+   * the database (local 0400 file default, Docker secret, systemd
+   * credential, or Vault transit); only wrapped DEKs are stored. */
+  private async kekProvider(): Promise<KekProvider> {
+    const cfg = normalizeKekSettings(await this.setting('trust.kek_provider'));
+    let vault: VaultTransitDoor | undefined;
+    if (cfg.provider === 'vault-transit') {
+      vault = {
+        wrap: async (dek, keyVersion) => {
+          const wrapper = nativeKeyWrapper(
+            { resolve: resolveWebhookUrl, request: (target: unknown, opts: never) => requestPinnedHttpsBody(target as never, opts) } as never,
+            this.vaultToken(cfg));
+          const wrapped = await wrapper.wrap({ provider: 'vault', keyId: cfg.key_id, endpoint: cfg.endpoint, keyVersion, plain: dek });
+          return wrapped.toString('utf8');
+        },
+        unwrap: async (wrapped) => {
+          const wrapper = nativeKeyWrapper(
+            { resolve: resolveWebhookUrl, request: (target: unknown, opts: never) => requestPinnedHttpsBody(target as never, opts) } as never,
+            this.vaultToken(cfg));
+          return wrapper.unwrap({ provider: 'vault', keyId: cfg.key_id, endpoint: cfg.endpoint, wrapped: Buffer.from(wrapped, 'utf8') });
+        },
+      };
+    }
+    return new KekProvider(cfg, vault);
+  }
+  private vaultToken(cfg: KekSettings): string {
+    const st = statSync(cfg.token_path);
+    if ((st.mode & 0o077) !== 0) throw problems.badRequest('The Vault token file must be owner-only (0400).');
+    return readFileSync(cfg.token_path, 'utf8').trim();
+  }
+  private async secretEnvelopeMetadata(): Promise<Record<string, unknown>> {
+    const out: Record<string, unknown> = {};
+    for (const kind of ['key_provider', 'verifiable_credential', 'excel_signing', 'vendor_keys'] as const) {
+      const rows = await this.db.queryRows<{ j: string | null }[]>(
+        Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
+      const enc = rows[0]?.j;
+      out[kind] = enc ? (envelopeMetadata(enc) ?? { kind, provider: 'seal-vault-v2', key_id: null, kek_version: null }) : null;
+    }
+    return out;
+  }
+  /** POST /trust/seal/rewrap (ARC-06 rotation): re-wrap every stored
+   * secret DEK under the current KEK version. No secret is re-entered,
+   * returned or logged; legacy v2 rows convert when the vault is unlocked. */
+  async rewrapSecrets(auth: AuthContext, raw: unknown) {
+    this.requireAdmin(auth);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(500) }).strict(), raw);
+    const provider = await this.kekProvider();
+    if (!provider.settings.enabled) throw problems.badRequest('The KEK provider is disabled in Settings; enable it before re-wrap.');
+    const ref = provider.activeRef();
+    const kinds = ['key_provider', 'verifiable_credential', 'excel_signing', 'vendor_keys'] as const;
+    const results: { kind: string; action: string; kek_version: number | null }[] = [];
+    for (const kind of kinds) {
+      const rows = await this.db.queryRows<{ j: string | null }[]>(
+        Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
+      const enc = rows[0]?.j;
+      if (!enc) { results.push({ kind, action: 'absent', kek_version: null }); continue; }
+      const meta = envelopeMetadata(enc);
+      if (meta && meta.kek_version === ref.kek_version && meta.provider === ref.provider && meta.key_id === ref.key_id) {
+        results.push({ kind, action: 'already-current', kek_version: meta.kek_version }); continue;
+      }
+      let next: string | null = null;
+      if (isSecretEnvelope(enc)) {
+        next = await rewrapSecretEnvelope(enc, ref, (env) => provider.unwrapDek(env),
+          (dek, r) => provider.wrapDek(dek, kind, r));
+      } else if (isVaultEnvelope(enc) && this.unlockedSealKey) {
+        const plain = openSealedSecret(this.unlockedSealKey, kind, enc);
+        if (plain !== null) {
+          next = await encryptSecretEnvelope(kind, plain, ref, (dek) => provider.wrapDek(dek, kind, ref));
+        }
+      }
+      if (!next) { results.push({ kind, action: 'kept-unreadable', kek_version: meta?.kek_version ?? null }); continue; }
+      await this.db.queryRows(Prisma.sql`SELECT trust_secret_save(${kind}::text, ${next}::text, false) AS j`);
+      results.push({ kind, action: 'rewrapped', kek_version: ref.kek_version });
+    }
+    await this.emitTrust('trust_kek_rewrap',
+      { provider: ref.provider, key_id: ref.key_id, kek_version: ref.kek_version, results },
+      `trust-kek-rewrap:${ref.provider}:${ref.key_id}:${ref.kek_version}:${Date.now()}`);
+    return { kek: { provider: ref.provider, key_id: ref.key_id, kek_version: ref.kek_version }, results, reason: b.reason };
+  }
   private async saveSecret(kind: 'key_provider' | 'verifiable_credential' | 'excel_signing' | 'vendor_keys', plain: string | null, clear: boolean) {
     let enc: string | null = null;
     if (plain) {
-      if (!this.unlockedSealKey) {
+      const provider = await this.kekProvider();
+      if (provider.settings.enabled) {
+        // ARC-06 envelope: fresh DEK per secret, KEK outside the database.
+        const ref = provider.activeRef();
+        enc = await encryptSecretEnvelope(kind, plain, ref, (dek) => provider.wrapDek(dek, kind, ref));
+      } else if (!this.unlockedSealKey) {
         throw problems.badRequest('Set up and unlock the seal vault in Settings before saving trust secrets.');
+      } else {
+        enc = sealSecret(this.unlockedSealKey, kind, plain);
       }
-      enc = sealSecret(this.unlockedSealKey, kind, plain);
     }
     await this.db.queryRows(Prisma.sql`SELECT trust_secret_save(${kind}::text, ${enc}::text, ${clear}::boolean) AS j`);
   }
@@ -251,6 +342,12 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => []);
     const enc = rows[0]?.j;
     if (!enc) return null;
+    if (isSecretEnvelope(enc)) {
+      const provider = await this.kekProvider();
+      const plain = await decryptSecretEnvelope(enc, (env) => provider.unwrapDek(env));
+      if (plain === null) throw problems.badRequest('The stored trust secret cannot be opened with the configured KEK; check the KEK provider in Settings.');
+      return plain;
+    }
     if (isVaultEnvelope(enc)) {
       if (!this.unlockedSealKey) throw problems.badRequest('The seal vault is locked; unlock it in Settings.');
       const plain = openSealedSecret(this.unlockedSealKey, kind, enc);
@@ -848,6 +945,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       reason: z.string().trim().min(3).max(500),
       key_rotation: z.unknown().optional(),
       seal_unlock_mode: z.enum(['host_key', 'kms', 'passphrase']).optional(),
+      kek_provider: z.unknown().optional(),
       key_provider: z.unknown().optional(),
       verifiable_credential: z.unknown().optional(),
       oauth_service: z.unknown().optional(),
@@ -863,6 +961,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     }).strict(), raw);
     const writes: [string, unknown][] = [];
     if (b.key_rotation !== undefined) writes.push(['trust.key_rotation', normalizeRotationSettings(b.key_rotation)]);
+    if (b.kek_provider !== undefined) writes.push(['trust.kek_provider', normalizeKekSettings(b.kek_provider)]);
     if (b.seal_unlock_mode !== undefined) {
       // ARC-06: changing the unlock mode after setup. Switching to host_key
       // while unlocked adds the host wrap so later restarts auto-unlock;
