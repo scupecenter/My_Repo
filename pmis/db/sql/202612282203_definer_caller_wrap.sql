@@ -102,6 +102,16 @@ BEGIN
   END LOOP;
 END $$;
 
+-- Functions created by 202612282201-2203 after the 99999993 owner sweep are
+-- owned by the migration (superuser) role; re-run the sweep so none of them
+-- stays superuser-owned (ARC-19), exactly as app_grants.sql re-runs it.
+DO $$
+BEGIN
+  IF to_regprocedure('public.definer_owner_sweep()') IS NOT NULL THEN
+    PERFORM public.definer_owner_sweep();
+  END IF;
+END $$;
+
 -- Self-check: no writing definer reachable by the app role lacks a check.
 DO $$
 DECLARE missing integer; super_owned integer;
