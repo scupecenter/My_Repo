@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
  * System-identity gate. One code identifier (Sham), defined once in the
- * registry and its byte-identical contracts twin; the default display name
+ * canonical contracts registry (packages/contracts/src/shared; the api
+ * copy is generated at install/build time and gitignored, item 333);
+ * the default display name
  * (Sham EPM) and every prefix are derived from it. The visible UI design
  * (sapphire) is a design profile, never the identifier or the display name.
  * Historical migrations, their db/sql mirrors, archives and dated changelog
  * fragments keep their original wording and are out of scope.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,14 +18,16 @@ const repo = join(pmis, '..');
 const problems = [];
 const read = (p) => readFileSync(p, 'utf8');
 
-const apiRegistry = read(join(pmis, 'apps/api/src/common/system-identifier.ts'));
-const twin = read(join(pmis, 'packages/contracts/src/shared/system-identifier.ts'));
-if (apiRegistry !== twin) problems.push('system-identifier registry and contracts twin differ (must be byte-identical)');
-if ((apiRegistry.match(/= 'Sham' as const/g) ?? []).length !== 1) {
+const registry = read(join(pmis, 'packages/contracts/src/shared/system-identifier.ts'));
+const generatedApiCopy = join(pmis, 'apps/api/src/common/system-identifier.ts');
+if (existsSync(generatedApiCopy) && read(generatedApiCopy) !== registry) {
+  problems.push('generated api system-identifier copy differs from the canonical contracts registry');
+}
+if ((registry.match(/= 'Sham' as const/g) ?? []).length !== 1) {
   problems.push("the code identifier literal must be defined exactly once in the registry");
 }
 for (const derived of ['DEFAULT_DISPLAY_NAME = `${SYSTEM_IDENTIFIER} EPM`', 'SYSTEM_ENV_PREFIX = `${SYSTEM_IDENTIFIER.toUpperCase()}_`']) {
-  if (!apiRegistry.includes(derived)) problems.push(`registry must derive: ${derived}`);
+  if (!registry.includes(derived)) problems.push(`registry must derive: ${derived}`);
 }
 
 const skip = [
