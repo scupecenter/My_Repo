@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, downloadFile, type ApiError } from './client';
 
 /**
- * Asset register (12800): REL-14 list/detail/CRUD, REL-15 reconciliation,
+ * Asset register (999611): REL-14 list/detail/CRUD, REL-15 reconciliation,
  * REL-16 PM plans and meter readings, REL-24 disposal. The settings
  * switches ship OFF; the page reads the settings state first and shows the
  * activation notice while the register is off.
@@ -16,7 +16,7 @@ export const ASSET_STATUSES: readonly AssetStatus[] = [
   'planned', 'stored', 'in_service', 'under_maintenance', 'warranty_claim', 'retired', 'disposed',
 ];
 
-export interface AssetRow {
+interface AssetRow {
   id: string;
   code: string;
   asset_ref: string;
@@ -71,7 +71,7 @@ export interface AssetRow {
   depth?: number;
 }
 
-export interface PmPlan {
+interface PmPlan {
   id: string;
   code: string;
   title_en: string;
@@ -94,7 +94,7 @@ export interface PmPlan {
   version: number;
 }
 
-export interface DisposalRequest {
+interface DisposalRequest {
   id: string;
   code: string;
   asset_id: string;
@@ -115,7 +115,7 @@ export interface DisposalRequest {
   version: number;
 }
 
-export interface AssetsSettingsState {
+interface AssetsSettingsState {
   register: { enabled: boolean; warranty_alert_days: number; maintenance_alert_days: number };
   auto_create: { enabled: boolean; dlp_months: number; groups: Record<string, unknown> };
   pm: { enabled: boolean; next_due_mode: 'completion' | 'fixed' };
@@ -210,7 +210,7 @@ function useAssetMutation<T, V>(fn: (v: V) => Promise<T>) {
   });
 }
 
-export type AssetBody = Partial<Record<string, unknown>> & { code?: string; title_en?: string };
+type AssetBody = Partial<Record<string, unknown>> & { code?: string; title_en?: string };
 
 export const useSaveAssetSettings = () =>
   useAssetMutation<AssetsSettingsState, {

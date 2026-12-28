@@ -718,6 +718,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Reason |
 |---|---|
+| asset_disposal_requests | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| asset_meter_readings | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| om_pm_plans | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| asset_events | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
 | task_instances | Site tasks. |

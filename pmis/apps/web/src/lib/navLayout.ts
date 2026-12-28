@@ -61,7 +61,7 @@ function moveKeyTo(out: NavHead[], key: string, group: string) {
 
 /**
  * 144: the unified menu — 7 main groups (was 12): Dashboard (Steering Committee prominent,
- * above PMO), Projects, Operational registers (all 45 folded into the 4 category sub-headings, none at the
+ * above PMO), Projects, Operational registers (all 46 folded into the 4 category sub-headings, none at the
  * top level of the heading), My Work,
  * Communication (Connect and the central Notifications unit as separate sub-headings), AI/Ask,
  * and Library/Data/Settings/Logs (admin screens folded in). Every NAV screen appears exactly

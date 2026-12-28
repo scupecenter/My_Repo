@@ -15,7 +15,7 @@ function serviceWith(door: (sql: unknown) => Promise<unknown>) {
   return { svc, db, access };
 }
 
-describe('asset register rules (12800)', () => {
+describe('asset register rules (999611)', () => {
   it('allows only the legal status transitions', () => {
     expect(assetTransitionAllowed('planned', 'in_service')).toBe(true);
     expect(assetTransitionAllowed('in_service', 'retired')).toBe(true);
@@ -67,7 +67,7 @@ describe('asset register rules (12800)', () => {
   });
 });
 
-describe('asset register service doors (12800)', () => {
+describe('asset register service doors (999611)', () => {
   it('rejects an illegal transition with 422 before calling the door', async () => {
     const { svc, db } = serviceWith(async () => ({ status: 'disposed' }));
     await expect(

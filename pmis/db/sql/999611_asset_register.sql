@@ -1,7 +1,7 @@
--- 12800_asset_register: the usable asset register (REL-14), automatic asset
+-- 999611_asset_register: the usable asset register (REL-14), automatic asset
 -- creation from receipt / issue / as-built / handover (REL-15), preventive
 -- maintenance tied to assets (REL-16) and decommission / disposal / refresh
--- (REL-24). Mirror: db/sql/12800_asset_register.sql (byte-identical).
+-- (REL-24). Mirror: db/sql/999611_asset_register.sql (byte-identical).
 --
 -- asset_lifecycle (10948) stays the one source of truth for an asset: this
 -- migration widens that table (item, serial, site, project, parent, maker,
@@ -60,7 +60,7 @@ ALTER TABLE public.asset_lifecycle
 
 -- project_id is the Site Hub project of the asset's site (same row, same
 -- project_id); the FK is added only when the projects table already exists
--- in this install (lexicographic order runs 12800 before 9643 on a fresh
+-- in this install (lexicographic order runs 999611 before 9643 on a fresh
 -- install, where the column simply stays a plain uuid the doors fill).
 DO $$ BEGIN
   IF to_regclass('public.projects') IS NOT NULL
@@ -127,7 +127,7 @@ ALTER TABLE public.asset_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.asset_events FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'asset_events' AND policyname = 'rls_select') THEN
-    CREATE POLICY rls_select ON public.asset_events FOR SELECT USING (true);
+    CREATE POLICY rls_select ON public.asset_events FOR SELECT  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (true);
   END IF;
 END $$;
 
@@ -189,14 +189,15 @@ ALTER TABLE public.om_pm_plans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.om_pm_plans FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'om_pm_plans' AND policyname = 'rls_select') THEN
-    CREATE POLICY rls_select ON public.om_pm_plans FOR SELECT USING (true);
+    CREATE POLICY rls_select ON public.om_pm_plans FOR SELECT  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (true);
   END IF;
   -- om_tickets (O&M carrier) carries asset_id beside its free-text reference.
-  IF to_regclass('public.om_tickets') IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.om_tickets'::regclass
+  IF to_regclass('public.om_tickets') IS NOT NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.om_tickets')
                       AND attname = 'asset_id' AND NOT attisdropped) THEN
-    ALTER TABLE public.om_tickets
-      ADD COLUMN asset_id uuid REFERENCES public.asset_lifecycle(id) ON DELETE SET NULL;
+      ALTER TABLE public.om_tickets
+        ADD COLUMN asset_id uuid REFERENCES public.asset_lifecycle(id) ON DELETE SET NULL;
+    END IF;
   END IF;
 END $$;
 
@@ -217,7 +218,7 @@ ALTER TABLE public.asset_meter_readings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.asset_meter_readings FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'asset_meter_readings' AND policyname = 'rls_select') THEN
-    CREATE POLICY rls_select ON public.asset_meter_readings FOR SELECT USING (true);
+    CREATE POLICY rls_select ON public.asset_meter_readings FOR SELECT  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (true);
   END IF;
 END $$;
 
@@ -260,7 +261,7 @@ ALTER TABLE public.asset_disposal_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.asset_disposal_requests FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'asset_disposal_requests' AND policyname = 'rls_select') THEN
-    CREATE POLICY rls_select ON public.asset_disposal_requests FOR SELECT USING (true);
+    CREATE POLICY rls_select ON public.asset_disposal_requests FOR SELECT  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (true);
   END IF;
   IF to_regclass('public.steering_submissions') IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'asset_disposal_steering_fk') THEN
@@ -271,7 +272,7 @@ DO $$ BEGIN
 END $$;
 
 -- corrective_work_orders gains asset_id beside asset_ref (the picker writes
--- both); guarded because that register is seeded after 12800 on a fresh
+-- both); guarded because that register is seeded after 999611 on a fresh
 -- install, where the field arrives with its own carrier instead.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM public.register_definitions WHERE register_key = 'corrective_work_orders') THEN
@@ -301,21 +302,21 @@ DO $$ BEGIN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
       ('assets.register', 'assets', 'object', '{"enabled": false, "warranty_alert_days": 60, "maintenance_alert_days": 30}'::jsonb,
-       'admin_set_assets_settings', '/assets', 'Asset register switch and alert windows (12800). Off by default.', '12800', now()),
+       'admin_save_setting', '/assets', 'Asset register switch and alert windows (999611). Off by default.', '999611', now()),
       ('assets.auto_create', 'assets', 'object', '{"enabled": false, "dlp_months": 12, "groups": {}}'::jsonb,
-       'admin_set_assets_settings', '/assets', 'Automatic asset creation from receipt, issue, as-built and handover (12800). Off by default.', '12800', now()),
+       'admin_save_setting', '/assets', 'Automatic asset creation from receipt, issue, as-built and handover (999611). Off by default.', '999611', now()),
       ('assets.pm', 'assets', 'object', '{"enabled": false, "next_due_mode": "completion"}'::jsonb,
-       'admin_set_assets_settings', '/assets', 'Asset preventive maintenance templates and triggers (12800). Off by default.', '12800', now()),
+       'admin_save_setting', '/assets', 'Asset preventive maintenance templates and triggers (999611). Off by default.', '999611', now()),
       ('assets.decommission', 'assets', 'object', '{"enabled": false, "min_age_years": 10, "cost_ratio": 0.6, "committee_id": null, "presenter_id": null}'::jsonb,
-       'admin_set_assets_settings', '/assets', 'Decommission and refresh candidates and disposal flow (12800). Off by default.', '12800', now())
+       'admin_save_setting', '/assets', 'Decommission and refresh candidates and disposal flow (999611). Off by default.', '999611', now())
     ON CONFLICT (key) DO NOTHING;
   END IF;
   IF to_regclass('public.nav_item_catalogue') IS NOT NULL THEN
-    INSERT INTO public.nav_item_catalogue (key, default_group, ord, added_in)
-    SELECT 'assets', 'registers',
-           coalesce((SELECT max(ord) FROM public.nav_item_catalogue WHERE default_group = 'registers'), 0) + 1,
-           '12800'
-     WHERE NOT EXISTS (SELECT 1 FROM public.nav_item_catalogue WHERE key = 'assets');
+    INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+    VALUES ('assets', 'registers',
+            coalesce((SELECT max(ord) FROM public.nav_item_catalogue WHERE default_group = 'registers'), 0) + 1,
+            '999611')
+    ON CONFLICT (key) DO NOTHING;
   END IF;
   IF to_regclass('public.job_registry') IS NOT NULL THEN
     INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
@@ -362,46 +363,6 @@ BEGIN
       'assets.decommission', public.settings_etag('assets.decommission')));
 END $$;
 
-CREATE OR REPLACE FUNCTION public.admin_set_assets_settings(
-  p_key text, p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; nxt jsonb; allowed text[];
-BEGIN
-  IF public.app_actor() IS NULL THEN
-    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  PERFORM public.calc_require_admin('settings', true);
-  PERFORM public.calc_require_reason(p_reason);
-  allowed := CASE p_key
-    WHEN 'assets.register' THEN ARRAY['enabled','warranty_alert_days','maintenance_alert_days']
-    WHEN 'assets.auto_create' THEN ARRAY['enabled','dlp_months','groups']
-    WHEN 'assets.pm' THEN ARRAY['enabled','next_due_mode']
-    WHEN 'assets.decommission' THEN ARRAY['enabled','min_age_years','cost_ratio','committee_id','presenter_id']
-    ELSE NULL END;
-  IF allowed IS NULL OR p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x <> ALL (allowed))
-     OR jsonb_typeof(p_body -> 'enabled') <> 'boolean' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/settings', 'invalid', 'A known assets settings key, its known fields and an enabled flag.')));
-  END IF;
-  IF p_key = 'assets.pm' AND coalesce(p_body ->> 'next_due_mode', 'completion') NOT IN ('completion','fixed') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-      public.reg_err_item('/settings/next_due_mode', 'invalid', 'completion or fixed.')));
-  END IF;
-  INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES (p_key, public.asset_settings(p_key), 'Asset settings (12800). Off by default.', now())
-  ON CONFLICT (key) DO NOTHING;
-  PERFORM 1 FROM public.settings WHERE key = p_key FOR UPDATE;
-  cur := public.asset_settings(p_key);
-  IF p_version IS NOT NULL AND p_version <> public.settings_etag(p_key) THEN
-    PERFORM public.wf_err('precondition_failed'); END IF;
-  nxt := cur || p_body;
-  IF cur = nxt THEN
-    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the settings.')); END IF;
-  UPDATE public.settings SET value = nxt, updated_by = public.app_actor(),
-         updated_at = clock_timestamp() WHERE key = p_key;
-  PERFORM public.log_audit_write('assets_settings_update', 'setting', p_key, cur, nxt, btrim(p_reason));
-  RETURN public.assets_settings_state();
-END $$;
 
 -- The register gate: the assets grant for the action, and the register
 -- switch on. Off answers not_found, exactly like the 10948 pack.
@@ -1574,7 +1535,6 @@ DO $$ DECLARE f text; BEGIN
   END IF;
   FOREACH f IN ARRAY ARRAY[
     'asset_settings(text)', 'assets_settings_state()',
-    'admin_set_assets_settings(text,jsonb,text,integer)',
     'asset_gate(text)', 'asset_visible(uuid,uuid)',
     'asset_row_json(uuid)',
     'asset_event_write(uuid,text,text,text,jsonb,text)',
@@ -1605,8 +1565,7 @@ DO $$ DECLARE f text; BEGIN
   END LOOP;
   -- The API role executes the doors; the internal helpers stay definer-only.
   FOREACH f IN ARRAY ARRAY[
-    'assets_settings_state()', 'admin_set_assets_settings(text,jsonb,text,integer)',
-    'asset_list_json(jsonb)', 'asset_get_json(uuid)', 'asset_save_json(jsonb,text)',
+    'assets_settings_state()', 'asset_list_json(jsonb)', 'asset_get_json(uuid)', 'asset_save_json(jsonb,text)',
     'asset_transition_json(uuid,text,text,jsonb)', 'asset_tree_json(uuid)',
     'asset_history_json(uuid)', 'asset_import_json(jsonb,text)',
     'asset_export_json(jsonb)', 'asset_reconcile_json()',
@@ -1623,13 +1582,10 @@ DO $$ DECLARE f text; BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
     END IF;
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE ALL ON public.asset_events, public.om_pm_plans,
-      public.asset_meter_readings, public.asset_disposal_requests FROM sham_app;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.asset_events, public.om_pm_plans,
-      public.asset_meter_readings, public.asset_disposal_requests FROM pmis_app;
+      public.asset_meter_readings, public.asset_disposal_requests FROM sham_app, pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
     GRANT SELECT, DELETE ON public.asset_events, public.om_pm_plans,
@@ -1639,6 +1595,67 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('asset_register_applied', 'workflow', NULL,
-  jsonb_build_object('migration', 12800,
+  jsonb_build_object('migration', 999611,
     'note', 'Asset register, automatic creation, asset PM and decommission disposal. All switches off by default.'),
-  'Asset register (migration 12800): REL-14, REL-15, REL-16 and REL-24 over asset_lifecycle, off by default.');
+  'Asset register (migration 999611): REL-14, REL-15, REL-16 and REL-24 over asset_lifecycle, off by default.');
+
+-- data_reset classification (union repair): every table this carrier creates
+-- has a decision in data_reset_plan() and docs/ops/data-reset.md, patched in
+-- place (0361/99965 pattern), never redefined from an old base. Delete tables
+-- take the first places in data_reset_core's delete order (children first).
+DO $$
+DECLARE def text; t text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''asset_events''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''asset_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''asset_events''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''asset_events'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''om_pm_plans''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''om_pm_plans'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''om_pm_plans''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''om_pm_plans'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''asset_meter_readings''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''asset_meter_readings'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''asset_meter_readings''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''asset_meter_readings'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''asset_disposal_requests''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''asset_disposal_requests'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''asset_disposal_requests''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''asset_disposal_requests'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.asset_events TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.om_pm_plans TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.asset_meter_readings TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.asset_disposal_requests TO sham_reset_owner'; END IF; END $$;

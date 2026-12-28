@@ -1,5 +1,5 @@
 /**
- * Asset register rules (12800, REL-14/15/16/24): the pure decisions the API
+ * Asset register rules (999611, REL-14/15/16/24): the pure decisions the API
  * checks before it calls the database doors, which repeat every check in
  * SQL. Kept free of I/O so the unit tests cover them directly.
  */

@@ -26,7 +26,7 @@ const TABS = [
 type Tab = (typeof TABS)[number];
 
 /**
- * Asset detail (12800, REL-14): Overview, Tree, Warranty, Work orders, PM,
+ * Asset detail (999611, REL-14): Overview, Tree, Warranty, Work orders, PM,
  * Telemetry, Documents, Costs and History over the one asset_lifecycle row,
  * with edit (null fields unchanged), status transitions and meter readings.
  */

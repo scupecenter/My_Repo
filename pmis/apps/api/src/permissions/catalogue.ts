@@ -43,7 +43,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'hlc', name_en: 'HLC fiber', actions: OPERATIONAL },
   { key: 'permits_hse', name_en: 'Permits and HSE', actions: OPERATIONAL },
   { key: 'warehouse', name_en: 'Warehouse', actions: OPERATIONAL },
-  { key: 'assets', name_en: 'Assets', actions: OPERATIONAL }, // 12800: asset register, PM and disposal
+  { key: 'assets', name_en: 'Assets', actions: OPERATIONAL }, // 999611: asset register, PM and disposal
   { key: 'quality', name_en: 'Quality', actions: OPERATIONAL },
   { key: 'issues', name_en: 'Issue Log', actions: OPERATIONAL },
   { key: 'risks', name_en: 'Risk Register', actions: OPERATIONAL },

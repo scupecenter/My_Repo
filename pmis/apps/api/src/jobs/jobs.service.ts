@@ -860,7 +860,7 @@ Open the app or reply to this email to answer.
     return n;
   }
 
-  /** 12800 (REL-24): nightly decommission scan; proposes disposal for assets past the age/condition/warranty/failure/cost rules in settings assets.decommission (off by default, job seeded inactive). */
+  /** 999611 (REL-24): nightly decommission scan; proposes disposal for assets past the age/condition/warranty/failure/cost rules in settings assets.decommission (off by default, job seeded inactive). */
   private async assetDecommission(): Promise<number> {
     if (!(await this.jobEnabled('asset_decommission'))) return 0;
     const n = await this.runs.run('asset_decommission', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT asset_decommission_tick() AS n`)[0]?.n ?? 0));

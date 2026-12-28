@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   ASSET_STATUSES, downloadAssetExport, downloadAssetTemplate, useAssetReconcile,
-  useAssetsList, useAssetsSettings, useCompletePmPlan, useCreateAsset,
+  useAssetsList, useAssetsSettings, useAssetTree, useCompletePmPlan, useCreateAsset,
   useDecideDisposal, useDisposalList, useImportAssets, usePmPlans,
   useProposeDisposal, useSaveAssetSettings, useSavePmPlan,
   type AssetStatus,
@@ -12,9 +12,11 @@ import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
+import { Table } from '@/components/Table';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Asset register (12800, REL-14/15/16/24): the list over asset_lifecycle
+ * Asset register (999611, REL-14/15/16/24): the list over asset_lifecycle
  * with create, Excel template/import/export, PM templates and plans,
  * disposal proposals and the serial reconciliation report. The four
  * settings switches ship OFF; an admin turns them on here with a reason.
@@ -37,6 +39,8 @@ export function Assets() {
     code: '', title_en: '', asset_class: '', interval_days: '90', trigger_kind: 'calendar',
   });
 
+  useUnsavedGuard({ scope: 'pages', dirty: showCreate && Object.values(form).some((v) => v.trim() !== '' && v !== 'LYD'),
+    label: L('Assets', 'الأصول') });
   const settings = useAssetsSettings();
   const enabled = settings.data?.register.enabled === true;
   const pmEnabled = settings.data?.pm.enabled === true;
@@ -44,6 +48,7 @@ export function Assets() {
   const list = useAssetsList(
     { status: status || undefined, search: search || undefined, limit: 100 }, enabled,
   );
+  const tree = useAssetTree(enabled);
   const plans = usePmPlans(undefined, enabled && pmEnabled);
   const disposal = useDisposalList(enabled && disposalEnabled);
   const reconcile = useAssetReconcile(enabled);
@@ -212,7 +217,7 @@ export function Assets() {
             />
             {list.data && (
               <span className="text-sm text-mute">
-                {list.data.total} {L('assets', 'أصل')}
+                {list.data.total} {L('assets', 'أصل')}{tree.data ? ` · ${L('tree roots', 'جذور الشجرة')}: ${tree.data.items.length}` : ''}
                 {Object.entries(list.data.by_status).map(([k, n]) => ` · ${k}: ${n}`).join('')}
               </span>
             )}
@@ -223,7 +228,7 @@ export function Assets() {
             <QueryFallback queries={[list]} />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <Table className="w-full text-sm" caption={L('Asset register', 'سجل الأصول')}>
                 <thead>
                   <tr className="text-start text-mute">
                     <th className="p-2 text-start">{L('Code', 'الرمز')}</th>
@@ -256,7 +261,7 @@ export function Assets() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           )}
         </section>

@@ -669,7 +669,7 @@ GuestAccessController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
       ...RELATIONS_CONTROLLERS,
       ContractLifecycleController, // PMO-12 (9636): contract lifecycle
-      AssetsController, // 12800: asset register, automatic creation, asset PM, disposal
+      AssetsController, // 999611: asset register, automatic creation, asset PM, disposal
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
@@ -802,7 +802,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
       ContractLifecycleService, // PMO-12 (9636)
-      AssetsService, // 12800
+      AssetsService, // 999611
       PmoFinanceService, // 0.15.9613 (9613)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       ApiPerfService, // 9612 measurement buffer and flush

@@ -123,3 +123,16 @@ test('PMO folder in no facade, or in two, fails (area 8)', () => {
   const dup = { ...baseline, pmoFacades: { ...baseline.pmoFacades, governance: ['pmo-wbs'] } };
   assert.match(checkUnification(fixture(clean), dup, arch)[0], /two facades/);
 });
+
+test('new direct process.env reader fails; named infra exceptions pass (items 334/335)', () => {
+  const withEnv = { ...clean, 'pmis/apps/api/src/orders/o.service.ts': 'export const v = process.env.SOME_FLAG;' };
+  const f = checkUnification(fixture(withEnv), baseline, arch);
+  assert.equal(f.length, 1);
+  assert.match(f[0], /new direct process\.env reader/);
+  const excepted = {
+    ...baseline,
+    processEnvFiles: [],
+    processEnvInfraExceptions: ['pmis/apps/api/src/orders/o.service.ts'],
+  };
+  assert.deepEqual(checkUnification(fixture(withEnv), excepted, arch), []);
+});

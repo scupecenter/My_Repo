@@ -143,7 +143,7 @@ function invalid(detail: string, path: string): never {
 }
 
 /**
- * Asset register (12800): REL-14 CRUD over asset_lifecycle, REL-15
+ * Asset register (999611): REL-14 CRUD over asset_lifecycle, REL-15
  * reconciliation, REL-16 asset PM and REL-24 disposal. Every read and write
  * goes through a SECURITY DEFINER door that repeats the assets grant, the
  * settings switch and the region/project scope in SQL; this service adds
@@ -188,9 +188,28 @@ export class AssetsService {
   async saveSettings(auth: AuthContext, raw: unknown) {
     await this.requireGrant(auth, 'edit');
     const b = parse(settingsSchema, raw);
-    return this.one(Prisma.sql`SELECT admin_set_assets_settings(
-      ${b.key}::text, ${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text,
-      ${b.version ?? null}::int) AS j`);
+    const allowed: Record<string, string[]> = {
+      'assets.register': ['enabled', 'warranty_alert_days', 'maintenance_alert_days'],
+      'assets.auto_create': ['enabled', 'dlp_months', 'groups'],
+      'assets.pm': ['enabled', 'next_due_mode'],
+      'assets.decommission': ['enabled', 'min_age_years', 'cost_ratio', 'committee_id', 'presenter_id'],
+    };
+    const fields = allowed[b.key]!;
+    if (Object.keys(b.settings).some((k) => !fields.includes(k))
+      || typeof b.settings.enabled !== 'boolean'
+      || (b.key === 'assets.pm' && b.settings.next_due_mode !== undefined
+        && !['completion', 'fixed'].includes(String(b.settings.next_due_mode)))) {
+      invalid('A known assets settings key, its known fields and an enabled flag.', '/settings');
+    }
+    // Declared in settings_registry (999611); written through the one
+    // settings engine door with the merged document, never a per-key door.
+    const state = await this.settingsState(auth) as Record<string, Record<string, unknown>>;
+    const slot = b.key.replace('assets.', '');
+    const merged = { ...(state[slot] ?? {}), ...b.settings };
+    await this.one(Prisma.sql`SELECT admin_save_setting(${b.key}::text, 'global'::text,
+      NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(merged)}::jsonb,
+      ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+    return this.settingsState(auth);
   }
 
   async list(auth: AuthContext, filters: Record<string, string | undefined>) {
@@ -330,7 +349,7 @@ export class AssetsService {
     const wb = createExcelWorkbook('assets-register-template');
     wb.creator = 'Workspace';
     const ws = wb.addWorksheet('Assets');
-    ws.addRow(['asset-register-template', '12800']);
+    ws.addRow(['asset-register-template', '999611']);
     const head = ws.addRow([...ASSET_EXCEL_COLUMNS]);
     head.font = { bold: true };
     ws.addRow([
@@ -359,7 +378,7 @@ export class AssetsService {
     const wb = createExcelWorkbook('assets-register-export');
     wb.creator = 'Workspace';
     const ws = wb.addWorksheet('Assets');
-    ws.addRow(['asset-register-template', '12800']);
+    ws.addRow(['asset-register-template', '999611']);
     const head = ws.addRow([...ASSET_EXCEL_COLUMNS]);
     head.font = { bold: true };
     for (const item of data?.items ?? []) {
