@@ -4,6 +4,7 @@ info:
   version: 0.15.999997
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.999996 (2026-12-25, migration 999996, mirror `db/sql/999996_meeting_handover_chain.sql`): gaps 4+5. Meeting Action Items become Tasks through the one automation_event_outbox with dedupe and source/owner/due link; AI-extracted items are proposals only and create nothing until a human confirms them (can_execute=false, HITL; #4442 meeting.extract_action_items stays proposal-only). Readiness/Handover approval generates/links As-Built, As-Built approval generates/links Warranty/DLP, warranty approval generates the Lessons Learned draft, all as deduped Outbox events over register_links/record_links with mandatory settings-driven gates (no Warranty while Handover is incomplete, no DLP close without the required Lessons record). Handover gate (required O&M/HOTO dates, N/A reason, open critical NCR blocks As-Built generation), mandatory Lessons that cannot be switched off while `lessons_mandatory` is on (folded from duplicate #4446). Complete settings `automation.meeting_handover_chain` OFF by default on Settings > Alerts > Automation centre; new `GET`/`PUT /settings/automation-flows/chain-settings`, `POST /settings/automation-flows/chain-drain`, `POST /settings/automation-flows/chain/{seq}/replay`, `GET /settings/automation-flows/chain-status/{kind}/{id}`. No new table, engine, register or permission.
     - 0.15.999695 (2026-12-25, migration 999695, mirror `db/sql/999695_change_control_loop.sql`): change_control loop closure (gap 1 of 6). Submit/approve of a change_control record evaluates the Authority & Tolerance Matrix in the database; inside tolerance the L2 approval stands, outside it a steering submission linked to the record opens at submit and final approval waits for the approved signed steering decision with its existing baseline effect delivered. Final approval applies the change in the same transaction: PMO projection folded onto the one register record, a draft baseline opened from the approved one (or the steering-frozen baseline linked; the loop never approves a baseline itself), planned costs with the cost impact for EVM, one linked risks entry, and one transactional Outbox event; the transition response carries `change_control_loop`. CCB holes closed: gate enforcement only on the project/gate the change names by a board chair/member, no direct approved/rejected/implemented minting through the save door, deciding requires board chair/member membership, What-If governance links require project/site belonging, and AI record reads require the record module permission on top of the ai_read scope. No new path, table, engine or committee.
     - 0.15.12730 (2026-12-24, migration 12730 + guard 999682, mirrors `db/sql/12730_contractors_vendors_portal_workspace.sql` and `db/sql/999682_contractors_portal_registry_guard.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
@@ -4049,7 +4050,9 @@ paths:
       summary: Enable and configure one external integration (reason, audited)
       description: |
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
-        otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
+        otherwise). `enabled`, a `config` object for the kind (https URLs only; for `erp` the read/mapping/auth keys are `read_path`,
+        `read_method`, `read_limit_param`, `items_path`, `field_item_code`, `field_name`, `field_unit`, `field_quantity_on_hand`,
+        `field_erp_updated_at`, `auth_type`, `auth_header` and `auth_prefix`), an optional `secret` (16 to 2000 characters; leaving it out keeps the
         stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
         secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
         earlier; otherwise 422 and nothing is saved.
@@ -25500,6 +25503,79 @@ paths:
         '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+
+  /settings/automation-flows/chain-settings:
+    get:
+      tags: [settings]
+      operationId: getMeetingHandoverChainSettings
+      summary: Meeting actions to tasks and handover chain settings with Outbox health (0.15.999996)
+      description: System Admin. Complete settings, OFF by default; strict gates inside once enabled.
+      x-db-path: admin_chain_settings_json
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setMeetingHandoverChainSettings
+      summary: Save meeting/handover chain settings, reason, audited (0.15.999996)
+      description: System Admin, a reason. Audited (`chain_settings_update`).
+      x-db-path: admin_save_chain_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/chain-drain:
+    post:
+      tags: [settings]
+      operationId: drainMeetingHandoverChain
+      summary: Drain due meeting/handover chain Outbox events now (0.15.999996)
+      description: System Admin. No-op while the chain settings are OFF.
+      x-db-path: chain_outbox_drain
+      responses:
+        '200': {description: Drain counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/chain/{seq}/replay:
+    post:
+      tags: [settings]
+      operationId: replayMeetingHandoverChainEvent
+      summary: Re-queue one dead chain Outbox event, reason, audited, idempotent (0.15.999996)
+      description: System Admin, a reason. Audited (`chain_event_replay`).
+      x-db-path: admin_chain_replay
+      parameters:
+        - {name: seq, in: path, required: true, schema: {type: integer, minimum: 1}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: The replay result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/chain-status/{kind}/{id}:
+    get:
+      tags: [settings]
+      operationId: getMeetingHandoverChainStatus
+      summary: Chain status of one meeting action or register record (0.15.999996)
+      description: Visibility re-checked in the database; a non-participant or a user who cannot read the record answers 404.
+      x-db-path: chain_status_json
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [meeting_action, record]}}
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: The chain status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 
   /settings/automation-reliability:
     get:

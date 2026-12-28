@@ -660,6 +660,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/automation-flows/orchestration-settings'],
   ['get', '/settings/automation-flows/event-bus'],
   ['post', '/settings/automation-flows/event-bus/:id/replay'],
+  ['get', '/settings/automation-flows/chain-settings'],
+  ['put', '/settings/automation-flows/chain-settings'],
+  ['post', '/settings/automation-flows/chain-drain'],
+  ['post', '/settings/automation-flows/chain/:id/replay'],
+  ['get', '/settings/automation-flows/chain-status/:kind/:id'],
   // OPS-01..OPS-05 (migration 99958): automation reliability.
   ['get', '/settings/automation-reliability'],
   ['put', '/settings/automation-reliability/settings'],

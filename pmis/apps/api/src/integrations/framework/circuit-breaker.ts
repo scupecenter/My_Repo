@@ -12,8 +12,12 @@ import { z } from 'zod';
  * open: calls fail fast for `open_seconds`; a claimed delivery is
  * deferred without burning an attempt.
  * half_open: at most `half_open_probes` probe calls; `success_threshold`
- * probe successes close it, one probe failure re-opens it.
+ * probe successes close it, one probe failure re-opens it. A probe batch
+ * with no recorded outcome for 2 minutes is stale (the sender died after
+ * allow, before record): one fresh probe is admitted instead of locking
+ * half-open until a manual admin reset.
  */
+export const CIRCUIT_STALE_PROBE_MS = 120_000;
 export const circuitSettingsSchema = z.object({
   enabled: z.boolean().default(true),
   failure_threshold: z.number().int().min(1).max(100).default(5),
@@ -54,11 +58,13 @@ export interface CircuitSnapshot {
   halfOpenProbes: number;
   halfOpenSuccesses: number;
   openedAtMs: number | null;
+  /** Last allow/record transition; drives stale-probe recovery. */
+  updatedAtMs?: number | null;
 }
 
 export const CLOSED_SNAPSHOT: CircuitSnapshot = {
   state: 'closed', consecutiveFailures: 0, halfOpenProbes: 0,
-  halfOpenSuccesses: 0, openedAtMs: null,
+  halfOpenSuccesses: 0, openedAtMs: null, updatedAtMs: null,
 };
 
 /** May a call proceed at `nowMs`? Mirrors integration_circuit_allow. */
@@ -72,15 +78,24 @@ export function circuitAllow(
     if (retryAfter > 0) return { allowed: false, state: 'open', retryAfterSeconds: retryAfter, next: snap };
     return {
       allowed: true, state: 'half_open', retryAfterSeconds: 0,
-      next: { ...snap, state: 'half_open', halfOpenProbes: 1, halfOpenSuccesses: 0 },
+      next: { ...snap, state: 'half_open', halfOpenProbes: 1, halfOpenSuccesses: 0, updatedAtMs: nowMs },
     };
   }
   if (snap.halfOpenProbes >= cfg.half_open_probes) {
+    // Stale probe batch: admitted probes never recorded an outcome (sender
+    // died between allow and record). Recover with one fresh probe; proven
+    // probe successes are kept.
+    if (snap.updatedAtMs != null && nowMs - snap.updatedAtMs >= CIRCUIT_STALE_PROBE_MS) {
+      return {
+        allowed: true, state: 'half_open', retryAfterSeconds: 0,
+        next: { ...snap, halfOpenProbes: 1, updatedAtMs: nowMs },
+      };
+    }
     return { allowed: false, state: 'half_open', retryAfterSeconds: cfg.open_seconds, next: snap };
   }
   return {
     allowed: true, state: 'half_open', retryAfterSeconds: 0,
-    next: { ...snap, halfOpenProbes: snap.halfOpenProbes + 1 },
+    next: { ...snap, halfOpenProbes: snap.halfOpenProbes + 1, updatedAtMs: nowMs },
   };
 }
 
@@ -93,22 +108,22 @@ export function circuitRecord(
     if (snap.state === 'half_open' && snap.halfOpenSuccesses + 1 < cfg.success_threshold) {
       return {
         state: 'half_open', transitioned: false,
-        next: { ...snap, halfOpenSuccesses: snap.halfOpenSuccesses + 1 },
+        next: { ...snap, halfOpenSuccesses: snap.halfOpenSuccesses + 1, updatedAtMs: nowMs },
       };
     }
-    return { state: 'closed', transitioned: snap.state !== 'closed', next: { ...CLOSED_SNAPSHOT } };
+    return { state: 'closed', transitioned: snap.state !== 'closed', next: { ...CLOSED_SNAPSHOT, updatedAtMs: nowMs } };
   }
   if (snap.state === 'half_open' || snap.consecutiveFailures + 1 >= cfg.failure_threshold) {
     return {
       state: 'open', transitioned: snap.state !== 'open',
       next: {
         state: 'open', consecutiveFailures: snap.consecutiveFailures + 1,
-        halfOpenProbes: 0, halfOpenSuccesses: 0, openedAtMs: nowMs,
+        halfOpenProbes: 0, halfOpenSuccesses: 0, openedAtMs: nowMs, updatedAtMs: nowMs,
       },
     };
   }
   return {
     state: snap.state, transitioned: false,
-    next: { ...snap, consecutiveFailures: snap.consecutiveFailures + 1 },
+    next: { ...snap, consecutiveFailures: snap.consecutiveFailures + 1, updatedAtMs: nowMs },
   };
 }

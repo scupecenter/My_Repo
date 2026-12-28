@@ -9,6 +9,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { alertRuleTargetHref } from '@/lib/alertRuleTargets';
 import { AutomationControlTower } from '@/components/AutomationControlTower';
+import { MeetingHandoverChainSettings } from '@/components/MeetingHandoverChainSettings';
 import { fmtDateTime } from '@/lib/time';
 import {
   useAutomationReliability, useDecideConflict, useDeleteConflictPolicy, useDryRun,
@@ -172,6 +173,8 @@ export function AutomationCentre() {
         </table>
         <Link className="text-xs underline" to="/audit" data-testid="au-audit-link">{t('automation.audit_link')}</Link>
       </div>
+
+      <MeetingHandoverChainSettings />
 
       <AutomationControlTower />
 

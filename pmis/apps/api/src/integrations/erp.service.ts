@@ -428,7 +428,7 @@ export class ErpIntegrationService extends TickingJobService {
     try {
       if (run.kind === "push") {
         const out = await this.drain();
-        await this.finish(run.id, "ok", { sent: out.sent, failed: out.failed, deferred: out.deferred }, null);
+        await this.finish(run.id, "ok", { sent: out.sent, failed: out.failed, deferred: out.deferred, dead_lettered: out.dead_lettered }, null);
       } else if (run.kind === "health") {
         const h = await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("integration_health"));
@@ -456,8 +456,8 @@ export class ErpIntegrationService extends TickingJobService {
   }
 
   /** The outbound drain: claim, fan out the outbox, deliver pinned-https with the HMAC signature, mark per the retry policy. */
-  private async drain(): Promise<{ claimed: number; sent: number; failed: number; deferred: number }> {
-    const out = { claimed: 0, sent: 0, failed: 0, deferred: 0 };
+  private async drain(): Promise<{ claimed: number; sent: number; failed: number; deferred: number; dead_lettered: number }> {
+    const out = { claimed: 0, sent: 0, failed: 0, deferred: 0, dead_lettered: 0 };
     // Fan out unprocessed outbox rows first (idempotent per link+subscription+outbox).
     const due = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext("integration_fanout"));
@@ -544,9 +544,14 @@ export class ErpIntegrationService extends TickingJobService {
         this.log.warn(`integration mark failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
       }
       if (r.ok) out.sent++;
-      else out.failed++;
+      else {
+        out.failed++;
+        // Same ceiling integration_outbound_mark dead-letters at, so the run
+        // counts say how many deliveries parked dead in this drain.
+        if (d.attempts >= (d.retry?.max_attempts ?? 3)) out.dead_lettered++;
+      }
     }
-    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} delivery(s) not delivered` : null, { sent: out.sent, failed: out.failed, deferred: out.deferred, circuit_open: out.deferred });
+    await this.runs.finish(run, out.failed > 0 && out.sent === 0 ? "failed" : "ok", out.claimed, out.failed > 0 ? `${out.failed} delivery(s) not delivered` : null, { sent: out.sent, failed: out.failed, deferred: out.deferred, circuit_open: out.deferred, dead_lettered: out.dead_lettered });
     return out;
   }
 

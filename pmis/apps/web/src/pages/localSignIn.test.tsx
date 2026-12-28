@@ -407,7 +407,7 @@ describe('hybrid mode list', () => {
       'GET /settings/document-engine', 'PUT /settings/document-engine',
       'GET /settings/automation-flows', 'GET /settings/automation-flows/:id/preview',
       'GET /settings/automation-flows/:id/log', 'POST /settings/automation-flows', 'PUT /settings/automation-flows/:id',
-      'PUT /settings/automation-flows/governance-settings', 'GET /settings/automation-flows/governance-preview', 'PUT /settings/automation-flows/orchestration-settings', 'GET /settings/automation-flows/event-bus', 'POST /settings/automation-flows/event-bus/:id/replay',
+      'PUT /settings/automation-flows/governance-settings', 'GET /settings/automation-flows/governance-preview', 'PUT /settings/automation-flows/orchestration-settings', 'GET /settings/automation-flows/event-bus', 'POST /settings/automation-flows/event-bus/:id/replay', 'GET /settings/automation-flows/chain-settings', 'PUT /settings/automation-flows/chain-settings', 'POST /settings/automation-flows/chain-drain', 'POST /settings/automation-flows/chain/:id/replay', 'GET /settings/automation-flows/chain-status/:kind/:id',
       'GET /settings/automation-reliability',
       'PUT /settings/automation-reliability/settings',
       'POST /settings/automation-reliability/event-guard/checks',
