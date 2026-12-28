@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { activationProof, activationProofValid, connectorPackage, connectorReportRows, mapInboundRow } from '../src/integrations/framework/connector-package';
 import { CONNECTOR_TEMPLATES } from '../src/integrations/framework/connector-templates';
 const key = Buffer.alloc(32, 9);
@@ -50,7 +51,7 @@ describe('connector packages 6 (Custom) and 9 (Webhooks)', () => {
     expect(mapInboundRow(fm, { data: { id: 'x1', dest: 'nope' } }, () => null).error).toContain('unresolved');
   });
   it('migration: settings_registry tab 2 OFF, one automation_event_outbox, inbound FK, FORCE RLS', () => {
-    const sql = readFileSync(new URL('../prisma/migrations/9999893_custom_webhooks_audit_completion/migration.sql', import.meta.url), 'utf8');
+    const sql = readFileSync(join(__dirname, '../prisma/migrations/9999893_custom_webhooks_audit_completion/migration.sql'), 'utf8');
     expect(sql).toContain('settings_registry');
     expect(sql).toContain('"tab": 2');
     expect(sql).toContain('automation_event_outbox');
@@ -63,7 +64,7 @@ describe('connector packages 6 (Custom) and 9 (Webhooks)', () => {
     expect(sql).not.toContain('CREATE OR REPLACE FUNCTION public.admin_outbound_deliveries(');
     expect(sql).not.toContain("'admin_outbound_deliveries(integer)'");
     expect(sql).toContain('CREATE OR REPLACE FUNCTION public.admin_outbound_deliveries_page(p_limit integer, p_cursor text)');
-    const mirror = readFileSync(new URL('../../../db/sql/9999893_custom_webhooks_audit_completion.sql', import.meta.url), 'utf8');
+    const mirror = readFileSync(join(__dirname, '../../../db/sql/9999893_custom_webhooks_audit_completion.sql'), 'utf8');
     expect(mirror).toBe(sql);
   });
 });

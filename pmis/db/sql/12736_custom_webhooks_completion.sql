@@ -94,7 +94,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION admin_custom_channel_test_target(p_key text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE cur public.outbound_channels;
+DECLARE cur record; -- outbound_channels is created by a later-sorting migration; record keeps fresh-install order valid
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   IF p_key !~ '^custom_[a-z][a-z0-9_]{1,39}$' THEN PERFORM public.wf_err('validation_failed'); END IF;
