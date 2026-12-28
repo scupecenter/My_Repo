@@ -9854,7 +9854,17 @@
     "signoff_date": "O&M sign-off date",
     "dossier_kind": "Document kind (BIM_IFC for IFC)",
     "dossier_version": "Document version",
-    "dossier_file": "Upload file (server sniffs and hashes it)"
+    "dossier_file": "Upload file (server sniffs and hashes it)",
+    "pm_templates": "PM templates",
+    "pm_asset_type": "Asset type",
+    "pm_title": "Template title",
+    "pm_interval_days": "Interval (days)",
+    "pm_priority": "Priority",
+    "pm_add": "Add template",
+    "pm_delete": "Deactivate",
+    "create_assets": "Create assets at handover",
+    "create_pm_plans": "Create PM plans at handover",
+    "apply_assets": "Apply handover assets"
   },
   "qr": {
     "title": "QR label {{code}}",

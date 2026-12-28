@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -72,6 +72,26 @@ export class OmHandoverController {
   readiness(@Param('id') id: string, @Body() body: unknown) {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound();
     return this.svc.saveReadiness(id, body);
+  }
+
+  @Get('om/handover/pm-templates')
+  listPmTemplates() { return this.svc.listPmTemplates(); }
+
+  @Post('om/handover/pm-templates')
+  @HttpCode(200)
+  savePmTemplate(@Body() body: unknown) { return this.svc.savePmTemplate(body); }
+
+  @Delete('om/handover/pm-templates/:id')
+  deletePmTemplate(@Param('id') id: string) {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    return this.svc.deletePmTemplate(id);
+  }
+
+  @Post('om/handover/batches/:id/handover-assets')
+  @HttpCode(200)
+  applyHandoverAssets(@Param('id') id: string) {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    return this.svc.applyHandoverAssets(id);
   }
 
   @Post('om/handover/batches/:id/finalize')

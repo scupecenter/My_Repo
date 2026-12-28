@@ -10,7 +10,7 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import {
-  ENTITY_TYPES, GO_NO_GO_DECISIONS, HANDOVER_SCOPES, HANDOVER_TRIGGERS, ITEM_DECISIONS, READINESS_KINDS,
+  ENTITY_TYPES, GO_NO_GO_DECISIONS, HANDOVER_SCOPES, HANDOVER_TRIGGERS, ITEM_DECISIONS, PM_TEMPLATE_PRIORITIES, READINESS_KINDS,
 } from './handover.rules';
 
 const reason = z.string().trim().min(3).max(1000);
@@ -21,6 +21,17 @@ const putSettings = z.object({
   hypercare_days: z.number().int().min(0).max(365),
   readiness_threshold: z.number().int().min(0).max(100),
   require_go_no_go: z.boolean(), require_dossier: z.boolean(),
+  create_assets: z.boolean().default(false), create_pm_plans: z.boolean().default(false),
+}).strict();
+const pmTemplate = z.object({
+  id: uuidSchema.optional(),
+  asset_type: z.string().trim().min(1).max(120),
+  title: z.string().trim().min(3).max(200),
+  interval_days: z.number().int().min(1).max(3650),
+  priority: z.enum(PM_TEMPLATE_PRIORITIES).default('P3'),
+  skills: z.array(z.string().trim().min(1).max(80)).max(50).default([]),
+  checklist: z.array(z.record(z.string(), z.unknown())).max(200).default([]),
+  active: z.boolean().default(true),
 }).strict();
 const createBatch = z.object({
   site_id: uuidSchema, project_id: uuidSchema.nullish(), parent_batch_id: uuidSchema.nullish(),
@@ -100,7 +111,8 @@ const finalize = z.object({
 interface SettingJson {
   enabled: boolean; dlp_alert_days: number[]; dlp_months: number; hypercare_days: number;
   readiness_threshold: number;
-  require_go_no_go: boolean; require_dossier: boolean; version: number;
+  require_go_no_go: boolean; require_dossier: boolean;
+  create_assets: boolean; create_pm_plans: boolean; version: number;
   updated_at: string | null; updated_by: string | null;
 }
 
@@ -132,6 +144,7 @@ export class OmHandoverService {
       enabled: j.enabled, dlp_alert_days: j.dlp_alert_days, dlp_months: j.dlp_months,
       hypercare_days: j.hypercare_days, readiness_threshold: j.readiness_threshold,
       require_go_no_go: j.require_go_no_go, require_dossier: j.require_dossier,
+      create_assets: j.create_assets, create_pm_plans: j.create_pm_plans,
     };
   }
 
@@ -162,6 +175,7 @@ export class OmHandoverService {
       enabled: b.enabled, dlp_alert_days: b.dlp_alert_days, dlp_months: b.dlp_months,
       hypercare_days: b.hypercare_days, readiness_threshold: b.readiness_threshold,
       require_go_no_go: b.require_go_no_go, require_dossier: b.require_dossier,
+      create_assets: b.create_assets, create_pm_plans: b.create_pm_plans,
     };
     await this.door(Prisma.sql`
       SELECT admin_save_om_handover(${JSON.stringify(cfg)}::jsonb, ${b.reason}::text, ${version}::int) AS r`);
@@ -237,6 +251,20 @@ export class OmHandoverService {
     const { kind, ...payload } = b;
     return this.door(Prisma.sql`
       SELECT handover_readiness_save(${id}::uuid, ${kind}::text, ${JSON.stringify(payload)}::jsonb) AS r`);
+  }
+  /** AUTO-11: PM templates CRUD + handover-assets retry door. */
+  async listPmTemplates() {
+    return this.door(Prisma.sql`SELECT om_pm_template_list() AS r`);
+  }
+  async savePmTemplate(raw: unknown) {
+    const b = parse(pmTemplate, raw);
+    return this.door(Prisma.sql`SELECT om_pm_template_save(${JSON.stringify(b)}::jsonb) AS r`);
+  }
+  async deletePmTemplate(id: string) {
+    return this.door(Prisma.sql`SELECT om_pm_template_delete(${id}::uuid) AS r`);
+  }
+  async applyHandoverAssets(id: string) {
+    return this.door(Prisma.sql`SELECT handover_assets_apply(${id}::uuid) AS r`);
   }
   async finalize(id: string, raw: unknown) {
     const b = parse(finalize, raw);

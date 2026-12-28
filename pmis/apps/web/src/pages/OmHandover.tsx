@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  decideHandoverItem, finalizeHandoverBatch, freezeHandoverDossier, saveHandoverReadiness,
+  applyHandoverAssets, decideHandoverItem, deleteOmPmTemplate, finalizeHandoverBatch,
+  freezeHandoverDossier, saveHandoverReadiness, saveOmPmTemplate,
   useAddHandoverItems, useCreateHandoverBatch, useHandoverBatch, useHandoverBatches,
+  useOmPmTemplates,
   useOmHandoverSettings, useOmHandoverView, useSaveOmHandoverSettings,
   type HandoverItem, type HandoverScope, type HandoverTrigger, type ItemDecision,
 } from '@/api/omHandover';
@@ -34,6 +36,8 @@ export function OmHandover() {
   const [item, setItem] = useState({ entity_type: 'SITE', entity_id: '', entity_ref: '', name: '' });
   const [dossier, setDossier] = useState({ label: '', url: '', sha256: '', signed_by: '', kind: '', version: '', content_base64: '' });
   const [signoff, setSignoff] = useState({ name: '', date: '' });
+  const pmTemplates = useOmPmTemplates();
+  const [pm, setPm] = useState({ asset_type: '', title: '', interval_days: 90, priority: 'P3' });
 
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['om-handover'] }); };
   const act = async (fn: () => Promise<unknown>) => {
@@ -64,6 +68,7 @@ export function OmHandover() {
             dlp_alert_days: settings.data.dlp_alert_days, dlp_months: settings.data.dlp_months,
             hypercare_days: settings.data.hypercare_days, readiness_threshold: settings.data.readiness_threshold,
             require_go_no_go: settings.data.require_go_no_go, require_dossier: settings.data.require_dossier,
+                create_assets: settings.data.create_assets, create_pm_plans: settings.data.create_pm_plans,
           }))}>
           {t('om_handover.enable')}
         </button>
@@ -137,6 +142,7 @@ export function OmHandover() {
                 dlp_alert_days: settings.data.dlp_alert_days, dlp_months: settings.data.dlp_months,
             hypercare_days: settings.data.hypercare_days, readiness_threshold: settings.data.readiness_threshold,
                 require_go_no_go: settings.data.require_go_no_go, require_dossier: settings.data.require_dossier,
+                create_assets: settings.data.create_assets, create_pm_plans: settings.data.create_pm_plans,
               }))}>
               {t('om_handover.disable')}
             </button>
@@ -272,6 +278,12 @@ export function OmHandover() {
                 </button>
               </div>
             )}
+            {b.status !== 'OPEN' && (
+              <button type="button" data-testid="om-handover-apply-assets"
+                onClick={() => void act(() => applyHandoverAssets(b.id))}>
+                {t('om_handover.apply_assets')}
+              </button>
+            )}
             {b.status === 'OPEN' && (
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={reason.trim().length < 3}
@@ -288,6 +300,62 @@ export function OmHandover() {
                 </button>
               </div>
             )}
+          </div>
+        )}
+      </div>
+      <div className="card space-y-2 p-4" data-testid="om-pm-templates">
+        <h2 className="font-bold">{t('om_handover.pm_templates')}</h2>
+        {(pmTemplates.data?.items ?? []).filter((x) => x.active).map((x) => (
+          <p key={x.id} className="text-sm">
+            {x.asset_type} · {x.title} · {x.interval_days}d · {x.priority}{' '}
+            <button type="button" onClick={() => void act(async () => {
+              await deleteOmPmTemplate(x.id);
+              await qc.invalidateQueries({ queryKey: ['om-handover', 'pm-templates'] });
+            })}>{t('om_handover.pm_delete')}</button>
+          </p>
+        ))}
+        <div className="grid gap-2 md:grid-cols-4">
+          <label className="block text-sm">{t('om_handover.pm_asset_type')}
+            <input className="input w-full" value={pm.asset_type}
+              onChange={(e) => setPm({ ...pm, asset_type: e.target.value })} /></label>
+          <label className="block text-sm">{t('om_handover.pm_title')}
+            <input className="input w-full" value={pm.title}
+              onChange={(e) => setPm({ ...pm, title: e.target.value })} /></label>
+          <label className="block text-sm">{t('om_handover.pm_interval_days')}
+            <input className="input w-full" type="number" min={1} max={3650} value={pm.interval_days}
+              onChange={(e) => setPm({ ...pm, interval_days: Number(e.target.value) })} /></label>
+          <label className="block text-sm">{t('om_handover.pm_priority')}
+            <select className="input w-full" value={pm.priority}
+              onChange={(e) => setPm({ ...pm, priority: e.target.value })}>
+              {['P1', 'P2', 'P3', 'P4'].map((x) => <option key={x} value={x}>{x}</option>)}
+            </select></label>
+        </div>
+        <button type="button" data-testid="om-pm-template-add"
+          disabled={!pm.asset_type.trim() || pm.title.trim().length < 3}
+          onClick={() => void act(async () => {
+            await saveOmPmTemplate({ ...pm, skills: [], checklist: [], active: true });
+            await qc.invalidateQueries({ queryKey: ['om-handover', 'pm-templates'] });
+          })}>{t('om_handover.pm_add')}</button>
+        {settings.data && (
+          <div className="flex flex-wrap gap-4 text-sm">
+            {(['create_assets', 'create_pm_plans'] as const).map((k) => (
+              <label key={k} className="flex items-center gap-2">
+                <input type="checkbox" checked={settings.data[k]}
+                  disabled={reason.trim().length < 3 || saveSettings.isPending}
+                  onChange={(e) => void act(() => saveSettings.mutateAsync({
+                    version: settings.data.version, reason, enabled: settings.data.enabled,
+                    dlp_alert_days: settings.data.dlp_alert_days, dlp_months: settings.data.dlp_months,
+                    hypercare_days: settings.data.hypercare_days,
+                    readiness_threshold: settings.data.readiness_threshold,
+                    require_go_no_go: settings.data.require_go_no_go,
+                    require_dossier: settings.data.require_dossier,
+                    create_assets: settings.data.create_assets,
+                    create_pm_plans: settings.data.create_pm_plans,
+                    [k]: e.target.checked,
+                  }))} />
+                {t(`om_handover.${k}`)}
+              </label>
+            ))}
           </div>
         )}
       </div>

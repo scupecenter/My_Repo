@@ -10,6 +10,11 @@ interface OmHandoverView {
   enabled: boolean; dlp_alert_days: number[]; dlp_months: number; hypercare_days: number;
   readiness_threshold: number;
   require_go_no_go: boolean; require_dossier: boolean;
+  create_assets: boolean; create_pm_plans: boolean;
+}
+export interface OmPmTemplate {
+  id: string; asset_type: string; title: string; interval_days: number;
+  priority: string; skills: string[]; checklist: unknown[]; active: boolean;
 }
 export interface OmHandoverSettings extends OmHandoverView {
   version: number; updated_at: string | null;
@@ -73,6 +78,15 @@ export const saveHandoverReadiness = (batchId: string, body: Record<string, unkn
   api.post(`/om/handover/batches/${batchId}/readiness`, { body });
 export const finalizeHandoverBatch = (batchId: string, reason: string, effective_date?: string | null) =>
   api.post<HandoverBatch>(`/om/handover/batches/${batchId}/finalize`, { body: { reason, effective_date: effective_date ?? null } });
+export const useOmPmTemplates = () =>
+  useQuery({ queryKey: ['om-handover', 'pm-templates'],
+    queryFn: () => api.get<{ items: OmPmTemplate[] }>('/om/handover/pm-templates') });
+export const saveOmPmTemplate = (body: Partial<OmPmTemplate>) =>
+  api.post<OmPmTemplate>('/om/handover/pm-templates', { body });
+export const deleteOmPmTemplate = (id: string) =>
+  api.del(`/om/handover/pm-templates/${id}`);
+export const applyHandoverAssets = (batchId: string) =>
+  api.post(`/om/handover/batches/${batchId}/handover-assets`, { body: {} });
 export const useOmHandoverSettings = () =>
   useQuery({ queryKey: ['settings', 'om-handover'], queryFn: () => api.get<OmHandoverSettings>('/settings/om-handover') });
 export const useSaveOmHandoverSettings = () => {

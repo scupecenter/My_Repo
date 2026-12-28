@@ -9854,7 +9854,17 @@
     "signoff_date": "تاريخ اعتماد O&M",
     "dossier_kind": "نوع المستند (BIM_IFC لملف IFC)",
     "dossier_version": "إصدار المستند",
-    "dossier_file": "رفع ملف (الخادم يفحصه ويحسب بصمته)"
+    "dossier_file": "رفع ملف (الخادم يفحصه ويحسب بصمته)",
+    "pm_templates": "قوالب الصيانة الوقائية",
+    "pm_asset_type": "نوع الأصل",
+    "pm_title": "عنوان القالب",
+    "pm_interval_days": "الفترة (أيام)",
+    "pm_priority": "الأولوية",
+    "pm_add": "إضافة قالب",
+    "pm_delete": "إيقاف",
+    "create_assets": "إنشاء الأصول عند التسليم",
+    "create_pm_plans": "إنشاء خطط الصيانة عند التسليم",
+    "apply_assets": "تطبيق أصول التسليم"
   },
   "qr": {
     "title": "ملصق QR {{code}}",

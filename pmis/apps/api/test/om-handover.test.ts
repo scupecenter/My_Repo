@@ -389,4 +389,19 @@ describe('om handover doors (999722)', () => {
       VALUES ($1, $2, 'X', 'X', 'PAC', 'CW', 'A', 'B')`, [site.project_id, site.id])).rejects.toThrow();
     await db.query('RESET ROLE');
   });
+
+describe('AUTO-11 migration text (12842)', () => {
+  it('mirror identical, templates/assets/readiness doors present, settings OFF', () => {
+    const sql12842 = readFileSync(resolve(__dirname, '../../../db/sql/12842_handover_assets.sql'), 'utf8');
+    const mirror12842 = readFileSync(
+      resolve(__dirname, '../prisma/migrations/12842_handover_assets/migration.sql'), 'utf8');
+    expect(mirror12842).toBe(sql12842);
+    expect(sql12842).toContain('om_pm_templates');
+    expect(sql12842).toContain('FORCE ROW LEVEL SECURITY');
+    expect(sql12842).toContain('handover_assets_apply');
+    expect(sql12842).toContain('acceptance_readiness_apply');
+    expect(sql12842).toContain("'create_assets', coalesce((v ->> 'create_assets')::boolean, false)");
+    expect(sql12842).not.toContain('pg_get_functiondef');
+    expect(sql12842).not.toContain('pmis_definer');
+  });
 });

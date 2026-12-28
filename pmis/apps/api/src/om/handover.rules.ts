@@ -14,6 +14,8 @@ export const ENTITY_TYPES = ['SITE', 'ASSET', 'SYSTEM', 'DOCUMENT', 'SERIAL', 'S
 export const READINESS_KINDS = ['OPERATIONAL_READINESS', 'GO_NO_GO', 'HYPERCARE'] as const;
 export const GO_NO_GO_DECISIONS = ['GO', 'CONDITIONAL_GO', 'NO_GO'] as const;
 export const DLP_ALERT_DAYS = [60, 30, 7] as const;
+/** AUTO-11: PM template priorities (om_pm_templates). */
+export const PM_TEMPLATE_PRIORITIES = ['P1', 'P2', 'P3', 'P4'] as const;
 
 /** AI may review a handover and propose; it never executes or finally approves. */
 export const OM_HANDOVER_AI = { capability: 'om_handover_review', can_execute: false, approval: 'human' } as const;
