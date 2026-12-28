@@ -144,10 +144,10 @@ ALTER TABLE public.fk_closure_report FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'fk_closure_report' AND policyname = 'rls_closure_select') THEN
-    CREATE POLICY rls_closure_select ON public.fk_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session() OR public.app_is_system_job());
-    CREATE POLICY rls_closure_insert ON public.fk_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_update ON public.fk_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_delete ON public.fk_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding());
+    EXECUTE 'CREATE POLICY rls_closure_select ON public.fk_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session() OR public.app_is_system_job())';
+    EXECUTE 'CREATE POLICY rls_closure_insert ON public.fk_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_closure_update ON public.fk_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_closure_delete ON public.fk_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding())';
   END IF;
 END $$;
 REVOKE ALL ON public.fk_closure_report FROM PUBLIC;
@@ -277,10 +277,10 @@ ALTER TABLE public.entity_table_classification FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'entity_table_classification' AND policyname = 'rls_closure_select') THEN
-    CREATE POLICY rls_closure_select ON public.entity_table_classification TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session() OR public.app_is_system_job());
-    CREATE POLICY rls_closure_insert ON public.entity_table_classification TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_update ON public.entity_table_classification TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_delete ON public.entity_table_classification TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding());
+    EXECUTE 'CREATE POLICY rls_closure_select ON public.entity_table_classification TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session() OR public.app_is_system_job())';
+    EXECUTE 'CREATE POLICY rls_closure_insert ON public.entity_table_classification TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_closure_update ON public.entity_table_classification TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_closure_delete ON public.entity_table_classification TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding())';
   END IF;
 END $$;
 REVOKE ALL ON public.entity_table_classification FROM PUBLIC;
@@ -399,12 +399,10 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'entity_link_registry'
       AND policyname = 'rls_closure_select') THEN
-    CREATE POLICY rls_closure_select ON public.entity_link_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session()
-                        OR public.app_is_system_job());
-    CREATE POLICY rls_closure_insert ON public.entity_link_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_update ON public.entity_link_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding())
-      WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_delete ON public.entity_link_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding());
+    EXECUTE 'CREATE POLICY rls_closure_select ON public.entity_link_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session() OR public.app_is_system_job())';
+    EXECUTE 'CREATE POLICY rls_closure_insert ON public.entity_link_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_closure_update ON public.entity_link_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_closure_delete ON public.entity_link_registry TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding())';
   END IF;
 END $$;
 REVOKE ALL ON public.entity_link_registry FROM PUBLIC;
@@ -558,12 +556,10 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'check_closure_report'
       AND policyname = 'rls_closure_select') THEN
-    CREATE POLICY rls_closure_select ON public.check_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session()
-                        OR public.app_is_system_job());
-    CREATE POLICY rls_closure_insert ON public.check_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_update ON public.check_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding())
-      WITH CHECK (public.app_is_seeding());
-    CREATE POLICY rls_closure_delete ON public.check_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding());
+    EXECUTE 'CREATE POLICY rls_closure_select ON public.check_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR SELECT USING (public.app_is_seeding() OR public.app_has_session() OR public.app_is_system_job())';
+    EXECUTE 'CREATE POLICY rls_closure_insert ON public.check_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR INSERT WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_closure_update ON public.check_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR UPDATE USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
+    EXECUTE 'CREATE POLICY rls_closure_delete ON public.check_closure_report TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR DELETE USING (public.app_is_seeding())';
   END IF;
 END $$;
 REVOKE ALL ON public.check_closure_report FROM PUBLIC;
