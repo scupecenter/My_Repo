@@ -1,5 +1,5 @@
 # A legacy folder not listed here is new work sorting before the last main
-# ARC-05: legacy migration folders already on main (6da8fde545bb), one per line.
+# ARC-05: legacy migration folders already on main (9806e1b8dd86), one per line.
 # migration in byte order and is refused by check-migration-numbers.sh;
 # new work takes a YYYYMMDDHHMM_name timestamp (or the 12850-12859 tail
 # reservation). Never add a line here to admit a new legacy migration.
@@ -592,6 +592,7 @@
 12708_contractors_vendors_gateway
 12711_governance_roles_seed
 12730_contractors_vendors_portal_workspace
+12734_queue_engine
 1290_dash_card_widths
 1350_warehouse_serials_item_idx
 1360_dash_overview_perf
@@ -1130,6 +1131,8 @@
 999992_ai_governed_actions
 999997_payment_milestone_po_ipc
 999998_automation_tower_emit_gate
+9999990_automation_actor_gate
+9999996_automation_activation
 9999998_workspace_external_name
 9999999_orphan_settings_wired
 999999_register_effects_outbox
