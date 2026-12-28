@@ -89,7 +89,6 @@ const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
-  provider: z.enum(ESIGN_PROVIDERS).optional(),
   // E-sign provider auth (migration 12314): the DocuSign account ID / Dropbox Sign account ID, the
   // sign-in mode, and the OAuth fields (client id, token URL, scope, JWT user id, validation URL).
   esign_account_id: z.string().trim().min(1).max(200).optional(),
@@ -142,14 +141,6 @@ const configSchema = z.object({
   trust_require_ocsp: z.boolean().optional(),
   trust_crl_url: httpsUrl.optional(),
   trust_require_crl: z.boolean().optional(),
-  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
-  system_name: z.string().trim().min(1).max(120).optional(),
-  company_code: z.string().trim().min(1).max(60).optional(),
-  issuer: z.string().trim().min(1).max(200).optional(),
-  direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
-  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
-  sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
-  push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
   workspace_name: z.string().trim().min(1).max(200).optional(),
   test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   // Jira (FT-42, migration 9625): local entity_type -> Jira issue type, and local status -> Jira status.

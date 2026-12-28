@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { Public, ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
 import { SlackService } from './slack.service';
+import { parseLimit, parseOffset } from '../common/cursor';
 
 type RawRequest = Request & { rawBody?: Buffer };
 
@@ -120,8 +121,8 @@ export class EsignController {
   @Header('Cache-Control', 'no-store')
   list(@Query('limit') limit?: string, @Query('offset') offset?: string) {
     return this.svc.listEnvelopes(
-      limit === undefined ? 200 : Number(limit),
-      offset === undefined ? 0 : Number(offset));
+      limit === undefined ? 200 : parseLimit(limit, 1000),
+      offset === undefined ? 0 : parseOffset(offset));
   }
 
   @Get('envelopes/:id')
@@ -158,8 +159,8 @@ export class EsignController {
   events(@Param('id') id: string, @Query('limit') limit?: string,
     @Query('offset') offset?: string) {
     return this.svc.listEnvelopeEvents(id,
-      limit === undefined ? 1000 : Number(limit),
-      offset === undefined ? 0 : Number(offset));
+      limit === undefined ? 1000 : parseLimit(limit, 1000),
+      offset === undefined ? 0 : parseOffset(offset));
   }
 
   @ExternalCall()
@@ -200,8 +201,8 @@ export class EsignController {
   @Header('Cache-Control', 'no-store')
   listTests(@Query('limit') limit?: string, @Query('offset') offset?: string) {
     return this.svc.listEsignTests(
-      limit === undefined ? 1000 : Number(limit),
-      offset === undefined ? 0 : Number(offset));
+      limit === undefined ? 1000 : parseLimit(limit, 1000),
+      offset === undefined ? 0 : parseOffset(offset));
   }
 
   @ExternalCall()
@@ -214,8 +215,8 @@ export class EsignController {
   @Header('Cache-Control', 'no-store')
   delivery(@Query('limit') limit?: string, @Query('offset') offset?: string) {
     return this.svc.listEsignDelivery(
-      limit === undefined ? 1000 : Number(limit),
-      offset === undefined ? 0 : Number(offset));
+      limit === undefined ? 1000 : parseLimit(limit, 1000),
+      offset === undefined ? 0 : parseOffset(offset));
   }
 
   @Post('delivery/:id/requeue')
