@@ -53,3 +53,14 @@ export const useEntityGraph = (kind: EntityKind, id: string | null | undefined) 
 /** GET /entities/engine/parity (REL-25): family-vs-union row parity. */
 export const useEngineParity = () =>
   useQuery({ queryKey: ['engine-parity'], queryFn: () => api.get<Record<string, unknown>>('/entities/engine/parity') });
+
+/** GET /entities/asset/{id}/detail (REL-17, 12939). */
+export const useAssetDetail = (id: string | null | undefined) =>
+  useQuery({ queryKey: ['asset-detail', id], enabled: !!id,
+    queryFn: () => api.get<Record<string, unknown>>(`/entities/asset/${id}/detail`) });
+/** GET /entities/delete-impact (REL-20, 12939): preview counts only. */
+export const fetchDeleteImpact = (table: string, id: string) =>
+  api.get<Record<string, unknown>>('/entities/delete-impact', { query: { table, id } });
+/** POST /entities/engine/merge-step (REL-25, 12939): admin copy step. */
+export const mergeEngineFamily = (family: string, reason: string) =>
+  api.post<Record<string, unknown>>('/entities/engine/merge-step', { body: { family, reason } });

@@ -27,6 +27,12 @@ export class RegisterLinksController {
     return this.links.mappingQueue();
   }
 
+  @Post('mapping-apply')
+  @HttpCode(200)
+  mappingApply(@Body() body: unknown): Promise<Json> {
+    return this.links.mappingApply(body);
+  }
+
   @Post('reenforce')
   @HttpCode(200)
   reenforce(): Promise<Json> {

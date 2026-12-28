@@ -37,6 +37,36 @@ export class EntityRelatedService implements OnModuleInit {
     return rows[0]?.j;
   }
 
+  /** REL-17 (12939): asset detail + linked register counts; absent O&M asset
+   * table answers present=false with the named blocker, never an error. */
+  async assetDetail(id: string): Promise<unknown> {
+    if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT asset_detail_json(${id}::uuid) AS j`;
+    return rows[0]?.j;
+  }
+
+  /** REL-20 (12939): delete-impact preview counts before any void/delete. */
+  async deleteImpact(table: string, id: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(table) || !uuidSchema.safeParse(id).success) {
+      throw problems.validation([{ path: '/table', code: 'invalid', message: 'table is a table name and id is a uuid.' }]);
+    }
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT rel_delete_impact_json(${table}::text, ${id}::uuid) AS j`;
+    return rows[0]?.j;
+  }
+
+  /** REL-25 (12939): one-family physical copy step with row-count proof. */
+  async engineMergeStep(raw: unknown): Promise<unknown> {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = (raw ?? {}) as { family?: unknown; reason?: unknown };
+    const family = typeof b.family === 'string' ? b.family : '';
+    const reason = typeof b.reason === 'string' ? b.reason : '';
+    if (!['ai48', 'perf57', 'plc15', 'plc22', 'plc28'].includes(family) || reason.trim().length < 3) {
+      throw problems.validation([{ path: '/family', code: 'invalid', message: 'family and reason are required.' }]);
+    }
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT engine_family_merge_step_json(${family}::text, ${reason}::text) AS j`;
+    return rows[0]?.j;
+  }
+
   async related(_auth: AuthContext, kind: string, id: string): Promise<{ kind: EntityKind; groups: RelatedGroup[] }> {
     if (!(ENTITY_KINDS as readonly string[]).includes(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);

@@ -63,3 +63,7 @@ export const fetchLinkMappingQueue = () =>
 /** REL-18 (12900): re-run the orphan-free enforce switch; returns enforced/held counts. */
 export const reenforceRegisterLinks = () =>
   api.post<{ enforced: number; held_report_mode: number }>('/settings/register-links/reenforce', { body: {} });
+
+/** POST /settings/register-links/mapping-apply (REL-18, 12939). */
+export const applyLinkMapping = (body: { register: string; field: string; value: string; target: string; reason: string }) =>
+  api.post<{ applied: boolean; rows: number }>('/settings/register-links/mapping-apply', { body });

@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { EntityRelatedService } from './entity-related.service';
@@ -12,6 +12,25 @@ export class EntityRelatedController {
   @Get('engine/parity')
   engineParity() {
     return this.svc.engineParity();
+  }
+
+  /** REL-17 (12939): asset detail read (O&M asset table when landed). */
+  @Get('asset/:id/detail')
+  assetDetail(@Param('id') id: string) {
+    return this.svc.assetDetail(id);
+  }
+
+  /** REL-20 (12939): delete-impact preview counts. */
+  @Get('delete-impact')
+  deleteImpact(@Query('table') table: string, @Query('id') id: string) {
+    return this.svc.deleteImpact(table ?? '', id ?? '');
+  }
+
+  /** REL-25 (12939): one-family physical merge step, admin + reason. */
+  @Post('engine/merge-step')
+  @HttpCode(200)
+  engineMergeStep(@Body() body: unknown) {
+    return this.svc.engineMergeStep(body);
   }
 
   @Get(':kind/:id/related')

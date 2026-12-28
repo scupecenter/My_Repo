@@ -63,6 +63,18 @@ export class RegisterLinksService extends DoorService {
     return this.door(Prisma.sql`SELECT rel_link_mapping_queue(100) AS r`);
   }
 
+  /** REL-18 (12939): apply one admin-chosen mapping for an exact value. */
+  async mappingApply(raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({
+      register: key, field: key,
+      value: z.string().trim().min(1).max(500),
+      target: z.string().uuid(),
+      reason: z.string().trim().min(3).max(500),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT rel_link_mapping_apply_json(${b.register}::text, ${b.field}::text, ${b.value}::text, ${b.target}::uuid, ${b.reason}::text) AS r`);
+  }
+
   /** REL-18 (12900): re-run the orphan-free enforce switch after mapping. */
   async reenforce(): Promise<Json> {
     await this.access.requireAdmin('settings', 'edit');
