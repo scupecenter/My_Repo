@@ -1,0 +1,83 @@
+-- 12930_settings_credential_rotation_record: SET-05 tail. The health door
+-- (9999999) lists audit rows that carried an unmasked credential; audit rows
+-- are append-only and never rewritten, so closure is: rotate the credential
+-- in its own settings door, then record the rotation here. The status door
+-- subtracts rotations from the health list, so a rotated key leaves the
+-- rotate list while the historical audit row stays untouched. A later
+-- unmasked row for the same key reopens it (only rows after rotated_at count).
+-- Mirror: db/sql/12930_settings_credential_rotation_record.sql (byte-identical).
+SELECT set_config('app.region_ids', '*', true);
+
+CREATE TABLE IF NOT EXISTS public.settings_credential_rotations (
+  key text PRIMARY KEY,
+  rotated_at timestamptz NOT NULL DEFAULT now(),
+  rotated_by uuid,
+  note text NOT NULL DEFAULT ''
+);
+ALTER TABLE public.settings_credential_rotations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.settings_credential_rotations FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS settings_credential_rotations_admin ON public.settings_credential_rotations;
+CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_rotations
+  USING (public.app_is_system_admin()) WITH CHECK (public.app_is_system_admin());
+
+CREATE OR REPLACE FUNCTION public.settings_credential_rotation_record(p_key text, p_note text DEFAULT '')
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  IF p_key IS NULL OR btrim(p_key) = '' THEN
+    RAISE EXCEPTION 'settings key is required' USING ERRCODE = '22023';
+  END IF;
+  INSERT INTO public.settings_credential_rotations (key, rotated_at, rotated_by, note)
+  VALUES (btrim(p_key), now(), public.app_actor(), coalesce(p_note, ''))
+  ON CONFLICT (key) DO UPDATE
+    SET rotated_at = EXCLUDED.rotated_at, rotated_by = EXCLUDED.rotated_by, note = EXCLUDED.note;
+  RETURN public.settings_credential_rotation_status();
+END $$;
+
+CREATE OR REPLACE FUNCTION public.settings_credential_rotation_status()
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE health jsonb; open_rows jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  health := public.settings_credential_rotation_health();
+  SELECT coalesce(jsonb_agg(r ORDER BY (r ->> 'audit_id')::bigint), '[]'::jsonb) INTO open_rows
+    FROM jsonb_array_elements(coalesce(health -> 'affected_rows', '[]'::jsonb)) r
+   WHERE NOT EXISTS (
+     SELECT 1 FROM public.settings_credential_rotations rot
+      WHERE rot.key = r ->> 'key'
+        AND rot.rotated_at >= coalesce((r ->> 'at')::timestamptz, '-infinity'::timestamptz));
+  RETURN jsonb_build_object(
+    'affected_rows', open_rows,
+    'affected_count', jsonb_array_length(open_rows),
+    'keys_to_rotate', coalesce((SELECT jsonb_agg(DISTINCT x ->> 'key')
+                                  FROM jsonb_array_elements(open_rows) x), '[]'::jsonb),
+    'rotated_keys', coalesce((SELECT jsonb_agg(key ORDER BY key)
+                                FROM public.settings_credential_rotations), '[]'::jsonb),
+    'action', CASE WHEN jsonb_array_length(open_rows) > 0
+                   THEN 'rotate these credentials, then record the rotation; audit rows are append-only'
+                   ELSE 'none' END);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'public.settings_credential_rotation_record(text,text)',
+    'public.settings_credential_rotation_status()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
+    END IF;
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT, INSERT, UPDATE ON public.settings_credential_rotations TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    EXECUTE 'REVOKE ALL ON public.settings_credential_rotations FROM sham_app';
+  END IF;
+END $$;

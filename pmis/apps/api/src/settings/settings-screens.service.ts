@@ -106,7 +106,20 @@ export class SettingsScreensService {
    * append-only and are not rewritten). */
   async credentialRotationHealth(): Promise<unknown> {
     await this.access.requireSecuritySettingsView();
-    return this.one(Prisma.sql`SELECT settings_credential_rotation_health() AS j`);
+    return this.one(Prisma.sql`SELECT settings_credential_rotation_status() AS j`);
+  }
+
+  /** POST /settings/credential-rotation/record (SET-05: after rotating the
+   * credential in its own door, record it so the health list closes; the
+   * database door requires admin.settings and never touches audit rows). */
+  async recordCredentialRotation(auth: AuthContext, raw: unknown): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
+    await this.stepUp.require(auth);
+    const body = (raw ?? {}) as { key?: unknown; note?: unknown };
+    const key = typeof body.key === 'string' ? body.key.trim() : '';
+    if (!key) throw new ProblemException('validation', 'key is required');
+    const note = typeof body.note === 'string' ? body.note : '';
+    return this.one(Prisma.sql`SELECT settings_credential_rotation_record(${key}::text, ${note}::text) AS j`);
   }
 
   /** POST /settings/dlp/versions (step-up) */

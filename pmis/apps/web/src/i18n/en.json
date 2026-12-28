@@ -19235,6 +19235,7 @@
     "credential_rotation_none": "No audit row carries an unmasked credential.",
     "credential_rotation_action": "Rotate these credentials; audit rows are append-only and are not rewritten.",
     "credential_rotation_loading": "Checking credential rotation…",
+    "credential_rotation_record": "Record rotation",
     "none": "None — every key has a screen."
   },
   "reportLibrarySet": {

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { codemodAliasRoles } from './codemod-alias-roles.mjs';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { codemodAliasRoles, collectSqlFiles } from './codemod-alias-roles.mjs';
 
 test('quoted alias literals and bare role words rename (ARC-04)', () => {
   const sql = [
@@ -32,4 +35,13 @@ test('idempotent: a second pass changes nothing (ARC-04)', () => {
   const twice = codemodAliasRoles(once.text);
   assert.equal(twice.changes.length, 0);
   assert.equal(twice.text, once.text);
+});
+
+test('collectSqlFiles walks a carrier tree, .sql only, sorted (ARC-04)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'alias-codemod-'));
+  mkdirSync(join(dir, 'sub'));
+  writeFileSync(join(dir, 'b.sql'), 'x');
+  writeFileSync(join(dir, 'sub', 'a.sql'), 'x');
+  writeFileSync(join(dir, 'notes.md'), 'x');
+  assert.deepEqual(collectSqlFiles([dir]), [join(dir, 'b.sql'), join(dir, 'sub', 'a.sql')]);
 });

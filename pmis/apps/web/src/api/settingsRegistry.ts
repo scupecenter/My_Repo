@@ -89,6 +89,16 @@ export const useCredentialRotationHealth = () =>
     queryFn: () => api.get<CredentialRotationHealth>('/settings/credential-rotation-health'),
   });
 
+/** SET-05: record that a listed credential was rotated in its own door. */
+export const useRecordCredentialRotation = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (key: string) =>
+      api.post<CredentialRotationHealth>('/settings/credential-rotation/record', { body: { key } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['settings-credential-rotation-health'] }),
+  });
+};
+
 interface SaveSettingValue {
   key: string;
   scope: string;

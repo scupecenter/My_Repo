@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useCredentialRotationHealth, useSettingsRegistry, useSettingsRegistryCompleteness } from '@/api/settingsRegistry';
+import { useCredentialRotationHealth, useRecordCredentialRotation, useSettingsRegistry, useSettingsRegistryCompleteness } from '@/api/settingsRegistry';
 import { QueryFallback } from '@/components/States';
 
 /**
@@ -12,6 +12,7 @@ export function SettingsHealth() {
   const q = useSettingsRegistry();
   const c = useSettingsRegistryCompleteness();
   const rot = useCredentialRotationHealth();
+  const recordRotation = useRecordCredentialRotation();
   if (!q.data) return <QueryFallback queries={[q]} testid="settings-health-loading" />;
   const items = q.data.items;
   const total = items.length;
@@ -49,7 +50,16 @@ export function SettingsHealth() {
             : <>
                 <p className="text-sm">{t('settingsHealthSet.credential_rotation_action')}</p>
                 <ul className="mt-1 space-y-1 text-sm" data-testid="settings-health-rotation-keys">
-                  {rot.data.keys_to_rotate.map((k) => <li key={k} className="mono">{k}</li>)}
+                  {rot.data.keys_to_rotate.map((k) => (
+                    <li key={k} className="mono">
+                      {k}{' '}
+                      <button type="button" className="btn btn-sm" data-testid={`settings-health-rotation-record-${k}`}
+                        disabled={recordRotation.isPending}
+                        onClick={() => recordRotation.mutate(k)}>
+                        {t('settingsHealthSet.credential_rotation_record')}
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               </>}
       </div>

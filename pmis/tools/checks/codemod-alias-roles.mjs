@@ -8,8 +8,9 @@
 // (pmis_definer_extra, my_pmis_definer), string contents that merely contain
 // the name, and already-renamed sham_* names are untouched. Dry-run by
 // default: prints file:line changes and writes nothing; --write applies.
-// Usage: node codemod-alias-roles.mjs [--write] <file.sql>...
-import { readFileSync, writeFileSync } from 'node:fs';
+// Usage: node codemod-alias-roles.mjs [--write|--check] <file.sql|dir>... (--check exits 1 when any alias remains)
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const ALIAS_ROLES = ['definer', 'reset_owner', 'identity_owner', 'migrator'];
@@ -42,11 +43,24 @@ export function codemodAliasRoles(sql) {
   return { text: lines.join('\n'), changes };
 }
 
+/** Expand files/directories to a sorted list of .sql paths (ARC-04: one
+ * command sweeps a whole carrier tree, so no carrier is skipped by hand). */
+export function collectSqlFiles(paths) {
+  const out = [];
+  for (const p of paths) {
+    if (statSync(p).isDirectory()) {
+      for (const name of readdirSync(p).sort()) out.push(...collectSqlFiles([join(p, name)]));
+    } else if (p.endsWith('.sql')) out.push(p);
+  }
+  return out;
+}
+
 function main(argv) {
   const write = argv.includes('--write');
-  const files = argv.filter((a) => a !== '--write');
+  const check = argv.includes('--check');
+  const files = collectSqlFiles(argv.filter((a) => a !== '--write' && a !== '--check'));
   if (files.length === 0) {
-    console.error('usage: codemod-alias-roles.mjs [--write] <file.sql>...');
+    console.error('usage: codemod-alias-roles.mjs [--write|--check] <file.sql|dir>...');
     process.exit(2);
   }
   let total = 0;
@@ -58,6 +72,8 @@ function main(argv) {
     if (write && changes.length > 0) writeFileSync(f, text);
   }
   console.log(`alias-role codemod: ${total} change(s)${write ? ' written' : ' (dry-run, nothing written)'}`);
+  // ARC-04 CI rule: a migration new to main may not name an alias role.
+  if (check && total > 0) process.exit(1);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main(process.argv.slice(2));

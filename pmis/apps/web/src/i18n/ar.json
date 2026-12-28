@@ -19235,6 +19235,7 @@
     "credential_rotation_none": "لا صف تدقيق يحمل بيان اعتماد غير مقنّع.",
     "credential_rotation_action": "دوّر بيانات الاعتماد هذه؛ صفوف التدقيق للإضافة فقط ولا تُعاد كتابتها.",
     "credential_rotation_loading": "جارٍ فحص تدوير بيانات الاعتماد…",
+    "credential_rotation_record": "سجّل التدوير",
     "none": "لا شيء — كل مفتاح له شاشة."
   },
   "reportLibrarySet": {
