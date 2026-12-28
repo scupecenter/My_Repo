@@ -16,6 +16,9 @@
 -- as a duplicate. The subject carries scope and operation; values never
 -- enter the subject (a setting may hold a secret).
 
+-- One owner, one signature: the 4297 five-argument emit is dropped so a
+-- five-argument call can never resolve ambiguously between two owners.
+DROP FUNCTION IF EXISTS public.automation_settings_changed_emit(text, jsonb, jsonb, text, text);
 CREATE OR REPLACE FUNCTION automation_settings_changed_emit(p_key text, p_before jsonb, p_after jsonb,
   p_occurrence text DEFAULT NULL, p_reason text DEFAULT NULL,
   p_scope text DEFAULT 'global', p_op text DEFAULT NULL) RETURNS jsonb
