@@ -46,6 +46,11 @@ interface Form {
   link_trigger_id: string;
   pmDraft: boolean;
   schedule_id: string;
+  taskCreate: boolean;
+  task_def_code: string;
+  task_due_days: string;
+  taskComplete: boolean;
+  task_complete_code: string;
   enabled: boolean;
   event: string;
   source: string;
@@ -73,6 +78,7 @@ const EMPTY: Form = {
   id: null, version: 0, code: '', name_en: '', name_ar: '', kind: 'state_changed', register_key: '', to: ['approved'], date_field: '', days_before: '7', days_after: '', state: 'entry', days: '7', conditions: '',
   notify: true, audience: 'system_admin', module: '', group_id: '', role: '', n_title_en: '', n_title_ar: '', n_body_en: '', n_body_ar: '', n_link: '',
   linkProposal: false, link_trigger_id: '', pmDraft: false, schedule_id: '', enabled: false,
+  taskCreate: false, task_def_code: '', task_due_days: '7', taskComplete: false, task_complete_code: '',
   event: 'gate_decided', source: 'pmo', every_hours: '24', field: '', setting_key: '', key_prefix: '',
   escalate: false, email: false, webhook: false, assign: false, assign_user_id: '',
   transition: false, to_state: 'review', create: false, create_register_key: '',
@@ -95,6 +101,8 @@ const toForm = (r: AutomationFlow): Form => {
   const crt = firstOf(r, 'create');
   const fil = firstOf(r, 'fill');
   const cmt = firstOf(r, 'comment');
+  const tcr = firstOf(r, 'task_create');
+  const tco = firstOf(r, 'task_complete');
   const msg = n ?? esc ?? em;
   const mau = (msg?.audience ?? {}) as Record<string, unknown>;
   return {
@@ -118,6 +126,9 @@ const toForm = (r: AutomationFlow): Form => {
     create: crt !== undefined, create_register_key: String(crt?.register_key ?? ''),
     fill: fil !== undefined, fill_field: String(fil?.field ?? ''), fill_value: fil?.value === undefined ? '' : String(fil.value),
     comment: cmt !== undefined, comment_text: String(cmt?.text ?? ''),
+    taskCreate: tcr !== undefined, task_def_code: String(tcr?.task_def_code ?? ''),
+    task_due_days: tcr?.due_days === undefined ? '7' : String(tcr.due_days),
+    taskComplete: tco !== undefined, task_complete_code: String(tco?.task_def_code ?? ''),
   };
 };
 
@@ -157,6 +168,8 @@ const toBody = (f: Form): AutomationFlowInput | null => {
   if (f.comment) actions.push({ type: 'comment', text: f.comment_text.trim() });
   if (f.linkProposal) actions.push({ type: 'link_proposal', link_trigger_id: f.link_trigger_id });
   if (f.pmDraft) actions.push({ type: 'pm_draft', schedule_id: f.schedule_id });
+  if (f.taskCreate) actions.push({ type: 'task_create', task_def_code: f.task_def_code.trim(), due_days: Number(f.task_due_days) });
+  if (f.taskComplete) actions.push({ type: 'task_complete', ...(f.task_complete_code.trim() !== '' ? { task_def_code: f.task_complete_code.trim() } : {}) });
   return {
     code: f.code.trim(), name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
     trigger, conditions: f.register_key === '' ? null : conditions, actions, enabled: f.enabled,
@@ -378,6 +391,8 @@ export function AutomationFlows() {
     if (a.type === 'notify') return t('automationFlows.then_notify', { audience: t(`automationFlows.aud_${String((a.audience as Record<string, unknown> | undefined)?.type ?? 'system_admin')}`) });
     if (a.type === 'link_proposal') return t('automationFlows.then_propose');
     if (a.type === 'pm_draft') return t('automationFlows.then_draft');
+    if (a.type === 'task_create') return t('automationFlows.then_task_create', { code: String(a.task_def_code ?? '') });
+    if (a.type === 'task_complete') return t('automationFlows.then_task_complete');
     return t(`automationFlows.act_${String(a.type)}`, { defaultValue: String(a.type) });
   }).join(' · ');
   const condBad = v !== null && parseConditions(v.conditions) === undefined;
@@ -389,12 +404,12 @@ export function AutomationFlows() {
     || (v.kind === 'state_changed' && v.to.length === 0)
     || (v.kind === 'date_reached' && (v.date_field === '' || (v.days_before.trim() === '' && v.days_after.trim() === '') || (v.days_before.trim() !== '' && (!/^[0-9]+$/.test(v.days_before) || Number(v.days_before) > 365)) || (v.days_after.trim() !== '' && (!/^[0-9]+$/.test(v.days_after) || Number(v.days_after) > 365))))
     || (v.kind === 'record_idle' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 3650))
-    || (!v.notify && !v.escalate && !v.email && !v.webhook && !v.assign && !v.transition && !v.create && !v.fill && !v.comment && !v.linkProposal && !v.pmDraft)
+    || (!v.notify && !v.escalate && !v.email && !v.webhook && !v.assign && !v.transition && !v.create && !v.fill && !v.comment && !v.linkProposal && !v.pmDraft && !v.taskCreate && !v.taskComplete)
     || ((v.notify || v.escalate || v.email) && (v.n_title_en.trim() === '' || v.n_title_ar.trim() === '' || v.n_body_en.trim() === '' || v.n_body_ar.trim() === '' || (v.audience === 'module' && v.module === '') || (v.audience === 'group' && v.group_id === '') || (v.audience === 'role' && v.role === '')))
     || (v.assign && v.assign_user_id === '') || (v.create && v.create_register_key === '')
     || (v.fill && (v.fill_field === '' || v.fill_value === '')) || (v.comment && v.comment_text.trim() === '')
     || (v.linkProposal && v.link_trigger_id === '')
-    || (v.pmDraft && v.schedule_id === '')
+    || (v.pmDraft && v.schedule_id === '') || (v.taskCreate && v.task_def_code.trim() === '')
     || (['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed'].includes(v.kind) && (v.linkProposal || ((v.notify || v.escalate || v.email) && (v.audience === 'ball_holder' || v.audience === 'entry_holders'))));
   const fe = (p: string) => errs[p] ? <p role="alert" id={fieldErrorId(p)} className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p> : null;
   const save = (reason: string) => {
@@ -743,6 +758,18 @@ export function AutomationFlows() {
                   <option value="">{t('registers.choose')}</option>
                   {(catalogue.schedules as { id: string; name_en: string; name_ar?: string | null; register_key: string; active?: boolean }[]).map((s) => <option key={s.id} value={s.id}>{ar && s.name_ar ? s.name_ar : s.name_en} ({s.register_key})</option>)}
                 </Select></label>
+            )}
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-task-create" checked={v.taskCreate} onChange={(e) => setF({ ...v, taskCreate: e.target.checked })} />{t('automationFlows.act_task_create')}</label>
+            {v.taskCreate && (
+              <label className="block ps-6 text-sm font-semibold">{t('automationFlows.task_def_code')}
+                <input className="input mt-1 font-normal" data-testid="am-task-def-code" value={v.task_def_code} onChange={(e) => setF({ ...v, task_def_code: e.target.value })} /></label>
+            )}
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-task-complete" checked={v.taskComplete} onChange={(e) => setF({ ...v, taskComplete: e.target.checked })} />{t('automationFlows.act_task_complete')}</label>
+            {v.taskComplete && (
+              <label className="block ps-6 text-sm font-semibold">{t('automationFlows.task_def_code')}
+                <input className="input mt-1 font-normal" data-testid="am-task-complete-code" value={v.task_complete_code} onChange={(e) => setF({ ...v, task_complete_code: e.target.value })} /></label>
             )}
           </fieldset>
           <label className="flex items-center gap-2 text-sm font-semibold">
