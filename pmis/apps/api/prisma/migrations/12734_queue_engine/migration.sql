@@ -847,6 +847,14 @@ BEGIN
       attempts, next_attempt_at, last_error, 'mail', to_user_id,
       created_at, created_at, sent_at
     FROM public.mail_outbox ON CONFLICT (dedupe_key) DO NOTHING;
+    -- The old table's guard/suppression triggers die with the conversion
+    -- (suppression now runs inside legacy_mail_outbox_io above); drop
+    -- them explicitly so the live-trigger inventory stays shrink-only
+    -- against the view's one INSTEAD OF trigger (engines guard 10).
+    DROP TRIGGER IF EXISTS mail_outbox_guard ON public.mail_outbox;
+    DROP TRIGGER IF EXISTS mail_outbox_no_truncate ON public.mail_outbox;
+    DROP TRIGGER IF EXISTS z_mail_suppression_guard ON public.mail_outbox;
+    DROP TRIGGER IF EXISTS mail_outbox_suppression_bi ON public.mail_outbox;
     DROP TABLE public.mail_outbox CASCADE;
   END IF;
 END $$;

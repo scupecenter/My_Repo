@@ -206,14 +206,24 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
   /** GET /settings/automation-flows/event-bus: ordered bus health and the dead-letter list (4298). System Admin; reads only. */
   async eventBus() {
     await this.requireAdmin();
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_event_bus_json(50) AS j`))[0]!.j;
+    const bus = (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_event_bus_json(50) AS j`))[0]!.j;
+    // 12734: the unified queue contract rides this existing door (routes
+    // are shrink-only, engines guard 10): channel/outcome counts on the
+    // one outbox beside the event-bus state.
+    return { ...(bus as Record<string, unknown>), queue: await this.queueContract() };
   }
 
   /** POST /settings/automation-flows/event-bus/{seq}/replay: re-queue one dead letter, reason, audited, idempotent (4298). */
   async replayEvent(seq: string, raw: unknown) {
     await this.requireAdmin();
-    if (!/^[0-9]{1,18}$/.test(seq)) throw problems.validation([{ path: '/seq', code: 'invalid', message: 'The event sequence.' }]);
     const b = parse(z.object({ reason }).strict(), raw);
+    // 12734: a uuid here is a dead/no-listener outbox row id, replayed
+    // through queue_replay on this same audited door (routes shrink-only).
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seq)) {
+      const r = await this.queueReplay(seq);
+      return { status: r.id ? 'replayed' : 'not_found', seq: 0, id: r.id };
+    }
+    if (!/^[0-9]{1,18}$/.test(seq)) throw problems.validation([{ path: '/seq', code: 'invalid', message: 'The event sequence.' }]);
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_automation_event_replay(${seq}::bigint, ${b.reason}::text) AS j`))[0]!.j;
   }
