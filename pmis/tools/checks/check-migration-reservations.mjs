@@ -63,7 +63,7 @@ if (!existsSync(REGISTRY)) {
 } else {
   const rows = new Map(); // number -> migration name in registry
   for (const line of readFileSync(REGISTRY, 'utf8').split('\n')) {
-    const m = line.match(/^\|\s*(\d{4,6})\s*\|\s*([a-z0-9_-]+)\s*\|\s*([^|]*)\|/);
+    const m = line.match(/^\|\s*(\d{4,7})\s*\|\s*([a-z0-9_-]+)\s*\|\s*([^|]*)\|/);
     if (!m) continue;
     const num = Number(m[1]);
     if (!m[3].trim()) err(`registry row without owner: ${num} ${m[2]} names no owner carrier`);
@@ -90,7 +90,7 @@ const MIRROR_DIR = join(ROOT, 'pmis/db/sql');
 if (existsSync(MIRROR_DIR)) {
   const migrationNames = new Set([...byNumber.values()].flat());
   for (const file of readdirSync(MIRROR_DIR)) {
-    const m = file.match(/^(\d{4,6})_(.+)\.sql$/);
+    const m = file.match(/^(\d{4,7})_(.+)\.sql$/);
     if (!m || Number(m[1]) < FIRST_RESERVED) continue;
     if (!migrationNames.has(`${m[1]}_${m[2]}`)) {
       err(`orphan mirror: pmis/db/sql/${file} has no migration ${m[1]}_${m[2]} in this tree`);
