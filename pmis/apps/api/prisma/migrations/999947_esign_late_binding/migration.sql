@@ -432,20 +432,24 @@ END $$;
 
 -- Data reset: KEEP, re-asserted (12314 patches; position-guarded no-ops when present).
 DO $$
-DECLARE def text; marker text := '''api_tokens'', ';
+DECLARE def text; marker text := '''api_tokens'', '; changed boolean := false;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  -- INT-02: both replacements for this one signature apply to one text
+  -- and EXECUTE once; no intermediate body is ever recompiled.
   IF position('esign_test_runs' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker || '''esign_test_runs'', ');
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    def := replace(def, marker, marker || '''esign_test_runs'', ');
+    changed := true;
   END IF;
   IF position('esign_signers' IN def) = 0 THEN
     IF position(marker IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no api_tokens row to patch'; END IF;
-    EXECUTE replace(def, marker, marker ||
+    def := replace(def, marker, marker ||
       '''esign_provider_adapters'', ''esign_policy_rules'', ''esign_signers'', ' ||
       '''esign_webhook_events'', ');
+    changed := true;
   END IF;
+  IF changed THEN EXECUTE def; END IF;
 END $$;
 
 DO $$
