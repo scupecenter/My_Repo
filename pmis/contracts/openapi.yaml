@@ -36,6 +36,7 @@ info:
     - 0.15.99994 (2026-12-21, architecture audit item 45, migration 99994, mirror `db/sql/99994_integration_circuit_deadletter.sql`, carrier #4068): circuit breaker per integration (ERP link, outbound destination, messenger channel, Connect connection) with per-integration failure-threshold/open-seconds/half-open-probe/success-threshold settings, fail-fast deferral without burning delivery attempts, audited and alerted open/close transitions; `GET /integration/circuits` and `POST /integration/circuits/{key}/reset`. Automated dead-letter requeue with audit and alert: automation event bus (`outbox_dead_letter_auto` off by default, delay and max-replay settings on OrchestrationSettings), ERP deliveries (link dlq policy measured from dead_at) and outbound deliveries (`integrations.global.dead_letter`). OAuth refresh-token status/expiry/failure recorded, audited, alerted and returned on the Connect connection list — never silent; Connect config gains `circuit_breaker`, link policies gain `circuit`.
     - 0.15.99959 + 0.15.4268 (2026-12-22, Slack unification on carrier #1812, migrations 99959/4268/9310): Slack as an external-integration kind (off by default; config channel/workspace/notify_on incl. decision_recorded/decision_approved/message_format/base_url/OAuth client data; sealed secret envelope {webhook_url?, bot_token?, signing_secret?, client_secret?} with part-by-part entry and partial rotation, never returned; delete returns the kind unconfigured) with OAuth connect (signed single-use state), recorded test and real-proof test-connection (auth.test or a real webhook post, before activation), channel list, notify with channel override and thread replies, a per-minute dispatch queue (3 attempts), signed inbound events with generic link unfurl and captured interactions, table slack_messages (guarded, forced RLS, data-reset KEEP); plus the native Slack app (workspace registry, user linking, linked-user task unfurl with Assign-to-me, create-from-message into a register with dedup, admin verify/rotate-before-persist/revoke/link-user/post; tables slack_workspaces/slack_user_links/slack_created_records, forced RLS, data-reset KEEP) behind the one public POST /integrations/slack/events, /interactions and /commands door (slash commands: configured name default /epm, help/status/ping on the kind recorded once in the log, create/task/assign as the linked user on the native workspace; native workspaces are managed from the Settings screen with write-only sealed tokens) (an enabled native workspace team goes to the native app, other teams to the kind). N-094 outbound chat destinations (format slack/teams from the URL host) are unchanged.
     - SSO identity completion (2026-12-21, migration 9633, mirror `db/sql/9633_sso_identity_completion.sql`, carrier #4058): SSO identity completion, the seven unique items of the competing carriers #853/#3600 transferred into the one SSO stack. Multiple SAML IdPs (`saml_idps`, `GET /settings/integrations/saml`, `PUT /settings/integrations/saml/sp`, `PUT`/`DELETE /settings/integrations/saml/idps/{id}`, public `GET /auth/saml/providers` and `GET /auth/saml/sign-in/{id}`, ACS picks the IdP by issuer), Enforce SSO (global and per-IdP; local password sign-in answers the same 401), admin-consent identity linking (`PUT`/`GET /settings/sso/users/{user_id}/link`, one-time allowance, soft-deleted accounts never link), the Identity page aggregate (`GET /settings/sso/identity`: Microsoft 365 preset, OIDC, SAML SP + IdPs, SCIM status), the Microsoft 365 preset door (`GET`/`PUT /settings/m365-sso`, merged into the SSO settings, guarded key), the integration doors gate (esign/sync) and the email_in_drafts RLS policy. SSO settings gain `enforce_sso`, `link_consent_required` (default on) and `scim_enabled`; the public read gains `saml_providers` and `enforce_sso`; OIDC login accepts `login_hint`. Additive, every carrier still off by default.
+    - 0.15.12411 (2026-12-18, migration 12411, mirror `db/sql/12411_ai_provider_adapters.sql`; renumbered from 12310, which stays with the Zoom connector): AI provider adapters (OpenRouter and the other compatible providers, native Gemini, Azure/Anthropic embeddings shapes, AWS Bedrock SigV4, Google Vertex OAuth). Additive. Provider settings gain plain non-secret adapter fields (style, region, access_key_id, vertex_project, vertex_location, embeddings_endpoint_url); secrets stay in the encrypted write-only key slot. New `POST /settings/ai/discover-models` (admin of `ai` edit, step-up; names only, the external lock applies). A separate embeddings endpoint gets an independent sealed key slot (`PUT /settings/ai/embeddings-key`, `POST /settings/ai/embeddings-key/clear`, `POST /settings/ai/embeddings/test`; admin of `ai` edit, step-up, reason where it writes, audited without the value): the embeddings key is sent only to the embeddings endpoint, the provider key only to the provider endpoint or, with the explicit `embeddings_key_fallback` setting on (default), to a same-origin embeddings endpoint; `AiState` carries `has_embeddings_key` and `embeddings_key_source` (dedicated / provider_fallback / provider / none).
     - SSO identity gaps (2026-12-21, migration 9634, mirror `db/sql/9634_sso_identity_gaps.sql`, carrier #4058): the ten gaps left by the deleted competing slices, over the 9633 schema. Full Identity editing (Microsoft 365 preset and every IdP field incl. Arabic label, sign-in order, first/last-name attributes, certificate fingerprint and expiry), a test connection per SAML IdP (`POST /settings/integrations/saml/idps/{id}/test-connection`, disabled providers included), single logout per IdP in both directions, the ACS bound to the IdP that started sign-in (unknown, disabled or mismatched issuers refused), no misleading default SAML button in a multi-IdP install, clear allowed-domain/JIT semantics, admin notifications and guards, the admin-consent screen, and consent refused for an already-linked account. Additive, every carrier still off by default.
     - 0.15.9985 (2026-12-19, migration 9985, mirror `db/sql/9985_connect_mobile_activation.sql`): Connect Mobile activation-only completion. Additive, off by default. The push-keys state gains `google_services_configured`, `ios_certificate_configured` and `ios_profile_configured`; new write-only doors `PUT /settings/connect-mobile-google-services` and `PUT /settings/connect-mobile-ios-signing` enter google-services.json and the iOS distribution certificate/provisioning profile from Settings > Connect > Mobile, sealed AES-256-GCM, reason + step-up, audited `connect_mobile_build_secret_update`, non-secret metadata mirrored into the contract (`notifications.googleServices`, `release.ios`). The push sender reads only the APNs/FCM keys. The settings contract gains a `branding` section (white-label native identity, off by default: display/short names Arabic + English, primary/accent/background/splash/icon-background colours, status-bar style); the build inventory carries it resolved beside `distribution.bundleId` and the runner stamps it into the Android/iOS files, which are distributed only from the system's own App Marketplace.
     - 0.15.12312 (2026-12-19, migration 12312, mirror `db/sql/12312_assignment_project_scope.sql`): assignment project scope. `Assignment.project_ids` is required: `all` (explicit delegated portfolio authority: exactly the projects of the portfolios the person is an explicit member of, refused without that delegation and never inferred from a role name), a list of project ids (one project or several named projects), or an empty list (no project, fail closed). `AssignmentPatch.project_ids` and `BulkAssignRequest.defaults.project_ids` accept `all` or a non-empty list of 1 to 500 project ids; an empty list is refused. Rights are independent per project: the same position on project A and project B are separate rows whose rights never union.
@@ -30676,7 +30677,7 @@ paths:
     put:
       operationId: putAiSettings
       summary: Set the AI configuration (reason, step-up, If-Match, audited) (0.15.9892)
-      description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
+      description: A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off. Switching access on (and enabling speech or semantic_index) requires a fresh successful Test Connection recorded for the exact saved fingerprint of every provider the save can reach; a changed endpoint, model or sealed key invalidates it and the save is refused 422.
       tags: [Settings]
       requestBody: { required: true, content: { application/json: { schema: { allOf: [{ $ref: '#/components/schemas/AiConfig' }, { type: object, required: [reason], properties: { reason: { type: string, minLength: 3, maxLength: 1000 } } }] } } } }
       responses:
@@ -30687,17 +30688,60 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/ai/catalog:
+    get:
+      operationId: getAiConnectorCatalog
+      summary: AI connector catalog surface (tab 4, packages 13/38/43)
+      description: Tab 4 (Artificial intelligence) entries ai_assistant/ai_providers/voice_translation with settings keys, OFF by default, plus every provider preset including Bedrock and Vertex; presence and fingerprints only, never a secret.
+      tags: [Settings]
+      responses:
+        '200': { description: The catalog surface., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/report-center:
+    get:
+      operationId: getAiReportCenter
+      summary: Report Center rows for the AI packages
+      description: One row per AI package/provider with access, enabled, key presence and fingerprint, plus usage and feature switches; no secret material and no prompt text.
+      tags: [Settings]
+      responses:
+        '200': { description: The report rows., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/mobile-summary:
+    get:
+      operationId: getAiMobileSummary
+      summary: Connect mobile summary for the AI screen
+      description: Access, enabled, active provider, feature switches and key presence for the Connect mobile AI surface; never a secret.
+      tags: [Settings]
+      responses:
+        '200': { description: The mobile summary., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/ai/key:
     put:
       operationId: putAiProviderKey
       summary: Set or replace one provider key (write-only, encrypted at rest) (0.15.9892)
-      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+      description: One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. The slot also holds a Vertex service-account JSON or a Bedrock secret JSON, so the ceiling is 8192. Reason and step-up, audited without the value. Changing the key first switches AI access OFF and deletes the provider test proofs (ai_key_change_gate); re-enabling needs a fresh Test on the new fingerprint.
       tags: [Settings]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 8192 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
       responses:
         '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/key/clear:
+    post:
+      operationId: clearAiProviderKey
+      summary: Clear the sealed provider key (0.15.12411)
+      description: Deletes the sealed provider key of one provider; the embeddings key slot is untouched. Reason and step-up, audited without the value. Clearing with no key sealed is a 409.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, reason], properties: { provider: { type: string, enum: [local, external] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Cleared., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/ai/calls:
     get:
@@ -30718,11 +30762,144 @@ paths:
     post:
       operationId: testAiConnection
       summary: Test one saved AI provider connection (local server or paid provider)
-      description: Admin and step-up. A fixed ping with no workspace data, using the saved endpoint, default model and sealed key. The external lock still applies. Wire style is detected from the endpoint host (Anthropic, Azure OpenAI, or chat-completions compatible).
+      description: Admin and step-up. A fixed ping with no workspace data, using the saved endpoint, default model and sealed key, only for the imposed saved fingerprint. The external lock still applies. Native wire styles are OpenAI-compatible, OpenRouter, Anthropic, Azure OpenAI, Gemini, Bedrock SigV4 and Vertex OAuth. A success is recorded for that fingerprint and gates activation.
       tags: [Settings]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, fingerprint], properties: { provider: { type: string, enum: [local, external] }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$', description: 'Imposed saved-provider fingerprint from AiState.provider_fingerprints; a mismatch is refused before any network call.' } } } } } }
       responses:
-        '201': { description: Connection OK., content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, anthropic, azure_openai] }, model: { type: string }, ms: { type: integer } } } } } }
+        '201': { description: Connection OK., content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms, fingerprint], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, openrouter, anthropic, azure_openai, gemini, bedrock, vertex] }, model: { type: string }, ms: { type: integer }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/discover-models:
+    post:
+      tags: [Settings]
+      operationId: discoverAiModels
+      summary: List the saved provider's own models (admin, step-up)
+      description: |
+        0.15.12411. An admin of `ai` edit with step-up. Asks the saved provider (local or external) for its model list when it offers one, following native pagination to the last page with no page or model cap (Anthropic after_id, Gemini/Vertex pageToken, Azure/compatible same-origin nextLink; Bedrock unpaginated; a repeated cursor is refused, truncated always false). Returns names plus the field-mapped catalogue (native fields plus the admin discovery_field_map over display fields including custom fields; id conflicts reported in full, native id kept), conflicts, pages, truncated, applied and fingerprint; the catalogue is applied locally through admin_apply_ai_discovered_models (FK catalogue, stale-marking). Saving chosen models stays the guarded configuration door. The external lock applies: nothing leaves the network while `external_allowed` is off.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - provider
+              - fingerprint
+              properties:
+                provider:
+                  type: string
+                  enum:
+                  - local
+                  - external
+                fingerprint:
+                  type: string
+                  pattern: '^[0-9a-f]{64}$'
+                  description: Imposed saved-provider fingerprint from AiState.provider_fingerprints.
+              additionalProperties: false
+      responses:
+        '200':
+          description: The discovered model names.
+          content:
+            application/json:
+              schema: { type: object, required: [ok, provider, style, models, catalogue, conflicts, pages, truncated, fingerprint, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, openrouter, anthropic, azure_openai, gemini, bedrock, vertex] }, models: { type: array, items: { type: string } }, catalogue: { type: array, items: { type: object, additionalProperties: true } }, conflicts: { type: array, items: { type: object, additionalProperties: true } }, pages: { type: integer }, truncated: { type: boolean }, applied: { type: [object, 'null'], additionalProperties: true }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' }, ms: { type: integer } } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/ai/embeddings-key:
+    put:
+      operationId: putAiEmbeddingsKey
+      summary: Set or replace the independent embeddings key (write-only, encrypted at rest) (0.15.12411)
+      description: One sealed embeddings key per provider (local or external) for the separate embeddings endpoint. Encrypted before it is stored, never returned, sent only to the embeddings endpoint. Reason and step-up, audited without the value.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, key, reason], properties: { provider: { type: string, enum: [local, external] }, key: { type: string, minLength: 8, maxLength: 500 }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Saved., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/embeddings-key/clear:
+    post:
+      operationId: clearAiEmbeddingsKey
+      summary: Clear the independent embeddings key (0.15.12411)
+      description: Deletes the sealed embeddings key of one provider; the provider key slot is untouched. Reason and step-up, audited without the value. Clearing with no key sealed is a 409.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, reason], properties: { provider: { type: string, enum: [local, external] }, reason: { type: string, minLength: 3, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Cleared., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/embeddings/test:
+    post:
+      operationId: testAiEmbeddings
+      summary: Test one saved provider embeddings connection (0.15.12411)
+      description: Admin and step-up. One fixed short input with no workspace data, only for the imposed saved fingerprint, through the same endpoint rules, external lock and key-source rule as a real embeddings call. Reports the key source actually used, the vector dimensions and the fingerprint; a success is recorded and gates semantic_index activation; writes no ai_calls row.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider, fingerprint], properties: { provider: { type: string, enum: [local, external] }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$', description: 'Imposed saved-provider fingerprint from AiState.provider_fingerprints; a mismatch is refused before any network call.' } } } } } }
+      responses:
+        '200': { description: Embeddings OK., content: { application/json: { schema: { type: object, required: [ok, provider, model, source, dimensions, ms, fingerprint], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, model: { type: string }, source: { type: string, enum: [dedicated, provider_fallback, provider, none] }, dimensions: { type: integer }, ms: { type: integer }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/speech/transcribe:
+    post:
+      tags: [Settings]
+      operationId: aiSpeechTranscribe
+      summary: Transcribe audio with the configured speech model (package 43)
+      description: Feature speech OFF by default, ai.view, external lock, pinned-https with retry/backoff, dedupe and ai_calls log; a final failure dead-letters to automation_event_outbox without prompt or secret. Optional meeting_id (with consent_all_participants) persists through meeting_transcript_add and voice_note_id through voice_transcript_set; a refused link fails the call.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [audio_base64], properties: { audio_base64: { type: string, minLength: 1, maxLength: 36000000 }, file_name: { type: string, maxLength: 120 }, content_type: { type: string, maxLength: 80 }, language: { type: string, maxLength: 10 }, translate: { type: boolean }, meeting_id: { type: string, format: uuid }, voice_note_id: { type: string, format: uuid }, consent_all_participants: { type: boolean } } } } } }
+      responses:
+        '200': { description: Transcript., content: { application/json: { schema: { type: object, required: [text, language, model, provider, attempts, ai_call_id, meeting_id, voice_note_id, persisted], properties: { text: { type: string }, language: { type: [string, 'null'] }, model: { type: string }, provider: { type: string, enum: [local, external] }, attempts: { type: integer }, ai_call_id: { type: string, format: uuid }, meeting_id: { type: [string, 'null'], format: uuid }, voice_note_id: { type: [string, 'null'], format: uuid }, persisted: { type: object, properties: { voice_note: { type: [object, 'null'], additionalProperties: true }, meeting_artifact: { type: [object, 'null'], additionalProperties: true }, voice_note_truncated: { type: boolean } } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/speech/synthesize:
+    post:
+      tags: [Settings]
+      operationId: aiSpeechSynthesize
+      summary: Synthesize speech with the configured TTS model (package 43)
+      description: Feature speech OFF by default, ai.view, external lock, pinned-https with retry/backoff, dedupe and ai_calls log; a final failure dead-letters to automation_event_outbox without prompt or secret.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [text], properties: { text: { type: string, minLength: 1, maxLength: 4000 }, voice: { type: string, maxLength: 60 } } } } } }
+      responses:
+        '200': { description: Audio base64., content: { application/json: { schema: { type: object, required: [audio_base64, content_type, model, provider, attempts, ai_call_id], properties: { audio_base64: { type: string }, content_type: { type: string }, model: { type: string }, provider: { type: string, enum: [local, external] }, attempts: { type: integer }, ai_call_id: { type: string, format: uuid } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/translate:
+    post:
+      tags: [Settings]
+      operationId: aiTranslateLive
+      summary: Live translation through the configured model (package 43)
+      description: Feature live_translation OFF by default, ai.view and the Ask ceilings; can_execute is hard false and no write runs without human approval.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [text, target_language], properties: { text: { type: string, minLength: 1, maxLength: 20000 }, target_language: { type: string, minLength: 2, maxLength: 10 } } } } } }
+      responses:
+        '200': { description: Translation., content: { application/json: { schema: { type: object, required: [text, target_language, ai_call_id], properties: { text: { type: string }, target_language: { type: string }, ai_call_id: { type: string, format: uuid } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/speech/test:
+    post:
+      tags: [Settings]
+      operationId: aiSpeechTest
+      summary: Test the speech configuration (package 43)
+      description: Admin and step-up, only for the imposed saved fingerprint; a success is recorded for that fingerprint and gates speech activation.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [provider, fingerprint], properties: { provider: { type: string, enum: [local, external] }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' } } } } } }
+      responses:
+        '200': { description: OK., content: { application/json: { schema: { type: object, required: [ok, provider, model, ms, fingerprint], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, model: { type: string }, ms: { type: integer }, fingerprint: { type: string, pattern: '^[0-9a-f]{64}$' } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/delete-config:
+    post:
+      tags: [Settings]
+      operationId: aiDeleteConfig
+      summary: Delete the complete AI configuration (packages 13, 38)
+      description: Admin + step-up + reason, audited. The configuration, provider keys, embeddings keys, write keys, discovered catalogue and recorded provider tests are removed, every feature returns to explicit OFF and access is OFF; the Vertex token cache is cleared.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WithReason' } } } }
+      responses:
+        '200': { description: State after delete., content: { application/json: { schema: { $ref: '#/components/schemas/AiState' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
@@ -80097,9 +80274,22 @@ components:
       required: [endpoint_url, models, default_model, timeout_ms]
       properties:
         endpoint_url: { type: string, maxLength: 200, description: 'provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address.' }
-        models: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 120 }, description: 'The model list of this provider.' }
+        models: { type: array, items: { type: string, minLength: 1, maxLength: 120 }, description: 'The full model list of this provider (discovery follows native pagination to the last page; no item cap).' }
         default_model: { type: string, maxLength: 120, description: 'Empty or one of models; the model a call uses (else the first of the list).' }
         timeout_ms: { type: integer, minimum: 3000, maximum: 120000 }
+        embeddings_model: { type: string, maxLength: 120, description: 'Embeddings model; empty = the provider default.' }
+        style: { type: string, enum: ['', openai_compatible, openrouter, anthropic, azure_openai, gemini, bedrock, vertex], description: 'Native provider style; empty = inferred from the endpoint.' }
+        region: { type: string, maxLength: 60, description: 'Bedrock region (SigV4).' }
+        access_key_id: { type: string, maxLength: 120, description: 'Bedrock access key id; the secret stays in the sealed key slot.' }
+        vertex_project: { type: string, maxLength: 120, description: 'Vertex project; the service-account JSON stays in the sealed key slot.' }
+        vertex_location: { type: string, maxLength: 60, description: 'Vertex location.' }
+        embeddings_endpoint_url: { type: string, maxLength: 200, description: 'Separate embeddings endpoint (0.15.12411), e.g. Voyage AI beside Anthropic; empty = embeddings go to the provider endpoint.' }
+        embeddings_key_fallback: { type: boolean, description: 'Explicit fallback (0.15.12411, default on): with no dedicated embeddings key, the provider key is sent only to a same-origin embeddings endpoint, never to another origin.' }
+        discovery_field_map: { type: object, additionalProperties: { type: string, maxLength: 120 }, description: 'Custom field mapping for discovered models (display name, capabilities and custom fields); the native id is never replaced.' }
+        speech_model: { type: string, maxLength: 120, description: 'Transcription model; empty = provider default.' }
+        tts_model: { type: string, maxLength: 120, description: 'Text-to-speech model; empty = provider default.' }
+        tts_voice: { type: string, maxLength: 60, description: 'Text-to-speech voice.' }
+        local_fallbacks: { type: array, items: { type: object, required: [endpoint_url, default_model], properties: { endpoint_url: { type: string, maxLength: 200 }, default_model: { type: string, maxLength: 120 } } }, description: 'Extra local fallback endpoints tried in order.' }
     AiConfig:
       type: object
       required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact, retention_days]
@@ -80124,6 +80314,15 @@ components:
             doc_reading: { type: boolean }
             ask: { type: boolean, description: 'The free-form ask over the record reader (0.15.9588).' }
             doc_pdf: { type: boolean, description: 'PDF reading in /ai/doc-reading, up to 50 pages with file and page citations (0.15.9733; needs doc_reading on too; default off).' }
+            ask_memory: { type: boolean, description: 'Ask memory (default off).' }
+            semantic_index: { type: boolean, description: 'Semantic index over embeddings (default off; enabling needs a fresh embeddings test for the saved fingerprint).' }
+            visual_inspection: { type: boolean, description: 'Visual inspection drafts for human decision (default off).' }
+            report_summary: { type: boolean, description: 'Report Center summary (default off).' }
+            report_anomaly: { type: boolean, description: 'Report Center anomaly notes (default off).' }
+            report_variance: { type: boolean, description: 'Report Center variance notes (default off).' }
+            report_nl_query: { type: boolean, description: 'Report Center natural-language query (default off).' }
+            speech: { type: boolean, description: 'Transcription and text-to-speech (default off; enabling needs a fresh speech test for the saved fingerprint).' }
+            live_translation: { type: boolean, description: 'Live translation (default off).' }
         per_user_daily: { type: integer, minimum: 1, maximum: 1000 }
         global_daily: { type: integer, minimum: 1, maximum: 100000 }
         keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
@@ -80300,6 +80499,10 @@ components:
             can_edit: { type: boolean }
             has_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } } }
             usage: { type: object, properties: { today: { type: integer }, mine_today: { type: integer } } }
+            has_embeddings_key: { type: object, properties: { local: { type: boolean }, external: { type: boolean } }, description: 'A dedicated embeddings key is sealed per provider (0.15.12411).' }
+            embeddings_key_source: { type: object, properties: { local: { type: string, enum: [dedicated, provider_fallback, provider, none] }, external: { type: string, enum: [dedicated, provider_fallback, provider, none] } }, description: 'Where each provider embeddings key comes from (0.15.12411).' }
+            provider_fingerprints: { type: object, properties: { local: { type: string, pattern: '^[0-9a-f]{64}$' }, external: { type: string, pattern: '^[0-9a-f]{64}$' } }, description: 'SHA-256 fingerprint of each saved provider configuration including a hash of the sealed key ciphertext (never the secret); every test door requires it and activation requires a fresh successful test for it.' }
+            provider_presets: { type: array, items: { type: object, required: [key, kind, style, endpoint_url], properties: { key: { type: string }, kind: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, openrouter, anthropic, azure_openai, gemini, bedrock, vertex] }, endpoint_url: { type: string }, region: { type: string }, vertex_location: { type: string } } }, description: 'The one server provider preset catalogue; clients render it, never copy it.' }
       description: '0.15.9892. Setting `ai.config` (migration 1661).'
     AiCallRow:
       type: object

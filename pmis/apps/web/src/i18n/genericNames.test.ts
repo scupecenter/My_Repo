@@ -38,6 +38,9 @@ const ALLOW = new Set([
   'maps.google_enabled', 'maps.google_key', 'maps.google_key_bad', 'maps.google_needs_key', 'maps.google_layer',
   'maps.geocoding_provider_google', 'maps.geocoding_test_note', 'maps.geocoding_none',
   'gis.provider_google', 'gis.provider_note',
+  // AI provider adapters (12411): provider labels for the external model providers; they keep
+  // their own names in the settings screen, not our product naming.
+  'aiset.preset_vertex', 'aiset.vertex_project', 'emailchan.vertex_project',
   // External tracker sync (9625, #4303): provider labels for the external tracker; it keeps its own name, not our product naming.
   'extint.jira_auth_email', 'extint.jira_webhook_enabled', 'extint.jira_webhook_url',
   'extint.jira_webhook_registrations', 'extint.jira_webhook_hint', 'extint.jira_webhook_register',

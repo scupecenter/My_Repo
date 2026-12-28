@@ -7,7 +7,7 @@ import {
   useAskThreads, useDropAskThread, useShareAskAnswer, type AskContext, type AskExperience,
   type AskSurface, type AskVisibility,
 } from '@/api/ask';
-import { useAiAskAvailability } from '@/api/ai';
+import { useAiAskAvailability, useAiSynthesize, useAiTranscribe, useAiTranslate } from '@/api/ai';
 import { ApiError } from '@/api/client';
 import { useMe } from '@/api/hooks';
 import { useMessageThreads } from '@/api/msg';
@@ -38,6 +38,42 @@ import '../styles/connect.css';
  */
 export function openAsk(context?: AskContext) {
   window.dispatchEvent(new CustomEvent<AskContext>('ask:open', { detail: context ?? {} }));
+}
+
+/** Item 19: the assistant context of the screen the person is on (Dashboard, a project, a
+ * register), derived in this one place from the route. It grants nothing: the server re-checks
+ * project membership (project_id), rights and row security, and a forged id never widens scope.
+ * Only allowlisted filter parameters travel; a non-UUID project segment is named as an entity,
+ * never sent as project_id (which the server validates as a UUID). */
+const ASK_FILTER_PARAMS = ['state', 'status', 'region', 'site_code', 'register_key', 'record_type', 'q'] as const;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function askContextFor(pathname: string, search = ''): AskContext {
+  const params = new URLSearchParams(search);
+  const filters: Record<string, string> = {};
+  for (const k of ASK_FILTER_PARAMS) {
+    const v = params.get(k);
+    if (v) filters[k] = v.slice(0, 200);
+  }
+  const period = params.get('period')?.slice(0, 60) || undefined;
+  const base: AskContext = { surface: askSurfaceFor(pathname), screen: pathname.slice(0, 120),
+    ...(Object.keys(filters).length ? { filters } : {}), ...(period ? { period } : {}) };
+  if (/^\/dashboard(\/|$)/.test(pathname) || pathname === '/pmo/dashboards')
+    return { ...base, surface: 'dashboard' };
+  const reg = pathname.match(/^\/registers(?:\/([^/]+))?(?:\/records\/([^/]+))?/);
+  if (reg) {
+    const key = reg[1] ? decodeURIComponent(reg[1]) : undefined;
+    return { ...base, surface: 'register',
+      filters: { ...filters, ...(key ? { register_key: key.slice(0, 200) } : {}) },
+      ...(reg[2] ? { entity: { kind: 'register-record', id: decodeURIComponent(reg[2]).slice(0, 64) } } : {}) };
+  }
+  const proj = pathname.match(/^\/(?:pmo\/)?projects(?:\/([^/]+))?/);
+  if (proj) {
+    const id = proj[1] ? decodeURIComponent(proj[1]) : undefined;
+    return { ...base, surface: 'project',
+      ...(id && UUID_RE.test(id) ? { project_id: id } : {}),
+      ...(id && !UUID_RE.test(id) ? { entity: { kind: 'project', id: id.slice(0, 64) } } : {}) };
+  }
+  return base;
 }
 
 export function askSurfaceFor(pathname: string): AskSurface {
@@ -154,13 +190,13 @@ export function AskButton({ slot = 'header_end' }: { slot?: 'header_start' | 'he
         || (visibility.shortcut === 'alt+a' && e.altKey && !e.ctrlKey && !e.metaKey && key === 'a');
       if (!hit) return;
       e.preventDefault();
-      setContext({ surface, screen: loc.pathname });
+      setContext(askContextFor(loc.pathname, loc.search));
       setSeed(null);
       setOpen((v) => !v);
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [owner, visible, visibility.shortcut, surface, loc.pathname, presence]);
+  }, [owner, visible, visibility.shortcut, surface, loc.pathname, loc.search, presence]);
   useEffect(() => {
     if (!panelOpen) return;
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { setSeed(null); setOpen(false); } };
@@ -268,7 +304,7 @@ export function AskNavEntry({ variant }: { variant: 'tabbar' | 'drawer' }) {
   if (!visible || !experience.mobile_entry || presence.show !== 'full'
     || presence.mobileEntry === 'hidden' || isAskExcluded(presence, surface)
     || (variant === 'tabbar' && keyboardOpen)) return null;
-  const open = () => openAsk({ surface, screen: loc.pathname });
+  const open = () => openAsk(askContextFor(loc.pathname, loc.search));
   if (variant === 'drawer') {
     return (
       <button type="button" className="btn m-2 min-h-11 justify-start md:hidden" data-testid="ask-drawer-entry"
@@ -318,7 +354,7 @@ export function AskContextBar() {
         className="btn min-h-11"
         data-testid="ask-contextual"
         aria-label={t('ask.contextual_label', { surface: t(`ask.surface_${surface}`, { defaultValue: surface }) })}
-        onClick={() => openAsk({ surface, screen: loc.pathname, selection })}
+        onClick={() => openAsk({ ...askContextFor(loc.pathname, loc.search), selection })}
       >
         <Sparkles size={16} aria-hidden />
         {t('ask.contextual')}
@@ -364,6 +400,10 @@ function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: stri
   const features = useConnectAskFeatures();
   const messages = useAskMessages(threadId);
   const ask = useAskQuestion();
+  const transcribe = useAiTranscribe();
+  const synthesize = useAiSynthesize();
+  const translate = useAiTranslate();
+  const [speechError, setSpeechError] = useState(false);
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
   const rows = messages.data ?? [];
@@ -407,6 +447,34 @@ function AskConversation({ threadId, fresh, onOpened, onBack }: { threadId: stri
         {noAccess && <p role="alert" className="text-sm text-lateInk" data-testid="ask-no-access">{t('ask.no_access')}</p>}
         {capped && <p role="alert" className="text-sm text-lateInk" data-testid="ask-capped">{t('ask.capped')}</p>}
         <div ref={endRef} />
+      </div>
+      {/* Package 43 public use (not Settings): transcribe an audio file into
+          the box, translate the box text, or listen to it (TTS). The server
+          gates speech/live_translation (OFF by default) and ai.view. */}
+      <div className="flex flex-wrap items-center gap-1 p-1" data-testid="ask-speech-tools">
+        <label className="btn btn-sm">
+          {t('aiset.speech_transcribe')}
+          <input type="file" accept="audio/*" className="hidden" data-testid="ask-speech-file" disabled={transcribe.isPending}
+            onChange={(e) => {
+              const f = e.target.files?.[0]; e.target.value = '';
+              if (!f) return;
+              setSpeechError(false);
+              void f.arrayBuffer().then((buf) => {
+                let bin = ''; const bytes = new Uint8Array(buf);
+                for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+                transcribe.mutate({ audio_base64: btoa(bin), file_name: f.name, content_type: f.type || 'audio/webm' },
+                  { onSuccess: (r) => setText(r.text.slice(0, 2000)), onError: () => setSpeechError(true) });
+              }).catch(() => setSpeechError(true));
+            }} />
+        </label>
+        <button type="button" className="btn btn-sm" data-testid="ask-speech-translate" disabled={!text.trim() || translate.isPending}
+          onClick={() => { setSpeechError(false); translate.mutate({ text: text.trim(), target_language: i18n.language === 'ar' ? 'en' : 'ar' },
+            { onSuccess: (r) => setText(r.text.slice(0, 2000)), onError: () => setSpeechError(true) }); }}>{t('aiset.f_live_translation')}</button>
+        <button type="button" className="btn btn-sm" data-testid="ask-speech-listen" disabled={!text.trim() || synthesize.isPending}
+          onClick={() => { setSpeechError(false); synthesize.mutate({ text: text.trim() },
+            { onSuccess: (r) => { void new Audio(`data:${r.content_type};base64,${r.audio_base64}`).play().catch(() => setSpeechError(true)); },
+              onError: () => setSpeechError(true) }); }}>{t('aiset.speech_listen')}</button>
+        {speechError && <p role="alert" className="text-sm text-lateInk" data-testid="ask-speech-error">{t('aiset.speech_failed')}</p>}
       </div>
       <div className="flex items-center gap-1 p-1">
         <input className="input flex-1" data-testid="ask-input" maxLength={2000} placeholder={t('ask.placeholder')} value={text}

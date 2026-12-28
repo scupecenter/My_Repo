@@ -517,6 +517,21 @@ interface AiProviderCfg {
   default_model: string;
   timeout_ms: number;
   embeddings_model: string;
+  /** 12411 provider adapters (plain settings, never secrets): wire style, Bedrock region + access
+   * key id, Vertex project + location, separate embeddings endpoint. */
+  style?: string;
+  region?: string;
+  access_key_id?: string;
+  vertex_project?: string;
+  vertex_location?: string;
+  embeddings_endpoint_url?: string;
+  /** 12411: explicit same-origin fallback to the provider key when no dedicated embeddings key
+   * is sealed (default on; the provider key never travels to another origin). */
+  embeddings_key_fallback?: boolean; discovery_field_map?: Record<string, string>;
+  speech_model?: string;
+  tts_model?: string;
+  tts_voice?: string;
+  local_fallbacks?: { endpoint_url: string; default_model: string }[];
 }
 export interface AiConfig {
   access: 'off' | 'read' | 'read_write';
@@ -524,7 +539,7 @@ export interface AiConfig {
   providers: { local: AiProviderCfg; external: AiProviderCfg };
   external_allowed: boolean;
   fallback: boolean;
-  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; doc_pdf: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean; report_summary: boolean; report_anomaly: boolean; report_variance: boolean; report_nl_query: boolean };
+  features: { draft_text: boolean; summarize: boolean; nl_search: boolean; data_quality: boolean; doc_reading: boolean; doc_pdf: boolean; ask: boolean; ask_memory: boolean; semantic_index: boolean; visual_inspection: boolean; report_summary: boolean; report_anomaly: boolean; report_variance: boolean; report_nl_query: boolean; speech: boolean; live_translation: boolean };
   per_user_daily: number;
   global_daily: number;
   keep_text: boolean;
@@ -598,6 +613,12 @@ export interface AiState extends AiConfig {
   version: number;
   can_edit: boolean;
   has_key: { local: boolean; external: boolean };
+  /** 12411: the independent embeddings key slot and the source an embeddings call would use. */
+  has_embeddings_key?: { local: boolean; external: boolean };
+  provider_fingerprints?: { local: string; external: string };
+  /** The one provider preset catalogue, served by the API (never copied in the web). */
+  provider_presets?: { key: string; kind: AiProviderKind; style: string; endpoint_url: string; region?: string; vertex_location?: string }[];
+  embeddings_key_source?: { local: 'dedicated' | 'provider_fallback' | 'provider' | 'none'; external: 'dedicated' | 'provider_fallback' | 'provider' | 'none' };
   usage: { today: number; mine_today: number };
   semantic?: AiSemanticState | null;
   visual?: AiVisualState | null;

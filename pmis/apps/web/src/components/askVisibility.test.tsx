@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
-import { AskButton, AskContextBar, AskNavEntry, askSurfaceFor } from './AskPanel';
+import { AskButton, AskContextBar, AskNavEntry, askContextFor, askSurfaceFor } from './AskPanel';
 import { CommandPalette } from './CommandPalette';
 import { Shell } from './Shell';
 import { Ask } from '@/pages/Ask';
@@ -61,6 +61,21 @@ describe('Ask visibility on every surface (9939)', () => {
     expect(askSurfaceFor('/admin/settings/ai')).toBe('settings');
     expect(askSurfaceFor('/sites/new')).toBe('forms');
     expect(askSurfaceFor('/map')).toBe('maps');
+  });
+
+  it('assistant context carries Dashboard, project and register scope (item 19)', () => {
+    expect(askContextFor('/dashboard', '?region=north&token=secret')).toEqual(
+      { surface: 'dashboard', screen: '/dashboard', filters: { region: 'north' } });
+    const pid = '123e4567-e89b-12d3-a456-426614174000';
+    expect(askContextFor(`/projects/${pid}`)).toEqual(
+      { surface: 'project', screen: `/projects/${pid}`, project_id: pid });
+    expect(askContextFor(`/pmo/projects/${pid}`)).toMatchObject({ surface: 'project', project_id: pid });
+    expect(askContextFor('/projects/not-a-uuid')).toEqual(
+      { surface: 'project', screen: '/projects/not-a-uuid', entity: { kind: 'project', id: 'not-a-uuid' } });
+    expect(askContextFor('/registers/issues', '?status=open')).toEqual(
+      { surface: 'register', screen: '/registers/issues', filters: { status: 'open', register_key: 'issues' } });
+    expect(askContextFor('/registers/issues/records/abc')).toMatchObject(
+      { surface: 'register', filters: { register_key: 'issues' }, entity: { kind: 'register-record', id: 'abc' } });
   });
 
   it('off by default: no header entry, no navigation entry, no contextual bar, no floating entry', async () => {

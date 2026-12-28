@@ -40,9 +40,50 @@ export class AiSettingsController {
     return r;
   }
 
+  /** Packages 13/38/43 catalog surface: tab 4 entries + provider presets. */
+  @Get("settings/ai/catalog")
+  async catalog() { return this.svc.connectorCatalog(); }
+
+  /** Point 9 Report Center rows for the AI packages. */
+  @Get("settings/ai/report-center")
+  async reportCenter() { return this.svc.reportCenter(); }
+
+  /** Point 9 Connect mobile summary for the AI screen. */
+  @Get("settings/ai/mobile-summary")
+  async mobileSummary() { return this.svc.mobileSummary(); }
+
   @Put("settings/ai/key")
   async setKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
     return this.svc.setKey(auth, body);
+  }
+
+  /** 12411: POST /settings/ai/key/clear (delete the sealed provider key, audited; embeddings slot untouched). */
+  @Post("settings/ai/key/clear")
+  @HttpCode(200)
+  async clearKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
+    return this.svc.clearKey(auth, body);
+  }
+
+  /** 12411: PUT /settings/ai/embeddings-key (the independent sealed embeddings key slot, write-only). */
+  @Put("settings/ai/embeddings-key")
+  async setEmbeddingsKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
+    return this.svc.setEmbeddingsKey(auth, body);
+  }
+
+  /** 12411: POST /settings/ai/embeddings-key/clear (delete the sealed embeddings key, audited). */
+  @Post("settings/ai/embeddings-key/clear")
+  @HttpCode(200)
+  async clearEmbeddingsKey(@Auth() auth: AuthContext, @Body() body: unknown): Promise<AiState> {
+    return this.svc.clearEmbeddingsKey(auth, body);
+  }
+
+  /** 12411: POST /settings/ai/embeddings/test (one fixed embeddings ping, admin + step-up,
+   * external lock applies; reports the key source actually used). */
+  @ExternalCall()
+  @Post("settings/ai/embeddings/test")
+  @HttpCode(200)
+  async testEmbeddings(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.testEmbeddings(auth, body);
   }
 
   @ExternalCall()
@@ -50,6 +91,44 @@ export class AiSettingsController {
   async test(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.testConnection(auth, body);
   }
+
+  /** 12411: POST /settings/ai/discover-models (the saved provider's own model list, admin + step-up,
+   * external lock applies; names only, saving stays the guarded config door). */
+  @ExternalCall()
+  @Post("settings/ai/discover-models")
+  @HttpCode(200)
+  async discoverModels(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.discoverModels(auth, body);
+  }
+
+  /** Package 43: POST /settings/ai/speech/transcribe (Whisper STT / translate). */
+  @ExternalCall()
+  @Post("settings/ai/speech/transcribe")
+  @HttpCode(200)
+  async transcribe(@Body() body: unknown) { return this.svc.transcribe(body); }
+
+  /** Package 43: POST /settings/ai/speech/synthesize (TTS). */
+  @ExternalCall()
+  @Post("settings/ai/speech/synthesize")
+  @HttpCode(200)
+  async synthesize(@Body() body: unknown) { return this.svc.synthesize(body); }
+
+  /** Package 43: POST /settings/ai/translate (live translation). */
+  @ExternalCall()
+  @Post("settings/ai/translate")
+  @HttpCode(200)
+  async translateLive(@Body() body: unknown) { return this.svc.translateLive(body); }
+
+  /** Package 43: POST /settings/ai/speech/test (admin + step-up). */
+  @ExternalCall()
+  @Post("settings/ai/speech/test")
+  @HttpCode(200)
+  async testSpeech(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.testSpeech(auth, body); }
+
+  /** Packages 13/38: POST /settings/ai/delete-config (complete delete, audited). */
+  @Post("settings/ai/delete-config")
+  @HttpCode(200)
+  async deleteConfig(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.deleteConfig(auth, body); }
 
   @Get("settings/ai/analytics")
   async analytics(@Query("day") day: string | undefined) {

@@ -1,9 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
+import {
+  MOBILE_AI_SURFACE, mobileAiSummaryView, mobileSpeechSavePlan,
+} from '../../../connectmobile/src/ai-mobile';
 import type { AiSemanticSettings, AiSemanticState, AiVisualInspection, AiVisualSettings, AiVisualState, AiVisualStats, AiCallRow, AiConfig, AiState } from './types';
 
 /** 0.15.1661 (migration 1661): the AI connection (Settings > AI), access off by default; a provider key is write-only; the calls page is the per-use audit. */
 export const useAiState = () => useQuery({ queryKey: ['ai-config'], queryFn: () => api.get<AiState>('/settings/ai') });
+/** Packages 13/38/43 catalog surface: tab 4 entries + every provider preset (Bedrock/Vertex included), presence only. */
+export interface AiCatalog {
+  surface: 'catalog'; tab: 4; label_en: string; label_ar: string;
+  connectors: { id: string; package: number; tab: 4; default_enabled: false; settings_key: string; screen: string }[];
+  provider_presets: { key: string; kind: 'local' | 'external'; style: string; endpoint_url: string; region?: string; vertex_location?: string }[];
+  access: string; enabled: boolean; has_key: { local: boolean; external: boolean };
+}
+export const useAiCatalog = () => useQuery({ queryKey: ['ai-catalog'], queryFn: () => api.get<AiCatalog>('/settings/ai/catalog') });
+/** Mobile AI summary (packages 13/38/43): state and key presence only, shaped by the one mobile view. */
+export const useAiMobileSummary = () => useQuery({
+  queryKey: ['ai-mobile-summary'], retry: false,
+  queryFn: async () => mobileAiSummaryView(await api.get<Parameters<typeof mobileAiSummaryView>[0]>(MOBILE_AI_SURFACE.summary.path)),
+});
+/** Packages 13/38/43 Report Center rows: live state and usage, no secret, no prompt text. */
+export interface AiReportCenter {
+  surface: 'report_center';
+  rows: { connector: string; package: number; tab: 4; provider: 'local' | 'external'; access: string; enabled: boolean; has_key: boolean; has_embeddings_key: boolean; fingerprint: string | null }[];
+  usage: unknown; features: Record<string, boolean>;
+}
+export const useAiReportCenter = () => useQuery({ queryKey: ['ai-report-center'], queryFn: () => api.get<AiReportCenter>('/settings/ai/report-center') });
 export const useSetAiConfig = () => {
   const qc = useQueryClient();
   return useMutation<AiState, ApiError, { version: number; config: AiConfig; reason: string }>({
@@ -16,9 +39,65 @@ export const useSetAiKey = () => {
     mutationFn: (body) => api.put('/settings/ai/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
+/** 12411: delete the sealed provider key (the embeddings key slot is untouched). */
+export const useClearAiKey = () => {
+  const qc = useQueryClient();
+  return useMutation<AiState, ApiError, { provider: 'local' | 'external'; reason: string }>({
+    mutationFn: (body) => api.post('/settings/ai/key/clear', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+/** 12411: the independent sealed embeddings key slot (set/replace, clear, test). */
+export const useSetAiEmbeddingsKey = () => {
+  const qc = useQueryClient();
+  return useMutation<AiState, ApiError, { provider: 'local' | 'external'; key: string; reason: string }>({
+    mutationFn: (body) => api.put('/settings/ai/embeddings-key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+export const useClearAiEmbeddingsKey = () => {
+  const qc = useQueryClient();
+  return useMutation<AiState, ApiError, { provider: 'local' | 'external'; reason: string }>({
+    mutationFn: (body) => api.post('/settings/ai/embeddings-key/clear', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+interface AiEmbeddingsTestResult { ok: true; provider: 'local' | 'external'; model: string; source: string; dimensions: number; ms: number }
+export const useTestAiEmbeddings = () => useMutation<AiEmbeddingsTestResult, ApiError, { provider: 'local' | 'external'; fingerprint: string }>({
+  mutationFn: (body) => api.post('/settings/ai/embeddings/test', { body }),
+});
 export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
-export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
+export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external'; fingerprint: string }>({
   mutationFn: (body) => api.post('/settings/ai/test', { body }),
+});
+/** 12411: the saved provider's own model list (discovery), when it offers one. */
+interface AiDiscoverResult { ok: true; provider: 'local' | 'external'; style: string; models: string[]; catalogue: { id: string; name: string; owner: string; context_tokens: number | null; capabilities: string[]; status: string }[]; conflicts: { id: string; field: string; kept: string; rejected: string }[]; pages: number; truncated: boolean; applied: unknown; fingerprint: string; ms: number }
+export const useDiscoverAiModels = () => useMutation<AiDiscoverResult, ApiError, { provider: 'local' | 'external'; fingerprint: string }>({
+  mutationFn: (body) => api.post('/settings/ai/discover-models', { body }),
+});
+export const useDeleteAiConfig = () => {
+  const qc = useQueryClient();
+  return useMutation<AiState, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/ai/delete-config', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
+  });
+};
+export const useTestAiSpeech = () => useMutation<{ ok: true; provider: 'local' | 'external'; model: string; ms: number }, ApiError, { provider: 'local' | 'external'; fingerprint: string }>({
+  mutationFn: (body) => api.post('/settings/ai/speech/test', { body }),
+});
+export const useAiTranscribe = () => useMutation<{ text: string; language: string | null; meeting_id: string | null; voice_note_id: string | null; persisted: { voice_note: unknown; meeting_artifact: unknown; voice_note_truncated: boolean } }, ApiError, { audio_base64: string; file_name?: string; content_type?: string; language?: string; translate?: boolean; meeting_id?: string; voice_note_id?: string; consent_all_participants?: boolean }>({
+  mutationFn: (body) => {
+    const plan = mobileSpeechSavePlan({
+      meetingId: body.meeting_id, voiceNoteId: body.voice_note_id,
+      consentAllParticipants: body.consent_all_participants,
+    });
+    if ((body.meeting_id || body.voice_note_id) && !plan.save) {
+      return Promise.reject(new Error(plan.reason ?? 'consent_required'));
+    }
+    return api.post(MOBILE_AI_SURFACE.transcribe.path, { body });
+  },
+});
+export const useAiSynthesize = () => useMutation<{ audio_base64: string; content_type: string }, ApiError, { text: string; voice?: string }>({
+  mutationFn: (body) => api.post(MOBILE_AI_SURFACE.synthesize.path, { body }),
+});
+export const useAiTranslate = () => useMutation<{ text: string; target_language: string }, ApiError, { text: string; target_language: string }>({
+  mutationFn: (body) => api.post(MOBILE_AI_SURFACE.translate.path, { body }),
 });
 export const useAiCalls = (enabled: boolean) => useQuery({
   queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),

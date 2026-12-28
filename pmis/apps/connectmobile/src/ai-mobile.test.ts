@@ -9,6 +9,9 @@ import {
   mobileApprovalDecision,
   mobileDraftSavePlan,
   mobileNotificationVerdict,
+  MOBILE_AI_SURFACE,
+  mobileAiSummaryView,
+  mobileSpeechSavePlan,
   offlineSyncPlan,
   operationsHandoff,
   operationsProgress,
@@ -187,5 +190,28 @@ describe('MOB-18 real-device acceptance matrix and gate', () => {
     })));
     assert.equal(signed.accepted, true);
     assert.equal(signed.passedRealDeviceCases, matrix.length);
+  });
+});
+
+
+describe('packages 13/38/43 mobile AI surface', () => {
+  it('Ask/speech use the one server engine, OFF by default, can_execute false', () => {
+    assert.equal(MOBILE_AI_SURFACE.ask.path, '/ai/ask');
+    assert.equal(MOBILE_AI_SURFACE.ask.canExecute, false);
+    assert.equal(MOBILE_AI_SURFACE.ask.humanApprovalRequired, true);
+    assert.equal(MOBILE_AI_SURFACE.transcribe.path, '/settings/ai/speech/transcribe');
+    assert.equal(MOBILE_AI_SURFACE.transcribe.defaultOff, true);
+    assert.deepEqual(MOBILE_AI_SURFACE.transcribe.saveTargets, ['meeting_id', 'voice_note_id']);
+    assert.equal(MOBILE_AI_SURFACE.providerSettings.secretsOnDevice, false);
+    assert.equal(MOBILE_AI_SURFACE.summary.path, '/settings/ai/mobile-summary');
+    assert.deepEqual(mobileAiSummaryView({ access: 'read', enabled: true, provider: 'external',
+      features: { speech: true, ask: true, draft_text: false },
+      has_key: { local: false, external: true } }),
+      { access: 'read', enabled: true, provider: 'external',
+        featuresOn: ['ask', 'speech'], hasKey: { local: false, external: true } });
+    assert.equal(mobileAiSummaryView({}).access, 'off');
+    assert.deepEqual(mobileSpeechSavePlan({ meetingId: 'm1' }), { save: false, reason: 'consent_required' });
+    assert.deepEqual(mobileSpeechSavePlan({ meetingId: 'm1', consentAllParticipants: true }), { save: true });
+    assert.deepEqual(mobileSpeechSavePlan({ voiceNoteId: 'v1' }), { save: true });
   });
 });

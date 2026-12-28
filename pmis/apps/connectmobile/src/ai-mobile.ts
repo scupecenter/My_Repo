@@ -330,3 +330,49 @@ export function deepLinkGate(input: {
   }
   return { open: true };
 }
+
+// ------------------------------------------------- packages 13/38/43 surface
+/**
+ * The mobile AI surface is the same one engine as web (Settings > AI is the
+ * only provider catalogue and sealed-secret surface; the phone never holds a
+ * provider key). Ask and speech run through the server doors below with
+ * ai.view, the Ask scopes/ceilings, hard can_execute=false and human
+ * approval for any write; transcription can save to a meeting (with
+ * all-participants consent) or a voice note through their owning doors.
+ */
+export const MOBILE_AI_SURFACE = {
+  ask: { method: 'POST', path: '/ai/ask', permission: 'ai.view', canExecute: false, humanApprovalRequired: true },
+  transcribe: {
+    method: 'POST', path: '/settings/ai/speech/transcribe', permission: 'ai.view',
+    feature: 'speech', defaultOff: true, saveTargets: ['meeting_id', 'voice_note_id'],
+    meetingConsentField: 'consent_all_participants',
+  },
+  synthesize: { method: 'POST', path: '/settings/ai/speech/synthesize', permission: 'ai.view', feature: 'speech', defaultOff: true },
+  translate: { method: 'POST', path: '/settings/ai/translate', permission: 'ai.view', feature: 'live_translation', defaultOff: true },
+  providerSettings: { surface: 'settings_ai', catalogue: 'server_provider_presets', secretsOnDevice: false },
+  summary: { method: 'GET', path: '/settings/ai/mobile-summary', permission: 'ai.view', secretsOnDevice: false },
+} as const;
+
+export function mobileSpeechSavePlan(input: {
+  meetingId?: string; voiceNoteId?: string; consentAllParticipants?: boolean;
+}): { save: boolean; reason?: 'consent_required' } {
+  if (input.meetingId && !input.consentAllParticipants) return { save: false, reason: 'consent_required' };
+  return { save: Boolean(input.meetingId || input.voiceNoteId) };
+}
+
+/** The mobile-summary reply as the phone renders it: state and key
+ * presence only; a secret value in the reply is dropped, never shown. */
+export function mobileAiSummaryView(input: {
+  access?: unknown; enabled?: unknown; provider?: unknown;
+  features?: Record<string, unknown>; has_key?: { local?: unknown; external?: unknown };
+}): { access: string; enabled: boolean; provider: 'local' | 'external';
+     featuresOn: string[]; hasKey: { local: boolean; external: boolean } } {
+  return {
+    access: typeof input.access === 'string' ? input.access : 'off',
+    enabled: input.enabled === true,
+    provider: input.provider === 'external' ? 'external' : 'local',
+    featuresOn: Object.entries(input.features ?? {})
+      .filter(([, v]) => v === true).map(([k]) => k).sort(),
+    hasKey: { local: input.has_key?.local === true, external: input.has_key?.external === true },
+  };
+}
