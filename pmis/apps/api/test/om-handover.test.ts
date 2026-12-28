@@ -404,4 +404,14 @@ describe('AUTO-11 migration text (12842)', () => {
     expect(sql12842).not.toContain('pg_get_functiondef');
     expect(sql12842).not.toContain('pmis_definer');
   });
+  it('AUTO-11 tail 12892: asset_type from item_type, readiness current', () => {
+    const sql = readFileSync(resolve(__dirname, '../../../db/sql/12892_handover_assets_tail.sql'), 'utf8');
+    const mirror = readFileSync(
+      resolve(__dirname, '../prisma/migrations/12892_handover_assets_tail/migration.sql'), 'utf8');
+    expect(mirror).toBe(sql);
+    expect(sql).toContain('btrim(i.item_type)');
+    expect(sql).toContain('false, true, \'entry\'');
+    expect(sql).not.toContain('pg_get_functiondef');
+    expect(sql).not.toContain('pmis_definer');
+  });
 });
