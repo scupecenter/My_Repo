@@ -40,12 +40,12 @@ flowchart TB
   subgraph L3["Connect, notifications, AI, settings"]
     nconnect_framework["Connect integration framework<br/>merged"]
     nteams["Connect: Teams<br/>merged"]
-    nslack["Connect: Slack<br/>open #3883"]
+    nslack["Connect: Slack<br/>merged"]
     nzoom["Connect: Zoom<br/>merged"]
     ncalendar["Connect: Calendar sync<br/>open #3884"]
     nsharepoint["Connect: SharePoint and OneDrive<br/>merged"]
-    njira["Jira sync and template import<br/>open #3908"]
-    nerp["ERP template packs<br/>open #3790"]
+    njira["Jira sync and template import<br/>merged"]
+    nerp["ERP template packs<br/>merged"]
     nmsproject["MS Project and P6 sync<br/>open #3886"]
     nidentity["Single SSO stack: Entra, OIDC, SAML, SCIM<br/>merged"]
     nai_providers["AI provider adapters<br/>open #4056"]
@@ -61,7 +61,7 @@ flowchart TB
     nsession_security["Session cookies, rotation, limits, device and IP binding<br/>open #3378"]
     naccount_recovery["Account recovery, lock and administrative unlock<br/>open #3682"]
     npermissions_precedence["Declared permission precedence, tested<br/>open #3455"]
-    ncircuit_breaker["Circuit breaker and automatic dead-letter handling<br/>open #3896"]
+    ncircuit_breaker["Circuit breaker and automatic dead-letter handling<br/>merged"]
   end
   L2 --> L3
   subgraph L4["Platform and data"]
@@ -102,12 +102,12 @@ flowchart TB
 | Project execution (PMIS) | Projects, tasks and site workflow | merged | - |
 | Connect, notifications, AI, settings | Connect integration framework | merged | #4054 |
 | Connect, notifications, AI, settings | Connect: Teams | merged | #4055 |
-| Connect, notifications, AI, settings | Connect: Slack | open | #3883 |
+| Connect, notifications, AI, settings | Connect: Slack | merged | - |
 | Connect, notifications, AI, settings | Connect: Zoom | merged | #4052 |
 | Connect, notifications, AI, settings | Connect: Calendar sync | open | #3884 |
 | Connect, notifications, AI, settings | Connect: SharePoint and OneDrive | merged | #4302 |
-| Connect, notifications, AI, settings | Jira sync and template import | open | #3908 |
-| Connect, notifications, AI, settings | ERP template packs | open | #3790 |
+| Connect, notifications, AI, settings | Jira sync and template import | merged | - |
+| Connect, notifications, AI, settings | ERP template packs | merged | - |
 | Connect, notifications, AI, settings | MS Project and P6 sync | open | #3886 |
 | Connect, notifications, AI, settings | Single SSO stack: Entra, OIDC, SAML, SCIM | merged | #4058 |
 | Connect, notifications, AI, settings | AI provider adapters | open | #4056 |
@@ -123,7 +123,7 @@ flowchart TB
 | Connect, notifications, AI, settings | Session cookies, rotation, limits, device and IP binding | open | #3378 |
 | Connect, notifications, AI, settings | Account recovery, lock and administrative unlock | open | #3682 |
 | Connect, notifications, AI, settings | Declared permission precedence, tested | open | #3455 |
-| Connect, notifications, AI, settings | Circuit breaker and automatic dead-letter handling | open | #3896 |
+| Connect, notifications, AI, settings | Circuit breaker and automatic dead-letter handling | merged | - |
 | Platform and data | Web, API, published Worker and backup, OpenAPI | merged | - |
 | Platform and data | Unified engines, module boundaries, signed Excel engine | merged | - |
 | Platform and data | PostgreSQL, identity RLS, generated SQL/Prisma mirror | merged | - |
@@ -139,4 +139,4 @@ flowchart TB
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (29 merged, 24 open).
+Components: 53 (33 merged, 20 open).

@@ -7551,53 +7551,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Start the Entra ID sign-in (redirect), optionally from an identifier
-         * @description With `identifier` (email, 4-digit employee ID or E.164 phone) the API resolves it in the staff registry and keeps the
-         *     resolved registry email **server-side only**, in the OIDC `state`/session record. The registry email never appears in
-         *     the redirect: `login_hint` is sent to Entra only when the caller typed an email themselves (they already know it), and
-         *     that value is passed as typed, whether or not it matches. An employee ID or phone never becomes a `login_hint`, so an
-         *     unauthenticated caller cannot learn anyone's email. Status, headers and timing are the same whether or not the identifier
-         *     matches. The lookup is rate limited per IP and per identifier (429 `rate_limited`). On the callback, when the identifier
-         *     resolved to a registry row, the token account must equal that row's email or sign-in is refused and logged (ADR 0002 §9b).
-         *     Sham never stores passwords; local sign-in is deferred.
-         */
-        get: operations["authLogin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * OIDC redirect URI (server side)
-         * @description Validates `iss`, `aud`, `tid`, signature and, when `require_mfa` is on, `amr` contains `mfa`. Creates the user on first sign-in with status `pending_assignment`.
-         */
-        get: operations["authCallback"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/session": {
         parameters: {
             query?: never;
@@ -7656,66 +7609,6 @@ export interface paths {
          *     written to the System Log with a keyed hash of the ID only.
          */
         post: operations["linkEmployeeId"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/step-up": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Start a step-up re-authentication (redirect)
-         * @description Redirects to Entra with `prompt=login` and `max_age=0` (break-glass sessions get a TOTP page instead).
-         */
-        get: operations["startStepUp"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/step-up/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Step-up redirect URI (server side)
-         * @description Step-up redirect URI (server side)
-         */
-        get: operations["stepUpCallback"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/break-glass": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Break-glass local admin sign-in (internal network only)
-         * @description Accepted only from `internal_cidrs`. Every attempt is written to the System Log; success is audited as privileged and emailed to all System Admins. Locked 15 min after 5 failures.
-         */
-        post: operations["breakGlassLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11085,7 +10978,6 @@ export interface paths {
          * The presence heartbeat
          * @description 0.15.9875. Marks me active now (tab activity plus about 30s while visible, sent by the web client). A no-op that writes no row while the door is off; a held Busy or DND survives the touch.
          */
-        post: operations["touchMyPresence"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16562,26 +16454,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Settings visible to the caller (admin sees all keys)
-         * @description Settings visible to the caller (admin sees all keys)
-         */
-        get: operations["listSettings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/client-setup": {
         parameters: {
             query?: never;
@@ -19915,26 +19787,6 @@ export interface paths {
          * @description 0.15.9894. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
          */
         get: operations["getBiODataServiceDocument"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata/$metadata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The OData v4 CSDL metadata of the BI feed (0.15.9894)
-         * @description 0.15.9894. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
-         */
-        get: operations["getBiODataMetadata"];
         put?: never;
         post?: never;
         delete?: never;
@@ -27084,70 +26936,6 @@ export interface paths {
          * @description Draft only under the caller own permission and scope, enabled by the stored initiation_ai_draft_enabled admin setting. AI never commits, assigns, approves, submits, sends or activates.
          */
         post: operations["draftInitiationResourceAi"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/initiation-resource-drafts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List saved initiation resource AI drafts (12222)
-         * @description List saved initiation resource AI drafts (12222)
-         */
-        get: operations["listInitiationResourceDrafts"];
-        put?: never;
-        /**
-         * Save a governed initiation resource AI draft (INIT-AI, 12222)
-         * @description Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.
-         */
-        post: operations["createInitiationResourceDraft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/initiation-resource-drafts/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One saved initiation resource AI draft (12222)
-         * @description One saved initiation resource AI draft (12222)
-         */
-        get: operations["getInitiationResourceDraft"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo/initiation-resource-drafts/{id}/transition": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Review, approve, reject or undo an initiation resource AI draft (12222)
-         * @description Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.
-         */
-        post: operations["transitionInitiationResourceDraft"];
         delete?: never;
         options?: never;
         head?: never;
@@ -36895,169 +36683,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/generated-forms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Forms issued by the system
-         * @description Forms issued by the system
-         */
-        get: operations["listGeneratedForms"];
-        put?: never;
-        /**
-         * Prepare the record for a DN, RN, PAC, FAC or snag list
-         * @description DN and RN lines come from the warehouse (stock is reserved as "pending issue" or "pending return"). PAC computes the BoQ (DN minus RN) and attaches the site snags. FAC references its PAC. No number is consumed yet.
-         */
-        post: operations["prepareGeneratedForm"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/generated-forms/{form_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * One form
-         * @description One form
-         */
-        get: operations["getGeneratedForm"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Edit a prepared form (before generation)
-         * @description Edit a prepared form (before generation)
-         */
-        patch: operations["updateGeneratedForm"];
-        trace?: never;
-    };
-    "/generated-forms/{form_id}/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Generate the numbered PDF (template version recorded)
-         * @description Takes the next number from the form's sequence. Refused with 422 `open_snags` for a CW PAC while an open CW snag exists on the site (TE snags do not block it; a TE PAC is blocked by open TE snags the same way). The signed scan is then uploaded into the slot in `slot_id` and goes through the 3-level approval. Audited.
-         */
-        post: operations["generateFormPdf"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/generated-forms/{form_id}/void": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Void a wrong form with a reason, optionally reissue
-         * @description The number is never reused. With `reissue` a replacement is generated with a new number.
-         */
-        post: operations["voidGeneratedForm"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/generated-forms/{form_id}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Download the PDF (audited)
-         * @description Download the PDF (audited)
-         */
-        get: operations["downloadGeneratedForm"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/form-templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * HTML form templates and their versions
-         * @description HTML form templates and their versions
-         */
-        get: operations["listFormTemplates"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/form-templates/{form_kind}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Form kind. */
-                form_kind: components["parameters"]["FormKindPath"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Upload a new HTML template version
-         * @description The server checks the placeholders against `FormTemplate.placeholders`. Each generated PDF records the version it used; earlier PDFs are not regenerated.
-         */
-        post: operations["uploadFormTemplateVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/library/forms": {
         parameters: {
             query?: never;
@@ -39852,30 +39477,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/notification-preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * My channel preferences per kind
-         * @description My channel preferences per kind
-         */
-        get: operations["getNotificationPreferences"];
-        /**
-         * Replace my preferences
-         * @description Last write wins (personal setting, no ETag). A `locked` kind cannot be switched off (422 `validation_failed`).
-         */
-        put: operations["setNotificationPreferences"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/system-log": {
         parameters: {
             query?: never;
@@ -40072,111 +39673,6 @@ export interface paths {
          *     Procurement record (the financial summary is a separate, restricted card).
          */
         get: operations["getDashboardOps"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/milestone-pipeline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Milestone pipeline (counts per milestone, active workflow version per site)
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getMilestonePipeline"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/by-region": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Progress by region
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getKpiByRegion"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/delay-attribution": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Delay attribution by responsible party (weight set `delay_attribution`)
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getDelayAttribution"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/health-index": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Project health index (weight set `health_index`)
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getHealthIndex"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dashboard/final-closure": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Final Closure KPI: sites closed, % closed, pending CW FAC and TE FAC with age
-         * @deprecated
-         * @description Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller's regions with more detail. Not built.
-         */
-        get: operations["getFinalClosureKpi"];
         put?: never;
         post?: never;
         delete?: never;
