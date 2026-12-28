@@ -12,13 +12,29 @@ import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
 import { configureExcelSigningSecret } from './imports/excel-identity';
+import { configureProcessGates } from './common/process-gates';
+import { configureTrustAnchors } from './common/trust-anchors';
+import { configureScanConfig } from './common/scan-config';
+import { configureAiOperatorEnvLock } from './common/operator-lock';
+import { configureOcrLangPath } from './documents/ocr-extract';
 
 const API_PREFIX = 'api/v1';
 
 /** Builds the HTTP app. main.ts listens on it; the tests call it with a test configuration. */
 export async function createApp(config: AppConfig, opts: { logger?: boolean } = {}): Promise<NestExpressApplication> {
   // Template identity signing derives its key from the configured context key (see excel-identity).
-  configureExcelSigningSecret(config.contextKey);
+  configureExcelSigningSecret(config.contextKey, {
+    key: config.excelSigningKey,
+    oldKeys: config.excelSigningOldKeys,
+  });
+  // Infrastructure state parsed by loadConfig, installed once for the pure
+  // modules: process gates, trust anchors, scanner connection, the
+  // narrowing-only AI operator override and the OCR data directory.
+  configureProcessGates(config);
+  configureTrustAnchors(config.trustAnchors ?? {});
+  configureScanConfig(config.scan);
+  configureAiOperatorEnvLock(config.aiOperatorEnvLock ?? {});
+  configureOcrLangPath(config.ocrLangPath);
   const app = await NestFactory.create<NestExpressApplication>(appModuleFor(config), {
     logger: opts.logger === false ? false : ['error', 'warn', 'log'],
     bodyParser: true,

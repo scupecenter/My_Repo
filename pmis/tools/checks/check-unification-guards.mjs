@@ -24,6 +24,12 @@
  *     register_definitions / settings_registry and rendered by the one
  *     schema-driven component (RegistryKeyCards over the settings engine),
  *     not as a new page plus a new admin_set_* function.
+ *  5. Environment closure (items 334/335): no direct process.env reader in
+ *     api/src beyond the shrink-only processEnvFiles baseline (empty) and
+ *     the named processEnvInfraExceptions (config/config.ts loadConfig and
+ *     common/infra-env.ts for the standalone CLI). Functional values belong
+ *     in settings_registry; secret/infrastructure values are parsed by
+ *     loadConfig and installed at bootstrap.
  *  4. PMO facades (area 8): every pmo* API folder belongs to exactly one of
  *     the four domain facades (planning, governance, risk, reporting) in
  *     unification-baseline.json. Files stay where they are to avoid merge
@@ -197,6 +203,16 @@ export function checkUnification(root, baseline, archBaseline) {
     }
   }
 
+  // 5. Environment closure: functional values in settings_registry, secrets
+  // and infrastructure parsed by loadConfig only.
+  const envAllow = new Set([...(baseline.processEnvFiles || []), ...(baseline.processEnvInfraExceptions || [])]);
+  for (const f of apiFiles) {
+    const r = rel(f);
+    if (/process\.env\b/.test(read(f)) && !envAllow.has(r)) {
+      failures.push(`new direct process.env reader: ${r}; functional values go through settings_registry, secret/infrastructure values through loadConfig (APP_CONFIG)`);
+    }
+  }
+
   return failures;
 }
 
@@ -212,5 +228,5 @@ if (isMain) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log('unification guards OK: database door ratchet, single owner, schema-driven screens, PMO facades (decision 520)');
+  console.log('unification guards OK: database door ratchet, single owner, schema-driven screens, PMO facades, environment closure (decision 520, items 334/335)');
 }

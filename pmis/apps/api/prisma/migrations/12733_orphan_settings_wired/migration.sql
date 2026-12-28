@@ -50,3 +50,66 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION public.engines_dry_run_on() TO pmis_app;
   END IF;
 END $$;
+
+-- Env closure (items 334/335, Gemini 100% coding closure): the functional
+-- values that still lived in process.env move to settings_registry with
+-- Arabic/English labels and validation, each with a production consumer:
+--   engines.background_tick  -> Ai48Store.backgroundTick (per-group disable,
+--                               replacing AI48_TICK_DISABLED/PLC22_TICK_DISABLED)
+--   ai.actions.operator_lock -> aiActionsEnvLock via OpsLimitsService refresh
+--                               (replacing AI_ACTIONS_ENV_LOCK /
+--                               AI_ACTIONS_COST_CAP_PER_DAY /
+--                               AI_ACTIONS_CIRCUIT_BREAKER as the functional
+--                               value; the operator env stays narrowing-only)
+--   engines.kill_switch / engines.dry_run -> Ai48Store.backgroundTick and
+--                               GET /engines/switches (declared here; the
+--                               settings rows and reader functions are above)
+-- Secret/infrastructure values (encryption keys, database/storage/mail
+-- connections, trust-anchor paths, binary paths) are NOT registry values:
+-- loadConfig is their one reader and common/infra-env.ts the documented
+-- standalone-CLI exception; unification-baseline.json processEnvFiles is
+-- empty and processEnvInfraExceptions names exactly those two files.
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('engines.background_tick', '{"disabled_groups": []}'::jsonb,
+   'Background tick disable list: surface groups named here (or *) never run their background trigger tick.', now()),
+  ('ai.actions.operator_lock', '{"restricted": false, "circuit_open": false, "cost_cap_per_day": null}'::jsonb,
+   'AI actions operator lock: restricted or an open circuit forces suggest-only; cost_cap_per_day caps daily auto-execution cost (null = no cap).', now())
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('engines.kill_switch', 'engines', 'object', '{"enabled": false}'::jsonb, 'admin_save_setting', '/settings/registry',
+   'Engines kill switch: while enabled, engine consumers stop emitting and draining side effects (background trigger tick included). Off by default.',
+   'orphan settings wired (12733): env closure, consumer Ai48Store.backgroundTick + GET /engines/switches', now(), ARRAY['global'],
+   '{"required_keys":["enabled"]}'::jsonb,
+   '{"control":"json","section":"engines/switches","label_en":"Engines kill switch","label_ar":"مفتاح إيقاف المحركات","order":10}'::jsonb,
+   '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
+   '[{"surface":"api","route":"/engines/switches","en":"Engine switches state","ar":"حالة مفاتيح المحركات"},{"surface":"job","route":"background_tick","en":"Background trigger tick","ar":"نبضة مشغلات الخلفية"}]'::jsonb),
+  ('engines.dry_run', 'engines', 'object', '{"enabled": false}'::jsonb, 'admin_save_setting', '/settings/registry',
+   'Engines dry-run: while enabled, engine consumers report what they would do and write nothing (background trigger tick included). Off by default.',
+   'orphan settings wired (12733): env closure, consumer Ai48Store.backgroundTick + GET /engines/switches', now(), ARRAY['global'],
+   '{"required_keys":["enabled"]}'::jsonb,
+   '{"control":"json","section":"engines/switches","label_en":"Engines dry-run","label_ar":"التشغيل التجريبي للمحركات","order":11}'::jsonb,
+   '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
+   '[{"surface":"api","route":"/engines/switches","en":"Engine switches state","ar":"حالة مفاتيح المحركات"},{"surface":"job","route":"background_tick","en":"Background trigger tick","ar":"نبضة مشغلات الخلفية"}]'::jsonb),
+  ('engines.background_tick', 'engines', 'object', '{"disabled_groups": []}'::jsonb, 'admin_save_setting', '/settings/registry',
+   'Background tick disable list: surface groups named in disabled_groups (or * for all) never run their background trigger tick. Replaces the AI48_TICK_DISABLED and PLC22_TICK_DISABLED environment flags. Empty by default; at most 100 group names, each a group code.',
+   'orphan settings wired (12733): env closure, consumer Ai48Store.backgroundTick', now(), ARRAY['global'],
+   '{"required_keys":["disabled_groups"]}'::jsonb,
+   '{"control":"json","section":"engines/switches","label_en":"Background tick disabled groups","label_ar":"مجموعات نبضة الخلفية المعطلة","order":12}'::jsonb,
+   '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
+   '[{"surface":"job","route":"background_tick","en":"Background trigger tick","ar":"نبضة مشغلات الخلفية"}]'::jsonb),
+  ('ai.actions.operator_lock', 'ai', 'object', '{"restricted": false, "circuit_open": false, "cost_cap_per_day": null}'::jsonb, 'admin_save_setting', '/settings/registry',
+   'AI actions operator lock: restricted or circuit_open forces every capability to suggest-only; cost_cap_per_day (0 to 1000000000, null = no cap) stops auto execution past the daily cost cap. Replaces the AI_ACTIONS_ENV_LOCK, AI_ACTIONS_COST_CAP_PER_DAY and AI_ACTIONS_CIRCUIT_BREAKER environment values as the functional setting; the operator environment remains a narrowing-only override.',
+   'orphan settings wired (12733): env closure, consumer aiActionsEnvLock via OpsLimitsService refresh', now(), ARRAY['global'],
+   '{"required_keys":["restricted","circuit_open","cost_cap_per_day"]}'::jsonb,
+   '{"control":"json","section":"ai/actions","label_en":"AI actions operator lock","label_ar":"قفل مشغّل إجراءات الذكاء الاصطناعي","order":13}'::jsonb,
+   '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
+   '[{"surface":"api","route":"/ai/actions","en":"AI action mode decision","ar":"قرار وضع إجراء الذكاء الاصطناعي"}]'::jsonb)
+ON CONFLICT (key) DO UPDATE SET
+  group_name = EXCLUDED.group_name, kind = EXCLUDED.kind,
+  default_value = EXCLUDED.default_value, owner_door = EXCLUDED.owner_door,
+  screen = EXCLUDED.screen, description = EXCLUDED.description,
+  source = EXCLUDED.source, updated_at = now(), scopes = EXCLUDED.scopes,
+  validation = EXCLUDED.validation, editor = EXCLUDED.editor,
+  audit_policy = EXCLUDED.audit_policy, consumers = EXCLUDED.consumers;

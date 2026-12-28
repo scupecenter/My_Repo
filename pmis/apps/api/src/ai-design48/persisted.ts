@@ -5,6 +5,7 @@ import { ProblemException } from '../common/problem';
 import type { DbService } from '../db/db.service';
 import { beginContext } from '../common/session-context';
 import { jobEnabled } from '../jobs/job-gate';
+import { backgroundTickDisabled, parseBackgroundTickSettings } from '../common/engine-switches';
 
 /**
  * Persisted ai-design48 core (replaces the constants/JSON slice): hierarchical
@@ -105,10 +106,7 @@ export function claimBackgroundTick(key: string): boolean {
   return true;
 }
 export function releaseBackgroundTick(key: string): void { tickOwners.delete(key); }
-/** The process gates every background loop obeys (config jobsEnabled): api role = HTTP only, JOBS_ENABLED=false stops all. */
-export function backgroundJobsAllowed(): boolean {
-  return process.env.PROCESS_ROLE !== 'api' && process.env.JOBS_ENABLED !== 'false' && process.env.NODE_ENV !== 'test';
-}
+/** Process gates live in common/process-gates (installed from loadConfig at bootstrap); backgroundJobsAllowed is imported from there. */
 
 export class Ai48Store {
   constructor(
@@ -209,7 +207,16 @@ export class Ai48Store {
   /** Background trigger pass (SYS-09): signed job context, no UI needed. TEST2-20261218-29
    * (P02): the one ai48 tick is also a job_registry loop (code ai48_triggers, seeded in
    * migration 9982), so an admin can switch it off in Logs > Job runs with a reason. */
-  async backgroundTick(): Promise<void> {
+  async backgroundTick(group?: string): Promise<void> {
+    // Engine switches (12733): kill switch stops the tick, dry-run reports
+    // instead of writing, and a group named in engines.background_tick
+    // never ticks. Read from the database on every tick so an admin change
+    // applies without a restart; unreadable switches fail closed.
+    const sw = await this.db.client.$queryRaw<{ kill: boolean; dry: boolean; tick: unknown }[]>`
+      SELECT engines_kill_switch_on() AS kill, engines_dry_run_on() AS dry,
+             calc_setting('engines.background_tick', '{}'::jsonb) AS tick`;
+    if (sw[0]?.kill || sw[0]?.dry) return;
+    if (group && backgroundTickDisabled(parseBackgroundTickSettings(sw[0]?.tick), group)) return;
     if (this.cfg.jobName === 'ai48_triggers' && !(await jobEnabled(this.db, 'ai48_triggers'))) return;
     await this.db.client.$transaction(async (tx) => {
       await beginContext(tx, { jobName: this.cfg.jobName, via: 'job' });

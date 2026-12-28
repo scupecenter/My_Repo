@@ -1,5 +1,4 @@
 import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
-import { readEnvWithFallback } from '../common/env-fallback';
 import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-security';
 
 /**
@@ -10,9 +9,10 @@ import { excelSecuritySettings, type ExcelSecuritySettings } from './excel-secur
  * issuer and issue time — and the import engine verifies it before a single row is read. Editing the
  * hidden sheet, swapping a sheet, or reusing the identity of another template breaks the signature.
  *
- * Key: SHAM_EXCEL_SIGNING_KEY when the installer sets one; otherwise a key derived with HKDF from the
- * already-required server secret SHAM_CONTEXT_KEY (domain-separated, never the raw key). Rotation:
- * SHAM_EXCEL_SIGNING_OLD_KEYS (comma-separated) are verify-only, and the derived key stays verify-only
+ * Key: the dedicated EXCEL_SIGNING_KEY infrastructure secret when the installer sets one (parsed by
+ * loadConfig, installed at bootstrap); otherwise a key derived with HKDF from the already-required
+ * server context secret (domain-separated, never the raw key). Rotation: EXCEL_SIGNING_OLD_KEYS
+ * (comma-separated) are verify-only, and the derived key stays verify-only
  * after a dedicated key is introduced, so templates issued before rotation keep verifying.
  */
 export interface TemplateIdentity {
@@ -56,13 +56,14 @@ function keyId(key: Buffer): string {
 interface KeyEntry { id: string; key: Buffer }
 
 function signingKey(): KeyEntry {
-  const dedicated = readEnvWithFallback('SHAM_EXCEL_SIGNING_KEY', 'PMIS_EXCEL_SIGNING_KEY');
-  const secret = dedicated && dedicated.trim() !== '' ? dedicated.trim() : serverSecret();
+  const secret = configuredDedicatedKey || serverSecret();
   const key = derive(secret);
   return { id: keyId(key), key };
 }
 
 let configuredSecret: string | undefined;
+let configuredDedicatedKey: string | undefined;
+let configuredOldKeys: string[] = [];
 
 /**
  * The app factory hands the loaded configuration's context key here at startup: the configuration is
@@ -70,30 +71,31 @@ let configuredSecret: string | undefined;
  * the tests build the same configuration in process), so signing never depends on the process env
  * having been populated separately from the configuration the app actually runs with.
  */
-export function configureExcelSigningSecret(secret: string | undefined): void {
+export function configureExcelSigningSecret(
+  secret: string | undefined,
+  dedicated?: { key?: string; oldKeys?: string[] },
+): void {
   configuredSecret = secret && secret.trim() !== '' ? secret.trim() : undefined;
+  configuredDedicatedKey =
+    dedicated?.key && dedicated.key.trim() !== '' ? dedicated.key.trim() : undefined;
+  configuredOldKeys = (dedicated?.oldKeys ?? []).map((k) => k.trim()).filter(Boolean);
 }
 
 function serverSecret(): string {
   if (configuredSecret) return configuredSecret;
-  const ctx = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY');
-  if (ctx && ctx.trim() !== '') return ctx.trim();
   // Key separation: FILE_ENC_KEY encrypts stored files and never signs
   // template identities, not even as a fallback.
-  throw new Error('No server secret is configured to sign template identities (SHAM_EXCEL_SIGNING_KEY or SHAM_CONTEXT_KEY).');
+  throw new Error('No server secret is configured to sign template identities (EXCEL_SIGNING_KEY or the context key).');
 }
 
 /** Every key a signature may verify under: the current signing key first, then verify-only old keys. */
 function verifyKeys(): KeyEntry[] {
   const out: KeyEntry[] = [signingKey()];
-  const old = readEnvWithFallback('SHAM_EXCEL_SIGNING_OLD_KEYS', 'PMIS_EXCEL_SIGNING_OLD_KEYS');
-  for (const part of (old ?? '').split(',')) {
-    const s = part.trim();
-    if (s) { const key = derive(s); out.push({ id: keyId(key), key }); }
+  for (const s of configuredOldKeys) {
+    const key = derive(s); out.push({ id: keyId(key), key });
   }
   // Templates signed with the derived key before a dedicated key existed keep verifying.
-  const dedicated = readEnvWithFallback('SHAM_EXCEL_SIGNING_KEY', 'PMIS_EXCEL_SIGNING_KEY');
-  if (dedicated && dedicated.trim() !== '') {
+  if (configuredDedicatedKey) {
     try { const key = derive(serverSecret()); out.push({ id: keyId(key), key }); } catch { /* no fallback secret */ }
   }
   return out.filter((e, i) => out.findIndex((x) => x.id === e.id) === i);

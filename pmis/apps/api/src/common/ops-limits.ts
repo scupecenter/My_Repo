@@ -3,8 +3,6 @@
  * OpsLimitsService refreshes from the database (on start, every 30 seconds, and right after a save). Until the first refresh, and when the database cannot be read,
  * the default applies, which is the number the code used before. The same defaults are in ops_limits_catalogue() in SQL; a test compares them.
  */
-import { readEnvWithFallback } from './env-fallback';
-
 export const OPS_LIMIT_DEFAULTS = {
   'users.return_claims_on_deactivation': 1,
   'session.idle_hours': 8,
@@ -66,13 +64,8 @@ export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
 
 let current: Partial<Record<OpsLimitKey, number>> = {};
 
-/** The installer and tests may still set SHAM_IMPORT_MAX_ROWS; it is the default for import.max_rows until an admin saves a value. */
+/** Defaults are the shipped numbers; import.max_rows is governed by the ops.limits registry value alone (no environment override). */
 function defaultFor(key: OpsLimitKey): number {
-  if (key === 'import.max_rows') {
-    const raw = readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS');
-    const v = raw === undefined ? Number.NaN : Number(raw);
-    if (Number.isFinite(v) && v > 0) return Math.floor(v);
-  }
   return OPS_LIMIT_DEFAULTS[key];
 }
 
@@ -110,7 +103,7 @@ export function limit(key: OpsLimitKey): number {
   return Number.isFinite(value) && value >= floor ? value : floor;
 }
 
-/** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default, so the environment override still applies). */
+/** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default). */
 export function applyLimits(values: Record<string, unknown>, explicit: string[]): void {
   const next: Partial<Record<OpsLimitKey, number>> = {};
   for (const k of explicit) {

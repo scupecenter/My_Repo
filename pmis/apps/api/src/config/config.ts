@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { parseEncKey } from '../common/totp';
 import { MasterKeys, parseMasterKeys } from './file-crypto';
 import { parseContextKey } from '../common/session-context';
-import { readEnvWithFallback } from '../common/env-fallback';
+import { readEnvWithFallback } from '../common/infra-env';
+import type { TrustAnchors } from '../common/trust-anchors';
+import type { AiOperatorLock } from '../common/operator-lock';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -81,7 +83,7 @@ const schema = z.object({
   SMTP_HELO_NAME: z.string().optional(),
   // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
   APP_PUBLIC_URL: z.string().optional(),
-  // Functional tuning that used to be read from process.env inside services.
+  // Functional tuning that used to be read from the environment inside services.
   // One owner (this schema); services receive the parsed values through
   // APP_CONFIG and never read the environment themselves.
   DASHBOARD_CACHE_TTL_MS: z.coerce.number().int().min(0).max(3_600_000).default(30_000),
@@ -94,6 +96,30 @@ const schema = z.object({
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
   LOG_ANCHOR_DIR: z.string().optional(),
+  // Infrastructure / trust-anchor values (12733 env closure): operator-owned
+  // paths and public keys that must never become admin-editable settings.
+  // loadConfig is their one reader; app.factory installs them into
+  // common/trust-anchors for the pure license/integrity/signing modules.
+  // Legacy deployment names are resolved to these neutral names in
+  // loadConfig below, so existing env files keep working.
+  OPENSSL_BIN: z.string().optional(),
+  OCR_LANG_PATH: z.string().optional(),
+  VENDOR_PUBLIC_KEY_PEM: z.string().optional(),
+  VENDOR_PUBLIC_KEY_PATH: z.string().optional(),
+  INTEGRITY_MANIFEST_STATUS_PATH: z.string().optional(),
+  CODE_ROOT: z.string().optional(),
+  INTEGRITY_PUBLIC_KEY_PATH: z.string().optional(),
+  INTEGRITY_MANIFEST_PATH: z.string().optional(),
+  UPDATE_DESCRIPTOR_PATH: z.string().optional(),
+  // Dedicated Excel template signing secret and verify-only rotation keys:
+  // infrastructure secrets, never registry values.
+  EXCEL_SIGNING_KEY: z.string().optional(),
+  EXCEL_SIGNING_OLD_KEYS: z.string().optional(),
+  // AI operator lock environment override: narrowing only over the
+  // ai.actions.operator_lock registry value (see common/operator-lock).
+  AI_ACTIONS_ENV_LOCK: z.string().optional(),
+  AI_ACTIONS_COST_CAP_PER_DAY: z.coerce.number().min(0).max(1_000_000_000).optional(),
+  AI_ACTIONS_CIRCUIT_BREAKER: z.string().optional(),
 });
 
 export interface ScanConfig {
@@ -187,6 +213,16 @@ export interface AppConfig {
   askModelHostAllowlist?: string[];
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
+  /** Operator trust anchors / integrity paths (never admin settings). */
+  trustAnchors?: TrustAnchors;
+  /** Operator OCR language-data directory override. */
+  ocrLangPath?: string;
+  /** Dedicated Excel template signing secret (infrastructure secret). */
+  excelSigningKey?: string;
+  /** Verify-only Excel template signing rotation keys. */
+  excelSigningOldKeys?: string[];
+  /** Narrowing-only AI operator lock environment override. */
+  aiOperatorEnvLock?: AiOperatorLock;
 }
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -285,6 +321,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     const old = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY', env);
     if (old !== undefined) resolved.SHAM_CONTEXT_KEY = old;
   }
+  // Legacy deployment names for infrastructure values resolve to the
+  // neutral names the schema declares; the neutral name wins when both set.
+  const legacyNames: [string, string][] = [
+    ['OCR_LANG_PATH', 'SHAM_OCR_LANG_PATH'],
+    ['VENDOR_PUBLIC_KEY_PEM', 'SHAM_VENDOR_PUBLIC_KEY_PEM'],
+    ['VENDOR_PUBLIC_KEY_PATH', 'SHAM_VENDOR_PUBLIC_KEY_PATH'],
+    ['INTEGRITY_MANIFEST_STATUS_PATH', 'SHAM_INTEGRITY_MANIFEST_PATH'],
+    ['CODE_ROOT', 'SHAM_CODE_ROOT'],
+    ['INTEGRITY_PUBLIC_KEY_PATH', 'SHAM_INTEGRITY_PUBLIC_KEY'],
+    ['INTEGRITY_MANIFEST_PATH', 'SHAM_INTEGRITY_MANIFEST'],
+    ['UPDATE_DESCRIPTOR_PATH', 'SHAM_UPDATE_DESCRIPTOR'],
+    ['EXCEL_SIGNING_KEY', 'SHAM_EXCEL_SIGNING_KEY'],
+    ['EXCEL_SIGNING_OLD_KEYS', 'SHAM_EXCEL_SIGNING_OLD_KEYS'],
+  ];
+  for (const [neutral, legacy] of legacyNames) {
+    if (resolved[neutral] === undefined || resolved[neutral] === '') {
+      const old = readEnvWithFallback(neutral, legacy, env);
+      if (old !== undefined) resolved[neutral] = old;
+    }
+  }
   const parsed = schema.safeParse(resolved);
   if (!parsed.success) {
     const lines = parsed.error.issues.map((i) => `  ${i.path.join('.') || '(env)'}: ${i.message}`);
@@ -336,6 +392,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     dashboardCacheTtlMs: v.DASHBOARD_CACHE_TTL_MS,
     mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
     askModelHostAllowlist: hostList(v.ASK_MODEL_HOST_ALLOWLIST),
+    trustAnchors: {
+      vendorPublicKeyPem: v.VENDOR_PUBLIC_KEY_PEM,
+      vendorPublicKeyPath: v.VENDOR_PUBLIC_KEY_PATH,
+      integrityManifestStatusPath: v.INTEGRITY_MANIFEST_STATUS_PATH,
+      codeRoot: v.CODE_ROOT,
+      integrityPublicKeyPath: v.INTEGRITY_PUBLIC_KEY_PATH,
+      integrityManifestPath: v.INTEGRITY_MANIFEST_PATH,
+      updateDescriptorPath: v.UPDATE_DESCRIPTOR_PATH,
+      opensslBin: v.OPENSSL_BIN,
+    },
+    ocrLangPath: v.OCR_LANG_PATH && v.OCR_LANG_PATH.trim() !== '' ? v.OCR_LANG_PATH.trim() : undefined,
+    excelSigningKey: v.EXCEL_SIGNING_KEY && v.EXCEL_SIGNING_KEY.trim() !== '' ? v.EXCEL_SIGNING_KEY.trim() : undefined,
+    excelSigningOldKeys: (v.EXCEL_SIGNING_OLD_KEYS ?? '').split(',').map((k) => k.trim()).filter(Boolean),
+    aiOperatorEnvLock: {
+      restricted: (v.AI_ACTIONS_ENV_LOCK ?? '').trim().toLowerCase() === 'restricted',
+      cost_cap_per_day: v.AI_ACTIONS_COST_CAP_PER_DAY ?? null,
+      circuit_open: (v.AI_ACTIONS_CIRCUIT_BREAKER ?? '').trim().toLowerCase() === 'open',
+    },
   };
 }
 
