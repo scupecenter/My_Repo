@@ -1,15 +1,10 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { refOptions, usePmoRefs } from "@/api/pmoFeatureBoards";
-import { usePmoCoreAction } from "@/api/pmoCore";
 import { useControlTower, usePredictive, usePredictiveSettings, usePredictiveSettingsSave, useTowerAct } from "@/api/pmoPredictive";
 /** Predictive warning, explainable health and control tower (11721). Off by default. */
 export function PmoPredictivePanel() {
   const { t } = useTranslation();
   const settings = usePredictiveSettings(); const save = usePredictiveSettingsSave(); const act = useTowerAct();
-  const refs = usePmoRefs(); const coreAct = usePmoCoreAction();
-  const [exc, setExc] = useState({ subject_key: "", title_en: "", owner: "", severity: "medium", project_id: "" });
   const on = settings.data?.settings?.enabled === true;
   const predictive = usePredictive(on); const tower = useControlTower(on);
   if (!settings.data) return null;
