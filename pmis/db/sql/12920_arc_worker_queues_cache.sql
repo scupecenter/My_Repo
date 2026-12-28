@@ -64,10 +64,11 @@ BEGIN
   GET DIAGNOSTICS skipped=ROW_COUNT;
   FOR r IN SELECT * FROM public.plc_governance_outbox
             WHERE status='pending' ORDER BY created_at LIMIT greatest(coalesce(p_limit,100),1) FOR UPDATE SKIP LOCKED LOOP
-    IF to_regprocedure('public.automation_emit_event(text,text,jsonb)') IS NOT NULL THEN
-      EXECUTE 'SELECT public.automation_emit_event($1,$2,$3::jsonb)'
+    IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+      EXECUTE 'SELECT public.automation_emit_event($1,$2,$3,$4)'
         USING 'plc_governance', r.kind,
-          jsonb_build_object('ref_id',r.ref_id,'recipient_ref',r.recipient_ref,'title',r.title,'outbox_id',r.id)::text;
+          jsonb_build_object('ref_id',r.ref_id,'recipient_ref',r.recipient_ref,'title',r.title,'outbox_id',r.id),
+          'plc-governance:' || r.id::text;
     END IF;
     UPDATE public.plc_governance_outbox SET status='sent',sent_at=now(),attempts=attempts+1 WHERE id=r.id;
     sent:=sent+1;
