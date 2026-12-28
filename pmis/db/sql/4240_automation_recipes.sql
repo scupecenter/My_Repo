@@ -342,13 +342,13 @@ BEGIN
   IF TG_OP = 'UPDATE' AND OLD.data IS NOT DISTINCT FROM NEW.data AND OLD.state IS NOT DISTINCT FROM NEW.state THEN RETURN NEW; END IF;
   IF TG_OP = 'INSERT' THEN events := ARRAY['record_created'];
   ELSE
-    IF OLD.state IS DISTINCT FROM NEW.state THEN events := events || 'status_entered'; END IF;
+    IF OLD.state IS DISTINCT FROM NEW.state THEN events := array_append(events, 'status_entered'); END IF;
     IF OLD.data IS DISTINCT FROM NEW.data THEN
-      events := events || 'record_updated';
+      events := array_append(events, 'record_updated');
       SELECT array_agg(k) INTO changed FROM (
         SELECT k FROM jsonb_object_keys(NEW.data) k WHERE (OLD.data ->> k) IS DISTINCT FROM (NEW.data ->> k)
         UNION SELECT k FROM jsonb_object_keys(OLD.data) k WHERE NOT (NEW.data ? k)) x;
-      IF coalesce(array_length(changed, 1), 0) > 0 THEN events := events || 'field_changed'; END IF;
+      IF coalesce(array_length(changed, 1), 0) > 0 THEN events := array_append(events, 'field_changed'); END IF;
     END IF;
   END IF;
   IF events = ARRAY[]::text[] THEN RETURN NEW; END IF;
