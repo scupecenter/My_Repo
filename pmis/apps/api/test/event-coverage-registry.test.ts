@@ -135,10 +135,10 @@ describe('event coverage registry (99965)', () => {
     const rows = await outboxFor();
     expect(rows.map((r: { source: string; event: string }) => [r.source, r.event]).sort()).toEqual(
       writes.map((w) => [w.source, w.event]).sort());
-    // 12734 queue semantics: the inline drain ends each row terminal --
-    // 'done' when a flow listened, 'no_listener' when none matched
-    // (auditable, replayable, never silently done).
-    expect(rows.every((r: { status: string }) => r.status === 'done' || r.status === 'no_listener')).toBe(true);
+    // Queue outcome taxonomy (12734): a coverage event no flow listens to
+    // terminates as auditable no_listener, never silently done; either
+    // terminal outcome proves the row was dispatched exactly once.
+    expect(rows.every((r: { status: string }) => ['done', 'no_listener'].includes(r.status))).toBe(true);
 
     // DELETE coverage (12734): deleting a covered core row emits its
     // .deleted event through the same intake, exactly once.
