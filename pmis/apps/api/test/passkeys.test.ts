@@ -12,7 +12,7 @@ import { authenticator } from './webauthn-authenticator';
  * Passkeys (migration 0294, contract 0.15.194): off by default; an admin turns them on; an account with two-step verification adds a passkey and signs in with it instead
  * of the code; the code path, replay, counter rollback, revoke and the admin recovery all hold; turning the setting off changes nothing for the code path.
  */
-const BASE = 'https://sham.example.test';
+const BASE = 'https://workspace.example.test';
 const rp = { rpId: 'workspace.example.test', rpName: 'Workspace', origins: [BASE] };
 const REASON = 'Owner decision for the test';
 let app: NestExpressApplication;
