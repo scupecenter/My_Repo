@@ -69,9 +69,9 @@ export async function runSecurityPreflight(deps: PreflightDeps): Promise<Preflig
       kekVersion = loaded.kek_version;
       const probe = randomBytes(32);
       const iv = randomBytes(12);
-      const cipher = createCipheriv('aes-256-gcm', loaded.key, iv);
+      const cipher = createCipheriv('aes-256-gcm', loaded.key, iv, { authTagLength: 16 });
       const ct = Buffer.concat([cipher.update(probe), cipher.final()]);
-      const decipher = createDecipheriv('aes-256-gcm', loaded.key, iv);
+      const decipher = createDecipheriv('aes-256-gcm', loaded.key, iv, { authTagLength: 16 });
       decipher.setAuthTag(cipher.getAuthTag());
       const back = Buffer.concat([decipher.update(ct), decipher.final()]);
       const ok = back.equals(probe);
