@@ -7,6 +7,9 @@
 --      policy created first where none exists (region shape, global-row
 --      shape, or signed-session shape). No table is left policy-less.
 --   2. A fixed foreign key for every typed *_id column whose target is
+--      (reporter_id binds to users: support_ticket_create writes
+--      app_actor() into it, migration 9704; weak-component review in
+--      docs/reference/weak-components.json)
 --      unambiguous (explicit map first, then singular/plural table with a
 --      single-column id primary key of the same type): NOT VALID first,
 --      VALIDATEd when the orphan count is zero, left NOT VALID with a
@@ -189,6 +192,7 @@ BEGIN
                WHEN 'portfolio_id' THEN 'portfolios'
                WHEN 'user_id' THEN 'users'
                WHEN 'actor_id' THEN 'users'
+               WHEN 'reporter_id' THEN 'users'
                WHEN 'task_id' THEN 'task_instances'
                WHEN 'steering_submission_id' THEN 'steering_submissions'
                WHEN 'steering_decision_id' THEN 'steering_decisions'
@@ -459,6 +463,7 @@ BEGIN
              WHEN 'portfolio_id' THEN 'portfolios'
              WHEN 'user_id' THEN 'users'
              WHEN 'actor_id' THEN 'users'
+             WHEN 'reporter_id' THEN 'users'
              WHEN 'task_id' THEN 'task_instances'
              WHEN 'steering_submission_id' THEN 'steering_submissions'
              WHEN 'steering_decision_id' THEN 'steering_decisions'

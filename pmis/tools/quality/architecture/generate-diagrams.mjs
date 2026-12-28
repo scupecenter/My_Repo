@@ -14,6 +14,9 @@
 // Usage:
 //   node generate-diagrams.mjs            regenerate all three outputs
 //   node generate-diagrams.mjs --check    fail (exit 1) if any output drifts
+//        or a weak FK component is unclassified (weak-components.json)
+//   node generate-diagrams.mjs --weak-components
+//        print the recomputed weak-component report as JSON
 //   node generate-diagrams.mjs --check-tags
 //        fail if a full-system tag is stale against GitHub (needs
 //        GITHUB_TOKEN in CI, or GH_TOKEN locally)
@@ -38,6 +41,7 @@ const P = {
   manifest: "pmis/docs/architecture/full-system.components.json",
   full: "pmis/docs/architecture/full-system.md",
   relations: "pmis/docs/reference/relations-map.md",
+  weakComponents: "pmis/docs/reference/weak-components.json",
   migrations: "pmis/apps/api/prisma/migrations",
 };
 const read = (p) => readFileSync(join(root, p), "utf8");
@@ -209,11 +213,21 @@ function topSplit(body) {
   if (cur.trim()) parts.push(cur);
   return parts;
 }
+let parseCache = null;
 function parseMigrations() {
+  if (parseCache) return parseCache;
   const dir = join(root, P.migrations);
   const folders = readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory()).map((e) => e.name).sort();
   const tables = new Set(); const fks = new Map(); // key -> {child, cols, parent, constraint, dynamic}
+  const columns = new Map(); const primaryKeys = new Map(); // table -> Map(col -> type), table -> [cols]
+  const TYPE_ALIAS = { int8: "bigint", int: "integer", int4: "integer", int2: "smallint",
+    serial: "integer", bigserial: "bigint", smallserial: "smallint", varchar: "character varying" };
+  const normType = (t) => TYPE_ALIAS[t.toLowerCase()] || t.toLowerCase();
+  const setColumn = (table, col, type) => {
+    if (!columns.has(table)) columns.set(table, new Map());
+    columns.get(table).set(col, normType(type));
+  };
   let dynamicFks = 0;
   const addFk = (child, cols, parent, constraint, dynamic = false) => {
     const key = `${child}|${cols.join(",")}|${parent}`;
@@ -254,10 +268,16 @@ function parseMigrations() {
         const table = ident(m[1]); tables.add(table);
         for (const part of topSplit(m[2])) {
           const t = part.trim();
+          const pm = t.match(/^(?:CONSTRAINT\s+"?[A-Za-z_][\w]*"?\s+)?PRIMARY\s+KEY\s*\(([^)]*)\)/i);
+          if (pm) { primaryKeys.set(table, pm[1].split(",").map((c) => ident(c))); continue; }
           if (fkFrom(table, t, dynamic)) continue;
-          const cm = t.match(/^"?([A-Za-z_][\w]*)"?\s+[\s\S]*?\bREFERENCES\s+("?[A-Za-z_][\w."]*"?)/i);
-          if (cm && !/^(PRIMARY|UNIQUE|CHECK|CONSTRAINT|FOREIGN|EXCLUDE|LIKE)$/i.test(cm[1]))
-            addFk(table, [cm[1].toLowerCase()], ident(cm[2]), null, dynamic);
+          const cm = t.match(/^"?([A-Za-z_][\w]*)"?\s+([A-Za-z]+)/);
+          if (cm && !/^(PRIMARY|UNIQUE|CHECK|CONSTRAINT|FOREIGN|EXCLUDE|LIKE)$/i.test(cm[1])) {
+            setColumn(table, cm[1].toLowerCase(), cm[2]);
+            if (/\bPRIMARY\s+KEY\b/i.test(t)) primaryKeys.set(table, [cm[1].toLowerCase()]);
+            const rm = t.match(/\bREFERENCES\s+("?[A-Za-z_][\w."]*"?)/i);
+            if (rm) addFk(table, [cm[1].toLowerCase()], ident(rm[1]), null, dynamic);
+          }
         }
       } else if ((m = s.match(/^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?("?[A-Za-z_][\w."]*"?)\s+([\s\S]*)$/i))) {
         const table = ident(m[1]); // counted only where CREATE TABLE declares it
@@ -265,14 +285,27 @@ function parseMigrations() {
           const a = action.trim();
           if (fkFrom(table, a, dynamic)) continue;
           let am;
-          if ((am = a.match(/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?\s+[\s\S]*?\bREFERENCES\s+("?[A-Za-z_][\w."]*"?)/i)))
-            addFk(table, [am[1].toLowerCase()], ident(am[2]), null, dynamic);
+          if ((am = a.match(/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?\s+([A-Za-z]+)/i))) {
+            setColumn(table, am[1].toLowerCase(), am[2]);
+            const rm = a.match(/\bREFERENCES\s+("?[A-Za-z_][\w."]*"?)/i);
+            if (rm) addFk(table, [am[1].toLowerCase()], ident(rm[1]), null, dynamic);
+          } else if ((am = a.match(/ADD\s+(?:CONSTRAINT\s+"?[A-Za-z_][\w]*"?\s+)?PRIMARY\s+KEY\s*\(([^)]*)\)/i)))
+            primaryKeys.set(table, am[1].split(",").map((c) => ident(c)));
+          else if ((am = a.match(/RENAME\s+(?:COLUMN\s+)?"?([A-Za-z_][\w]*)"?\s+TO\s+"?([A-Za-z_][\w]*)"?/i))) {
+            const cols = columns.get(table);
+            if (cols && cols.has(am[1].toLowerCase())) {
+              cols.set(am[2].toLowerCase(), cols.get(am[1].toLowerCase()));
+              cols.delete(am[1].toLowerCase());
+            }
+          }
           else if ((am = a.match(/DROP\s+CONSTRAINT\s+(?:IF\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?/i))) {
             for (const [k, v] of fks) if (v.child === table && v.constraint === am[1].toLowerCase()) fks.delete(k);
           } else if ((am = a.match(/DROP\s+COLUMN\s+(?:IF\s+EXISTS\s+)?"?([A-Za-z_][\w]*)"?/i))) {
             for (const [k, v] of fks) if (v.child === table && v.cols.includes(am[1].toLowerCase())) fks.delete(k);
           } else if ((am = a.match(/RENAME\s+TO\s+"?([A-Za-z_][\w]*)"?/i))) {
             const nn = am[1].toLowerCase(); tables.delete(table); tables.add(nn);
+            if (columns.has(table)) { columns.set(nn, columns.get(table)); columns.delete(table); }
+            if (primaryKeys.has(table)) { primaryKeys.set(nn, primaryKeys.get(table)); primaryKeys.delete(table); }
             for (const [k, v] of [...fks]) {
               if (v.child === table) v.child = nn;
               if (v.parent === table) v.parent = nn;
@@ -284,12 +317,14 @@ function parseMigrations() {
       } else if ((m = s.match(/^DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\s\S]*?)(?:\s+CASCADE|\s+RESTRICT)?$/i))) {
         for (const name of m[1].split(",")) {
           const table = ident(name); tables.delete(table);
+          columns.delete(table); primaryKeys.delete(table);
           for (const [k, v] of fks) if (v.child === table || v.parent === table) fks.delete(k);
         }
       }
     }
   }
-  return { folders: folders.length, tables, fks: [...fks.values()], dynamicFks };
+  parseCache = { folders: folders.length, tables, fks: [...fks.values()], dynamicFks, columns, primaryKeys };
+  return parseCache;
 }
 const FK_START = "<!-- generated:fk-appendix:start -->";
 const FK_END = "<!-- generated:fk-appendix:end -->";
@@ -334,6 +369,130 @@ function relationsMap() {
   const start = current.indexOf(FK_START), end = current.indexOf(FK_END);
   if (start < 0 || end < 0) throw new Error(`${P.relations}: generated fk-appendix markers missing`);
   return current.slice(0, start) + lines.join("\n") + current.slice(end + FK_END.length);
+}
+
+// ---------- 4. weak components of the FK graph + classification guard ----------
+// Static graph: tables and foreign keys parsed from the migrations above.
+// Runtime graph: the static graph plus the fixed foreign keys migration
+// 9999999_rls_fk_closure adds at install time (typed *_id column, explicit
+// map first, then singular/plural parent with a single-column id primary
+// key of the same type; polymorphic columns excluded). Every component
+// outside the largest one must be classified in weak-components.json:
+// merged into the core by the closure (with the linking columns), or an
+// intentional island with a reason. An unclassified or stale component
+// fails --check, so a new island can never land unreviewed.
+const CLOSURE_EXPLICIT_PARENT = {
+  region_id: "regions", site_id: "sites", project_id: "projects",
+  portfolio_id: "portfolios", user_id: "users", actor_id: "users",
+  reporter_id: "users", task_id: "task_instances",
+  steering_submission_id: "steering_submissions",
+  steering_decision_id: "steering_decisions",
+};
+const CLOSURE_POLYMORPHIC = new Set(["entity_id", "record_id", "target_id",
+  "subject_id", "owner_id", "ref_id", "session_id", "batch_id",
+  "register_entity_id", "procurement_entity_id", "parent_id", "source_id",
+  "object_id"]);
+function closureForeignKeys({ tables, fks, columns, primaryKeys }) {
+  const fkColumns = new Set(fks.flatMap((fk) => fk.cols.map((c) => `${fk.child}.${c}`)));
+  const added = [];
+  for (const table of [...tables].sort()) {
+    for (const [col, type] of [...(columns.get(table) || [])].sort()) {
+      if (!col.endsWith("_id") || !["uuid", "bigint", "integer", "smallint"].includes(type)) continue;
+      if (fkColumns.has(`${table}.${col}`) || CLOSURE_POLYMORPHIC.has(col)) continue;
+      let parent = CLOSURE_EXPLICIT_PARENT[col] || null;
+      if (!parent) {
+        const base = col.slice(0, -3);
+        const candidates = [base, base + "s", base + "es",
+          base.endsWith("y") ? base.slice(0, -1) + "ies" : null]
+          .filter((c) => c && c !== table && tables.has(c));
+        candidates.sort((a, b) => (b === base + "s") - (a === base + "s"));
+        parent = candidates[0] || null;
+      }
+      if (!parent || !tables.has(parent)) continue;
+      const pk = primaryKeys.get(parent) || [];
+      if (pk.length !== 1 || pk[0] !== "id") continue;
+      if ((columns.get(parent) || new Map()).get("id") !== type) continue;
+      added.push({ child: table, col, parent });
+    }
+  }
+  return added;
+}
+function componentsOf(tables, edges) {
+  const parent = new Map([...tables].map((t) => [t, t]));
+  const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  for (const [child, par] of edges)
+    if (parent.has(child) && parent.has(par)) parent.set(find(child), find(par));
+  const byRoot = new Map();
+  for (const t of tables) {
+    const r = find(t);
+    if (!byRoot.has(r)) byRoot.set(r, []);
+    byRoot.get(r).push(t);
+  }
+  return [...byRoot.values()].map((v) => v.sort())
+    .sort((a, b) => b.length - a.length || a.join(",").localeCompare(b.join(",")));
+}
+function weakComponentReport() {
+  const parsed = parseMigrations();
+  const staticEdges = parsed.fks.map((fk) => [fk.child, fk.parent]);
+  const closure = closureForeignKeys(parsed);
+  const staticComponents = componentsOf(parsed.tables, staticEdges);
+  const runtimeComponents = componentsOf(parsed.tables,
+    [...staticEdges, ...closure.map((fk) => [fk.child, fk.parent])]);
+  const core = new Set(runtimeComponents[0]);
+  const mergedByClosure = staticComponents.slice(1)
+    .filter((comp) => comp.every((t) => core.has(t)))
+    .map((comp) => ({
+      tables: comp,
+      linkedBy: closure.filter((fk) => comp.includes(fk.child) && !comp.includes(fk.parent))
+        .map((fk) => `${fk.child}.${fk.col} -> ${fk.parent}`),
+    }));
+  return {
+    tables: parsed.tables.size,
+    staticForeignKeys: parsed.fks.length,
+    closureForeignKeys: closure.length,
+    static: { components: staticComponents.length, largest: staticComponents[0].length,
+      singletons: staticComponents.filter((c) => c.length === 1).length },
+    runtime: { components: runtimeComponents.length, largest: runtimeComponents[0].length,
+      singletons: runtimeComponents.filter((c) => c.length === 1).length },
+    mergedByClosure,
+    islands: runtimeComponents.slice(1),
+  };
+}
+function checkWeakComponents() {
+  const report = weakComponentReport();
+  if (!existsSync(join(root, P.weakComponents))) {
+    console.error(`weak components: ${P.weakComponents} missing`);
+    return 1;
+  }
+  const file = JSON.parse(read(P.weakComponents));
+  let drift = 0;
+  const fail = (msg) => { console.error(`weak components: ${msg}`); drift++; };
+  for (const key of ["tables", "staticForeignKeys", "closureForeignKeys"])
+    if (file.summary?.[key] !== report[key])
+      fail(`summary.${key} is ${file.summary?.[key]}, recomputed ${report[key]}`);
+  for (const phase of ["static", "runtime"])
+    for (const key of ["components", "largest", "singletons"])
+      if (file.summary?.[phase]?.[key] !== report[phase][key])
+        fail(`summary.${phase}.${key} is ${file.summary?.[phase]?.[key]}, recomputed ${report[phase][key]}`);
+  const keyOf = (tables) => [...tables].sort().join(",");
+  const expect = (label, computed, entries, extra) => {
+    const seen = new Map((entries || []).map((e) => [keyOf(e.tables || []), e]));
+    for (const comp of computed) {
+      const entry = seen.get(keyOf(comp.tables || comp));
+      if (!entry) { fail(`unclassified ${label} component: ${(comp.tables || comp).join(", ")}`); continue; }
+      if (!entry.disposition || !entry.reason)
+        fail(`${label} component ${(comp.tables || comp).join(", ")} lacks disposition/reason`);
+      if (extra) extra(comp, entry);
+      seen.delete(keyOf(comp.tables || comp));
+    }
+    for (const stale of seen.keys()) fail(`stale ${label} classification: ${stale}`);
+  };
+  expect("merged-by-closure", report.mergedByClosure, file.mergedByClosure, (comp, entry) => {
+    if (JSON.stringify(entry.linkedBy || []) !== JSON.stringify(comp.linkedBy))
+      fail(`merged component ${comp.tables.join(", ")} linkedBy drift: file ${JSON.stringify(entry.linkedBy)} recomputed ${JSON.stringify(comp.linkedBy)}`);
+  });
+  expect("island", report.islands, file.islands);
+  return drift;
 }
 
 // ---------- GitHub tag checks ----------
@@ -395,6 +554,10 @@ async function checkTags(manifest, update, allowMergedDrift = false) {
 
 // ---------- main ----------
 const mode = process.argv[2] || "--write";
+if (mode === "--weak-components") {
+  console.log(JSON.stringify(weakComponentReport(), null, 2));
+  process.exit(0);
+}
 const manifest = JSON.parse(read(P.manifest));
 if (mode === "--check-tags" || mode === "--update-tags") {
   const drift = await checkTags(manifest, mode === "--update-tags", process.argv.includes("--allow-merged-drift"));
@@ -417,5 +580,6 @@ for (const [path, content] of outputs) {
     writeFileSync(join(root, path), content); console.log(`wrote ${path}`);
   }
 }
+if (mode === "--check") drift += checkWeakComponents();
 if (mode === "--check" && drift) { console.error(`architecture diagrams drift: ${drift} file(s); run generate-diagrams.mjs`); process.exit(1); }
 console.log(mode === "--check" ? "architecture diagrams current" : "architecture diagrams regenerated");
