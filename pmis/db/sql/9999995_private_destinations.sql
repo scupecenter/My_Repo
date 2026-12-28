@@ -1,0 +1,23 @@
+-- 9999995_private_destinations (INT-04, Wave 0): Settings > Security private
+-- destinations. security.private_destinations rows {host, port, kinds, ca_pem,
+-- owner, expires_at} open exactly those on-premise hosts/CIDRs for the named
+-- connector kinds through common/pinned-https (allowPrivateHosts + mTLS/CA);
+-- metadata/link-local stay refused under every row. Empty by default: no
+-- private destination is reachable until an admin adds a row with a reason
+-- (step-up in audit_policy). Mirror byte-identical.
+SELECT set_config('app.region_ids', '*', true);
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('security.private_destinations', '{"rows": []}'::jsonb,
+        'Admin-approved on-premise destinations for outbound connectors (INT-04). Empty: private addresses stay refused.', now())
+ON CONFLICT (key) DO NOTHING;
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('security.private_destinations', 'security', 'object', '{"rows": []}'::jsonb, 'admin_save_setting', '/settings/security/private-destinations', 'Private destinations (migration 9999995): admin-approved on-premise hosts/CIDRs, port, connector kinds, CA PEM, owner and expiry for outbound connectors. Empty by default; metadata/link-local always refused.', 'private destinations (9999995): key seeded by this carrier, declared with its complete seed default', now(), ARRAY['global'], '{"required_keys":["rows"]}'::jsonb, '{"control":"json","section":"security","label_en":"Private destinations","label_ar":"الوجهات الخاصة","order":95}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/settings/security/private-destinations","en":"Private destinations screen","ar":"شاشة الوجهات الخاصة"},{"surface":"api","route":"erp","en":"ERP outbound transport","ar":"نقل ERP الصادر"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+    $reg$;
+  END IF;
+END $$;

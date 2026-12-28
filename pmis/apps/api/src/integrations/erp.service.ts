@@ -13,6 +13,7 @@ import { JobRunsService } from "../jobs/job-runs.service";
 import { signPayload } from "./outbound.service";
 import { ErpSyncService } from "../erp-sync/erp-sync.service";
 import { requestPinnedHttps, resolveWebhookUrl } from "../common/pinned-https";
+import { privateDestinationTransport } from "../common/private-destinations";
 import {
   integrationArchiveSchema,
   integrationEdiTemplateSchema,
@@ -570,7 +571,13 @@ export class ErpIntegrationService extends TickingJobService {
   private async post(d: { id: string; target: string | null; secret_enc: string | null; payload: unknown }): Promise<{ ok: boolean; http: number | null; error: string | null }> {
     try {
       if (!d.target) return { ok: false, http: null, error: "no_target" };
-      const resolved = await resolveWebhookUrl(d.target);
+      // INT-04: an admin-approved private destination row (Settings > Security)
+      // opens exactly that on-premise ERP host/CIDR; otherwise public-only.
+      const pd = await this.db.client.$queryRaw<{ value: unknown }[]>(
+        Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+        .catch(() => [] as { value: unknown }[]);
+      const transport = privateDestinationTransport(pd[0]?.value, d.target, "erp");
+      const resolved = await resolveWebhookUrl(d.target, transport);
       if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
       const body = JSON.stringify(d.payload);
       const headers: Record<string, string> = { "content-type": "application/json", "x-delivery-id": d.id };
@@ -580,7 +587,7 @@ export class ErpIntegrationService extends TickingJobService {
         headers["x-integration-timestamp"] = ts;
         headers["x-integration-signature"] = `sha256=${signPayload(secret, ts, body)}`;
       }
-      const status = await requestPinnedHttps(resolved.target, { method: "POST", headers, body });
+      const status = await requestPinnedHttps(resolved.target, { method: "POST", headers, body, ca: transport?.ca });
       return status >= 200 && status < 300 ? { ok: true, http: status, error: null } : { ok: false, http: status, error: `HTTP ${status}` };
     } catch (e) {
       return { ok: false, http: null, error: e instanceof Error ? e.message.split("\n")[0] ?? "error" : "error" };
