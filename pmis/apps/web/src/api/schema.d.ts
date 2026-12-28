@@ -19141,6 +19141,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/automation-flows/queue-contract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unified queue contract counts on the one outbox (0.15.12734)
+         * @description 0.15.12734 (migration 12734, items 326+331): System Admin. The one queue over `automation_event_outbox`: the closed channel and outcome lists plus live row counts grouped by channel and status. Writes nothing.
+         */
+        get: operations["getAutomationQueueContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/queue/{id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay one dead or no-listener queue row (0.15.12734)
+         * @description 0.15.12734 (migration 12734, items 326+331): System Admin, audited in the database. Re-queues one dead/no_listener `automation_event_outbox` row as a new occurrence linked by `replay_of` through `queue_replay`; the original row stays for audit. A row in any other state is refused.
+         */
+        post: operations["replayAutomationQueueRow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/automation-flows/{id}/preview": {
         parameters: {
             query?: never;
@@ -67992,6 +68032,22 @@ export interface components {
             source?: string;
             event?: string;
             current_status?: string;
+        };
+        AutomationQueueContract: {
+            channels: ("automation" | "notification" | "mail" | "integration" | "backup" | "attachment")[];
+            outcomes: ("pending" | "processing" | "done" | "no_listener" | "suppressed" | "dead")[];
+            rows: {
+                channel: string;
+                status: string;
+                n: number;
+            }[];
+        };
+        AutomationQueueReplay: {
+            /**
+             * Format: uuid
+             * @description The new outbox row id created by the replay.
+             */
+            id: string | null;
         };
         AutomationFlowsResponse: {
             rules: components["schemas"]["AutomationFlow"][];
@@ -119024,6 +119080,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AutomationEventReplay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAutomationQueueContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue contract counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationQueueContract"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    replayAutomationQueueRow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The replay outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationQueueReplay"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -14,6 +14,14 @@ END $$;
 DO $$ BEGIN
   IF to_regprocedure('public.rls_policy_roles_sweep()') IS NOT NULL THEN PERFORM public.rls_policy_roles_sweep(); END IF;
 END $$;
+-- 12734: queue convergence. Lexicographic migration order runs 12734
+-- before 4297/4298 and the ai48/plc/perf outbox tables, so the sweep
+-- re-asserts the one-queue state here, after all migrations and before
+-- the blanket grants (the legacy-outbox view revokes below then apply).
+-- Idempotent; a no-op before 12734.
+DO $$ BEGIN
+  IF to_regprocedure('public.queue_engine_sweep()') IS NOT NULL THEN PERFORM public.queue_engine_sweep(); END IF;
+END $$;
 GRANT USAGE ON SCHEMA public TO sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_app;
@@ -87,7 +95,24 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scenario_task_rules, scenario_rule_st
 REVOKE ALL ON SEQUENCE site_gate_events_id_seq FROM sham_app, pmis_app;  -- 0052 (P1): the gate history is written only by calc_gate_watch
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON doc_sequences, doc_sequence_counters, doc_number_issues, warehouse_region_vendors FROM sham_app, pmis_app;  -- 0053 (P7): numbering sequences, their counters, issued numbers and the region WL vendor only through admin_save_doc_sequence, doc_next_number (via wh_create_movement) and admin_save_region_vendor (audited, with a reason)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON levels_conversions FROM sham_app, pmis_app;  -- 0054: the conversion record of the two-level change (Q215-Q217) is written only by levels_convert_two, levels_conversion_notify and levels_hold_guard; the API reads it for the "previous path" label
-REVOKE ALL ON mail_outbox, log_integrity_runs FROM sham_app, pmis_app;  -- 0055 (P9): the mail queue only through mail_send_to_user, mail_send_to_address, mail_claim, mail_mark, mail_outbox_read, mail_stats, mail_test_enqueue, mail_retry and mail_purge; the integrity runs only through log_integrity_start, _step, _finish, _set_anchor, _fail and log_integrity_runs_read. roles stays read-only for sham_app (capabilities only through idm_role_set_capabilities)
+REVOKE ALL ON log_integrity_runs FROM sham_app, pmis_app;  -- 0055 (P9): the integrity runs only through log_integrity_start, _step, _finish, _set_anchor, _fail and log_integrity_runs_read. roles stays read-only for sham_app (capabilities only through idm_role_set_capabilities)
+-- 12734: the 7 parallel outbox tables are views over automation_event_outbox
+-- now; the blanket grant above covers views too, and 6 of them carry an
+-- INSTEAD OF trigger into the one outbox, so revoke all 7 (guarded: before
+-- 12734 they are tables and mail_outbox was already revoked by 0055). The
+-- mail queue stays only through mail_send_to_user, mail_send_to_address,
+-- mail_claim, mail_mark, mail_outbox_read, mail_stats, mail_test_enqueue,
+-- mail_retry and mail_purge; the notice views only through their definer
+-- functions. automation_event_outbox itself is revoked at 4297 below.
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['mail_outbox','ai48_outbox','plc15_outbox',
+                           'plc22_outbox','plc28_outbox','perf57_outbox',
+                           'plc_governance_outbox'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag's L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM sham_app, pmis_app;  -- 5080 (D40): the three E2E-B bounds only through admin_save_sla_e2e_bounds (owner pmis_definer)
