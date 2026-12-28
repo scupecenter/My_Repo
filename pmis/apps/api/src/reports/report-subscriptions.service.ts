@@ -50,7 +50,7 @@ export class ReportSubscriptionsService {
 
   private async audit(auth: AuthContext | null, action: string, entityId: string, after: Record<string, unknown>): Promise<void> {
     await this.db.tx.$executeRaw(
-      Prisma.sql`INSERT INTO public.audit_log (action, entity_type, entity_id, actor_id, after) VALUES (${action}::text, 'report_subscription'::text, ${entityId}::text, ${auth?.user.id ?? null}::uuid, ${JSON.stringify(after)}::jsonb)`,
+      Prisma.sql`SELECT log_audit_write(${action}::text, 'report_subscription', ${entityId}::text, NULL, ${JSON.stringify(after)}::jsonb, NULL)`,
     );
   }
 
