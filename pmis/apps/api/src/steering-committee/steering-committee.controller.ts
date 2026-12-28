@@ -35,5 +35,6 @@ export class SteeringCommitteeController {
   @Post("unification/backfill") @HttpCode(200) unificationBackfill(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.unificationBackfill(a, b); }
   @Post("unification/proposals") @HttpCode(201) routeProposal(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.routeProposal(a, b); }
   @Post("unification/decisions") @HttpCode(201) routeDecision(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.routeDecision(a, b); }
+  @Post("om-proposals") @HttpCode(201) omProposal(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.omProposal(a, b); }
   @Post("committee-clear") @HttpCode(200) committeeClear(@Auth() a: AuthContext, @Body() b: unknown) { return this.svc.committeeClear(a, b); }
 }

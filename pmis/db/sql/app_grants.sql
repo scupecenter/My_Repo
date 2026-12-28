@@ -14,6 +14,14 @@ END $$;
 DO $$ BEGIN
   IF to_regprocedure('public.rls_policy_roles_sweep()') IS NOT NULL THEN PERFORM public.rls_policy_roles_sweep(); END IF;
 END $$;
+-- 999990: FORCE RLS reaches later tables too, and no baseline USING(true)
+-- policy stays readable by the application role on the governance surface.
+-- Re-run here on every deployment (like the 9997 sweep above), before the
+-- blanket grants, so tables created after 999990 are forced at deploy time.
+DO $$ BEGIN
+  IF to_regprocedure('public.force_rls_sweep()') IS NOT NULL THEN PERFORM public.force_rls_sweep(); END IF;
+  IF to_regprocedure('public.rls_baseline_true_sweep()') IS NOT NULL THEN PERFORM public.rls_baseline_true_sweep(); END IF;
+END $$;
 GRANT USAGE ON SCHEMA public TO sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_app;

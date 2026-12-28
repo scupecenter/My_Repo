@@ -77,6 +77,21 @@ test('SQL reference to a new decisions table fails (guardrail 1)', () => {
   assert.match(f.join('\n'), /vote_proposals/);
 });
 
+test('to_regclass absence probe is not a table, SQL use of it still fails (guardrail 1)', () => {
+  const probe = fixture({
+    ...clean,
+    'pmis/apps/api/test/closure.test.ts':
+      "const q = `SELECT to_regclass('public.om_governance_decisions') AS t`;",
+  });
+  assert.deepEqual(checkUnification(probe, baseline, arch), []);
+  const use = fixture({
+    ...clean,
+    'pmis/apps/api/test/closure.test.ts':
+      "const q = `SELECT to_regclass('public.om_governance_decisions') AS t FROM om_governance_decisions`;",
+  });
+  assert.match(checkUnification(use, baseline, arch)[0], /om_governance_decisions/);
+});
+
 test('CREATE TABLE with a routing-style name still fails (guardrail 1)', () => {
   const root = fixture({
     ...clean,

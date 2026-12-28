@@ -12,6 +12,9 @@ export const AUTHORITY_DECISION_KINDS = [
   "business_case", "charter", "plan", "report", "risk", "change",
   "gate", "gate_pmbok", "gate_prince2", "waiver", "reprioritization",
   "investment", "document", "other",
+  // O&M kinds (999720): same one matrix, no parallel O&M resolver.
+  "pac", "fac", "dlp_extension", "retention_release", "capex_approval",
+  "om_contract_award",
 ] as const;
 type AuthorityDecisionKind = (typeof AUTHORITY_DECISION_KINDS)[number];
 
@@ -44,6 +47,7 @@ export const DEFAULT_AUTHORITY_MATRIX: AuthorityMatrix = {
   enabled: false,
   rows: AUTHORITY_DECISION_KINDS.map((k) => row(k,
     k === "gate_pmbok" || k === "gate_prince2" || k === "gate"
+        || k === "pac" || k === "fac" || k === "retention_release"
       ? { always_committee: true, approver_roles: ["chair"], max_schedule_days: null }
       : {})),
 };

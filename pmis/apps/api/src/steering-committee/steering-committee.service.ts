@@ -10,6 +10,7 @@ import { DbDoorService } from "../platform/db-door";
 import { parseDocumentRef } from "../engines/document-esign";
 import { DECISION_OUTCOMES, EVIDENCE_KINDS, MEMBER_ROLES, RESPONSE_KINDS, SUBMISSION_KINDS, VOTE_CHOICES } from "./steering-committee.rules";
 import { ALL_MEMBER_ROLES, boardSeatErrors } from "./project-board.rules";
+import { OM_DECISION_KINDS, buildOmSteeringProposal, isOmDecisionKind } from "../om/om-governance.rules";
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -256,6 +257,18 @@ export class SteeringCommitteeService {
   private async door<T>(sql: Prisma.Sql): Promise<T> {
     return this.doorSvc.doorJ<T>(sql);
   }
+  /** O&M governance (999720): one OFF-by-default activation switch; the
+   * decision still enters steering_* and resolves through
+   * governance.authority_matrix. Waiver predates O&M and stays ungated. */
+  private async requireOmGovernance(kind: string): Promise<boolean> {
+    if (!isOmDecisionKind(kind) || kind === "waiver") return true;
+    const gate = await this.door<{ enabled: boolean }>(Prisma.sql`
+      SELECT jsonb_build_object('enabled', coalesce(
+        (SELECT (value ->> 'enabled')::boolean FROM public.settings
+          WHERE key = 'om.governance'), false)) AS j`);
+    if (!gate.enabled) throw problems.notFound();
+    return true;
+  }
   async screen(auth: AuthContext, submissionId?: string) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = submissionId ? parse(uuid, submissionId) : null;
@@ -287,6 +300,7 @@ export class SteeringCommitteeService {
   async submit(auth: AuthContext, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const { reason: r, ...body } = parse(submitBody, raw);
+    await this.requireOmGovernance(body.kind);
     const classified = body.evidence.map((e) => ({ ...e, ref_kind: parseDocumentRef(e.ref).kind }));
     return this.door(Prisma.sql`SELECT steering_submit(${JSON.stringify({ ...body, evidence: classified })}::jsonb, ${r}) AS j`);
   }
@@ -480,6 +494,32 @@ export class SteeringCommitteeService {
         title: z.string().trim().max(300).optional(),
       }).strict()).min(1).max(100),
     }).strict(), raw);
+    await this.requireOmGovernance(body.kind);
+    return this.door(Prisma.sql`SELECT steering_route_proposal(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
+  }
+  /** O&M proposal (999720, item 1): PAC/FAC/DLP/retention/capex/award/
+   * waiver built by the one om-governance builder, customer acceptance
+   * pinned as steering evidence, routed through steering_route_proposal. */
+  async omProposal(auth: AuthContext, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
+    const { reason: r, ...b } = parse(z.object({
+      reason, kind: z.enum(OM_DECISION_KINDS), project_id: uuid,
+      title: z.string().trim().min(1).max(300),
+      amount: z.number().nonnegative().nullish(),
+      currency: z.string().regex(/^[A-Z]{3}$/).nullish(),
+      schedule_delta_days: z.number().nonnegative().nullish(),
+      contract_id: uuid.nullish(), customer_evidence: z.unknown().optional(),
+      idempotency_key: z.string().trim().min(8).max(200),
+    }).strict(), raw);
+    const enabled = await this.requireOmGovernance(b.kind);
+    const body = buildOmSteeringProposal({ enabled }, {
+      kind: b.kind, projectId: b.project_id, title: b.title,
+      amount: b.amount ?? null, currency: b.currency ?? null,
+      scheduleDeltaDays: b.schedule_delta_days ?? null,
+      contractId: b.contract_id ?? null,
+      customerEvidence: b.customer_evidence, idempotencyKey: b.idempotency_key,
+    });
+    if (!body) throw problems.notFound();
     return this.door(Prisma.sql`SELECT steering_route_proposal(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async routeDecision(auth: AuthContext, raw: unknown) {

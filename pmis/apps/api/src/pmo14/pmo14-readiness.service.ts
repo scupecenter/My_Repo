@@ -3,6 +3,7 @@ import { AccessService } from '../access/access.service';
 import { Design48SurfaceService } from '../ai-design48/surface.service';
 import { ProblemException } from '../common/problem';
 import { DbService } from '../db/db.service';
+import { PMO14_OWNER, ownershipErrors } from '../pmo-governance/ownership.rules';
 import { PMO14_READINESS_OPS, runPmo14Readiness } from './pmo14-readiness.dispatch';
 
 const PMO14_ITEMS = ['APPROVED-04','APPROVED-08','APPROVED-16','APPROVED-18','APPROVED-25','APPROVED-33','APPROVED-34','APPROVED-35','AI-06.01','AI-06.04','AI-06.05','AI-08.01','PLC-072','PLC-073'] as const;
@@ -33,5 +34,10 @@ export class Pmo14ReadinessService extends Design48SurfaceService {
         }
       },
     });
+    // One pmo14 owner (999990): this surface is an interface of PMO14_OWNER,
+    // never a second writer; a conflicting claim fails construction.
+    const ownership = ownershipErrors([
+      { concern: 'pmo14', module: PMO14_OWNER, access: 'write' }]);
+    if (ownership.length) throw new Error(ownership.join(', '));
   }
 }

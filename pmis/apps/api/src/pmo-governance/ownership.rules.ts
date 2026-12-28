@@ -7,7 +7,15 @@
  * reprioritization by pmo-allocation. A second writer claim is an error,
  * never a silent fork. Pure rules; no approval is granted here.
  */
+/** The one pmo14 owner (O&M 1/8, migration 999990): readiness and benefits
+ * are interfaces of this single owner, never owners of their own, and the
+ * governance decision concern behind steering_* + authority_matrix is
+ * owned here too. A second pmo14 writer claim is an error. */
+export const PMO14_OWNER = "pmo14";
+
 const SINGLE_OWNERS = {
+  pmo14: PMO14_OWNER,
+  governance_decision: PMO14_OWNER,
   business_case: "pmo-benefits",
   benefits: "pmo-benefits",
   exception_and_benefit: "pmo-benefits",

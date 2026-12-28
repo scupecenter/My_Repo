@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AccessService } from '../access/access.service';
 import { Design48SurfaceService } from '../ai-design48/surface.service';
 import { DbService } from '../db/db.service';
+import { PMO14_OWNER, ownershipErrors } from '../pmo-governance/ownership.rules';
 import { PMO14_BENEFITS_OPS, runPmo14Benefits } from './pmo14-benefits.dispatch';
 
 const PMO14_ITEMS = ["APPROVED38-01", "APPROVED38-02", "APPROVED38-09", "APPROVED38-13", "APPROVED38-14", "APPROVED38-17", "APPROVED38-19", "APPROVED38-20", "APPROVED38-22", "APPROVED38-36", "AI-10.01", "AI-10.03", "AI-10.04", "AI-10.05"] as const;
@@ -25,5 +26,10 @@ export class Pmo14BenefitsService extends Design48SurfaceService {
       settingsKey: PMO14_SETTINGS_KEY, defaults: PMO14_DEFAULTS,
       operations: PMO14_BENEFITS_OPS, outOfScope: PMO14_OUT_OF_SCOPE, run: runPmo14Benefits,
     });
+    // One pmo14 owner (999990): this surface is an interface of PMO14_OWNER,
+    // never a second writer; a conflicting claim fails construction.
+    const ownership = ownershipErrors([
+      { concern: 'pmo14', module: PMO14_OWNER, access: 'write' }]);
+    if (ownership.length) throw new Error(ownership.join(', '));
   }
 }

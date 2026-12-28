@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
+import { useSaveSettingValue, useSettingsRegistry } from '@/api/settingsRegistry';
 
 const VOTING = ['chair', 'vice_chair', 'member'];
 /**
@@ -59,6 +60,16 @@ export function SteeringCommittee() {
   // Inbox intake (PMO40): the presenter/PMO raises a file to the committee
   // from this screen; the existing submit door computes delegation routing,
   // notifies the next level with a link and auto-triages completeness.
+  // O&M governance (999720/999990): one OFF-by-default activation switch
+  // (om.governance) and one door (POST /steering-committee/om-proposals ->
+  // steering_route_proposal). PAC/FAC custody decisions, DLP, retention,
+  // capex, award and waiver enter steering_* only; no parallel table.
+  const registryQ = useSettingsRegistry();
+  const saveSetting = useSaveSettingValue();
+  const omGov = registryQ.data?.items.find((i) => i.key === 'om.governance');
+  const omEnabled = Boolean((omGov?.current_value as { enabled?: boolean } | null)?.enabled);
+  const [om, setOm] = useState({ kind: 'pac', project_id: '', title: '', amount: '',
+    currency: '', schedule_delta_days: '', contract_id: '' });
   const [raise, setRaise] = useState({ committee_id: '', kind: 'change', title: '',
     project_code: '', party_key: '', deviation_summary: '', risks_summary: '',
     options_summary: '', recommendation: '', amount: '', currency: '',
@@ -702,7 +713,9 @@ export function SteeringCommittee() {
                 <div className="flex flex-wrap gap-3" data-testid="steering-cfg-delegation-kinds">
                   <span className="text-xs">{L('Always to committee:', 'دائمًا إلى اللجنة:')}</span>
                   {['business_case', 'charter', 'plan', 'report', 'risk', 'change',
-                    'gate_pmbok', 'gate_prince2', 'document', 'other'].map((kind) => (
+                    'gate_pmbok', 'gate_prince2', 'document', 'other',
+                    'pac', 'fac', 'dlp_extension', 'retention_release',
+                    'capex_approval', 'om_contract_award', 'waiver'].map((kind) => (
                     <label key={kind} className="flex items-center gap-1 text-xs">
                       <input type="checkbox" checked={delegKinds.includes(kind)}
                         data-testid={`steering-cfg-delegation-kind-${kind}`}
@@ -721,6 +734,62 @@ export function SteeringCommittee() {
             </div>
           </section>);
       })()}
+
+
+      <section className="card space-y-3 p-4" data-testid="steering-om-governance">
+        <h2 className="font-semibold">{L('O&M governance (dual custody decisions)', 'حوكمة O&M (قرارات العهدة المزدوجة)')}</h2>
+        <p className="text-xs text-mute">{L('PAC/FAC, DLP extension, retention release, capex, contract award and waiver are decided on steering_* through governance.authority_matrix — one door, no parallel register. The switch ships OFF; nothing routes while it is off.', 'تُحسم PAC/FAC وتمديد DLP وإفراج المحتجز وCAPEX وإرساء العقد والإعفاء على steering_* عبر governance.authority_matrix — باب واحد بلا سجل موازٍ. الزر مغلق افتراضيًا ولا يمر شيء وهو مغلق.')}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm" data-testid="steering-om-governance-state">
+            {omEnabled ? L('Activation: ON', 'التفعيل: يعمل') : L('Activation: OFF', 'التفعيل: مغلق')}
+          </span>
+          <button type="button" className="btn btn-accent" data-testid="steering-om-governance-toggle"
+            disabled={!omGov || saveSetting.isPending}
+            onClick={() => needReason() && void run(saveSetting.mutateAsync({
+              key: 'om.governance', scope: 'global', value: { enabled: !omEnabled },
+              reason, version: omGov?.value_version,
+            }), omEnabled ? L('O&M governance switched OFF.', 'أُغلقت حوكمة O&M.') : L('O&M governance switched ON.', 'فُعّلت حوكمة O&M.'))}>
+            {omEnabled ? L('Switch OFF', 'إغلاق') : L('Switch ON', 'تفعيل')}
+          </button>
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm">{L('Kind', 'النوع')}
+            <Select className="input ms-1" data-testid="steering-om-kind" value={om.kind}
+              onChange={(e) => setOm({ ...om, kind: e.target.value })}>
+              {['pac', 'fac', 'dlp_extension', 'retention_release', 'capex_approval', 'om_contract_award', 'waiver'].map((k) => (
+                <option key={k} value={k}>{k}</option>))}
+            </Select></label>
+          <input className="input w-72" placeholder={L('Project id', 'معرف المشروع')} data-testid="steering-om-project"
+            value={om.project_id} onChange={(e) => setOm({ ...om, project_id: e.target.value })} />
+          <input className="input w-72" placeholder={L('Title', 'العنوان')} data-testid="steering-om-title"
+            value={om.title} onChange={(e) => setOm({ ...om, title: e.target.value })} />
+          <input className="input w-32" type="number" min="0" placeholder={L('Amount', 'المبلغ')} data-testid="steering-om-amount"
+            value={om.amount} onChange={(e) => setOm({ ...om, amount: e.target.value })} />
+          <input className="input w-24" placeholder={L('Currency', 'العملة')} data-testid="steering-om-currency"
+            value={om.currency} onChange={(e) => setOm({ ...om, currency: e.target.value.toUpperCase() })} />
+          <input className="input w-40" type="number" min="0" placeholder={L('Schedule delta days', 'أيام انحراف الجدول')} data-testid="steering-om-schedule-days"
+            value={om.schedule_delta_days} onChange={(e) => setOm({ ...om, schedule_delta_days: e.target.value })} />
+          <input className="input w-72" placeholder={L('Contract id (optional)', 'معرف العقد (اختياري)')} data-testid="steering-om-contract"
+            value={om.contract_id} onChange={(e) => setOm({ ...om, contract_id: e.target.value })} />
+        </div>
+        <button type="button" className="btn btn-accent" data-testid="steering-om-submit" disabled={!omEnabled}
+          onClick={() => {
+            if (!om.project_id.trim() || !om.title.trim()) {
+              toast(L('Project id and title are required.', 'يلزم معرف المشروع والعنوان.')); return;
+            }
+            if (!needReason()) return;
+            void run(ops.omProposal.mutateAsync({
+              reason, kind: om.kind, project_id: om.project_id.trim(), title: om.title.trim(),
+              amount: om.amount ? Number(om.amount) : null,
+              currency: om.currency.trim() || null,
+              schedule_delta_days: om.schedule_delta_days ? Number(om.schedule_delta_days) : null,
+              contract_id: om.contract_id.trim() || null,
+              idempotency_key: `om-${om.kind}-${Date.now()}`,
+            }), L('O&M file routed through steering_*.', 'مُرّر ملف O&M عبر steering_*.'));
+          }}>
+          {L('Route O&M decision', 'تمرير قرار O&M')}
+        </button>
+      </section>
 
       <section className="card p-4" data-testid="steering-inbox">
         <h2 className="font-semibold">{L('Inbox', 'صندوق الوارد')}</h2>
@@ -749,7 +818,7 @@ export function SteeringCommittee() {
             <label className="text-sm">{L('Kind', 'النوع')}
               <Select className="input ms-1" data-testid="steering-raise-kind" value={raise.kind}
                 onChange={(e) => setRaise({ ...raise, kind: e.target.value })}>
-                {['business_case', 'charter', 'plan', 'report', 'risk', 'change', 'gate_pmbok', 'gate_prince2', 'document', 'other'].map((k) => (
+                {['business_case', 'charter', 'plan', 'report', 'risk', 'change', 'gate_pmbok', 'gate_prince2', 'document', 'other', 'pac', 'fac', 'dlp_extension', 'retention_release', 'capex_approval', 'om_contract_award', 'waiver'].map((k) => (
                   <option key={k} value={k}>{k}</option>))}
               </Select></label>
             <input className="input w-72" placeholder={L('Title', 'العنوان')} data-testid="steering-raise-title"
