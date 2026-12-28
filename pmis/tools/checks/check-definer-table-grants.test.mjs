@@ -20,7 +20,7 @@ test('guarded names are the sweep range and timestamp names only (ARC-04)', () =
   assert.equal(isGuardedMigrationName('12880_tail'), true);
   assert.equal(isGuardedMigrationName('12884_tail'), true);
   assert.equal(isGuardedMigrationName('12885_not_reserved'), false);
-  assert.equal(isGuardedMigrationName('9999999_wave0_definer_grants_settings_mask'), false);
+  assert.equal(isGuardedMigrationName('99999984_wave0_definer_grants_settings_mask'), false);
   assert.equal(isGuardedMigrationName('9999_site_health_card'), false);
   assert.equal(isGuardedMigrationName('8853_ren_sham_roles'), false);
 });

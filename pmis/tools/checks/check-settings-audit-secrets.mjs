@@ -12,8 +12,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const HEALTH_SQL = 'SELECT public.settings_credential_rotation_health()';
-export const MIGRATION = 'apps/api/prisma/migrations/9999999_wave0_definer_grants_settings_mask/migration.sql';
-export const MIRROR = 'db/sql/9999999_wave0_definer_grants_settings_mask.sql';
+export const MIGRATION = 'apps/api/prisma/migrations/99999984_wave0_definer_grants_settings_mask/migration.sql';
+export const MIRROR = 'db/sql/99999984_wave0_definer_grants_settings_mask.sql';
 
 export function staticProblems(read = (p) => readFileSync(join(root, p), 'utf8')) {
   const problems = [];

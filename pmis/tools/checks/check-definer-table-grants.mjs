@@ -103,7 +103,7 @@ function main() {
     }
     console.log('definer owner table/callee grants: 0 missing');
   } else {
-    const name = '9999999_wave0_definer_grants_settings_mask';
+    const name = '99999984_wave0_definer_grants_settings_mask';
     const mig = readFileSync(join(root, 'apps/api/prisma/migrations', name, 'migration.sql'), 'utf8');
     const mirror = readFileSync(join(root, 'db/sql', `${name}.sql`), 'utf8');
     if (mig !== mirror) { console.error('wave0 grant migration mirror differs'); process.exit(1); }

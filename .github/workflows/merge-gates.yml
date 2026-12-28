@@ -63,7 +63,7 @@ jobs:
           node tools/checks/check-definer-table-grants.mjs
           node --test tools/checks/check-definer-table-grants.test.mjs
           node --test tools/checks/codemod-alias-roles.test.mjs
-          node tools/checks/codemod-alias-roles.mjs --check apps/api/prisma/migrations/9999999_wave0_definer_grants_settings_mask/migration.sql
+          node tools/checks/codemod-alias-roles.mjs --check apps/api/prisma/migrations/99999984_wave0_definer_grants_settings_mask/migration.sql
           node tools/checks/check-no-direct-audit-writes.mjs
           node tools/checks/check-settings-audit-secrets.mjs
           node --test tools/checks/check-settings-audit-secrets.test.mjs

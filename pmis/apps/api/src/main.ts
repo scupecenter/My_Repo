@@ -2,9 +2,11 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { createApp } from './app.factory';
 import { loadConfig } from './config/config';
+import { configureHostAllowlists } from './common/host-allowlist';
 
 async function main(): Promise<void> {
   const config = loadConfig();
+  configureHostAllowlists(config);
   const app = await createApp(config);
   app.enableShutdownHooks();
   if ((config.processRole ?? 'all') === 'worker') {
