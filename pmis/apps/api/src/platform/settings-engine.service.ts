@@ -141,6 +141,41 @@ export class SettingsEngineService {
     return this.save(auth, { key: "reports.embed", scope: "global", value: b?.value, reason: b?.reason }, undefined);
   }
 
+  /** GET /settings/engine/scope-consumers (SET-03, 12932): which scopes each
+   * key may offer, from its declared consumers' context. */
+  async scopeConsumers(_auth: AuthContext) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT settings_scope_consumers_json() AS j`,
+    );
+    return r[0]!.j;
+  }
+
+  /** GET /settings/engine/direct-readers (SET-03): measured count of runtime
+   * functions still reading the settings table directly. */
+  async directReaders(_auth: AuthContext) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT settings_direct_readers_json() AS j`,
+    );
+    return r[0]!.j;
+  }
+
+  /** POST /settings/engine/pmo-enforce (SET-12, 12932): enforce
+   * pmo.gate_assurance / pmo.value_control / pmo.telecom_metrics. */
+  async pmoEnforce(_auth: AuthContext, raw: unknown) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const b = raw as { kind?: string; input?: unknown };
+    if (!b?.kind) throw new Error("kind is required");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT pmo_setting_enforce_json(${b.kind}::text, ${JSON.stringify(b.input ?? {})}::jsonb) AS j`,
+    );
+    return r[0]!.j;
+  }
+
   /** POST /settings/engine/restore-default (12850): write the registry default, diff previewed by the screen. */
   async restoreDefault(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");

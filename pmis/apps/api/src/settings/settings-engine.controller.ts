@@ -88,6 +88,22 @@ export class SettingsEngineController {
     return this.svc.restoreDefault(auth, body);
   }
 
+  @Get("settings/engine/scope-consumers")
+  async scopeConsumers(@Auth() auth: AuthContext) {
+    return this.svc.scopeConsumers(auth);
+  }
+
+  @Get("settings/engine/direct-readers")
+  async directReaders(@Auth() auth: AuthContext) {
+    return this.svc.directReaders(auth);
+  }
+
+  @Post("settings/engine/pmo-enforce")
+  @HttpCode(200)
+  async pmoEnforce(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.pmoEnforce(auth, body);
+  }
+
   @Delete("settings/engine/value")
   async remove(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.remove(auth, body);
