@@ -27,7 +27,7 @@ function enrolCode(userId: string | undefined): number {
   }
   const key = parseEncKey(infraEnv('TOTP_ENC_KEY') ?? '');
   if (!key) {
-    console.error('TOTP_ENC_KEY must be set to 32 bytes (64 hex characters or base64), the same value as in the server env file.');
+    console.error('TOTP_ENC_KEY must be set to 32 bytes (64 hex characters or base64), the same value as in the server environment file.');
     return 1;
   }
   const code = generateEnrolCode();

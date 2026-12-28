@@ -4,7 +4,7 @@
  * every notice stays in the Inbox and the list, only the bell shows the folded row. The list order (newest first) is kept by the leading notice.
  */
 export interface BundleRow { id: string; kind: string; read_at?: string | null; created_at?: string; link?: string | null; entity_type?: string | null; entity_id?: string | null }
-export interface BundleSettings { enabled: boolean; min_count: number; window_hours: number; mark_all_on_open: boolean }
+interface BundleSettings { enabled: boolean; min_count: number; window_hours: number; mark_all_on_open: boolean }
 export const BUNDLE_DEFAULTS: BundleSettings = { enabled: false, min_count: 3, window_hours: 24, mark_all_on_open: true };
 export interface Bundle<T extends BundleRow> { head: T; members: T[]; count: number; unread: number }
 

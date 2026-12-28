@@ -3,12 +3,12 @@ import { api } from '@/api/client';
 import type { components } from '@/api/schema';
 
 /** Site Master menus and the Master columns of each (contract 0.15.21, F15). */
-export type SiteMasterSections = components['schemas']['SiteMasterSections'];
+type SiteMasterSections = components['schemas']['SiteMasterSections'];
 export type SiteMasterMenuItem = components['schemas']['SiteMasterMenuItem'];
 export type SiteMasterRows = components['schemas']['SiteMasterRows'];
 
 /** Filters, sort and paging of the grid rows (contract 0.15.21, `GET /site-master/{menu}/rows`). Multi values are comma-separated. */
-export interface SiteMasterRowsQuery {
+interface SiteMasterRowsQuery {
   /** Project perspective (slice 2b): one authorized project; absent is the authorized general (PMO) perspective.
    *  Part of the query object, so it is part of every rows cache key: switching project never shows another project's cached rows. */
   project_id?: string;
@@ -52,7 +52,7 @@ export const useSiteMasterRows = (menu: string | undefined, query: SiteMasterRow
 
 /** The source of one Master cell (contract 0.15.35): kind, origin and the ids to open the source record. */
 export type SiteMasterCellSource = components['schemas']['SiteMasterCellSource'];
-export type SiteMasterSiteSources = components['schemas']['SiteMasterSiteSources'];
+type SiteMasterSiteSources = components['schemas']['SiteMasterSiteSources'];
 
 /** Every Master cell of one site with its value and source (`GET /site-master/sites/{site_id}/sources`); asked per site when a cell is opened, cached. */
 export const useSiteMasterSiteSources = (siteId: string | null | undefined, menu?: string, projectId?: string) =>

@@ -8,7 +8,7 @@ import { pickSelect } from './select';
 const ROUTE = '/sites?layout=wide';
 
 const open = async (page: Page, locale: 'en' | 'ar', theme: 'light' | 'dark') => {
-  await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
+  await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [locale, theme]);
   await page.setViewportSize({ width: 900, height: 900 });
   await login(page, 'pm');
   await page.goto(ROUTE);
