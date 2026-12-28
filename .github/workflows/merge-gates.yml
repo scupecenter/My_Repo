@@ -60,6 +60,9 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+          node tools/checks/check-definer-table-grants.mjs
+          node --test tools/checks/check-definer-table-grants.test.mjs
+          node tools/checks/check-no-direct-audit-writes.mjs
       - name: Generated architecture files match their source (drift blocks)
         run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check
       - name: Ancestor chain has green exact-head CI (no building on unchecked work)
