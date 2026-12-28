@@ -112,7 +112,10 @@ BEGIN
         'evaluation_ends_at', eval_ends, 'evaluation_days', eval_days,
         'link', '/admin/settings/data/sales');
     END IF;
-    RETURN jsonb_build_object('allowed', false,
+    -- Undecided (no licence, evaluation not started) never blocks the
+    -- first admin or day-0 setup: it is reported, not enforced, until an
+    -- evaluation is started and expires. An expired evaluation blocks.
+    RETURN jsonb_build_object('allowed', started IS NULL,
       'reason', CASE WHEN started IS NULL THEN 'signed_license_required' ELSE 'evaluation_expired' END,
       'license_status', ls ->> 'status', 'evaluation_started_at', started,
       'evaluation_ends_at', eval_ends, 'evaluation_days', eval_days,
@@ -146,7 +149,9 @@ BEGIN
   IF p_step = 'license' THEN
     gate := public.license_gate_check('seat', NULL);
     RETURN jsonb_build_object(
-      'state', CASE WHEN coalesce((gate ->> 'allowed')::boolean, false) THEN 'verified' ELSE 'not_verified' END,
+      'state', CASE WHEN coalesce((gate ->> 'allowed')::boolean, false)
+                      AND coalesce(gate ->> 'reason', '') NOT IN ('signed_license_required', 'evaluation_expired')
+                    THEN 'verified' ELSE 'not_verified' END,
       'detail', CASE gate ->> 'reason'
         WHEN 'evaluation' THEN 'Evaluation accepted until ' || coalesce(gate ->> 'evaluation_ends_at', '') || '.'
         WHEN 'requirement_off' THEN 'Licence requirement is turned off.'
