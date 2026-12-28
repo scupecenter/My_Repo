@@ -265,17 +265,20 @@ jobs:
       # the tests that post after a run meet 503 instead of their expected status.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
       # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
-      # Fresh gate (official lexicographic order, decided 2026-12-14): every
-      # migration in LC_ALL=C name order, then app_grants.sql, on an empty
-      # database. A migration that only works on an already-built database,
-      # or that references an object a later-sorting migration creates
-      # without a guard, fails here before merge.
-      - name: Migrations apply on an empty database (lexicographic order, fresh gate)
+      # Fresh gate (ARC-05 two-phase order, same as lib-migrate.sh and
+      # global-setup.ts): legacy folders in LC_ALL=C byte order, then
+      # YYYYMMDDHHMM timestamp folders chronologically, then app_grants.sql,
+      # on an empty database. 000000_baseline never loads here (the template
+      # replays legacy; the baseline is the empty-install path). A migration
+      # that only works on an already-built database fails here before merge.
+      - name: Migrations apply on an empty database (ARC-05 two-phase order, fresh gate)
         env:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS mig_probe' -c 'CREATE DATABASE mig_probe'
-          for d in $(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]' | LC_ALL=C sort); do
+          legacy=$(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]' | grep -vE '^[0-9]{12}_' | grep -v '^000000_baseline$' | LC_ALL=C sort)
+          stamps=$(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]{12}_' | LC_ALL=C sort || true)
+          for d in $legacy $stamps; do
             f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
