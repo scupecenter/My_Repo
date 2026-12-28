@@ -70,11 +70,14 @@ function defaultFor(key: OpsLimitKey): number {
 }
 
 /**
- * Security floors: a stored 0 (or any value under the floor) never removes
- * these caps. One settings write must not uncap memory allocation, request
- * rate or credential guessing; the shipped default is the floor. Keys whose
- * 0 is a documented feature switch (session concurrency, invitations,
- * password character classes) are deliberately absent.
+ * Security floors: a stored 0 (or an invalid value) never removes these
+ * caps. One settings write must not uncap memory allocation, request rate
+ * or credential guessing; 0 falls back to the shipped default. A positive
+ * value is always respected, tighter or looser than the default: an admin
+ * may tighten a cap below the shipped number. Keys whose 0 is a documented
+ * feature switch (session concurrency, invitations, password character
+ * classes) are deliberately absent. password.min_length is the one true
+ * floor: a positive value under 8 is raised to 8.
  */
 export const OPS_LIMIT_FLOORS: Partial<Record<OpsLimitKey, number>> = {
   'password.min_length': 8,
@@ -100,7 +103,8 @@ export function limit(key: OpsLimitKey): number {
   const value = current[key] ?? defaultFor(key);
   const floor = OPS_LIMIT_FLOORS[key];
   if (floor === undefined) return value;
-  return Number.isFinite(value) && value >= floor ? value : floor;
+  if (!Number.isFinite(value) || value <= 0) return floor;
+  return key === 'password.min_length' ? Math.max(value, floor) : value;
 }
 
 /** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default). */

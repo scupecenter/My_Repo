@@ -220,6 +220,8 @@ export interface AppConfig {
   excelSigningOldKeys?: string[];
   /** Narrowing-only AI operator lock environment override. */
   aiOperatorEnvLock?: AiOperatorLock;
+  /** Explicit dashboard cache TTL override (tests only; loadConfig never sets it, so production reads the stored dashboard.cache_ttl_ms). */
+  dashboardCacheTtlMs?: number;
 }
 
 const ADDR_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;

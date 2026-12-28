@@ -52,9 +52,25 @@ function cloneJson(value: Json): Json {
  * (30 s by default, settings_registry dashboard.cache_ttl_ms applied by OpsLimitsService refresh; 0 turns it off).
  */
 let ttlMs = 30_000;
+let ttlLocked = false;
+
+/**
+ * Bootstrap installs an explicit TTL override when the configuration carries
+ * one (tests: 0 keeps suites that write straight to the database reading
+ * live figures, exactly as the old DASHBOARD_CACHE_TTL_MS=0 test env did).
+ * loadConfig never sets it, so production stays governed by the stored
+ * dashboard.cache_ttl_ms refresh below; while locked, refresh cannot
+ * re-enable the cache under a test suite.
+ */
+export function configureDashboardCacheTtl(value: number | undefined): void {
+  if (value === undefined) { ttlLocked = false; ttlMs = 30_000; return; }
+  ttlMs = value;
+  ttlLocked = true;
+}
 
 /** Applies the stored dashboard.cache_ttl_ms value (OpsLimitsService refresh is the caller); invalid values keep the last TTL. */
 export function applyDashboardCacheTtl(value: unknown): void {
+  if (ttlLocked) return;
   const raw = (value as { ttl_ms?: unknown } | null)?.ttl_ms;
   if (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= 3_600_000) ttlMs = raw;
 }

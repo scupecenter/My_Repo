@@ -39,7 +39,10 @@ describe('upload/AI memory settings (ARCH46-24)', () => {
     expect(heavyReservationBytes(undefined, 'application/json', 5_000_000)).toBeNull();
     expect(heavyReservationBytes('not-a-number', 'application/json', 5_000_000)).toBeNull();
     applyLimits({ 'upload.heavy_threshold_kb': 0 }, ['upload.heavy_threshold_kb']);
-    expect(heavyReservationBytes('1', 'application/json', 64)).toBe(1);
+    // 0 falls back to the shipped 1024 KiB threshold; it never reserves everything.
+    expect(heavyReservationBytes('1', 'application/json', 64)).toBeNull();
+    applyLimits({ 'upload.heavy_threshold_kb': 1 }, ['upload.heavy_threshold_kb']);
+    expect(heavyReservationBytes('2048', 'application/json', 64)).toBe(2048);
     resetLimits();
   });
 });

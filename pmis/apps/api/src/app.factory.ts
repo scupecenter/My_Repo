@@ -17,6 +17,7 @@ import { configureTrustAnchors } from './common/trust-anchors';
 import { configureScanConfig } from './common/scan-config';
 import { configureAiOperatorEnvLock } from './common/operator-lock';
 import { configureOcrLangPath } from './documents/ocr-extract';
+import { configureDashboardCacheTtl } from './dashboard/dashboard-cache.service';
 
 const API_PREFIX = 'api/v1';
 
@@ -35,6 +36,7 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   configureScanConfig(config.scan);
   configureAiOperatorEnvLock(config.aiOperatorEnvLock ?? {});
   configureOcrLangPath(config.ocrLangPath);
+  configureDashboardCacheTtl(config.dashboardCacheTtlMs);
   const app = await NestFactory.create<NestExpressApplication>(appModuleFor(config), {
     logger: opts.logger === false ? false : ['error', 'warn', 'log'],
     bodyParser: true,
