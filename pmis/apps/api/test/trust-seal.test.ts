@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createSealVault, openSealedSecret, sealSecret, unlockSealVault } from '../src/trust/trust-seal';
+import { createSealVault, openSealedSecret, sealSecret, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost } from '../src/trust/trust-seal';
+import { randomBytes } from 'node:crypto';
 import { pkcs11LibraryFor, resolvePkcs11Target } from '../src/trust/kms-adapters';
 
 describe('trust seal vault (screen passphrase, no env key)', () => {
@@ -13,6 +14,15 @@ describe('trust seal vault (screen passphrase, no env key)', () => {
     expect(enc.startsWith('v2:')).toBe(true);
     expect(openSealedSecret(sealKey, 'key_provider', enc)).toBe('{"pin":"1234"}');
     expect(openSealedSecret(sealKey, 'vendor_keys', enc)).toBeNull();
+  });
+  it('ARC-06 host_key: seal key unwraps under the host FILE_ENC_KEY with no passphrase', () => {
+    const { record, sealKey } = createSealVault('correct horse battery staple');
+    const host = randomBytes(32);
+    record.unlock_mode = 'host_key';
+    record.host_wrapped_key = wrapSealKeyForHost(host, sealKey);
+    expect(unwrapSealKeyForHost(host, record)?.equals(sealKey)).toBe(true);
+    expect(unwrapSealKeyForHost(randomBytes(32), record)).toBeNull();
+    expect(unwrapSealKeyForHost(host, { ...record, host_wrapped_key: undefined })).toBeNull();
   });
   it('PKCS#11 uses a shipped library profile or https HSM, never a typed server path', () => {
     expect(pkcs11LibraryFor('softhsm', 'linux')).toContain('libsofthsm2.so');

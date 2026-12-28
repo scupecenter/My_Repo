@@ -15,7 +15,7 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinne
 import { configureExcelSigningKeys } from '../imports/excel-identity';
 import { configureVendorPublicKeys } from '../sales-readiness/signed-license';
 import { credentialBody, credentialMessage, issueCredential, normalizeVcSettings, verifyCredential, type Credential } from './verifiable-credential';
-import { createSealVault, isVaultEnvelope, openSealedSecret, sealSecret, unlockSealVault, type SealVaultRecord } from './trust-seal';
+import { createSealVault, isVaultEnvelope, openSealedSecret, sealSecret, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost, type SealUnlockMode, type SealVaultRecord } from './trust-seal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
 
@@ -31,6 +31,8 @@ export class TrustConditionalService implements OnModuleInit {
 
   /** Register the routed signing door so consumers outside this slice reach the imposed provider. */
   onModuleInit() {
+    // ARC-06: automatic unlock at start in every PROCESS_ROLE (api/worker/all).
+    void this.autoUnlockSealVault().catch(() => undefined);
     void this.applySealedActivationKeys().catch(() => undefined);
     configurePurposeSigningDoor({
       sign: (purpose, message, localSign) => this.signForPurpose(purpose, message, localSign),
@@ -232,31 +234,83 @@ export class TrustConditionalService implements OnModuleInit {
   }
   async sealStatus() {
     const record = await this.sealVaultRecord();
-    return { configured: Boolean(record), unlocked: Boolean(this.unlockedSealKey),
+    const mode = await this.sealUnlockMode(record);
+    const unlocked = Boolean(this.unlockedSealKey);
+    return { configured: Boolean(record), unlocked,
       fingerprint: record?.fingerprint ?? null,
-      file_key_source: this.config.fileEnc.keys.has('vault1') ? 'seal_vault' : 'none' };
+      unlock_mode: mode,
+      // ARC-06 health/alert surface: locked vault is visible, never silent.
+      locked_warning: Boolean(record) && !unlocked
+        ? (mode === 'passphrase'
+          ? 'Seal vault is locked; automation that needs sealed secrets pauses until an admin unlocks it.'
+          : 'Seal vault is locked; automatic unlock did not succeed, check the host key / KMS provider.')
+        : null,
+      file_key_source: this.config.fileEnc.keys.has('vault1') ? 'seal_vault+env'
+        : this.config.fileEnc.activeId ? 'env' : 'none' };
+  }
+  private async sealUnlockMode(record: SealVaultRecord | null): Promise<SealUnlockMode> {
+    const v = await this.setting('trust.seal_unlock_mode').catch(() => undefined);
+    const raw = typeof v === 'string' ? v : (v as { mode?: unknown } | undefined)?.mode;
+    if (raw === 'host_key' || raw === 'kms' || raw === 'passphrase') return raw;
+    return record?.unlock_mode ?? 'host_key';
+  }
+  private hostFileKey(): Buffer | null {
+    const id = this.config.fileEnc.activeId;
+    return (id && id !== 'vault1' ? this.config.fileEnc.keys.get(id) : undefined)
+      ?? [...this.config.fileEnc.keys.entries()].find(([k]) => k !== 'vault1')?.[1] ?? null;
+  }
+  /** ARC-06: unwrap in onModuleInit for host_key mode; kms/passphrase stay manual
+   * (kms signing providers cannot decrypt) and surface locked_warning instead. */
+  async autoUnlockSealVault(): Promise<boolean> {
+    if (this.unlockedSealKey) return true;
+    const record = await this.sealVaultRecord();
+    if (!record) return false;
+    const mode = await this.sealUnlockMode(record);
+    if (mode !== 'host_key') return false;
+    const host = this.hostFileKey();
+    if (!host) return false;
+    const sealKey = unwrapSealKeyForHost(host, record);
+    if (!sealKey) return false;
+    this.unlockedSealKey = sealKey;
+    this.installVaultFileKey(sealKey);
+    await this.applySealedActivationKeys().catch(() => undefined);
+    return true;
+  }
+  private async notifySealChange(event: string): Promise<void> {
+    await this.db.queryRows(Prisma.sql`SELECT pg_notify('trust_seal', ${event}::text) AS j`).catch(() => undefined);
   }
   private installVaultFileKey(sealKey: Buffer): void {
-    // The unlocked screen vault is the file master key (vault1), the only
-    // key in the ring; locking removes it again (lockSealVault).
+    // ARC-06: vault1 joins the FILE_ENC_KEY base ring; the env active key
+    // stays active so pre-upgrade files (k1) keep opening and new files do
+    // not depend on a human unlock. Vault-only installs activate vault1.
     (this.config.fileEnc.keys as Map<string, Buffer>).set('vault1', sealKey);
-    (this.config.fileEnc as { activeId: string }).activeId = 'vault1';
+    if (!this.config.fileEnc.activeId) {
+      (this.config.fileEnc as { activeId: string }).activeId = 'vault1';
+    }
   }
   private removeVaultFileKey(): void {
+    // Locking removes vault1 only; env keys are never removed.
     (this.config.fileEnc.keys as Map<string, Buffer>).delete('vault1');
     if (this.config.fileEnc.activeId === 'vault1') {
-      (this.config.fileEnc as { activeId: string }).activeId = '';
+      const envId = [...this.config.fileEnc.keys.keys()][0] ?? '';
+      (this.config.fileEnc as { activeId: string }).activeId = envId;
     }
   }
   /** POST /trust/seal/setup - create the one seal vault. */
   async setupSealVault(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);
     const b = parse(z.object({ passphrase: z.string().min(12).max(500),
+      unlock_mode: z.enum(['host_key', 'kms', 'passphrase']).default('host_key'),
       reason: z.string().trim().min(3).max(500) }).strict(), raw);
     if (await this.sealVaultRecord()) {
       throw problems.badRequest('The seal vault already exists; unlock it instead of recreating it.');
     }
     const { record, sealKey } = createSealVault(b.passphrase);
+    record.unlock_mode = b.unlock_mode;
+    if (b.unlock_mode === 'host_key') {
+      const host = this.hostFileKey();
+      if (host) record.host_wrapped_key = wrapSealKeyForHost(host, sealKey);
+    }
     await this.db.queryRows(Prisma.sql`
       SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`);
     this.unlockedSealKey = sealKey;
@@ -264,7 +318,8 @@ export class TrustConditionalService implements OnModuleInit {
     await this.applySealedActivationKeys();
     await this.emitTrust('trust_seal_vault_created', { fingerprint: record.fingerprint },
       `trust-seal-setup:${record.fingerprint}`);
-    return { configured: true, unlocked: true, fingerprint: record.fingerprint };
+    await this.notifySealChange('setup');
+    return { configured: true, unlocked: true, fingerprint: record.fingerprint, unlock_mode: record.unlock_mode };
   }
   /** POST /trust/seal/unlock - passphrase in, seal key held in memory only. */
   async unlockSealVault(auth: AuthContext, raw: unknown) {
@@ -276,7 +331,19 @@ export class TrustConditionalService implements OnModuleInit {
     if (!sealKey) throw problems.forbidden('action_forbidden', 'Wrong seal passphrase.');
     this.unlockedSealKey = sealKey;
     this.installVaultFileKey(sealKey);
+    // ARC-06 migration: a vault created before host_key mode gains its host
+    // wrap on the next manual unlock, so later restarts auto-unlock.
+    if ((await this.sealUnlockMode(record)) === 'host_key' && !record.host_wrapped_key) {
+      const host = this.hostFileKey();
+      if (host) {
+        record.host_wrapped_key = wrapSealKeyForHost(host, sealKey);
+        record.unlock_mode = 'host_key';
+        await this.db.queryRows(Prisma.sql`
+          SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`).catch(() => undefined);
+      }
+    }
     await this.applySealedActivationKeys();
+    await this.notifySealChange('unlock');
     return { configured: true, unlocked: true, fingerprint: record.fingerprint };
   }
   /** POST /trust/seal/lock - drop the seal key from memory and the file-key ring. */
@@ -286,6 +353,7 @@ export class TrustConditionalService implements OnModuleInit {
     this.unlockedSealKey?.fill(0);
     this.unlockedSealKey = null;
     await this.applySealedActivationKeys();
+    await this.notifySealChange('lock');
     return { configured: Boolean(await this.sealVaultRecord()), unlocked: false };
   }
   /** Wipe one activation secret (the row is deleted), delete its entered activation config and deactivate its slice. */

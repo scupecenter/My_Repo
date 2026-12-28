@@ -11,12 +11,17 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync }
  * Losing the passphrase means wiping and re-entering the trust secrets —
  * that is the physical remainder no software can remove.
  */
+export type SealUnlockMode = 'host_key' | 'kms' | 'passphrase';
 export interface SealVaultRecord {
   version: 2;
   salt_b64: string;
   wrapped_key: string;
   fingerprint: string;
   created_at: string;
+  /** ARC-06: chosen unlock mode; host_key (default) auto-unlocks at process start. */
+  unlock_mode?: SealUnlockMode;
+  /** Seal key wrapped by the host FILE_ENC_KEY (host_key mode only). */
+  host_wrapped_key?: string;
 }
 
 const AAD_WRAP = Buffer.from('trust-seal-vault-wrap-v2');
@@ -79,3 +84,15 @@ export function openSealedSecret(sealKey: Buffer, kind: string, envelope: string
   return plain ? plain.toString('utf8') : null;
 }
 export const isVaultEnvelope = (envelope: string): boolean => envelope.startsWith('v2:');
+
+/** ARC-06 host_key mode: wrap/unwrap the seal key under the host FILE_ENC_KEY so every
+ * process (api and worker) unlocks at start with no human step after a restart. */
+export function wrapSealKeyForHost(hostKey: Buffer, sealKey: Buffer): string {
+  return gcmSeal(hostKey, Buffer.from('trust-seal-vault-host-wrap-v1'), sealKey);
+}
+export function unwrapSealKeyForHost(hostKey: Buffer, record: SealVaultRecord): Buffer | null {
+  if (!record?.host_wrapped_key) return null;
+  const sealKey = gcmOpen(hostKey, Buffer.from('trust-seal-vault-host-wrap-v1'), record.host_wrapped_key);
+  if (!sealKey || sealKey.length !== 32) return null;
+  return sealFingerprint(sealKey) === record.fingerprint ? sealKey : null;
+}
