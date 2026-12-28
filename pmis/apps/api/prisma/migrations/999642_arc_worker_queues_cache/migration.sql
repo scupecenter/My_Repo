@@ -94,7 +94,7 @@ DO $$ DECLARE spec text[]; BEGIN
   END LOOP;
 END $$;
 DO $$ DECLARE r text; f text; BEGIN
-  FOREACH f IN ARRAY ARRAY['worker_heartbeat(text,text,text,integer)','worker_instances_json()','queue_census_json()','plc_governance_dispatch(integer)'] LOOP
+  FOREACH f IN ARRAY ARRAY['worker_heartbeat(text,text,text,integer)','worker_instances_json()','queue_census_json()','plc_governance_dispatch(integer)','cache_invalidate_notify()'] LOOP
     IF to_regprocedure('public.'||f) IS NULL THEN CONTINUE; END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
