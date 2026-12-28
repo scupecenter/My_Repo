@@ -70,8 +70,10 @@ BEGIN
     IF coalesce(current_setting('app.automation_emit', true), '') = '1' THEN RETURN NULL; END IF;
     IF TG_OP = 'UPDATE' AND OLD.value IS NOT DISTINCT FROM NEW.value THEN RETURN NULL; END IF;
     row_key := coalesce(NEW.key, OLD.key);
-    row_scope := CASE WHEN TG_TABLE_NAME = 'settings_scoped'
-                      THEN coalesce(NEW.scope, OLD.scope) ELSE 'global' END;
+    -- REL-21/SET-17: `settings` has no scope column; NEW.scope raises
+    -- 'record "new" has no field "scope"' for every global save. Read it
+    -- through to_jsonb (absent key -> NULL -> 'global'); DELETE uses OLD.
+    row_scope := coalesce(to_jsonb(NEW) ->> 'scope', to_jsonb(OLD) ->> 'scope', 'global');
     before_v := CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN OLD.value END;
     after_v := CASE WHEN TG_OP IN ('INSERT', 'UPDATE') THEN NEW.value END;
     PERFORM public.automation_settings_changed_emit(row_key, before_v, after_v,
