@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
 /** 999729 (O&M 5/8): PM/CM/EM dispatch + SLA, spare parts in Warehouse, reconciliation, BOM, reorder. */
-export interface OmDispatchRow {
+interface OmDispatchRow {
   id: string; entity_id: string; site_id: string | null; site_code: string | null; wo_no: string | null; title: string | null;
   status: string | null; priority: string | null; fault_category: string | null; contract_ref: string | null;
   dispatch_team_ref: string | null; kind: 'PM' | 'CM' | 'EM' | null; state: string;
@@ -10,18 +10,18 @@ export interface OmDispatchRow {
   response_breached: boolean; restore_breached: boolean; dispatched: boolean;
   ticket_id?: string | null; ticket_status?: string | null;
 }
-export interface OmSparePart {
+interface OmSparePart {
   item_id: string; item_code: string; item_name: string; uom: string | null; serial_tracked: boolean;
   spare_category: string | null; min_qty: number | null; max_qty: number | null;
   reorder_level: number | null; available: number; effective: number;
   below_min: boolean; needs_reorder: boolean; suggested_qty: number; contracts: string[]; sites: number; serials: number; lots: number;
 }
-export interface OmReconciliationRow {
+interface OmReconciliationRow {
   item_id: string; item_code: string; item_name: string; contractual: number; received: number;
   issued: number; returned: number; installed: number; consumed: number; damaged: number; surplus: number;
   remaining_on_site: number; remaining_contractual: number; flags: string[];
 }
-export interface OmBom {
+interface OmBom {
   id: string; code: string; name_en: string; name_ar: string | null; contract_ref: string | null;
   om_kind: string | null; covered: boolean;
   lines: { id: string; item_code: string; qty_per: number; scrap_pct: number; mandatory: boolean }[];

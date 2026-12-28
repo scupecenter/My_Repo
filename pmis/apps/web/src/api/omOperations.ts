@@ -9,11 +9,11 @@ export interface OmTicket {
   sla: { response_due_at: string; resolution_due_at: string; paused_seconds: number;
          response_state: string; resolution_state: string; breached: boolean };
 }
-export interface OmPmPlan {
+interface OmPmPlan {
   id: string; code: string; name_en: string; job_title: string; interval_days: number;
   first_due_at: string; next_due_at: string; active: boolean;
 }
-export interface OmBoard {
+interface OmBoard {
   enabled: boolean; can_execute: false;
   tickets: OmTicket[]; pm_plans: OmPmPlan[];
   noc_events: { id: string; source_ref: string; severity: string; alarm_code: string | null; started_at: string; restored_at: string | null }[];
@@ -55,12 +55,12 @@ export const useOmNocEvent = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/noc-events", { body }));
 
 /** Items 44/48/43/49/50 (999751/999752): OSS/telemetry/energy + permits/PTW/windows. */
-export interface OmEnergyRow {
+interface OmEnergyRow {
   site_id: string | null; asset_id: string | null;
   fuel_litres: number | null; energy_kwh: number | null;
   specific_consumption_l_per_kwh: number | null; readings: number;
 }
-export interface OmPermitsBoard {
+interface OmPermitsBoard {
   can_execute: false;
   settings: Record<string, { enabled?: boolean }>;
   obligations: { id: string; kind: string; site_id: string; valid_to: string | null; status: string; mandatory: boolean; gate?: { allowed: boolean; exception: boolean } }[];
@@ -73,8 +73,6 @@ export const useOmEnergySummary = () =>
 export const useOmPermitsBoard = () =>
   useQuery({ queryKey: ["om-permits-board"],
     queryFn: () => api.get<OmPermitsBoard>("/om/operations/permits-board") });
-export const useOmOssAlarm = () => useOmMutation<Record<string, unknown>>(
-  (body) => api.post("/om/operations/oss-alarms", { body }));
 export const useOmTelemetryReading = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/telemetry-readings", { body }));
 export const useOmTelemetryDegradationSweep = () => useOmMutation<Record<string, unknown>>(
@@ -85,8 +83,6 @@ export const useOmPtw = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/ptw", { body }));
 export const useOmWindow = () => useOmMutation<Record<string, unknown>>(
   (body) => api.post("/om/operations/windows", { body }));
-export const useOmDecommissionRefresh = () => useOmMutation<Record<string, unknown>>(
-  (body) => api.post("/om/operations/decommission-refresh", { body }));
 
 /** Entity deletion (full CRUD) over the same doors. */
 export const useOmDeleteTicket = () => useOmMutation<string>(
@@ -106,7 +102,7 @@ export const useOmDeletePtw = () => useOmMutation<string>(
 export const useOmDeleteWindow = () => useOmMutation<string>(
   (id) => api.del(`/om/operations/windows/${id}`));
 
-export interface OmAssetOption { id: string; label: string; asset_type: string | null }
+interface OmAssetOption { id: string; label: string; asset_type: string | null }
 export const useOmAssets = (siteId: string) =>
   useQuery({ queryKey: ["om-assets", siteId], enabled: !!siteId,
     queryFn: () => api.get<{ items: OmAssetOption[] }>(`/om/operations/assets?site_id=${encodeURIComponent(siteId)}`) });
