@@ -31,6 +31,13 @@ export class OmFacController {
     return r;
   }
 
+  @Get('om/policy-single-source')
+  policySingleSource() { return this.svc.policySingleSource(); }
+
+  @Post('om/policy-converge')
+  @HttpCode(200)
+  policyConverge(@Body() body: unknown) { return this.svc.policyConverge(body); }
+
   @Post('om/fac')
   createFac(@Body() body: unknown) {
     return this.svc.createFac(body);

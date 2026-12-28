@@ -79,6 +79,19 @@ export class OmFacService {
     return this.db.result<T>(sql);
   }
 
+  /** GET /om/policy-single-source (REL-12, 12938). */
+  async policySingleSource() {
+    return this.door<Record<string, unknown>>(
+      Prisma.sql`SELECT om_policy_single_source_json() AS r`);
+  }
+  /** POST /om/policy-converge (REL-12, 12938): admin convergence door. */
+  async policyConverge(raw: unknown) {
+    const reason = (raw as { reason?: string })?.reason;
+    if (!reason || reason.trim().length < 3) throw new Error('reason is required');
+    return this.door<Record<string, unknown>>(
+      Prisma.sql`SELECT om_policy_converge_json(${reason.trim()}::text) AS r`);
+  }
+
   async settings() {
     return this.door<Record<string, unknown>>(Prisma.sql`SELECT om_fac_json() AS r`);
   }
