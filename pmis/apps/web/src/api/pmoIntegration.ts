@@ -5,13 +5,13 @@ import type { components } from "./schema";
 type S = components["schemas"];
 
 /** PMO-15 (migration 9614): the connector registry, the wiring verification and the unified error states. */
-export type PmoConnector = S["PmoConnector"];
+type PmoConnector = S["PmoConnector"];
 export type PmoConnectorState = S["PmoConnectorState"];
 export type PmoConnectorHealth = S["PmoConnectorHealth"];
-export type PmoWiringStatus = S["PmoWiringStatus"];
-export type PmoErrorStates = S["PmoErrorStates"];
-export type PmoConnectorUpdateInput = S["PmoConnectorUpdateInput"];
-export type PmoWiringCheckList = S["PmoWiringCheckList"];
+type PmoWiringStatus = S["PmoWiringStatus"];
+type PmoErrorStates = S["PmoErrorStates"];
+type PmoConnectorUpdateInput = S["PmoConnectorUpdateInput"];
+type PmoWiringCheckList = S["PmoWiringCheckList"];
 
 export const usePmoConnectors = () =>
   useQuery({

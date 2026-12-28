@@ -13,13 +13,17 @@
  *  2. Scheduler: no new setInterval outside the Unified Job Scheduler
  *     wheel and the measured legacy files (35 calls / 27 files).
  *     New loops register on unifiedScheduler with a job-gate code.
- *  3. Contracts mirror: the 15 byte-identical api<->packages/contracts
- *     twins stay identical until single-sourced; drift fails.
+ *  3. Contracts single source: the 15 shared modules live once in
+ *     packages/contracts; api copies are generated at install/build time
+ *     and gitignored (sync-contracts-shared.mjs). A missing canonical
+ *     module, a drifted generated copy, or a generated copy that stops
+ *     being gitignored fails.
  *  4. OpenAPI baseline: contract operations without a controller only
  *     shrink from 29 measured lines (audit text said 28) (check-openapi-routes.mjs owns the exact match).
- *  5. Dead web exports baseline only shrinks from 240 rows
- *     (check-dead-web-exports.mjs owns the exact match; audit
- *     candidates were 242 incl. api).
+ *  5. Dead web exports: zero. The 240-row baseline (552 exports in total,
+ *     incl. rows the stale baseline had missed) was de-exported; the
+ *     baseline file is empty and any new dead export fails
+ *     (check-dead-web-exports.mjs owns the exact match).
  *  6. parseLimit: a controller reading a `limit` query must route it
  *     through parseLimit (common/cursor.ts, 1..200) — no raw Number().
  *  7. External Sham: user-visible "Sham EPM" in artifact/mail builders
@@ -67,7 +71,7 @@ export const BASELINES = {
     ['pmis/apps/api/src/wiki/wiki.types.ts', 'pmis/packages/contracts/src/shared/wiki.types.ts'],
   ],
   openapiUnserved: 29, // measured lines; audit text said 28
-  deadWebExports: 240,
+  deadWebExports: 0,
   shamEpmMentions: 126, // measured on main 7391012; PR5 (item 330) shrinks it to 46, then delete down
   settingsTables: 18, // measured: distinct *settings* CREATE TABLE in migrations
   distinctTriggers: 672, // measured: distinct CREATE TRIGGER names in migrations (audit 372 = live settings guard triggers, unified by 9999991)
@@ -136,17 +140,23 @@ export function checkEngines(root, baselines = BASELINES) {
     failures.push(`external Sham EPM mentions grew to ${shamExternal} (baseline ${baselines.shamEpmMentions}) (engines guard 7)`);
   }
 
-  // 3. contracts twins byte-identical (only where both halves exist)
+  // 3. contracts single source: canonical in packages/contracts, generated
+  // api copy gitignored and (when present) byte-identical to the source.
   let twinsChecked = 0;
+  const gitignoreLines = existsSync(join(root, '.gitignore'))
+    ? readFileSync(join(root, '.gitignore'), 'utf8').split('\n') : [];
   for (const [a, b] of baselines.contractsTwins) {
     const pa = join(root, a); const pb = join(root, b);
-    if (!existsSync(pa) || !existsSync(pb)) {
-      failures.push(`contracts twin half missing: ${a} / ${b} (engines guard 3)`);
+    if (!existsSync(pb)) {
+      failures.push(`canonical shared contract missing: ${b} (engines guard 3)`);
       continue;
     }
     twinsChecked += 1;
-    if (readFileSync(pa, 'utf8') !== readFileSync(pb, 'utf8')) {
-      failures.push(`contracts twin drift: ${a} != ${b} (engines guard 3)`);
+    if (!gitignoreLines.includes(a)) {
+      failures.push(`generated shared contract not gitignored (second source): ${a} (engines guard 3)`);
+    }
+    if (existsSync(pa) && readFileSync(pa, 'utf8') !== readFileSync(pb, 'utf8')) {
+      failures.push(`generated shared contract drift: ${a} != ${b}; regenerate, never edit the copy (engines guard 3)`);
     }
   }
   counts.contractsTwinsChecked = twinsChecked;

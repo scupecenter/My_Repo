@@ -18,7 +18,7 @@ import { MOBILE_PERF, measureMobileRequest, mobileRequests } from './mobilePerf'
  * Capacitor implementation of them for the native apps.
  */
 
-export type MobilePlatform = 'web' | 'ios' | 'android';
+type MobilePlatform = 'web' | 'ios' | 'android';
 
 export const isNative = (): boolean => Capacitor.isNativePlatform();
 
@@ -28,7 +28,7 @@ export const getPlatform = (): MobilePlatform =>
 type NotSupported = { supported: false; reason: string };
 const notSupported = (reason: string): NotSupported => ({ supported: false, reason });
 
-export type PhotoResult =
+type PhotoResult =
   | { supported: true; dataUrl: string }
   | NotSupported;
 
@@ -52,7 +52,7 @@ export async function takePhoto(): Promise<PhotoResult> {
   return { supported: true, dataUrl: photo.dataUrl };
 }
 
-export type LocationResult =
+type LocationResult =
   | { supported: true; latitude: number; longitude: number; accuracy: number }
   | NotSupported;
 
@@ -140,7 +140,7 @@ async function deviceIdOnce(): Promise<string> {
  * web the existing Web Push flow (VAPID) is used instead; see `src/api/push.ts`. A server refusal (module off,
  * kill switch, device limit) is reported, never hidden.
  */
-export type PushResult = { supported: true } | NotSupported;
+type PushResult = { supported: true } | NotSupported;
 /** Concurrent registration triggers (sign-in + resume + settings) share one registration. */
 export function registerPush(appVersion?: string): Promise<PushResult> {
   return mobileRequests.run('connect-mobile.register-push', () => measureMobileRequest(() => registerPushOnce(appVersion)));

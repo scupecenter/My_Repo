@@ -18,17 +18,18 @@ function fixture(files) {
 test('clean tree passes and counts baselines', () => {
   const root = fixture({
     'pmis/tools/checks/openapi-routes-baseline.txt': 'GET /a\nPOST /b\n',
-    'pmis/tools/checks/dead-web-exports-baseline.txt': 'x:Y\n',
+    'pmis/tools/checks/dead-web-exports-baseline.txt': '',
     'pmis/docs/reference/relations-map.md': '# map\n',
     'pmis/tools/quality/architecture/generate-diagrams.mjs': '// gen\n',
   });
   const { failures, counts } = checkEngines(root, { ...BASELINES, contractsTwins: [] });
   assert.deepEqual(failures, []);
   assert.equal(counts.openapiUnserved, 2);
+  assert.equal(counts.deadWebExports, 0);
   assert.equal(counts.docsPair, 'present');
 });
 
-test('new outbox table, unsafe raw SQL and twin drift fail', () => {
+test('new outbox table, unsafe raw SQL and generated-contract drift fail', () => {
   const [a, b] = BASELINES.contractsTwins[0];
   const root = fixture({
     'pmis/apps/api/prisma/migrations/1_x/migration.sql':
@@ -36,6 +37,7 @@ test('new outbox table, unsafe raw SQL and twin drift fail', () => {
     'pmis/apps/api/src/x/x.service.ts': 'const q = db.$queryRawUnsafe("select 1");',
     [a]: 'export const v = 1;\n',
     [b]: 'export const v = 2;\n',
+    '.gitignore': `${a}\n`,
     'pmis/tools/checks/openapi-routes-baseline.txt': '',
     'pmis/tools/checks/dead-web-exports-baseline.txt': '',
   });
@@ -43,7 +45,7 @@ test('new outbox table, unsafe raw SQL and twin drift fail', () => {
   assert.equal(failures.length, 3);
   assert.match(failures.join('\n'), /brand_new_outbox/);
   assert.match(failures.join('\n'), /unsafe/);
-  assert.match(failures.join('\n'), /twin drift/);
+  assert.match(failures.join('\n'), /generated shared contract drift/);
 });
 
 test('limit query without parseLimit fails', () => {
@@ -55,7 +57,7 @@ test('limit query without parseLimit fails', () => {
   assert.match(failures.join('\n'), /parseLimit/);
 });
 
-test('sham growth and missing twin half fail', () => {
+test('sham growth and missing canonical contract fail', () => {
   const [a, b] = BASELINES.contractsTwins[0];
   const root = fixture({
     'pmis/apps/api/src/x/x.service.ts': 'const label = "Sham EPM";',
@@ -66,5 +68,5 @@ test('sham growth and missing twin half fail', () => {
   const { failures } = checkEngines(root,
     { ...BASELINES, contractsTwins: [[a, b]], shamEpmMentions: 0 });
   assert.match(failures.join('\n'), /Sham EPM mentions grew/);
-  assert.match(failures.join('\n'), /twin half missing/);
+  assert.match(failures.join('\n'), /canonical shared contract missing/);
 });

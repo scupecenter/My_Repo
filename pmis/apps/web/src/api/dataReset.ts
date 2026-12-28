@@ -10,7 +10,7 @@ export type DataResetPlan = S['DataResetPlan'];
 export type DataResetPart = S['DataResetPart'];
 export type DataResetScope = S['DataResetScope'];
 export type DataResetNarrow = S['DataResetNarrow'];
-export type DataResetNarrowOptions = S['DataResetNarrowOptions'];
+type DataResetNarrowOptions = S['DataResetNarrowOptions'];
 export type ArchiveMode = 'none' | 'download' | 'keep_90';
 
 /** Contract 0.15.266 (migration 0371): the archive mode of a request (absent on a request made before: none) and the state of its archive. */

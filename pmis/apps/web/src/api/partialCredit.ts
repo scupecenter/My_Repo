@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
 /** Migration 0543: partial credit for in-progress tasks (off by default). */
-export type PartialCredit = {
+type PartialCredit = {
   enabled: boolean;
   version: number;
   updated_at: string | null;

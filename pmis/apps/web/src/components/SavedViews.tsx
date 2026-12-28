@@ -18,7 +18,7 @@ import { useToast } from './Toast';
 import { Select } from '@/components/ui/Select';
 
 /** The column control of the screen, when it has one (TableKit `useTablePrefs`). */
-export type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
+type ViewTable = { prefs: Prefs; apply: (c: SavedViewColumns) => void; screen?: string };
 
 /**
  * Column isolation: a view stores the columns of the table it was saved from, and stamps that table's key in its filters

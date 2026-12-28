@@ -12,7 +12,7 @@ export type Via = 'manual' | 'template' | 'bulk' | 'api' | 'job';
 export const VIAS: Via[] = ['manual', 'template', 'bulk', 'api', 'job'];
 export type DeviceInfo = { browser: string; os: string; type: 'desktop' | 'mobile' | 'tablet' | 'bot' | 'other' };
 export type LogActor = { id: string; name: string; employee_id: string | null };
-export type PagedList<T> = { items: T[]; page: { limit: number; next_cursor: string | null; total?: number; filter_window?: { rows: number; full: boolean } } };
+type PagedList<T> = { items: T[]; page: { limit: number; next_cursor: string | null; total?: number; filter_window?: { rows: number; full: boolean } } };
 
 /** Fields the Audit Log rows carry once the server adds them; the contract's AuditEntry does not have them yet. */
 export type AuditRow = AuditEntry & { via?: Via | null; device?: DeviceInfo | null; user_agent?: string | null; session_id?: string | null; auth_method?: 'local' | 'oidc' | null };
@@ -153,10 +153,10 @@ export const useActivityReport = (month: string) => useQuery({ queryKey: ['activ
 // ---------------------------------------------------------------- P9 (contract 0.12.3): mail delivery, integrity runs, alert rules, activity workbook
 export type MailStatus = components['schemas']['MailStatus'];
 export type MailOutboxItem = components['schemas']['MailOutboxItem'];
-export type MailTestResult = components['schemas']['MailTestResult'];
+type MailTestResult = components['schemas']['MailTestResult'];
 export type LogIntegrityRun = components['schemas']['LogIntegrityRun'];
 export type AlertSettings = components['schemas']['SecurityAlertSettings'];
-export type AlertSettingsInput = components['schemas']['SecurityAlertSettingsInput'];
+type AlertSettingsInput = components['schemas']['SecurityAlertSettingsInput'];
 export type Severity = components['schemas']['AlertSeverity'];
 export const SEVERITIES: Severity[] = ['info', 'low', 'medium', 'high', 'critical'];
 export const RULES_WITH_SEVERITY = ['failed_sign_ins', 'failed_sign_ins_ip', 'new_ip', 'large_export', 'admin_set_changed', 'alert_settings_weakened', 'malware_upload', 'break_glass_used', 'backup_missing', 'backup_late', 'job_failed'] as const;
@@ -209,7 +209,7 @@ export const downloadActivityXlsx = (month: string) => downloadFile('/reports/ac
 
 // ---------------------------------------------------------------- System Log (owner request 2026-11-09, contract 0.15.2)
 export type SystemLogEntry = components['schemas']['SystemLogEntry'];
-export type SysLevel = SystemLogEntry['level'];
+type SysLevel = SystemLogEntry['level'];
 export const SYS_LEVELS: SysLevel[] = ['error', 'warn', 'info'];
 /** Sources the server writes today (the filter also takes any other text). */
 export const SYS_SOURCES = ['api', 'template-check', 'master-import', 'mail', 'storage', 'integrity', 'contractors', 'assignments', 'job'];
