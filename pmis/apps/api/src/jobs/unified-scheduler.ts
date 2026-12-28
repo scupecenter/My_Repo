@@ -15,9 +15,16 @@
  * gated()/jobEnabled() in job-gate.ts: handlers passed here are the
  * already-gated passes, so the Settings switch keeps deciding.
  *
- * Pure core: no Nest, no database, no env. TickingJobService is the
- * production caller; new loops register here instead of setInterval
- * (enforced by tools/checks/check-engines-guards.mjs).
+ * Pure core: no Nest, no database, no env. Every background loop in
+ * api/src registers here (TickingJobService subclasses and the former
+ * per-service setInterval loops alike); the only other setInterval
+ * calls left are not loops: the excel-worker 20 ms child watchdog, the
+ * durable-job lease heartbeat, and the worker keep-alive in main.ts.
+ * Lock/retry/audit/DLQ: gated() holds the single-operation lock and the
+ * registry switch, TickingJobService claims job_schedule_state, this
+ * wheel backs failures off exponentially, and JobsService installs the
+ * outcome reporter that writes the audit row and the deduped
+ * automation_event_outbox failure event (dead-letter visible there).
  */
 export interface ScheduledJob {
   code: string;
@@ -45,10 +52,15 @@ export class UnifiedScheduler {
   private tickMs = 0;
 
   private readonly now: () => number;
-  private readonly report?: JobOutcomeReporter;
+  private report?: JobOutcomeReporter;
 
   constructor(now: () => number = Date.now, report?: JobOutcomeReporter) {
     this.now = now;
+    this.report = report;
+  }
+
+  /** Install the outcome reporter (audit + outbox DLQ) once at bootstrap. */
+  setReporter(report: JobOutcomeReporter): void {
     this.report = report;
   }
 

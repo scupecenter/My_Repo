@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
@@ -58,7 +59,6 @@ const RUN_TIMEOUT_MS = 60 * 60 * 1000;
 export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('DataReset');
   /** One file move at a time in this process (a retry never runs beside the first move). */
-  private cooloffTimer: NodeJS.Timeout | null = null;
   private moving: Promise<void> = Promise.resolve();
   /** Background runs of this process (the tests wait for them). */
   readonly running = new Set<Promise<void>>();
@@ -114,13 +114,11 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.cooloffTimer = setInterval(() => { void gated(this.db, 'data_reset_cooloff', () => this.notifyCooloff(true)); }, 60 * 1000);
-    this.cooloffTimer.unref();
+    unifiedScheduler.register('data_reset_cooloff', 60 * 1000, () => gated(this.db, 'data_reset_cooloff', () => this.notifyCooloff(true)));
   }
 
   onModuleDestroy(): void {
-    if (this.cooloffTimer) clearInterval(this.cooloffTimer);
-    this.cooloffTimer = null;
+    unifiedScheduler.unregister('data_reset_cooloff');
   }
 
   async state(): Promise<Json> {

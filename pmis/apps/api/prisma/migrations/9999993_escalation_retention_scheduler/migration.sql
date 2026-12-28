@@ -46,25 +46,26 @@ BEGIN
   -- beyond each ladder's own per-person dedupe.
   bucket := to_char(now(), 'YYYY-MM-DD"T"HH24:MI');
   FOR i IN 1 .. array_length(ladders, 1) LOOP
+    -- the registry switch still decides (approval_escalation is seeded
+    -- OFF fail-closed); this door never bypasses job_enabled. The
+    -- disabled/missing checks run BEFORE the bucket claim, so enabling
+    -- a ladder takes effect in the same minute instead of being
+    -- swallowed by a skipped claim.
+    IF to_regprocedure('public.job_enabled(text)') IS NOT NULL
+       AND NOT coalesce(public.job_enabled(ladders[i][3]), false) THEN
+      result := result || jsonb_build_object(ladders[i][1], 'skipped_disabled');
+      CONTINUE;
+    END IF;
+    IF to_regprocedure('public.' || ladders[i][2] || '()') IS NULL THEN
+      result := result || jsonb_build_object(ladders[i][1], 'skipped_no_function');
+      CONTINUE;
+    END IF;
     INSERT INTO public.escalation_events (ladder, outcome, dedupe_key)
     VALUES (ladders[i][1], 'running', ladders[i][1] || ':' || bucket)
     ON CONFLICT (dedupe_key) DO NOTHING
     RETURNING id INTO claim_id;
     IF claim_id IS NULL THEN
       result := result || jsonb_build_object(ladders[i][1], 'duplicate_bucket');
-      CONTINUE;
-    END IF;
-    -- the registry switch still decides (approval_escalation is seeded
-    -- OFF fail-closed); this door never bypasses job_enabled
-    IF to_regprocedure('public.job_enabled(text)') IS NOT NULL
-       AND NOT coalesce(public.job_enabled(ladders[i][3]), false) THEN
-      UPDATE public.escalation_events SET outcome = 'skipped_disabled' WHERE id = claim_id;
-      result := result || jsonb_build_object(ladders[i][1], 'skipped_disabled');
-      CONTINUE;
-    END IF;
-    IF to_regprocedure('public.' || ladders[i][2] || '()') IS NULL THEN
-      UPDATE public.escalation_events SET outcome = 'skipped_no_function' WHERE id = claim_id;
-      result := result || jsonb_build_object(ladders[i][1], 'skipped_no_function');
       CONTINUE;
     END IF;
     BEGIN

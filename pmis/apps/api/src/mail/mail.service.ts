@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -56,7 +57,6 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 @Injectable()
 export class MailService implements OnApplicationBootstrap, OnModuleDestroy, UserMailPort {
   private readonly log = new Logger('Mail');
-  private timer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
   private readonly cfg: MailConfig;
 
@@ -93,13 +93,11 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'mail_send', () => this.processQueue()), MAIL_EVERY_MS);
-    this.timer.unref();
+    unifiedScheduler.register('mail_send', MAIL_EVERY_MS, () => gated(this.db, 'mail_send', () => this.processQueue()));
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('mail_send');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 

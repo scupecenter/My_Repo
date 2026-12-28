@@ -160,6 +160,9 @@ export interface MetaStore {
   /** The scan state of each key (Q195, migration 0056): `legacy` for an object without an envelope. */
   scanStates?(keys: string[]): Promise<Map<string, Envelope['scan_status'] | 'legacy'>>;
   attachmentEnqueue?(pattern: string, event: string, subject: Record<string, unknown>, occurrence: string): Promise<string | null>;
+  attachmentEngineRegister?(pattern: string, sourceId: string, storageKey: string,
+    originalName: string | null, mimeType: string | null, sizeBytes: number | null,
+    sha256: string | null): Promise<string | null>;
 }
 
 /** What the storage layer tells the System Log and the security alerts. */
@@ -183,6 +186,17 @@ export class DbMetaStore implements MetaStore {
     void attachmentPattern(pattern);
     const rows = await this.db.client.$queryRaw<{ id: string | null }[]>(
       Prisma.sql`SELECT attachment_enqueue(${pattern}, ${event}, ${JSON.stringify(subject)}::jsonb, ${occurrence})::text AS id`);
+    return rows[0]?.id ?? null;
+  }
+
+  /** Record one attachment on the unified engine store (9999997) and emit its lifecycle event. */
+  async attachmentEngineRegister(pattern: string, sourceId: string, storageKey: string,
+    originalName: string | null, mimeType: string | null, sizeBytes: number | null,
+    sha256: string | null): Promise<string | null> {
+    void attachmentPattern(pattern);
+    const rows = await this.db.client.$queryRaw<{ id: string | null }[]>(
+      Prisma.sql`SELECT attachment_engine_register(${pattern}, ${sourceId}, ${storageKey},
+        ${originalName}, ${mimeType}, ${sizeBytes}::bigint, ${sha256})::text AS id`);
     return rows[0]?.id ?? null;
   }
 
@@ -537,6 +551,14 @@ export class StorageService {
   /** Attachment lifecycle event on the one outbox (9999995). */
   attachmentEnqueue(pattern: string, event: string, subject: Record<string, unknown>, occurrence: string): Promise<string | null> {
     return this.meta.attachmentEnqueue?.(pattern, event, subject, occurrence) ?? Promise.resolve(null);
+  }
+
+  /** Record one attachment on the unified engine store (9999997). */
+  attachmentEngineRegister(pattern: string, sourceId: string, storageKey: string,
+    originalName: string | null, mimeType: string | null, sizeBytes: number | null,
+    sha256: string | null): Promise<string | null> {
+    return this.meta.attachmentEngineRegister?.(pattern, sourceId, storageKey,
+      originalName, mimeType, sizeBytes, sha256) ?? Promise.resolve(null);
   }
 
   readonly store: ProtectedStorage;

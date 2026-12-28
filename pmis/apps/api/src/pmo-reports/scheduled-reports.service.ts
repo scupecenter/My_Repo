@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -44,19 +45,17 @@ const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
 @Injectable()
 export class ScheduledReportsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('ScheduledReports');
-  private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly jobRuns: JobRunsService, private readonly access: AccessService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'pmo_report_schedules', async () => { await this.runUnattended(); await this.purgeRuns(); }), UNATTENDED_EVERY_MS);
-    this.timer.unref();
+    unifiedScheduler.register('pmo_report_schedules', UNATTENDED_EVERY_MS, () => gated(this.db, 'pmo_report_schedules', async () => { await this.runUnattended(); await this.purgeRuns(); }));
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    unifiedScheduler.unregister('pmo_report_schedules');
   }
 
   async list(): Promise<{ items: unknown[] }> {

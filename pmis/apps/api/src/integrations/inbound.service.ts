@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from "../generated/prisma/client";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { AccessService } from "../access/access.service";
@@ -75,8 +76,6 @@ export async function pullJsonBody(url: string, token: string | null): Promise<u
 @Injectable()
 export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("inbound");
-  private timer: NodeJS.Timeout | undefined;
-  private pullTimer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
 
   constructor(
@@ -89,17 +88,13 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, "inbound_retry", () => this.retryDue()), RETRY_EVERY_MS);
-    this.timer.unref();
-    this.pullTimer = setInterval(() => void this.pullDue(), PULL_EVERY_MS);
-    this.pullTimer.unref();
+    unifiedScheduler.register('inbound_retry', RETRY_EVERY_MS, () => gated(this.db, "inbound_retry", () => this.retryDue()));
+    unifiedScheduler.register('inbound_pull', PULL_EVERY_MS, () => this.pullDue());
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
-    if (this.pullTimer) clearInterval(this.pullTimer);
-    this.pullTimer = undefined;
+    unifiedScheduler.unregister('inbound_retry');
+    unifiedScheduler.unregister('inbound_pull');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 

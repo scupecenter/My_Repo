@@ -5,6 +5,7 @@ import { oneParam, type Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
+import { ATTACHMENT_OWNER_PATTERNS } from '../documents/attachment-engine';
 import {
   attachmentDownloadAuditSchema,
   attachmentProfileSaveSchema,
@@ -228,13 +229,22 @@ export class EnginesService extends DoorService {
       Prisma.sql`SELECT attachment_profile_save(${JSON.stringify(b.profile)}::jsonb, ${b.reason}) AS j`,
     );
   }
-  registerAttachment(body: unknown) {
+  async registerAttachment(body: unknown) {
     const b = parse(attachmentRegisterSchema, body);
-    return this.callJ(
+    const out = await this.callJ(
       Prisma.sql`SELECT attachment_register(${b.profile_key}, ${b.owner_type}, ${b.owner_id},
         ${b.region_id ?? null}, ${b.storage_key}, ${b.original_name}, ${b.mime_type},
         ${b.size_bytes}::bigint, ${b.sha256 ?? null}) AS j`,
     );
+    // Unified attachment engine store (9999997): when the profile is one
+    // of the 9 owner patterns, the same attachment lands on
+    // attachment_records with its lifecycle event on the one outbox.
+    if (ATTACHMENT_OWNER_PATTERNS.some((p) => p.pattern === b.profile_key)) {
+      await this.callJ(Prisma.sql`SELECT attachment_engine_register(${b.profile_key},
+        ${b.owner_id}, ${b.storage_key}, ${b.original_name}, ${b.mime_type},
+        ${b.size_bytes}::bigint, ${b.sha256 ?? null})::text AS j`);
+    }
+    return out;
   }
   listAttachments(q: Query) {
     const ownerType = oneParam(q, 'owner_type') ?? '';
