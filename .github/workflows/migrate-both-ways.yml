@@ -95,7 +95,8 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           for db in fresh upgrade; do
             pg_dump -h 127.0.0.1 -U postgres -d "$db" --schema-only --no-owner --no-privileges --schema=public \
-              | grep -v '^--' | grep -v '^SET ' | grep -v 'set_config' > "/tmp/$db.sql"
+              | grep -v '^--' | grep -v '^SET ' | grep -v 'set_config' \
+              | grep -v '^\\restrict ' | grep -v '^\\unrestrict ' > "/tmp/$db.sql"
           done
           diff -u /tmp/fresh.sql /tmp/upgrade.sql
           # ARC-05: catalogue tables must also end identical (md5 of rows in

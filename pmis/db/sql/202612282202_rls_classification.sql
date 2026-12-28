@@ -123,3 +123,26 @@ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.rls_signed_in_read_classification() TO sham_app';
   END IF;
 END $$;
+
+-- Both-ways closure (ARC-05): these tables are created after the blanket
+-- rls_sham_definer policy migration, so a fresh install lacked the policy an
+-- upgraded database carries. Create it here, guarded, so fresh and upgrade
+-- end with the identical schema (migrate-both-ways diff proved the gap).
+DO $$
+DECLARE t text;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    FOREACH t IN ARRAY ARRAY['document_engine_audit', 'document_engine_jobs',
+                             'document_engine_schedules', 'external_portal_audit',
+                             'external_portal_companies',
+                             'external_portal_date_requests',
+                             'external_portal_download_links',
+                             'external_portal_members'] LOOP
+      IF to_regclass('public.' || t) IS NOT NULL THEN
+        EXECUTE format('DROP POLICY IF EXISTS rls_sham_definer ON public.%I', t);
+        EXECUTE format('CREATE POLICY rls_sham_definer ON public.%I '
+                       'TO sham_definer USING (true) WITH CHECK (true)', t);
+      END IF;
+    END LOOP;
+  END IF;
+END $$;
