@@ -7,7 +7,10 @@ import {
   useLaunchScenarios, useMilestoneAction, useMilestones, useRegisterFold, useReportRuns,
   useReportSchedules, useRunReportSchedule, useSaveContent, useSaveReportSchedules,
   useSaveVendorSla, useGenerateScorecard, useSettingsHealthRun, useSettingsHealthStates,
-  useSpecialistSurfaces, useVendorSla, useWaveReadiness, useWbsTemplates, type Row,
+  useSpecialistSurfaces, useVendorSla, useWaveReadiness, useWbsTemplates,
+  useQuorumPolicies, useSaveQuorumPolicy, useCastVote, useEvaluateQuorum,
+  useMaturityAssessment, useAssuranceAssess, useCopyProjectPreview, useCopyProjectApprove,
+  useFacRetention, useLabelGaps, useEnginePaths, useCreateSigningKey, type Row,
 } from '@/api/pmoTail';
 import { useSettingsRegistry, useSaveSettingValue } from '@/api/settingsRegistry';
 import { QueryFallback } from '@/components/States';
@@ -74,6 +77,8 @@ export function ActivationCentrePage() {
           onClick={() => apply.mutate({ code: s(p.code), reason }, { onSuccess: () => toast(t('pmoTail.apply')) })}>{t('pmoTail.apply')}</button>
       </div></div>)}</div>
     {code && preview.data && <pre className="overflow-auto rounded bg-surface p-2 text-xs" data-testid="pack-preview">{JSON.stringify(preview.data, null, 2)}</pre>}
+    <ActivationWizardPanel />
+    <SystemValuesPanel />
     <h3 className="font-semibold">{t('pmoTail.runs')}</h3>
     <ul className="space-y-1">{packs.data.runs.map((r) => <li key={s(r.id)} className="flex gap-2 text-sm">
       <span>{s(r.pack_code)} · {s(r.action)} · {s(r.created_at)}</span>
@@ -137,6 +142,10 @@ export function ContentLibraryPage() {
       <p className="text-sm">{i18n.language === 'ar' ? s(i.body_ar) : s(i.body_en)}</p>
       <div className="mt-1 flex gap-2">
         <button type="button" className="btn" onClick={() => { void navigator.clipboard?.writeText(i18n.language === 'ar' ? s(i.body_ar) : s(i.body_en)); toast(t('pmoTail.copy')); }}>{t('pmoTail.copy')}</button>
+        <button type="button" className="btn" data-testid={`content-insert-${s(i.id)}`}
+          onClick={() => { const text = fillContentVariables(i18n.language === 'ar' ? s(i.body_ar) : s(i.body_en),
+            { project: '', week: new Date().toISOString().slice(0, 10) });
+            void navigator.clipboard?.writeText(text); toast(t('pmoTail.insert_library')); }}>{t('pmoTail.insert_library')}</button>
         <button type="button" className="btn" onClick={() => save.mutate({ ...i, is_archived: true, reason: 'Archive content' })}>{t('pmoTail.close')}</button>
       </div></li>)}</ul>
     <div className="grid gap-2">
@@ -249,4 +258,89 @@ export function GatePresetsPanel({ onLoad }: { onLoad?: (gates: Row[]) => void }
     <div className="flex flex-wrap gap-2">{q.data.items.map((p) => <button key={s(p.code)} type="button" className="btn"
       data-testid={`preset-${s(p.code)}`} onClick={() => onLoad?.(Array.isArray(p.gates) ? (p.gates as Row[]) : [])}>
       {i18n.language === 'ar' ? s(p.name_ar) : s(p.name_en)}</button>)}</div></div>;
+}
+
+/** PMO-17: quorum policy + Vote card + maturity/assurance forms. */
+export function QuorumVotePanel() {
+  const { t } = useTranslation(); const toast = useToast();
+  const policies = useQuorumPolicies();
+  const savePolicy = useSaveQuorumPolicy(); const vote = useCastVote();
+  const evaluate = useEvaluateQuorum();
+  const maturity = useMaturityAssessment(); const assurance = useAssuranceAssess();
+  const [area, setArea] = useState(''); const [subject, setSubject] = useState('');
+  const [result, setResult] = useState('');
+  return <div data-testid="quorum-vote"><h3 className="font-semibold">{t('pmoTail.vote')}</h3>
+    <ul className="space-y-1">{(policies.data?.items ?? []).map((r) => <li key={s(r.id)} className="text-sm">
+      {s(r.area)} · {s(r.minimum)}/{s(r.voters)} · {s(r.percent)}%</li>)}</ul>
+    <div className="flex flex-wrap gap-2">
+      <input className="input" data-testid="quorum-area" value={area} onChange={(e) => setArea(e.target.value)} aria-label={t('pmoTail.vote')} />
+      <button type="button" className="btn" disabled={!area.trim()} onClick={() => savePolicy.mutate(
+        { area, voters: 3, minimum: 2, percent: 67, veto: false, reason: 'Quorum policy' },
+        { onSuccess: () => toast(t('pmoTail.save')) })}>{t('pmoTail.add')}</button>
+      <input className="input" data-testid="vote-subject" value={subject} onChange={(e) => setSubject(e.target.value)} aria-label={t('pmoTail.vote')} />
+      <button type="button" className="btn btn-accent" disabled={!subject.trim()} onClick={() => vote.mutate(
+        { subject_id: subject, decision: 'go', reason: 'Gate vote' },
+        { onSuccess: () => toast(t('pmoTail.vote')) })}>{t('pmoTail.vote')}</button>
+      <button type="button" className="btn" disabled={!subject.trim()} onClick={() => evaluate.mutate(
+        { subject_id: subject }, { onSuccess: (d) => setResult(JSON.stringify(d)) })}>{t('pmoTail.preview')}</button>
+    </div>
+    {result && <pre className="overflow-auto rounded bg-surface p-2 text-xs" data-testid="quorum-result">{result}</pre>}
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className="btn" data-testid="maturity-assess" onClick={() => maturity.mutate(
+        { area: area || 'pmo', score: 3, reason: 'Maturity assessment' },
+        { onSuccess: () => toast(t('pmoTail.maturity')) })}>{t('pmoTail.maturity')}</button>
+      <button type="button" className="btn" data-testid="assurance-assess" onClick={() => assurance.mutate(
+        { subject_id: subject, outcome: 'assured', reason: 'Gate assurance' },
+        { onSuccess: () => toast(t('pmoTail.assurance')) })}>{t('pmoTail.assurance')}</button>
+    </div></div>;
+}
+
+/** PMO-22: activation wizard steps + copy-from-project. */
+export function ActivationWizardPanel() {
+  const { t } = useTranslation(); const toast = useToast();
+  const packs = useActivationPacks(); const templates = useWbsTemplates();
+  const preview = useCopyProjectPreview(); const approve = useCopyProjectApprove();
+  const [source, setSource] = useState(''); const [target, setTarget] = useState('');
+  const steps = [
+    { key: 'packs', done: (packs.data?.items.length ?? 0) > 0 },
+    { key: 'templates', done: (templates.data?.items.length ?? 0) > 0 },
+    { key: 'runs', done: (packs.data?.runs.length ?? 0) > 0 },
+  ];
+  return <div data-testid="activation-wizard"><h3 className="font-semibold">{t('pmoTail.wizard')}</h3>
+    <ol className="space-y-1">{steps.map((st) => <li key={st.key} className="text-sm">
+      {st.done ? '✓' : '○'} {t(`pmoTail.wizard_${st.key}`, { defaultValue: st.key })}</li>)}</ol>
+    <div className="flex flex-wrap gap-2">
+      <input className="input" data-testid="copy-source" value={source} onChange={(e) => setSource(e.target.value)} aria-label={t('pmoTail.copy_project')} />
+      <input className="input" data-testid="copy-target" value={target} onChange={(e) => setTarget(e.target.value)} aria-label={t('pmoTail.copy_project')} />
+      <button type="button" className="btn" disabled={!source.trim() || !target.trim()} onClick={() => preview.mutate(
+        { source_project_id: source, target_project_id: target },
+        { onSuccess: () => toast(t('pmoTail.preview')) })}>{t('pmoTail.preview')}</button>
+      <button type="button" className="btn btn-accent" disabled={!source.trim() || !target.trim()} onClick={() => approve.mutate(
+        { source_project_id: source, target_project_id: target, reason: 'Copy from project' },
+        { onSuccess: () => toast(t('pmoTail.copy_project')) })}>{t('pmoTail.copy_project')}</button>
+    </div></div>;
+}
+
+/** PMO-21 retention tab content (FAC door of the O&M carrier). */
+export function RetentionPanel() {
+  const { t } = useTranslation(); const q = useFacRetention();
+  const items = Array.isArray(q.data?.items) ? (q.data.items as Row[]) : [];
+  return <div data-testid="retention-panel"><h3 className="font-semibold">{t('pmoTail.retention')}</h3>
+    {items.length === 0 ? <p className="text-sm text-mute">{t('pmoTail.retention')}</p>
+      : <ul className="space-y-1">{items.map((r) => <li key={s(r.id)} className="text-sm">
+          {s(r.project_id)} · {s(r.amount)} {s(r.currency)} · {s(r.status)}</li>)}</ul>}</div>;
+}
+
+/** SET-18/20: engine paths + signing key + label gaps. */
+export function SystemValuesPanel() {
+  const { t } = useTranslation(); const toast = useToast();
+  const engines = useEnginePaths(); const gaps = useLabelGaps(); const sign = useCreateSigningKey();
+  return <div data-testid="system-values"><h3 className="font-semibold">{t('pmoTail.engines')}</h3>
+    <ul className="space-y-1">{(engines.data?.items ?? []).map((r) => <li key={s(r.engine)} className="text-sm">
+      {s(r.engine)} · {s(r.path) || '—'} · {s(r.test)}</li>)}</ul>
+    <button type="button" className="btn" data-testid="signing-key-create" disabled={sign.isPending}
+      onClick={() => sign.mutate('Generate sealed signing key in Settings',
+        { onSuccess: () => toast(t('pmoTail.signing_key')) })}>{t('pmoTail.signing_key')}</button>
+    <p className="text-sm text-mute" data-testid="label-gaps">{t('pmoTail.label_gaps')}: {(gaps.data?.items ?? []).length}</p>
+  </div>;
 }

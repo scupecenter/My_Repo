@@ -73,3 +73,14 @@ export const useCreateBenefitReview = () => mut((v: Row) => api.post<Row>('/pmo/
 export const usePmoRefs = () => q<Row>('pmoRefs', '/pmo-features/refs');
 export const useChangeBoards = () => q<{ items: Row[] }>('changeBoards', '/pmo-features/change-boards');
 export const useCreateChangeBoard = () => mut((v: Row) => api.post<Row>('/pmo-features/change-boards', { body: v }), 'changeBoards');
+
+export const useQuorumPolicies = () => q<{ items: Row[] }>('quorumPolicies', '/approval-quorum/policies');
+export const useSaveQuorumPolicy = () => mut((v: Row) => api.post<Row>('/approval-quorum/policies', { body: v }), 'quorumPolicies');
+export const useCastVote = () => mut((v: Row) => api.post<Row>('/approval-quorum/votes', { body: v }), 'quorumPolicies');
+export const useEvaluateQuorum = () => mut((v: Row) => api.post<Row>('/approval-quorum/evaluate', { body: v }), 'quorumPolicies');
+export const useCopyProjectPreview = () => mut((v: Row) => api.post<Row>('/pmo/plc/project-copy/preview', { body: v }), 'wbsTemplates');
+export const useCopyProjectApprove = () => mut((v: Row) => api.post<Row>('/pmo/plc/project-copy/approve', { body: v }), 'wbsTemplates');
+export const useFacRetention = () => q<Row>('facRetention', '/om/fac');
+export const useLabelGaps = () => q<{ items: Row[] }>('labelGaps', '/settings/label-gaps');
+export const useEnginePaths = () => q<{ items: Row[] }>('enginePaths', '/settings/system-values/engines');
+export const useCreateSigningKey = () => mut((reason: string) => api.post<Row>('/settings/system-values/signing-key', { body: { reason } }), 'enginePaths');

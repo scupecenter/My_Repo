@@ -253,11 +253,27 @@ export class PmoTailService {
 
   // PMO-18 EVM + register fold (settings-backed doors)
   async dashboardEvm() {
-    const s = await this.one(Prisma.sql`
-      SELECT coalesce((SELECT value FROM settings WHERE key='dashboard.evm'), '{"enabled":false}'::jsonb) AS j`);
-    const enabled = (s as Json).enabled === true;
-    return { enabled, cpi: null, cv: null, spi: null,
-      note: enabled ? 'CPI/CV cards read the EVM availability door per site.' : 'Enable in Settings > Screens > Dashboard.' };
+    return this.one(Prisma.sql`SELECT dashboard_evm_json() AS j`);
+  }
+  /** GET /settings/label-gaps (SET-20, 12936). */
+  async labelGaps(auth: AuthContext) {
+    await this.admin(auth);
+    return this.one(Prisma.sql`SELECT settings_label_gaps_json() AS j`);
+  }
+  /** GET /settings/system-values/engines (SET-18, 12936): read-only paths. */
+  async enginePaths(auth: AuthContext) {
+    await this.admin(auth);
+    return this.one(Prisma.sql`SELECT system_engine_paths_json() AS j`);
+  }
+  /** POST /settings/system-values/signing-key (SET-18): generate the sealed
+   * signing key inside Settings through its door when present. */
+  async signingKey(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit'); void auth;
+    const b = parse(z.object({ reason }).strict(), raw);
+    const present = await this.rows(Prisma.sql`
+      SELECT to_regprocedure('public.admin_create_settings_transfer_key(text)') IS NOT NULL AS ok`);
+    if (!present[0]?.ok) return { available: false, note: 'sealed signing-key door not present yet' };
+    return this.one(Prisma.sql`SELECT admin_create_settings_transfer_key(${b.reason}::text) AS j`);
   }
   async dashboardEvmSite(site: string) {
     const id = parse(uuidSchema, site);
@@ -273,7 +289,9 @@ export class PmoTailService {
   async specialistSurfaces() {
     const s = await this.one(Prisma.sql`
       SELECT coalesce((SELECT value FROM settings WHERE key='system.specialist_surfaces'), '{"enabled":false}'::jsonb) AS j`);
-    return { enabled: (s as Json).enabled === true,
+    const tick = await this.rows(Prisma.sql`SELECT specialist_tick_allowed('plc-surfaces') AS ok`)
+      .catch(() => [{ ok: false }]);
+    return { enabled: (s as Json).enabled === true, tick_allowed: tick[0]?.ok === true,
       surfaces: ['plc-surfaces', 'plc-foundation', 'plc32', 'pmo14', 'wbs21', 'perf57', 'plcask11', 'plc-external9', 'report22'] };
   }
 

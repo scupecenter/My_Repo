@@ -6,7 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { GatePresetsPanel, VendorSlaPanel } from '@/pages/PmoTailPages';
+import { GatePresetsPanel, QuorumVotePanel, VendorSlaPanel } from '@/pages/PmoTailPages';
 import { useSaveGateDefinition } from '@/api/pmoTail';
 
 /**
@@ -110,6 +110,7 @@ export function StageGatesSettings() {
             { onSuccess: () => toast(t('pmoTail.save')) })}>{t('pmoTail.save')}</button>
       </div>
       <VendorSlaPanel />
+      <QuorumVotePanel />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="stage-gates-dialog" title={t('stageGates.title')}
           busy={set.isPending} error={set.isError ? errText(set.error, t) : null} onSubmit={save}>

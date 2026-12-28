@@ -91,6 +91,12 @@ export class PmoTailController {
   fold() { return this.svc.registerFold(); }
   @Get('settings/specialist-surfaces')
   specialist() { return this.svc.specialistSurfaces(); }
+  @Get('settings/label-gaps')
+  labelGaps(@Auth() auth: AuthContext) { return this.svc.labelGaps(auth); }
+  @Get('settings/system-values/engines')
+  engines(@Auth() auth: AuthContext) { return this.svc.enginePaths(auth); }
+  @Post('settings/system-values/signing-key') @HttpCode(200)
+  signingKey(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.signingKey(auth, body); }
   @Get('me/day/pmo')
   myDay(@Auth() auth: AuthContext) { return this.svc.myDayPmo(auth); }
 }
