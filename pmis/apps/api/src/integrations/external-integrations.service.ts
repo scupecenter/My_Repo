@@ -944,7 +944,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let parsed: unknown;
     try { parsed = JSON.parse(incoming); } catch { parsed = null; }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
+      // Legacy plain Jira token (pre-envelope door) becomes the envelope
+      // api_token, mirroring the stored-legacy handling below.
+      if (kind === 'jira' && incoming.trim()) parsed = { api_token: incoming.trim() };
+      else throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
     }
     const bad = Object.entries(parsed as Json).filter(([k, v]) => !keys.includes(k) || typeof v !== 'string' || v.length > 2000);
     if (bad.length) {
