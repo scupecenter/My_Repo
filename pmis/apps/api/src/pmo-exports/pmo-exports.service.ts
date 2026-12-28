@@ -386,7 +386,7 @@ export class PmoExportsService extends ExportJobService {
 
   private async work(id: string, auth: AuthContext, scope: PmoScope): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
-    const tmp = join(tmpdir(), `sham-pmo-export-${id}.${scope.export_kind === 'bulk' ? 'zip' : 'bin'}`);
+    const tmp = join(tmpdir(), `workspace-pmo-export-${id}.${scope.export_kind === 'bulk' ? 'zip' : 'bin'}`);
     let key: string | null = null;
     let settings: PmoExportSettingsDto | null = null;
     let notifyOnDone = false;

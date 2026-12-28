@@ -119,7 +119,9 @@ export function parseIntegrityAlertSettings(raw: unknown): IntegrityAlertSetting
   };
 }
 
-const MANIFEST_FORMAT = 'sham-integrity-manifest/1';
+const MANIFEST_FORMAT = 'workspace-integrity-manifest/1';
+/** Read-only compatibility: manifests signed before the Workspace naming still verify; new manifests never carry it. */
+const LEGACY_MANIFEST_FORMAT = 'sham-integrity-manifest/1';
 
 export interface IntegrityManifest {
   format: string;
@@ -233,7 +235,7 @@ export function verifyIntegrity(
   exclusions: string[] = [],
 ): IntegrityFinding[] {
   if (!manifest) return [{ kind: 'manifest_missing', path: '' }];
-  if (manifest.format !== MANIFEST_FORMAT || !manifest.signature?.value) {
+  if ((manifest.format !== MANIFEST_FORMAT && manifest.format !== LEGACY_MANIFEST_FORMAT) || !manifest.signature?.value) {
     return [{ kind: 'unsigned_manifest', path: '' }];
   }
   if (!publicKeyPem || !verifyManifestSignature(manifest, publicKeyPem)) {

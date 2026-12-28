@@ -418,7 +418,7 @@ export class MasterExportService extends ExportJobService {
   private async work(id: string, auth: AuthContext, scope: Scope, notify?: { name: string; scheduleId?: string; mail?: boolean }): Promise<void> {
     await new Promise((r) => setTimeout(r, 25)); // the request transaction that created the job commits first
     const pack = scope.export_kind === 'site_pack';
-    const tmp = join(tmpdir(), `sham-master-${id}.${pack ? 'zip' : 'xlsx'}`);
+    const tmp = join(tmpdir(), `workspace-master-${id}.${pack ? 'zip' : 'xlsx'}`);
     let key: string | null = null;
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
@@ -506,7 +506,7 @@ export class MasterExportService extends ExportJobService {
       const p = info.get(k) as PartInfo;
       const regs = regionsOf.get(k) ?? null;
       const columns = (await this.columnsOf(auth, p)).map((c) => c.code);
-      const tmp = join(tmpdir(), `sham-pack-${id}-${k}.xlsx`);
+      const tmp = join(tmpdir(), `workspace-pack-${id}-${k}.xlsx`);
       try {
         const wb = workbookWriter(tmp);
         const view: View = { source: k, filters: { site_id: siteId }, columns };
