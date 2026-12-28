@@ -110,7 +110,7 @@ describe('SSO settings (9632)', () => {
     // and no session cookie; SAML off is the same refusal, never a sign-in.
     expect(acs.status).toBe(302);
     expect(String(acs.headers.location)).toContain('/login?sso_error=sso_off');
-    expect(String(acs.headers['set-cookie'] ?? '')).not.toContain('sham_session');
+    expect(String(acs.headers['set-cookie'] ?? '')).not.toContain('workspace_session');
   });
 
   it('PUT without a reason is refused; a System Admin saves it and the secrets are never returned', async () => {

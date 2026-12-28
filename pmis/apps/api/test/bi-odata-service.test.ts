@@ -148,7 +148,7 @@ describe('BI OData entity set', () => {
   it('carries the since watermark through and answers it back', async () => {
     const { s, src } = svc(1000);
     const r = (await s.entitySet(auth, 'my_sites', { since: '2026-01-31T00:00:00Z' }, BASE)) as Record<string, unknown>;
-    expect(r['@sham.watermark']).toBe('2026-12-02T00:00:00Z');
+    expect(r['@workspace.watermark']).toBe('2026-12-02T00:00:00Z');
     expect(src.reads[0]).toEqual({ key: 'my-sites', params: { since: '2026-01-31T00:00:00Z' } });
   });
 

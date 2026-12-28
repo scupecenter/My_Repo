@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 /**
- * Code integrity (Sham fingerprint, all code files): a vendor-signed manifest lists the SHA-256 of
+ * Code integrity (Workspace fingerprint, all code files): a vendor-signed manifest lists the SHA-256 of
  * every code file. The manifest is generated and signed offline / at packaging time with
  * tools/install/code-integrity.mjs (the private key never ships); the installed copy verifies the
  * Ed25519 signature and every file hash at start-up and on the configured interval, and an
@@ -300,8 +300,8 @@ export function buildIntegrityAlert(
     kind,
     title_en: kind === 'code_tamper' ? 'Code integrity alert: file modification detected' : 'Code integrity alert: unsigned update attempt',
     title_ar: kind === 'code_tamper' ? 'تنبيه سلامة الكود: اكتُشف تعديل على ملف' : 'تنبيه سلامة الكود: محاولة تحديث غير موقّع',
-    body_en: `${findings.length} integrity finding(s) against the signed Sham fingerprint manifest:\n${sample}${more}`,
-    body_ar: `${findings.length} نتيجة سلامة مقابل بيان بصمة Sham الموقّع:\n${sample}${more}`,
+    body_en: `${findings.length} integrity finding(s) against the signed Workspace fingerprint manifest:\n${sample}${more}`,
+    body_ar: `${findings.length} نتيجة سلامة مقابل بيان بصمة Workspace الموقّع:\n${sample}${more}`,
     channels: settings.channels,
     recipient_user_ids: settings.recipient_user_ids,
     recipient_roles: settings.recipient_roles,

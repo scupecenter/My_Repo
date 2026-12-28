@@ -26,10 +26,10 @@ describe('identifier family upgrade compatibility', () => {
   it('one code identifier, one canonical prefix family', () => {
     expect(SYSTEM_IDENTIFIER).toBe('Sham');
     expect(SYSTEM_ENV_PREFIX).toBe('SHAM_');
-    expect(SYSTEM_HEADER_PREFIX).toBe('x-sham-');
-    expect(SYSTEM_STORAGE_PREFIX).toBe('sham.');
-    expect(SYSTEM_COOKIE_PREFIX).toBe('sham_');
-    expect(DEFAULT_DISPLAY_NAME).toBe('Sham EPM');
+    expect(SYSTEM_HEADER_PREFIX).toBe('x-workspace-');
+    expect(SYSTEM_STORAGE_PREFIX).toBe('workspace.');
+    expect(SYSTEM_COOKIE_PREFIX).toBe('workspace_');
+    expect(DEFAULT_DISPLAY_NAME).toBe('Workspace');
     expect(EPM_EXPANSION).toBe('Enterprise Project Management (EPM)');
     expect(read('packages/contracts/src/shared/system-identifier.ts'))
       .toBe(read('apps/api/src/common/system-identifier.ts'));
@@ -43,20 +43,20 @@ describe('identifier family upgrade compatibility', () => {
 
   it('cookies and headers read both names and write the canonical name', () => {
     const session = read('apps/api/src/auth/session.service.ts');
-    expect(session).toContain("COOKIE_NAME = 'sham_session'");
+    expect(session).toContain("COOKIE_NAME = 'workspace_session'");
     expect(session).toContain("LEGACY_COOKIE_NAME = 'pmis_session'");
     const guard = read('apps/api/src/auth/session.guard.ts');
     expect(guard).toContain('parseCookie(req.headers.cookie, COOKIE_NAME) ?? parseCookie(req.headers.cookie, LEGACY_COOKIE_NAME)');
-    expect(guard).toContain("req.header('x-sham-live') ?? req.header('x-pmis-live')");
-    expect(guard).toContain("req.header('x-sham-screen') ?? req.header('x-pmis-screen')");
+    expect(guard).toContain("req.header('x-workspace-live') ?? req.header('x-pmis-live')");
+    expect(guard).toContain("req.header('x-workspace-screen') ?? req.header('x-pmis-screen')");
     const device = read('apps/api/src/auth/new-device.service.ts');
-    expect(device).toContain("DEVICE_COOKIE = 'sham_dev'");
+    expect(device).toContain("DEVICE_COOKIE = 'workspace_dev'");
     expect(device).toContain('parseCookie(req.headers.cookie, DEVICE_COOKIE) ?? parseCookie(req.headers.cookie, LEGACY_DEVICE_COOKIE)');
     const outbound = read('apps/api/src/integrations/outbound.service.ts');
-    expect(outbound).toContain('"x-sham-timestamp"');
+    expect(outbound).toContain('"x-workspace-timestamp"');
     expect(outbound).not.toContain('"x-gsdn-timestamp"');
     const inbound = read('apps/api/src/integrations/inbound.service.ts');
-    expect(inbound).toContain('h("x-sham-key") ?? h("x-gsdn-key")');
+    expect(inbound).toContain('h("x-workspace-key") ?? h("x-gsdn-key")');
   });
 
   it('the visible design list carries sapphire and an upgraded value reads as the same design', () => {
@@ -73,7 +73,7 @@ describe('identifier family upgrade compatibility', () => {
     const product = read('db/sql/9730_product_name_default.sql');
     expect(read('apps/api/prisma/migrations/9730_product_name_default/migration.sql')).toBe(product);
     expect(product).toContain("value ->> 'name' = 'Sham PMIS'");
-    expect(product).toContain("d constant text := 'Sham EPM'");
+    expect(product).toContain("d constant text := 'Workspace'");
     const brand = read('db/sql/9731_ui_brand_sapphire.sql');
     expect(read('apps/api/prisma/migrations/9731_ui_brand_sapphire/migration.sql')).toBe(brand);
     expect(brand).toContain("SET ui_brand = 'sapphire'");
@@ -86,5 +86,10 @@ describe('identifier family upgrade compatibility', () => {
     expect(carbon).toContain("SET ui_brand = 'carbon'");
     expect(carbon).toContain("ARRAY['current', 'sapphire', 'executive', 'field', 'obsidian', 'sahara', 'carbon']");
     expect(registry).toContain('| 9982 | ui_brand_carbon |');
+    const external = read('db/sql/9999998_workspace_external_name.sql');
+    expect(read('apps/api/prisma/migrations/9999998_workspace_external_name/migration.sql')).toBe(external);
+    expect(external).toContain("d constant text := 'Workspace'");
+    expect(external).toContain("SET party = 'workspace' WHERE party = 'sham'");
+    expect(registry).toContain('| 9999998 | workspace_external_name |');
   });
 });

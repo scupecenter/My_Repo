@@ -35,7 +35,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = '{"default_brand": "current", "allow_user_choice": true}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.identity'`);
-  await db.query(`UPDATE settings SET value = '{"name": "Sham EPM"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
+  await db.query(`UPDATE settings SET value = '{"name": "Workspace"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
   try {
     await db.query('SET ROLE sham_migrator');
     await db.query(`DELETE FROM ui_assets WHERE key = 'logo'`);
@@ -525,7 +525,7 @@ describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
 });
 
 describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/public/product-name and /ui/public/manifest', () => {
-  const NAME = 'Sham EPM';
+  const NAME = 'Workspace';
   const anon = () => new Api(app);
   const pub = () => anon().call('get', '/ui/public/product-name');
   const putName = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/identity/product-name', body, tag === undefined ? {} : { 'If-Match': tag });
@@ -538,7 +538,7 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     const m = await anon().call('get', '/ui/public/manifest');
     expect(m.status).toBe(200);
     expect(String(m.headers['content-type'])).toContain('application/manifest+json');
-    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: 'Sham EPM', start_url: '/field', display: 'standalone' });
+    expect(JSON.parse(m.text)).toMatchObject({ name: NAME, short_name: 'Workspace', start_url: '/field', display: 'standalone' });
   });
 
   it('a System Admin changes it with a reason, a step-up and If-Match; audited; the manifest follows', async () => {
@@ -573,7 +573,7 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
   });
 
-  it('migration 9730 ends the registry default at Sham EPM from either old seed and keeps a custom default', async () => {
+  it('migration 9730 ends the registry default at Workspace from either old seed and keeps a custom default', async () => {
     const root = join(__dirname, '..', '..', '..');
     const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9730_product_name_default', 'migration.sql'), 'utf8');
     const mirror = readFileSync(join(root, 'db', 'sql', '9730_product_name_default.sql'), 'utf8');
