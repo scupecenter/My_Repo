@@ -189,7 +189,7 @@ BEGIN
                WHEN 'region_id' THEN 'regions'
                WHEN 'site_id' THEN 'sites'
                WHEN 'project_id' THEN 'projects'
-               WHEN 'portfolio_id' THEN 'portfolios'
+               WHEN 'portfolio_id' THEN CASE WHEN child LIKE 'pmo\_%' THEN 'pmo_portfolios' WHEN child IN ('portfolio_sites','portfolio_status_updates') THEN 'portfolios' ELSE NULL END
                WHEN 'user_id' THEN 'users'
                WHEN 'actor_id' THEN 'users'
                WHEN 'reporter_id' THEN 'users'
@@ -344,12 +344,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
    ORDER BY 1
 $$;
 
--- entity_table_classification_refresh runs as pmis_definer after install;
+-- entity_table_classification_refresh runs as sham_definer after install;
 -- it writes the classification registry and reads the FK report.
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON public.entity_table_classification TO pmis_definer;
-    GRANT SELECT ON public.fk_closure_report TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.entity_table_classification TO sham_definer;
+    GRANT SELECT ON public.fk_closure_report TO sham_definer;
   END IF;
 END $$;
 
@@ -362,12 +362,12 @@ BEGIN
     'entity_table_classification_refresh()',
     'column_class_census()'
   ] LOOP
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-      EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
     END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
     END IF;
   END LOOP;
 END $$;
@@ -460,7 +460,7 @@ BEGIN
              WHEN 'region_id' THEN 'regions'
              WHEN 'site_id' THEN 'sites'
              WHEN 'project_id' THEN 'projects'
-             WHEN 'portfolio_id' THEN 'portfolios'
+             WHEN 'portfolio_id' THEN CASE WHEN child LIKE 'pmo\_%' THEN 'pmo_portfolios' WHEN child IN ('portfolio_sites','portfolio_status_updates') THEN 'portfolios' ELSE NULL END
              WHEN 'user_id' THEN 'users'
              WHEN 'actor_id' THEN 'users'
              WHEN 'reporter_id' THEN 'users'
@@ -695,12 +695,12 @@ BEGIN
   IF bad > 0 THEN
     RAISE EXCEPTION '9999999: % tables not RLS-closed at end', bad;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     GRANT SELECT ON public.entity_link_registry,
-      public.check_closure_report TO pmis_definer;
+      public.check_closure_report TO sham_definer;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT SELECT ON public.entity_link_registry,
-      public.check_closure_report TO pmis_app;
+      public.check_closure_report TO sham_app;
   END IF;
 END $$;

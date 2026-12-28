@@ -86,8 +86,17 @@ DO $$
 DECLARE d record; n bigint; added int := 0; validated int := 0;
 BEGIN
   FOR d IN
-    SELECT c.table_name AS child, c.column_name AS col, m.parent, m.on_delete
+    SELECT c.table_name AS child, c.column_name AS col,
+           CASE WHEN m.col = 'portfolio_id' THEN
+             -- REL-19: both portfolios and pmo_portfolios exist; decide per
+             -- child table, never guess for an unknown child.
+             CASE WHEN c.table_name LIKE 'pmo\_%' THEN 'pmo_portfolios'
+                  WHEN c.table_name IN ('portfolio_sites','portfolio_status_updates') THEN 'portfolios'
+                  ELSE NULL END
+           ELSE m.parent END AS parent, m.on_delete
     FROM information_schema.columns c
+    JOIN pg_class rc ON rc.relname = c.table_name AND rc.relkind IN ('r','p')
+    JOIN pg_namespace rn ON rn.oid = rc.relnamespace AND rn.nspname = 'public'
     JOIN (VALUES
       ('region_id','regions','RESTRICT'), ('project_id','projects','RESTRICT'),
       ('site_id','sites','RESTRICT'), ('portfolio_id','pmo_portfolios','RESTRICT'),
@@ -101,10 +110,17 @@ BEGIN
       ('department_id','departments','RESTRICT'), ('role_id','roles','RESTRICT')
     ) AS m(col, parent, on_delete) ON m.col = c.column_name
     JOIN information_schema.columns pc
-      ON pc.table_schema = 'public' AND pc.table_name = m.parent AND pc.column_name = 'id'
+      ON pc.table_schema = 'public' AND pc.column_name = 'id'
+     AND pc.table_name = CASE WHEN m.col = 'portfolio_id' THEN
+             CASE WHEN c.table_name LIKE 'pmo\_%' THEN 'pmo_portfolios'
+                  WHEN c.table_name IN ('portfolio_sites','portfolio_status_updates') THEN 'portfolios'
+                  ELSE NULL END
+           ELSE m.parent END
      AND pc.data_type = c.data_type
+    JOIN pg_class rpc ON rpc.relname = pc.table_name AND rpc.relkind IN ('r','p')
+    JOIN pg_namespace rpn ON rpn.oid = rpc.relnamespace AND rpn.nspname = 'public'
     WHERE c.table_schema = 'public'
-      AND c.table_name <> m.parent
+      AND c.table_name <> pc.table_name
       AND to_regclass('public.' || c.table_name) IS NOT NULL
       AND EXISTS (SELECT 1 FROM pg_constraint k WHERE k.contype IN ('p','u')
                   AND k.conrelid = ('public.' || m.parent)::regclass
@@ -142,6 +158,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
               WHEN c.column_name IN ('entity_id','subject_id','record_id','target_id','scope_id','owner_id') THEN 'polymorphic: entity registry validation'
               ELSE 'typed id: parent not unambiguous, owner decision' END
   FROM information_schema.columns c
+  JOIN pg_class rc ON rc.relname = c.table_name AND rc.relkind IN ('r','p')
+  JOIN pg_namespace rn ON rn.oid = rc.relnamespace AND rn.nspname = 'public'
   WHERE c.table_schema = 'public'
     AND (c.column_name LIKE '%\_id' OR c.column_name LIKE '%\_ref' OR c.column_name LIKE '%\_by')
     AND c.column_name <> 'id'
@@ -162,8 +180,13 @@ CREATE TABLE IF NOT EXISTS public.polymorphic_ref_registry (
   type_column text NOT NULL,
   id_column text NOT NULL,
   id_type text NOT NULL CHECK (id_type IN ('uuid','text')),
+  enforce_mode text NOT NULL DEFAULT 'enforce'
+    CHECK (enforce_mode IN ('enforce','report')),
   PRIMARY KEY (child_table, type_column, id_column)
 );
+ALTER TABLE public.polymorphic_ref_registry
+  ADD COLUMN IF NOT EXISTS enforce_mode text NOT NULL DEFAULT 'enforce'
+  CHECK (enforce_mode IN ('enforce','report'));
 ALTER TABLE public.polymorphic_ref_registry ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.polymorphic_ref_registry FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
@@ -172,23 +195,29 @@ DO $$ BEGIN
   END IF;
 END $$;
 REVOKE ALL ON public.polymorphic_ref_registry FROM PUBLIC;
-INSERT INTO public.polymorphic_ref_registry (child_table, type_column, id_column, id_type) VALUES
-  ('comments','entity_type','entity_id','uuid'),
-  ('audit_log','entity_type','entity_id','text'),
-  ('wh_movements','record_type','record_id','uuid'),
-  ('watches','entity_type','entity_id','uuid'),
-  ('audit_field_changes','entity_type','entity_id','text'),
-  ('levels_conversions','entity_type','entity_id','uuid'),
-  ('status_transitions','entity_type','entity_id','uuid'),
-  ('record_edit_presence','entity_kind','entity_id','uuid'),
-  ('audit_log_archive','entity_type','entity_id','text'),
-  ('approval_quorum_votes','subject_type','subject_id','text'),
-  ('score_history','subject_type','subject_id','text'),
-  ('attachments','owner_type','owner_id','text'),
-  ('integration_conflict_review','record_type','record_id','text'),
-  ('qr_labels','entity_type','entity_id','text'),
-  ('qr_scan_log','entity_type','entity_id','text')
-ON CONFLICT DO NOTHING;
+INSERT INTO public.polymorphic_ref_registry (child_table, type_column, id_column, id_type, enforce_mode) VALUES
+  ('comments','entity_type','entity_id','uuid','enforce'),
+  ('audit_log','entity_type','entity_id','text','report'),
+  ('wh_movements','record_type','record_id','uuid','enforce'),
+  ('watches','entity_type','entity_id','uuid','enforce'),
+  ('audit_field_changes','entity_type','entity_id','text','report'),
+  ('levels_conversions','entity_type','entity_id','uuid','enforce'),
+  ('status_transitions','entity_type','entity_id','uuid','report'),
+  ('record_edit_presence','entity_kind','entity_id','uuid','enforce'),
+  ('audit_log_archive','entity_type','entity_id','text','report'),
+  ('approval_quorum_votes','subject_type','subject_id','text','enforce'),
+  ('score_history','subject_type','subject_id','text','report'),
+  ('attachments','owner_type','owner_id','text','enforce'),
+  ('integration_conflict_review','record_type','record_id','text','enforce'),
+  ('qr_labels','entity_type','entity_id','text','enforce'),
+  ('qr_scan_log','entity_type','entity_id','text','report')
+ON CONFLICT (child_table, type_column, id_column) DO UPDATE
+  SET enforce_mode = 'report'
+  WHERE public.polymorphic_ref_registry.child_table IN
+    ('audit_log','audit_log_archive','audit_field_changes','qr_scan_log',
+     'score_history','status_transitions');
+-- REL-02: history outlives its target (report); comments, attachments,
+-- watches, qr_labels and wh_movements stay enforce (seeded above).
 
 -- A polymorphic reference is valid when its kind is registered in
 -- entity_kinds (by kind or source table) and the row exists there.
@@ -314,8 +343,10 @@ DECLARE k record; ver text; last_audit jsonb;
 BEGIN
   SELECT * INTO k FROM public.entity_kinds WHERE is_active AND (kind = p_kind OR source_table = p_kind) LIMIT 1;
   IF NOT FOUND THEN RETURN jsonb_build_object('kind', p_kind, 'id', p_id, 'known', false); END IF;
-  IF EXISTS (SELECT 1 FROM information_schema.columns
-             WHERE table_schema='public' AND table_name=k.source_table AND column_name='version') THEN
+  IF EXISTS (SELECT 1 FROM information_schema.columns c
+             JOIN pg_class rc ON rc.relname = c.table_name AND rc.relkind IN ('r','p')
+             JOIN pg_namespace rn ON rn.oid = rc.relnamespace AND rn.nspname = 'public'
+             WHERE c.table_schema='public' AND c.table_name=k.source_table AND c.column_name='version') THEN
     EXECUTE format('SELECT version::text FROM public.%I WHERE %I::text = $1', k.source_table, k.id_column) INTO ver USING p_id;
   END IF;
   SELECT jsonb_build_object('action', a.action, 'at', a.created_at) INTO last_audit
@@ -436,12 +467,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 -- The definer functions above read these registries (and entity_kinds) as
--- pmis_definer; without the grants the guard/lineage doors would fail on
+-- sham_definer; without the grants the guard/lineage doors would fail on
 -- permission, not on data. Narrow: SELECT only, definer role only.
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     GRANT SELECT ON public.settings_guarded_keys_registry,
-      public.polymorphic_ref_registry, public.entity_kinds TO pmis_definer;
+      public.polymorphic_ref_registry, public.entity_kinds TO sham_definer;
   END IF;
 END $$;
 
@@ -454,7 +485,7 @@ BEGIN
     'attachment_owner_report()', 'record_lineage(text,text)',
     'queue_backoff_seconds(int,int,text)', 'queue_contract_report()', 'check_constraint_gaps()'
   ] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
   END LOOP;
 END $$;

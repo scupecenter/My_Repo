@@ -57,9 +57,13 @@ BEGIN
              WHEN c.column_name LIKE '%\_pct' OR c.column_name LIKE '%\_percent' THEN 'pct'
              ELSE 'nonneg' END AS kind
       FROM information_schema.columns c
+      JOIN pg_class rc ON rc.relname = c.table_name AND rc.relkind IN ('r','p')
+      JOIN pg_namespace rn ON rn.oid = rc.relnamespace AND rn.nspname = 'public'
      WHERE c.table_schema = 'public'
        AND ((c.column_name = 'created_at' AND EXISTS (
               SELECT 1 FROM information_schema.columns u
+              JOIN pg_class rcu ON rcu.relname = u.table_name AND rcu.relkind IN ('r','p')
+              JOIN pg_namespace rnu ON rnu.oid = rcu.relnamespace AND rnu.nspname = 'public'
                WHERE u.table_schema='public' AND u.table_name=c.table_name
                  AND u.column_name='updated_at'))
          OR ((c.column_name LIKE '%\_pct' OR c.column_name LIKE '%\_percent')
@@ -111,10 +115,10 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'rls_coverage_report()'
   ] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
     END IF;
   END LOOP;
 END $$;

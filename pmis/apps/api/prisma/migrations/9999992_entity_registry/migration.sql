@@ -31,23 +31,29 @@ DO $$ BEGIN
   END IF;
 END $$;
 REVOKE ALL ON public.polymorphic_ref_registry FROM PUBLIC;
-INSERT INTO public.polymorphic_ref_registry (child_table, type_column, id_column, id_type) VALUES
-  ('comments','entity_type','entity_id','uuid'),
-  ('audit_log','entity_type','entity_id','text'),
-  ('wh_movements','record_type','record_id','uuid'),
-  ('watches','entity_type','entity_id','uuid'),
-  ('audit_field_changes','entity_type','entity_id','text'),
-  ('levels_conversions','entity_type','entity_id','uuid'),
-  ('status_transitions','entity_type','entity_id','uuid'),
-  ('record_edit_presence','entity_kind','entity_id','uuid'),
-  ('audit_log_archive','entity_type','entity_id','text'),
-  ('approval_quorum_votes','subject_type','subject_id','text'),
-  ('score_history','subject_type','subject_id','text'),
-  ('attachments','owner_type','owner_id','text'),
-  ('integration_conflict_review','record_type','record_id','text'),
-  ('qr_labels','entity_type','entity_id','text'),
-  ('qr_scan_log','entity_type','entity_id','text')
-ON CONFLICT DO NOTHING;
+INSERT INTO public.polymorphic_ref_registry (child_table, type_column, id_column, id_type, enforce_mode) VALUES
+  ('comments','entity_type','entity_id','uuid','enforce'),
+  ('audit_log','entity_type','entity_id','text','report'),
+  ('wh_movements','record_type','record_id','uuid','enforce'),
+  ('watches','entity_type','entity_id','uuid','enforce'),
+  ('audit_field_changes','entity_type','entity_id','text','report'),
+  ('levels_conversions','entity_type','entity_id','uuid','enforce'),
+  ('status_transitions','entity_type','entity_id','uuid','report'),
+  ('record_edit_presence','entity_kind','entity_id','uuid','enforce'),
+  ('audit_log_archive','entity_type','entity_id','text','report'),
+  ('approval_quorum_votes','subject_type','subject_id','text','enforce'),
+  ('score_history','subject_type','subject_id','text','report'),
+  ('attachments','owner_type','owner_id','text','enforce'),
+  ('integration_conflict_review','record_type','record_id','text','enforce'),
+  ('qr_labels','entity_type','entity_id','text','enforce'),
+  ('qr_scan_log','entity_type','entity_id','text','report')
+ON CONFLICT (child_table, type_column, id_column) DO UPDATE
+  SET enforce_mode = 'report'
+  WHERE public.polymorphic_ref_registry.child_table IN
+    ('audit_log','audit_log_archive','audit_field_changes','qr_scan_log',
+     'score_history','status_transitions');
+-- REL-02: history outlives its target (report); comments, attachments,
+-- watches, qr_labels and wh_movements stay enforce (seeded above).
 
 -- entity_ref_valid(text,text) has ONE definition, in 9999991 (the earlier
 -- migration, whose record_lineage already calls it); this migration only
@@ -94,10 +100,12 @@ DECLARE r record; n int := 0;
 BEGIN
   FOR r IN SELECT * FROM public.polymorphic_ref_registry ORDER BY child_table LOOP
     CONTINUE WHEN to_regclass('public.' || r.child_table) IS NULL;
-    CONTINUE WHEN NOT EXISTS (SELECT 1 FROM information_schema.columns
-      WHERE table_schema='public' AND table_name=r.child_table
-        AND column_name IN (r.type_column, r.id_column)
-      GROUP BY table_name HAVING count(*) = 2);
+    CONTINUE WHEN NOT EXISTS (SELECT 1 FROM information_schema.columns c
+      JOIN pg_class rc ON rc.relname = c.table_name AND rc.relkind IN ('r','p')
+      JOIN pg_namespace rn ON rn.oid = rc.relnamespace AND rn.nspname = 'public'
+      WHERE c.table_schema='public' AND c.table_name=r.child_table
+        AND c.column_name IN (r.type_column, r.id_column)
+      GROUP BY c.table_name HAVING count(*) = 2);
     EXECUTE format('DROP TRIGGER IF EXISTS b_entity_ref_guard ON public.%I', r.child_table);
     EXECUTE format('CREATE TRIGGER b_entity_ref_guard BEFORE INSERT OR UPDATE ON public.%I '
                    'FOR EACH ROW EXECUTE FUNCTION public.entity_ref_guard(%L, %L)',
@@ -193,8 +201,11 @@ BEGIN
   END IF;
   SELECT * INTO k FROM public.entity_kinds
    WHERE is_active AND (kind = p_source_kind OR source_table = p_source_kind) LIMIT 1;
-  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
-      AND table_name=k.source_table AND column_name='version') THEN
+  IF EXISTS (SELECT 1 FROM information_schema.columns c
+      JOIN pg_class rc ON rc.relname = c.table_name AND rc.relkind IN ('r','p')
+      JOIN pg_namespace rn ON rn.oid = rc.relnamespace AND rn.nspname = 'public'
+      WHERE c.table_schema='public'
+      AND c.table_name=k.source_table AND c.column_name='version') THEN
     EXECUTE format('SELECT version::text FROM public.%I WHERE %I::text = $1',
                    k.source_table, k.id_column) INTO ver USING p_source_id;
   END IF;
@@ -224,12 +235,12 @@ $$;
 
 -- Definer doors (guard, orphan/enforce reports, lineage capture) read the
 -- registry/entity_kinds/register_links and write lineage edges as
--- pmis_definer; grant exactly that, nothing to the app role.
+-- sham_definer; grant exactly that, nothing to the app role.
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     GRANT SELECT ON public.polymorphic_ref_registry, public.entity_kinds,
-      public.register_links TO pmis_definer;
-    GRANT SELECT, INSERT, UPDATE ON public.record_lineage_edges TO pmis_definer;
+      public.register_links TO sham_definer;
+    GRANT SELECT, INSERT, UPDATE ON public.record_lineage_edges TO sham_definer;
   END IF;
 END $$;
 
@@ -245,10 +256,10 @@ BEGIN
     'lineage_capture(text,text,text,text,jsonb)',
     'lineage_of(text,text)'
   ] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    IF f <> 'entity_ref_guard()' AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    IF f <> 'entity_ref_guard()' AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
     END IF;
   END LOOP;
 END $$;
