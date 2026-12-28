@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS public.automation_event_outbox (
   source text NOT NULL,
   event text NOT NULL,
   subject jsonb NOT NULL DEFAULT '{}'::jsonb,
+  subject_key text,
   status text NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','processing','done','no_listener','suppressed','dead')),
   attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
@@ -52,8 +53,9 @@ ALTER TABLE public.automation_event_outbox
   ADD COLUMN IF NOT EXISTS recipient_id uuid,
   ADD COLUMN IF NOT EXISTS locked_until timestamptz,
   ADD COLUMN IF NOT EXISTS max_attempts integer NOT NULL DEFAULT 5 CHECK (max_attempts BETWEEN 1 AND 20),
-  ADD COLUMN IF NOT EXISTS replay_of uuid;
-ALTER TABLE public.automation_event_outbox DROP CONSTRAINT IF EXISTS automation_event_outbox_status_check;
+  ADD COLUMN IF NOT EXISTS replay_of uuid,
+  ADD COLUMN IF NOT EXISTS subject_key text;
+ALTER TABLE public.automation_event_outbox DROP CONSTRAINT IF NOT EXISTS automation_event_outbox_status_check;
 ALTER TABLE public.automation_event_outbox ADD CONSTRAINT automation_event_outbox_status_check
   CHECK (status IN ('pending','processing','done','no_listener','suppressed','dead'));
 CREATE INDEX IF NOT EXISTS automation_event_outbox_channel_due
@@ -62,6 +64,34 @@ ALTER TABLE public.automation_event_outbox ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_event_outbox FORCE ROW LEVEL SECURITY;
 CREATE INDEX IF NOT EXISTS automation_event_outbox_dead
   ON public.automation_event_outbox (created_at) WHERE status = 'dead';
+
+-- 1b. The canonical subject_key derivation (4298's definition, identical
+--     body): every writer of the one outbox stamps subject_key with it
+--     (record/decision/demand/project/subject/target, else the dedupe
+--     key), so the 4298 NOT NULL + 1..240 check holds for queue, legacy
+--     view and conversion writes alike. Defined here because fresh
+--     order runs 12734 (and its sweep conversions) before 4298; 4298
+--     re-asserts it and takes ownership. EXECUTE stays off PUBLIC.
+CREATE OR REPLACE FUNCTION public.automation_event_subject_key(p_subject jsonb, p_dedupe text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+  SELECT left(coalesce(
+    nullif(btrim(coalesce(p_subject, '{}'::jsonb) ->> 'record_id'), ''),
+    nullif(btrim(coalesce(p_subject, '{}'::jsonb) ->> 'decision_id'), ''),
+    nullif(btrim(coalesce(p_subject, '{}'::jsonb) ->> 'demand_id'), ''),
+    nullif(btrim(coalesce(p_subject, '{}'::jsonb) ->> 'project_id'), ''),
+    nullif(btrim(coalesce(p_subject, '{}'::jsonb) ->> 'subject_id'), ''),
+    nullif(btrim(coalesce(p_subject, '{}'::jsonb) ->> 'target'), ''),
+    nullif(btrim(coalesce(p_dedupe, '')), ''),
+    'unknown'), 240)
+$$;
+REVOKE ALL ON FUNCTION public.automation_event_subject_key(jsonb, text) FROM PUBLIC;
+DO $$ DECLARE r text; BEGIN
+  FOREACH r IN ARRAY ARRAY['pmis_definer','sham_definer'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.automation_event_subject_key(jsonb, text) TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
 
 -- 2. Canonical dotted event names. Legacy underscore names map; unknown
 --    names are refused, never mangled. This closes the dotted-name vs
@@ -128,7 +158,7 @@ CREATE OR REPLACE FUNCTION public.queue_enqueue(
   p_source text DEFAULT NULL)
 RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE ev text; id uuid;
+DECLARE ev text; id uuid; dk text;
 BEGIN
   -- grant-gate: internal enqueue door of the one queue; EXECUTE is revoked
   -- from PUBLIC and granted only to the app/definer roles, callers are the
@@ -151,10 +181,12 @@ BEGIN
      OR coalesce(p_max_attempts, 5) NOT BETWEEN 1 AND 20 THEN
     RAISE EXCEPTION 'queue_enqueue: occurrence 1..200 chars, max_attempts 1..20' USING ERRCODE = 'raise_exception';
   END IF;
+  dk := left(p_channel || ':' || ev || ':' || btrim(p_occurrence), 240);
   INSERT INTO public.automation_event_outbox
-    (dedupe_key, source, event, subject, channel, recipient_id, max_attempts)
-  VALUES (left(p_channel || ':' || ev || ':' || btrim(p_occurrence), 240),
-          coalesce(p_source, p_channel), ev, coalesce(p_subject, '{}'::jsonb), p_channel,
+    (dedupe_key, source, event, subject, subject_key, channel, recipient_id, max_attempts)
+  VALUES (dk,
+          coalesce(p_source, p_channel), ev, coalesce(p_subject, '{}'::jsonb),
+          public.automation_event_subject_key(coalesce(p_subject, '{}'::jsonb), dk), p_channel,
           p_recipient, coalesce(p_max_attempts, 5))
   ON CONFLICT (dedupe_key) DO NOTHING
   RETURNING automation_event_outbox.id INTO id;
@@ -249,9 +281,11 @@ BEGIN
     RAISE EXCEPTION 'queue_replay: only dead/no_listener rows replay' USING ERRCODE = 'raise_exception';
   END IF;
   INSERT INTO public.automation_event_outbox
-    (dedupe_key, source, event, subject, channel, recipient_id, max_attempts, replay_of)
+    (dedupe_key, source, event, subject, subject_key, channel, recipient_id, max_attempts, replay_of)
   VALUES (left(o.dedupe_key || ':replay:' || gen_random_uuid()::text, 240),
-          o.source, o.event, o.subject, o.channel, o.recipient_id, o.max_attempts, o.id)
+          o.source, o.event, o.subject,
+          coalesce(o.subject_key, public.automation_event_subject_key(o.subject, o.dedupe_key)),
+          o.channel, o.recipient_id, o.max_attempts, o.id)
   RETURNING automation_event_outbox.id INTO id;
   PERFORM public.log_audit_write('queue_replay', 'automation_event_outbox',
     p_id::text, to_jsonb(o), jsonb_build_object('replay_id', id), 'DLQ replay');
@@ -305,16 +339,18 @@ END $$;
 CREATE OR REPLACE FUNCTION public.legacy_notice_outbox_io() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE subj jsonb; dk text;
 BEGIN
   IF TG_OP = 'INSERT' THEN
+    subj := jsonb_build_object('record_id', NEW.record_id, 'item_code', NEW.item_code,
+      'kind', NEW.kind, 'title', NEW.title, 'body', NEW.body, 'link', NEW.link);
+    dk := 'legacy:' || TG_TABLE_NAME || ':' || coalesce(NEW.id, gen_random_uuid())::text;
     INSERT INTO public.automation_event_outbox
-      (id, dedupe_key, source, event, subject, status, attempts, last_error,
+      (id, dedupe_key, source, event, subject, subject_key, status, attempts, last_error,
        channel, recipient_id, created_at, processed_at)
-    VALUES (coalesce(NEW.id, gen_random_uuid()),
-      'legacy:' || TG_TABLE_NAME || ':' || coalesce(NEW.id, gen_random_uuid())::text,
-      TG_TABLE_NAME, 'notice.created',
-      jsonb_build_object('record_id', NEW.record_id, 'item_code', NEW.item_code,
-        'kind', NEW.kind, 'title', NEW.title, 'body', NEW.body, 'link', NEW.link),
+    VALUES (coalesce(NEW.id, gen_random_uuid()), dk,
+      TG_TABLE_NAME, 'notice.created', subj,
+      public.automation_event_subject_key(subj, dk),
       CASE NEW.status WHEN 'sent' THEN 'done' WHEN 'dead' THEN 'dead' ELSE 'pending' END,
       coalesce(NEW.attempts, 0), NEW.last_error, 'notification', NEW.recipient_id,
       coalesce(NEW.created_at, now()), NEW.sent_at)
@@ -336,15 +372,17 @@ END $$;
 CREATE OR REPLACE FUNCTION public.legacy_governance_outbox_io() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE subj jsonb; dk text;
 BEGIN
   IF TG_OP = 'INSERT' THEN
+    subj := jsonb_build_object('kind', NEW.kind, 'ref_id', NEW.ref_id,
+      'recipient_ref', NEW.recipient_ref, 'title', NEW.title);
+    dk := 'legacy:plc_governance_outbox:' || coalesce(NEW.id, gen_random_uuid())::text;
     INSERT INTO public.automation_event_outbox
-      (id, dedupe_key, source, event, subject, status, attempts, channel, created_at, processed_at)
-    VALUES (coalesce(NEW.id, gen_random_uuid()),
-      'legacy:plc_governance_outbox:' || coalesce(NEW.id, gen_random_uuid())::text,
-      'plc_governance_outbox', 'notice.created',
-      jsonb_build_object('kind', NEW.kind, 'ref_id', NEW.ref_id,
-        'recipient_ref', NEW.recipient_ref, 'title', NEW.title),
+      (id, dedupe_key, source, event, subject, subject_key, status, attempts, channel, created_at, processed_at)
+    VALUES (coalesce(NEW.id, gen_random_uuid()), dk,
+      'plc_governance_outbox', 'notice.created', subj,
+      public.automation_event_subject_key(subj, dk),
       CASE NEW.status WHEN 'sent' THEN 'done' WHEN 'dead' THEN 'dead' ELSE 'pending' END,
       coalesce(NEW.attempts, 0), 'notification', coalesce(NEW.created_at, now()), NEW.sent_at)
     RETURNING automation_event_outbox.id INTO NEW.id;
@@ -363,22 +401,24 @@ END $$;
 CREATE OR REPLACE FUNCTION public.legacy_mail_outbox_io() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE subj jsonb; dk text;
 BEGIN
   IF TG_OP = 'INSERT' THEN
+    subj := jsonb_build_object('kind', NEW.kind, 'to_address', NEW.to_address,
+      'to_user_id', NEW.to_user_id, 'subject', NEW.subject,
+      'body_text', NEW.body_text, 'sensitive', NEW.sensitive,
+      'message_id', NEW.message_id, 'dedup_key', NEW.dedup_key,
+      'source', NEW.source, 'created_by', NEW.created_by,
+      'register_key', NEW.register_key, 'record_id', NEW.record_id,
+      'task_id', NEW.task_id);
+    dk := coalesce('mail:' || NEW.dedup_key,
+             'legacy:mail_outbox:' || coalesce(NEW.id, gen_random_uuid())::text);
     INSERT INTO public.automation_event_outbox
-      (id, dedupe_key, source, event, subject, status, attempts, available_at,
+      (id, dedupe_key, source, event, subject, subject_key, status, attempts, available_at,
        last_error, channel, recipient_id, created_at, processed_at)
-    VALUES (coalesce(NEW.id, gen_random_uuid()),
-      coalesce('mail:' || NEW.dedup_key,
-               'legacy:mail_outbox:' || coalesce(NEW.id, gen_random_uuid())::text),
-      'mail', 'mail.queued',
-      jsonb_build_object('kind', NEW.kind, 'to_address', NEW.to_address,
-        'to_user_id', NEW.to_user_id, 'subject', NEW.subject,
-        'body_text', NEW.body_text, 'sensitive', NEW.sensitive,
-        'message_id', NEW.message_id, 'dedup_key', NEW.dedup_key,
-        'source', NEW.source, 'created_by', NEW.created_by,
-        'register_key', NEW.register_key, 'record_id', NEW.record_id,
-        'task_id', NEW.task_id),
+    VALUES (coalesce(NEW.id, gen_random_uuid()), dk,
+      'mail', 'mail.queued', subj,
+      public.automation_event_subject_key(subj, dk),
       CASE NEW.status WHEN 'sent' THEN 'done' WHEN 'logged' THEN 'done'
                       WHEN 'suppressed' THEN 'suppressed' WHEN 'dead' THEN 'dead'
                       ELSE 'pending' END,
@@ -429,7 +469,8 @@ ALTER TABLE public.automation_event_outbox
   ADD COLUMN IF NOT EXISTS recipient_id uuid,
   ADD COLUMN IF NOT EXISTS locked_until timestamptz,
   ADD COLUMN IF NOT EXISTS max_attempts integer NOT NULL DEFAULT 5 CHECK (max_attempts BETWEEN 1 AND 20),
-  ADD COLUMN IF NOT EXISTS replay_of uuid;
+  ADD COLUMN IF NOT EXISTS replay_of uuid,
+  ADD COLUMN IF NOT EXISTS subject_key text;
 ALTER TABLE public.automation_event_outbox DROP CONSTRAINT IF EXISTS automation_event_outbox_status_check;
 ALTER TABLE public.automation_event_outbox ADD CONSTRAINT automation_event_outbox_status_check
   CHECK (status IN ('pending','processing','done','no_listener','suppressed','dead'));
@@ -642,14 +683,18 @@ BEGIN
     IF (SELECT relkind FROM pg_class WHERE oid = ('public.' || t)::regclass) <> 'r' THEN CONTINUE; END IF;
     EXECUTE format($q$
       INSERT INTO public.automation_event_outbox
-        (id, dedupe_key, source, event, subject, status, attempts, last_error,
+        (id, dedupe_key, source, event, subject, subject_key, status, attempts, last_error,
          channel, recipient_id, created_at, updated_at, processed_at)
       SELECT id, 'legacy:%s:' || id::text, %L, 'notice.created',
         jsonb_build_object('record_id', record_id, 'item_code', item_code,
           'kind', kind, 'title', title, 'body', body, 'link', link),
+        public.automation_event_subject_key(
+          jsonb_build_object('record_id', record_id, 'item_code', item_code,
+            'kind', kind, 'title', title, 'body', body, 'link', link),
+          'legacy:%s:' || id::text),
         CASE status WHEN 'pending' THEN 'pending' WHEN 'sent' THEN 'done' ELSE 'dead' END,
         attempts, last_error, 'notification', recipient_id, created_at, created_at, sent_at
-      FROM public.%I ON CONFLICT (dedupe_key) DO NOTHING$q$, t, t, t);
+      FROM public.%I ON CONFLICT (dedupe_key) DO NOTHING$q$, t, t, t, t);
     EXECUTE format('DROP TABLE public.%I CASCADE', t);
     EXECUTE format($q$
       CREATE VIEW public.%I AS
@@ -684,11 +729,15 @@ BEGIN
   IF to_regclass('public.plc_governance_outbox') IS NOT NULL
      AND (SELECT relkind FROM pg_class WHERE oid = to_regclass('public.plc_governance_outbox')) = 'r' THEN
     INSERT INTO public.automation_event_outbox
-      (id, dedupe_key, source, event, subject, status, attempts, channel, created_at, processed_at)
+      (id, dedupe_key, source, event, subject, subject_key, status, attempts, channel, created_at, processed_at)
     SELECT id, 'legacy:plc_governance_outbox:' || id::text, 'plc_governance_outbox',
       'notice.created',
       jsonb_build_object('kind', kind, 'ref_id', ref_id,
         'recipient_ref', recipient_ref, 'title', title),
+      public.automation_event_subject_key(
+        jsonb_build_object('kind', kind, 'ref_id', ref_id,
+          'recipient_ref', recipient_ref, 'title', title),
+        'legacy:plc_governance_outbox:' || id::text),
       CASE status WHEN 'pending' THEN 'pending' WHEN 'sent' THEN 'done' ELSE 'dead' END,
       attempts, 'notification', created_at, sent_at
     FROM public.plc_governance_outbox ON CONFLICT (dedupe_key) DO NOTHING;
@@ -738,7 +787,7 @@ BEGIN
                     AND NOT attisdropped
                   GROUP BY attrelid HAVING count(*) = 3) THEN
     INSERT INTO public.automation_event_outbox
-      (id, dedupe_key, source, event, subject, status, attempts, available_at,
+      (id, dedupe_key, source, event, subject, subject_key, status, attempts, available_at,
        last_error, channel, recipient_id, created_at, updated_at, processed_at)
     SELECT id, coalesce('mail:' || dedup_key, 'legacy:mail_outbox:' || id::text),
       'mail', 'mail.queued',
@@ -748,6 +797,14 @@ BEGIN
         'message_id', message_id, 'dedup_key', dedup_key, 'source', source,
         'created_by', created_by, 'register_key', register_key,
         'record_id', record_id, 'task_id', task_id),
+      public.automation_event_subject_key(
+        jsonb_build_object('kind', kind, 'to_address', to_address,
+          'to_user_id', to_user_id, 'subject', subject, 'body_text', body_text,
+          'sensitive', sensitive, 'locked_until', locked_until,
+          'message_id', message_id, 'dedup_key', dedup_key, 'source', source,
+          'created_by', created_by, 'register_key', register_key,
+          'record_id', record_id, 'task_id', task_id),
+        coalesce('mail:' || dedup_key, 'legacy:mail_outbox:' || id::text)),
       CASE status WHEN 'sent' THEN 'done' WHEN 'logged' THEN 'done'
                   WHEN 'suppressed' THEN 'suppressed' WHEN 'dead' THEN 'dead'
                   ELSE 'pending' END,
@@ -796,6 +853,49 @@ DO $$ BEGIN
             'EXECUTE FUNCTION public.legacy_mail_outbox_io()';
   END IF;
 END $$;
+
+-- Grants on the legacy views: the definer functions that read/write the
+-- old table names (ai48_trigger_tick, mail_enqueue_internal, the
+-- dispatch/claim/mark doors) run as pmis_definer/sham_definer, so the
+-- views carry exactly the rights the dropped tables carried -- SELECT,
+-- INSERT, UPDATE, DELETE for the definer roles, SELECT+UPDATE for the
+-- reset owners on the notice/governance views -- and nothing for
+-- PUBLIC. The INSTEAD OF trigger functions lose PUBLIC EXECUTE (they
+-- fire as their owner; no direct caller). RLS/gates are untouched: the
+-- views read the FORCE-RLS outbox as the view owner, as the tables did
+-- through their definer policies, and app_grants.sql still revokes the
+-- views from sham_app/pmis_app after its blanket grant.
+DO $$
+DECLARE t text; r text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['ai48_outbox','plc15_outbox','plc22_outbox',
+                           'plc28_outbox','perf57_outbox',
+                           'plc_governance_outbox','mail_outbox'] LOOP
+    IF to_regclass('public.' || t) IS NULL THEN CONTINUE; END IF;
+    IF (SELECT relkind FROM pg_class WHERE oid = ('public.' || t)::regclass) <> 'v' THEN CONTINUE; END IF;
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    FOREACH r IN ARRAY ARRAY['pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO %I', t, r);
+      END IF;
+    END LOOP;
+    IF t <> 'mail_outbox' THEN
+      FOREACH r IN ARRAY ARRAY['pmis_reset_owner','sham_reset_owner'] LOOP
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+          EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO %I', t, r);
+        END IF;
+      END LOOP;
+    END IF;
+  END LOOP;
+  FOREACH r IN ARRAY ARRAY['pmis_definer','sham_definer'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.automation_event_subject_key(jsonb, text) TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
+REVOKE ALL ON FUNCTION public.legacy_notice_outbox_io() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.legacy_governance_outbox_io() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.legacy_mail_outbox_io() FROM PUBLIC;
 
 -- Grants: queue doors follow the existing automation door pattern.
 DO $$
