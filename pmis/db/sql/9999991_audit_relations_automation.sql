@@ -260,7 +260,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   JOIN pg_namespace ns ON ns.oid = c.relnamespace AND ns.nspname = 'public'
   LEFT JOIN pg_constraint k ON k.contype = 'f' AND k.confrelid = c.oid
   WHERE c.relkind = 'r'
-  GROUP BY c.relname ORDER BY count(k.oid) DESC, c.relname
+  GROUP BY c.relname, c.oid ORDER BY count(k.oid) DESC, c.relname
 $$;
 
 -- Dry-run: the cascade closure of deleting from a parent table (schema
@@ -333,24 +333,48 @@ ALTER TABLE public.automation_event_outbox
   ADD COLUMN IF NOT EXISTS outcome text
     CHECK (outcome IS NULL OR outcome IN ('done','no_listener','retry','dead','suppressed'));
 
-CREATE OR REPLACE FUNCTION public.queue_backoff_seconds(p_attempt int, p_base_minutes int, p_seed text)
-RETURNS int LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
-  SELECT least(86400,
-    greatest(60, coalesce(p_base_minutes, 15) * 60)
-      * (2 ^ least(greatest(coalesce(p_attempt, 0), 0), 6))::int
-    + (abs(hashtext(coalesce(p_seed, ''))) % 300))
+-- ONE queue_backoff_seconds definition for every caller (no overloads):
+-- base is SECONDS. With a seed (the drain below, dedupe_key) the jitter is
+-- deterministic hash-based; without a seed (2-argument callers such as the
+-- 12734 queue drain) it is full jitter. p_seed defaults to NULL, so the
+-- 2-argument call resolves to this same function.
+CREATE OR REPLACE FUNCTION public.queue_backoff_seconds(
+  p_attempt int, p_base_seconds int, p_seed text DEFAULT NULL)
+RETURNS int LANGUAGE sql VOLATILE SET search_path = pg_catalog, public AS $$
+  SELECT CASE WHEN p_seed IS NOT NULL THEN
+    least(86400,
+      greatest(60, coalesce(p_base_seconds, 900))
+        * (2 ^ least(greatest(coalesce(p_attempt, 0), 0), 6))::int
+      + (abs(hashtext(p_seed)) % 300))
+  ELSE
+    floor(random() * least(86400,
+      greatest(1, coalesce(p_base_seconds, 900))
+        * power(2, greatest(0, coalesce(p_attempt, 0)))))::int
+  END
 $$;
+-- If the 2-argument overload (12734) landed first, remove it: exactly one
+-- definition remains and 2-argument calls use the DEFAULT above.
+DROP FUNCTION IF EXISTS public.queue_backoff_seconds(int, int);
 
 DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.automation_outbox_drain(integer)'::regprocedure);
+  IF position('public.queue_backoff_seconds(o.attempts, base_min * 60)' IN def) > 0 THEN
+    -- 12734 drain already landed: its 2-argument call is upgraded in place
+    -- to the seeded form of the one unified definition; outcome/no_listener
+    -- handling is already in that body, nothing else is patched.
+    def := replace(def, 'public.queue_backoff_seconds(o.attempts, base_min * 60)',
+      'public.queue_backoff_seconds(o.attempts, base_min * 60, o.dedupe_key)');
+    EXECUTE def;
+    RETURN;
+  END IF;
   -- exponential backoff + jitter instead of the fixed retry interval
   IF position('available_at = now() + make_interval(mins => retry_min)' IN def) = 0 THEN
     RAISE EXCEPTION 'automation_outbox_drain: fixed-retry anchor not found; aborting item 15b';
   END IF;
   def := replace(def, 'available_at = now() + make_interval(mins => retry_min)',
-    'available_at = now() + make_interval(secs => public.queue_backoff_seconds(o.attempts, retry_min, o.dedupe_key)), outcome = ''retry''');
+    'available_at = now() + make_interval(secs => public.queue_backoff_seconds(o.attempts, retry_min * 60, o.dedupe_key)), outcome = ''retry''');
   -- explicit no_listener outcome when no flow matched
   def := replace(def, 'SET status = ''done'', attempts = attempts + 1,',
     'SET status = ''done'', outcome = CASE WHEN coalesce((res ->> ''flows'')::int, 0) = 0 THEN ''no_listener'' ELSE ''done'' END, attempts = attempts + 1,');
@@ -395,6 +419,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.contype = 'c' AND k.conrelid = c.oid)
   ORDER BY c.relname
 $$;
+
+-- The definer functions above read these registries (and entity_kinds) as
+-- pmis_definer; without the grants the guard/lineage doors would fail on
+-- permission, not on data. Narrow: SELECT only, definer role only.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT ON public.settings_guarded_keys_registry,
+      public.polymorphic_ref_registry, public.entity_kinds TO pmis_definer;
+  END IF;
+END $$;
 
 DO $$
 DECLARE f text;

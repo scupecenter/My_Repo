@@ -49,19 +49,11 @@ INSERT INTO public.polymorphic_ref_registry (child_table, type_column, id_column
   ('qr_scan_log','entity_type','entity_id','text')
 ON CONFLICT DO NOTHING;
 
--- Valid = kind registered in entity_kinds (0921) and target row exists.
-CREATE OR REPLACE FUNCTION public.entity_ref_valid(p_kind text, p_id text)
-RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, public AS $$
-DECLARE k record; ok boolean;
-BEGIN
-  SELECT * INTO k FROM public.entity_kinds
-   WHERE is_active AND (kind = p_kind OR source_table = p_kind) LIMIT 1;
-  IF NOT FOUND OR p_id IS NULL OR btrim(p_id) = '' THEN RETURN false; END IF;
-  EXECUTE format('SELECT EXISTS (SELECT 1 FROM public.%I t WHERE t.%I::text = $1)',
-                 k.source_table, k.id_column) INTO ok USING p_id;
-  RETURN coalesce(ok, false);
-END $$;
+-- entity_ref_valid(text,text) has ONE definition, in 9999991 (the earlier
+-- migration, whose record_lineage already calls it); this migration only
+-- calls it (guard/orphan report/lineage below) and grants it at the end.
+-- The identical duplicate definition that stood here was removed so the
+-- function can never drift between two owners.
 
 CREATE OR REPLACE FUNCTION public.entity_kind_known(p_kind text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
@@ -229,6 +221,17 @@ SET search_path = pg_catalog, public AS $$
     FROM public.record_lineage_edges e
    WHERE e.subject_kind = p_subject_kind AND e.subject_id = p_subject_id
 $$;
+
+-- Definer doors (guard, orphan/enforce reports, lineage capture) read the
+-- registry/entity_kinds/register_links and write lineage edges as
+-- pmis_definer; grant exactly that, nothing to the app role.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT ON public.polymorphic_ref_registry, public.entity_kinds,
+      public.register_links TO pmis_definer;
+    GRANT SELECT, INSERT, UPDATE ON public.record_lineage_edges TO pmis_definer;
+  END IF;
+END $$;
 
 DO $$
 DECLARE f text;

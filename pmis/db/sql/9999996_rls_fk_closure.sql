@@ -39,6 +39,25 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
    ORDER BY 5, 1
 $$;
 
+-- Explicit system-job path for tables with no region column. A background
+-- job runs with a signed context and no person (jobContext in
+-- apps/api/src/common/context.ts, applied by JobRunsService.context in
+-- apps/api/src/jobs/job-runs.service.ts through app_begin, migration 068):
+-- via = 'job', a job name, and no user, so app_has_session() is false for
+-- it (no regions are derived for a person-less context) and the closure
+-- policy below would refuse the job outright. This predicate reads ONLY
+-- the MAC-verified context (app_ctx, 068): a user session is signed as
+-- via = 'manual'/'api' with a user id, and pmis_app cannot forge app.ctx
+-- or its MAC, so no user gains anything from this path. The migration/seed
+-- role keeps app_is_seeding(); definer tick functions are unaffected.
+CREATE OR REPLACE FUNCTION public.app_is_system_job() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce((SELECT c ->> 'via' = 'job'
+                     AND nullif(c ->> 'job', '') IS NOT NULL
+                     AND nullif(c ->> 'u', '') IS NULL
+                   FROM (SELECT public.app_ctx() AS c) x), false)
+$$;
+
 DO $$
 DECLARE
   t record; read_expr text; write_expr text;
@@ -71,8 +90,10 @@ BEGIN
       ELSE
         -- No region column: the signed session is the boundary. A
         -- transaction without a verified context (app_begin) sees and
-        -- writes nothing; the migration/seed role keeps its path.
-        read_expr  := 'public.app_is_seeding() OR public.app_has_session()';
+        -- writes nothing; the migration/seed role keeps its path, and a
+        -- signed background job (app_is_system_job above) keeps working
+        -- instead of being refused for having no person/region context.
+        read_expr  := 'public.app_is_seeding() OR public.app_has_session() OR public.app_is_system_job()';
         write_expr := read_expr;
       END IF;
       EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.name);
@@ -113,7 +134,7 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'fk_closure_report' AND policyname = 'rls_closure_select') THEN
     CREATE POLICY rls_closure_select ON public.fk_closure_report
-      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session());
+      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session() OR public.app_is_system_job());
     CREATE POLICY rls_closure_insert ON public.fk_closure_report
       FOR INSERT WITH CHECK (public.app_is_seeding());
     CREATE POLICY rls_closure_update ON public.fk_closure_report
@@ -246,7 +267,7 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'entity_table_classification' AND policyname = 'rls_closure_select') THEN
     CREATE POLICY rls_closure_select ON public.entity_table_classification
-      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session());
+      FOR SELECT USING (public.app_is_seeding() OR public.app_has_session() OR public.app_is_system_job());
     CREATE POLICY rls_closure_insert ON public.entity_table_classification
       FOR INSERT WITH CHECK (public.app_is_seeding());
     CREATE POLICY rls_closure_update ON public.entity_table_classification
@@ -308,10 +329,20 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
    ORDER BY 1
 $$;
 
+-- entity_table_classification_refresh runs as pmis_definer after install;
+-- it writes the classification registry and reads the FK report.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.entity_table_classification TO pmis_definer;
+    GRANT SELECT ON public.fk_closure_report TO pmis_definer;
+  END IF;
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
+    'app_is_system_job()',
     'rls_closure_report()',
     'entity_table_classification_refresh()',
     'column_class_census()'
