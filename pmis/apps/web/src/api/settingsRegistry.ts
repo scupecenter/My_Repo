@@ -132,3 +132,70 @@ export const useSettingsEngineCoverage = () =>
     retry: false,
     queryFn: () => api.get<SettingsEngineCoverage>('/settings/engine/coverage'),
   });
+
+/** One row of GET /settings/engine/where-used: the consumers declared for one registry key. */
+export interface SettingsEngineWhereUsed {
+  items: { key: string; group: string; section: string | null; screen: string | null;
+    consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[] }[];
+  total: number;
+}
+
+/** GET /settings/engine/where-used: generated from the registry consumers declaration. */
+export const useSettingsEngineWhereUsed = () =>
+  useQuery({ queryKey: ['settings-engine-where-used'], retry: false,
+    queryFn: () => api.get<SettingsEngineWhereUsed>('/settings/engine/where-used') });
+
+/** One main-constants group of GET /settings/engine/constants, override off by default. */
+export interface SettingsEngineConstants {
+  items: { key: string; label_en: string | null; label_ar: string | null; override: boolean }[];
+}
+
+/** GET /settings/engine/constants: the main-constants groups declared in the registry. */
+export const useSettingsEngineConstants = () =>
+  useQuery({ queryKey: ['settings-engine-constants'], retry: false,
+    queryFn: () => api.get<SettingsEngineConstants>('/settings/engine/constants') });
+
+/** Summary of GET /settings/engine/matrix: one definition, owner, default, consumers, rollback per key. */
+export interface SettingsEngineMatrix {
+  items: { key: string; domain: string; definitions: number; owner_door: string | null; complete: boolean }[];
+  domains: { domain: string; keys: number; missing_owner: number; missing_consumers: number; missing_screen: number }[];
+  summary: { total: number; domains: number; missing_owner: string[] };
+}
+
+/** GET /settings/engine/matrix: every key in every domain, from the one registry declaration. */
+export const useSettingsEngineMatrix = () =>
+  useQuery({ queryKey: ['settings-engine-matrix'], retry: false,
+    queryFn: () => api.get<SettingsEngineMatrix>('/settings/engine/matrix') });
+
+/** One row of GET /settings/engine/keys: label, screen, owner door and central-guard state per key. */
+export interface SettingsEngineKeys {
+  items: { key: string; group: string; kind: string; guarded: boolean; screen: string | null;
+    owner_door: string | null; sensitive: boolean }[];
+}
+
+/** GET /settings/engine/keys: every registered key with its guard state. */
+export const useSettingsEngineKeys = () =>
+  useQuery({ queryKey: ['settings-engine-keys'], retry: false,
+    queryFn: () => api.get<SettingsEngineKeys>('/settings/engine/keys') });
+
+/** One row of GET /settings/engine/search: a registry key matching the search text. */
+export interface SettingsEngineSearch {
+  items: { key: string; group: string; kind: string; section: string | null; screen: string | null }[];
+}
+
+/** GET /settings/engine/search: registry search over key, group, labels and consumers. */
+export const useSettingsEngineSearch = (q: string) =>
+  useQuery({ queryKey: ['settings-engine-search', q], retry: false,
+    queryFn: () => api.get<SettingsEngineSearch>('/settings/engine/search', { query: { q } }) });
+
+/** POST /settings/engine/rollback: clear one layer; resolution falls back to the next layer, then the default. */
+export const useRollbackSettingValue = () => {
+  const qc = useQueryClient();
+  return useMutation<{ key: string; scope: string; rolled_back: boolean }, Error, Omit<SaveSettingValue, 'value' | 'version'>>({
+    mutationFn: (body) => api.post<{ key: string; scope: string; rolled_back: boolean }>('/settings/engine/rollback', { body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['settings-registry'] });
+      void qc.invalidateQueries({ queryKey: ['settings-defaults'] });
+    },
+  });
+};
