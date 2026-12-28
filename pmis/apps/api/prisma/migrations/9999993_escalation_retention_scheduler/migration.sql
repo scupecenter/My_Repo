@@ -25,7 +25,7 @@ ALTER TABLE public.escalation_events FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
       AND tablename='escalation_events' AND policyname='rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON public.escalation_events TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    EXECUTE 'CREATE POLICY rls_seed_write ON public.escalation_events TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
   END IF;
 END $$;
 REVOKE ALL ON public.escalation_events FROM PUBLIC;
@@ -112,7 +112,7 @@ ALTER TABLE public.retention_policies FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
       AND tablename='retention_policies' AND policyname='rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON public.retention_policies TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    EXECUTE 'CREATE POLICY rls_seed_write ON public.retention_policies TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
   END IF;
 END $$;
 REVOKE ALL ON public.retention_policies FROM PUBLIC;
@@ -215,7 +215,7 @@ ALTER TABLE public.job_schedule_state FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
       AND tablename='job_schedule_state' AND policyname='rls_seed_write') THEN
-    CREATE POLICY rls_seed_write ON public.job_schedule_state TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+    EXECUTE 'CREATE POLICY rls_seed_write ON public.job_schedule_state TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
   END IF;
 END $$;
 REVOKE ALL ON public.job_schedule_state FROM PUBLIC;
