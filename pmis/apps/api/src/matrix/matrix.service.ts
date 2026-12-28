@@ -396,19 +396,10 @@ export class MatrixService {
     }).strict(), raw);
     await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
-    const before = (await this.db.tx.$queryRaw<{ value: unknown }[]>(
-      Prisma.sql`SELECT value FROM settings WHERE key = 'matrix.coverage_gate'`))[0]?.value ?? null;
     const value = { enabled: b.enabled, min_percent: b.min_percent, block_publish: b.block_publish };
-    await this.db.tx.$executeRaw(Prisma.sql`
-      INSERT INTO settings (key, value, description, updated_at, updated_by)
-      VALUES ('matrix.coverage_gate', ${JSON.stringify(value)}::jsonb,
-              'Responsibility Matrix coverage gate {enabled, min_percent, block_publish}: OFF by default.',
-              now(), ${auth.user.id}::uuid)
-      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`);
-    await this.db.tx.$executeRaw(Prisma.sql`
-      INSERT INTO audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
-      VALUES ('matrix_coverage_gate_update', 'setting', 'matrix.coverage_gate',
-              ${JSON.stringify(before)}::jsonb, ${JSON.stringify(value)}::jsonb, ${b.reason}::text, ${auth.user.id}::uuid)`);
+    // SET-11: settings + audit through the definer door; the app role inserts into neither table.
+    await this.db.tx.$queryRaw(Prisma.sql`
+      SELECT admin_set_matrix_coverage_gate(${JSON.stringify(value)}::jsonb, ${b.reason}::text, ${auth.user.id}::uuid) AS j`);
     return this.coverageGate(auth);
   }
 
