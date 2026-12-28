@@ -1,3 +1,4 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
 import { decryptSecret, encryptSecret } from '../../common/totp';
 import type { MasterKeys } from '../../config/file-crypto';
 
@@ -55,5 +56,97 @@ export function makeVault(keys: MasterKeys, legacyKey?: Buffer | null): Vault {
     decrypt,
     needsRotation: (envelope) => !envelope.startsWith(`v2:${keys.activeId}:`),
     rotate: (connectionKey, envelope) => encrypt(connectionKey, decrypt(connectionKey, envelope)),
+  };
+}
+
+/** ARC-12 (Master decision 806): encrypted KEK recovery copy, Shamir 2-of-3.
+ * The key-encryption key (the active master key) is split into 3 shares over
+ * GF(256); any 2 reconstruct it, 1 share reveals nothing. Each share is
+ * exported separately, encrypted under its custodian passphrase
+ * (scrypt + AES-256-GCM), so no single file, custodian or database row can
+ * recover the KEK. The export is a separate offline copy: it is never stored
+ * in the database and never returned by an API. Recovery verifies the KEK
+ * SHA-256 fingerprint recorded in every share before the key is used, and
+ * the restore drill then proves decryption of a sealed secret with it. */
+const GF_EXP = new Uint8Array(512); const GF_LOG = new Uint8Array(256);
+{ let x = 1; for (let i = 0; i < 255; i++) { GF_EXP[i] = x; GF_LOG[x] = i; const x2 = x << 1; x = (x2 & 0x100 ? x2 ^ 0x11b : x2) ^ x; x &= 0xff; } for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255]!; }
+const gfMul = (a: number, b: number): number => (a === 0 || b === 0 ? 0 : GF_EXP[GF_LOG[a]! + GF_LOG[b]!]!);
+const gfDiv = (a: number, b: number): number => { if (b === 0) throw new Error('shamir: division by zero'); return a === 0 ? 0 : GF_EXP[(GF_LOG[a]! - GF_LOG[b]! + 255) % 255]!; };
+
+export interface KekRecoveryShare {
+  version: 1; kind: 'kek-recovery-share'; key_id: string;
+  threshold: 2; shares: 3; index: number; fingerprint: string;
+  salt: string; ciphertext: string;
+}
+export const kekFingerprint = (kek: Buffer): string => createHash('sha256').update(kek).digest('hex');
+
+function shareKey(passphrase: string, salt: Buffer): Buffer {
+  if (!passphrase || passphrase.length < 12) throw new Error('custodian passphrase must be at least 12 characters');
+  return scryptSync(passphrase, salt, 32, { N: 16384, r: 8, p: 1 });
+}
+
+/** Split + encrypt: returns 3 share JSON documents, one per custodian. */
+export function exportKekRecoveryShares(kek: Buffer, keyId: string, passphrases: [string, string, string]): string[] {
+  if (kek.length !== 32) throw new Error('KEK must be 32 bytes');
+  if (!KEY_ID_RE.test(keyId)) throw new Error('key_id is invalid');
+  const coeff = randomBytes(kek.length);
+  return [1, 2, 3].map((index) => {
+    const y = Buffer.alloc(kek.length);
+    for (let i = 0; i < kek.length; i++) y[i] = kek[i]! ^ gfMul(coeff[i]!, index);
+    const salt = randomBytes(16); const iv = randomBytes(12);
+    const c = createCipheriv('aes-256-gcm', shareKey(passphrases[index - 1]!, salt), iv);
+    c.setAAD(Buffer.from(`kek-share:${keyId}:${index}`));
+    const ct = Buffer.concat([c.update(Buffer.concat([Buffer.from([index]), y])), c.final()]);
+    const share: KekRecoveryShare = {
+      version: 1, kind: 'kek-recovery-share', key_id: keyId, threshold: 2, shares: 3,
+      index, fingerprint: kekFingerprint(kek), salt: salt.toString('base64url'),
+      ciphertext: Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64url'),
+    };
+    return JSON.stringify(share, null, 2);
+  });
+}
+
+/** Reconstruct from any 2 distinct shares; fingerprint must match. */
+export function recoverKekFromShares(input: { share: string; passphrase: string }[]): Buffer {
+  if (input.length < 2) throw new Error('KEK recovery needs 2 of 3 shares');
+  const opened = input.slice(0, 2).map(({ share, passphrase }) => {
+    const s = JSON.parse(share) as KekRecoveryShare;
+    if (s.kind !== 'kek-recovery-share' || s.threshold !== 2 || s.shares !== 3) throw new Error('not a 2-of-3 KEK recovery share');
+    const raw = Buffer.from(s.ciphertext, 'base64url');
+    const d = createDecipheriv('aes-256-gcm', shareKey(passphrase, Buffer.from(s.salt, 'base64url')), raw.subarray(0, 12), { authTagLength: 16 });
+    d.setAAD(Buffer.from(`kek-share:${s.key_id}:${s.index}`));
+    d.setAuthTag(raw.subarray(12, 28));
+    const plain = Buffer.concat([d.update(raw.subarray(28)), d.final()]);
+    if (plain[0] !== s.index) throw new Error('KEK share index mismatch');
+    return { s, y: plain.subarray(1) };
+  });
+  const [a, b] = opened as [{ s: KekRecoveryShare; y: Buffer }, { s: KekRecoveryShare; y: Buffer }];
+  if (a.s.index === b.s.index) throw new Error('KEK recovery needs 2 distinct shares');
+  if (a.s.key_id !== b.s.key_id || a.s.fingerprint !== b.s.fingerprint) throw new Error('KEK shares belong to different keys');
+  const kek = Buffer.alloc(a.y.length);
+  for (let i = 0; i < kek.length; i++) {
+    // Lagrange at x=0 for points (xa, ya), (xb, yb) over GF(256).
+    const la = gfDiv(b.s.index, a.s.index ^ b.s.index);
+    const lb = gfDiv(a.s.index, a.s.index ^ b.s.index);
+    kek[i] = gfMul(a.y[i]!, la) ^ gfMul(b.y[i]!, lb);
+  }
+  if (kekFingerprint(kek) !== a.s.fingerprint) throw new Error('recovered KEK fingerprint mismatch: refused');
+  return kek;
+}
+
+/** KMS provider over the vault: the one door for envelope encryption plus
+ * ARC-12 recovery export/restore. No environment fallback lives here; the
+ * caller supplies the master key ring from configuration. */
+export interface KmsProvider extends Vault {
+  exportRecoveryShares(passphrases: [string, string, string]): string[];
+  recoverKek(input: { share: string; passphrase: string }[]): Buffer;
+}
+export function makeKmsProvider(keys: MasterKeys, legacyKey?: Buffer | null): KmsProvider {
+  const vault = makeVault(keys, legacyKey);
+  const active = keys.keys.get(keys.activeId)!;
+  return {
+    ...vault,
+    exportRecoveryShares: (passphrases) => exportKekRecoveryShares(active, keys.activeId, passphrases),
+    recoverKek: (input) => recoverKekFromShares(input),
   };
 }
