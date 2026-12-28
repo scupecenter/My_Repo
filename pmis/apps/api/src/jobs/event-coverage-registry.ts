@@ -28,11 +28,11 @@ export const EVENT_COVERAGE_REGISTRY: EventCoverageUnit[] = [
   { unit: 'register', source: 'register', events: ['register.created', 'register.updated', 'register.deleted'], emitterKind: 'existing_door', emitterRef: 'register_records source-write trigger (12415)', tableName: null, sortOrder: 40 },
   { unit: 'finance', source: 'finance', events: ['finance.changed', 'finance.deleted'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on pmo_ledger_entries', tableName: 'pmo_ledger_entries', sortOrder: 50 },
   { unit: 'integration', source: 'integration', events: ['integration.changed', 'integration.deleted'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on integration_runs', tableName: 'integration_runs', sortOrder: 60 },
-  { unit: 'notification', source: 'notification', events: ['notification.created', 'notification.deleted'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on notifications; legacy channel_failed emits as notifications (4038)', tableName: 'notifications', sortOrder: 70 },
+  { unit: 'notification', source: 'notification', events: ['notification.created', 'notification.changed', 'notification.deleted'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on notifications; legacy channel_failed emits as notifications (4038)', tableName: 'notifications', sortOrder: 70 },
   { unit: 'report', source: 'report', events: ['report.changed', 'report.deleted'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on pmo_report_runs', tableName: 'pmo_report_runs', sortOrder: 80 },
   { unit: 'document', source: 'document', events: ['document.changed', 'document.deleted'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on document_engine_jobs', tableName: 'document_engine_jobs', sortOrder: 90 },
   { unit: 'calendar', source: 'calendar', events: ['calendar.changed', 'calendar.deleted'], emitterKind: 'coverage_trigger', emitterRef: 'trigger on connect_meetings', tableName: 'connect_meetings', sortOrder: 100 },
-  { unit: 'settings', source: 'settings', events: ['settings.changed'], emitterKind: 'existing_door', emitterRef: 'settings engine door (4297/9640)', tableName: null, sortOrder: 110 },
+  { unit: 'settings', source: 'settings', events: ['settings_changed'], emitterKind: 'existing_door', emitterRef: 'settings engine door (4297/9640)', tableName: null, sortOrder: 110 },
   // car_dispatcher and financial_advances are register_records registers:
   // the 'register' unit above emits for them with register_key in the subject.
   // daily_plan is not a register (own daily_plans/daily_plan_rows tables;

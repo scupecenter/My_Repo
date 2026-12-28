@@ -22,7 +22,6 @@ const LEGACY = /^[a-z][a-z0-9_]{1,60}$/;
 /** Legacy underscore names that already shipped, mapped to canonical dotted. */
 const LEGACY_EVENT_MAP: Record<string, string> = {
   change_control_approved: 'change_control.approved',
-  settings_changed: 'settings.changed',
   gate_decided: 'pmo.gate_decided',
   demand_accepted: 'pmo.demand_accepted',
   approval_changed: 'approval.changed',
@@ -49,6 +48,9 @@ const LEGACY_EVENT_MAP: Record<string, string> = {
  */
 export function normalizeEventName(raw: string): string | null {
   const name = (raw ?? '').trim().toLowerCase();
+  // settings_changed is the one canonical settings event: stored flow kind,
+  // dispatch matcher and trigger emit all carry it, so it never renames.
+  if (name === 'settings_changed' || name === 'settings.changed') return 'settings_changed';
   if (DOTTED.test(name)) return name;
   if (!LEGACY.test(name)) return null;
   if (LEGACY_EVENT_MAP[name]) return LEGACY_EVENT_MAP[name];

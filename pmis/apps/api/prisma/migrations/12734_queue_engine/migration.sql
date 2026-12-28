@@ -1,8 +1,6 @@
--- PR1 items 326+331: unified Event/Queue + dotted names + DELETE coverage/dedupe.
--- UNNUMBERED: migration number/reservation NOT verified (GitHub 403,
--- 2026-12-28). Before upload: reserve a number, rename the directory and
--- the db/sql mirror identically, re-check open carriers touching these
--- objects. One physical queue survives: automation_event_outbox. The 7
+-- 12734_queue_engine (items 326+331): unified Event/Queue + dotted names
+-- + DELETE coverage/dedupe. Number reserved in migration-reservations.md.
+-- One physical queue survives: automation_event_outbox. The 7
 -- parallel outbox tables are migrated into it and replaced by updatable
 -- views (INSTEAD OF triggers) so existing definer functions keep working
 -- while no parallel store remains.
@@ -31,11 +29,12 @@ CREATE INDEX IF NOT EXISTS automation_event_outbox_dead
 CREATE OR REPLACE FUNCTION public.queue_normalize_event(p_event text) RETURNS text
 LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE
+    WHEN lower(btrim(coalesce(p_event,''))) IN ('settings_changed','settings.changed')
+      THEN 'settings_changed'
     WHEN lower(btrim(coalesce(p_event,''))) ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'
       THEN lower(btrim(p_event))
     ELSE (SELECT m.dotted FROM (VALUES
       ('change_control_approved','change_control.approved'),
-      ('settings_changed','settings.changed'),
       ('gate_decided','pmo.gate_decided'),
       ('demand_accepted','pmo.demand_accepted'),
       ('approval_changed','approval.changed'),
@@ -66,9 +65,11 @@ $$;
 --    occurrence (caller-supplied), never md5(whole row): returning to a
 --    previous state with a new occurrence is a new row; the same
 --    occurrence from two layers is one row.
+DROP FUNCTION IF EXISTS public.queue_enqueue(text,text,jsonb,text,uuid,integer,text);
 CREATE OR REPLACE FUNCTION public.queue_enqueue(
   p_channel text, p_event text, p_subject jsonb, p_occurrence text,
-  p_recipient uuid DEFAULT NULL, p_max_attempts integer DEFAULT 5)
+  p_recipient uuid DEFAULT NULL, p_max_attempts integer DEFAULT 5,
+  p_source text DEFAULT NULL)
 RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ev text; id uuid;
@@ -83,6 +84,9 @@ BEGIN
   IF ev IS NULL THEN
     RAISE EXCEPTION 'queue_enqueue: invalid event name %', p_event USING ERRCODE = 'raise_exception';
   END IF;
+  IF p_source IS NOT NULL AND p_source !~ '^[a-z][a-z0-9_]{1,60}$' THEN
+    RAISE EXCEPTION 'queue_enqueue: invalid source %', p_source USING ERRCODE = 'raise_exception';
+  END IF;
   IF length(btrim(coalesce(p_occurrence,''))) NOT BETWEEN 1 AND 200
      OR coalesce(p_max_attempts, 5) NOT BETWEEN 1 AND 20 THEN
     RAISE EXCEPTION 'queue_enqueue: occurrence 1..200 chars, max_attempts 1..20' USING ERRCODE = 'raise_exception';
@@ -90,7 +94,7 @@ BEGIN
   INSERT INTO public.automation_event_outbox
     (dedupe_key, source, event, subject, channel, recipient_id, max_attempts)
   VALUES (left(p_channel || ':' || ev || ':' || btrim(p_occurrence), 240),
-          p_channel, ev, coalesce(p_subject, '{}'::jsonb), p_channel,
+          coalesce(p_source, p_channel), ev, coalesce(p_subject, '{}'::jsonb), p_channel,
           p_recipient, coalesce(p_max_attempts, 5))
   ON CONFLICT (dedupe_key) DO NOTHING
   RETURNING automation_event_outbox.id INTO id;
@@ -223,19 +227,35 @@ END $$;
 CREATE OR REPLACE FUNCTION public.automation_coverage_emit() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rowj jsonb; rid text; ev text;
+DECLARE rowj jsonb; rid text; ev text; src text; occ text;
 BEGIN
   rowj := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
   rid := coalesce(rowj ->> 'id', rowj ->> 'entity_id', 'unknown');
-  ev := replace(TG_TABLE_NAME, '_', '.') || '.' || lower(TG_OP);
+  -- Canonical (source,event) per coverage unit, matching the registry in
+  -- event-coverage-registry.ts and automation_event_coverage_registry.
+  SELECT m.src, CASE WHEN TG_OP = 'DELETE' THEN m.deleted
+                     WHEN TG_OP = 'INSERT' THEN m.inserted ELSE m.updated END
+    INTO src, ev
+    FROM (VALUES
+      ('approval_decisions','approval','approval.changed','approval.changed','approval.deleted'),
+      ('task_instances','task','task.changed','task.changed','task.deleted'),
+      ('pmo_ledger_entries','finance','finance.changed','finance.changed','finance.deleted'),
+      ('integration_runs','integration','integration.changed','integration.changed','integration.deleted'),
+      ('notifications','notification','notification.created','notification.changed','notification.deleted'),
+      ('pmo_report_runs','report','report.changed','report.changed','report.deleted'),
+      ('document_engine_jobs','document','document.changed','document.changed','document.deleted'),
+      ('connect_meetings','calendar','calendar.changed','calendar.changed','calendar.deleted'),
+      ('daily_plans','daily_plan','daily_plan.changed','daily_plan.changed','daily_plan.deleted')
+    ) AS m(tbl, src, inserted, updated, deleted) WHERE m.tbl = TG_TABLE_NAME;
+  IF ev IS NULL THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
+  occ := 'coverage:' || TG_TABLE_NAME || ':' || rid || ':' || lower(TG_OP)
+         || ':' || floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint::text;
   BEGIN
     PERFORM public.queue_enqueue('automation', ev,
       jsonb_build_object('table', TG_TABLE_NAME, 'op', lower(TG_OP),
-        'subject_id', rid, 'occurrence_key',
-        'coverage:' || TG_TABLE_NAME || ':' || rid || ':' || lower(TG_OP)
-          || ':' || floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint::text),
-      'coverage:' || TG_TABLE_NAME || ':' || rid || ':' || lower(TG_OP)
-        || ':' || floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint::text);
+        'source', src, 'event', ev,
+        'subject_id', rid, 'occurrence_key', occ),
+      occ, NULL, 5, src);
   EXCEPTION WHEN OTHERS THEN
     RAISE WARNING 'coverage emit % % failed: %', TG_TABLE_NAME, TG_OP, SQLERRM;
   END;
@@ -258,6 +278,71 @@ BEGIN
     EXECUTE format('CREATE TRIGGER zz_coverage_emit AFTER INSERT OR UPDATE OR DELETE ON public.%I '
                    'FOR EACH ROW EXECUTE FUNCTION public.automation_coverage_emit()', t);
   END LOOP;
+END $$;
+
+-- The old coverage trigger function (99965) has no caller left: its
+-- triggers were dropped above and zz_coverage_emit replaces them.
+DROP FUNCTION IF EXISTS public.automation_event_coverage_emit();
+
+-- 8b. Canonical names everywhere a consumer can read them: the DB coverage
+-- registry mirrors event-coverage-registry.ts, stored flow triggers are
+-- migrated from legacy underscore events to the dotted names the emitters
+-- now produce, and pending outbox rows are renamed in place. The settings
+-- event keeps its one canonical name settings_changed: it is the stored
+-- flow kind, the dispatch matcher (4297) and the PR2 trigger emit, so no
+-- stored settings flow is touched and none can break on the rename.
+DO $$
+BEGIN
+  IF to_regclass('public.automation_event_coverage_registry') IS NOT NULL THEN
+    UPDATE public.automation_event_coverage_registry SET events = CASE unit
+      WHEN 'pmo' THEN ARRAY['pmo.gate_decided','project.changed','portfolio.changed','programme.changed','plc.stage_transitioned','pmo.deleted']
+      WHEN 'approval' THEN ARRAY['approval.changed','approval.deleted']
+      WHEN 'task' THEN ARRAY['task.changed','task.deleted']
+      WHEN 'register' THEN ARRAY['register.created','register.updated','register.deleted']
+      WHEN 'finance' THEN ARRAY['finance.changed','finance.deleted']
+      WHEN 'integration' THEN ARRAY['integration.changed','integration.deleted']
+      WHEN 'notification' THEN ARRAY['notification.created','notification.changed','notification.deleted']
+      WHEN 'report' THEN ARRAY['report.changed','report.deleted']
+      WHEN 'document' THEN ARRAY['document.changed','document.deleted']
+      WHEN 'calendar' THEN ARRAY['calendar.changed','calendar.deleted']
+      WHEN 'settings' THEN ARRAY['settings_changed']
+      WHEN 'daily_plan' THEN ARRAY['daily_plan.changed','daily_plan.deleted']
+      ELSE events END, updated_at = now();
+  END IF;
+  IF to_regclass('public.automation_flows') IS NOT NULL THEN
+    UPDATE public.automation_flows f
+       SET trigger = jsonb_set(f.trigger, '{event}', to_jsonb(m.dotted))
+      FROM (VALUES
+        ('change_control_approved','change_control.approved'),
+        ('gate_decided','pmo.gate_decided'),
+        ('demand_accepted','pmo.demand_accepted'),
+        ('approval_changed','approval.changed'),
+        ('task_changed','task.changed'),
+        ('finance_changed','finance.changed'),
+        ('integration_changed','integration.changed'),
+        ('notification_created','notification.created'),
+        ('report_changed','report.changed'),
+        ('document_changed','document.changed'),
+        ('calendar_changed','calendar.changed'),
+        ('daily_plan_changed','daily_plan.changed'),
+        ('project_changed','project.changed'),
+        ('portfolio_changed','portfolio.changed'),
+        ('programme_changed','programme.changed'),
+        ('plc_stage_transitioned','plc.stage_transitioned'),
+        ('settings.changed','settings_changed')
+      ) AS m(legacy, dotted)
+     WHERE f.trigger ->> 'kind' IN ('engine_event','pmo_event')
+       AND f.trigger ->> 'event' = m.legacy AND m.legacy <> m.dotted;
+  END IF;
+  UPDATE public.automation_event_outbox o SET event = m.dotted
+    FROM (VALUES
+      ('approval_changed','approval.changed'),('task_changed','task.changed'),
+      ('finance_changed','finance.changed'),('integration_changed','integration.changed'),
+      ('notification_created','notification.created'),('report_changed','report.changed'),
+      ('document_changed','document.changed'),('calendar_changed','calendar.changed'),
+      ('daily_plan_changed','daily_plan.changed'),('settings.changed','settings_changed')
+    ) AS m(legacy, dotted)
+   WHERE o.status IN ('pending','processing') AND o.event = m.legacy;
 END $$;
 
 -- 9. Migrate + drop the 7 parallel outbox tables; replace each with an
@@ -499,19 +584,19 @@ CREATE TRIGGER mail_outbox_io INSTEAD OF INSERT OR UPDATE OR DELETE
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    ALTER FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer) OWNER TO pmis_definer;
+    ALTER FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) OWNER TO pmis_definer;
     ALTER FUNCTION public.queue_replay(uuid) OWNER TO pmis_definer;
     ALTER FUNCTION public.automation_coverage_emit() OWNER TO pmis_definer;
   END IF;
 END $$;
-REVOKE ALL ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.queue_replay(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer) TO pmis_definer;
+GRANT EXECUTE ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) TO pmis_definer;
 GRANT EXECUTE ON FUNCTION public.queue_replay(uuid) TO pmis_definer;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer) TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.queue_replay(uuid) TO pmis_app;
   END IF;
 END $$;
