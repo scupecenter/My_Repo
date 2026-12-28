@@ -719,7 +719,7 @@ describe('AUTO-12/17 task actions and link rules (12843/12847)', () => {
   it('migration mirrors identical; doors, ledgers and OFF seed present', async () => {
     const { readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
-    for (const name of ['12843_automation_task_actions', '12847_link_rules_open_draft']) {
+    for (const name of ['12843_automation_task_actions', '12847_link_rules_open_draft', '12902_automation_task_legacy_chain_retire']) {
       const sql = readFileSync(
         join(__dirname, `../prisma/migrations/${name}/migration.sql`), 'utf8');
       const mirror = readFileSync(join(__dirname, `../../../db/sql/${name}.sql`), 'utf8');
@@ -741,5 +741,11 @@ describe('AUTO-12/17 task actions and link rules (12843/12847)', () => {
       join(__dirname, '../src/jobs/automation-flows.service.ts'), 'utf8');
     expect(svc).toContain("'task_create', 'task_complete'");
     expect(svc).toContain('automation_flow_task_actions_drain()');
+    const tail = readFileSync(
+      join(__dirname, '../prisma/migrations/12902_automation_task_legacy_chain_retire/migration.sql'), 'utf8');
+    expect(tail).toContain('12902 legacy delegate');
+    expect(tail).toContain('register_chain_rules_retire');
+    expect(tail).toContain('DROP TABLE public.register_chain_rules');
+    expect(svc).toContain('automation_task_bind()');
   });
 });

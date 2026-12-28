@@ -62,10 +62,11 @@ export class LinkTriggersService {
       SELECT link_rule_save(${JSON.stringify(rule)}::jsonb, ${reason}::text) AS j`))[0]!.j;
   }
 
-  /** AUTO-17: convert register_chain_rules rows into link rules; counts prove completeness. */
+  /** AUTO-17 (12902): convert register_chain_rules rows into link rules,
+   * prove every source row converted, then drop the chain table. */
   async convertChainRules(): Promise<unknown> {
     await this.requireAdmin();
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT register_chain_rules_convert() AS j`))[0]!.j;
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT register_chain_rules_retire() AS j`))[0]!.j;
   }
 
   async save(id: string | null, raw: unknown): Promise<{ id: string }> {

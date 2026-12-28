@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -66,7 +66,18 @@ interface PendingRow {
 }
 
 @Injectable()
-export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
+export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> implements OnModuleInit {
+  /** 12902 (AUTO-12): bind the legacy save door to save_v2 once 4297/99977
+   * have landed (fresh install: 12902 replayed before them), so a direct
+   * legacy save accepts task_create/task_complete like the API door. */
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.db.tx.$queryRaw`SELECT automation_task_bind() AS j`;
+    } catch {
+      // Migrations not applied yet in this boot; the next boot binds.
+    }
+  }
+
   constructor(
     db: DbService,
     access: AccessService,
