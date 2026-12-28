@@ -1,5 +1,7 @@
 # API verb segments — inventory and classification
 
+Re-measured 2026-12-29 on carrier #4414 exact head aa4dde37 (CI RLS-heavy job 162108283920: verb segment `test` grew 8 -> 9 on `POST /settings/security/private-destinations/test`): the grown segment keeps the classification of its existing row below — the same job/operation test action on the private-destinations resource — and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
+
 Re-measured 2026-12-28 on carrier #4528 (items 334+335, orphan settings wired) unioned with main 6da8fde545bb: the grown segments (`evaluate` 3 -> 4 on `POST /engines/platform/test-matrix/evaluate`, `search` 11 -> 13 on `GET /engines/search/coverage` and `POST /engines/search/expand`) keep the classification of their existing rows below — the same job/operation evaluation and search actions on the engines resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 
 Re-measured 2026-12-26 on carrier #4414 (OpenTelemetry/SLO, item 79): the grown segment (`evaluate` 3 -> 4 on `POST /settings/observability/evaluate`) keeps the classification of its existing row below — the same job/operation action on the observability resource — and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
@@ -45,7 +47,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
 | `sync` | 9 | `GET /settings/integrations/external/:kind/sync/links` |
-| `test` | 8 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302) |
+| `test` | 9 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302), `POST /settings/security/private-destinations/test` (INT-04 private-destination probe, #4414) |
 | `evaluate` | 4 | `POST /approval-quorum/evaluate`, `POST /engines/platform/test-matrix/evaluate` (stored test-matrix decision, items 334+335) |
 
 | `evaluate` | 4 | `POST /approval-quorum/evaluate` |

@@ -81,7 +81,6 @@ describe("INT-04 private destinations", () => {
     expect(privateDestinationHostsForKind(v, "mail"))
       .toEqual(["mail.corp.internal", "10.30.0.0/16"]);
   });
-}
   it("readiness names the LiveKit/OSS carrier and LAN blockers (INT-04)", () => {
     const v = { rows: [
       { host: "livekit.corp.internal", kinds: ["livekit"], ca_pem: "CA" },
