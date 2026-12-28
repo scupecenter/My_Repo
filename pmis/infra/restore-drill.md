@@ -48,3 +48,13 @@ the production host: those drills are still due before go-live.
 - Result: pass
 
 No server drill has been run yet. The first server drill is due within one quarter of the first nightly backup, and before go-live.
+
+## Acceptance gate (engines batch 3/3)
+
+Go-live acceptance requires, in this file, one signed server drill entry
+(operator, snapshot id, scratch database, verification SQL, RTO result)
+and, for the mobile surface, a signed real-device run sheet from
+`deviceRunSheetCsv()` (apps/connectmobile/src/device-acceptance.ts)
+with every matrix case passed on a real reference device. Until both
+exist, restore and device acceptance are outstanding — an automated
+script test or an emulator pass never satisfies either gate.
