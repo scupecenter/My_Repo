@@ -19,7 +19,7 @@ import { credentialBody, credentialMessage, issueCredential, normalizeVcSettings
 import { createSealVault, isVaultEnvelope, openSealedSecret, sealSecret, noteSealVaultState, unlockSealVault, unwrapSealKeyForHost, wrapSealKeyForHost, verifySealKey, wrapKmsCredentialForHost, unwrapKmsCredentialForHost, type SealUnlockMode, type SealVaultRecord } from './trust-seal';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { decryptSecretEnvelope, encryptSecretEnvelope, envelopeMetadata, isSecretEnvelope, rewrapSecretEnvelope } from './envelope';
-import { KekProvider, normalizeKekSettings, type KekSettings, type VaultTransitDoor } from './kek-provider';
+import { KekProvider, normalizeKekSettings, restoreKekBlockers, type KekSettings, type VaultTransitDoor } from './kek-provider';
 import { readFileSync, statSync } from 'node:fs';
 import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
 
@@ -422,9 +422,22 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     if (mode === 'kms' && record && !(record.kms_wrapped_key && record.kms_key_ref && record.kms_credential_host_wrapped)) {
       blockers.push('kms_wrapped_material_incomplete');
     }
-    blockers.push('live_kms_hsm_acceptance_not_run', 'restart_acceptance_not_run', 'ci_exact_head_not_proven_here');
+    // ARC-12 recovery link: restored envelopes stay unreadable until the
+    // out-of-database KEK is present with every wrapped kek_version.
+    const kekStatus = (await this.kekProvider()).status();
+    const envelopes = await this.secretEnvelopeMetadata();
+    const kekBlockers = restoreKekBlockers(kekStatus,
+      envelopes as Record<string, { kind: string; provider: string; key_id: string | null; kek_version: number | null } | null>);
+    blockers.push(...kekBlockers,
+      'live_kms_hsm_acceptance_not_run', 'restart_acceptance_not_run',
+      'arc12_signed_restore_drill_not_run', 'ci_exact_head_not_proven_here');
     return {
       configured: Boolean(record), unlock_mode: mode,
+      arc12_restore: {
+        kek_outside_database_backup: true,
+        kek_status: kekStatus, secret_envelopes: envelopes,
+        kek_blockers: kekBlockers,
+      },
       unlocked_in_this_process: Boolean(this.unlockedSealKey),
       auto_unlock_material_present: Boolean(record) && (
         (mode === 'host_key' && Boolean(record?.host_wrapped_key))

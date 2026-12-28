@@ -219,3 +219,37 @@ export class KekProvider {
     return unwrapDekWithKek(kek, env.wrapped_dek, env.kind, env.kek);
   }
 }
+
+/** Stored-envelope metadata shape (envelopeMetadata); null = absent/legacy. */
+export interface EnvelopeMeta {
+  kind: string;
+  provider: string;
+  key_id: string | null;
+  kek_version: number | null;
+}
+
+/**
+ * ARC-12 recovery link: a database restore alone never restores secrets.
+ * The KEK lives outside the database backup, so restore readiness is
+ * blocked until the configured KEK is present again and carries every
+ * kek_version the stored envelopes were wrapped under. Metadata only:
+ * kinds and versions, never material. An empty list means the KEK side
+ * of a restore is ready; the signed restore drill itself stays a
+ * separate named blocker in the caller.
+ */
+export function restoreKekBlockers(
+  status: KekStatus,
+  envelopes: Record<string, EnvelopeMeta | null>,
+): string[] {
+  const blockers: string[] = [];
+  for (const [kind, meta] of Object.entries(envelopes)) {
+    if (!meta || meta.kek_version === null) continue;
+    if (!status.present) {
+      blockers.push(`kek_missing_for_stored_envelope:${kind}`);
+    } else if (status.provider !== 'vault-transit'
+      && !status.versions.includes(meta.kek_version)) {
+      blockers.push(`kek_version_absent:${kind}:v${meta.kek_version}`);
+    }
+  }
+  return blockers;
+}

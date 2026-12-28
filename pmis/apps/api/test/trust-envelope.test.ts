@@ -8,7 +8,7 @@ import {
   parseSecretEnvelope, rewrapSecretEnvelope, unwrapDekWithKek,
 } from '../src/trust/envelope';
 import {
-  KekProvider, loadKekFile, normalizeKekSettings, resolveKekPath,
+  KekProvider, loadKekFile, normalizeKekSettings, resolveKekPath, restoreKekBlockers,
 } from '../src/trust/kek-provider';
 
 const kekFile = (keys: Record<string, Buffer>, current: number, mode = 0o400): string => {
@@ -110,5 +110,27 @@ describe('ARC-06 envelope DEK/KEK (decision 806)', () => {
     expect(seen[0]!.toString('utf8')).not.toContain('vendor-secret');
     expect(envelopeMetadata(stored)).toMatchObject({ provider: 'vault-transit', kek_version: 3 });
     await expect(decryptSecretEnvelope(stored, (env) => p.unwrapDek(env))).resolves.toBe('vendor-secret');
+  });
+
+  it('ARC-12 restore link: missing KEK or absent version blocks, present KEK clears', () => {
+    const envelopes = {
+      key_provider: { kind: 'key_provider', provider: 'local-file', key_id: 'trust-kek', kek_version: 1 },
+      vendor_keys: { kind: 'vendor_keys', provider: 'local-file', key_id: 'trust-kek', kek_version: 2 },
+      excel_signing: null,
+    };
+    const missing = new KekProvider(normalizeKekSettings({
+      provider: 'local-file', path: '/nonexistent/trust-kek.json',
+    })).status();
+    expect(restoreKekBlockers(missing, envelopes)).toEqual([
+      'kek_missing_for_stored_envelope:key_provider',
+      'kek_missing_for_stored_envelope:vendor_keys',
+    ]);
+    const v2Only = provider(kekFile({ 2: randomBytes(32) }, 2)).status();
+    expect(restoreKekBlockers(v2Only, envelopes))
+      .toEqual(['kek_version_absent:key_provider:v1']);
+    const both = provider(kekFile({ 1: randomBytes(32), 2: randomBytes(32) }, 2)).status();
+    expect(restoreKekBlockers(both, envelopes)).toEqual([]);
+    expect(JSON.stringify(restoreKekBlockers(missing, envelopes)))
+      .not.toMatch(/[A-Za-z0-9+/]{40,}={0,2}/);
   });
 });
