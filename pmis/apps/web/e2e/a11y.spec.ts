@@ -44,9 +44,9 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
   });
 
   test(`a11y: main screens (${c.locale}/${c.theme})`, async ({ page }) => {
-    // One test walks four screens against a dev server that compiles each screen on first visit; on a busy runner that takes 25 s or more,
+    // One test walks eight screens against a dev server that compiles each screen on first visit; on a busy runner that takes 25 s or more,
     // so the shared 30 s limit of the suite is too tight for this one test. Each step keeps its own checks.
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     const found: string[] = [];
@@ -55,6 +55,12 @@ for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark'
       // The dev server compiles each screen on first visit; on a busy runner that takes far longer than
       // Playwright's 5 s default (the dashboard is the first screen of this walk), so wait up to 30 s.
       if (p.testid) await expect(page.getByTestId(p.testid)).toBeVisible({ timeout: 30_000 });
+      else {
+        // No testid on these screens yet: prove the route itself rendered
+        // (not a redirect to sign-in or a blank shell) before scanning it.
+        await expect(page).toHaveURL(new RegExp(`${p.path}(\\?|#|$)`), { timeout: 30_000 });
+        await expect(page.locator('main, [role="main"]').first()).toBeVisible({ timeout: 30_000 });
+      }
       await page.waitForLoadState('networkidle');
       await scan(page, `${p.name} ${c.locale}/${c.theme}`, found);
     }
