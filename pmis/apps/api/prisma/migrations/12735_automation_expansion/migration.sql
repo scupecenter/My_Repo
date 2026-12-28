@@ -40,7 +40,8 @@ BEGIN
     PERFORM public.queue_enqueue('automation', ev,
       jsonb_build_object('register_key', r.register_key, 'entity_id', r.entity_id,
         'record_id', r.id, 'state', r.state, 'site_id', r.site_id,
-        'region_id', r.region_id, 'op', lower(TG_OP), 'occurrence_key', occ), occ);
+        'region_id', r.region_id, 'op', lower(TG_OP), 'occurrence_key', occ),
+      occ, NULL, 5, 'register');
   EXCEPTION WHEN OTHERS THEN
     RAISE WARNING 'domain emit % % failed: %', r.register_key, TG_OP, SQLERRM;
   END;
@@ -67,7 +68,7 @@ BEGIN
   BEGIN
     PERFORM public.queue_enqueue('automation', 'warehouse.movement_changed',
       jsonb_build_object('movement_id', coalesce(NEW.movement_id, OLD.movement_id),
-        'op', lower(TG_OP), 'occurrence_key', occ), occ);
+        'op', lower(TG_OP), 'occurrence_key', occ), occ, NULL, 5, 'warehouse');
   EXCEPTION WHEN OTHERS THEN
     RAISE WARNING 'warehouse emit failed: %', SQLERRM;
   END;
@@ -91,6 +92,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r record; n int := 0; id uuid;
 BEGIN
+  -- Inert until PR1 12734 lands: the job caller must never fail on a
+  -- missing queue door when this carrier merges first.
+  IF to_regprocedure('public.queue_enqueue(text,text,jsonb,text,uuid,integer,text)') IS NULL THEN RETURN 0; END IF;
   IF to_regclass('public.warehouse_reorder_limits') IS NULL THEN RETURN 0; END IF;
   FOR r IN
     SELECT l.item_id, i.item_code, l.reorder_level,
@@ -106,7 +110,8 @@ BEGIN
       jsonb_build_object('item_id', r.item_id, 'item_code', r.item_code,
         'available', r.available, 'reorder_level', r.reorder_level,
         'occurrence_key', 'warehouse:stock_low:' || r.item_id::text || ':' || current_date::text),
-      'warehouse:stock_low:' || r.item_id::text || ':' || current_date::text);
+      'warehouse:stock_low:' || r.item_id::text || ':' || current_date::text,
+      NULL, 5, 'warehouse');
     IF id IS NOT NULL THEN n := n + 1; END IF;
   END LOOP;
   RETURN n;

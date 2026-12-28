@@ -564,7 +564,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         return;
       }
       n = await this.runs.run('automation_event_bus', async (tx) => {
-        // Item 329: shortage scan enqueues warehouse.stock_low (once/item/day)
+        // Items 332+340: shortage scan enqueues warehouse.stock_low (once/item/day)
         // into the one outbox, then the same pass drains it.
         await tx.$queryRaw`SELECT warehouse_stock_low_scan() AS n`;
         const r = await tx.$queryRaw<{ j: { done?: number; dead?: number } }[]>`SELECT automation_outbox_drain() AS j`;
