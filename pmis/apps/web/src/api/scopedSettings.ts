@@ -5,10 +5,10 @@ import type { components } from "./schema";
 type S = components["schemas"];
 
 /** 0.15.9152 (P-18): the four settings lists (system, project, user, device) and the read-only global list. */
-export type ScopedSettingsList = S["ScopedSettingsList"];
+type ScopedSettingsList = S["ScopedSettingsList"];
 export type SettingScope = ScopedSettingsList["scope"];
 export type ScopedOwner = { project?: string; user?: string; device?: string };
-export type ResolvedSetting = S["ResolvedSetting"];
+type ResolvedSetting = S["ResolvedSetting"];
 
 /** GET /settings/resolved (P-18, 0.15.9152): the effective value of one key for the caller, with the scope it won at. A missing key answers 404; the caller reads it as "no override" (the default). */
 export const useResolvedSetting = (key: string, owner: ScopedOwner = {}, enabled = true) =>

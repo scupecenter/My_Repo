@@ -13,7 +13,7 @@ const GECOL_ORDER_SEED = {
   billing_after: null as string | null,
   version: 1,
 };
-export type GecolOrderCfg = typeof GECOL_ORDER_SEED;
+type GecolOrderCfg = typeof GECOL_ORDER_SEED;
 /** The mock store keeps the setting beside the other settings (a store saved before 0.12.11 starts from the seed). */
 export const gecolCfg = (): GecolOrderCfg => ((db().cfg as { gecolOrder?: GecolOrderCfg }).gecolOrder ??= { ...GECOL_ORDER_SEED, chains: GECOL_ORDER_SEED.chains.map((c) => [...c]) });
 

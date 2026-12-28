@@ -50,7 +50,7 @@ export interface SettingsRegistry {
   unverified: number;
 }
 
-export interface SettingsRegistryCompleteness {
+interface SettingsRegistryCompleteness {
   complete: boolean;
   total_registered: number;
   in_settings_missing: string[];

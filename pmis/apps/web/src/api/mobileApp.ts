@@ -24,7 +24,7 @@ const MOBILE_IOS_CARD_KEY = 'mobile:connect-mobile-ios';
 
 export type MobileAppFile = 'android' | 'ios';
 
-export interface MobileAppRelease {
+interface MobileAppRelease {
   card_key: string;
   version: string;
   fingerprint: string | null;
@@ -53,7 +53,7 @@ export function mobileInstallUrl(file: MobileAppFile, origin = window.location.o
   return `${base}/connect-mobile/app-releases/${file}/download`;
 }
 
-export type MobileAppReleases = {
+type MobileAppReleases = {
   android?: MobileAppRelease;
   ios?: MobileAppRelease;
 };

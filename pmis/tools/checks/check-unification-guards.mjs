@@ -24,6 +24,12 @@
  *     register_definitions / settings_registry and rendered by the one
  *     schema-driven component (RegistryKeyCards over the settings engine),
  *     not as a new page plus a new admin_set_* function.
+ *  5. Environment closure (items 334/335): no direct process.env reader in
+ *     api/src beyond the shrink-only processEnvFiles baseline (empty) and
+ *     the named processEnvInfraExceptions (config/config.ts loadConfig and
+ *     common/infra-env.ts for the standalone CLI). Functional values belong
+ *     in settings_registry; secret/infrastructure values are parsed by
+ *     loadConfig and installed at bootstrap.
  *  4. PMO facades (area 8): every pmo* API folder belongs to exactly one of
  *     the four domain facades (planning, governance, risk, reporting) in
  *     unification-baseline.json. Files stay where they are to avoid merge
@@ -197,8 +203,9 @@ export function checkUnification(root, baseline, archBaseline) {
     }
   }
 
-  // 5. Settings duplication guard (decisions 782/783).
-  const envAllow = new Set(baseline.processEnvFiles || []);
+  // 5. Environment closure (items 334/335) and settings duplication guard
+  // (decisions 782/783), one pass over api/src.
+  const envAllow = new Set([...(baseline.processEnvFiles || []), ...(baseline.processEnvInfraExceptions || [])]);
   // Measured on main 7391012dc86d, shrink-only: the TS settings_changed
   // emitter is removed by #4522 and direct makeVault construction by the
   // vaultForConfig carrier; until they merge these exact files are the
@@ -216,7 +223,7 @@ export function checkUnification(root, baseline, archBaseline) {
       failures.push(`direct makeVault construction: ${r}; build the one vault through vaultForConfig (decisions 782/783)`);
     }
     if (/process\.env\b/.test(text) && !envAllow.has(r)) {
-      failures.push(`new direct process.env reader: ${r}; functional values go through APP_CONFIG (loadConfig) or the settings registry (decisions 782/783)`);
+      failures.push(`new direct process.env reader: ${r}; functional values go through settings_registry, secret/infrastructure values through loadConfig (APP_CONFIG) (items 334/335, decisions 782/783)`);
     }
     if (r.endsWith('.controller.ts')) {
       for (const cm of text.matchAll(/@Controller\(([^)]*)\)/g)) {
@@ -252,7 +259,13 @@ export function checkUnification(root, baseline, archBaseline) {
     // Central settings guard (9999996): a guarded key is declared in
     // settings_registry (guarded = true); a new per-key trigger on settings
     // is the fragmentation the one central trigger replaced.
-    if (num > 9999996 && /CREATE TRIGGER[^;]*ON\s+(?:public\.)?settings\b[^;]*WHEN\s*\([^)]*\.key\s*=/i.test(read(f))) {
+    // 9999998_workspace_external_name merged before the central guard and
+    // recreates its 3 ui.product_name triggers executing the same
+    // settings_guarded_keys function; 9999996 sorts before it, so it cannot
+    // drop them. That one merged migration (and its mirror) is exempt;
+    // every later per-key trigger still fails.
+    const mergedPerKey = rel(f).includes('9999998_workspace_external_name');
+    if (num > 9999996 && !mergedPerKey && /CREATE TRIGGER[^;]*ON\s+(?:public\.)?settings\b[^;]*WHEN\s*\([^)]*\.key\s*=/i.test(read(f))) {
       failures.push(`new per-key settings guard trigger in ${dir}; declare the key guarded in settings_registry and let the one central trigger enforce it (9999996)`);
     }
   }
@@ -272,5 +285,5 @@ if (isMain) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log('unification guards OK: database door ratchet, single owner, schema-driven screens, PMO facades, settings duplication guard (decisions 520/782/783)');
+  console.log('unification guards OK: database door ratchet, single owner, schema-driven screens, PMO facades, environment closure, settings duplication guard (decision 520, items 334/335, decisions 782/783)');
 }

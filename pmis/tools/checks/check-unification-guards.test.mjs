@@ -157,4 +157,30 @@ test('new parallel settings table after 12730 fails (decisions 782/783)', () => 
     'pmis/apps/api/prisma/migrations/12740_new_thing/migration.sql': 'CREATE TABLE public.thing_settings (id uuid PRIMARY KEY);',
   });
   assert.match(checkUnification(root, baseline, arch).join('\n'), /new parallel settings table thing_settings/);
+test('new direct process.env reader fails; named infra exceptions pass (items 334/335)', () => {
+  const withEnv = { ...clean, 'pmis/apps/api/src/orders/o.service.ts': 'export const v = process.env.SOME_FLAG;' };
+  const f = checkUnification(fixture(withEnv), baseline, arch);
+  assert.equal(f.length, 1);
+  assert.match(f[0], /new direct process\.env reader/);
+  const excepted = {
+    ...baseline,
+    processEnvFiles: [],
+    processEnvInfraExceptions: ['pmis/apps/api/src/orders/o.service.ts'],
+  };
+  assert.deepEqual(checkUnification(fixture(withEnv), excepted, arch), []);
+});
+
+test('merged 9999998 per-key triggers exempt, later per-key trigger fails (union #4529)', () => {
+  const merged = {
+    ...clean,
+    'pmis/apps/api/prisma/migrations/9999998_workspace_external_name/migration.sql':
+      "CREATE TRIGGER b_settings_ui_product_name BEFORE INSERT ON settings FOR EACH ROW WHEN (NEW.key = 'ui.product_name') EXECUTE FUNCTION settings_guarded_keys();",
+  };
+  assert.deepEqual(checkUnification(fixture(merged), baseline, arch), []);
+  const later = {
+    ...clean,
+    'pmis/apps/api/prisma/migrations/9999999_new_thing/migration.sql':
+      "CREATE TRIGGER b_settings_x BEFORE INSERT ON settings FOR EACH ROW WHEN (NEW.key = 'x') EXECUTE FUNCTION settings_guarded_keys();",
+  };
+  assert.match(checkUnification(fixture(later), baseline, arch).join('\n'), /new per-key settings guard trigger/);
 });

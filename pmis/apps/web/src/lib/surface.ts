@@ -7,7 +7,7 @@
  * in styles/surfaces.css as token overrides scoped to [data-surface] on <main>, so the client branding
  * (primary colour, font, default theme) and the light/dark theme ride both surfaces unchanged.
  */
-export type Surface = 'executive' | 'operational';
+type Surface = 'executive' | 'operational';
 
 const EXECUTIVE = ['/dashboard', '/reports'];
 const OPERATIONAL = ['/registers', '/admin/settings', '/settings'];
