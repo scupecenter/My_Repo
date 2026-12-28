@@ -658,6 +658,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| settings_transfer_log | LOG | Carrier #4541 table: append-only operational log, kept by a reset. |
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |

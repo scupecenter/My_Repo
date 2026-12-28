@@ -1,4 +1,4 @@
-# Settings core (12850-12854)
+# Settings core (999600-999604)
 
 Registry schema per key with unknown keys refused, owner-door refusal in the general
 editor, every stored key registered, dead keys retired, real screens, integer version,

@@ -2,6 +2,7 @@ import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { z } from 'zod';
 import { redactSensitive } from './ai-interface';
+import { askModelHostAllowlisted } from '../common/host-allowlist';
 
 /**
  * N-140 "Ask" stage B (migration 3220, contract 0.15.3220; unified 3240): the local-model tier's
@@ -28,9 +29,9 @@ const TIMEOUT_MS = 15_000;
 
 const MAX_RESPONSE_BYTES = 1_000_000;
 
-/** Exact hosts an operator allowlisted for a legitimate private/on-prem target (env ASK_MODEL_HOST_ALLOWLIST, comma-separated). */
+/** Exact hosts the operator allowlisted for a legitimate private/on-prem target (ASK_MODEL_HOST_ALLOWLIST via APP_CONFIG). */
 function hostAllowlisted(host: string): boolean {
-  return (process.env.ASK_MODEL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean).includes(host.toLowerCase());
+  return askModelHostAllowlisted(host);
 }
 
 function isPrivateAddress(address: string): boolean {

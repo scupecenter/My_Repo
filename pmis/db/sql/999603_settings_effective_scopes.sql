@@ -1,5 +1,5 @@
--- 12853_settings_effective_scopes: SET-03 scoped resolution door + SET-19 registry-default fallback.
--- Mirror: apps/api/prisma/migrations/12853_settings_effective_scopes/migration.sql (byte-identical).
+-- 999603_settings_effective_scopes: SET-03 scoped resolution door + SET-19 registry-default fallback.
+-- Mirror: apps/api/prisma/migrations/999603_settings_effective_scopes/migration.sql (byte-identical).
 -- settings_effective(key, project, user, device) is the one value reader: user, device, project,
 -- global, system, then the registry default. settings_eff is the global effective view. Scope
 -- choices are trimmed to global/system for keys with no declared consumer beyond the registry.
@@ -40,7 +40,7 @@ SELECT r.key, coalesce(s.value, r.default_value) AS value,
        r.group_name, r.kind, r.sensitive
 FROM public.settings_registry r
 LEFT JOIN public.settings s ON s.key = r.key;
-COMMENT ON VIEW public.settings_eff IS '12853: global effective setting value (stored row, else registry default) per registered key.';
+COMMENT ON VIEW public.settings_eff IS '999603: global effective setting value (stored row, else registry default) per registered key.';
 
 -- Direct-reader inventory for the rewire programme: functions still naming the settings table,
 -- so the remaining count is measured, never guessed (relkind r/p tables only in the table list).
@@ -86,5 +86,5 @@ BEGIN
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('settings_effective_applied', 'workflow', NULL, jsonb_build_object('migration', 12853),
-        'Scoped settings resolution door and effective view (migration 12853).');
+VALUES ('settings_effective_applied', 'workflow', NULL, jsonb_build_object('migration', 999603),
+        'Scoped settings resolution door and effective view (migration 999603).');

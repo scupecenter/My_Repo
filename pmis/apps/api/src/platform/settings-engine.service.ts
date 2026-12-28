@@ -74,7 +74,7 @@ export class SettingsEngineService {
     return { ...(r[0]!.j as Json), rolled_back: true, falls_back_to: "next_layer_then_registry_default" };
   }
 
-  /** GET /settings/transfer/export (12852): signed bundle of every registry key, sensitive redacted. */
+  /** GET /settings/transfer/export (999602): signed bundle of every registry key, sensitive redacted. */
   async transferExport(_auth: AuthContext) {
     void _auth;
     await this.access.requireAdmin("admin.settings", "view");
@@ -82,7 +82,7 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
-  /** POST /settings/transfer/preview (12852): differences against this system, scoped rows compared per scope. */
+  /** POST /settings/transfer/preview (999602): differences against this system, scoped rows compared per scope. */
   async transferPreview(_auth: AuthContext, raw: unknown) {
     void _auth;
     await this.access.requireAdmin("admin.settings", "view");
@@ -93,7 +93,7 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
-  /** POST /settings/transfer/import (12852): schema-checked, audited per changed key; tampered bundles refused. */
+  /** POST /settings/transfer/import (999602): schema-checked, audited per changed key; tampered bundles refused. */
   async transferImport(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = raw as { bundle?: unknown; reason?: string };
@@ -105,7 +105,7 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
-  /** POST /settings/transfer/signing-key (12852): create the sealed bundle signing key inside Settings. */
+  /** POST /settings/transfer/signing-key (999602): create the sealed bundle signing key inside Settings. */
   async transferSigningKey(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const reason = (raw as { reason?: string })?.reason;
@@ -117,7 +117,7 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
-  /** GET /settings/readiness (12854): merged Day-0 verification and master-switch states. */
+  /** GET /settings/readiness (999604): merged Day-0 verification and master-switch states. */
   async readiness(_auth: AuthContext) {
     void _auth;
     await this.access.requireAdmin("admin.settings", "view");
@@ -141,7 +141,7 @@ export class SettingsEngineService {
     return this.save(auth, { key: "reports.embed", scope: "global", value: b?.value, reason: b?.reason }, undefined);
   }
 
-  /** GET /settings/engine/scope-consumers (SET-03, 12932): which scopes each
+  /** GET /settings/engine/scope-consumers (SET-03, 999605): which scopes each
    * key may offer, from its declared consumers' context. */
   async scopeConsumers(_auth: AuthContext) {
     void _auth;
@@ -163,7 +163,7 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
-  /** POST /settings/engine/pmo-enforce (SET-12, 12932): enforce
+  /** POST /settings/engine/pmo-enforce (SET-12, 999605): enforce
    * pmo.gate_assurance / pmo.value_control / pmo.telecom_metrics. */
   async pmoEnforce(_auth: AuthContext, raw: unknown) {
     void _auth;
@@ -176,7 +176,7 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
-  /** POST /settings/engine/restore-default (12850): write the registry default, diff previewed by the screen. */
+  /** POST /settings/engine/restore-default (999600): write the registry default, diff previewed by the screen. */
   async restoreDefault(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = raw as { key?: string; reason?: string };

@@ -1,5 +1,5 @@
--- 12851_license_evaluation_day0: SET-01 evaluation window + SET-07 verified Day-0 steps.
--- Mirror: apps/api/prisma/migrations/12851_license_evaluation_day0/migration.sql (byte-identical).
+-- 999601_license_evaluation_day0: SET-01 evaluation window + SET-07 verified Day-0 steps.
+-- Mirror: apps/api/prisma/migrations/999601_license_evaluation_day0/migration.sql (byte-identical).
 -- sales.protection gains evaluation_days (30) and evaluation_started_at; license_gate_check allows
 -- inside the evaluation window, refuses undecided/expired with reason + sales-screen link, and the
 -- Day-0 license step is required until licence imported / evaluation accepted / requirement off.
@@ -305,5 +305,5 @@ BEGIN
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('license_evaluation_applied', 'workflow', NULL, jsonb_build_object('migration', 12851),
-        'Licence evaluation window and verified Day-0 steps (migration 12851).');
+VALUES ('license_evaluation_applied', 'workflow', NULL, jsonb_build_object('migration', 999601),
+        'Licence evaluation window and verified Day-0 steps (migration 999601).');

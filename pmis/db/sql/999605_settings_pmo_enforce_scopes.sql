@@ -1,4 +1,4 @@
--- 12932_settings_pmo_enforce_scopes: SET-03 + SET-12 tail.
+-- 999605_settings_pmo_enforce_scopes: SET-03 + SET-12 tail.
 -- SET-12: pmo.gate_assurance, pmo.value_control and pmo.telecom_metrics were
 -- saved but nothing enforced them. pmo_setting_enforce_json is the one
 -- enforcement door: gate assurance refuses an expired, hash-less or
@@ -8,7 +8,7 @@
 -- SET-03: settings_scope_consumers_json is the scope-choice truth: a key
 -- offers project/user/device scope only when a declared consumer carries
 -- that context; every other key is global/system only.
--- Mirror: db/sql/12932_settings_pmo_enforce_scopes.sql (byte-identical).
+-- Mirror: db/sql/999605_settings_pmo_enforce_scopes.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 SELECT set_config('app.settings_migration', 'on', true);
 
@@ -93,7 +93,7 @@ BEGIN
        SET consumers = coalesce(r.consumers, '[]'::jsonb)
              || jsonb_build_array(jsonb_build_object(
                   'name', 'pmo_setting_enforce_json', 'context', 'global',
-                  'migration', 12932))
+                  'migration', 999605))
      WHERE r.key IN ('pmo.gate_assurance', 'pmo.value_control', 'pmo.telecom_metrics')
        AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(r.consumers, '[]'::jsonb)) c
                         WHERE c ->> 'name' = 'pmo_setting_enforce_json');
@@ -111,3 +111,21 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- data_reset classification (union repair): every table this carrier creates
+-- has a decision in data_reset_plan() and docs/ops/data-reset.md, patched in
+-- place (0361/99965 pattern), never redefined from an old base. Delete tables
+-- take the first places in data_reset_core's delete order (children first).
+DO $$
+DECLARE def text; t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['settings_transfer_log'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''automation_flow_fires''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flow_fires anchor was not found'; END IF;
+      def := replace(def, '''automation_flow_fires''', '''automation_flow_fires'', ''' || t || '''');
+      EXECUTE def;
+    END IF;
+  END LOOP;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.settings_transfer_log TO sham_reset_owner'; END IF; END $$;

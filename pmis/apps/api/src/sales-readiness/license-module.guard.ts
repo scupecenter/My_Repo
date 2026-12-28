@@ -25,7 +25,7 @@ const LICENSE_MODULE_KEY = 'license_module';
  * protection enforcement is on (sales.protection) and either a vendor-signed
  * license does not cover the module (or expired past grace), or no signed
  * license is installed and the evaluation window was never accepted or has
- * expired (12851); inside the evaluation, or with the requirement turned off,
+ * expired (999601); inside the evaluation, or with the requirement turned off,
  * writes pass. The 403 carries the exact reason and the sales-screen link.
  * license_module_gate is the raising database door for writers;
  * the guard uses the non-raising check so it can answer 403 itself.

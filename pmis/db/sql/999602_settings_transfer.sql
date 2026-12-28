@@ -1,5 +1,5 @@
--- 12852_settings_transfer: SET-02 full settings export/preview/import through database doors.
--- Mirror: apps/api/prisma/migrations/12852_settings_transfer/migration.sql (byte-identical).
+-- 999602_settings_transfer: SET-02 full settings export/preview/import through database doors.
+-- Mirror: apps/api/prisma/migrations/999602_settings_transfer/migration.sql (byte-identical).
 -- Every registry key is exportable/importable (stored or not), scoped rows included, sensitive and
 -- nested secret-named fields redacted and listed for re-entry, each imported key schema-checked and
 -- audited, bundles HMAC-signed with a key created inside Settings (sealed: sensitive registry row,
@@ -21,22 +21,20 @@ ALTER TABLE public.settings_transfer_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings_transfer_log FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS settings_transfer_log_read ON public.settings_transfer_log;
 CREATE POLICY settings_transfer_log_read ON public.settings_transfer_log
-  FOR SELECT USING (public.app_actor_is_admin('admin.settings', 'view'));
+  FOR SELECT  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_actor_is_admin('admin.settings', 'view'));
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'REVOKE ALL ON public.settings_transfer_log FROM pmis_app';
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    EXECUTE 'REVOKE ALL ON public.settings_transfer_log FROM sham_app';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'REVOKE ALL ON public.settings_transfer_log FROM sham_app, pmis_app';
   END IF;
 END $$;
 
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, consumers, sensitive, schema)
 VALUES ('settings.transfer_signing_key', 'settings', 'text', '""'::jsonb, 'admin_create_settings_transfer_key',
-  '/admin/settings/data/registry', 'Sealed signing key for settings transfer bundles (12852); never displayed.',
-  'settings core 12852', now(), ARRAY['global'], '{}'::jsonb,
+  '/admin/settings/data/registry', 'Sealed signing key for settings transfer bundles (999602); never displayed.',
+  'settings core 999602', now(), ARRAY['global'], '{}'::jsonb,
   '{"control":"text","section":"data/registry","label_en":"Settings transfer signing key","label_ar":"مفتاح توقيع نقل الإعدادات","order":0}'::jsonb,
   '[{"surface":"web","route":"/admin/settings/data/registry","en":"Settings transfer","ar":"نقل الإعدادات"}]'::jsonb,
   true, '{"type":"string","maxLength":128}'::jsonb)
@@ -80,7 +78,7 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.settings (key, value, description, updated_by, updated_at, version)
   VALUES ('settings.transfer_signing_key', to_jsonb(encode(gen_random_bytes(32), 'hex')),
-    'Sealed signing key for settings transfer bundles (12852).', public.app_actor(), clock_timestamp(), 1)
+    'Sealed signing key for settings transfer bundles (999602).', public.app_actor(), clock_timestamp(), 1)
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by,
     updated_at = EXCLUDED.updated_at, version = public.settings.version + 1;
   PERFORM public.log_audit_write('settings_transfer_key_created', 'setting',
@@ -255,5 +253,5 @@ BEGIN
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('settings_transfer_applied', 'workflow', NULL, jsonb_build_object('migration', 12852),
-        'Settings transfer through database doors (migration 12852).');
+VALUES ('settings_transfer_applied', 'workflow', NULL, jsonb_build_object('migration', 999602),
+        'Settings transfer through database doors (migration 999602).');

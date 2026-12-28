@@ -439,7 +439,7 @@ export class SalesReadinessService {
     const j = await this.call(Prisma.sql`SELECT admin_set_sales_protection_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
     return parse(salesProtectionSettingsStateSchema, j);
   }
-  /** POST /sales-readiness/license/evaluation (step-up): accept the evaluation window (12851). */
+  /** POST /sales-readiness/license/evaluation (step-up): accept the evaluation window (999601). */
   async startLicenseEvaluation(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const b = parse(importSignedLicenseSchema.pick({ reason: true }), raw ?? {});

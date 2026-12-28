@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // SET-03/SET-12 tail guard: the three PMO keys have an enforcement consumer
-// that resolves in code (12932 door + API endpoint), the scope-choice door
+// that resolves in code (999605 door + API endpoint), the scope-choice door
 // ships, and the migration mirror is byte-identical.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const MIGRATION = 'apps/api/prisma/migrations/12932_settings_pmo_enforce_scopes/migration.sql';
-export const MIRROR = 'db/sql/12932_settings_pmo_enforce_scopes.sql';
+export const MIGRATION = 'apps/api/prisma/migrations/999605_settings_pmo_enforce_scopes/migration.sql';
+export const MIRROR = 'db/sql/999605_settings_pmo_enforce_scopes.sql';
 export const ENFORCED_KEYS = ['pmo.gate_assurance', 'pmo.value_control', 'pmo.telecom_metrics'];
 
 export function staticProblems(read = (p) => readFileSync(join(root, p), 'utf8')) {

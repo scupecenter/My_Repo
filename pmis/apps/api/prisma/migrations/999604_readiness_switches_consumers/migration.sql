@@ -1,5 +1,5 @@
--- 12854_readiness_switches_consumers: SET-06 master switches + SET-12 consumers + SET-07 readiness.
--- Mirror: apps/api/prisma/migrations/12854_readiness_switches_consumers/migration.sql (byte-identical).
+-- 999604_readiness_switches_consumers: SET-06 master switches + SET-12 consumers + SET-07 readiness.
+-- Mirror: apps/api/prisma/migrations/999604_readiness_switches_consumers/migration.sql (byte-identical).
 -- integration_switch_allowed is the one switch reader (jobs on by default for new installations);
 -- readiness_json merges Day-0 verification with the switch states in one list.
 SELECT set_config('app.region_ids', '*', true);
@@ -7,7 +7,7 @@ SELECT set_config('app.settings_migration', 'on', true);
 
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('integrations.switches', '{"smtp":false,"web_push":false,"jobs":true}'::jsonb,
-  'Master switches for mail sending, web push and background jobs (12854).', now())
+  'Master switches for mail sending, web push and background jobs (999604).', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION integration_switch_allowed(p_name text) RETURNS boolean
@@ -69,5 +69,5 @@ BEGIN
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('readiness_switches_applied', 'workflow', NULL, jsonb_build_object('migration', 12854),
-        'Integration master switches and merged readiness list (migration 12854).');
+VALUES ('readiness_switches_applied', 'workflow', NULL, jsonb_build_object('migration', 999604),
+        'Integration master switches and merged readiness list (migration 999604).');

@@ -65,7 +65,7 @@ interface EditState {
   confirmed: boolean;
 }
 
-/** Schema-rendered fields for object keys (12850): switch, number, select or text per declared property, ar/en labels. */
+/** Schema-rendered fields for object keys (999600): switch, number, select or text per declared property, ar/en labels. */
 function SchemaFields({ item, text, ar, onChange }: {
   item: SettingsRegistryItem; text: string; ar: boolean; onChange: (text: string) => void;
 }) {
