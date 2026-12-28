@@ -9,10 +9,10 @@ export type SavedView = S['SavedView'];
 export type SavedViewColumns = S['SavedViewColumns'];
 export type SavedViewSort = S['SavedViewSort'];
 export type SavedViewAudience = S['SavedViewAudience'];
-export type SavedViewInput = S['SavedViewInput'];
-export type SavedViewPatch = S['SavedViewPatch'];
+type SavedViewInput = S['SavedViewInput'];
+type SavedViewPatch = S['SavedViewPatch'];
 export type Draft = S['Draft'];
-export type SavedViewList = { items: SavedView[]; can_share: 'none' | 'limited' | 'all'; can_manage: boolean };
+type SavedViewList = { items: SavedView[]; can_share: 'none' | 'limited' | 'all'; can_manage: boolean };
 
 const KEY = (screen: string) => ['saved-views', screen] as const;
 
@@ -37,7 +37,7 @@ export function useSavedViewOps(screen: string) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- default view per screen (0.15.582)
-export type DefaultView = { screen_key: string; view_id: string; name: string };
+type DefaultView = { screen_key: string; view_id: string; name: string };
 const DEF_KEY = ['default-views'] as const;
 /** The caller's default saved view of each screen (one per screen). */
 export const useDefaultViews = () =>
@@ -96,7 +96,7 @@ export type FilterCondition = S['FilterCondition'];
 export type FilterValue = S['FilterValue'];
 export type FilterOperator = S['FilterOperator'];
 export type FilterField = S['FilterField'];
-export type FilterFieldList = S['FilterFieldList'];
+type FilterFieldList = S['FilterFieldList'];
 
 /** The screens whose lists accept the `filter` parameter (the others keep their simple filters). */
 export const hasFilterBuilder = (screen: string) =>
@@ -110,7 +110,7 @@ export const useFilterFields = (screen: string, enabled = true) =>
   useQuery({ queryKey: ['filter-fields', screen], enabled: enabled && hasFilterBuilder(screen), staleTime: 300_000,
     queryFn: () => api.get<FilterFieldList>('/saved-views/filter-fields', { query: { screen_key: screen } }) });
 
-export type FilterFieldValues = S['FilterFieldValues'];
+type FilterFieldValues = S['FilterFieldValues'];
 
 /** 0.15.49: the values of a truncated enum field that match `q`, searched on the server (the caller debounces `q`). */
 export const useFilterFieldValues = (screen: string, field: string, q: string, enabled = true) =>

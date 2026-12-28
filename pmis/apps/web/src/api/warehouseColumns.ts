@@ -6,8 +6,8 @@ type S = components['schemas'];
 
 /** Contract 0.15.76 (P6): the extra columns of the item master, kept in `field_definitions` of the warehouse item (the engine that already exists). */
 export type ItemColumn = S['WarehouseItemColumn'];
-export type ItemColumnCreate = S['WarehouseItemColumnCreate'];
-export type ItemColumnPatch = S['WarehouseItemColumnPatch'];
+type ItemColumnCreate = S['WarehouseItemColumnCreate'];
+type ItemColumnPatch = S['WarehouseItemColumnPatch'];
 
 /** The active columns draw the item form and table (whoever reads the items); `all` adds the hidden ones (the column admin). */
 export const useItemColumns = (all = false) =>
