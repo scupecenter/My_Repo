@@ -6,14 +6,14 @@ import type { Session, TwoFactorEnrolment, UserDetail } from './types';
 
 type S = components['schemas'];
 export type MyProfile = S['MyProfile'];
-export type MyProfilePatch = S['MyProfilePatch'];
-export type MyTwoFactor = S['MyTwoFactor'];
-export type MySession = S['MySession'];
-export type MyTrustedDevice = S['MyTrustedDevice'];
-export type EmailChangeRequest = S['EmailChangeRequest'];
+type MyProfilePatch = S['MyProfilePatch'];
+type MyTwoFactor = S['MyTwoFactor'];
+type MySession = S['MySession'];
+type MyTrustedDevice = S['MyTrustedDevice'];
+type EmailChangeRequest = S['EmailChangeRequest'];
 export type EmailChangeRequestAdmin = S['EmailChangeRequestAdmin'];
-export type EmailChangeStatus = S['EmailChangeStatus'];
-export type PhoneChangeRequest = S['PhoneChangeRequest'];
+type EmailChangeStatus = S['EmailChangeStatus'];
+type PhoneChangeRequest = S['PhoneChangeRequest'];
 export type PhoneChangeRequestAdmin = S['PhoneChangeRequestAdmin'];
 
 const PROFILE = ['my-profile'] as const;

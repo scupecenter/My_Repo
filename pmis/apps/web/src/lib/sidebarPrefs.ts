@@ -9,7 +9,7 @@ import type { Layout, NavHead, NavSub } from './navLayout';
  * badges and pins shortcuts.
  */
 export type UiNav = components['schemas']['UiNav'];
-export type BadgeStyle = NonNullable<UiNav['badge_style']>;
+type BadgeStyle = NonNullable<UiNav['badge_style']>;
 export const BADGE_STYLES: BadgeStyle[] = ['full', 'dot', 'none'];
 
 /** Screens a person can never hide: Dashboard is the fixed first entry of the menu (it is the way home). */

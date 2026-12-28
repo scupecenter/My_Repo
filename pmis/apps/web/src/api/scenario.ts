@@ -5,7 +5,7 @@ import type { components } from './schema';
 /** Contract 0.12.0 (P1, migration 0052): scenario applicability, scope exceptions, the gate history, scenario rules and the SLA sheet columns. */
 type S = components['schemas'];
 export type SiteApplicability = S['SiteApplicability'];
-export type ApplicabilityApplyResult = S['ApplicabilityApplyResult'];
+type ApplicabilityApplyResult = S['ApplicabilityApplyResult'];
 export type GateEvent = S['GateEvent'];
 export type ScenarioRule = S['ScenarioRule'];
 export type SlaMasterColumn = S['SlaMasterColumn'];

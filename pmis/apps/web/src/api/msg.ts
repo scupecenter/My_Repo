@@ -642,7 +642,7 @@ export const useLinkTaskProposal = (threadId: string) => {
  * refuses server-side while its sub-switch (or the master) is off; the client
  * only carries shapes, no permission decision lives here.
  */
-export type ConnectAdvancedResult = Record<string, unknown>;
+type ConnectAdvancedResult = Record<string, unknown>;
 const advPost = (path: string) => (body: Record<string, unknown>) =>
   api.post<ConnectAdvancedResult>(path, { body });
 

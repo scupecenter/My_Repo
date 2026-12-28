@@ -980,7 +980,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
 }
 
 /** The stored `mobile.features` value: mirror keys plus the full contract. */
-export interface ConnectMobileFeatures {
+interface ConnectMobileFeatures {
   enabled: boolean;
   install_prompt: boolean;
   android_capacitor: boolean;
@@ -1006,7 +1006,7 @@ export interface ConnectMobileFeatures {
   can_edit?: boolean;
 }
 
-export type ConnectMobileFeaturesValue = Pick<
+type ConnectMobileFeaturesValue = Pick<
   ConnectMobileFeatures,
   | 'enabled' | 'install_prompt' | 'android_capacitor' | 'ios_capacitor' | 'settings'
   | 'push_apns_enabled' | 'push_fcm_enabled' | 'push_apns_sandbox'
@@ -1052,7 +1052,7 @@ export const registerConnectMobileDevice = (body: {
 }) => api.post<{ id: string; device_id: string; platform: string; count: number }>('/connect-mobile/push/register', { body });
 
 /** A signing keystore file handed to the browser as a download, with its certificate fingerprint. */
-export interface ConnectMobileSigningKey {
+interface ConnectMobileSigningKey {
   filename: string;
   /** SHA-256 fingerprint of the signing certificate, from the response header. */
   fingerprint: string;
@@ -1078,7 +1078,7 @@ export async function generateConnectMobileSigningKey(
 }
 
 /** The stored signing-key state the server reports after an import. */
-export interface ConnectMobileSigningKeyImport {
+interface ConnectMobileSigningKeyImport {
   fingerprint?: string;
   serial?: string;
   alias?: string;
