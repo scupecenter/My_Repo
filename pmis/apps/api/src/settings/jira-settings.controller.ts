@@ -51,6 +51,23 @@ export class JiraSettingsController {
     return this.svc.jiraImport(body);
   }
 
+  @Post('issues')
+  createIssue(@Body() body: unknown) {
+    return this.svc.jiraCreateIssue(body);
+  }
+
+  @Get('issues')
+  @Header('Cache-Control', 'no-store')
+  issues() {
+    return this.svc.jiraIssues();
+  }
+
+  @Get('status')
+  @Header('Cache-Control', 'no-store')
+  status() {
+    return this.svc.jiraConnectionStatus();
+  }
+
   @Post('sync-runs')
   syncNow(@Body() body: unknown) {
     return this.svc.jiraSyncNow(body);

@@ -33,6 +33,10 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  tab?: string;
+  label_en?: string;
+  label_ar?: string;
+  default_enabled?: boolean;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -107,15 +111,18 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'oauth_token'],
   }),
   T({
-    key: 'jira', provider: 'jira', display_name: 'Jira', auth_type: 'api_key',
+    key: 'jira', provider: 'jira', display_name: 'Jira', auth_type: 'api_key', tab: 'integrations', label_en: 'Jira', label_ar: 'جيرا', default_enabled: false,
     deployment_modes: ['cloud', 'self_hosted'],
-    config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15 },
+    config_defaults: { direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: 15,
+      retry_max_attempts: 5, retry_base_seconds: 60, dead_letter_enabled: true, delete_propagation: false },
     required_config: ['base_url', 'project_key'],
-    secret_fields: ['secret'],
+    secret_fields: ['api_token', 'webhook_secret'],
     scopes: [{ name: 'read:jira-work', purpose: 'Read issues for two-way sync.' }, { name: 'write:jira-work', purpose: 'Create and update issues from the system.' }],
-    webhook_events: ['jira:issue_created', 'jira:issue_updated'],
+    webhook_events: ['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted',
+      'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created',
+      'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'],
     expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'connection'],
+    smoke_checks: ['settings_complete', 'connection', 'project_read', 'issue_read', 'issue_create', 'transition'],
   }),
   T({
     key: 'erp', provider: 'erp', display_name: 'ERP / OData', auth_type: 'api_key',

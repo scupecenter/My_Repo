@@ -1122,7 +1122,7 @@ type JiraSyncRun = { id: string; trigger: string; direction: string; status: str
 export const useJiraLinks = () => useQuery({ queryKey: ['jira-links'], queryFn: () => api.get<{ items: SyncLink[]; events: unknown[] }>('/settings/integrations/external/jira/sync/links') });
 export const useSaveJiraLink = () => {
   const qc = useQueryClient();
-  return useMutation<SyncLink, ApiError, { entity_type: string; local_id: string; external_id: string; external_key?: string; direction?: string; local_version?: string; external_version?: string; payload?: Record<string, unknown>; reason: string }>({
+  return useMutation<SyncLink, ApiError, { entity_type: string; local_id: string; external_id?: string; external_key?: string; direction?: string; local_version?: string; external_version?: string; payload?: Record<string, unknown>; reason: string }>({
     mutationFn: (body) => api.post('/settings/integrations/external/jira/sync/links', { body }),
     onSettled: () => refresh(qc, 'jira-links'),
   });
@@ -1135,6 +1135,8 @@ export const usePushJiraLink = () => {
   });
 };
 export const useJiraSyncRuns = () => useQuery({ queryKey: ['jira-sync-runs'], queryFn: () => api.get<{ due: boolean; interval_minutes: number | null; direction: string | null; conflict_policy: string | null; last_run: JiraSyncRun | null; runs: JiraSyncRun[] }>('/settings/integrations/external/jira/sync-runs') });
+type JiraBackfillStatus = { project_key: string; status: 'pending' | 'done' | 'not_applicable'; completed_at: string | null; total: number | null };
+export const useJiraStatus = () => useQuery({ queryKey: ['jira-status'], queryFn: () => api.get<{ enabled: boolean; connected: boolean; projects: string[]; backfill: JiraBackfillStatus[] }>('/settings/integrations/external/jira/status') });
 type JiraTestResult = { ok: boolean; project_key: string; project_name?: string; status?: number; error?: string; tested_at: string; activation_proof_expires_at?: string };
 export const useJiraTestConnection = () => useMutation<JiraTestResult, ApiError, { config?: Record<string, unknown>; secret?: string; reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/jira/test-connection', { body }),

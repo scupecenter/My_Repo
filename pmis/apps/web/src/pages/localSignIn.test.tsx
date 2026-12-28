@@ -1182,7 +1182,6 @@ describe('hybrid mode list', () => {
       'GET /pmo/dashboards/defaults', 'PUT /pmo/dashboards/defaults', 'GET /pmo/dashboards/cross-filter',
       'PUT /pmo/dashboards/cross-filter', 'GET /pmo/dashboards/prefs', 'PUT /pmo/dashboards/prefs',
       'GET /pmo/dashboards/:key',
-      'GET /integrations/jira/status', 'GET /integrations/jira/issues', 'POST /integrations/jira/run',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

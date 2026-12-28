@@ -4050,8 +4050,8 @@ paths:
       description: |
         0.15.4296. FT-27. System Admin (403 `action_forbidden` otherwise). `kind` is `scim`, `esign`, `erp`, `jira`, `release`, `teams`, `slack`, `zoom` or `google_meet` (404 `not_found`
         otherwise). `enabled`, a `config` object for the kind (https URLs only), an optional `secret` (16 to 2000 characters; leaving it out keeps the
-        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, enabling (or changing base_url, project_key or the
-        secret while enabled) additionally requires a sealed secret and a successful POST .../jira/test-connection-connection of exactly those values less than 10 minutes
+        stored one, `clear_secret` true drops it) and `reason` (3 to 1000 characters). For `jira`, config also carries `projects` (up to 50 entries, each with `project_key` and optional per-project `issue_type_map`, `status_map`, `field_mapping`, `direction` and `conflict_policy`, all entered on the Settings screen), `project_keys`, a global `field_mapping` (local field to Jira field id with an optional `:number|boolean|user|option|array|date|adf` kind), `retry_max_attempts` (1-20, default 5), `retry_base_seconds` (5-3600, default 60), `dead_letter_enabled` and `delete_propagation` (both off by default) and `pull_window_minutes` (5-10080, default twice the sync interval); enabling (or changing base_url, the configured projects/maps, auth email, webhook identity/events/JQL, direction, conflict policy, delete propagation or the
+        secret while enabled) additionally requires a sealed API token and a successful POST .../jira/test-connection of exactly those values less than 10 minutes
         earlier; otherwise 422 and nothing is saved.
       x-db-path: ext_integration_save
       parameters:
@@ -4175,7 +4175,7 @@ paths:
       operationId: jiraSyncNow
       summary: Run one Jira sync pass now (reason, audited)
       description: |
-        0.15.9625. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. `reason` 3 to 1000 characters.
+        0.15.9999992. System Admin (403 `action_forbidden` otherwise). Runs one sync pass on the stored direction and conflict policy; a pass already running answers with due false. On the first pass after activation each inbound project is backfilled in full (every issue, paginated, no updated-window and no per-run cap) and marked done only when every page succeeded; later passes pull the overlap window. Counts include backfilled/backfill_projects/backfill_pending. `reason` 3 to 1000 characters.
       requestBody:
         required: true
         content:
@@ -4204,6 +4204,65 @@ paths:
       responses:
         '200':
           description: The Jira sync runs.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/jira/issues:
+    post:
+      tags: [settings]
+      operationId: jiraCreateIssue
+      summary: Create the Jira issue for a local entity (idempotent, reason, audited)
+      description: |
+        0.15.9999992 (items 260-265). System Admin. Claims the sync link first as the idempotency anchor, creates the issue through the real Jira REST API v3 executor shared with manual push and scheduled sync (full fields, ADF description, field mapping), binds the returned Jira key on the link even on partial failure, and records the delivery. A retry updates the same issue and never creates a second one. A missing matching transition fails visibly in the delivery record.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_type, local_id, reason]
+              properties:
+                entity_type: {type: string, enum: [task, record, site, contractor, invoice, document, decision, meeting]}
+                local_id: {type: string, minLength: 1, maxLength: 200}
+                project_key: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,19}$'}
+                payload: {type: object, additionalProperties: true}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+              additionalProperties: false
+      responses:
+        '201':
+          description: The delivery result with the bound external key.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    get:
+      tags: [settings]
+      operationId: listJiraIssues
+      summary: The mirrored Jira project issues
+      description: |
+        0.15.9999992. System Admin. The legacy issue-mirror read, inside the one external-integrations engine (no env, no parallel engine). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The mirrored issues.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/external/jira/status:
+    get:
+      tags: [settings]
+      operationId: jiraStatus
+      summary: Jira connection and mirror status
+      description: |
+        0.15.9999992. System Admin. Enabled/connected state, configured projects, direction, conflict policy, per-project first-activation backfill state (pending/done/not_applicable with completed_at and total) and mirror count; the secret is never returned. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The Jira status.
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
@@ -57002,60 +57061,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /integrations/jira/status:
-    get:
-      tags: [settings]
-      operationId: getJiraSyncStatus
-      summary: The state of the external issue tracker sync (0.15.7230)
-      description: |
-        0.15.7230 (migration 7230). The `jira` system values (`enabled`, `sync_interval_minutes`, `max_items_per_run`), whether the connection from the environment is complete (`connected`), the configured base URL and project key (never the token), and the mirror (`count`, `last_synced_at`). Needs `admin.settings` view.
-      x-db-path: jira_sync_info_json
-      responses:
-        '200':
-          description: The sync state.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/JiraSyncStatus'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /integrations/jira/issues:
-    get:
-      tags: [settings]
-      operationId: getJiraIssues
-      summary: The mirrored tracker issues, newest first (0.15.7230)
-      description: |
-        0.15.7230 (migration 7230). The issues of the configured project as last mirrored, newest update first. Needs `admin.settings` view.
-      x-db-path: jira_issues_json
-      responses:
-        '200':
-          description: The mirrored issues.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/JiraIssueList'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /integrations/jira/run:
-    post:
-      tags: [settings]
-      operationId: runJiraSync
-      summary: Run the external issue tracker sync now (reason required)
-      description: |
-        0.15.7230 (migration 7230). One manual run of the sync: the API reads the issues of the configured project and mirrors them. The run is recorded as a job run (`jira_sync`). A failure leaves the old mirror in place and returns zero counts. Needs `admin.settings` edit; `reason` is 3 to 1000 characters (422 `validation_failed` otherwise).
-      x-db-path: jira_mirror_upsert
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/JiraRunInput'}
-      responses:
-        '200':
-          description: The run outcome.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/JiraRunResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /mailbox/messages:
     get:
       tags: [mailbox]
@@ -69348,6 +69353,14 @@ paths:
             application/json:
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /jira/provider/report:
+    get:
+      tags: [integrations]
+      operationId: jiraProviderReport
+      summary: Report Center rows for Jira sync
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /field-forms/{id}/photos/{key}:
     get:
       tags: [sites]
@@ -76658,51 +76671,6 @@ components:
       properties:
         stored: {type: integer}
         status: {type: string, enum: [ok, error]}
-    JiraSyncStatus:
-      type: object
-      required: [enabled, sync_interval_minutes, max_items_per_run, connected, base_url, project_key, mirror]
-      properties:
-        enabled: {type: boolean}
-        sync_interval_minutes: {type: integer, minimum: 5, maximum: 1440}
-        max_items_per_run: {type: integer, minimum: 1, maximum: 200}
-        connected: {type: boolean}
-        base_url: {type: [string, 'null']}
-        project_key: {type: [string, 'null']}
-        mirror:
-          type: object
-          required: [count, last_synced_at]
-          properties:
-            count: {type: integer}
-            last_synced_at: {type: [string, 'null'], format: date-time}
-    JiraIssueRow:
-      type: object
-      required: [issue_key, project_key, summary, status, assignee, jira_updated_at, synced_at]
-      properties:
-        issue_key: {type: string}
-        project_key: {type: string}
-        summary: {type: string}
-        status: {type: string}
-        assignee: {type: [string, 'null']}
-        jira_updated_at: {type: string, format: date-time}
-        synced_at: {type: string, format: date-time}
-    JiraIssueList:
-      type: object
-      required: [items, count]
-      properties:
-        items: {type: array, items: {$ref: '#/components/schemas/JiraIssueRow'}}
-        count: {type: integer}
-    JiraRunInput:
-      type: object
-      additionalProperties: false
-      required: [reason]
-      properties:
-        reason: {type: string, minLength: 3, maxLength: 1000}
-    JiraRunResult:
-      type: object
-      required: [fetched, stored]
-      properties:
-        fetched: {type: integer}
-        stored: {type: integer}
     MailSyncLogRow:
       type: object
       required: [id, kind, status, detail, created_at]

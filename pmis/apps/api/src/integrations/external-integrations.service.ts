@@ -25,6 +25,12 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import {
+  executeJiraPush, jiraBackfillDone, jiraBackfillPending, JIRA_BACKFILL_KEY, jiraProjects,
+  enrichJiraIssue, jiraPullFields, jiraPullLookbackMinutes, JIRA_PULL_STATE_KEY, jiraSearchPage,
+  parseJiraIssue, type JiraCall, type JiraPushResult,
+  type JiraSearchCursor,
+} from './jira-rest';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -86,6 +92,34 @@ const configSchema = z.object({
   webhook_url: httpsUrl.optional(),
   webhook_events: z.array(z.enum(['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'])).max(11).optional(),
   webhook_jql: z.string().trim().min(1).max(1000).optional(),
+  // Jira complete (260-265): multiple projects/connections on the one kind,
+  // a general field mapping (local field -> Jira field id[:kind]) entered on
+  // the screen, and the delivery retry/dead-letter policy. All optional;
+  // unset keeps the single project_key and the defaults (5 attempts, 60s
+  // base backoff, dead-letter on). Jira itself stays OFF until activated.
+  projects: z.array(z.object({
+    project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/),
+    issue_type_map: z.record(z.string().trim().min(1).max(60), z.string().trim().min(1).max(100)).optional(),
+    status_map: z.record(z.string().trim().min(1).max(100), z.string().trim().min(1).max(100)).optional(),
+    field_mapping: z.record(z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}$/),
+      z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}(:(number|boolean|user|option|array|date|adf))?$/))
+      .refine((m) => Object.keys(m).length <= 100).optional(),
+    direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
+    conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  }).strict()).max(50)
+    .refine((list) => new Set(list.map((pr) => pr.project_key)).size === list.length,
+      'Each Jira project key may appear once.').optional(),
+  project_keys: z.array(z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/)).max(50)
+    .refine((list) => new Set(list).size === list.length,
+      'Each Jira project key may appear once.').optional(),
+  field_mapping: z.record(z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}$/),
+    z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,60}(:(number|boolean|user|option|array|date|adf))?$/))
+    .refine((m) => Object.keys(m).length <= 100).optional(),
+  retry_max_attempts: z.number().int().min(1).max(20).optional(),
+  retry_base_seconds: z.number().int().min(5).max(3600).optional(),
+  dead_letter_enabled: z.boolean().optional(),
+  delete_propagation: z.boolean().optional(),
+  pull_window_minutes: z.number().int().min(5).max(10080).optional(),
   erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'generic']).optional(),
   max_items_per_run: z.number().int().min(1).max(500).optional(),
   // ERP direct activation for any ERP (FT-34): the read path/method/limit parameter, the response
@@ -257,8 +291,9 @@ const envelopeBody = z.object({
 const linkFields = {
   entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document']),
   local_id: z.string().trim().min(1).max(200),
-  external_id: z.string().trim().min(1).max(512),
+  external_id: z.string().trim().max(512).optional(),
   external_key: z.string().trim().max(200).optional(),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   direction: z.enum(['two_way', 'inbound', 'outbound']).default('two_way'),
   local_version: z.string().max(200).optional(),
   external_version: z.string().max(200).optional(),
@@ -284,6 +319,13 @@ const jiraImportBody = z.object({
   // One explicit confirmation for the writing door: apply without it writes nothing.
   confirm: z.boolean().default(false),
   rows: z.array(z.unknown()).min(1).max(500),
+  reason,
+}).strict();
+const jiraCreateBody = z.object({
+  entity_type: z.enum(['task', 'record', 'site', 'contractor', 'invoice', 'document', 'decision', 'meeting']),
+  local_id: z.string().trim().min(1).max(200),
+  project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
+  payload: z.record(z.string(), z.unknown()).default({}),
   reason,
 }).strict();
 const releaseBody = z.object({
@@ -397,23 +439,52 @@ const jiraBaseUrl = (v: unknown): string => {
 };
 const jiraProjectKey = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
-function jiraProofMac(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number): string {
+function jiraProofMac(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number,
+  identity = ''): string {
   return createHmac('sha256', key)
-    .update(['jira-activation-proof-v1', jiraBaseUrl(baseUrl), jiraProjectKey(projectKey), secret, String(exp)].join('\n'))
+    .update(['jira-activation-proof-v3', jiraBaseUrl(baseUrl), jiraProjectKey(projectKey), secret,
+      identity, String(exp)].join('\n'))
     .digest('hex');
 }
 
-export function jiraActivationProof(key: Buffer, baseUrl: string, projectKey: string, secret: string, exp: number): Json {
-  return { v: 1, exp, mac: jiraProofMac(key, baseUrl, projectKey, secret, exp) };
+/** The exact identity the connection test proved: the Basic-auth email (Jira Cloud),
+ *  and the webhook switch, callback URL and sealed webhook secret. Changing any of
+ *  them after a successful test invalidates the proof, so activation can never ride
+ *  on a test of a different identity or webhook registration. */
+export function jiraProofIdentity(config: Json, rawSecret: string | null): string {
+  const email = typeof config.auth_email === 'string' ? config.auth_email.trim().toLowerCase() : '';
+  const webhookUrl = typeof config.webhook_url === 'string' ? config.webhook_url.trim() : '';
+  // Full fingerprint: every value the test proved or activation relies on --
+  // per-project direction/conflict/maps/field mapping, global direction and
+  // conflict policy, webhook events/JQL and delete propagation. Changing any
+  // of them after the test invalidates the proof (no door rides a stale test).
+  const canonical = (v: unknown): string => (Array.isArray(v)
+    ? `[${v.map(canonical).join(',')}]`
+    : v && typeof v === 'object'
+      ? `{${Object.keys(v as Json).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as Json)[k])}`).join(',')}}`
+      : JSON.stringify(v) ?? 'null');
+  return [email, config.webhook_enabled === true ? 'webhook-on' : 'webhook-off', webhookUrl,
+    jiraSecrets(rawSecret).webhookSecret,
+    canonical({
+      projects: jiraProjects(config), direction: config.direction ?? null,
+      conflict_policy: config.conflict_policy ?? null,
+      webhook_events: config.webhook_events ?? null, webhook_jql: config.webhook_jql ?? null,
+      delete_propagation: config.delete_propagation === true,
+    })].join('\n');
 }
 
-function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: string, projectKey: string,
-  secret: string, now: number = Date.now()): boolean {
+export function jiraActivationProof(key: Buffer, baseUrl: string, projectKey: string, secret: string,
+  exp: number, identity = ''): Json {
+  return { v: 3, exp, mac: jiraProofMac(key, baseUrl, projectKey, secret, exp, identity) };
+}
+
+export function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: string, projectKey: string,
+  secret: string, identity = '', now = Date.now()): boolean {
   if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
   const { v, exp, mac } = proof as { v?: unknown; exp?: unknown; mac?: unknown };
-  if (v !== 1 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
+  if (v !== 3 || typeof exp !== 'number' || !Number.isFinite(exp) || typeof mac !== 'string') return false;
   if (exp <= now || exp - now > JIRA_ACTIVATION_PROOF_TTL_MS + 5 * 60 * 1000) return false;
-  const expected = Buffer.from(jiraProofMac(key, baseUrl, projectKey, secret, exp), 'hex');
+  const expected = Buffer.from(jiraProofMac(key, baseUrl, projectKey, secret, exp, identity), 'hex');
   const given = Buffer.from(mac, 'hex');
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
@@ -421,6 +492,15 @@ function jiraActivationProofValid(key: Buffer, proof: unknown, baseUrl: string, 
 function withoutJiraActivationProof(config: Json): Json {
   if (!(JIRA_ACTIVATION_PROOF_KEY in config)) return config;
   const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, ...rest } = config;
+  return rest;
+}
+
+/** Server-only Jira config entries (activation proof, backfill state) never
+ *  leave through a settings response; the client cannot supply them either
+ *  (configSchema is strict). */
+function withoutJiraServerState(config: Json): Json {
+  const { [JIRA_ACTIVATION_PROOF_KEY]: _proof, [JIRA_BACKFILL_KEY]: _backfill,
+    [JIRA_PULL_STATE_KEY]: _pullState, ...rest } = config;
   return rest;
 }
 
@@ -462,110 +542,115 @@ function verifyJiraWebhookSignature(webhookSecret: string, rawBody: Buffer | und
 }
 
 /** Translates one native Jira webhook payload (webhookEvent + issue{key,fields} +
- *  changelog) into the sync-inbound shape, through the stored type/status maps.
- *  Returns null when the payload carries no issue identity. */
+ *  changelog/comment/worklog/issuelink) into the sync-inbound shape through the
+ *  full semantic parser (item 263). Returns null with no issue identity. */
 function parseJiraWebhook(body: Json, config: Json): Json | null {
   const issue = (body.issue as Json) ?? {};
-  const fields = (issue.fields as Json) ?? {};
   const externalKey = typeof issue.key === 'string' ? issue.key : '';
   const externalId = typeof issue.id === 'string' || typeof issue.id === 'number' ? String(issue.id) : externalKey;
   if (!externalId && !externalKey) return null;
-  const issueType = typeof (fields.issuetype as Json)?.name === 'string'
-    ? String((fields.issuetype as Json).name) : undefined;
-  const status = typeof (fields.status as Json)?.name === 'string'
-    ? String((fields.status as Json).name) : undefined;
-  const typeMap = (config.issue_type_map as Json) ?? {};
-  const entityType = issueType
-    ? Object.entries(typeMap).find(([, v]) => v === issueType)?.[0] : undefined;
-  const statusMap = (config.status_map as Json) ?? {};
-  const localStatus = status
-    ? (Object.entries(statusMap).find(([, v]) => v === status)?.[0] ?? status) : undefined;
-  const project = (fields.project as Json) ?? {};
+  const parsed = parseJiraIssue(issue, config);
+  const typeMap = (jiraProjects(config)
+    .find((pr) => pr.project_key === parsed.project_key)?.issue_type_map
+    ?? (config.issue_type_map as Json) ?? {}) as Json;
+  const entityType = parsed.issue_type
+    ? Object.entries(typeMap).find(([, v]) => v === parsed.issue_type)?.[0] : undefined;
+  const comment = (body.comment as Json) ?? undefined;
+  const worklog = (body.worklog as Json) ?? undefined;
+  const issueLink = (body.issuelink as Json) ?? undefined;
   return {
+    ...parsed,
     event_type: typeof body.webhookEvent === 'string' ? body.webhookEvent : 'jira:issue_updated',
     external_id: externalId, external_key: externalKey || undefined,
     entity_type: entityType,
-    project_key: typeof project.key === 'string' ? project.key : undefined,
-    issue_type: issueType, status, local_status: localStatus,
-    summary: typeof fields.summary === 'string' ? fields.summary : undefined,
-    updated: typeof fields.updated === 'string' ? fields.updated : undefined,
     changelog: body.changelog ?? undefined,
-    comment: body.comment ?? undefined,
+    ...(comment ? { comment: {
+      id: String(comment.id ?? ''), external_id: String(comment.id ?? ''),
+      author: typeof (comment.author as Json)?.displayName === 'string'
+        ? String((comment.author as Json).displayName) : null,
+      body: comment.body ?? null, created: comment.created ?? null, updated: comment.updated ?? null,
+    } } : {}),
+    ...(worklog ? { worklog: {
+      id: String(worklog.id ?? ''), external_id: String(worklog.id ?? ''),
+      time_spent_seconds: Number(worklog.timeSpentSeconds) || 0,
+      started: worklog.started ?? null, comment: worklog.comment ?? null,
+    } } : {}),
+    ...(issueLink ? { issue_link: {
+      id: String(issueLink.id ?? ''), external_id: String(issueLink.id ?? ''),
+      type: typeof (issueLink.type as Json)?.name === 'string' ? String((issueLink.type as Json).name) : null,
+      inward_key: typeof (issueLink.inwardIssue as Json)?.key === 'string' ? String((issueLink.inwardIssue as Json).key) : null,
+      outward_key: typeof (issueLink.outwardIssue as Json)?.key === 'string' ? String((issueLink.outwardIssue as Json).key) : null,
+    } } : {}),
     user: typeof (body.user as Json)?.displayName === 'string'
       ? String((body.user as Json).displayName) : undefined,
     timestamp: typeof body.timestamp === 'number' ? body.timestamp : undefined,
   };
 }
 
-/** One outbound provider POST for both sync paths (manual push and the scheduled tick):
- *  resolves and pins the admin-configured https URL, sends the sealed secret only as the
- *  Authorization header, and returns the failure text or null when the provider accepted. */
-async function postProviderSync(config: Json, secret: string | null, body: Json): Promise<string | null> {
-  const url = `${(config.base_url as string).replace(/\/$/, '')}${(config.push_path as string) ?? '/sync'}`;
-  const resolved = await resolveWebhookUrl(url);
-  if ('error' in resolved) return `provider URL refused: ${resolved.error}`;
-  try {
-    const res = await requestPinnedHttpsBody(resolved.target, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` },
-      body: JSON.stringify(body),
-      timeoutMs: 10_000, maxResponseBytes: 1_000_000,
-    });
-    return res.status < 200 || res.status >= 300 ? `provider answered ${res.status}` : null;
-  } catch {
-    return 'provider request failed';
-  }
-}
-
-/** Real Jira REST API v3 push (never a generic /sync wrapper): create the issue when the link has
- *  no external key yet, otherwise update its fields and transition it to the mapped status through
- *  the transitions endpoint. Pinned https, Bearer token from the sealed secret. */
-async function jiraRestPush(config: Json, secret: string | null, body: Json): Promise<string | null> {
-  const base = (config.base_url as string).replace(/\/$/, '');
-  const payload = (body.payload as Json) ?? {};
-  const summary = typeof payload.summary === 'string' && payload.summary ? payload.summary
-    : typeof payload.title === 'string' && payload.title ? payload.title : `${body.entity_type} ${body.local_id}`;
-  const call = async (method: string, path: string, data?: Json): Promise<{ status: number; json: Json }> => {
-    const resolved = await resolveWebhookUrl(`${base}${path}`);
-    if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
-    const res = await requestPinnedHttpsBody(resolved.target, {
-      method, headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: jiraAuthHeader(config, secret) },
-      ...(data ? { body: JSON.stringify(data) } : {}), timeoutMs: 15_000, maxResponseBytes: 1_000_000,
-    });
-    let json: Json = {};
-    try { json = JSON.parse(res.body.toString('utf8')) as Json; } catch { /* empty body is fine */ }
-    return { status: res.status, json };
-  };
-  try {
-    const externalKey = typeof body.external_key === 'string' && body.external_key ? body.external_key
-      : typeof body.external_id === 'string' && body.external_id ? body.external_id : '';
-    let key = externalKey;
-    if (!key) {
-      const created = await call('POST', '/rest/api/3/issue', { fields: {
-        project: { key: config.project_key }, issuetype: { name: body.issue_type ?? 'Task' }, summary,
-      } });
-      if (created.status < 200 || created.status >= 300) return `Jira create answered ${created.status}`;
-      key = typeof created.json.key === 'string' ? created.json.key : '';
-      if (!key) return 'Jira create returned no issue key';
-    } else {
-      const updated = await call('PUT', `/rest/api/3/issue/${encodeURIComponent(key)}`, { fields: { summary } });
-      if (updated.status < 200 || updated.status >= 300) return `Jira update answered ${updated.status}`;
-    }
-    const wanted = typeof body.status === 'string' ? body.status : '';
-    if (wanted) {
-      const list = await call('GET', `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`);
-      const transitions = ((list.json.transitions as Json[]) ?? []) as Record<string, unknown>[];
-      const match = transitions.find((tr) => ((tr.to as Json)?.name as string)?.toLowerCase() === wanted.toLowerCase()
-        || (tr.name as string)?.toLowerCase() === wanted.toLowerCase());
-      if (match) {
-        const moved = await call('POST', `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`, { transition: { id: match.id } });
-        if (moved.status < 200 || moved.status >= 300) return `Jira transition answered ${moved.status}`;
+/** The one Jira transport: pinned https, sealed-secret auth, no redirects.
+ *  Manual push, scheduled sync and create-from-local all ride it (260). */
+function jiraTransport(config: Json, secret: string | null): JiraCall {
+  const base = jiraBaseUrl(config.base_url);
+  return async (method, path, data, opts) => {
+    // Bounded retry for idempotent verbs only (GET/PUT/DELETE): a 429/5xx or
+    // a dropped connection is retried twice honouring Retry-After (capped);
+    // POST create/comment/worklog/link/transition never auto-retries here --
+    // the scheduled pass retries it through the dedupe/idempotency anchors.
+    const idempotent = ['GET', 'PUT', 'DELETE'].includes(method.toUpperCase());
+    let lastError: Error | null = null;
+    for (let attempt = 0; attempt <= (idempotent ? 2 : 0); attempt += 1) {
+      try {
+        const resolved = await resolveWebhookUrl(`${base}${path}`);
+        if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+        const res = await requestPinnedHttpsBody(resolved.target, {
+          method,
+          headers: {
+            'Content-Type': 'application/json', Accept: 'application/json',
+            Authorization: jiraAuthHeader(config, secret), ...(opts?.headers ?? {}),
+          },
+          ...(opts?.body ? { body: opts.body } : data ? { body: JSON.stringify(data) } : {}),
+          timeoutMs: 20_000, maxResponseBytes: 5_000_000,
+        });
+        let json: Json = {};
+        try { json = JSON.parse(res.body.toString('utf8')) as Json; } catch { /* empty body is fine */ }
+        if (idempotent && attempt < 2 && (res.status === 429 || res.status >= 500)) {
+          const wait = Math.min(retryAfterOf(res.headers) ?? (attempt + 1), 5);
+          await new Promise((r) => { setTimeout(r, wait * 1000); });
+          continue;
+        }
+        return { status: res.status, json };
+      } catch (e) {
+        lastError = e instanceof Error ? e : new Error('Jira request failed');
+        if (!idempotent || attempt >= 2 || lastError.message.startsWith('provider URL refused')) throw lastError;
+        await new Promise((r) => { setTimeout(r, (attempt + 1) * 1000); });
       }
     }
-    return null;
-  } catch (e) {
-    return e instanceof Error ? e.message : 'Jira request failed';
+    throw lastError ?? new Error('Jira request failed');
+  };
+}
+
+/** Real Jira REST API v3 push, unified for every path (260-262): full fields,
+ *  idempotent create, visible transition failure, comments/worklogs/links/
+ *  attachments/delete/archive. Returns the bound external id/key even on
+ *  partial failure so the caller persists it and never re-creates. */
+async function jiraRestPush(config: Json, secret: string | null, body: Json): Promise<JiraPushResult> {
+  const payload: Json = { ...((body.payload as Json) ?? {}) };
+  // Delete/archive propagation is its own Settings switch, off by default:
+  // while it is off a local delete never deletes or archives the Jira issue.
+  if (config.delete_propagation !== true) {
+    delete payload.deleted; delete payload.delete;
+    delete payload.archived; delete payload.archive;
   }
+  return executeJiraPush(jiraTransport(config, secret), config, {
+    entity_type: String(body.entity_type ?? 'task'),
+    local_id: String(body.local_id ?? ''),
+    external_id: typeof body.external_id === 'string' ? body.external_id : '',
+    external_key: typeof body.external_key === 'string' ? body.external_key : '',
+    project_key: typeof body.project_key === 'string' ? body.project_key : undefined,
+    issue_type: typeof body.issue_type === 'string' ? body.issue_type : undefined,
+    status: typeof body.status === 'string' ? body.status : undefined,
+    payload: { summary: `${body.entity_type} ${body.local_id}`, ...payload },
+  });
 }
 
 /**
@@ -907,7 +992,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   async listSettings(): Promise<Json> {
     const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
     const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
-      ? { ...i, config: withoutJiraActivationProof((i.config as Json) ?? {}) } : i)) : r.items;
+      ? { ...i, config: withoutJiraServerState((i.config as Json) ?? {}) } : i)) : r.items;
     return { ...r, items };
   }
 
@@ -1001,7 +1086,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         throw problems.validation([{ path: '/config/oracle_organization_code', code: 'invalid', message: 'An Oracle organization code is required to enable the Oracle Fusion adapter.' }]);
       }
     }
-    if (b.enabled && kind === 'jira' && !b.config.project_key) {
+    if (b.enabled && kind === 'jira' && !b.config.project_key && !(b.config.projects?.length) && !(b.config.project_keys?.length)) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to enable this integration.' }]);
     }
     if (b.enabled && kind === 'erp' && !b.config.company_code) {
@@ -1128,21 +1213,38 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const stored = await this.setting('jira');
       const effectiveSecret = b.clear_secret ? null : (secretText ?? stored.secret);
       const baseUrl = jiraBaseUrl(b.config.base_url);
-      const projectKey = jiraProjectKey(b.config.project_key);
+      const projectKey = jiraProjects(b.config as Json).map((pr) => pr.project_key).join(',')
+        || jiraProjectKey(b.config.project_key);
       if (b.enabled && !effectiveSecret) {
         throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to enable this integration.' }]);
+      }
+      if (b.enabled && !jiraSecrets(effectiveSecret).apiToken) {
+        throw problems.validation([{ path: '/secret/api_token', code: 'invalid', message: 'A Jira API token is required to enable this integration; a webhook secret alone cannot sync.' }]);
+      }
+      if (baseUrl) {
+        const parsedBase: URL | null = (() => {
+          try { return new URL(baseUrl); } catch { return null; }
+        })();
+        if (!parsedBase || parsedBase.protocol !== 'https:' || parsedBase.username || parsedBase.password
+          || parsedBase.search || parsedBase.hash) {
+          throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'An https Jira base URL without embedded credentials, query or fragment is required.' }]);
+        }
       }
       const proof = stored.config[JIRA_ACTIVATION_PROOF_KEY];
       const proofValid = effectiveSecret !== null && baseUrl !== '' && projectKey !== ''
         && jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey,
-          jiraSecrets(effectiveSecret).apiToken);
+          jiraSecrets(effectiveSecret).apiToken,
+          jiraProofIdentity(b.config as Json, effectiveSecret));
       if (b.enabled && effectiveSecret !== null) {
         const connectionChanged = baseUrl !== jiraBaseUrl(stored.config.base_url)
-          || projectKey !== jiraProjectKey(stored.config.project_key)
-          || jiraSecrets(effectiveSecret).apiToken !== jiraSecrets(stored.secret).apiToken;
+          || projectKey !== (jiraProjects(stored.config).map((pr) => pr.project_key).join(',')
+            || jiraProjectKey(stored.config.project_key))
+          || jiraSecrets(effectiveSecret).apiToken !== jiraSecrets(stored.secret).apiToken
+          || jiraProofIdentity(b.config as Json, effectiveSecret)
+            !== jiraProofIdentity(stored.config, stored.secret);
         if ((!stored.enabled || connectionChanged) && !proofValid) {
           throw problems.validation([{ path: '/enabled', code: 'invalid',
-            message: 'Test the Jira connection successfully before enabling it. The test must match the base URL, project key and secret being saved and be less than 10 minutes old.' }]);
+            message: 'Test the Jira connection successfully before enabling it. The test must match the base URL, project key, auth email, webhook settings and secret being saved and be less than 10 minutes old.' }]);
         }
       }
       if (b.enabled && b.config.webhook_enabled) {
@@ -1156,6 +1258,21 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       }
       if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
+      // First-activation backfill state survives ordinary saves; pointing the
+      // connection at a different Jira instance drops it, so the new instance
+      // is backfilled in full on its first pass.
+      const backfill = stored.config[JIRA_BACKFILL_KEY];
+      if (backfill && typeof backfill === 'object' && !Array.isArray(backfill)
+        && jiraBaseUrl((backfill as Json).base_url) === baseUrl && baseUrl !== '') {
+        configToSave = { ...configToSave, [JIRA_BACKFILL_KEY]: backfill };
+      }
+      // The pull watermark survives ordinary saves the same way; a different
+      // instance drops it and owes a full pull, so nothing is skipped.
+      const pullState = stored.config[JIRA_PULL_STATE_KEY];
+      if (pullState && typeof pullState === 'object' && !Array.isArray(pullState)
+        && jiraBaseUrl((pullState as Json).base_url) === baseUrl && baseUrl !== '') {
+        configToSave = { ...configToSave, [JIRA_PULL_STATE_KEY]: pullState };
+      }
     }
     const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
@@ -1169,7 +1286,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         await this.door(Prisma.sql`SELECT zoom_oauth_clear(${b.reason}::text) AS r`);
       }
     }
-    return kind === 'jira' ? { ...saved, config: withoutJiraActivationProof((saved.config as Json) ?? {}) } : saved;
+    return kind === 'jira' ? { ...saved, config: withoutJiraServerState((saved.config as Json) ?? {}) } : saved;
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
@@ -1423,30 +1540,30 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   // ---- Jira mapping (migration 9625): the stored issue_type_map / status_map. An empty map
   // means the provider default; an unmapped value passes through unchanged. ----
-  private jiraIssueType(entityType: string, config: Json): string | undefined {
-    const map = config.issue_type_map as Record<string, string> | undefined;
-    return map && typeof map === 'object' ? map[entityType] : undefined;
+  /** The configured project for a key (per-project maps already merged over
+   *  the globals by jiraProjects), or the first configured project. */
+  private jiraProject(config: Json, projectKey?: string) {
+    const projects = jiraProjects(config);
+    return projects.find((pr) => pr.project_key === projectKey) ?? projects[0];
   }
 
-  private jiraStatus(localStatus: string, config: Json): string {
-    const map = config.status_map as Record<string, string> | undefined;
-    return map && typeof map === 'object' && typeof map[localStatus] === 'string'
-      ? (map[localStatus] as string) : localStatus;
+  private jiraIssueType(entityType: string, config: Json, projectKey?: string): string | undefined {
+    return this.jiraProject(config, projectKey)?.issue_type_map?.[entityType];
   }
 
-  private jiraLocalStatus(jiraStatus: string, config: Json): string {
-    const map = config.status_map as Record<string, string> | undefined;
-    if (map && typeof map === 'object') {
-      for (const [local, remote] of Object.entries(map)) if (remote === jiraStatus) return local;
-    }
+  private jiraStatus(localStatus: string, config: Json, projectKey?: string): string {
+    return this.jiraProject(config, projectKey)?.status_map?.[localStatus] ?? localStatus;
+  }
+
+  private jiraLocalStatus(jiraStatus: string, config: Json, projectKey?: string): string {
+    const map = this.jiraProject(config, projectKey)?.status_map ?? {};
+    for (const [local, remote] of Object.entries(map)) if (remote === jiraStatus) return local;
     return jiraStatus;
   }
 
-  private jiraEntityType(issueType: string, config: Json): string | undefined {
-    const map = config.issue_type_map as Record<string, string> | undefined;
-    if (map && typeof map === 'object') {
-      for (const [entity, remote] of Object.entries(map)) if (remote === issueType) return entity;
-    }
+  private jiraEntityType(issueType: string, config: Json, projectKey?: string): string | undefined {
+    const map = this.jiraProject(config, projectKey)?.issue_type_map ?? {};
+    for (const [entity, remote] of Object.entries(map)) if (remote === issueType) return entity;
     return undefined;
   }
 
@@ -1462,9 +1579,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.door(Prisma.sql`SELECT sync_links_json(${system}::text) AS r`);
   }
 
-  /** Pushes one link to the provider and records the result; the event log is the audit trail.
-   * For Jira the mapped issue type and status ride in the stored event payload as well as in the
-   * provider body, so the audit trail shows what was actually sent. */
+  /** Pushes one link and records the result; the event log is the delivery
+   *  record. Jira (260/264): the payload is derived from the local entity
+   *  (the derive trigger keeps link.payload current) with any explicit
+   *  caller fields layered on top, and the push is the real Jira REST
+   *  executor shared with the scheduled sync -- never base_url+push_path. */
   async pushLink(rawKind: string, linkId: string, raw: unknown): Promise<Json> {
     const system = this.syncKind(rawKind);
     parse(z.string().uuid(), linkId);
@@ -1479,41 +1598,124 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (system === 'erp' && typeof cfg.config.company_code !== 'string') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is not fully configured.' });
     }
-    // Jira (migration 9625): map the entity to its Jira issue type and the payload status to its
-    // Jira status before anything is stored or sent; unmapped values pass through unchanged.
-    const storedPayload: Json = { ...b.payload };
+    const links = await this.door(Prisma.sql`SELECT sync_links_json(${system}::text) AS r`);
+    const link = ((links.items as Json[]) ?? []).find((l) => l.id === linkId);
+    if (!link) throw problems.notFound();
+    const storedPayload: Json = { ...((link.payload as Json) ?? {}), ...b.payload };
     if (system === 'jira') {
-      const links = await this.door(Prisma.sql`SELECT sync_links_json(${system}::text) AS r`);
-      const link = ((links.items as Json[]) ?? []).find((l) => l.id === linkId);
-      if (link) {
-        const issueType = this.jiraIssueType(link.entity_type as string, cfg.config);
-        if (issueType) storedPayload.issue_type = issueType;
-        const localStatus = storedPayload.status;
-        if (typeof localStatus === 'string' && localStatus) {
-          storedPayload.status = this.jiraStatus(localStatus, cfg.config);
-        }
+      const linkProject = (link.project_key as string) ?? undefined;
+      if (this.jiraProject(cfg.config, linkProject)?.direction === 'inbound') {
+        throw new ProblemException(403, 'action_forbidden', { detail: 'This Jira project is inbound only. Change its direction in Settings to push.' });
       }
+      const issueType = this.jiraIssueType(link.entity_type as string, cfg.config, linkProject);
+      if (issueType && !storedPayload.issue_type) storedPayload.issue_type = issueType;
+      const localStatus = storedPayload.status;
+      if (typeof localStatus === 'string' && localStatus) {
+        storedPayload.status = this.jiraStatus(localStatus, cfg.config, linkProject);
+      }
+      storedPayload.idempotency_key = storedPayload.idempotency_key
+        ?? `${link.entity_type as string}:${link.local_id as string}`;
     }
-    const ev = await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
-      ${JSON.stringify(storedPayload)}::jsonb, ${b.reason}::text) AS r`);
-    // One provider-call path for the manual push and the scheduled tick alike:
-    // SAP/Oracle go through their native adapter, never the generic POST /sync.
-    // Jira keeps its carrier's generic sync POST (the scheduled tick uses the real REST
-    // push); ERP goes through the one native-aware provider path.
-    const error = system === 'jira'
-      ? (!cfg.secret || typeof cfg.config.base_url !== 'string'
-        ? 'integration is not fully configured'
-        : await postProviderSync(cfg.config, cfg.secret, {
-          system, entity_type: ev.entity_type, local_id: ev.local_id,
-          external_id: ev.external_id, external_key: ev.external_key, payload: storedPayload,
-          project_key: cfg.config.project_key,
+    const ev = system === 'jira'
+      ? await this.door(Prisma.sql`SELECT jira_sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
+          ${JSON.stringify(storedPayload)}::jsonb) AS r`)
+      : await this.door(Prisma.sql`SELECT sync_event_outbound(${linkId}::uuid, ${randomUUID()}::text,
+          ${JSON.stringify(storedPayload)}::jsonb, ${b.reason}::text) AS r`);
+    if (system === 'jira') {
+      const result = (!cfg.secret || typeof cfg.config.base_url !== 'string')
+        ? { error: 'integration is not fully configured', external_id: '', external_key: '', created: false, applied: [] as string[] }
+        : await jiraRestPush(cfg.config, cfg.secret, {
+          entity_type: link.entity_type, local_id: link.local_id,
+          external_id: link.external_id ?? '', external_key: link.external_key ?? '',
+          project_key: (link.project_key as string) ?? cfg.config.project_key,
+          payload: storedPayload,
           ...(typeof storedPayload.issue_type === 'string' ? { issue_type: storedPayload.issue_type } : {}),
           ...(typeof storedPayload.status === 'string' ? { status: storedPayload.status } : {}),
-        }))
-      : await this.pushToProvider(system, cfg, ev, storedPayload);
+        });
+      if (result.external_id || result.external_key) {
+        await this.door(Prisma.sql`SELECT jira_link_bind(${linkId}::uuid,
+          ${result.external_id || null}::text, ${result.external_key || null}::text,
+          ${(link.project_key as string) ?? this.jiraProject(cfg.config)?.project_key ?? null}::text) AS r`);
+      }
+      const marked = await this.door(Prisma.sql`SELECT jira_sync_event_mark(${ev.event_id as string}::uuid,
+        ${result.error ? 'failed' : 'sent'}::text, ${result.error ?? 'pushed'}::text) AS r`);
+      if (marked.status === 'dead_letter') {
+        await this.door(Prisma.sql`SELECT jira_dead_letter_emit(${linkId}::uuid) AS r`);
+      }
+      return { ...ev, ...marked, external_id: result.external_id || link.external_id,
+        external_key: result.external_key || link.external_key,
+        created: result.created, applied: result.applied };
+    }
+    const error = await this.pushToProvider(system, cfg, ev, storedPayload);
     const marked = await this.door(Prisma.sql`SELECT sync_event_mark(${ev.event_id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`);
     return { ...ev, ...marked };
+  }
+
+  /** Creates (or returns) the Jira issue for a local entity with no external
+   *  id yet (261): claim the link first as the idempotency anchor, push
+   *  through the one REST executor, bind the returned key on the link even
+   *  on partial failure, and record the delivery. A retry updates the same
+   *  issue; it never creates a second one. */
+  async jiraCreateIssue(raw: unknown): Promise<Json> {
+    await this.listSettings();
+    const b = parse(jiraCreateBody, raw);
+    const cfg = await this.setting('jira');
+    if (!cfg.enabled || !cfg.secret || typeof cfg.config.base_url !== 'string') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'Jira is off or not configured. A System Admin enables it in Settings first.' });
+    }
+    if (cfg.config.direction === 'inbound') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This integration is inbound only. Change its direction in Settings to create.' });
+    }
+    if (this.jiraProject(cfg.config, b.project_key)?.direction === 'inbound') {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This Jira project is inbound only. Change its direction in Settings to create.' });
+    }
+    const payload: Json = { ...b.payload,
+      idempotency_key: (b.payload.idempotency_key as string) ?? `${b.entity_type}:${b.local_id}` };
+    const issueType = this.jiraIssueType(b.entity_type, cfg.config, b.project_key);
+    if (issueType && !payload.issue_type) payload.issue_type = issueType;
+    if (typeof payload.status === 'string' && payload.status) {
+      payload.status = this.jiraStatus(payload.status, cfg.config, b.project_key);
+    }
+    const link = await this.door(Prisma.sql`SELECT jira_link_claim(
+      ${JSON.stringify({ entity_type: b.entity_type, local_id: b.local_id,
+        project_key: b.project_key ?? this.jiraProject(cfg.config)?.project_key, payload })}::jsonb,
+      ${b.reason}::text) AS r`);
+    return this.pushLink('jira', link.id as string, { payload, reason: b.reason });
+  }
+
+  /** Legacy mirror read, inside the new engine (263): the mirrored project
+   *  issues and the mirror status, no env and no parallel engine. */
+  async jiraIssues(): Promise<Json> {
+    await this.listSettings();
+    return this.door(Prisma.sql`SELECT jira_issues_json() AS r`);
+  }
+
+  async jiraConnectionStatus(): Promise<Json> {
+    await this.listSettings();
+    const s = await this.setting('jira');
+    const mirror = await this.door(Prisma.sql`SELECT jira_sync_info_json() AS r`);
+    return {
+      enabled: s.enabled,
+      connected: Boolean(s.enabled && s.secret && typeof s.config.base_url === 'string'),
+      base_url: typeof s.config.base_url === 'string' ? s.config.base_url : null,
+      projects: jiraProjects(s.config).map((pr) => pr.project_key),
+      direction: (s.config.direction as string) ?? 'two_way',
+      conflict_policy: (s.config.conflict_policy as string) ?? 'manual',
+      // First-activation backfill, per project: pending projects pull in
+      // full on the first pass after activation; done ones carry when and
+      // how many issues the full pull saw.
+      backfill: jiraProjects(s.config).map((pr) => {
+        const done = jiraBackfillDone(s.config, jiraBaseUrl(s.config.base_url))[pr.project_key];
+        return {
+          project_key: pr.project_key,
+          status: pr.direction === 'outbound' ? 'not_applicable' : done ? 'done' : 'pending',
+          completed_at: done?.completed_at ?? null,
+          total: done?.total ?? null,
+        };
+      }),
+      mirror,
+    };
   }
 
   /**
@@ -1523,9 +1725,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    */
   private async pushToProvider(system: 'erp' | 'jira', s: { config: Json; secret: string | null },
     ev: Json, payload: Json): Promise<string | null> {
-    const authHeaders = system === 'erp'
-      ? erpAuthHeaders(erpAuthFromConfig(s.config), s.secret)
-      : { authorization: `Bearer ${s.secret}` };
+    if (system === 'jira') {
+      const result = await jiraRestPush(s.config, s.secret, {
+        entity_type: ev.entity_type, local_id: ev.local_id,
+        external_id: ev.external_id ?? '', external_key: ev.external_key ?? '',
+        project_key: s.config.project_key, payload,
+      });
+      return result.error;
+    }
+    const authHeaders = erpAuthHeaders(erpAuthFromConfig(s.config), s.secret);
     const needsSecret = system !== 'erp' || erpAuthFromConfig(s.config).type !== 'none';
     if ((needsSecret && !s.secret) || typeof s.config.base_url !== 'string') return 'integration is not fully configured';
     if (system === 'erp' && typeof s.config.company_code !== 'string') return 'integration is not fully configured';
@@ -1546,7 +1754,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         body: JSON.stringify({
           system, entity_type: ev.entity_type, local_id: ev.local_id,
           external_id: ev.external_id, external_key: ev.external_key, payload,
-          ...(system === 'jira' ? { project_key: s.config.project_key, ...(typeof payload.issue_type === 'string' ? { issue_type: payload.issue_type } : {}), ...(typeof payload.status === 'string' ? { status: payload.status } : {}) } : { company_code: s.config.company_code, provider: typeof s.config.erp_provider === 'string' ? s.config.erp_provider : 'generic' }),
+          company_code: s.config.company_code, provider: typeof s.config.erp_provider === 'string' ? s.config.erp_provider : 'generic',
         }),
       });
       if (!res.ok) return `provider answered ${res.status}`;
@@ -1625,6 +1833,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    */
   async runSyncTick(rawKind?: string): Promise<{ systems: ExtSyncTickResult[] }> {
     // ERP only: Jira's scheduled pass is the jira_sync registry tick (direction, pull, run record).
+    // The generic push-only path would lose the returned Jira key binding,
+    // status mapping and pull, so a jira kind here delegates to that pass.
+    if (rawKind === 'jira') {
+      await this.jiraSyncTick();
+      return { systems: [{ system: 'jira', due: 0, pushed: 0, failed: 0, skipped: null }] };
+    }
     const systems = rawKind === undefined ? (['erp'] as const) : [this.syncKind(rawKind)];
     const out: ExtSyncTickResult[] = [];
     for (const system of systems) {
@@ -1701,6 +1915,17 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (system === 'jira') {
       const s = await this.setting('jira', true);
       const policy = (s.config.conflict_policy as string) ?? 'manual';
+      const hookProject = typeof body.project_key === 'string' ? body.project_key
+        : typeof body.external_key === 'string' && body.external_key.includes('-')
+          ? body.external_key.split('-')[0] : undefined;
+      const configuredProjects = jiraProjects(s.config).map((pr) => pr.project_key);
+      if (configuredProjects.length && hookProject && !configuredProjects.includes(hookProject)) {
+        throw problems.validation([{ path: '/external_key', code: 'invalid',
+          message: 'The Jira webhook issue belongs to another project.' }]);
+      }
+      if (this.jiraProject(s.config, hookProject)?.direction === 'outbound') {
+        throw new ProblemException(403, 'action_forbidden', { detail: 'This Jira project is outbound only. Change its direction in Settings to receive.' });
+      }
       const incoming = (body.payload as Json) ?? {};
       const fields = (incoming.fields as Json) ?? {};
       const remoteIssueType = typeof body.issue_type === 'string' ? body.issue_type
@@ -2461,7 +2686,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const bad = await checkWebhookUrl(webhookUrl);
     if (bad) return `provider URL refused: ${bad}`;
     try {
-      const res = await fetch(webhookUrl, {
+      const res = await this.pinnedFetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -3367,67 +3592,120 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       });
     }
     const baseUrl = typeof config.base_url === 'string' ? config.base_url : '';
-    const projectKey = typeof config.project_key === 'string' ? config.project_key : '';
+    const projects = jiraProjects(config);
+    const projectKey = projects.map((pr) => pr.project_key).join(',');
     if (!baseUrl) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to test this integration.' }]);
     }
-    if (!projectKey) {
+    if (!projects.length) {
       throw problems.validation([{ path: '/config/project_key', code: 'invalid', message: 'A project key is required to test this integration.' }]);
     }
     if (!secret) {
       throw problems.validation([{ path: '/secret', code: 'invalid', message: 'A secret is required to test this integration.' }]);
     }
     const testedAt = new Date().toISOString();
-    const url = `${baseUrl.replace(/\/$/, '')}/rest/api/3/project/${encodeURIComponent(projectKey)}`;
-    const resolved = await resolveWebhookUrl(url);
-    if ('error' in resolved) {
-      await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
-      return { ok: false, project_key: projectKey, error: `provider URL refused: ${resolved.error}`, tested_at: testedAt };
+    // 265: the test proves, per configured project, project read, issue
+    // search (read), create metadata (create permission + issue types) and
+    // project statuses (transition targets); with the webhook on it also
+    // proves webhook registration read. Any failure is named, never silent,
+    // and no activation proof is stored.
+    const checks: { name: string; project_key: string; ok: boolean; status: number | null; detail: string }[] = [];
+    const call = jiraTransport(config, secret);
+    const probe = async (name: string, key: string, path: string): Promise<Json> => {
+      try {
+        const r = await call('GET', path);
+        const okCheck = r.status >= 200 && r.status < 300;
+        checks.push({ name, project_key: key, ok: okCheck, status: r.status,
+          detail: okCheck ? 'ok' : `provider answered ${r.status}` });
+        return r.json;
+      } catch (e) {
+        checks.push({ name, project_key: key, ok: false, status: null,
+          detail: e instanceof Error ? e.message : 'provider request failed' });
+        return {};
+      }
+    };
+    let name: string | undefined;
+    for (const project of projects) {
+      const key = encodeURIComponent(project.project_key);
+      const projectJson = await probe('project_read', project.project_key, `/rest/api/3/project/${key}`);
+      if (!name && typeof projectJson.name === 'string') name = projectJson.name;
+      try {
+        const page = await jiraSearchPage(call, `project = ${project.project_key}`, 'key', 1);
+        const okCheck = page.status >= 200 && page.status < 300;
+        checks.push({ name: 'issue_read', project_key: project.project_key, ok: okCheck,
+          status: page.status, detail: okCheck ? 'ok' : `provider answered ${page.status}` });
+      } catch (e) {
+        checks.push({ name: 'issue_read', project_key: project.project_key, ok: false, status: null,
+          detail: e instanceof Error ? e.message : 'provider request failed' });
+      }
+      const meta = await probe('issue_create', project.project_key,
+        `/rest/api/3/issue/createmeta?projectKeys=${key}`);
+      const metaTypes = new Set<string>();
+      for (const pr of (Array.isArray(meta.projects) ? meta.projects as Json[] : [])) {
+        for (const t of (Array.isArray(pr.issuetypes) ? pr.issuetypes as Json[] : [])) {
+          if (typeof t.name === 'string') metaTypes.add(t.name);
+        }
+      }
+      for (const wanted of Object.values(project.issue_type_map ?? {})) {
+        if (metaTypes.size && !metaTypes.has(wanted)) {
+          checks.push({ name: 'issue_type', project_key: project.project_key, ok: false, status: null,
+            detail: `mapped issue type "${wanted}" does not exist in this project` });
+        }
+      }
+      const statuses = await probe('transition', project.project_key, `/rest/api/3/project/${key}/statuses`);
+      const statusNames = new Set<string>();
+      const collectStatuses = (v: unknown): void => {
+        if (Array.isArray(v)) { v.forEach(collectStatuses); return; }
+        if (v && typeof v === 'object') {
+          const o = v as Json;
+          if (typeof o.name === 'string' && Array.isArray(o.statuses)) collectStatuses(o.statuses);
+          else if (typeof o.name === 'string') statusNames.add(o.name);
+          Object.values(o).forEach(collectStatuses);
+        }
+      };
+      collectStatuses(statuses);
+      for (const wanted of Object.values(project.status_map ?? {})) {
+        if (statusNames.size && !statusNames.has(wanted)) {
+          checks.push({ name: 'status', project_key: project.project_key, ok: false, status: null,
+            detail: `mapped status "${wanted}" does not exist in this project` });
+        }
+      }
     }
+    if (config.webhook_enabled === true) {
+      await probe('webhook', projectKey, '/rest/api/3/webhook');
+    }
+    const failed = checks.filter((c) => !c.ok);
+    if (failed.length) {
+      await this.jiraClearActivationProof(baseUrl, projectKey, secret, jiraProofIdentity(config, secret), b.reason);
+      return { ok: false, project_key: projects[0]?.project_key, projects: projects.map((pr) => pr.project_key),
+        checks, error: `Jira connection test failed: ${failed.map((c) => `${c.name} (${c.project_key}): ${c.detail}`).join('; ')}`,
+        tested_at: testedAt };
+    }
+    const proofExpiresAt = Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS;
     try {
-      const res = await requestPinnedHttpsBody(resolved.target, {
-        method: 'GET',
-        headers: { Authorization: jiraAuthHeader(config, secret), Accept: 'application/json' },
-        timeoutMs: 10_000, maxResponseBytes: 1_000_000,
-      });
-      if (res.status < 200 || res.status >= 300) {
-        await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
-        return { ok: false, project_key: projectKey, status: res.status, error: `provider answered ${res.status}`, tested_at: testedAt };
-      }
-      let name: string | undefined;
-      try {
-        const data = JSON.parse(res.body.toString('utf8')) as Json;
-        if (typeof data.name === 'string') name = data.name;
-      } catch { /* a 2xx with a non-JSON body still proves the connection */ }
-      const proofExpiresAt = Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS;
-      try {
-        // Persist the proof against the freshest stored row, preserving its enabled state,
-        // config and sealed secret; only the server-only proof entry changes.
-        const fresh = await this.setting('jira');
-        const freshConfig = { ...withoutJiraActivationProof(fresh.config),
-          [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, jiraSecrets(secret).apiToken, proofExpiresAt) };
-        await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
-          ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${b.reason}::text) AS r`);
-      } catch {
-        return { ok: false, project_key: projectKey, tested_at: testedAt,
-          error: 'the connection test succeeded but its activation proof could not be stored; test again' };
-      }
-      return { ok: true, project_key: projectKey, ...(name ? { project_name: name } : {}), status: res.status,
-        tested_at: testedAt, activation_proof_expires_at: new Date(proofExpiresAt).toISOString() };
+      const fresh = await this.setting('jira');
+      const freshConfig = { ...withoutJiraActivationProof(fresh.config),
+        [JIRA_ACTIVATION_PROOF_KEY]: jiraActivationProof(this.encKey(), baseUrl, projectKey, jiraSecrets(secret).apiToken, proofExpiresAt, jiraProofIdentity(config, secret)) };
+      await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
+        ${JSON.stringify(freshConfig)}::jsonb, ${null}::text, false::boolean, ${b.reason}::text) AS r`);
     } catch {
-      await this.jiraClearActivationProof(baseUrl, projectKey, secret, b.reason);
-      return { ok: false, project_key: projectKey, error: 'provider request failed', tested_at: testedAt };
+      return { ok: false, project_key: projects[0]?.project_key, checks, tested_at: testedAt,
+        error: 'the connection test succeeded but its activation proof could not be stored; test again' };
     }
+    return { ok: true, project_key: projects[0]?.project_key,
+      projects: projects.map((pr) => pr.project_key), checks,
+      ...(name ? { project_name: name } : {}), status: 200,
+      tested_at: testedAt, activation_proof_expires_at: new Date(proofExpiresAt).toISOString() };
   }
 
   /** A failed test of the exact connection an earlier proof covers revokes that proof, so a
    *  stale success can never activate a connection that has just failed. Best effort: the
    *  failure result is returned either way and activation still fails closed without a proof. */
-  private async jiraClearActivationProof(baseUrl: string, projectKey: string, secret: string, reason: string): Promise<void> {
+  private async jiraClearActivationProof(baseUrl: string, projectKey: string, secret: string, identity: string, reason: string): Promise<void> {
     try {
       const fresh = await this.setting('jira');
       const proof = fresh.config[JIRA_ACTIVATION_PROOF_KEY];
-      if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, jiraSecrets(secret).apiToken)) return;
+      if (!jiraActivationProofValid(this.encKey(), proof, baseUrl, projectKey, jiraSecrets(secret).apiToken, identity)) return;
       await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, ${fresh.enabled}::boolean,
         ${JSON.stringify(withoutJiraActivationProof(fresh.config))}::jsonb, ${null}::text, false::boolean, ${reason}::text) AS r`);
     } catch { /* the failed test result stands; no proof is created here */ }
@@ -3455,8 +3733,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (!parsed) {
       throw problems.validation([{ path: '/issue', code: 'invalid', message: 'The Jira webhook payload carries no issue identity.' }]);
     }
-    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : '';
-    if (projectKey && typeof parsed.project_key === 'string' && parsed.project_key !== projectKey) {
+    const projectKeys = jiraProjects(s.config).map((pr) => pr.project_key);
+    if (projectKeys.length && typeof parsed.project_key === 'string' && parsed.project_key
+      && !projectKeys.includes(parsed.project_key)) {
       throw problems.validation([{ path: '/issue/fields/project/key', code: 'invalid',
         message: 'The Jira webhook issue belongs to another project.' }]);
     }
@@ -3465,13 +3744,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       return { ok: true, ignored: true, event_type: parsed.event_type };
     }
     const policy = (s.config.conflict_policy as string) ?? 'manual';
+    // Webhook payloads embed first-page comments/worklogs too: complete them
+    // through the same enrichment before the inbound door applies anything.
+    let fullParsed = parsed;
+    const rawIssue = (body as Json).issue as Json | undefined;
+    if (rawIssue && typeof rawIssue === 'object') {
+      const enriched = parseJiraIssue(
+        await enrichJiraIssue(jiraTransport(s.config, s.secret), rawIssue), s.config);
+      fullParsed = { ...parsed, comments: enriched.comments, worklogs: enriched.worklogs };
+    }
     const payload = {
       system: 'jira', event_type: parsed.event_type,
       external_id: parsed.external_id, external_key: parsed.external_key,
+      project_key: parsed.project_key,
       entity_type: parsed.entity_type,
       external_version: parsed.updated,
       dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
-      payload: { ...parsed, webhook_identifier: identifier ?? null },
+      payload: { ...fullParsed, webhook_identifier: identifier ?? null },
     };
     return this.doorJob(Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(payload)}::jsonb, ${policy}::text) AS r`, 'sync_inbound');
   }
@@ -3528,9 +3817,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const events = Array.isArray(s.config.webhook_events) && s.config.webhook_events.length
       ? s.config.webhook_events as string[]
       : ['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted'];
-    const projectKey = typeof s.config.project_key === 'string' ? s.config.project_key : '';
+    const projectKeys = jiraProjects(s.config).map((pr) => pr.project_key);
     const jql = typeof s.config.webhook_jql === 'string' && s.config.webhook_jql
-      ? s.config.webhook_jql : (projectKey ? `project = ${projectKey}` : undefined);
+      ? s.config.webhook_jql
+      : (projectKeys.length === 1 ? `project = ${projectKeys[0]}`
+        : projectKeys.length > 1 ? `project in (${projectKeys.join(', ')})` : undefined);
     const r = await this.jiraRestCall('POST', '/rest/api/3/webhook', {
       url, secret: webhookSecret,
       webhooks: [{ events, ...(jql ? { jqlFilter: jql } : {}) }],
@@ -3562,6 +3853,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const b = parse(z.object({ reason }).strict(), raw);
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save('jira'::text, false::boolean,
       '{}'::jsonb, ${null}::text, true::boolean, ${b.reason}::text) AS r`);
+    // Complete deletion: the framework mirror row (config + sealed secret
+    // copy) goes too, so nothing can revive the connection from that surface.
+    const mirror = await this.door(Prisma.sql`SELECT intfw_connection_for('jira'::text) AS r`)
+      .catch(() => ({ found: false } as Json));
+    if (mirror.found === true) {
+      await this.door(Prisma.sql`SELECT intfw_connection_delete('jira'::text, ${b.reason}::text) AS r`);
+    }
     return { ...saved, kind: 'jira', enabled: false, config: {}, has_secret: false, deleted: true };
   }
 
@@ -3574,7 +3872,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       template: 'jira-import',
       version: 1,
       system: 'jira',
-      project_key: typeof s.config.project_key === 'string' ? s.config.project_key : null,
+      project_key: jiraProjects(s.config)[0]?.project_key ?? null,
+      projects: jiraProjects(s.config).map((pr) => pr.project_key),
       fields: [
         { name: 'entity_type', required: true, type: 'enum', values: ['task', 'record', 'site', 'contractor', 'invoice', 'document'] },
         { name: 'local_id', required: true, type: 'string', max_length: 200 },
@@ -3603,8 +3902,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     await this.listSettings();
     const b = parse(jiraImportBody, raw);
     const s = await this.setting('jira');
-    const configured = typeof s.config.project_key === 'string' ? s.config.project_key : '';
-    if (!configured || b.project_key !== configured) {
+    const configuredProjects = jiraProjects(s.config).map((pr) => pr.project_key);
+    const configured = configuredProjects.includes(b.project_key) ? b.project_key : '';
+    if (!configured) {
       throw problems.validation([{ path: '/project_key', code: 'invalid', message: 'The file belongs to another Jira project; nothing was applied.' }]);
     }
     const existing = await this.door(Prisma.sql`SELECT sync_links_json('jira'::text) AS r`);
@@ -3738,34 +4038,53 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const changed = typeof link.local_version === 'string' && link.local_version !== ''
         && typeof link.last_synced_at === 'string' && typeof link.updated_at === 'string'
         && (link.updated_at as string) > (link.last_synced_at as string);
-      if (linkDir === 'inbound' || linkStatus === 'paused' || linkStatus === 'conflict'
+      const retryDue = !link.next_retry_at
+        || (typeof link.next_retry_at === 'string' && link.next_retry_at <= new Date().toISOString());
+      const linkProject = (link.project_key as string) ?? undefined;
+      if (linkDir === 'inbound' || this.jiraProject(s.config, linkProject)?.direction === 'inbound'
+        || linkStatus === 'paused' || linkStatus === 'conflict'
+        || link.dead_letter_at || !retryDue
         || (linkStatus !== 'linked' && linkStatus !== 'error' && !(linkStatus === 'synced' && changed))) {
         counts.push_skipped = (counts.push_skipped ?? 0) + 1;
         continue;
       }
       try {
-        const payloadBase = (link.payload as Json) ?? {};
-        const mapped: Json = { ...payloadBase };
-        const issueType = this.jiraIssueType(link.entity_type as string, s.config);
-        if (issueType) mapped.issue_type = issueType;
+        // 264: the derived payload the trigger stamped on the link.
+        const mapped: Json = { ...((link.payload as Json) ?? {}) };
+        const issueType = this.jiraIssueType(link.entity_type as string, s.config, linkProject);
+        if (issueType && !mapped.issue_type) mapped.issue_type = issueType;
         if (typeof mapped.status === 'string' && mapped.status) {
-          mapped.status = this.jiraStatus(mapped.status as string, s.config);
+          mapped.status = this.jiraStatus(mapped.status as string, s.config, linkProject);
         }
+        mapped.idempotency_key = mapped.idempotency_key
+          ?? `${link.entity_type as string}:${link.local_id as string}`;
         const ev = await this.jiraSyncDoor(
           Prisma.sql`SELECT jira_sync_event_outbound(${link.id as string}::uuid,
             ${`jira-sync:${runId}:${link.id as string}`}::text, ${JSON.stringify(mapped)}::jsonb) AS r`, tick);
-        const error = await jiraRestPush(s.config, s.secret, {
-          system: 'jira', entity_type: ev.entity_type, local_id: ev.local_id,
-          external_id: ev.external_id, external_key: ev.external_key, payload: mapped,
-          project_key: s.config.project_key,
+        const result = await jiraRestPush(s.config, s.secret, {
+          entity_type: link.entity_type, local_id: link.local_id,
+          external_id: link.external_id ?? '', external_key: link.external_key ?? '',
+          project_key: (link.project_key as string) ?? s.config.project_key,
+          payload: mapped,
           ...(typeof mapped.issue_type === 'string' ? { issue_type: mapped.issue_type } : {}),
           ...(typeof mapped.status === 'string' ? { status: mapped.status } : {}),
         });
-        await this.jiraSyncDoor(
+        if (result.external_id || result.external_key) {
+          await this.jiraSyncDoor(Prisma.sql`SELECT jira_link_bind(${link.id as string}::uuid,
+            ${result.external_id || null}::text, ${result.external_key || null}::text,
+            ${(link.project_key as string) ?? this.jiraProject(s.config)?.project_key ?? null}::text) AS r`, tick);
+        }
+        const marked = await this.jiraSyncDoor(
           Prisma.sql`SELECT jira_sync_event_mark(${ev.event_id as string}::uuid,
-            ${error ? 'failed' : 'sent'}::text, ${error ?? 'pushed'}::text) AS r`, tick);
-        if (error) counts.push_failed = (counts.push_failed ?? 0) + 1;
-        else counts.pushed = (counts.pushed ?? 0) + 1;
+            ${result.error ? 'failed' : 'sent'}::text, ${result.error ?? 'pushed'}::text) AS r`, tick);
+        if (result.error) {
+          counts.push_failed = (counts.push_failed ?? 0) + 1;
+          if (marked.status === 'dead_letter') {
+            counts.dead_letter = (counts.dead_letter ?? 0) + 1;
+            await this.jiraSyncDoor(
+              Prisma.sql`SELECT jira_dead_letter_emit(${link.id as string}::uuid) AS r`, tick);
+          }
+        } else counts.pushed = (counts.pushed ?? 0) + 1;
       } catch {
         counts.push_failed = (counts.push_failed ?? 0) + 1;
       }
@@ -3773,87 +4092,183 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   /**
-   * Pulls the Jira issues updated inside the last sync interval and applies each through the
-   * policy-aware inbound door. An issue already at the stored external version is unchanged
-   * and skipped; a provider failure is counted and never aborts the pass.
+   * Pulls every configured project with pagination and the full semantic
+   * field set (263), mirrors the issues (the legacy read capability, inside
+   * this engine), and applies each through the policy-aware inbound door
+   * onto the local entity. Dedupe is issue+version, so a re-pull of an
+   * unchanged issue is a duplicate, never a second apply. A provider
+   * failure is counted and named in the run, never silent.
+   *
+   * No record can fall out of the pull: the lookback is anchored on the
+   * per-project watermark (the start of the last fully drained pull) minus
+   * the configured overlap window, never on now, so downtime longer than
+   * the window widens the lookback instead of dropping issues. The per-run
+   * cap counts only records actually processed (applied/conflict/local
+   * wins); unchanged and duplicate records are paged past without consuming
+   * it, and when the cap stops a pass mid-span the watermark is left where
+   * it was, so the next pass re-scans the same span and reaches the rest.
+   * The watermark advances only when every page drained without failure.
+   * A project with no watermark for this base URL (first activation, a
+   * changed instance, or a connection predating the watermark) pulls in
+   * full; the backfill mark still records that first full pull per project.
    */
   private async jiraSyncPull(
     s: { config: Json; secret: string | null }, runId: string, policy: string,
     counts: Record<string, number>, tick: boolean,
   ): Promise<void> {
-    const baseUrl = (s.config.base_url as string).replace(/\/$/, '');
-    const projectKey = s.config.project_key as string;
+    void runId;
     const interval = typeof s.config.sync_interval_minutes === 'number' ? s.config.sync_interval_minutes : 60;
-    const jql = `project = ${projectKey} AND updated >= -${interval}m ORDER BY updated ASC`;
-    const url = `${baseUrl}/rest/api/3/search?jql=${encodeURIComponent(jql)}&maxResults=100&fields=key,issuetype,status,updated`;
-    const resolved = await resolveWebhookUrl(url);
-    if ('error' in resolved) {
-      counts.pull_error = (counts.pull_error ?? 0) + 1;
-      return;
-    }
-    let data: Json;
-    try {
-      const res = await requestPinnedHttpsBody(resolved.target, {
-        method: 'GET',
-        headers: { Authorization: jiraAuthHeader(s.config, s.secret), Accept: 'application/json' },
-        timeoutMs: 15_000, maxResponseBytes: 1_000_000,
-      });
-      if (res.status < 200 || res.status >= 300) {
-        counts.pull_error = (counts.pull_error ?? 0) + 1;
-        return;
-      }
-      try { data = JSON.parse(res.body.toString('utf8')) as Json; } catch { data = {}; }
-    } catch {
-      counts.pull_error = (counts.pull_error ?? 0) + 1;
-      return;
-    }
+    // Overlap window (settings-driven): re-scanned behind the watermark on
+    // every pass; dedupe/unchanged make the overlap harmless.
+    const windowMinutes = typeof s.config.pull_window_minutes === 'number'
+      ? s.config.pull_window_minutes : Math.max(interval * 2, 60);
+    const maxItems = typeof s.config.max_items_per_run === 'number' ? s.config.max_items_per_run : 500;
+    const baseUrl = jiraBaseUrl(s.config.base_url);
+    const pendingBackfill = new Set(jiraBackfillPending(s.config, baseUrl));
+    const call = jiraTransport(s.config, s.secret);
     const links = await this.jiraSyncDoor(Prisma.sql`SELECT jira_sync_links_json() AS r`, tick);
     const byExternal = new Map<string, Record<string, unknown>>();
     for (const l of (((links.items as Json[]) ?? []) as Record<string, unknown>[])) {
-      byExternal.set(l.external_id as string, l);
+      if (typeof l.external_id === 'string') byExternal.set(l.external_id, l);
+      if (typeof l.external_key === 'string') byExternal.set(l.external_key, l);
     }
-    const issues = ((data.issues as Json[]) ?? []) as Record<string, unknown>[];
-    counts.pulled = (counts.pulled ?? 0) + issues.length;
-    for (const issue of issues) {
-      const fields = (issue.fields as Json) ?? {};
-      const issueId = typeof issue.id === 'string' ? issue.id : typeof issue.key === 'string' ? issue.key : '';
-      if (!issueId) continue;
-      const stored = byExternal.get(issueId);
-      const updated = typeof fields.updated === 'string' ? fields.updated : undefined;
-      if (stored && updated && stored.external_version === updated) {
-        counts.unchanged = (counts.unchanged ?? 0) + 1;
-        continue;
+    for (const project of jiraProjects(s.config)) {
+      const projectPolicy = project.conflict_policy ?? policy;
+      if (project.direction === 'outbound') continue;
+      const backfill = pendingBackfill.has(project.project_key);
+      const pullStartedAt = new Date();
+      const lookback = backfill ? null
+        : jiraPullLookbackMinutes(s.config, baseUrl, project.project_key, windowMinutes, pullStartedAt.getTime());
+      const jql = lookback === null
+        ? `project = ${project.project_key} ORDER BY updated ASC, key ASC`
+        : `project = ${project.project_key} AND updated >= -${lookback}m ORDER BY updated ASC, key ASC`;
+      const fields = jiraPullFields(s.config, project.project_key);
+      let cursor: JiraSearchCursor | null = {};
+      let projectPulled = 0;
+      let projectProcessed = 0;
+      let projectFailed = false;
+      let capped = false;
+      while (cursor && !capped) {
+        let page;
+        try {
+          page = await jiraSearchPage(call, jql, fields, 100, cursor);
+        } catch {
+          counts.pull_error = (counts.pull_error ?? 0) + 1;
+          projectFailed = true;
+          break;
+        }
+        if (page.status < 200 || page.status >= 300) {
+          counts.pull_error = (counts.pull_error ?? 0) + 1;
+          projectFailed = true;
+          break;
+        }
+        const issues = page.issues as Record<string, unknown>[];
+        if (!issues.length) { cursor = page.next; break; }
+        const mirror: Json[] = [];
+        for (const issue of issues) {
+          const parsed = parseJiraIssue(issue, s.config);
+          const issueId = String(parsed.external_id ?? '');
+          if (!issueId) continue;
+          counts.pulled = (counts.pulled ?? 0) + 1;
+          projectPulled += 1;
+          mirror.push({
+            issue_key: parsed.external_key, external_id: parsed.external_id, project_key: project.project_key,
+            summary: parsed.summary, status: parsed.status,
+            assignee: parsed.assignee, jira_updated_at: parsed.updated,
+          });
+          const stored = byExternal.get(issueId)
+            ?? (typeof parsed.external_key === 'string' ? byExternal.get(parsed.external_key) : undefined);
+          const updated = typeof parsed.updated === 'string' ? parsed.updated : undefined;
+          if (stored && updated && stored.external_version === updated) {
+            counts.unchanged = (counts.unchanged ?? 0) + 1;
+            continue;
+          }
+          // The cap bounds work actually processed, never records seen:
+          // unchanged/duplicate records above and below page past it, and a
+          // capped pass leaves the watermark unadvanced (below), so the
+          // records past the cap are reached by the next pass, not dropped.
+          if (projectProcessed >= maxItems) { capped = true; break; }
+          // Complete comments/worklogs: embedded lists are first-page only.
+          let full = parsed;
+          try {
+            full = parseJiraIssue(await enrichJiraIssue(call, issue), s.config);
+            counts.enriched = (counts.enriched ?? 0) + 1;
+          } catch {
+            counts.pull_error = (counts.pull_error ?? 0) + 1;
+            projectFailed = true;
+            continue;
+          }
+          const body = {
+            system: 'jira', event_type: 'issue_updated',
+            external_id: issueId, external_key: parsed.external_key,
+            project_key: project.project_key,
+            entity_type: typeof parsed.issue_type === 'string'
+              ? this.jiraEntityType(parsed.issue_type, s.config, project.project_key) : undefined,
+            local_id: stored ? (stored.local_id as string) : undefined,
+            external_version: updated,
+            base_version: stored ? (stored.external_version as string | undefined) : undefined,
+            dedup_key: `jira-pull:${issueId}:${updated ?? 'unknown'}`,
+            payload: full,
+          };
+          try {
+            const r = await this.jiraSyncDoor(
+              Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(body)}::jsonb, ${projectPolicy}::text) AS r`, tick);
+            if (r.duplicate === true) counts.duplicates = (counts.duplicates ?? 0) + 1;
+            else {
+              projectProcessed += 1;
+              if (r.status === 'conflict') counts.conflicts = (counts.conflicts ?? 0) + 1;
+              else if (typeof r.note === 'string' && (r.note as string).startsWith('unlinked')) counts.unlinked = (counts.unlinked ?? 0) + 1;
+              else if (typeof r.note === 'string' && (r.note as string).includes('local version kept')) counts.local_wins = (counts.local_wins ?? 0) + 1;
+              else counts.applied = (counts.applied ?? 0) + 1;
+              // The inbound door created/bound the link (an unlinked issue
+              // now applies onto its mirror link): remember it so a later
+              // page of this same pass sees the stored version.
+              if (typeof r.link_id === 'string') {
+                const bound = { local_id: stored?.local_id ?? parsed.external_key, external_version: updated };
+                byExternal.set(issueId, bound);
+                if (typeof parsed.external_key === 'string') byExternal.set(parsed.external_key, bound);
+              }
+            }
+          } catch {
+            counts.pull_error = (counts.pull_error ?? 0) + 1;
+            projectFailed = true;
+          }
+        }
+        if (mirror.length) {
+          try {
+            await this.jiraSyncDoor(
+              Prisma.sql`SELECT jira_mirror_upsert(${JSON.stringify(mirror)}::jsonb) AS r`, tick);
+            counts.mirrored = (counts.mirrored ?? 0) + mirror.length;
+          } catch {
+            counts.pull_error = (counts.pull_error ?? 0) + 1;
+            projectFailed = true;
+          }
+        }
+        cursor = page.next;
       }
-      const issuetype = (fields.issuetype as Json)?.name;
-      const remoteStatus = (fields.status as Json)?.name;
-      const payload: Json = {
-        status: remoteStatus, issue_type: issuetype, key: issue.key,
-      };
-      if (typeof remoteStatus === 'string' && remoteStatus) {
-        payload.local_status = this.jiraLocalStatus(remoteStatus, s.config);
+      if (capped) counts.pull_deferred = (counts.pull_deferred ?? 0) + 1;
+      const drained = !projectFailed && !capped && !cursor;
+      if (drained) {
+        try {
+          await this.jiraSyncDoor(
+            Prisma.sql`SELECT jira_pull_state_mark(${project.project_key}::text,
+              ${baseUrl}::text, ${pullStartedAt.toISOString()}::timestamptz) AS r`, tick);
+        } catch {
+          counts.pull_error = (counts.pull_error ?? 0) + 1;
+        }
       }
-      const body = {
-        system: 'jira',
-        event_type: 'issue_updated',
-        external_id: issueId,
-        external_key: typeof issue.key === 'string' ? issue.key : undefined,
-        entity_type: typeof issuetype === 'string' ? this.jiraEntityType(issuetype, s.config) : undefined,
-        local_id: stored ? (stored.local_id as string) : undefined,
-        external_version: updated,
-        base_version: stored ? (stored.external_version as string | undefined) : undefined,
-        dedup_key: `jira-pull:${runId}:${issueId}`,
-        payload,
-      };
-      try {
-        const r = await this.jiraSyncDoor(
-          Prisma.sql`SELECT jira_sync_inbound(${JSON.stringify(body)}::jsonb, ${policy}::text) AS r`, tick);
-        if (r.duplicate === true) counts.duplicates = (counts.duplicates ?? 0) + 1;
-        else if (r.status === 'conflict') counts.conflicts = (counts.conflicts ?? 0) + 1;
-        else if (typeof r.note === 'string' && (r.note as string).startsWith('unlinked')) counts.unlinked = (counts.unlinked ?? 0) + 1;
-        else if (typeof r.note === 'string' && (r.note as string).includes('local version kept')) counts.local_wins = (counts.local_wins ?? 0) + 1;
-        else counts.applied = (counts.applied ?? 0) + 1;
-      } catch {
-        counts.pull_error = (counts.pull_error ?? 0) + 1;
+      if (backfill && drained) {
+        try {
+          await this.jiraSyncDoor(
+            Prisma.sql`SELECT jira_backfill_mark(${project.project_key}::text,
+              ${baseUrl}::text, ${projectPulled}::int) AS r`, tick);
+          counts.backfilled = (counts.backfilled ?? 0) + projectPulled;
+          counts.backfill_projects = (counts.backfill_projects ?? 0) + 1;
+        } catch {
+          counts.pull_error = (counts.pull_error ?? 0) + 1;
+        }
+      } else if (backfill) {
+        counts.backfill_pending = (counts.backfill_pending ?? 0) + 1;
       }
     }
   }

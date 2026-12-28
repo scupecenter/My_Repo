@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraStatus, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -107,9 +107,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
   ],
   jira: [
     { key: 'base_url', label: 'extint.base_url', type: 'text' },
-    { key: 'project_key', label: 'extint.project_key', type: 'text' },
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
-    ...SYNC_FIELDS,
+    ...SYNC_FIELDS.filter((f) => f.key !== 'push_path'),
     { key: 'issue_type_map', label: 'extint.issue_type_map', type: 'map', options: ENTITY_TYPES.map((e) => ({ value: e, label: `extint.ent_${e}` })) },
     { key: 'status_map', label: 'extint.status_map', type: 'map' },
     { key: 'auth_email', label: 'extint.jira_auth_email', type: 'text' },
@@ -117,6 +116,13 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'webhook_url', label: 'extint.jira_webhook_url', type: 'text' },
     { key: 'webhook_events', label: 'extint.jira_webhook_events', type: 'multi', options: ['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'].map((v) => ({ value: v, label: v })) },
     { key: 'webhook_jql', label: 'extint.jira_webhook_jql', type: 'text' },
+    { key: 'field_mapping', label: 'extint.jira_field_mapping', type: 'map' },
+    { key: 'retry_max_attempts', label: 'extint.jira_retry_max_attempts', type: 'number' },
+    { key: 'retry_base_seconds', label: 'extint.jira_retry_base_seconds', type: 'number' },
+    { key: 'dead_letter_enabled', label: 'extint.jira_dead_letter_enabled', type: 'bool' },
+    { key: 'delete_propagation', label: 'extint.jira_delete_propagation', type: 'bool' },
+    { key: 'pull_window_minutes', label: 'extint.jira_pull_window_minutes', type: 'number' },
+    { key: 'max_items_per_run', label: 'extint.max_items_per_run', type: 'number' },
   ],
   release: [
     { key: 'system_name', label: 'extint.system_name', type: 'text' },
@@ -271,6 +277,127 @@ function EntitySelect({ entity, onChange }: { entity: string; onChange: (v: stri
   );
 }
 
+type JiraProjectRow = {
+  project_key: string;
+  direction?: string;
+  conflict_policy?: string;
+  field_mapping?: Record<string, string>;
+  status_map?: Record<string, string>;
+  issue_type_map?: Record<string, string>;
+};
+
+/** The configured Jira projects as editor rows: the multi-project list when
+ *  present, else project_keys, else the single legacy project_key. */
+export function jiraProjectRows(config: Record<string, unknown>): JiraProjectRow[] {
+  if (Array.isArray(config.projects)) {
+    return (config.projects as JiraProjectRow[]).filter((r) => r && typeof r === 'object');
+  }
+  if (Array.isArray(config.project_keys)) {
+    return (config.project_keys as string[]).filter(Boolean).map((project_key) => ({ project_key }));
+  }
+  return typeof config.project_key === 'string' && config.project_key
+    ? [{ project_key: config.project_key }] : [];
+}
+
+/** Rows back to config: empty keys/maps/directions are omitted, the first
+ *  project stays the legacy project_key, and no row means no projects key. */
+export function jiraProjectsConfig(rows: JiraProjectRow[]): Record<string, unknown> {
+  const clean = rows
+    .map((r) => ({
+      project_key: r.project_key.trim().toUpperCase(),
+      ...(r.direction ? { direction: r.direction } : {}),
+      ...(r.conflict_policy ? { conflict_policy: r.conflict_policy } : {}),
+      ...(r.field_mapping && Object.keys(r.field_mapping).length ? { field_mapping: r.field_mapping } : {}),
+      ...(r.status_map && Object.keys(r.status_map).length ? { status_map: r.status_map } : {}),
+      ...(r.issue_type_map && Object.keys(r.issue_type_map).length ? { issue_type_map: r.issue_type_map } : {}),
+    }))
+    .filter((r) => r.project_key);
+  return clean.length
+    ? { projects: clean, project_key: clean[0]?.project_key, project_keys: clean.map((r) => r.project_key) }
+    : { projects: undefined, project_keys: undefined, project_key: undefined };
+}
+
+/** Multi-project editor (items 260-265): add, edit and remove Jira projects
+ *  on the screen, each with its own field/status/issue-type mapping,
+ *  direction and conflict policy. Nothing is configured by hand elsewhere. */
+function JiraProjectsEditor({ config, onChange }: {
+  config: Record<string, unknown>;
+  onChange: (patch: Record<string, unknown>) => void;
+}) {
+  const { t } = useTranslation();
+  const [rows, setLocalRows] = useState<JiraProjectRow[]>(() => jiraProjectRows(config));
+  const setRows = (next: JiraProjectRow[]) => {
+    setLocalRows(next);
+    onChange(jiraProjectsConfig(next));
+  };
+  const patchRow = (i: number, patch: Partial<JiraProjectRow>) =>
+    setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const keys = rows.map((r) => r.project_key.trim().toUpperCase()).filter(Boolean);
+  const duplicate = new Set(keys).size !== keys.length;
+  return (
+    <div className="sm:col-span-2" data-testid="extint-jira-projects">
+      <span className="mb-1 block text-sm font-medium">{t('extint.jira_projects')}</span>
+      <p className="mb-2 text-sm text-mute">{t('extint.jira_projects_hint')}</p>
+      <div className="space-y-3">
+        {rows.map((row, i) => (
+          <div key={i} className="rounded border border-border p-3" data-testid={`extint-jira-project-${i}`}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">{t('extint.project_key')}</span>
+                <input className="input w-full" value={row.project_key}
+                  onChange={(e) => patchRow(i, { project_key: e.target.value.toUpperCase() })}
+                  aria-label={t('extint.project_key')} />
+              </label>
+              <div className="flex items-end justify-end">
+                <button type="button" className="btn btn-secondary"
+                  onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+                  {t('extint.jira_project_remove')}
+                </button>
+              </div>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">{t('extint.direction')}</span>
+                <Select className="input w-full" value={row.direction ?? ''}
+                  onChange={(e) => patchRow(i, { direction: e.target.value || undefined })}>
+                  <option value="">{t('extint.jira_project_default')}</option>
+                  {DIRECTION_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+                </Select>
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">{t('extint.conflict_policy')}</span>
+                <Select className="input w-full" value={row.conflict_policy ?? ''}
+                  onChange={(e) => patchRow(i, { conflict_policy: e.target.value || undefined })}>
+                  <option value="">{t('extint.jira_project_default')}</option>
+                  {CONFLICT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+                </Select>
+              </label>
+              <div className="block text-sm">
+                <span className="mb-1 block font-medium">{t('extint.jira_field_mapping')}</span>
+                <MapEditor value={row.field_mapping ?? {}}
+                  onChange={(v) => patchRow(i, { field_mapping: v })} />
+              </div>
+              <div className="block text-sm">
+                <span className="mb-1 block font-medium">{t('extint.status_map')}</span>
+                <MapEditor value={row.status_map ?? {}}
+                  onChange={(v) => patchRow(i, { status_map: v })} />
+              </div>
+              <div className="block text-sm">
+                <span className="mb-1 block font-medium">{t('extint.issue_type_map')}</span>
+                <MapEditor value={row.issue_type_map ?? {}} keys={ENTITY_TYPES.map((e) => e)}
+                  onChange={(v) => patchRow(i, { issue_type_map: v })} />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {duplicate && <p className="mt-2 text-sm text-danger" role="alert">{t('extint.jira_project_duplicate')}</p>}
+      <button type="button" className="btn btn-secondary mt-2" disabled={rows.length >= 50}
+        onClick={() => setRows([...rows, { project_key: '' }])}>
+        {t('extint.jira_project_add')}
+      </button>
+    </div>
+  );
+}
+
 function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -296,9 +423,17 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
   // Jira activation gate (the server enforces it too): enabling, or changing the base URL,
   // project key or secret while on, needs a successful test of exactly this draft, still fresh.
   // Any change to those fields makes the snapshot differ and invalidates the proof at once.
-  const jiraSnapshot = JSON.stringify([config.base_url ?? '', config.project_key ?? '', partsSecret, clearSecret]);
-  const jiraConnectionChanged = (config.base_url ?? '') !== (item.config.base_url ?? '')
-    || (config.project_key ?? '') !== (item.config.project_key ?? '') || partsSecret !== '' || clearSecret;
+  // Fingerprint mirrors the server proof: base, projects+maps, auth email,
+  // webhook identity/events/JQL, direction/conflict and delete propagation.
+  const jiraFingerprint = (c: Record<string, unknown>) => JSON.stringify([
+    c.base_url ?? '', c.project_key ?? '', c.projects ?? c.project_keys ?? [],
+    c.issue_type_map ?? {}, c.status_map ?? {}, c.field_mapping ?? {},
+    c.auth_email ?? '', c.webhook_enabled === true, c.webhook_url ?? '',
+    c.webhook_events ?? [], c.webhook_jql ?? '', c.direction ?? '',
+    c.conflict_policy ?? '', c.delete_propagation === true]);
+  const jiraSnapshot = JSON.stringify([jiraFingerprint(config), partsSecret, clearSecret]);
+  const jiraConnectionChanged = jiraFingerprint(config) !== jiraFingerprint(item.config)
+    || partsSecret !== '' || clearSecret;
   const jiraNeedsTest = item.kind === 'jira' && enabled && (!item.enabled || jiraConnectionChanged);
   // The proof expires on a timer (the server enforces the same expiry), so render stays pure.
   useEffect(() => {
@@ -363,6 +498,11 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
             )}
           </label>
         ))}
+        {item.kind === 'jira' && (
+          <JiraProjectsEditor key={JSON.stringify(item.config.projects ?? item.config.project_keys ?? item.config.project_key ?? '')}
+            config={config}
+            onChange={(patch) => setConfig((c) => ({ ...c, ...patch }))} />
+        )}
         {partKeys.length > 0 ? (
           <>
             {partKeys.map((key) => (
@@ -407,7 +547,7 @@ function IntegrationCard({ item }: { item: ExtIntegrationSetting }) {
       {jiraTest.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraTest.error, t)}</p>}
       {jiraDelete.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(jiraDelete.error, t)}</p>}
       <FormDialog open={testOpen && item.kind === 'jira'} onClose={() => setTestOpen(false)} title={t('extint.test_connection')} testid="extint-jira-test" onSubmit={async (reason) => {
-        const r = await jiraTest.mutateAsync({ config, secret: partsSecret || undefined, reason });
+        const r = await jiraTest.mutateAsync({ config: pruneConfig(config), secret: partsSecret || undefined, reason });
         setTestProof(r.ok && r.activation_proof_expires_at
           ? { snapshot: jiraSnapshot, expiresAt: Date.parse(r.activation_proof_expires_at) } : null);
         setTestResult(r.ok ? `${t('extint.test_ok')}${r.project_name ? ` · ${r.project_name}` : ''} · ${r.project_key}` : `${t('extint.test_failed')} · ${r.error ?? ''}`);
@@ -453,6 +593,7 @@ function JiraActivity({ ar }: { ar: boolean }) {
   const toast = useToast();
   const links = useJiraLinks();
   const runs = useJiraSyncRuns();
+  const jiraStatus = useJiraStatus();
   const saveLink = useSaveJiraLink();
   const push = usePushJiraLink();
   const syncNow = useJiraSyncNow();
@@ -480,6 +621,17 @@ function JiraActivity({ ar }: { ar: boolean }) {
   return (
     <div className="rounded border border-border p-3" data-testid="extint-activity-jira">
       <h3 className="font-semibold">{t('extint.kind_jira')}</h3>
+      {(jiraStatus.data?.backfill ?? []).length > 0 && (
+        <ul className="mt-2 space-y-1 text-sm text-mute" data-testid="extint-jira-backfill">
+          {(jiraStatus.data?.backfill ?? []).map((b) => (
+            <li key={b.project_key}>
+              {b.project_key}: {b.status === 'done'
+                ? t('extint.jira_backfill_done', { total: b.total ?? 0 })
+                : b.status === 'pending' ? t('extint.jira_backfill_pending') : t('extint.jira_backfill_na')}
+            </li>
+          ))}
+        </ul>
+      )}
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
         <EntitySelect entity={entity} onChange={setEntity} />
         <label className="block text-sm">
@@ -488,7 +640,7 @@ function JiraActivity({ ar }: { ar: boolean }) {
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.external_id')}</span>
-          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} required />
+          <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} />
         </label>
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('extint.external_key')}</span>
@@ -503,12 +655,12 @@ function JiraActivity({ ar }: { ar: boolean }) {
           </Select>
         </label>
         <div className="flex items-end justify-end">
-          <button className="btn btn-primary" type="submit" disabled={!localId || !extId || saveLink.isPending}>{t('extint.new_link')}</button>
+          <button className="btn btn-primary" type="submit" disabled={!localId || saveLink.isPending}>{t('extint.new_link')}</button>
         </div>
       </form>
       {saveLink.isError && <p className="mt-2 text-sm text-danger" role="alert">{errText(saveLink.error, t)}</p>}
       <FormDialog open={reasonOpen} onClose={() => setReasonOpen(false)} title={t('extint.new_link')} testid="extint-jira-new-link" onSubmit={async (reason) => {
-        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_id: extId, external_key: extKey || undefined, direction, reason });
+        await saveLink.mutateAsync({ entity_type: entity, local_id: localId, external_id: extId || undefined, external_key: extKey || undefined, direction, reason });
         toast(t('settings.audited'));
         setReasonOpen(false);
       }} />

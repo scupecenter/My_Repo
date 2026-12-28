@@ -72,7 +72,7 @@ The API modules under `pmis/apps/api/src` are grouped below by area; the table l
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
 | PMO and governance | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `approvals`, `approvals-engine`, `portfolio-insight`, `portfolios`, `projects`, `steering-committee` |
 | Engines and shared surfaces | `engines`, `engines-hub`, `template-engine`, `entity-locks`, `excel`, `pdf`, `gis`, `maps`, `weather`, `health`, `qr` |
-| AI, Ask and Connect | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask`, `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations`, `erp-sync`, `jira-sync`, `imports` |
+| AI, Ask and Connect | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask`, `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations`, `erp-sync`, `imports` |
 | Operations and insight | `acceptance`, `advanced-ops`, `attendance`, `automation-ops`, `automation-suite`, `automation-tower`, `bi`, `board-pack`, `capacity`, `comments`, `contract-lifecycle`, `field-forms`, `file-limits`, `intake`, `knowledge`, `knowledge-base`, `labels`, `mailbox`, `meeting-carry`, `meetings`, `perf`, `platform`, `record-templates`, `relations`, `reports`, `rollout-plan`, `sales-readiness`, `schedules`, `time`, `voice`, `wiki` |
 
 Each module has its endpoints in the contract, its tests in `pmis/apps/api/test` and, where it has a screen, its page in `pmis/apps/web/src/pages`.
@@ -123,16 +123,16 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1130, "mirrors": 1130, "models": 246, "enums": 35, "paths": 2527, "operations": 3131, "apiDirs": 139, "webPages": 475, "apiTests": 919, "webTests": 742} -->
-| Fact | Value on 2026-12-26 | Recount |
+<!-- architecture-snapshot: {"migrations": 1131, "mirrors": 1131, "models": 246, "enums": 35, "paths": 2526, "operations": 3131, "apiDirs": 138, "webPages": 475, "apiTests": 920, "webTests": 742} -->
+| Fact | Value on 2026-12-25 | Recount |
 |---|---|---|
-| Prisma migrations | 1130 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1130 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1131 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1131 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 246 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2527 and 3131 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 139 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| API paths and operations | 2526 and 3131 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 138 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 475 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 919 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| API test files | 920 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
 | Web test files | 742 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate

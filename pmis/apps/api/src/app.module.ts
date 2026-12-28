@@ -187,6 +187,8 @@ import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
+import { JiraProviderExtController } from './integrations/jira-provider-ext.controller';
+import { JiraProviderExtService } from './integrations/jira-provider-ext.service';
 import { SlackService } from './integrations/slack.service';
 import { M365FilesService } from './integrations/m365-files.service'; // 99966 sharepoint/onedrive (own line)
 import { IntegrationOAuthCallbackController } from './integrations/framework/integration-framework.controller'; // 9991 (own line)
@@ -202,7 +204,6 @@ import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
 import { ERP_SYNC_CONTROLLERS, ERP_SYNC_PROVIDERS } from './erp-sync/erp-sync.providers';
-import { JIRA_SYNC_CONTROLLERS, JIRA_SYNC_PROVIDERS } from './jira-sync/jira-sync.module-providers'; // 7230 Jira mirror doors (own line)
 import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
@@ -588,7 +589,6 @@ GuestAccessController,
       ErpOpsController, // 0.15.9569 (own line)
       ErpFeedController, // 0.15.9569 (own line)
       ...ERP_SYNC_CONTROLLERS, // 0.15.12316 (own line)
-      ...JIRA_SYNC_CONTROLLERS, // 7230 Jira mirror (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ScimController, EsignController, SyncWebhookController, JiraWebhookController, ReleasesController, // 4296 (own line)
@@ -617,7 +617,7 @@ GuestAccessController,
       SettingsSystemController, SettingsChangesController, PmoSettingsDigestController, // C2-6 (own line)
       // 0.15.10182 (own line)
       SettingsLiveValuesController, // C2-7 (own line; after SETTINGS_CONTROLLERS literal where-used routes)
-      ...GIS_AREA_CONTROLLERS, WeatherSettingsController, WeatherController, MapsGoogleSettingsController, MapsGoogleController, // 2770 + 9635 + 12308 ISDP-08
+      ...GIS_AREA_CONTROLLERS, WeatherSettingsController, WeatherController, MapsGoogleSettingsController, MapsGoogleController, JiraProviderExtController, // 2770 + 9635 + 12308 ISDP-08
       // 0.15.2772 (own line)
       PasskeyController, // S4
       // 0.15.893 (own line: N-050 security settings role access)
@@ -734,9 +734,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       InboundService, // 0.15.4084 (own line)
       ErpIntegrationService, // 0.15.9569 (own line)
       ...ERP_SYNC_PROVIDERS, // 0.15.12316 (own line)
-      ...JIRA_SYNC_PROVIDERS, // 7230 Jira mirror (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
-      ExternalIntegrationsService, SlackService, // 4296 (own line)
+      ExternalIntegrationsService, JiraProviderExtService, SlackService, // 4296 (own line)
       M365FilesService, // 99966 sharepoint/onedrive (own line)
       IntegrationFrameworkService, // 9991 (own line)
       ForecastMethodService, // 0.15.474 (own line)

@@ -4,7 +4,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { adminApi, API, externalIntegrationsLock, grantProfile, loggedIn, makeUser, releaseExternalIntegrationsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
-import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { integrationEncKeys, jiraActivationProof, jiraProofIdentity, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 /** FT-42 (migration 9625): Jira issue-type/status mapping and the scheduled sync tick that consumes
  * direction, conflict_policy and sync_interval_minutes. The tick is due with no runs; a run-now pass
@@ -48,7 +48,7 @@ async function seedJiraProof(config: Record<string, unknown>, secret: string = S
   exp: number = Date.now() + JIRA_ACTIVATION_PROOF_TTL_MS) {
   const key = integrationEncKeys(TEST_TOTP_ENC_KEY)?.[0];
   if (!key) throw new Error('test enc key');
-  const proof = jiraActivationProof(key, String(config.base_url ?? ''), String(config.project_key ?? ''), secret, exp);
+  const proof = jiraActivationProof(key, String(config.base_url ?? ''), String(config.project_key ?? ''), secret, exp, jiraProofIdentity(config, secret));
   await db.query('SET session_replication_role = replica');
   try {
     await db.query(
@@ -109,6 +109,21 @@ describe('jira sync (9625)', () => {
     expect(run.body.status).toBe('ok');
     expect((run.body.counts as Record<string, number>).pull_error).toBe(1);
     expect((run.body.counts as Record<string, number>).pushed).toBe(0);
+    // First activation owes the full backfill; the refused provider leaves
+    // it pending (never marked done) and the status door says so.
+    expect((run.body.counts as Record<string, number>).backfill_pending).toBe(1);
+    const status = await api.call('get', '/settings/integrations/external/jira/status');
+    expect(status.status).toBe(200);
+    expect(status.body.backfill).toEqual([
+      { project_key: 'OPS', status: 'pending', completed_at: null, total: null }]);
+    expect(JSON.stringify(status.body)).not.toContain('_jira_backfill');
+    // The old jira.enabled system-values surface is deleted everywhere.
+    const registry = await db.query(
+      `SELECT count(*)::int AS n FROM settings_registry
+        WHERE key IN ('jira.enabled', 'jira.sync_interval_minutes', 'jira.max_items_per_run')`);
+    expect(registry.rows[0].n).toBe(0);
+    const catalogue = await db.query('SELECT system_values_catalogue() AS c');
+    expect(JSON.stringify(catalogue.rows[0].c)).not.toContain('jira.enabled');
 
     const after = await db.query('SELECT jira_sync_tick_due() AS due');
     expect(after.rows[0].due).toBe(false);
@@ -482,7 +497,7 @@ describe('jira sync (9625)', () => {
       webhookEvent: 'jira:issue_updated', timestamp: Date.now(),
       user: { displayName: 'Jira User' },
       issue: {
-        id: `10009-${TAG}`, key: `OPS-${TAG.slice(-4)}`,
+        id: `10009-${TAG}`, key: `OPS-${TAG.slice(-4)}6`,
         fields: {
           summary: 'Native webhook issue', updated: '2026-12-23T00:00:00.000+0000',
           issuetype: { name: 'Task' }, status: { name: 'Done' }, project: { key: 'OPS' },
