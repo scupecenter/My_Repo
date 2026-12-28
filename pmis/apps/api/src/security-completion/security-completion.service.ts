@@ -12,7 +12,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { openPushKey, sealPushKey } from '../connect-mobile/push-crypto';
 import { DbCallService } from '../db/db-call.service';
 import { applyContext, jobContext } from '../common/context';
-import { makeVault } from '../integrations/framework/secret-vault';
+import { vaultForConfig } from '../integrations/framework/secret-vault';
 import {
   GITHUB_API_ORIGIN, PAT_FORBIDDEN_SURFACES, PAT_RECIPE, classifyBuildToken,
   evaluatePatProbes, normaliseBuildRepository, parseServerUrlAllowlist,
@@ -162,7 +162,7 @@ export class SecurityCompletionService {
     }
     if (key.startsWith('integrations.')) {
       const connKey = key.slice('integrations.'.length);
-      const vault = makeVault(this.config.fileEnc, enc);
+      const vault = vaultForConfig(this.config);
       try {
         return { sealed: vault.rotate(connKey, envelope), keyId: vault.activeKeyId };
       } catch {

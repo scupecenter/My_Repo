@@ -1,10 +1,11 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
-import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
+import { decryptSecret, encryptSecret } from '../common/totp';
+import { vaultForConfig } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
+import { integrationEncKeys } from '../config/enc-keys';
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
 import { mapDbError } from '../common/db-errors';
@@ -568,22 +569,6 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
   }
 }
 
-/**
- * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
- * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
- * from TOTP_ENC_KEY — never the TOTP key itself. Fallbacks (derived, then the pre-fix TOTP key)
- * exist only so rows written before this fix still read. Null when a configured key is malformed.
- * NOTE: the HKDF label is a key-derivation constant; changing it would orphan stored secrets.
- */
-export function integrationEncKeys(totpEncKey: string, integrationEncKey?: string): Buffer[] | null {
-  const totp = parseEncKey(totpEncKey);
-  if (!totp) return null;
-  const derived = Buffer.from(hkdfSync('sha256', totp, Buffer.alloc(0), 'pmis-external-integrations', 32));
-  if (!integrationEncKey) return [derived, totp];
-  const dedicated = parseEncKey(integrationEncKey);
-  if (!dedicated) return null;
-  return [dedicated, derived, totp];
-}
 
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
@@ -840,7 +825,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   private decryptStoredSecret(kind: ExtKind, r: Json): string | null {
     if (typeof r.secret_enc !== 'string' || !r.secret_enc) return null;
     try {
-      return makeVault(this.config.fileEnc, this.encKey()).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
+      return vaultForConfig(this.config).decrypt(kind, r.secret_enc); // 9991 vault; legacy v1 readable
     } catch {
       throw new ProblemException(500, 'internal_error', { detail: 'The stored integration secret cannot be read.' });
     }
@@ -1157,7 +1142,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (proofValid) configToSave = { ...configToSave, [JIRA_ACTIVATION_PROOF_KEY]: proof };
     }
-    const enc = !b.clear_secret && secretToStore ? makeVault(this.config.fileEnc, this.encKey()).encrypt(kind, secretToStore) : null; // 9991 vault envelope
+    const enc = !b.clear_secret && secretToStore ? vaultForConfig(this.config).encrypt(kind, secretToStore) : null; // 9991 vault envelope
     const saved = await this.door(Prisma.sql`SELECT ext_setting_save(${kind}::text, ${b.enabled}::boolean,
       ${JSON.stringify(configToSave)}::jsonb, ${enc}::text, ${b.clear_secret}::boolean, ${b.reason}::text) AS r`);
     if (kind === 'zoom') {
@@ -3119,7 +3104,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (typeof body.refresh_token === 'string' && body.refresh_token
       && body.refresh_token !== env.refresh_token) {
       const rotated = JSON.stringify({ client_secret: env.client_secret, refresh_token: body.refresh_token });
-      const enc = makeVault(this.config.fileEnc, this.encKey()).encrypt('google_meet', rotated);
+      const enc = vaultForConfig(this.config).encrypt('google_meet', rotated);
       const cur = await this.setting('google_meet').catch(() => null);
       if (cur) {
         await this.door(Prisma.sql`SELECT ext_setting_save(${'google_meet'}::text,
@@ -3272,7 +3257,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         { detail: `Google OAuth answered ${res.status} without a refresh token.` });
     }
     const sealed = JSON.stringify({ client_secret: env.client_secret, refresh_token: body.refresh_token });
-    const enc = makeVault(this.config.fileEnc, this.encKey()).encrypt('google_meet', sealed);
+    const enc = vaultForConfig(this.config).encrypt('google_meet', sealed);
     this.meetTokenCache = null;
     return this.doorJob(Prisma.sql`SELECT google_meet_oauth_save(${enc}::text,
       ${'Google Meet account connected via OAuth.'}::text) AS r`, 'ext_verify');

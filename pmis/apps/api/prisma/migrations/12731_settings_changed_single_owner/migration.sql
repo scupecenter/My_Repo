@@ -1,0 +1,91 @@
+-- 12731_settings_changed_single_owner
+-- Mirror: db/sql/12731_settings_changed_single_owner.sql (kept byte-identical).
+-- NUMBERING: assigned locally as the next number after the cached main
+-- snapshot (12730); re-check migration-reservations and open carriers at
+-- upload time and renumber if taken. The SQL itself is number-independent.
+--
+-- settings_changed has ONE owner: this trigger family. Before this
+-- migration only INSERT/UPDATE on the global `settings` table emitted;
+-- DELETE (rollback / clear a layer) and every settings_scoped layer write
+-- (system/project/user/device) emitted nothing, while the TypeScript
+-- settings-engine door carried a second, broken emit (wrong
+-- automation_emit_event signature, subject shape no flow matches, dedupe
+-- bucketed by minute) -- removed in the same change. Occurrence keys are
+-- now microsecond-stamped per row change, so a second save inside the same
+-- minute (or a return to a previous value) is a new event, never swallowed
+-- as a duplicate. The subject carries scope and operation; values never
+-- enter the subject (a setting may hold a secret).
+
+CREATE OR REPLACE FUNCTION automation_settings_changed_emit(p_key text, p_before jsonb, p_after jsonb,
+  p_occurrence text DEFAULT NULL, p_reason text DEFAULT NULL,
+  p_scope text DEFAULT 'global', p_op text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  changed text[]; occurrence text; subj jsonb;
+BEGIN
+  IF coalesce(p_key, '') !~ '^[a-z][a-z0-9_.-]{1,120}$' OR p_key = 'automation.orchestration' THEN
+    RETURN jsonb_build_object('status', 'skipped', 'setting_key', p_key, 'fired', 0);
+  END IF;
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RETURN jsonb_build_object('status', 'skipped', 'setting_key', p_key, 'fired', 0);
+  END IF;
+  IF NOT public.automation_orchestration_enabled('event_intake') THEN
+    RETURN jsonb_build_object('status', 'off', 'setting_key', p_key, 'fired', 0);
+  END IF;
+  IF jsonb_typeof(p_before) = 'object' AND jsonb_typeof(p_after) = 'object' THEN
+    SELECT coalesce(array_agg(k ORDER BY k), '{}') INTO changed FROM (
+      SELECT k FROM jsonb_object_keys(p_before) k WHERE (p_before -> k) IS DISTINCT FROM (p_after -> k)
+      UNION
+      SELECT k FROM jsonb_object_keys(p_after) k WHERE (p_before -> k) IS DISTINCT FROM (p_after -> k)) u;
+  ELSE
+    changed := ARRAY['value'];
+  END IF;
+  occurrence := coalesce(nullif(btrim(p_occurrence), ''),
+    'settings:' || p_key || ':' || coalesce(p_scope, 'global') || ':'
+      || floor(extract(epoch FROM clock_timestamp()) * 1000000)::bigint::text
+      || ':' || md5(coalesce(p_before::text, '') || '->' || coalesce(p_after::text, '')));
+  subj := jsonb_build_object('setting_key', p_key, 'changed_fields', to_jsonb(changed),
+    'scope', coalesce(p_scope, 'global'), 'op', coalesce(p_op, 'update'),
+    'actor_id', public.app_actor(), 'target', p_key, 'occurrence_key', occurrence,
+    'label_en', 'Setting changed: ' || p_key, 'label_ar', 'تغيّر إعداد: ' || p_key, 'link', '/settings');
+  PERFORM public.log_audit_write('automation_settings_changed', 'setting', p_key, NULL,
+    subj - 'occurrence_key', coalesce(nullif(btrim(p_reason), ''), 'settings_changed event intake'));
+  RETURN public.automation_emit_event('settings', 'settings_changed', subj, occurrence)
+         || jsonb_build_object('setting_key', p_key, 'changed_fields', to_jsonb(changed), 'dedupe_key', occurrence);
+END $$;
+
+-- One trigger function for both settings tables. `settings` is the global
+-- layer; `settings_scoped` carries system/project/user/device layers.
+-- DELETE emits with the old value as before and NULL as after, so clearing
+-- a layer (rollback) is visible to consumers exactly like a save.
+CREATE OR REPLACE FUNCTION automation_settings_changed_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  row_key text; row_scope text; before_v jsonb; after_v jsonb;
+BEGIN
+  BEGIN
+    IF coalesce(current_setting('app.automation_emit', true), '') = '1' THEN RETURN NULL; END IF;
+    IF TG_OP = 'UPDATE' AND OLD.value IS NOT DISTINCT FROM NEW.value THEN RETURN NULL; END IF;
+    row_key := coalesce(NEW.key, OLD.key);
+    row_scope := CASE WHEN TG_TABLE_NAME = 'settings_scoped'
+                      THEN coalesce(NEW.scope, OLD.scope) ELSE 'global' END;
+    before_v := CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN OLD.value END;
+    after_v := CASE WHEN TG_OP IN ('INSERT', 'UPDATE') THEN NEW.value END;
+    PERFORM public.automation_settings_changed_emit(row_key, before_v, after_v,
+      'settings:' || row_key || ':' || row_scope || ':' || lower(TG_OP) || ':'
+        || floor(extract(epoch FROM clock_timestamp()) * 1000000)::bigint::text
+        || ':' || md5(coalesce(before_v::text, '') || '->' || coalesce(after_v::text, '')),
+      NULL, row_scope, lower(TG_OP));
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'automation settings_changed emit % failed: %', coalesce(NEW.key, OLD.key), SQLERRM;
+  END;
+  RETURN NULL;
+END $$;
+
+DROP TRIGGER IF EXISTS zz_automation_settings_changed ON public.settings;
+CREATE TRIGGER zz_automation_settings_changed AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings
+  FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg();
+
+DROP TRIGGER IF EXISTS zz_automation_settings_changed_scoped ON public.settings_scoped;
+CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped
+  FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg();
