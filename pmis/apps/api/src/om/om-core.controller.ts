@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -8,8 +8,9 @@ import { uuidSchema } from '../common/zod';
 import { OmCoreService } from './om-core.service';
 
 /**
- * O&M core (migration 999721): dual custody + Batch Handover
- * (Send -> Review -> Confirm). Off by default; noun routes only.
+ * O&M core (migration 999721): dual custody + CMDB. Batch Handover has
+ * one state machine only (999722 family, REL-23): the legacy
+ * /om/handover-batches routes are deleted. Off by default.
  */
 @Controller()
 export class OmCoreController {
@@ -33,32 +34,6 @@ export class OmCoreController {
     const r = await this.svc.putSettings(auth, ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
-  }
-
-  @Post('om/handover-batches')
-  @HttpCode(201)
-  createBatch(@Body() body: unknown) {
-    return this.svc.createBatch(body);
-  }
-
-  @Get('om/handover-batches/:id')
-  getBatch(@Param('id') id: string) {
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    return this.svc.getBatch(id);
-  }
-
-  @Post('om/handover-batches/:id/decisions')
-  @HttpCode(200)
-  decideBatch(@Param('id') id: string, @Body() body: unknown) {
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    return this.svc.decideBatch(id, body);
-  }
-
-  @Post('om/handover-batches/:id/confirmation')
-  @HttpCode(200)
-  confirmBatch(@Param('id') id: string, @Body() body: unknown) {
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
-    return this.svc.confirmBatch(id, body);
   }
 
   @Get('om/sites/:siteId/cmdb')

@@ -140,78 +140,25 @@ afterAll(async () => {
 });
 
 describe('om core doors (999721)', () => {
-  it('is off by default and refuses a batch', async () => {
+  it('REL-23: legacy handover routes are deleted (one state machine)', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
     const view = await api.call('get', '/om/core');
     expect(view.status).toBe(200);
-    if (!view.body.enabled) {
-      const res = await api.call('post', '/om/handover-batches', {
-        title: 'off check', trigger_type: 'PAC',
-        items: [{ site_id: site.id, discipline: 'CW' }],
-      });
-      expect(res.status).toBe(403);
-    }
-  });
-
-  it('PAC batch of 5 disciplines: rejected TE stays in DELIVERY, 4 move', async () => {
-    const admin = await makeAdmin(db);
-    const api = await loggedIn(app, admin);
-    await api.stepUp(PASSWORD);
-    const cur = await api.call('get', '/settings/om-core');
-    const put = await api.call('put', '/settings/om-core', {
-      reason: 'om core test enable', enabled: true, default_transfer_trigger: 'PAC',
-      default_dlp_months: 12, dlp_expiry_alert_days: [60, 30, 7],
-      fac_requires_zero_critical_snags: true, auto_route_dlp_fault_to_contractor: true,
-      enable_customer_sites_hierarchy: false,
-    }, { 'if-match': `"${cur.body.version}"` });
-    expect(put.status).toBe(200);
-
-    const before = await db.query(`SELECT project_id FROM sites WHERE id = $1`, [site.id]);
-    const created = await api.call('post', '/om/handover-batches', {
-      title: 'PAC batch test', trigger_type: 'PAC', project_id: site.project_id,
-      items: ['CW', 'TE', 'POWER', 'FIBER', 'FULL_SITE'].map((discipline) => ({
-        site_id: site.id, discipline, open_critical_snags: 0,
-      })),
+    const res = await api.call('post', '/om/handover-batches', {
+      title: 'legacy route must be gone', trigger_type: 'PAC',
+      items: [{ site_id: site.id, discipline: 'CW' }],
     });
-    expect(created.status).toBe(201);
-    expect(created.body.items).toHaveLength(5);
-
-    const decisions = created.body.items.map((i: { id: string; discipline: string }) => ({
-      item_id: i.id,
-      decision: i.discipline === 'TE' ? 'REJECT' : 'ACCEPT',
-      reject_reason: i.discipline === 'TE' ? 'TE not ready for O&M' : null,
-    }));
-    const decided = await api.call('post', `/om/handover-batches/${created.body.id}/decisions`, { decisions });
-    expect(decided.status).toBe(200);
-
-    const confirmed = await api.call('post', `/om/handover-batches/${created.body.id}/confirmation`,
-      { reason: 'PAC signed, confirm the batch' });
-    expect(confirmed.status).toBe(200);
-    expect(confirmed.body.moved).toBe(4);
-    expect(confirmed.body.kept_in_delivery).toBe(1);
-
-    const custody = await api.call('get', `/om/sites/${site.id}/custody`);
-    expect(custody.status).toBe(200);
-    const rows = custody.body.custody as Array<Record<string, string>>;
-    const cw = rows.find((r) => r.discipline === 'CW');
-    expect(cw?.operational_custody).toBe('OM');
-    expect(cw?.contract_owner).toBe('DELIVERY');
-    expect(rows.find((r) => r.discipline === 'TE')).toBeUndefined();
-
-    const after = await db.query(`SELECT project_id FROM sites WHERE id = $1`, [site.id]);
-    expect(after.rows[0].project_id).toBe(before.rows[0].project_id);
-
-    // Re-confirm is idempotent: no second transfer rows.
-    const again = await api.call('post', `/om/handover-batches/${created.body.id}/confirmation`,
-      { reason: 'confirm again must change nothing' });
-    expect(again.status).toBe(200);
-    const transfers = await db.query(
-      `SELECT count(*)::int AS n FROM custody_transfers WHERE batch_id = $1`, [created.body.id]);
-    expect(transfers.rows[0].n).toBe(4);
-    const dossiers = await db.query(
-      `SELECT count(*)::int AS n FROM handover_dossiers d
-         JOIN handover_batch_items i ON i.id = d.batch_item_id WHERE i.batch_id = $1`, [created.body.id]);
-    expect(dossiers.rows[0].n).toBe(4);
+    expect(res.status).toBe(404);
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const sql = readFileSync(join(__dirname,
+      '../prisma/migrations/12891_om_handover_legacy_drop/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(__dirname,
+      '../../../db/sql/12891_om_handover_legacy_drop.sql'), 'utf8');
+    expect(mirror).toBe(sql);
+    expect(sql).toContain('DROP FUNCTION');
+    expect(sql).not.toContain('pg_get_functiondef');
+    expect(sql).not.toContain('pmis_definer');
   });
 
   it('refuses direct writes and mutation of frozen history', async () => {

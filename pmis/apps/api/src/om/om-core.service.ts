@@ -8,7 +8,6 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
-import { OM_DECISIONS, OM_DISCIPLINES, OM_TRIGGERS } from './om-core.rules';
 import {
   ASSET_CLASSES, ASSET_CRITICALITIES, assetIdentityShapeError,
   cmdbBlastRadius, cmdbTree, type CmdbAsset,
@@ -24,37 +23,6 @@ const putSettings = z.object({
   auto_route_dlp_fault_to_contractor: z.boolean(),
   enable_customer_sites_hierarchy: z.boolean(),
 }).strict();
-
-const batchItem = z.object({
-  site_id: uuidSchema,
-  discipline: z.enum(OM_DISCIPLINES),
-  item_type: z.enum(['SITE', 'SPARE_PART']).default('SITE'),
-  spare_ref: z.string().trim().min(1).max(200).nullish(),
-  open_critical_snags: z.number().int().min(0).max(100000).default(0),
-  quantity: z.number().min(0).nullish(),
-  dlp_status: z.enum(['UNKNOWN', 'ACTIVE', 'EXPIRED']).nullish(),
-  links: z.array(z.unknown()).max(200).default([]),
-}).strict();
-
-const createBatch = z.object({
-  title: z.string().trim().min(1).max(300),
-  trigger_type: z.enum(OM_TRIGGERS).nullish(),
-  project_id: uuidSchema.nullish(),
-  contract_id: uuidSchema.nullish(),
-  items: z.array(batchItem).min(1).max(500),
-}).strict();
-
-const decideBatch = z.object({
-  // Explicit O&M sign-off only; deciding never signs automatically.
-  om_signoff: z.boolean().default(false),
-  decisions: z.array(z.object({
-    item_id: uuidSchema,
-    decision: z.enum(OM_DECISIONS),
-    reject_reason: z.string().trim().min(3).max(1000).nullish(),
-  }).strict()).min(1).max(500),
-}).strict();
-
-const reasonBody = z.object({ reason: z.string().trim().min(3).max(1000) }).strict();
 
 const assetIdentity = z.object({
   warehouse_serial_id: uuidSchema.nullish(),
@@ -154,32 +122,6 @@ export class OmCoreService {
     const j = await this.door<SettingJson>(Prisma.sql`
       SELECT admin_save_om_core(${JSON.stringify(cfg)}::jsonb, ${b.reason}::text, ${version}::int) AS r`);
     return this.dto(j);
-  }
-
-  /** Send: submit a handover batch (sites/disciplines and spare parts). */
-  async createBatch(raw: unknown) {
-    const b = parse(createBatch, raw);
-    return this.door(Prisma.sql`
-      SELECT om_handover_batch_create(${JSON.stringify(b)}::jsonb) AS r`);
-  }
-
-  /** Review: independent ACCEPT / ACCEPT_WITH_SNAGS / REJECT per item. */
-  async decideBatch(id: string, raw: unknown) {
-    const b = parse(decideBatch, raw);
-    return this.door(Prisma.sql`
-      SELECT om_handover_batch_decide(${id}::uuid, ${JSON.stringify(b.decisions)}::jsonb,
-        ${b.om_signoff}::boolean) AS r`);
-  }
-
-  /** Confirm: atomic custody transfer for accepted items only, idempotent. */
-  async confirmBatch(id: string, raw: unknown) {
-    const b = parse(reasonBody, raw);
-    return this.door(Prisma.sql`
-      SELECT om_handover_batch_confirm(${id}::uuid, ${b.reason}::text) AS r`);
-  }
-
-  async getBatch(id: string) {
-    return this.door(Prisma.sql`SELECT om_handover_batch_get(${id}::uuid) AS r`);
   }
 
   /** CMDB (items 16+34): asset tree of one site over asset_lifecycle,
