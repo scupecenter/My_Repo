@@ -24,8 +24,8 @@ describe('UI/UX unification 140-149', () => {
     expect(html).toContain('<script src="/prepaint.js"></script>');
     expect(html.indexOf('/prepaint.js')).toBeLessThan(html.indexOf('/src/main.tsx'));
     const pre = read('public/prepaint.js');
-    expect(pre).toContain("localStorage.getItem('sham.locale')");
-    expect(pre).toContain("localStorage.getItem('sham.theme.system')");
+    expect(pre).toContain("localStorage.getItem('workspace.locale')");
+    expect(pre).toContain("localStorage.getItem('workspace.theme.system')");
     expect(pre).toContain("root.dir = locale === 'ar' ? 'rtl' : 'ltr'");
   });
 

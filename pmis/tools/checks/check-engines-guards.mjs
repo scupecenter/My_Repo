@@ -28,9 +28,10 @@
  *     (check-dead-web-exports.mjs owns the exact match).
  *  6. parseLimit: a controller reading a `limit` query must route it
  *     through parseLimit (common/cursor.ts, 1..200) — no raw Number().
- *  7. External Sham: user-visible "Sham EPM" in artifact/mail builders
- *     only shrinks; internal identifiers (env/cookie/savepoint/definer)
- *     are the naming carrier's scope and are not counted here.
+ *  7. External Sham: user-visible "Sham EPM" in api/src is at zero after
+ *     #4525 (item 330, Workspace); any reintroduction fails. Internal
+ *     identifiers (env/savepoint/definer) are the naming carrier's scope
+ *     and are not counted here.
  *  8. Raw SQL: $queryRawUnsafe/$executeRawUnsafe stay at zero.
  *  9. Docs automation: relations-map.md and its generator exist as a
  *     pair; the generator --check in CI owns freshness (816/809 count
@@ -76,7 +77,7 @@ export const BASELINES = {
   ],
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
-  shamEpmMentions: 126, // measured on main 7391012; PR5 (item 330) shrinks it to 46, then delete down
+  shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
   distinctTriggers: 790, // measured live triggers on the base tree (797 distinct CREATE TRIGGER names, 7 dropped, migration order; 375 settings guard triggers unified to 1 by #4529 9999996), delete down in the union
   controllerRoutes: 3061, // measured on main ae07457 after #4509 served PATCH /groups/{group_id} (+1 route, openapiUnserved 1->0): @(Get|Post|Put|Patch|Delete) in api controllers (audit 254 = settings routes subset); shrink-only from here

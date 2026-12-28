@@ -29,9 +29,9 @@ function environment(): { key: string; value: number; source: 'env' | 'default' 
     return Number.isFinite(v) && v > 0 ? { value: Math.floor(v), source: 'env' } : { value: fallback, source: 'default' };
   };
   return [
-    { key: 'SHAM_IMPORT_MAX_BYTES', ...num('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
-    { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
-    { key: 'SHAM_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS') ? 'env' : 'default' },
+    { key: 'WORKSPACE_IMPORT_MAX_BYTES', ...num('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
+    { key: 'WORKSPACE_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
+    { key: 'WORKSPACE_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS') ? 'env' : 'default' },
   ];
 }
 

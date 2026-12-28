@@ -29,7 +29,7 @@ export interface RequestOptions {
   /** Resource version; sent as `If-Match: "<version>"`. */
   version?: number;
   idempotencyKey?: string;
-  /** Extra request headers, for example `X-Sham-Live: 1` on timer-driven polling. */
+  /** Extra request headers, for example `X-Workspace-Live: 1` on timer-driven polling. */
   headers?: Record<string, string>;
   signal?: AbortSignal;
   /** Called with the response headers of a successful call (for example to read the ETag). */
@@ -61,7 +61,7 @@ export function setRequestScope(next: Partial<RequestScope>) { requestScope = { 
 function requestScopeKey(): string {
   let language = requestScope.language ?? '';
   if (!language && typeof document !== 'undefined') language = document.documentElement.lang ?? '';
-  if (!language) { try { language = localStorage.getItem('sham.locale') ?? localStorage.getItem('pmis.locale') ?? ''; } catch { language = ''; } }
+  if (!language) { try { language = localStorage.getItem('workspace.locale') ?? localStorage.getItem('pmis.locale') ?? ''; } catch { language = ''; } }
   return [requestScope.identity ?? `session-${identityGeneration}`, requestScope.project ?? '', language].join('|');
 }
 /** Called on any 403 `password_change_required`; the app shows the change-password screen. */

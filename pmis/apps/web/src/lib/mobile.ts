@@ -229,7 +229,7 @@ function internalRouteOf(value: unknown): string | null {
   // A value with whitespace in it ('not a url') is not a route; URL parsing
   // would otherwise percent-encode it into a phantom internal path.
   if (/\s/.test(raw)) return null;
-  // Custom scheme deep link: sham-connect://approvals or app.sham.connect://field
+  // Custom scheme deep link: sham-connect://approvals or app.workspace.connect://field
   const scheme = /^[a-z][a-z0-9+.-]*:\/\/(.+)$/i.exec(raw);
   if (scheme && !/^https?:\/\//i.test(raw)) {
     const rest = scheme[1]!.replace(/^\/+/, '');

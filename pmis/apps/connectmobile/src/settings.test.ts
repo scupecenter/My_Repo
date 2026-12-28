@@ -64,7 +64,7 @@ test('distribution: marketplace cards with APK/AAB and IPA package types', () =>
   const s = resolveConnectMobileSettings(null);
   assert.deepEqual(s.distribution.androidPackageTypes, ['apk', 'aab']);
   assert.deepEqual(s.distribution.iosPackageTypes, ['ipa']);
-  assert.equal(s.distribution.bundleId, 'app.sham.connect');
+  assert.equal(s.distribution.bundleId, 'app.workspace.connect');
   assert.deepEqual(
     CONNECT_MOBILE_MARKETPLACE_CARDS.map((c) => c.cardKey),
     ['mobile:connect-mobile-android', 'mobile:connect-mobile-ios'],
@@ -235,7 +235,7 @@ test('push keys, google-services and iOS signing are activation-only settings, O
   assert.deepEqual(s.release.ios.certificate, { configured: false, fingerprint: '', expiresAt: '', uploadedAt: '' });
   assert.deepEqual(s.release.ios.provisioningProfile, { configured: false, name: '', expiresAt: '', uploadedAt: '' });
   const on = resolveConnectMobileSettings({
-    notifications: { googleServices: { configured: true, projectId: 'proj-1', packageName: 'app.sham.connect', uploadedAt: '2026-12-19T00:00:00Z' } },
+    notifications: { googleServices: { configured: true, projectId: 'proj-1', packageName: 'app.workspace.connect', uploadedAt: '2026-12-19T00:00:00Z' } },
     release: { ios: { signingEnabled: true, teamId: 'TEAM123456', signingStyle: 'automatic',
       certificate: { configured: true, fingerprint: 'ab'.repeat(32), expiresAt: '2027-12-19T00:00:00Z', uploadedAt: '2026-12-19T00:00:00Z' },
       provisioningProfile: { configured: true, name: 'Connect Mobile', expiresAt: '2027-12-19T00:00:00Z', uploadedAt: '2026-12-19T00:00:00Z' } } },

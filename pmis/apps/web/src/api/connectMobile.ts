@@ -11,7 +11,7 @@ import { api, postBlobDownload, type ApiError } from './client';
  * manifest/install doors read. Off by default; external channels, location
  * tracking and the bearer-token write scope stay off until an admin enables
  * them. Capacitor is the one native wrapper for Android (APK/AAB) and iOS
- * (IPA), bundle id `app.sham.connect`, marketplace cards
+ * (IPA), bundle id `app.workspace.connect`, marketplace cards
  * `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`.
  */
 // mobile-role-interfaces:start
@@ -466,7 +466,7 @@ const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     iosCardKey: 'mobile:connect-mobile-ios',
     androidPackageTypes: ['apk', 'aab'],
     iosPackageTypes: ['ipa'],
-    bundleId: 'app.sham.connect',
+    bundleId: 'app.workspace.connect',
     directDownloadEnabled: false,
     mdmEnabled: false,
     updateChannel: 'stable',

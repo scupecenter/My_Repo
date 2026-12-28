@@ -5,7 +5,7 @@ import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
 import type { AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectAdvanced, ConnectAdvancedState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary, MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, TaskProposal, UserDetail, UserRef } from './types';
 
-const LIVE = { 'X-Sham-Live': '1' };
+const LIVE = { 'X-Workspace-Live': '1' };
 type Snap = { rollback: () => void };
 
 // ------------------------------------------------------------------ messages
@@ -21,7 +21,7 @@ export const useMessageThreads = (unread: boolean) => {
   });
 };
 
-/** Unread badge of the sidebar. A timer-driven call, so it sends X-Sham-Live. */
+/** Unread badge of the sidebar. A timer-driven call, so it sends X-Workspace-Live. */
 export const useUnreadTotal = (enabled: boolean) => {
   const poll = usePollMs().menu;
   return useQuery({
