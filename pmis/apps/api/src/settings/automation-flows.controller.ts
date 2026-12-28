@@ -32,6 +32,11 @@ export class AutomationFlowsController extends RulesController<AutomationFlowsSe
     return this.svc.saveChainSettings(body);
   }
 
+  @Post('warranty-dedupe')
+  warrantyDedupe(@Body() body: unknown) {
+    return this.svc.warrantyDedupe(body);
+  }
+
   @Post('chain-drain')
   chainDrain() {
     return this.svc.chainDrain();

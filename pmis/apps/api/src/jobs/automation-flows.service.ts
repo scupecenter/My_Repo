@@ -260,6 +260,16 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
   }
 
   /** POST /settings/automation-flows/chain-drain: drain due chain Outbox events now (System Admin). */
+  /** POST /settings/automation-flows/warranty-dedupe (AUTO-10, 12934):
+   * void duplicate current SiteDlp warranties per site, admin door. */
+  async warrantyDedupe(raw: unknown) {
+    const b = raw as { site_id?: string; reason?: string };
+    if (!b?.reason || b.reason.trim().length < 3) throw new Error('reason is required');
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT warranty_dlp_dedupe_json(${b.site_id ?? null}::uuid, ${b.reason.trim()}::text) AS j`,
+    ))[0]!.j;
+  }
+
   async chainDrain() {
     await this.requireAdmin();
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT chain_outbox_drain(100) AS j`))[0]!.j;
