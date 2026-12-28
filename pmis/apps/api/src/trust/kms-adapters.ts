@@ -416,7 +416,7 @@ export function nativeKeySigner(transport: PinnedTransport, secret?: string | nu
         }
         case 'pkcs11': {
           const target = resolvePkcs11Target(input.endpoint, creds);
-          if (target.kind === 'remote') return pkcs11Remote(transport, creds, input, 'sign', input.message);
+          if (target.kind === 'remote') return pkcs11Remote(transport, creds, input, 'sign', input.message) as Promise<Buffer>;
           return await pkcs11Call(creds, input, 'sign', input.message) as Buffer;
         }
         default:

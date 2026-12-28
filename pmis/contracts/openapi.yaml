@@ -73866,17 +73866,29 @@ paths:
     post:
       operationId: trustSealSetup
       summary: Create the one screen-passphrase seal vault
-      responses: { '200': { description: Vault created } }
+      responses:
+        '200': {description: Vault created}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/seal/unlock:
     post:
       operationId: trustSealUnlock
       summary: Unlock the seal vault (key held in memory only)
-      responses: { '200': { description: Unlocked } }
+      responses:
+        '200': {description: Unlocked}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/seal/lock:
     post:
       operationId: trustSealLock
       summary: Lock the seal vault
-      responses: { '200': { description: Locked } }
+      responses:
+        '200': {description: Locked}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/secrets/wipe:
     post:
       tags: [settings]
