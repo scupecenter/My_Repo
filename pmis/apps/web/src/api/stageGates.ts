@@ -3,11 +3,11 @@ import { api } from './client';
 import type { components } from './schema';
 
 /** PMO-03 (migration 9795): stage gates, decision rights and the maturity ladder. */
-export type StageGateSettings = components['schemas']['StageGateSettings'];
+type StageGateSettings = components['schemas']['StageGateSettings'];
 export type StageGateDecision = components['schemas']['StageGateDecision'];
-export type StageGateDecisionInput = components['schemas']['StageGateDecisionInput'];
-export type StageGateDecisionRights = components['schemas']['StageGateDecisionRights'];
-export type StageGateState = components['schemas']['StageGateState'];
+type StageGateDecisionInput = components['schemas']['StageGateDecisionInput'];
+type StageGateDecisionRights = components['schemas']['StageGateDecisionRights'];
+type StageGateState = components['schemas']['StageGateState'];
 
 export const useStageGateSettings = () => useQuery({
   queryKey: ['stage-gate-settings'], retry: false,

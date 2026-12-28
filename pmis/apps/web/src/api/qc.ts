@@ -5,9 +5,9 @@ import type { SiteDetail } from './types';
 
 type S = components['schemas'];
 export type Snag = S['Snag'];
-export type SnagPhoto = S['SnagPhoto'];
+type SnagPhoto = S['SnagPhoto'];
 export type SnagType = S['SnagType'];
-export type SnagInput = S['SnagInput'];
+type SnagInput = S['SnagInput'];
 export type SiteCustomField = S['SiteCustomField'];
 
 // ------------------------------------------------------------------------------------------------- Q130: the site's custom fields (near_airport)
@@ -26,7 +26,7 @@ export function useUpdateSite(siteId: string) {
 }
 
 // ------------------------------------------------------------------------------------------------- Q225 (contract 0.12.10): a rule-affecting site field is proposed; Q473 (0.14.1): so is the identity
-export type SiteChangeProposalResult = S['SiteChangeProposalResult'];
+type SiteChangeProposalResult = S['SiteChangeProposalResult'];
 /** Contract 0.14.1 (Q473): the identity of the site, proposed as Change Control drafts (region and cluster for a System Admin only; the Site ID is never changed). */
 export type SiteIdentityProposal = S['SiteIdentityProposal'];
 export function useProposeSiteChange(siteId: string) {
@@ -106,7 +106,7 @@ export function useDecideEvidence(siteId: string) {
   });
 }
 
-export type SnagOp = 'submit' | 'approve' | 'reject';
+type SnagOp = 'submit' | 'approve' | 'reject';
 export function useSnagOp(siteId: string) {
   const refresh = useSnagRefresh(siteId);
   return useMutation<Snag, ApiError, { snag: Snag; op: SnagOp; note?: string }>({

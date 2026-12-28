@@ -39,7 +39,7 @@ export interface RequestOptions {
 }
 
 /** Resolves true once the user re-authenticated; false = cancelled. */
-export type StepUpHandler = (problem: Problem) => Promise<boolean>;
+type StepUpHandler = (problem: Problem) => Promise<boolean>;
 
 let csrf = '';
 let stepUpHandler: StepUpHandler | null = null;
@@ -69,7 +69,7 @@ export const setPasswordChangeHandler = (h: (() => void) | null) => { passwordCh
 export const setStepUpHandler = (h: StepUpHandler | null) => { stepUpHandler = h; };
 
 /** Settings change preview: resolves true to go on with the save, false = the person went back. Not set = no preview (tests, public pages). */
-export type ChangePreviewHandler = (preview: { path: string; changes: Change[] }) => Promise<boolean>;
+type ChangePreviewHandler = (preview: { path: string; changes: Change[] }) => Promise<boolean>;
 let changePreviewHandler: ChangePreviewHandler | null = null;
 export const setChangePreviewHandler = (h: ChangePreviewHandler | null) => { changePreviewHandler = h; };
 

@@ -4,7 +4,7 @@
  * (a test checks every row against it). `adminOnly` mirrors the section of the same name in SETTINGS_TABS. The destination name in the hint comes from
  * the existing settings.section_<tab>_<section> (or settings.tab_<tab>) texts, so nothing is typed twice.
  */
-export interface ScreenSettingsTarget { tab: string; section?: string; adminOnly?: boolean }
+interface ScreenSettingsTarget { tab: string; section?: string; adminOnly?: boolean }
 
 export const SCREEN_SETTINGS = {
   dashboard: { tab: 'screens', section: 'dashboard' },
