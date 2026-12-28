@@ -40,7 +40,7 @@ function gcmEncrypt(key: Buffer, plain: Buffer, aadBuf: Buffer): { iv: Buffer; c
 
 function gcmDecrypt(key: Buffer, iv: Buffer, ct: Buffer, tag: Buffer, aadBuf: Buffer): Buffer | null {
   try {
-    const decipher = createDecipheriv('aes-256-gcm', key, iv);
+    const decipher = createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
     decipher.setAAD(aadBuf);
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(ct), decipher.final()]);
