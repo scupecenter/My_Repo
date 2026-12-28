@@ -44,12 +44,12 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.export_per_minute': 10,
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
-  // ARCH46-25: the general rate limit over every API route; 0 = no limit (removed by an admin)
+  // ARCH46-25: the general rate limit over every API route; OPS_LIMIT_FLOORS keeps 0 from removing it
   'rate.global_per_minute': 1200,
   'rate.global_ip_per_minute': 6000,
   // ARCH46-24: upload/AI memory exhaustion. Parser ceilings that used to sit in
   // app.factory as literals, plus an in-flight heavy-payload budget enforced
-  // before any body is read; 0 removes a ceiling/budget (admin choice).
+  // before any body is read; OPS_LIMIT_FLOORS keeps 0 from removing a cap.
   'upload.json_max_kb': 100,
   'upload.ai_doc_json_max_mb': 15,
   'upload.ai_visual_json_max_mb': 56,
@@ -76,8 +76,38 @@ function defaultFor(key: OpsLimitKey): number {
   return OPS_LIMIT_DEFAULTS[key];
 }
 
+/**
+ * Security floors: a stored 0 (or any value under the floor) never removes
+ * these caps. One settings write must not uncap memory allocation, request
+ * rate or credential guessing; the shipped default is the floor. Keys whose
+ * 0 is a documented feature switch (session concurrency, invitations,
+ * password character classes) are deliberately absent.
+ */
+export const OPS_LIMIT_FLOORS: Partial<Record<OpsLimitKey, number>> = {
+  'password.min_length': 8,
+  'login.lock_attempts': 1,
+  'login.lock_minutes': 1,
+  'login.ip_attempts': 1,
+  'login.identifier_attempts': 1,
+  'rate.export_per_minute': OPS_LIMIT_DEFAULTS['rate.export_per_minute'],
+  'rate.import_per_minute': OPS_LIMIT_DEFAULTS['rate.import_per_minute'],
+  'rate.search_per_minute': OPS_LIMIT_DEFAULTS['rate.search_per_minute'],
+  'rate.global_per_minute': OPS_LIMIT_DEFAULTS['rate.global_per_minute'],
+  'rate.global_ip_per_minute': OPS_LIMIT_DEFAULTS['rate.global_ip_per_minute'],
+  'upload.json_max_kb': OPS_LIMIT_DEFAULTS['upload.json_max_kb'],
+  'upload.ai_doc_json_max_mb': OPS_LIMIT_DEFAULTS['upload.ai_doc_json_max_mb'],
+  'upload.ai_visual_json_max_mb': OPS_LIMIT_DEFAULTS['upload.ai_visual_json_max_mb'],
+  'upload.inbound_file_max_mb': OPS_LIMIT_DEFAULTS['upload.inbound_file_max_mb'],
+  'upload.heavy_threshold_kb': OPS_LIMIT_DEFAULTS['upload.heavy_threshold_kb'],
+  'upload.heavy_max_concurrent': OPS_LIMIT_DEFAULTS['upload.heavy_max_concurrent'],
+  'upload.heavy_memory_budget_mb': OPS_LIMIT_DEFAULTS['upload.heavy_memory_budget_mb'],
+};
+
 export function limit(key: OpsLimitKey): number {
-  return current[key] ?? defaultFor(key);
+  const value = current[key] ?? defaultFor(key);
+  const floor = OPS_LIMIT_FLOORS[key];
+  if (floor === undefined) return value;
+  return Number.isFinite(value) && value >= floor ? value : floor;
 }
 
 /** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default, so the environment override still applies). */
@@ -113,9 +143,12 @@ export function loginLimits(): { perIp: number; windowMs: number; baseSeconds: n
   return { perIp: limit('login.ip_attempts'), windowMs: limit('login.ip_window_seconds') * 1000, baseSeconds: base, maxSeconds: Math.max(limit('login.ip_max_seconds'), base), perIdentifier: limit('login.identifier_attempts') };
 }
 
-/** ARCH46-24: parser ceiling in bytes for a settings value; 0 removes the ceiling. */
-export function parserLimitBytes(value: number, unitBytes: number): number {
-  return value > 0 ? value * unitBytes : Number.MAX_SAFE_INTEGER;
+/** Parser ceiling in bytes for a settings value. A stored 0 (or a
+ * negative/NaN value) never removes the ceiling: the shipped default for
+ * that parser is the floor, so one settings write cannot uncap allocation. */
+export function parserLimitBytes(value: number, unitBytes: number, floorValue: number): number {
+  const effective = Number.isFinite(value) && value > 0 ? value : floorValue;
+  return effective * unitBytes;
 }
 
 /**
@@ -155,6 +188,7 @@ export class HeavyPayloadBudget {
 }
 
 export const heavyPayloadBudget = new HeavyPayloadBudget(() => ({
+  // limit() already applies OPS_LIMIT_FLOORS: neither cap can be stored away.
   maxConcurrent: limit('upload.heavy_max_concurrent'),
   budgetBytes: limit('upload.heavy_memory_budget_mb') * 1024 * 1024,
 }));

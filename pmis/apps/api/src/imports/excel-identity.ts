@@ -78,8 +78,8 @@ function serverSecret(): string {
   if (configuredSecret) return configuredSecret;
   const ctx = readEnvWithFallback('SHAM_CONTEXT_KEY', 'PMIS_CONTEXT_KEY');
   if (ctx && ctx.trim() !== '') return ctx.trim();
-  const file = process.env.FILE_ENC_KEY;
-  if (file && file.trim() !== '') return file.trim();
+  // Key separation: FILE_ENC_KEY encrypts stored files and never signs
+  // template identities, not even as a fallback.
   throw new Error('No server secret is configured to sign template identities (SHAM_EXCEL_SIGNING_KEY or SHAM_CONTEXT_KEY).');
 }
 

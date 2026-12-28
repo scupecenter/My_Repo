@@ -81,6 +81,15 @@ const schema = z.object({
   SMTP_HELO_NAME: z.string().optional(),
   // Base of the links in mails, for example https://pmis.sham.local (no trailing slash). Empty: the links stay relative.
   APP_PUBLIC_URL: z.string().optional(),
+  // Functional tuning that used to be read from process.env inside services.
+  // One owner (this schema); services receive the parsed values through
+  // APP_CONFIG and never read the environment themselves.
+  DASHBOARD_CACHE_TTL_MS: z.coerce.number().int().min(0).max(3_600_000).default(30_000),
+  // Exact hosts an operator allowlisted for legitimate private/on-prem
+  // targets, comma-separated. Operator-owned on purpose: an admin-editable
+  // setting would let a settings writer widen the SSRF boundary.
+  MAIL_HOST_ALLOWLIST: z.string().optional(),
+  ASK_MODEL_HOST_ALLOWLIST: z.string().optional(),
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -170,6 +179,12 @@ export interface AppConfig {
   mail?: MailConfig;
   /** Base of the links in mails. */
   appBaseUrl?: string;
+  /** Dashboard figures cache TTL in ms (DASHBOARD_CACHE_TTL_MS, default 30000; 0 turns the cache off). */
+  dashboardCacheTtlMs?: number;
+  /** Exact private/on-prem mail hosts the operator allowlisted (MAIL_HOST_ALLOWLIST). */
+  mailHostAllowlist?: string[];
+  /** Exact private/on-prem Ask model hosts the operator allowlisted (ASK_MODEL_HOST_ALLOWLIST). */
+  askModelHostAllowlist?: string[];
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
 }
@@ -276,6 +291,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(`Invalid configuration:\n${lines.join('\n')}`);
   }
   const v = parsed.data;
+  // Key separation is enforced, not just documented: production refuses to
+  // start while integration secrets would derive from the TOTP key, and no
+  // two purpose keys may hold the same material.
+  const problems: string[] = [];
+  if (v.NODE_ENV === 'production' && !(v.INTEGRATION_ENC_KEY && v.INTEGRATION_ENC_KEY.trim() !== '')) {
+    problems.push('INTEGRATION_ENC_KEY is required in production (openssl rand -hex 32): integration secrets must not derive from TOTP_ENC_KEY');
+  }
+  const purposeKeys: [string, string | undefined][] = [
+    ['TOTP_ENC_KEY', v.TOTP_ENC_KEY], ['INTEGRATION_ENC_KEY', v.INTEGRATION_ENC_KEY],
+    ['FILE_ENC_KEY', v.FILE_ENC_KEY], ['LOG_HMAC_KEY', v.LOG_HMAC_KEY], ['SHAM_CONTEXT_KEY', v.SHAM_CONTEXT_KEY],
+  ];
+  for (let i = 0; i < purposeKeys.length; i++) {
+    for (let j = i + 1; j < purposeKeys.length; j++) {
+      const a = purposeKeys[i]![1]?.trim(), b = purposeKeys[j]![1]?.trim();
+      if (a && b && a === b) problems.push(`${purposeKeys[i]![0]} and ${purposeKeys[j]![0]} must be different keys (one purpose, one key)`);
+    }
+  }
+  if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((x) => `  ${x}`).join('\n')}`);
+  const hostList = (raw: string | undefined): string[] =>
+    (raw ?? '').split(',').map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
   return {
     nodeEnv: v.NODE_ENV,
     databaseUrl: v.DATABASE_URL,
@@ -298,6 +333,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
+    dashboardCacheTtlMs: v.DASHBOARD_CACHE_TTL_MS,
+    mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
+    askModelHostAllowlist: hostList(v.ASK_MODEL_HOST_ALLOWLIST),
   };
 }
 
