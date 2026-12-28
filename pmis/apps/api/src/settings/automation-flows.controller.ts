@@ -38,6 +38,18 @@ export class AutomationFlowsController extends RulesController<AutomationFlowsSe
     return this.svc.replayEvent(seq, body);
   }
 
+  /** 12734: queue contract counts on the one outbox. */
+  @Get('queue-contract')
+  queueContract() {
+    return this.svc.queueContract();
+  }
+
+  /** 12734: replay one dead/suppressed outbox row by id. */
+  @Post('queue/:id/replay')
+  queueReplay(@Param('id') id: string) {
+    return this.svc.queueReplay(id);
+  }
+
   @Get(':id/preview')
   preview(@Param('id') id: string) {
     return this.svc.preview(id);

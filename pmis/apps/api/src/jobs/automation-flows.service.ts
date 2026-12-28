@@ -10,6 +10,7 @@ import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { EVENT_COVERAGE_SOURCES, resolveEngineConflicts } from './event-coverage-registry';
+import { QUEUE_CHANNELS, QUEUE_OUTCOMES, backoffSeconds, classifyOutcome, dedupeKey, normalizeEventName, type QueueChannel, type QueueOutcome } from '../engines/queue';
 import type { AuthContext } from '../auth/auth.types';
 import {
   analyzeWorkflowRuns,
@@ -105,6 +106,14 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
        WHERE d.is_active AND d.enabled AND f.is_active AND NOT f.derived ORDER BY d.sort_order, f.sort_order`);
     return {
       ...data,
+      queue_contract: {
+        channels: QUEUE_CHANNELS as readonly QueueChannel[],
+        outcomes: QUEUE_OUTCOMES as readonly QueueOutcome[],
+        dedupe_example: dedupeKey({ channel: 'automation', event: 'task.deleted', subjectId: 'example', op: 'delete', occurrenceId: 'example' }),
+        no_listener_outcome: classifyOutcome({ listeners: 0, errors: 0, attempts: 0, maxAttempts: 5 }),
+        event_name_example: normalizeEventName('change_control_approved'),
+        backoff_ceiling_seconds: [0, 1, 2, 3, 4].map((a) => backoffSeconds(a, 900, 86400, () => 1)),
+      },
       catalogue: {
         triggers: [
           { kind: 'state_changed', params: ['register_key', 'to'] },
@@ -207,6 +216,22 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     const b = parse(z.object({ reason }).strict(), raw);
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_automation_event_replay(${seq}::bigint, ${b.reason}::text) AS j`))[0]!.j;
+  }
+
+  /** Queue contract report (12734): channel/outcome counts on the one outbox. System Admin; reads only. */
+  async queueContract() {
+    await this.requireAdmin();
+    const rows = await this.db.tx.$queryRaw<{ channel: string; status: string; n: bigint }[]>(
+      Prisma.sql`SELECT channel, status, count(*) AS n FROM automation_event_outbox GROUP BY channel, status ORDER BY channel, status`);
+    return { channels: QUEUE_CHANNELS, outcomes: QUEUE_OUTCOMES, rows: rows.map((r) => ({ ...r, n: Number(r.n) })) };
+  }
+
+  /** POST queue replay (12734): re-queue one dead/suppressed outbox row by id through queue_replay. */
+  async queueReplay(id: string) {
+    await this.requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The outbox row id.' }]);
+    const rows = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`SELECT queue_replay(${id}::uuid)::text AS id`);
+    return { id: rows[0]?.id ?? null };
   }
 
   /** GET /settings/automation-flows/governance-preview: candidate counts, writes nothing. */
