@@ -20,8 +20,11 @@ const S3_TIMEOUT_MS = 3000;
 /** The newest migration folder shipped with this code (names sort by their four digit number). Null when the folder cannot be read. */
 export function shippedMigrationLevel(dir: string = join(process.cwd(), 'prisma', 'migrations')): string | null {
   try {
-    const names = readdirSync(dir).filter((n) => /^\d{4}_[a-z0-9_]+$/.test(n)).sort();
-    return names.length > 0 ? (names[names.length - 1] as string) : null;
+    const names = readdirSync(dir).filter((n) => /^\d{4,12}_[a-z0-9_]+$/.test(n)).sort();
+    // ARC-05: timestamp folders apply after every legacy folder.
+    const stamps = names.filter((n) => /^\d{12}_/.test(n));
+    const ordered = stamps.length > 0 ? stamps : names;
+    return ordered.length > 0 ? (ordered[ordered.length - 1] as string) : null;
   } catch {
     return null;
   }

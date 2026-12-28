@@ -60,6 +60,28 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+      # ARC-03/09 catalogue-patch, ARC-05 migration-number and ARC-20 generated-module
+      # guards, same commands as CI so a stacked carrier cannot skip them.
+      - name: Conflict-prevention guards (catalogue patches, migration numbers, generated modules)
+        working-directory: pmis
+        run: |
+          node tools/checks/check-catalogue-patches.mjs
+          node --test tools/checks/check-catalogue-patches.test.mjs
+          bash tools/checks/check-migration-numbers.sh apps/api/prisma/migrations
+          node tools/checks/gen-modules.mjs --check
+          node --test tools/checks/gen-modules.test.mjs
+          node tools/checks/check-definer-owner.mjs
+          node --test tools/checks/check-definer-owner.test.mjs
+          node tools/checks/check-rls-signed-in-read.mjs
+          node --test tools/checks/check-rls-signed-in-read.test.mjs
+          node tools/checks/gen-manifests.mjs --check
+          node --test tools/checks/gen-manifests.test.mjs
+          node tools/checks/check-import-cycles.mjs
+          node --test tools/checks/check-import-cycles.test.mjs
+          node tools/checks/make-baseline.mjs --check
+          node --test tools/checks/make-baseline.test.mjs
+          node tools/checks/check-arc-tail.mjs
+          node --test tools/checks/check-arc-tail.test.mjs
       - name: Generated architecture files match their source (drift blocks)
         run: node pmis/tools/quality/architecture/generate-diagrams.mjs --check
       - name: Ancestor chain has green exact-head CI (no building on unchecked work)

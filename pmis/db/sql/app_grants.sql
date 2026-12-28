@@ -90,7 +90,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON levels_conversions FROM sham_app, pmi
 REVOKE ALL ON mail_outbox, log_integrity_runs FROM sham_app, pmis_app;  -- 0055 (P9): the mail queue only through mail_send_to_user, mail_send_to_address, mail_claim, mail_mark, mail_outbox_read, mail_stats, mail_test_enqueue, mail_retry and mail_purge; the integrity runs only through log_integrity_start, _step, _finish, _set_anchor, _fail and log_integrity_runs_read. roles stays read-only for sham_app (capabilities only through idm_role_set_capabilities)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag's L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM sham_app, pmis_app;  -- 5080 (D40): the three E2E-B bounds only through admin_save_sla_e2e_bounds (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM sham_app, pmis_app;  -- 5080 (D40): the three E2E-B bounds only through admin_save_sla_e2e_bounds (owner sham_definer)
 -- P5 (migration 0057, Q104): the list catalogue is written only through admin_save_list_catalogue and admin_save_list_value (fields.edit for all regions, a reason, If-Match, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON list_catalogues, list_values FROM sham_app, pmis_app;
 -- P8 (0058): identity and profile
@@ -202,7 +202,17 @@ REVOKE ALL ON m365_file_links, m365_file_events, m365_connection_tests, m365_dec
 -- below is SECURITY DEFINER (checked in its migration), so a REVOKE from sham_app removes no used path (0 direct writes in apps/api/src).
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON auth_passkey, auth_passkey_challenge FROM sham_app, pmis_app;  -- 293: passkeys and their challenges only through passkey_add, passkey_revoke, admin_passkey_revoke, auth_passkey_used and auth_passkey_challenge_create / auth_passkey_challenge_take (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON guest_accounts FROM sham_app, pmis_app;  -- 872: guest accounts only through admin_create_guest / admin_end_guest / admin_extend_guest (owner sham_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON outbound_destinations, outbound_deliveries FROM sham_app, pmis_app;  -- 612 / 5066 / 860: outbound targets and deliveries only through admin_save_outbound_destination, admin_archive_outbound_destination and outbound_claim / outbound_mark / outbound_on_notification / outbound_on_register_record (owner sham_definer)
+-- 612 / 5066 / 860: outbound targets and deliveries only through their definer doors.
+-- ARC-08/#4505: outbound_deliveries may be dropped by a later carrier; skip absent
+-- tables with to_regclass so app_grants never stops mid-file on a dropped table.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON outbound_destinations, outbound_deliveries FROM sham_app, pmis_app;  -- 612 / 5066 / 860: outbound targets and deliveries only through their definer doors
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['outbound_destinations', 'outbound_deliveries'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON alert_rules, alert_rule_fires, alert_rule_runs FROM sham_app, pmis_app;  -- 341 / 613: alert and automation rules, fires and run history only through admin_alert_rule_save, alert_rule_notify, alert_auto_snag and alert_rules_runs_record (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON automation_flows, automation_flow_fires, automation_event_outbox FROM sham_app, pmis_app;  -- 4297: only through the automation rule doors (security definer)
 REVOKE ALL ON automation_silent_alerts FROM sham_app, pmis_app;  -- 99962/99963: silent-failure alert state only through silent_failure_scan / automation_silent_alerts_json (owner pmis_definer)
@@ -518,4 +528,40 @@ DO $$ DECLARE t text; BEGIN
       EXECUTE format('REVOKE ALL ON public.%I FROM sham_app, pmis_app', t);
     END IF;
   END LOOP;
+END $$;
+
+-- ARC-03/08/19 (99999991-99999993): catalogue rows are migration-written only, the 13
+-- directly-writable ARC-08 tables write through their definer doors, and the RLS /
+-- definer-owner sweeps re-run on every deployment so a later carrier cannot reopen
+-- either hole (guarded: absent before those migrations).
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['cat_ui_feature','cat_ops_limit','cat_enum_item',
+                           'cat_reset_table','cat_setting_key','engine_step',
+                           'my_day_prefs','my_day_push_prefs','report_alert_conditions',
+                           'lock_auto_rules','lock_settings','lock_schedules','view_locks',
+                           'structural_lock_settings','entity_lock_kind_registers',
+                           'record_suggestions','record_presence_settings',
+                           'workflow_register_steps','wf_register_step_links'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', t);
+    END IF;
+  END LOOP;
+END $$;
+DO $$ BEGIN
+  IF to_regprocedure('public.rls_closure_sweep()') IS NOT NULL THEN PERFORM public.rls_closure_sweep(); END IF;
+  IF to_regprocedure('public.definer_owner_sweep()') IS NOT NULL THEN PERFORM public.definer_owner_sweep(); END IF;
+  IF to_regprocedure('public.rls_classification_sweep()') IS NOT NULL THEN PERFORM public.rls_classification_sweep(); END IF;
+END $$;
+
+-- ARC-20: apply cat_table_grant rows (guarded: absent before 99999991).
+-- to_regclass skips a row whose table a later carrier dropped (ARC-08/#4505
+-- class), so a stale catalogue row can never stop app_grants mid-file.
+DO $$ DECLARE r record; BEGIN
+  IF to_regclass('public.cat_table_grant') IS NOT NULL THEN
+    FOR r IN SELECT tbl FROM public.cat_table_grant WHERE revoke_writes ORDER BY tbl LOOP
+      IF to_regclass('public.' || r.tbl) IS NOT NULL THEN
+        EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM sham_app, pmis_app', r.tbl);
+      END IF;
+    END LOOP;
+  END IF;
 END $$;

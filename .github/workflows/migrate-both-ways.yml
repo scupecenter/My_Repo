@@ -1,0 +1,115 @@
+# ARC-05 migrate-both-ways: fresh install and upgrade must end in the same
+# schema. This job is deliberately NOT a required check; it proves the two
+# paths on every change touching migrations and reports the diff.
+name: migrate-both-ways
+on:
+  pull_request:
+    paths:
+      - 'pmis/apps/api/prisma/migrations/**'
+      - 'pmis/tools/install/**'
+      - 'pmis/tools/checks/check-migration-numbers.sh'
+      - 'pmis/tools/checks/make-baseline.mjs'
+  workflow_dispatch:
+jobs:
+  migrate-both-ways:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+      - name: Migration numbers and baseline tooling
+        run: |
+          bash pmis/tools/checks/check-migration-numbers.sh pmis/apps/api/prisma/migrations
+          node pmis/tools/checks/make-baseline.mjs --check
+          node --test pmis/tools/checks/make-baseline.test.mjs
+      - name: Apply fresh and upgraded, compare schemas
+        run: |
+          set -euo pipefail
+          for db in fresh upgrade; do
+            psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE $db"
+            # Roles are cluster-wide: create once, idempotently, for both DBs.
+            psql -h 127.0.0.1 -U postgres -d "$db" -v ON_ERROR_STOP=1 \
+              -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'sham_app') THEN CREATE ROLE sham_app LOGIN PASSWORD 'ci'; END IF; END \$\$" \
+              -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'pmis_app') THEN CREATE ROLE pmis_app NOLOGIN; END IF; END \$\$"
+          done
+          # Fresh: every migration in lib-migrate order (legacy byte order,
+          # then YYYYMMDDHHMM timestamps). Upgrade: the same set applied in
+          # two runs with the tracking table recording the first half, which
+          # is the state an existing customer is in when the rest arrives.
+          # Tracking schema follows lib-migrate.sh: sham_admin once it exists
+          # (8854 renames pmis_admin -> sham_admin), else pmis_admin. Resolve
+          # it per query; a migration may rename it mid-run.
+          track_schema() {
+            psql -h 127.0.0.1 -U postgres -d "$1" -Atc \
+              "SELECT CASE WHEN to_regnamespace('sham_admin') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END"
+          }
+          apply() {
+            local db=$1; shift
+            psql -h 127.0.0.1 -U postgres -d "$db" -v ON_ERROR_STOP=1 -q \
+              -c "CREATE SCHEMA IF NOT EXISTS pmis_admin"
+            local track; track=$(track_schema "$db")
+            psql -h 127.0.0.1 -U postgres -d "$db" -v ON_ERROR_STOP=1 -q \
+              -c "CREATE TABLE IF NOT EXISTS $track.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
+            for d in "$@"; do
+              name=$(basename "$d")
+              track=$(track_schema "$db")
+              done_already=$(psql -h 127.0.0.1 -U postgres -d "$db" -Atc \
+                "SELECT 1 FROM $track.migrations WHERE name='$name'")
+              [ -n "$done_already" ] && continue
+              psql -h 127.0.0.1 -U postgres -d "$db" -v ON_ERROR_STOP=1 -1 -f "$d/migration.sql" >/dev/null
+              track=$(track_schema "$db")
+              psql -h 127.0.0.1 -U postgres -d "$db" -v ON_ERROR_STOP=1 -q \
+                -c "INSERT INTO $track.migrations (name) VALUES ('$name') ON CONFLICT DO NOTHING"
+            done
+          }
+          cd pmis/apps/api/prisma/migrations
+          legacy=$(ls -d [0-9]*/ | sed 's:/$::' | grep -v '^[0-9]\{12\}_' | grep -v '^000000_baseline$' | LC_ALL=C sort)
+          stamps=$(ls -d [0-9]*/ | sed 's:/$::' | grep '^[0-9]\{12\}_' | LC_ALL=C sort || true)
+          # ARC-05: a shipped baseline loads only into the fresh (empty) database;
+          # its folded names are recorded as applied, exactly as lib-migrate.sh.
+          if [ -d 000000_baseline ]; then
+            apply fresh 000000_baseline
+            if [ -f 000000_baseline/folded.txt ]; then
+              while IFS= read -r folded; do
+                [ -n "$folded" ] || continue
+                psql -h 127.0.0.1 -U postgres -d fresh -v ON_ERROR_STOP=1 -q \
+                  -c "INSERT INTO $(track_schema fresh).migrations (name) VALUES ('$folded') ON CONFLICT DO NOTHING"
+              done < 000000_baseline/folded.txt
+            fi
+          fi
+          apply fresh $legacy $stamps
+          half=$(( $(echo "$legacy" | wc -l) / 2 ))
+          apply upgrade $(echo "$legacy" | head -n "$half")
+          apply upgrade $legacy $stamps
+          cd "$GITHUB_WORKSPACE"
+          for db in fresh upgrade; do
+            pg_dump -h 127.0.0.1 -U postgres -d "$db" --schema-only --no-owner --no-privileges --schema=public \
+              | grep -v '^--' | grep -v '^SET ' | grep -v 'set_config' > "/tmp/$db.sql"
+          done
+          diff -u /tmp/fresh.sql /tmp/upgrade.sql
+          # ARC-05: catalogue tables must also end identical (md5 of rows in
+          # stored order); absent catalogue tables compare as empty on both.
+          for db in fresh upgrade; do
+            psql -h 127.0.0.1 -U postgres -d "$db" -Atc "
+              SELECT coalesce(string_agg(tbl || '=' || digest, ',' ORDER BY tbl), '')
+              FROM (
+                SELECT 'cat_ui_feature' AS tbl, md5(coalesce(string_agg(to_jsonb(f)::text, ',' ORDER BY f.section, f.ord, f.key), '')) AS digest FROM cat_ui_feature f
+                UNION ALL SELECT 'cat_ops_limit', md5(coalesce(string_agg(to_jsonb(l)::text, ',' ORDER BY l.ord, l.key), '')) FROM cat_ops_limit l
+                UNION ALL SELECT 'cat_enum_item', md5(coalesce(string_agg(to_jsonb(e)::text, ',' ORDER BY e.catalogue, e.ord, e.key), '')) FROM cat_enum_item e
+                UNION ALL SELECT 'cat_reset_table', md5(coalesce(string_agg(to_jsonb(r)::text, ',' ORDER BY r.tbl), '')) FROM cat_reset_table r
+                UNION ALL SELECT 'cat_setting_key', md5(coalesce(string_agg(to_jsonb(k)::text, ',' ORDER BY k.setting, k.key), '')) FROM cat_setting_key k
+              ) c" > "/tmp/$db-catalogue.md5" 2>/dev/null || echo "no-catalogue" > "/tmp/$db-catalogue.md5"
+          done
+          diff -u /tmp/fresh-catalogue.md5 /tmp/upgrade-catalogue.md5
+          echo "migrate-both-ways: fresh and upgrade schemas identical"

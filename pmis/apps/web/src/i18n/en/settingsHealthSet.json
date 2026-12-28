@@ -1,0 +1,13 @@
+{
+  "settingsHealthSet": {
+    "title": "Settings health",
+    "note": "How complete the settings registry is: screens, off-by-default switches and screen-less keys.",
+    "with_screen": "{{n}} of {{total}} keys have a screen",
+    "off_default": "{{n}} of {{total}} switches are off by default",
+    "complete_yes": "Complete",
+    "complete_no": "Gaps",
+    "completeness": "Registry completeness check",
+    "screen_less": "Keys without a screen",
+    "none": "None — every key has a screen."
+  }
+}

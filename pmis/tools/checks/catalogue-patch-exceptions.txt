@@ -1,0 +1,2 @@
+# Reviewed exceptions to check-catalogue-patches.mjs (ARC-03), one migration name per line.
+# Empty: no new migration may patch a stored function definition by text anchor.
