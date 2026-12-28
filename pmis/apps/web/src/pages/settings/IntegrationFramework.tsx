@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Select } from '@/components/ui/Select';
 import { SelfHealingPanel } from '@/components/SelfHealingPanel';
+import { ConnectorMobilePanel } from '@/components/mobile/ConnectorMobilePanel';
 
 /**
  * Generic Connect framework settings (migration 9991): admin data entry +
@@ -37,7 +38,7 @@ interface Connection {
 }
 
 interface ActivationTemplate {
-  id: string; provider: string; displayName: string; authType: string;
+  id: string; key: string; provider: string; displayName: string; authType: string;
   hostingModes: string[]; defaultHostingMode: string;
   baseUrl: string | null; testPath: string; requiredScopes: string[];
   requiredFields: string[]; secretFields: string[];
@@ -47,6 +48,15 @@ interface ConnectorTemplate {
   deployment_modes: string[]; required_config: string[]; secret_fields: string[];
   scopes: { name: string; purpose: string }[]; webhook_events: string[]; smoke_checks: string[];
 }
+interface CatalogTab { id: number; key: string; label_en: string; label_ar: string }
+interface CatalogSection { id: number; key: string; label_en: string; label_ar: string; fields: string[] }
+interface CatalogEntry {
+  id: string; key: string; provider: string; package: number; tab: number;
+  display_name: string; display_name_ar: string; auth_type: string;
+  status: 'available' | 'package'; default_enabled: boolean; ext_kind: string | null;
+  base_url: string | null; test_path: string;
+}
+interface Catalog { tabs: CatalogTab[]; sections: CatalogSection[]; entries: CatalogEntry[] }
 interface WebhookSubscription {
   id: string; connection_key: string; provider: string; resource: string;
   status: string; expires_at: string | null; last_renewed_at: string | null; last_error: string | null;
@@ -150,17 +160,21 @@ function InboundPanel() {
 }
 
 export function IntegrationFramework() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language?.startsWith('ar');
+  const [tab, setTab] = useState(1);
   const toast = useToast();
   const qc = useQueryClient();
   const list = useQuery({
     queryKey: ['integration-connections'], retry: false,
-    queryFn: () => api.get<{ items: Connection[]; templates?: ActivationTemplate[] }>('/settings/integrations/connections'),
+    queryFn: () => api.get<{ items: Connection[]; templates?: ActivationTemplate[]; catalog?: Catalog }>('/settings/integrations/connections'),
   });
   const [form, setForm] = useState({
     key: '', provider: '', display_name: '', auth_type: 'api_key', base_url: '', test_path: '/', auth_header: '',
     template: '', hosting_mode: '', tenant_id: '', account_id: '', cloud_type: '', model: '', from_address: '',
     webhook_callback_url: '', secret_expires_at: '',
+    direction: 'two_way', conflict_policy: 'manual', sync_interval_minutes: '15', pagination_page_size: '100',
+    retry_max_attempts: '5', retry_backoff_minutes: '1,5,15,60',
     client_id: '', authorize_url: '', token_url: '', redirect_uri: '', scopes: '', secret: '', enabled: false, reason: '', field_map: '', preview_rows: '',
     circuit_threshold: '5', circuit_open_seconds: '60', circuit_half_open_probes: '1', circuit_success_threshold: '1',
   });
@@ -189,6 +203,12 @@ export function IntegrationFramework() {
         ...(form.token_url ? { token_url: form.token_url } : {}),
         ...(form.redirect_uri ? { redirect_uri: form.redirect_uri } : {}),
         ...(form.scopes.trim() ? { scopes: form.scopes.trim().split(/\s+/) } : {}),
+        direction: form.direction, conflict_policy: form.conflict_policy,
+        sync_interval_minutes: Number(form.sync_interval_minutes) || 15,
+        pagination: { page_size: Number(form.pagination_page_size) || 100 },
+        retry: { max_attempts: Number(form.retry_max_attempts) || 5,
+          backoff_minutes: form.retry_backoff_minutes.split(',').map((x) => Number(x.trim())).filter((x) => x > 0) },
+        dead_letter: true, outbox: 'automation_event_outbox',
         circuit_breaker: {
           enabled: true,
           failure_threshold: Number(form.circuit_threshold) || 5,
@@ -254,6 +274,37 @@ export function IntegrationFramework() {
       <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('intfw.title')} onSave={(reason) => new Promise<boolean>((res) => { set('reason', reason); save.mutate(undefined, { onSuccess: () => res(true), onError: () => res(false) }); })} />
       <h3 className="font-semibold">{t('intfw.title')}</h3>
       <p className="text-sm text-mute">{t('intfw.note')}</p>
+      {list.data.catalog && (
+        <div className="mt-3" data-testid="intfw-catalog">
+          <div className="flex flex-wrap gap-1" role="tablist" data-testid="intfw-tabs">
+            {list.data.catalog.tabs.map((tb) => (
+              <button key={tb.id} type="button" role="tab" aria-selected={tab === tb.id}
+                className={tab === tb.id ? 'btn btn-primary text-sm' : 'btn text-sm'}
+                data-testid={`intfw-tab-${tb.id}`} onClick={() => setTab(tb.id)}>
+                {ar ? tb.label_ar : tb.label_en}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2" data-testid={`intfw-tab-entries-${tab}`}>
+            {list.data.catalog.entries.filter((e) => e.tab === tab).map((e) => (
+              <button key={e.id} type="button" className="btn text-sm"
+                data-testid={`intfw-catalog-${e.id}`}
+                disabled={e.status !== 'available'}
+                title={e.status === 'available' ? e.provider : `${t('intfw.package')} ${e.package}`}
+                onClick={() => {
+                  set('template', e.id); set('provider', e.provider);
+                  set('display_name', ar ? e.display_name_ar : e.display_name);
+                  set('auth_type', e.auth_type); set('key', e.ext_kind ?? e.key);
+                  if (e.base_url) set('base_url', e.base_url);
+                  set('test_path', e.test_path);
+                }}>
+                {ar ? e.display_name_ar : e.display_name}
+                {' · '}{e.status === 'available' ? t('intfw.off') : `${t('intfw.package')} ${e.package}`}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="mt-3 space-y-2">
         {list.data.items.map((c) => (
           <div key={c.key} className="flex flex-wrap items-center gap-2 rounded border border-border p-2 text-sm" data-testid={`intfw-${c.key}`}>
@@ -346,7 +397,12 @@ export function IntegrationFramework() {
                 {sub.last_error ? <span className="text-danger"> · {sub.last_error}</span> : null}</li>
             ))}</ul>}
       </div>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2" data-testid="intfw-sections">
+        {(list.data.catalog?.sections ?? []).slice(0, 1).map((sec) => (
+          <h4 key={sec.id} className="col-span-full font-semibold" data-testid={`intfw-section-${sec.id}`}>
+            {sec.id}. {ar ? sec.label_ar : sec.label_en}
+          </h4>
+        ))}
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('intfw.template')}</span>
           <select className="input w-full" data-testid="intfw-template" value={form.template}
@@ -359,7 +415,7 @@ export function IntegrationFramework() {
                 if (tpl.baseUrl) set('base_url', tpl.baseUrl);
                 set('test_path', tpl.testPath);
                 if (tpl.requiredScopes.length > 0) set('scopes', tpl.requiredScopes.join(' '));
-                if (!form.key) set('key', tpl.id);
+                if (!form.key) set('key', tpl.key);
               }
             }}>
             <option value="">{t('intfw.template_none')}</option>
@@ -380,8 +436,12 @@ export function IntegrationFramework() {
         {field(t('intfw.key'), 'key')}{field(t('intfw.provider'), 'provider')}{field(t('intfw.name'), 'display_name')}
         {field(t('intfw.tenant_id'), 'tenant_id')}{field(t('intfw.account_id'), 'account_id')}
         {field(t('intfw.model'), 'model')}{field(t('intfw.from_address'), 'from_address')}
-        {field(t('intfw.webhook_callback'), 'webhook_callback_url')}
-        {field(t('intfw.secret_expires'), 'secret_expires_at')}
+        {field(t('intfw.base'), 'base_url')}{field(t('intfw.test_path'), 'test_path')}
+        {(list.data.catalog?.sections ?? []).filter((sec) => sec.id === 2).map((sec) => (
+          <h4 key={sec.id} className="col-span-full font-semibold" data-testid={`intfw-section-${sec.id}`}>
+            {sec.id}. {ar ? sec.label_ar : sec.label_en}
+          </h4>
+        ))}
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('intfw.auth')}</span>
           <Select className="input w-full" value={form.auth_type} onChange={(e) => set('auth_type', e.target.value)}>
@@ -389,9 +449,17 @@ export function IntegrationFramework() {
             <option value="webhook">webhook</option><option value="none">none</option>
           </Select>
         </label>
-        {field(t('intfw.base'), 'base_url')}{field(t('intfw.test_path'), 'test_path')}
-        {form.auth_type === 'api_key' && field(t('intfw.auth_header'), 'auth_header')}
+{form.auth_type === 'api_key' && field(t('intfw.auth_header'), 'auth_header')}
         {form.auth_type === 'oauth2' && <>{field(t('intfw.client_id'), 'client_id')}{field(t('intfw.authorize'), 'authorize_url')}{field(t('intfw.token'), 'token_url')}{field(t('intfw.redirect'), 'redirect_uri')}{field(t('intfw.scopes'), 'scopes')}</>}
+        {field(t('intfw.secret'), 'secret', 'password')}{field(t('intfw.secret_expires'), 'secret_expires_at')}
+        {(list.data.catalog?.sections ?? []).filter((sec) => sec.id === 3).map((sec) => (
+          <h4 key={sec.id} className="col-span-full font-semibold" data-testid={`intfw-section-${sec.id}`}>
+            {sec.id}. {ar ? sec.label_ar : sec.label_en}
+          </h4>
+        ))}
+        {field(t('intfw.direction'), 'direction')}{field(t('intfw.conflict_policy'), 'conflict_policy')}
+        {field(t('intfw.sync_interval'), 'sync_interval_minutes', 'number')}
+        {field(t('intfw.pagination'), 'pagination_page_size', 'number')}
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('intfw.field_map')}</span>
           <textarea className="input w-full" rows={3} data-testid="intfw-field-map" placeholder={t('intfw.field_map_hint')}
@@ -402,11 +470,32 @@ export function IntegrationFramework() {
           <textarea className="input w-full" rows={3} data-testid="intfw-preview-rows" placeholder={t('intfw.preview_rows_hint')}
             value={form.preview_rows} onChange={(e) => set('preview_rows', e.target.value)} />
         </label>
+        {(list.data.catalog?.sections ?? []).filter((sec) => sec.id === 4).map((sec) => (
+          <h4 key={sec.id} className="col-span-full font-semibold" data-testid={`intfw-section-${sec.id}`}>
+            {sec.id}. {ar ? sec.label_ar : sec.label_en}
+          </h4>
+        ))}
+        {field(t('intfw.retry_max_attempts'), 'retry_max_attempts', 'number')}
+        {field(t('intfw.retry_backoff'), 'retry_backoff_minutes')}
+        {field(t('intfw.webhook_callback'), 'webhook_callback_url')}
         {field(t('intfw.circuit_threshold'), 'circuit_threshold', 'number')}
         {field(t('intfw.circuit_open_seconds'), 'circuit_open_seconds', 'number')}
         {field(t('intfw.circuit_half_open_probes'), 'circuit_half_open_probes', 'number')}
         {field(t('intfw.circuit_success_threshold'), 'circuit_success_threshold', 'number')}
-        {field(t('intfw.secret'), 'secret', 'password')}{field(t('intfw.reason'), 'reason')}
+        {(list.data.catalog?.sections ?? []).filter((sec) => sec.id === 5).map((sec) => (
+          <h4 key={sec.id} className="col-span-full font-semibold" data-testid={`intfw-section-${sec.id}`}>
+            {sec.id}. {ar ? sec.label_ar : sec.label_en}
+          </h4>
+        ))}
+        <div className="col-span-full" data-testid="intfw-delivery-log">
+          <strong>{t('intfw.delivery_log')}</strong>
+          <ul className="mt-1 space-y-1">
+            {list.data.items.map((c) => (
+              <li key={c.key}>{c.display_name}: {c.last_test_status ?? '—'}{c.last_test_at ? ` · ${c.last_test_at}` : ''}</li>
+            ))}
+          </ul>
+        </div>
+        {field(t('intfw.reason'), 'reason')}
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
           <span>{t('intfw.enabled')}</span>
@@ -417,6 +506,7 @@ export function IntegrationFramework() {
           onClick={() => save.mutate()}>{t('intfw.save')}</button>
       </div>
       <InboundPanel />
+      <ConnectorMobilePanel />
       <SelfHealingPanel />
       {previewResult && (
         <div className="mt-3 rounded border border-border p-2 text-sm" data-testid="intfw-preview-result">

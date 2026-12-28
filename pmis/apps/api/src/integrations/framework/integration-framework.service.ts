@@ -19,8 +19,11 @@ import { StepUpService } from '../../auth/step-up.service';
 import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
+import { CONNECTOR_CATALOG, CONNECTOR_TABS, FORM_SECTIONS, catalogById, catalogTab, pinnedHostError } from './catalog';
+import { configFingerprint, evaluateTestGate } from './fingerprint';
+import { outboxEvent, redactDeliverySubject, retryPolicyOf } from './delivery';
+import { applyInboundRows, inboundGetPath, type InboundConflictPolicy } from './inbound';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
-import { createHash } from 'node:crypto';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -38,7 +41,7 @@ export const adoptedConfigShape = {
   company_code: z.string().trim().min(1).max(60).optional(),
   issuer: z.string().trim().min(1).max(200).optional(),
   direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
-  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins', 'newest_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
@@ -56,6 +59,9 @@ const fieldMapEntry = z.object({
   target: z.string().trim().regex(/^[a-z][a-z0-9_.-]{0,119}$/)
     .refine((v) => !forbiddenPropertyNames.has(v), 'A field name must not be __proto__, constructor or prototype.'),
   required: z.boolean().default(false),
+  transform: z.enum(['trim', 'lower', 'upper', 'number', 'boolean', 'iso_date']).optional(),
+  fk_entity: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/).optional(),
+  default_value: z.unknown().optional(),
 }).strict();
 export type ConnectorFieldMapEntry = z.infer<typeof fieldMapEntry>;
 
@@ -88,7 +94,7 @@ export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record
     }
     const entries = new Map<string, unknown>(); let missing = '';
     for (const e of fieldMap) {
-      const v = row[e.source];
+      const v = inboundGetPath(row, e.source);
       if (v === undefined || v === null || v === '') { if (e.required) missing = e.source; continue; }
       // Allowlist: write only a target literally present in the saved map and
       // never a prototype-chain name; the Map keeps the write off any object.
@@ -170,6 +176,51 @@ const configSchema = z.object({
   transcript_enabled: z.boolean().optional(),
   waiting_room: z.boolean().optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
+  retry: z.object({
+    max_attempts: z.number().int().min(1).max(20),
+    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(10),
+  }).strict().optional(),
+  dead_letter: z.boolean().optional(),
+  outbox: z.literal('automation_event_outbox').optional(),
+  pagination: z.object({
+    style: z.enum(['cursor', 'next_link', 'offset', 'page']).optional(),
+    page_size: z.number().int().min(1).max(1000).optional(),
+    cursor_field: z.string().trim().max(120).optional(),
+    items_path: z.string().trim().max(200).optional(),
+    next_link_path: z.string().trim().max(200).optional(),
+  }).strict().optional(),
+  max_file_mb: z.number().int().min(1).max(10240).optional(),
+  retention_days: z.number().int().min(0).max(36500).optional(),
+  link_previews: z.boolean().optional(),
+  push_notifications: z.boolean().optional(),
+  scope: z.string().trim().min(1).max(200).optional(),
+  site_hostname: z.string().trim().min(1).max(300).optional(),
+  site_path: z.string().trim().max(500).optional(),
+  drive_id: z.string().trim().max(300).optional(),
+  user_principal_name: z.string().trim().max(320).optional(),
+  account: z.string().trim().max(300).optional(),
+  app_id: z.string().trim().max(300).optional(),
+  brokers: z.array(z.string().trim().min(1).max(300)).max(20).optional(),
+  bucket: z.string().trim().max(300).optional(),
+  bundle_id: z.string().trim().max(300).optional(),
+  container: z.string().trim().max(300).optional(),
+  database: z.string().trim().max(300).optional(),
+  domain: z.string().trim().max(300).optional(),
+  extension: z.string().trim().max(100).optional(),
+  host: z.string().trim().max(300).optional(),
+  key_id: z.string().trim().max(300).optional(),
+  oracle_organization_code: z.string().trim().max(300).optional(),
+  partner_id: z.string().trim().max(300).optional(),
+  phone_number_id: z.string().trim().max(300).optional(),
+  port: z.number().int().min(1).max(65535).optional(),
+  project: z.string().trim().max(300).optional(),
+  project_id: z.string().trim().max(300).optional(),
+  region: z.string().trim().max(100).optional(),
+  repository: z.string().trim().max(500).optional(),
+  sender: z.string().trim().max(320).optional(),
+  system_id: z.string().trim().max(300).optional(),
+  username: z.string().trim().max(300).optional(),
+  workspace_id: z.string().trim().max(300).optional(),
   ...adoptedConfigShape,
 }).strict();
 const saveBody = z.object({
@@ -246,13 +297,177 @@ export class IntegrationFrameworkService {
       items: items.map((c) => ({ ...c, activation: evaluateActivation(c) })),
       templates: templateCatalogue(),
       connector_templates: CONNECTOR_TEMPLATES,
+      catalog: { tabs: CONNECTOR_TABS, sections: FORM_SECTIONS, entries: CONNECTOR_CATALOG },
     };
   }
 
   /** Ready-made connection templates for the fourteen connectors (points 11-12),
    *  with the 99999 deployment/scope/smoke template for each connector kind. */
   templates(): Json {
-    return { items: CONNECTOR_TEMPLATES, activation_templates: templateCatalogue() } as unknown as Json;
+    return { items: CONNECTOR_TEMPLATES, activation_templates: templateCatalogue(),
+      catalog: { tabs: CONNECTOR_TABS, sections: FORM_SECTIONS, entries: CONNECTOR_CATALOG } } as unknown as Json;
+  }
+
+  /** Queue one delivery on the ONE outbox (automation_event_outbox) with a
+   *  delivery-log row; dedupe_key makes the enqueue idempotent. */
+  async enqueueDelivery(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(z.object({
+      event: z.string().trim().min(1).max(120),
+      subject: z.record(z.string(), z.unknown()).default({}),
+      dedupe_key: z.string().trim().min(1).max(200),
+      reason,
+    }).strict(), raw);
+    if (JSON.stringify(b.subject).length > 10_000) {
+      throw problems.validation([{ path: '/subject', code: 'invalid', message: 'The delivery subject is too large.' }]);
+    }
+    const c = await this.connectionFor(key);
+    const policy = retryPolicyOf((c.config as Json | null) ?? {});
+    const event = outboxEvent(key, b.event, { ...(redactDeliverySubject(b.subject) as Record<string, unknown>), retry_policy: policy }, b.dedupe_key);
+    const queued = await this.door(Prisma.sql`SELECT intfw_delivery_enqueue(${key}::text,
+      ${b.event}::text, ${JSON.stringify(event.subject)}::jsonb,
+      ${b.dedupe_key}::text, ${b.reason}::text) AS j`);
+    return { ...queued, retry_policy: policy, table: event.table };
+  }
+
+  /**
+   * Central inbound application (point 6): provider rows are mapped
+   * through the connection's custom field_map (dot-path sources,
+   * transforms, defaults), FK values resolve external -> local id
+   * against intfw_inbound_links, and the configured conflict_policy
+   * (manual / external_wins / local_wins / newest_wins) decides each
+   * linked row. An unmatched row (no link/local_id) and an unmatched FK
+   * create their new local entity in intfw_inbound_apply instead of being
+   * rejected; FK/check failures there are per-row conflicts. Applied rows
+   * emit on automation_event_outbox. The connector must be enabled.
+   */
+  async inboundApply(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(z.object({
+      rows: z.array(z.object({
+        entity_type: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/),
+        external_id: z.string().trim().min(1).max(500),
+        local_id: z.string().trim().min(1).max(200).nullable().optional(),
+        external_version: z.string().trim().max(200).nullable().optional(),
+        row: z.record(z.string(), z.unknown()),
+        local: z.record(z.string(), z.unknown()).nullable().optional(),
+        provider_updated_at: z.string().trim().max(64).nullable().optional(),
+        local_updated_at: z.string().trim().max(64).nullable().optional(),
+      }).strict()).min(1).max(1000),
+      reason,
+    }).strict(), raw);
+    const c = await this.connectionFor(key);
+    if (c.enabled !== true) {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'The connector is OFF; inbound rows apply only for an enabled, tested connection.',
+      });
+    }
+    const cfg = (c.config as Json | null) ?? {};
+    const fieldMap = parse(z.array(fieldMapEntry).min(1).max(100), cfg.field_map ?? []);
+    const policy = (typeof cfg.conflict_policy === 'string'
+      ? cfg.conflict_policy : 'manual') as InboundConflictPolicy;
+    const links = await this.door(Prisma.sql`SELECT intfw_inbound_links_json(${key}::text) AS j`);
+    const fk = new Map<string, string>();
+    const linkByKey = new Map<string, Json>();
+    for (const l of ((links.items as Json[] | undefined) ?? [])) {
+      linkByKey.set(`${String(l.entity_type)}:${String(l.external_id)}`, l);
+      if (typeof l.local_id === 'string' && l.local_id) {
+        fk.set(`${String(l.entity_type)}:${String(l.external_id)}`, l.local_id);
+      }
+    }
+    // Rows in this same batch can satisfy FK references of later rows.
+    for (const r of b.rows) {
+      if (r.local_id) fk.set(`${r.entity_type}:${r.external_id}`, r.local_id);
+    }
+    // A linked row decides conflict against its stored snapshot even when
+    // the caller sent no local_id/local: unmatched stays unmatched and the
+    // database door creates the new local entity for it.
+    const enriched = b.rows.map((r) => {
+      const link = linkByKey.get(`${r.entity_type}:${r.external_id}`);
+      if (!link) return r;
+      return {
+        ...r,
+        local_id: r.local_id ?? (typeof link.local_id === 'string' ? link.local_id : null),
+        local: r.local ?? ((link.mapped as Record<string, unknown> | undefined) ?? null),
+        local_updated_at: r.local_updated_at
+          ?? (typeof link.updated_at === 'string' ? link.updated_at : null),
+      };
+    });
+    const results = applyInboundRows(fieldMap, policy, enriched,
+      (entity, externalId) => fk.get(`${entity}:${externalId}`) ?? null);
+    const persisted = await this.door(Prisma.sql`SELECT intfw_inbound_apply(${key}::text,
+      ${JSON.stringify(results)}::jsonb, ${b.reason}::text) AS j`);
+    const persistedItems = Array.isArray(persisted.items) ? persisted.items as Json[] : [];
+    const items = results.map((r, i) => {
+      const p = persistedItems[i];
+      if (!p) return r;
+      return {
+        ...r,
+        status: typeof p.status === 'string' ? p.status : r.status,
+        local_id: typeof p.local_id === 'string' ? p.local_id : r.local_id,
+        created: p.created === true,
+        ...(typeof p.error === 'string' && p.error ? { error: p.error } : {}),
+      };
+    });
+    return { source: key, conflict_policy: policy, ...persisted, items };
+  }
+
+  /** Mobile summary surface (point 9): per-tab connector state for the
+   *  Connect mobile app; counts and health only, never secrets/config. */
+  async mobileSummary(): Promise<Json> {
+    const data = await this.list();
+    const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+    const tabs = CONNECTOR_TABS.map((t) => {
+      const entries = catalogTab(t.id);
+      const keys = new Set(entries.map((e) => e.ext_kind ?? e.key));
+      const mine = items.filter((c) => keys.has(String(c.key)));
+      return { id: t.id, key: t.key, label_en: t.label_en, label_ar: t.label_ar,
+        connectors: entries.length,
+        configured: mine.length,
+        enabled: mine.filter((c) => c.enabled === true).length,
+        failing: mine.filter((c) => c.last_test_status !== undefined
+          && c.last_test_status !== null && c.last_test_status !== 'ok').length };
+    });
+    return { surface: 'connectmobile', tabs,
+      totals: { connectors: CONNECTOR_CATALOG.length, configured: items.length,
+        enabled: items.filter((c) => c.enabled === true).length } };
+  }
+
+  /** Report Center surface (point 9): one report row per catalog
+   *  connector with its live connection state; no secret material. */
+  async reportCenter(): Promise<Json> {
+    const data = await this.list();
+    const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+    const byKey = new Map(items.map((c) => [String(c.key), c]));
+    const rows = CONNECTOR_CATALOG.map((e) => {
+      const c = byKey.get(e.ext_kind ?? e.key) ?? byKey.get(e.key);
+      return { connector: e.id, package: e.package, tab: e.tab,
+        display_name: e.display_name, display_name_ar: e.display_name_ar,
+        status: e.status, configured: Boolean(c), enabled: c?.enabled === true,
+        last_test_status: c?.last_test_status ?? null, last_test_at: c?.last_test_at ?? null,
+        last_success_at: c?.last_success_at ?? null, last_error: c?.last_error ?? null };
+    });
+    return { surface: 'report_center', rows,
+      totals: { connectors: rows.length, configured: rows.filter((r) => r.configured).length,
+        enabled: rows.filter((r) => r.enabled).length } };
+  }
+
+  /** Relations surface (point 9): catalog relations connector -> tab /
+   *  package / adopted ext kind, plus inbound-link entity relations. */
+  async relationsMap(): Promise<Json> {
+    const data = await this.list();
+    const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+    const configured = new Set(items.map((c) => String(c.key)));
+    return { surface: 'relations',
+      tabs: CONNECTOR_TABS,
+      relations: CONNECTOR_CATALOG.map((e) => ({
+        connector: e.id, tab: e.tab, package: e.package, provider: e.provider,
+        ext_kind: e.ext_kind, configured: configured.has(e.ext_kind ?? e.key),
+        webhook_events: e.webhook_events,
+        inbound: { field_map: 'config.field_map', conflict_policy: 'config.conflict_policy',
+          pagination: 'config.pagination', links: 'intfw_inbound_links' },
+        delivery: { outbox: 'automation_event_outbox', log: 'intfw_events' },
+      })) };
   }
 
   private async listedConnection(key: string): Promise<Json> {
@@ -308,51 +523,52 @@ export class IntegrationFrameworkService {
 
   async save(raw: unknown): Promise<Json> {
     const b = parse(saveBody, raw);
-    // Smoke Test Gate (99979): a templated connector may be enabled only after
-    // the gate passed on this exact configuration; changing the config after
-    // a pass re-arms the gate, so a broken edit never goes live silently.
-    if (b.enabled && typeof b.config.template_key === 'string') {
-      const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`).catch(() => ({} as Json));
-      const hash = createHash('sha256').update(JSON.stringify(b.config)).digest('hex');
-      const health = existing.found === true
-        ? await this.door(Prisma.sql`SELECT intfw_health_json(${b.key}::text) AS j`).catch(() => ({} as Json)) : {};
-      const conn = (health.connection as Json | undefined) ?? {};
-      if (conn.smoke_status !== 'passed'
-        || (typeof conn.smoke_config_hash === 'string' && conn.smoke_config_hash !== hash)) {
-        throw problems.validation([{ path: '/enabled', code: 'invalid',
-          message: 'Run the smoke test and pass the gate on this exact configuration before enabling this connector.' }]);
+    const config = applyTemplateDefaults(b.config as Json) as typeof b.config;
+    const entry = catalogById((config as Json).template) ?? catalogById((config as Json).template_key)
+      ?? catalogById(b.provider);
+    const explicitEntry = catalogById((config as Json).template)
+      ?? catalogById((config as Json).template_key);
+    if (explicitEntry && explicitEntry.status === 'package') {
+      throw problems.validation([{ path: '/config/template', code: 'invalid',
+        message: `${explicitEntry.display_name} is declared in the catalog and lands with package ${explicitEntry.package}; it cannot be configured yet.` }]);
+    }
+    for (const field of ['base_url', 'api_base_url', 'oauth_base_url', 'authorize_url', 'token_url'] as const) {
+      const pinError = pinnedHostError(entry, (config as Json)[field]);
+      if (pinError) {
+        throw problems.validation([{ path: `/config/${field}`, code: 'invalid', message: pinError }]);
       }
     }
-    const config = applyTemplateDefaults(b.config as Json) as typeof b.config;
     const embedded = (config as Json).hosting_mode === 'embedded';
     if (b.enabled && b.auth_type !== 'none' && !embedded && !config.base_url) {
       throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'A base URL is required to enable this connection.' }]);
     }
     if (b.config.field_map) previewFieldMap(b.config.field_map, []);
-    // Smoke Test Gate (point 12): a template/enforced connection may only be
-    // saved enabled when the stored connection already passes the gate with
-    // this exact configuration and credential. A new connection, a changed
-    // config or a new secret must be saved, tested, then enabled (the enable
-    // door runs the smoke test and activates immediately on a pass).
-    if (b.enabled && (config as Json).smoke_gate === 'enforce') {
+    // Test fingerprint gate (package 1): enabling is a transition that
+    // needs a fresh successful Test Connection on this exact configuration
+    // with the stored secret unchanged. A new connection, a config edit or
+    // a new/cleared secret is saved as a draft, tested, then enabled. The
+    // database door enforces the same gate; there is no gate-off switch.
+    if (b.enabled) {
       const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`);
       const listed = existing.found === true
         ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch(() => undefined))
         : undefined;
-      const canonical = (v: unknown): string => (Array.isArray(v)
-        ? `[${v.map(canonical).join(',')}]`
-        : v && typeof v === 'object'
-          ? `{${Object.keys(v as Json).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).map((k) => `${JSON.stringify(k)}:${canonical((v as Json)[k])}`).join(',')}}`
-          : JSON.stringify(v) ?? 'null');
-      const unchanged = listed !== undefined && !b.secret && !b.clear_secret
-        && canonical(listed.config ?? {}) === canonical(config);
-      const verdict = listed ? evaluateActivation(listed) : null;
-      if (!unchanged || !verdict?.smoke.passed) {
-        const failed = verdict?.smoke.checks.filter((c) => c.status === 'fail').map((c) => c.detail) ?? [];
+      const fingerprint = configFingerprint(
+        { provider: b.provider, auth_type: b.auth_type, config: config as Json });
+      const continuation = listed?.enabled === true && !b.secret && !b.clear_secret
+        && configFingerprint({ provider: String(listed.provider ?? ''),
+          auth_type: String(listed.auth_type ?? ''), config: (listed.config as Json) ?? {} }) === fingerprint;
+      const gate = evaluateTestGate(listed ? {
+        status: typeof listed.last_test_status === 'string' ? listed.last_test_status : null,
+        at: typeof listed.last_test_at === 'string' ? listed.last_test_at : null,
+        fingerprint: typeof listed.smoke_config_hash === 'string' ? listed.smoke_config_hash : null,
+      } : null, fingerprint);
+      if (!continuation && (!listed || b.secret || b.clear_secret || !gate.allowed)) {
         throw problems.validation([{
-          path: '/enabled', code: 'smoke_gate',
-          message: 'Smoke Test Gate: save the settings, run Test Connection, then Enable. '
-            + (failed.length > 0 ? failed.join(' ') : 'The connection has not passed the smoke test yet.'),
+          path: '/enabled', code: 'test_fingerprint_gate',
+          message: 'Test fingerprint gate: ' + (b.secret || b.clear_secret
+            ? 'a secret change needs a new test; save as a draft, run Test Connection, then Enable.'
+            : gate.detail),
         }]);
       }
     }
@@ -371,7 +587,7 @@ export class IntegrationFrameworkService {
   }
 
   /** Existing main connectors (4296/9619 kinds) run on this same framework: one vault, one test, no duplicate secret entry. */
-  private static readonly EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet'];
+  private static readonly EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'];
 
   private async extSetting(key: string): Promise<Json | null> {
     if (!IntegrationFrameworkService.EXT_KINDS.includes(key)) return null;
@@ -407,6 +623,7 @@ export class IntegrationFrameworkService {
     'calendar_id', 'organizer_email', 'send_updates', 'auth_mode', 'account_id',
     'host_email', 'api_base_url', 'oauth_base_url', 'workspace_name',
     'deployment_mode', 'secret_expires_at', 'webhook_notification_url',
+    'site_hostname', 'site_path', 'drive_id', 'user_principal_name',
   ];
 
   private extConfig(ext: Json): Json {
@@ -449,9 +666,16 @@ export class IntegrationFrameworkService {
     if (ext && typeof ext.secret_enc === 'string' && ext.secret_enc) {
       // Rotate the connector's own stored secret in place through the vault.
       const rotated = this.vault().rotate(key, ext.secret_enc);
-      await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${ext.enabled === true}::boolean,
+      // Rotation changes the sealed secret: the connection stops until it
+      // is tested again on the rotated secret, then re-enabled.
+      await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${false}::boolean,
         ${JSON.stringify(ext.config ?? {})}::jsonb, ${rotated}::text, ${false}::boolean, ${b.reason}::text) AS j`);
       await this.adoptExt(key, b.reason);
+      const mirror = await this.connectionFor(key);
+      await this.door(Prisma.sql`SELECT intfw_connection_save(
+        ${JSON.stringify({ key, provider: mirror.provider, display_name: mirror.display_name ?? key,
+          enabled: false, auth_type: mirror.auth_type, config: mirror.config ?? {} })}::jsonb,
+        ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
       return this.door(Prisma.sql`SELECT intfw_secret_rotated(${key}::text, ${rotated}::text, ${null}::text,
         ${null}::text, ${this.vault().activeKeyId}::text, ${b.reason}::text) AS j`);
     }
@@ -497,11 +721,10 @@ export class IntegrationFrameworkService {
     if (found.found !== true && !this.extConfigured(ext)) throw problems.notFound();
     // Destructive: step-up where it is needed (point 11), after permission.
     if (auth) await this.stepUp.require(auth);
-    if (ext && this.extConfigured(ext)) {
-      await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${false}::boolean,
-        ${JSON.stringify({})}::jsonb, ${null}::text, ${true}::boolean, ${b.reason}::text) AS j`);
+    if (found.found !== true) {
+      await this.door(Prisma.sql`SELECT ext_setting_delete(${key}::text, ${b.reason}::text) AS j`);
+      return { key, deleted: true };
     }
-    if (found.found !== true) return { key, deleted: true };
     return this.door(Prisma.sql`SELECT intfw_connection_delete(${key}::text, ${b.reason}::text) AS j`);
   }
 
@@ -572,8 +795,8 @@ export class IntegrationFrameworkService {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const c = await this.connectionFor(key);
-    if (c.enabled !== true || c.auth_type !== 'oauth2') {
-      throw problems.validation([{ path: '/auth_type', code: 'invalid', message: 'Enable this OAuth connection in Settings first.' }]);
+    if (c.auth_type !== 'oauth2') {
+      throw problems.validation([{ path: '/auth_type', code: 'invalid', message: 'This connection is not an OAuth connection.' }]);
     }
     return { key, reason: b.reason, c, cfg: this.oauthConfig(c) };
   }
@@ -690,6 +913,11 @@ export class IntegrationFrameworkService {
       secret: z.string().min(8).max(4000).optional(),
       reason,
     }).strict(), raw);
+    const entry = catalogById(b.template_key);
+    if (entry && entry.status === 'package') {
+      throw problems.validation([{ path: '/template_key', code: 'invalid',
+        message: `${entry.display_name} is declared in the catalog and lands with package ${entry.package}; it cannot be configured yet.` }]);
+    }
     const template = connectorTemplate(b.template_key);
     if (!template) throw problems.notFound();
     const mode = b.deployment_mode ?? template.deployment_modes[0]!;
@@ -747,13 +975,41 @@ export class IntegrationFrameworkService {
       checks.push({ name: 'oauth_token', ok: test.status === 'ok',
         detail: test.status === 'ok' ? 'provider accepted the credential' : String(test.detail ?? '') });
     }
+    if (template) {
+      const granted = new Set([
+        ...(typeof c.oauth_scope === 'string' ? c.oauth_scope.split(/\s+/) : []),
+        ...(Array.isArray(cfg.granted_scopes) ? cfg.granted_scopes.filter((x): x is string => typeof x === 'string') : []),
+        ...(Array.isArray(cfg.scopes) ? cfg.scopes.filter((x): x is string => typeof x === 'string') : []),
+      ]);
+      for (const name of template.smoke_checks) {
+        if (checks.some((x) => x.name === name)) continue;
+        if (name.startsWith('scope:')) {
+          const scope = name.slice('scope:'.length);
+          checks.push({ name, ok: test.status === 'ok' && granted.has(scope),
+            detail: granted.has(scope) ? scope : `missing scope ${scope}` });
+        } else if (name === 'account') {
+          checks.push({ name, ok: test.status === 'ok' && Boolean(cfg.account_id),
+            detail: cfg.account_id ? String(cfg.account_id) : 'account_id missing' });
+        } else if (name === 'webhook_secret') {
+          checks.push({ name, ok: test.status === 'ok' && Boolean(c.secret_enc),
+            detail: c.secret_enc ? 'sealed secret present' : 'sealed secret missing' });
+        } else if (name === 'calendar') {
+          checks.push({ name, ok: test.status === 'ok' && Boolean(cfg.calendar_id),
+            detail: cfg.calendar_id ? String(cfg.calendar_id) : 'calendar_id missing' });
+        } else if (name === 'policies_valid') {
+          checks.push({ name, ok: checks.find((x) => x.name === 'settings_complete')?.ok === true,
+            detail: 'connector policies are complete' });
+        }
+      }
+    }
     const expiry = expiryState(typeof cfg.secret_expires_at === 'string' ? cfg.secret_expires_at : null);
     checks.push({ name: 'expiry', ok: expiry !== 'expired', detail: expiry });
     const gate = template
       ? evaluateSmokeGate(template, checks.filter((x) => x.name !== 'expiry'))
       : { ok: checks.every((x) => x.ok), checks, missing_checks: [] as string[], failed_checks: checks.filter((x) => !x.ok).map((x) => x.name) };
     const ok = gate.ok && expiry !== 'expired';
-    const hash = createHash('sha256').update(JSON.stringify(cfg)).digest('hex');
+    const hash = configFingerprint({ provider: String(c.provider ?? key),
+      auth_type: String(c.auth_type ?? 'api_key'), config: cfg });
     const recorded = await this.door(Prisma.sql`SELECT intfw_smoke_record(${key}::text,
       ${ok}::boolean, ${JSON.stringify({ checks, missing_checks: gate.missing_checks,
         failed_checks: gate.failed_checks, expiry,
@@ -804,11 +1060,30 @@ export class IntegrationFrameworkService {
     const cfg = (c.config as Json) ?? {};
     const authType = (typeof c.auth_type === 'string' ? c.auth_type : 'api_key') as 'api_key' | 'oauth2' | 'webhook' | 'none';
     const template = templateById(cfg.template) ?? templateForProvider(c.provider);
+    const entry = catalogById(cfg.template) ?? catalogById(cfg.template_key) ?? catalogById(c.provider) ?? catalogById(key);
+    const testPath = typeof cfg.test_path === 'string' ? cfg.test_path : '/';
+    const pinError = pinnedHostError(entry, cfg.base_url)
+      ?? (/^[a-z][a-z0-9+.-]*:/i.test(testPath) || testPath.startsWith('//')
+        ? 'The test path must stay on the pinned base URL.' : null);
+    if (pinError && cfg.hosting_mode !== 'embedded') {
+      const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'provider_error'::text,
+        ${pinError}::text, ${b.reason}::text) AS j`);
+      if (ext && this.extConfigured(ext)) {
+        await this.door(Prisma.sql`SELECT ext_test_record(${key}::text, 'provider_error'::text,
+          ${pinError}::text, ${b.reason}::text) AS j`);
+      }
+      return { status: 'provider_error', httpStatus: null, latencyMs: 0, detail: pinError,
+        checkedAt: new Date().toISOString(), connection: saved };
+    }
     // Embedded / credential-free connectors test internally: ready means the
     // settings are stored; there is no external endpoint to probe.
     if (cfg.hosting_mode === 'embedded' || (authType === 'none' && !cfg.base_url)) {
       const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'ok'::text,
         ${'Embedded connector is configured and ready.'}::text, ${b.reason}::text) AS j`);
+      if (ext && this.extConfigured(ext)) {
+        await this.door(Prisma.sql`SELECT ext_test_record(${key}::text, 'ok'::text,
+          ${'Embedded connector is configured and ready.'}::text, ${b.reason}::text) AS j`);
+      }
       return { status: 'ok', httpStatus: null, latencyMs: 0,
         detail: 'Embedded connector is configured and ready.',
         checkedAt: new Date().toISOString(), connection: saved };
@@ -819,8 +1094,13 @@ export class IntegrationFrameworkService {
     const gate = await this.door(Prisma.sql`SELECT integration_circuit_allow(${'intfw:' + key}::text,
       ${JSON.stringify(circuitCfg)}::jsonb) AS j`).catch(() => ({ allowed: true } as Json));
     if (gate.allowed !== true) {
+      const detail = 'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.';
       const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'unreachable'::text,
-        ${'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.'}::text, ${b.reason}::text) AS j`);
+        ${detail}::text, ${b.reason}::text) AS j`);
+      if (ext && this.extConfigured(ext)) {
+        await this.door(Prisma.sql`SELECT ext_test_record(${key}::text, 'unreachable'::text,
+          ${detail}::text, ${b.reason}::text) AS j`);
+      }
       return { status: 'unreachable', httpStatus: null, latencyMs: 0,
         detail: 'Circuit breaker open; retry after ' + String(gate.retry_after_seconds ?? 60) + 's.',
         checkedAt: new Date().toISOString(), circuit: gate, connection: saved };
@@ -841,6 +1121,10 @@ export class IntegrationFrameworkService {
       ${result.status === 'ok' ? null : result.detail}::text) AS j`).catch(() => undefined);
     const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,
       ${result.detail}::text, ${b.reason}::text) AS j`);
+    if (ext && this.extConfigured(ext)) {
+      await this.door(Prisma.sql`SELECT ext_test_record(${key}::text, ${result.status}::text,
+        ${result.detail}::text, ${b.reason}::text) AS j`);
+    }
     if (result.status === 'ok') await this.touchConnectorSeen(key);
     return { ...result, connection: saved };
   }
@@ -899,8 +1183,9 @@ export class IntegrationFrameworkService {
     const connection = await this.listedConnection(key);
     const ext = await this.extSetting(key);
     if (ext && this.extConfigured(ext)) {
-      await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${true}::boolean,
-        ${JSON.stringify(ext.config ?? {})}::jsonb, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
+      const saved = await this.door(Prisma.sql`SELECT intfw_enable_with_ext(${key}::text, ${b.reason}::text) AS j`);
+      const health = await this.health(key);
+      return { key, enabled: true, effective: 'immediate', connection: saved, health };
     }
     const saved = await this.door(Prisma.sql`SELECT intfw_connection_save(
       ${JSON.stringify({
@@ -944,6 +1229,11 @@ export class IntegrationFrameworkService {
         path: '/config/webhook', code: 'invalid',
         message: 'A base URL and a stored credential are required to register the webhook subscription.',
       }]);
+    }
+    const entry = catalogById(cfg.template) ?? catalogById(cfg.template_key) ?? catalogById(c.provider) ?? catalogById(key);
+    const pinError = pinnedHostError(entry, baseUrl);
+    if (pinError) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: pinError }]);
     }
     const subscriptionId = typeof webhookCfg.subscription_id === 'string' ? webhookCfg.subscription_id : '';
     const renewing = Boolean(subscriptionId) && template?.webhook?.renewMethod === 'PATCH';

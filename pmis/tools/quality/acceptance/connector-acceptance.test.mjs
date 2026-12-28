@@ -13,9 +13,9 @@ const full = {
 };
 const evidence = (patch) => ({ connectors: CONNECTORS.map((c) => ({ id: c.id, status: 'not_ready', ...patch(c) })) });
 
-test('all 14 connectors listed, none ready without evidence, none dropped', () => {
+test('all 20 available catalog connectors listed, none ready without evidence, none dropped', () => {
   const r = validateEvidence(evidence(() => ({})), corpus);
-  assert.equal(CONNECTORS.length, 14); assert.equal(r.ready.length, 0); assert.equal(r.notReady.length, 14); assert.deepEqual(r.problems, []);
+  assert.equal(CONNECTORS.length, 20); assert.equal(r.ready.length, 0); assert.equal(r.notReady.length, 20); assert.deepEqual(r.problems, []);
 });
 test('ready requires every proof field', () => {
   const r = validateEvidence(evidence((c) => c.id === 'teams' ? { status: 'ready', ...full, roundTrip: '' } : {}), corpus);

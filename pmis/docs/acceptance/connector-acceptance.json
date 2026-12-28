@@ -140,6 +140,66 @@
       "diffReview": "",
       "heartbeat": "",
       "restoreDrill": ""
+    },
+    {
+      "id": "slack",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "scim",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "jira",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "erp",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "esign",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
+    },
+    {
+      "id": "release",
+      "status": "not_ready",
+      "coldStart": "",
+      "liveTest": "",
+      "roundTrip": "",
+      "diffReview": "",
+      "heartbeat": "",
+      "restoreDrill": ""
     }
   ]
 }
