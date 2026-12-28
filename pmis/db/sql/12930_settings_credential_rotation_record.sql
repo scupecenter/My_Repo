@@ -12,8 +12,10 @@ CREATE TABLE IF NOT EXISTS public.settings_credential_rotations (
   key text PRIMARY KEY,
   rotated_at timestamptz NOT NULL DEFAULT now(),
   rotated_by uuid,
-  note text NOT NULL DEFAULT ''
+  note text NOT NULL DEFAULT '',
+  kek_version int
 );
+ALTER TABLE public.settings_credential_rotations ADD COLUMN IF NOT EXISTS kek_version int;
 ALTER TABLE public.settings_credential_rotations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings_credential_rotations FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS settings_credential_rotations_admin ON public.settings_credential_rotations;
@@ -21,7 +23,7 @@ CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_
   TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner
   USING (public.app_is_system_admin()) WITH CHECK (public.app_is_system_admin());
 
-CREATE OR REPLACE FUNCTION public.settings_credential_rotation_record(p_key text, p_note text DEFAULT '')
+CREATE OR REPLACE FUNCTION public.settings_credential_rotation_record(p_key text, p_note text DEFAULT '', p_kek_version int DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -29,10 +31,11 @@ BEGIN
   IF p_key IS NULL OR btrim(p_key) = '' THEN
     RAISE EXCEPTION 'settings key is required' USING ERRCODE = '22023';
   END IF;
-  INSERT INTO public.settings_credential_rotations (key, rotated_at, rotated_by, note)
-  VALUES (btrim(p_key), now(), public.app_actor(), coalesce(p_note, ''))
+  INSERT INTO public.settings_credential_rotations (key, rotated_at, rotated_by, note, kek_version)
+  VALUES (btrim(p_key), now(), public.app_actor(), coalesce(p_note, ''), p_kek_version)
   ON CONFLICT (key) DO UPDATE
-    SET rotated_at = EXCLUDED.rotated_at, rotated_by = EXCLUDED.rotated_by, note = EXCLUDED.note;
+    SET rotated_at = EXCLUDED.rotated_at, rotated_by = EXCLUDED.rotated_by, note = EXCLUDED.note,
+        kek_version = coalesce(EXCLUDED.kek_version, public.settings_credential_rotations.kek_version);
   RETURN public.settings_credential_rotation_status();
 END $$;
 
@@ -56,6 +59,11 @@ BEGIN
                                   FROM jsonb_array_elements(open_rows) x), '[]'::jsonb),
     'rotated_keys', coalesce((SELECT jsonb_agg(key ORDER BY key)
                                 FROM public.settings_credential_rotations), '[]'::jsonb),
+    'metadata', coalesce((SELECT jsonb_agg(jsonb_build_object(
+                                'name', key, 'status', 'rotated',
+                                'kek_version', kek_version, 'last_rotation', rotated_at)
+                              ORDER BY key)
+                            FROM public.settings_credential_rotations), '[]'::jsonb),
     'action', CASE WHEN jsonb_array_length(open_rows) > 0
                    THEN 'rotate these credentials, then record the rotation; audit rows are append-only'
                    ELSE 'none' END);
@@ -65,7 +73,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'public.settings_credential_rotation_record(text,text)',
+    'public.settings_credential_rotation_record(text,text,int)',
     'public.settings_credential_rotation_status()'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);

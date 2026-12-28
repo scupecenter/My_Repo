@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useCredentialRotationHealth, useRecordCredentialRotation, useSettingsRegistry, useSettingsRegistryCompleteness } from '@/api/settingsRegistry';
+import { useCredentialRotationHealth, useRecordCredentialRotation, useSecurityPreflight, useSettingsRegistry, useSettingsRegistryCompleteness } from '@/api/settingsRegistry';
 import { QueryFallback } from '@/components/States';
 
 /**
@@ -13,6 +13,7 @@ export function SettingsHealth() {
   const c = useSettingsRegistryCompleteness();
   const rot = useCredentialRotationHealth();
   const recordRotation = useRecordCredentialRotation();
+  const preflight = useSecurityPreflight();
   if (!q.data) return <QueryFallback queries={[q]} testid="settings-health-loading" />;
   const items = q.data.items;
   const total = items.length;
@@ -62,6 +63,31 @@ export function SettingsHealth() {
                   ))}
                 </ul>
               </>}
+      </div>
+      <div data-testid="settings-health-security-preflight">
+        <h3 className="font-semibold">{t('settingsHealthSet.preflight', { defaultValue: 'Security preflight (KEK / trust bundle)' })}: {preflight.data ? (preflight.data.ok ? 'PASS' : 'FAIL') : '…'}</h3>
+        {preflight.data && (
+          <ul className="mt-1 space-y-1 text-sm">
+            {preflight.data.checks.map((c) => (
+              <li key={c.name}>{c.name}: {c.status}{c.kek_version ? ` · v${c.kek_version}` : ''} · {c.detail}</li>
+            ))}
+          </ul>
+        )}
+        {rot.data?.metadata && rot.data.metadata.length > 0 && (
+          <table className="mt-2 w-full text-sm" data-testid="settings-health-rotation-metadata">
+            <thead><tr>
+              <th className="text-start">{t('settingsHealthSet.meta_name', { defaultValue: 'Name' })}</th>
+              <th className="text-start">{t('settingsHealthSet.meta_status', { defaultValue: 'Status' })}</th>
+              <th className="text-start">kek_version</th>
+              <th className="text-start">{t('settingsHealthSet.meta_last_rotation', { defaultValue: 'Last rotation' })}</th>
+            </tr></thead>
+            <tbody>
+              {rot.data.metadata.map((m) => (
+                <tr key={m.name}><td className="mono">{m.name}</td><td>{m.status}</td><td>{m.kek_version ?? '—'}</td><td>{m.last_rotation}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
       <div>
         <h3 className="font-semibold">{t('settingsHealthSet.screen_less')} ({screenLess.length})</h3>

@@ -77,6 +77,7 @@ interface CredentialRotationHealth {
   affected_rows: { audit_id: number; at: string; action: string; key: string }[];
   affected_count: number;
   keys_to_rotate: string[];
+  metadata?: { name: string; status: string; kek_version: number | null; last_rotation: string }[];
   action: string;
 }
 
@@ -138,3 +139,8 @@ export const useDeleteSettingValue = () => {
     },
   });
 };
+
+interface SecurityPreflight { ok: boolean; checked_at: string; checks: { name: string; status: string; kek_version: number | null; detail: string }[] }
+/** GET /settings/security/preflight (SET-05): KEK/trust-bundle health, metadata only. */
+export const useSecurityPreflight = () =>
+  useQuery({ queryKey: ['settings-security-preflight'], queryFn: () => api.get<SecurityPreflight>('/settings/security/preflight') });

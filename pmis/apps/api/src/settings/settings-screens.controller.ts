@@ -20,6 +20,11 @@ export class SettingsScreensController {
     return this.screens.credentialRotationHealth();
   }
 
+  @Get('security/preflight')
+  securityPreflight() {
+    return this.screens.securityPreflight();
+  }
+
   @Post('credential-rotation/record')
   @HttpCode(200)
   recordCredentialRotation(@Auth() auth: AuthContext, @Body() body: unknown) {
