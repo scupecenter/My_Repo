@@ -41,7 +41,10 @@ const reasonBody = z.object({ reason: z.string().max(2000) }).strict();
 const approveBody = z.object({ reason: z.string().max(2000), scope_hash: z.string().regex(/^[0-9a-f]{64}$/).optional() }).strict();
 const partsQuery = z.string().regex(/^[a-z_]{2,40}(,[a-z_]{2,40}){0,63}$/).optional();
 const runBody = z.object({ confirm_text: confirm }).strict();
-const settingsBody = z.object({ reason: z.string().max(2000), request_expiry_minutes: z.number().int().min(1).max(10080), backup_max_age_hours: z.number().int().min(1).max(8760), cooloff_minutes: z.number().int().min(0).max(10080).optional() }).strict();
+// The database door owns settings validation (ranges 5-240 / 1-72 / 0-43200,
+// unknown_key, out_of_range); the API only extracts the reason and forwards
+// the rest untouched, or its own zod ranges/codes pre-empt the door's errors.
+const settingsBody = z.object({ reason: z.string().max(2000) }).passthrough();
 
 /** How long the database part of a run may take (one transaction). */
 const RUN_TIMEOUT_MS = 60 * 60 * 1000;
