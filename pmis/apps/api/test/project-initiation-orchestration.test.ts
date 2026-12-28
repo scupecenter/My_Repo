@@ -93,14 +93,14 @@ describe('project initiation orchestration (999715)', () => {
     // activation flag by hand cannot bypass the unapproved chain either.
     await db.query('SAVEPOINT general_edit');
     await expect(db.query('UPDATE projects SET status = $1 WHERE id = $2',
-      ['active', project.id])).rejects.toThrow(/general edit cannot activate|founded initiation chain/);
+      ['active', project.id])).rejects.toThrow(/general edit cannot activate|Activation refused by project orchestration/);
     await db.query('ROLLBACK TO SAVEPOINT general_edit');
     await db.query('SAVEPOINT flag_bypass');
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{enabled}', 'true'::jsonb)
                      WHERE key = 'pmo.project_orchestration'`);
     await db.query(`SELECT set_config('app.project_activation', '1', true)`);
     await expect(db.query('UPDATE projects SET status = $1 WHERE id = $2',
-      ['active', project.id])).rejects.toThrow(/founded initiation chain.*approved PLC initiation package|activation refused/);
+      ['active', project.id])).rejects.toThrow(/Activation refused by project orchestration; missing: .*plc_package|activation refused/);
     await db.query('ROLLBACK TO SAVEPOINT flag_bypass');
     await db.query(`SELECT set_config('app.project_activation', '', true)`);
 
@@ -359,6 +359,40 @@ describe('project initiation orchestration (999715)', () => {
       const after = await counts(onProject.id);
       expect(after.automation).toHaveLength(1);
       expect(after.integration).toBe(0);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('PMO-06: one guard - all require_* off activates; only require_wbs refuses with exactly wbs', async () => {
+    await db.query('BEGIN');
+    try {
+      const code = `ORCH-${randomBytes(3).toString('hex').toUpperCase()}`;
+      await beginAs(db, adminId);
+      const project = (await db.query(
+        `SELECT pmo_project_save(NULL, $1, 'PMO-06 project', NULL, 'draft', NULL,
+           'pmo-06 switch proof', NULL) AS j`, [code])).rows[0].j;
+      const setSwitches = async (patch: Record<string, boolean>) => {
+        await db.query(
+          `UPDATE settings SET value = value || $1::jsonb WHERE key = 'pmo.project_orchestration'`,
+          [JSON.stringify({ enabled: true, require_plc_package: false, require_initiation_plans: false,
+            require_wbs: false, require_wbs_dictionary: false, require_stage_gates: false,
+            require_steering: false, ...patch })]);
+      };
+      await setSwitches({});
+      const ready = (await db.query('SELECT project_orchestration_readiness($1) AS j', [project.id])).rows[0].j;
+      expect(ready.ready).toBe(true);
+      expect(ready.missing).toEqual([]);
+      await db.query(`SELECT set_config('app.project_activation', '1', true)`);
+      await db.query('UPDATE projects SET status = $1 WHERE id = $2', ['active', project.id]);
+      const st = (await db.query('SELECT status FROM projects WHERE id = $1', [project.id])).rows[0].status;
+      expect(st).toBe('active');
+      // Only require_wbs on, root WBS package removed: exactly ['wbs'].
+      await db.query(`DELETE FROM plc22_records WHERE project_code = $1 AND kind = 'wbs_package'`, [code]);
+      await setSwitches({ require_wbs: true });
+      const wbsOnly = (await db.query('SELECT project_orchestration_readiness($1) AS j', [project.id])).rows[0].j;
+      expect(wbsOnly.ready).toBe(false);
+      expect(wbsOnly.missing).toEqual(['wbs']);
     } finally {
       await db.query('ROLLBACK');
     }

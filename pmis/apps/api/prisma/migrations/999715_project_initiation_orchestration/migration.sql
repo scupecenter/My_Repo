@@ -286,42 +286,24 @@ END $$;
 -- the 12085 contract alone governs, exactly as before 999715.
 CREATE OR REPLACE FUNCTION public.project_activation_chain_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE pkg public.plc22_initiation_packages; missing text[] := '{}';
+DECLARE r jsonb;
 BEGIN
-  -- grant-gate: trigger guard on projects; reads the existing chain
-  -- tables and refuses activation without them, writes nothing.
+  -- grant-gate: trigger guard on projects; PMO-06 one guard: activation is refused exactly
+  -- when project_orchestration_readiness says not ready, raising its machine missing keys.
+  -- The require_* switches govern; no hard-coded chain requirement remains here.
   IF public.app_is_seeding() OR NEW.status <> 'active' OR OLD.status = 'active' THEN
     RETURN NEW;
   END IF;
   IF NOT coalesce((public.project_orchestration_settings() ->> 'enabled')::boolean, false) THEN
     RETURN NEW;
   END IF;
-  SELECT * INTO pkg FROM public.plc22_initiation_packages
-   WHERE project_id = NEW.id ORDER BY created_at LIMIT 1;
-  IF pkg IS NULL OR pkg.status NOT IN ('approved_inactive', 'active') THEN
-    missing := array_append(missing, 'approved PLC initiation package');
-  END IF;
-  IF pkg IS NOT NULL THEN
-    IF (SELECT count(DISTINCT domain) FROM public.initiation_ai_drafts
-         WHERE initiation_card_ref = pkg.id::text
-           AND status NOT IN ('rejected', 'undone')) < 4 THEN
-      missing := array_append(missing, 'initiation plans (risk, resource, quality, communications)');
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM public.plc22_steering_committees
-                    WHERE package_id = pkg.id) THEN
-      missing := array_append(missing, 'steering committee');
-    END IF;
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.plc22_records
-                  WHERE project_code = NEW.code AND kind = 'wbs_package'
-                    AND deleted_at IS NULL) THEN
-    missing := array_append(missing, 'root WBS package');
-  END IF;
-  IF array_length(missing, 1) IS NOT NULL THEN
+  r := public.project_orchestration_readiness(NEW.id);
+  IF NOT coalesce((r ->> 'ready')::boolean, false) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
       jsonb_build_array(public.reg_err_item('/status', 'invalid',
-        'Activation requires the founded initiation chain; missing: '
-        || array_to_string(missing, ', ') || '.'))));
+        'Activation refused by project orchestration; missing: '
+        || coalesce((SELECT string_agg(x, ', ') FROM jsonb_array_elements_text(r -> 'missing') x), '')
+        || '.'))));
   END IF;
   RETURN NEW;
 END $$;
@@ -428,7 +410,10 @@ BEGIN
     INTO wbs_count, dict_missing
     FROM public.pmo_wbs_nodes n JOIN public.sites s ON s.id = n.site_id
    WHERE s.project_id = p_project AND n.removed_at IS NULL;
-  IF (st ->> 'require_wbs')::boolean AND wbs_count = 0 THEN
+  IF (st ->> 'require_wbs')::boolean AND (wbs_count = 0 OR NOT EXISTS (
+       SELECT 1 FROM public.plc22_records
+        WHERE project_code = proj.code AND kind = 'wbs_package' AND deleted_at IS NULL)) THEN
+    -- PMO-06: the root WBS package is part of require_wbs, reported as the one machine key 'wbs'.
     missing := missing || 'wbs'::text;
   END IF;
   IF (st ->> 'require_wbs')::boolean AND (st ->> 'require_wbs_dictionary')::boolean
