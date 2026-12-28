@@ -55,11 +55,27 @@ LANGUAGE sql IMMUTABLE AS $$
 $$;
 -- what_if_<x> is handled in queue_enqueue (prefix rule), not the map above.
 
--- 3. Backoff: exponential with full jitter, capped at 24h.
-CREATE OR REPLACE FUNCTION public.queue_backoff_seconds(p_attempt integer, p_base integer)
-RETURNS integer LANGUAGE sql VOLATILE AS $$
-  SELECT floor(random() * least(86400, greatest(1, p_base) * power(2, greatest(0, p_attempt))))::integer
+-- 3. Backoff: ONE queue_backoff_seconds definition for every caller (no
+--    overloads; canonical signature shared with 9999991): base is SECONDS.
+--    With a seed (the drain below, dedupe_key) the jitter is deterministic
+--    hash-based; without a seed (p_seed defaults to NULL) it is full jitter.
+CREATE OR REPLACE FUNCTION public.queue_backoff_seconds(
+  p_attempt int, p_base_seconds int, p_seed text DEFAULT NULL)
+RETURNS int LANGUAGE sql VOLATILE SET search_path = pg_catalog, public AS $$
+  SELECT CASE WHEN p_seed IS NOT NULL THEN
+    least(86400,
+      greatest(60, coalesce(p_base_seconds, 900))
+        * (2 ^ least(greatest(coalesce(p_attempt, 0), 0), 6))::int
+      + (abs(hashtext(p_seed)) % 300))
+  ELSE
+    floor(random() * least(86400,
+      greatest(1, coalesce(p_base_seconds, 900))
+        * power(2, greatest(0, coalesce(p_attempt, 0)))))::int
+  END
 $$;
+-- If the former 2-argument overload landed first, remove it: exactly one
+-- definition remains and 2-argument calls use the DEFAULT above.
+DROP FUNCTION IF EXISTS public.queue_backoff_seconds(int, int);
 
 -- 4. The one enqueue door for every channel. Dedupe identity is the
 --    occurrence (caller-supplied), never md5(whole row): returning to a
@@ -165,7 +181,7 @@ BEGIN
         attempts = attempts + 1, result = res,
         last_error = left(res -> 'errors' -> 0 ->> 'error', 500),
         available_at = now() + make_interval(secs =>
-          public.queue_backoff_seconds(o.attempts, base_min * 60)),
+          public.queue_backoff_seconds(o.attempts, base_min * 60, o.dedupe_key)),
         locked_until = NULL, updated_at = now() WHERE id = o.id;
       retry_n := retry_n + 1;
     END IF;
