@@ -73,6 +73,22 @@ export const useSettingsRegistryCompleteness = () =>
     queryFn: () => api.get<SettingsRegistryCompleteness>('/settings/registry/completeness'),
   });
 
+export interface CredentialRotationHealth {
+  affected_rows: { audit_id: number; at: string; action: string; key: string }[];
+  affected_count: number;
+  keys_to_rotate: string[];
+  action: string;
+}
+
+/** GET /settings/credential-rotation-health (SET-05): audit rows still carrying an
+ * unmasked credential, id/time/key only — the admin rotates those credentials. */
+export const useCredentialRotationHealth = () =>
+  useQuery({
+    queryKey: ['settings-credential-rotation-health'],
+    retry: false,
+    queryFn: () => api.get<CredentialRotationHealth>('/settings/credential-rotation-health'),
+  });
+
 interface SaveSettingValue {
   key: string;
   scope: string;

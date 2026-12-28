@@ -96,7 +96,7 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
         const sql = readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8');
         await db.query(sql);
         // ARC-04: same per-migration alias repair as lib-migrate.sh, inside the migration step.
-        if (sql.includes('pmis_')) {
+        if (/pmis_(definer|identity_owner|reset_owner|migrator)/.test(sql)) {
           await db.query(`DO $$ BEGIN IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF; END $$`);
         }
       } catch (e) {

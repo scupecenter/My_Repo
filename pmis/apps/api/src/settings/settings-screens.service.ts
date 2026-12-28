@@ -101,6 +101,14 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT dlp_settings_json() AS j`);
   }
 
+  /** GET /settings/credential-rotation-health (SET-05: admin.settings in the
+   * database door; id/time/action/key only, never a value, audit rows are
+   * append-only and are not rewritten). */
+  async credentialRotationHealth(): Promise<unknown> {
+    await this.access.requireSecuritySettingsView();
+    return this.one(Prisma.sql`SELECT settings_credential_rotation_health() AS j`);
+  }
+
   /** POST /settings/dlp/versions (step-up) */
   async publishDlp(auth: AuthContext, raw: unknown): Promise<unknown> {
     const { reason, rest } = split(raw);

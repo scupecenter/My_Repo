@@ -53,9 +53,9 @@ sham_apply_migrations() {
     # ARC-04: a migration that still names a pmis_* alias role is repaired inside its own transaction,
     # before the checksum insert, so a later migration calling through a sham_* definer never stops
     # mid-upgrade. The sweep is a no-op until ren_sham_sweep() exists (9403) and runs only when the
-    # migration text contains pmis_.
+    # migration text names an alias role (ARC-04 cheap gate: names only).
     sweep=""
-    if grep -q 'pmis_' "$d/migration.sql"; then
+    if grep -Eq 'pmis_(definer|identity_owner|reset_owner|migrator)' "$d/migration.sql"; then
       sweep="DO \$sweep\$ BEGIN IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF; END \$sweep\$;"
     fi
     { echo "BEGIN;"; cat "$d/migration.sql"; echo

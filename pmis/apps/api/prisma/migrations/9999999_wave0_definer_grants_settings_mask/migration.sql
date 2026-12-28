@@ -257,3 +257,180 @@ BEGIN
   END LOOP;
 END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.settings, public.settings_scoped, public.settings_registry TO sham_definer;
+
+-- ARC-04 tail: cheap ren_sham_sweep(). The 9403 body deparsed every public
+-- function on every call to find quoted alias literals. This replacement
+-- touches only objects whose owner or ACL names an alias role (names only,
+-- relkind IN ('r','p') for tables), plus policies naming an alias. It never
+-- reads or rewrites a stored function definition: a body that still compares
+-- current_user with an alias literal is a codemod/CI matter (the alias rule in
+-- check-definer-table-grants.mjs refuses it in guarded migrations), not a
+-- runtime text patch. Alias names are built, never written as owner literals.
+CREATE OR REPLACE FUNCTION public.ren_sham_sweep() RETURNS integer
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  pair text[]; r record; n integer := 0; ali text; sh text; pol_roles text;
+BEGIN
+  FOREACH pair SLICE 1 IN ARRAY ARRAY[
+      ARRAY['pmis_' || 'definer', 'sham_definer'],
+      ARRAY['pmis_' || 'reset_owner', 'sham_reset_owner'],
+      ARRAY['pmis_' || 'identity_owner', 'sham_identity_owner'],
+      ARRAY['pmis_' || 'migrator', 'sham_migrator']] LOOP
+    ali := pair[1]; sh := pair[2];
+    CONTINUE WHEN NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = ali)
+               OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = sh);
+    FOR r IN SELECT c.oid::regclass::text AS o, a.privilege_type AS pt
+               FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+              WHERE c.relnamespace = 'public'::regnamespace
+                AND c.relkind IN ('r', 'p')
+                AND a.grantee = ali::regrole
+                AND NOT has_table_privilege(sh, c.oid, a.privilege_type) LOOP
+      EXECUTE format('GRANT %s ON %s TO %I', r.pt, r.o, sh); n := n + 1;
+    END LOOP;
+    FOR r IN SELECT c.oid::regclass::text AS o
+               FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+              WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'S'
+                AND a.grantee = ali::regrole
+                AND NOT has_sequence_privilege(sh, c.oid, a.privilege_type) LOOP
+      EXECUTE format('GRANT ALL ON SEQUENCE %s TO %I', r.o, sh); n := n + 1;
+    END LOOP;
+    FOR r IN SELECT p.oid::regprocedure::text AS o
+               FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a
+              WHERE p.pronamespace = 'public'::regnamespace
+                AND a.grantee = ali::regrole AND a.privilege_type = 'EXECUTE'
+                AND NOT has_function_privilege(sh, p.oid, 'EXECUTE') LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I', r.o, sh); n := n + 1;
+    END LOOP;
+    FOR r IN SELECT c.oid::regclass::text AS o, t.attname AS col, a.privilege_type AS pt
+               FROM pg_class c JOIN pg_attribute t ON t.attrelid = c.oid
+               CROSS JOIN LATERAL aclexplode(t.attacl) a
+              WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+                AND a.grantee = ali::regrole AND t.attacl IS NOT NULL
+                AND NOT has_column_privilege(sh, c.oid, t.attnum, a.privilege_type) LOOP
+      EXECUTE format('GRANT %s (%I) ON %s TO %I', r.pt, r.col, r.o, sh); n := n + 1;
+    END LOOP;
+    IF EXISTS (SELECT 1 FROM pg_class c
+                WHERE c.relowner = ali::regrole
+                  AND c.relnamespace = 'public'::regnamespace
+                  AND c.relkind IN ('r', 'p', 'S', 'v', 'm', 'f'))
+       OR EXISTS (SELECT 1 FROM pg_proc p
+                   WHERE p.proowner = ali::regrole
+                     AND p.pronamespace = 'public'::regnamespace)
+       OR EXISTS (SELECT 1 FROM pg_type t
+                   WHERE t.typowner = ali::regrole
+                     AND t.typnamespace = 'public'::regnamespace) THEN
+      EXECUTE format('REASSIGN OWNED BY %I TO %I', ali, sh); n := n + 1;
+    END IF;
+  END LOOP;
+  FOR r IN SELECT pol.polname, pol.polrelid::regclass::text AS tbl,
+                  (SELECT string_agg(DISTINCT CASE
+                        WHEN x.rolname LIKE 'pmis\_%' ESCAPE '\'
+                         AND EXISTS (SELECT 1 FROM pg_roles s
+                                      WHERE s.rolname = 'sham_' || substring(x.rolname FROM 6))
+                        THEN 'sham_' || substring(x.rolname FROM 6)
+                        ELSE x.rolname END, ', ')
+                     FROM pg_roles x WHERE x.oid = ANY (pol.polroles)) AS roles
+             FROM pg_policy pol
+             JOIN pg_class pc ON pc.oid = pol.polrelid AND pc.relkind IN ('r', 'p')
+            WHERE pol.polroles <> '{0}'
+              AND EXISTS (SELECT 1 FROM pg_roles x
+                           WHERE x.oid = ANY (pol.polroles)
+                             AND x.rolname IN ('pmis_' || 'definer', 'pmis_' || 'reset_owner',
+                                               'pmis_' || 'identity_owner', 'pmis_' || 'migrator')
+                             AND EXISTS (SELECT 1 FROM pg_roles s
+                                          WHERE s.rolname = 'sham_' || substring(x.rolname FROM 6))) LOOP
+    SELECT string_agg(quote_ident(trim(v)), ', ') INTO pol_roles
+      FROM unnest(string_to_array(r.roles, ', ')) v;
+    EXECUTE format('ALTER POLICY %I ON %s TO %s', r.polname, r.tbl, pol_roles); n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+REVOKE ALL ON FUNCTION public.ren_sham_sweep() FROM PUBLIC;
+
+-- SET-05 tail (1): sensitive review over the static main catalogue. A registry
+-- key is sensitive when its name, description, default, validation or editor
+-- declaration names a credential field, so the mask doors above hide the whole
+-- value in audit before/after, not only credential-named fields. Existing
+-- sensitive flags are never cleared.
+UPDATE public.settings_registry
+   SET sensitive = true
+ WHERE NOT sensitive
+   AND (key ~* '(secret|token|password|passwd|credential|private_key|api_key|access_key|client_secret|auth_key|signing_key|encryption_key)'
+        OR key ~* '(^|[._-])key($|[._-])'
+        OR coalesce(description, '') ~* '(secret|token|password|credential|api key|private key)'
+        OR default_value::text ~* '"(secret|token|password|passwd|credential|private_key|api_key|access_key|client_secret)"\s*:'
+        OR validation::text ~* '"(secret|token|password|passwd|credential|private_key|api_key|access_key|client_secret)"'
+        OR editor::text ~* '"control"\s*:\s*"password"');
+
+-- SET-05 tail (2): affected-row check. Existing audit rows are never rewritten
+-- (append-only chain); this lists only id/time/action/key of setting rows whose
+-- before/after still carries an unmasked credential field, so Settings health
+-- can tell the admin exactly which credentials to rotate. No value leaves.
+CREATE OR REPLACE FUNCTION public.settings_json_has_unmasked_credential(p_value jsonb)
+RETURNS boolean LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, public AS $$
+DECLARE k text; v jsonb;
+BEGIN
+  IF p_value IS NULL THEN RETURN false; END IF;
+  IF jsonb_typeof(p_value) = 'object' THEN
+    FOR k, v IN SELECT * FROM jsonb_each(p_value) LOOP
+      IF (k ~* '(secret|token|password|passwd|credential|private_key|api_key|access_key|client_secret)'
+          OR k ~* '(^|_)key($|_)')
+         AND v <> '"[masked]"'::jsonb AND v <> 'null'::jsonb AND v <> '""'::jsonb THEN
+        RETURN true;
+      END IF;
+      IF public.settings_json_has_unmasked_credential(v) THEN RETURN true; END IF;
+    END LOOP;
+    RETURN false;
+  ELSIF jsonb_typeof(p_value) = 'array' THEN
+    RETURN EXISTS (SELECT 1 FROM jsonb_array_elements(p_value) e
+                    WHERE public.settings_json_has_unmasked_credential(e));
+  END IF;
+  RETURN false;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.settings_credential_rotation_health()
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE affected jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+           'audit_id', a.id, 'at', a.at, 'action', a.action, 'key', a.entity_id)
+           ORDER BY a.id), '[]'::jsonb)
+    INTO affected
+    FROM public.audit_log a
+   WHERE a.entity_type = 'setting'
+     AND (public.settings_json_has_unmasked_credential(a.before)
+          OR public.settings_json_has_unmasked_credential(a.after)
+          OR (EXISTS (SELECT 1 FROM public.settings_registry reg
+                       WHERE reg.key = a.entity_id AND reg.sensitive)
+              AND (a.before -> 'value') IS NOT NULL
+              AND (a.before -> 'value') <> '"[masked]"'::jsonb));
+  RETURN jsonb_build_object(
+    'affected_rows', affected,
+    'affected_count', jsonb_array_length(affected),
+    'keys_to_rotate', COALESCE((SELECT jsonb_agg(DISTINCT x ->> 'key')
+                                  FROM jsonb_array_elements(affected) x), '[]'::jsonb),
+    'action', CASE WHEN jsonb_array_length(affected) > 0
+                   THEN 'rotate these credentials; audit rows are append-only and are not rewritten'
+                   ELSE 'none' END);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'public.settings_json_has_unmasked_credential(jsonb)',
+    'public.settings_credential_rotation_health()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
+    END IF;
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT ON public.audit_log, public.settings_registry TO sham_definer;
+  END IF;
+END $$;

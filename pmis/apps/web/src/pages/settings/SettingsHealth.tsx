@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useSettingsRegistry, useSettingsRegistryCompleteness } from '@/api/settingsRegistry';
+import { useCredentialRotationHealth, useSettingsRegistry, useSettingsRegistryCompleteness } from '@/api/settingsRegistry';
 import { QueryFallback } from '@/components/States';
 
 /**
@@ -11,6 +11,7 @@ export function SettingsHealth() {
   const { t } = useTranslation();
   const q = useSettingsRegistry();
   const c = useSettingsRegistryCompleteness();
+  const rot = useCredentialRotationHealth();
   if (!q.data) return <QueryFallback queries={[q]} testid="settings-health-loading" />;
   const items = q.data.items;
   const total = items.length;
@@ -38,6 +39,19 @@ export function SettingsHealth() {
           <p className="text-2xl font-bold">{c.data ? (c.data.complete ? t('settingsHealthSet.complete_yes') : t('settingsHealthSet.complete_no')) : '…'}</p>
           <p className="text-sm text-mute">{t('settingsHealthSet.completeness')}</p>
         </div>
+      </div>
+      <div data-testid="settings-health-credential-rotation">
+        <h3 className="font-semibold">{t('settingsHealthSet.credential_rotation')} ({rot.data?.affected_count ?? '…'})</h3>
+        {!rot.data
+          ? <p className="text-sm text-mute">{t('settingsHealthSet.credential_rotation_loading')}</p>
+          : rot.data.affected_count === 0
+            ? <p className="text-sm text-mute" data-testid="settings-health-rotation-none">{t('settingsHealthSet.credential_rotation_none')}</p>
+            : <>
+                <p className="text-sm">{t('settingsHealthSet.credential_rotation_action')}</p>
+                <ul className="mt-1 space-y-1 text-sm" data-testid="settings-health-rotation-keys">
+                  {rot.data.keys_to_rotate.map((k) => <li key={k} className="mono">{k}</li>)}
+                </ul>
+              </>}
       </div>
       <div>
         <h3 className="font-semibold">{t('settingsHealthSet.screen_less')} ({screenLess.length})</h3>

@@ -19231,6 +19231,10 @@
     "complete_no": "Gaps",
     "completeness": "Registry completeness check",
     "screen_less": "Keys without a screen",
+    "credential_rotation": "Credentials to rotate",
+    "credential_rotation_none": "No audit row carries an unmasked credential.",
+    "credential_rotation_action": "Rotate these credentials; audit rows are append-only and are not rewritten.",
+    "credential_rotation_loading": "Checking credential rotation…",
     "none": "None — every key has a screen."
   },
   "reportLibrarySet": {

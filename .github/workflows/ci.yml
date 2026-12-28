@@ -650,6 +650,8 @@ jobs:
           node tools/checks/check-definer-table-grants.mjs
           node --test tools/checks/check-definer-table-grants.test.mjs
           node tools/checks/check-no-direct-audit-writes.mjs
+          node tools/checks/check-settings-audit-secrets.mjs
+          node --test tools/checks/check-settings-audit-secrets.test.mjs
       # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
       # a cleanup that removes a dead export deletes its baseline row in the same PR.
       - name: Dead web exports (no new ones beyond the baseline)
