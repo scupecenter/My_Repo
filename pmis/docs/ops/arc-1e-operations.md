@@ -49,9 +49,11 @@
   backup and `ai.actions.*` registry row and backfills registry rows
   for settings keys that had none. The imports excel-security write
   now demands a fresh step-up in code.
-- **Release (ARC-21, Master decision 804).** REPLACE may stay only
-  temporarily as an unsigned draft, with complete generation/rotation
-  settings and secure vault custody in place. Settings > Security >
+- **Release (ARC-21, Master decisions 804/806/808).** REPLACE is a
+  temporary unsigned draft until the first production release,
+  conditional on complete signing, secure offline-vault custody and
+  tests passing — not a custody block and never a production state.
+  Production boot and signed mode fail closed while REPLACE/empty. Settings > Security >
   Release signing (`GET/PUT /settings/release-signing`, key
   `security.release_signing`, step-up + reason) records only mode
   (`unsigned_draft`/`signed`), `key_custody=offline_vault`,
@@ -100,3 +102,12 @@
   established baseline from 10 main runs; until those runs are recorded
   the gate warns. Splitting the entry chunk and merging the register
   triggers need live volume measurements first.
+
+- **KEK recovery link (ARC-12, Master decision 806).** The same offline
+  custody model covers the sealed-secret KEK: `tools/backup/kek-recovery.mjs`
+  (carrier #4549) exports three passphrase-encrypted Shamir 2-of-3 shares,
+  and `tools/install/restore-drill.sh` reconstructs from any two, verifies
+  the SHA-256 fingerprint and proves the restored envelope. Custodians hold
+  shares/passphrases separately; the KEK itself is never in CI, the database
+  or this settings surface. Release signing (ARC-21) and KEK recovery
+  (ARC-12) are the two offline-vault key architectures; both fail closed.
