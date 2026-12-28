@@ -229,9 +229,11 @@ describe('PATCH /groups/{id} (item 251)', () => {
     const stale = await api.call('patch', `/groups/${g}`, { name: 'Renamed crew', reason: 'rename for clarity' }, { 'If-Match': '"1"' });
     expect(stale.status).toBe(412);
 
+    const etag = before.headers['etag'];
+    expect(etag).toBeDefined();
     const res = await api.call('patch', `/groups/${g}`,
       { name: 'Renamed crew', description: 'night shift', is_active: false, reason: 'rename for clarity' },
-      { 'If-Match': before.headers['etag'] });
+      { 'If-Match': etag as string });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ name: 'Renamed crew', description: 'night shift', is_active: false });
     expect(res.headers['etag']).toBe(`"${res.body.version}"`);
@@ -245,9 +247,11 @@ describe('PATCH /groups/{id} (item 251)', () => {
     expect(sys.rowCount).toBe(1);
     const id = sys.rows[0].id as string;
     const before = await api.call('get', `/groups/${id}`);
+    const etag = before.headers['etag'];
+    expect(etag).toBeDefined();
     const res = await api.call('patch', `/groups/${id}`,
       { is_active: false, reason: 'try to switch admins off' },
-      { 'If-Match': before.headers['etag'] });
+      { 'If-Match': etag as string });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('last_admin');
     const row = await db.query('SELECT is_active FROM groups WHERE id = $1', [id]);
