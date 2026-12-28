@@ -1,5 +1,5 @@
--- 9999996_settings_unification_central_guard (items 336+345, ratchet-only remainder executed):
--- Mirror: db/sql/9999996_settings_unification_central_guard.sql (kept byte-identical).
+-- 99999981_settings_unification_central_guard (items 336+345, ratchet-only remainder executed):
+-- Mirror: db/sql/99999981_settings_unification_central_guard.sql (kept byte-identical).
 --
 -- 1. Central settings guard (was 375 per-key triggers: 125 keys x INSERT/UPDATE/DELETE,
 --    measured on main 7391012dc86d, first installed by 0072:382): settings_registry gains
