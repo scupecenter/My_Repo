@@ -13,6 +13,8 @@ const baseline = {
   adminSetFunctions: ['admin_set_existing'],
   settingsPages: ['ExistingSettings.tsx'],
   processEnvFiles: ['pmis/apps/api/src/config/config.ts'],
+  settingsChangedEmitterFiles: [],
+  makeVaultFiles: [],
   pmoFacades: { planning: ['pmo-wbs'], governance: [], risk: ['pmo-risk'], reporting: [] },
 };
 const arch = { rawSqlOutsideDbEngines: ['pmis/apps/api/src/legacy/old.service.ts'], pmoDirectDb: [] };

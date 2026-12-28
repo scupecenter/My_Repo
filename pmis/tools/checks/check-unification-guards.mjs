@@ -199,14 +199,20 @@ export function checkUnification(root, baseline, archBaseline) {
 
   // 5. Settings duplication guard (decisions 782/783).
   const envAllow = new Set(baseline.processEnvFiles || []);
+  // Measured on main 7391012dc86d, shrink-only: the TS settings_changed
+  // emitter is removed by #4522 and direct makeVault construction by the
+  // vaultForConfig carrier; until they merge these exact files are the
+  // baseline, and any new file fails. Delete rows as carriers land.
+  const emitterAllow = new Set(baseline.settingsChangedEmitterFiles || []);
+  const vaultAllow = new Set(baseline.makeVaultFiles || []);
   const routeOwner = new Map();
   for (const f of apiFiles) {
     const r = rel(f);
     const text = read(f);
-    if (/automation_emit_event\([^)]*'settings_changed'|emit\w*\(\s*'settings_changed'|settingsChangedDedupe|settingsChangedSubject/.test(text)) {
+    if (!emitterAllow.has(r) && /automation_emit_event\([^)]*'settings_changed'|emit\w*\(\s*'settings_changed'|settingsChangedDedupe|settingsChangedSubject/.test(text)) {
       failures.push(`second settings_changed emitter in TypeScript: ${r}; the database trigger on settings/settings_scoped is the one owner (decisions 782/783)`);
     }
-    if (r !== 'pmis/apps/api/src/integrations/framework/secret-vault.ts' && /\bmakeVault\s*\(/.test(text)) {
+    if (r !== 'pmis/apps/api/src/integrations/framework/secret-vault.ts' && !vaultAllow.has(r) && /\bmakeVault\s*\(/.test(text)) {
       failures.push(`direct makeVault construction: ${r}; build the one vault through vaultForConfig (decisions 782/783)`);
     }
     if (/process\.env\b/.test(text) && !envAllow.has(r)) {

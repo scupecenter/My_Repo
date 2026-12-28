@@ -349,9 +349,7 @@ ALTER TABLE public.settings_history OWNER TO pmis_definer;
 DO $$ BEGIN
   IF to_regclass('public.ai48_settings') IS NOT NULL THEN
     INSERT INTO public.settings_scoped (key, scope, scope_project, scope_user, value, updated_by, updated_at, domain, scope_id, version, reason)
-    SELECT s.key, s.scope,
-           CASE WHEN s.scope = 'project' THEN s.scope_id END,
-           CASE WHEN s.scope = 'user' AND s.scope_id ~ '^[0-9a-f-]{36}$' THEN s.scope_id::uuid END,
+    SELECT s.key, s.scope, NULL, NULL,
            s.value, s.updated_by, s.updated_at, 'ai48', s.scope_id, s.version, s.reason
     FROM public.ai48_settings s
     ON CONFLICT (domain, key, scope, scope_id, coalesce(scope_project, ''), coalesce(scope_user::text, ''), coalesce(scope_device, ''))
@@ -369,9 +367,7 @@ END $$;
 DO $$ BEGIN
   IF to_regclass('public.plc15_settings') IS NOT NULL THEN
     INSERT INTO public.settings_scoped (key, scope, scope_project, scope_user, value, updated_by, updated_at, domain, scope_id, version, reason)
-    SELECT s.key, s.scope,
-           CASE WHEN s.scope = 'project' THEN s.scope_id END,
-           CASE WHEN s.scope = 'user' AND s.scope_id ~ '^[0-9a-f-]{36}$' THEN s.scope_id::uuid END,
+    SELECT s.key, s.scope, NULL, NULL,
            s.value, s.updated_by, s.updated_at, 'plc15', s.scope_id, s.version, s.reason
     FROM public.plc15_settings s
     ON CONFLICT (domain, key, scope, scope_id, coalesce(scope_project, ''), coalesce(scope_user::text, ''), coalesce(scope_device, ''))
@@ -389,9 +385,7 @@ END $$;
 DO $$ BEGIN
   IF to_regclass('public.plc22_settings') IS NOT NULL THEN
     INSERT INTO public.settings_scoped (key, scope, scope_project, scope_user, value, updated_by, updated_at, domain, scope_id, version, reason)
-    SELECT s.key, s.scope,
-           CASE WHEN s.scope = 'project' THEN s.scope_id END,
-           CASE WHEN s.scope = 'user' AND s.scope_id ~ '^[0-9a-f-]{36}$' THEN s.scope_id::uuid END,
+    SELECT s.key, s.scope, NULL, NULL,
            s.value, s.updated_by, s.updated_at, 'plc22', s.scope_id, s.version, s.reason
     FROM public.plc22_settings s
     ON CONFLICT (domain, key, scope, scope_id, coalesce(scope_project, ''), coalesce(scope_user::text, ''), coalesce(scope_device, ''))
@@ -409,9 +403,7 @@ END $$;
 DO $$ BEGIN
   IF to_regclass('public.plc28_settings') IS NOT NULL THEN
     INSERT INTO public.settings_scoped (key, scope, scope_project, scope_user, value, updated_by, updated_at, domain, scope_id, version, reason)
-    SELECT s.key, s.scope,
-           CASE WHEN s.scope = 'project' THEN s.scope_id END,
-           CASE WHEN s.scope = 'user' AND s.scope_id ~ '^[0-9a-f-]{36}$' THEN s.scope_id::uuid END,
+    SELECT s.key, s.scope, NULL, NULL,
            s.value, s.updated_by, s.updated_at, 'plc28', s.scope_id, s.version, s.reason
     FROM public.plc28_settings s
     ON CONFLICT (domain, key, scope, scope_id, coalesce(scope_project, ''), coalesce(scope_user::text, ''), coalesce(scope_device, ''))
@@ -429,9 +421,7 @@ END $$;
 DO $$ BEGIN
   IF to_regclass('public.perf57_settings') IS NOT NULL THEN
     INSERT INTO public.settings_scoped (key, scope, scope_project, scope_user, value, updated_by, updated_at, domain, scope_id, version, reason)
-    SELECT s.key, s.scope,
-           CASE WHEN s.scope = 'project' THEN s.scope_id END,
-           CASE WHEN s.scope = 'user' AND s.scope_id ~ '^[0-9a-f-]{36}$' THEN s.scope_id::uuid END,
+    SELECT s.key, s.scope, NULL, NULL,
            s.value, s.updated_by, s.updated_at, 'perf57', s.scope_id, s.version, s.reason
     FROM public.perf57_settings s
     ON CONFLICT (domain, key, scope, scope_id, coalesce(scope_project, ''), coalesce(scope_user::text, ''), coalesce(scope_device, ''))
@@ -489,13 +479,18 @@ BEGIN
     RAISE EXCEPTION '%: edit on admin.settings required for shared layers', p_domain USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_scope IN ('global','tenant') THEN sid := ''; END IF;
+  -- Serialize first creation of this exact layer (the 12236 ai48 hardening,
+  -- now for every domain): SELECT ... FOR UPDATE locks nothing while the
+  -- row is absent, so concurrent first saves could both compute version 1.
+  PERFORM pg_advisory_xact_lock(hashtext(p_domain || '_settings:' || p_scope || ':' || sid || ':' || p_key));
   SELECT * INTO old FROM public.settings_scoped
    WHERE domain = p_domain AND scope = p_scope AND scope_id = sid AND key = p_key FOR UPDATE;
   v := coalesce(old.version, 0) + 1;
+  -- Domain rows carry identity in scope_id only: scope_project/scope_user
+  -- stay NULL so the registry doors (domain = '') and the users FK cascade
+  -- can never touch a domain row.
   INSERT INTO public.settings_scoped (key, scope, scope_project, scope_user, value, updated_by, updated_at, domain, scope_id, version, reason)
-  VALUES (p_key, p_scope,
-          CASE WHEN p_scope = 'project' THEN sid END,
-          CASE WHEN p_scope = 'user' THEN actor END,
+  VALUES (p_key, p_scope, NULL, NULL,
           p_value, actor, now(), p_domain, sid, v, p_reason)
   ON CONFLICT (domain, key, scope, scope_id, coalesce(scope_project, ''), coalesce(scope_user::text, ''), coalesce(scope_device, ''))
   DO UPDATE SET value = EXCLUDED.value, version = EXCLUDED.version, reason = EXCLUDED.reason,
@@ -511,13 +506,19 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.domain_settings_rollback(p_domain text, p_module text, p_scope text, p_scope_id text, p_key text, p_to_version int, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE h record;
+DECLARE actor uuid := public.app_actor(); sid text := coalesce(p_scope_id, ''); h record;
 BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION '%: signed-in actor required', p_domain USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_scope IS NULL OR p_scope NOT IN ('global','tenant','project','role','user') THEN RAISE EXCEPTION '%: bad scope', p_domain USING ERRCODE = 'raise_exception'; END IF;
+  -- Server-derived layer identity before any history read (12236): a forged
+  -- scope_id must never select another user's history into the caller's layer.
+  IF p_scope = 'user' THEN sid := actor::text;
+  ELSIF p_scope IN ('global','tenant') THEN sid := ''; END IF;
   SELECT * INTO h FROM public.settings_history
-   WHERE domain = p_domain AND scope = p_scope AND scope_id = coalesce(p_scope_id,'') AND key = p_key AND version = p_to_version
+   WHERE domain = p_domain AND scope = p_scope AND scope_id = sid AND key = p_key AND version = p_to_version
    ORDER BY id DESC LIMIT 1;
   IF h IS NULL THEN RAISE EXCEPTION '%: no such settings version', p_domain USING ERRCODE = 'raise_exception'; END IF;
-  RETURN public.domain_settings_save(p_domain, p_module, p_scope, p_scope_id, p_key, h.value, p_reason);
+  RETURN public.domain_settings_save(p_domain, p_module, p_scope, sid, p_key, h.value, p_reason);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.ai48_settings_resolve(p_key text, p_project text DEFAULT NULL) RETURNS jsonb
@@ -647,9 +648,20 @@ BEGIN
   RETURN public.domain_settings_save('plc22', 'deliverables', p_scope, p_scope_id, p_key, p_value, p_reason);
 END $$;
 CREATE OR REPLACE FUNCTION public.plc22_settings_rollback(p_scope text, p_scope_id text, p_key text, p_to_version int, p_reason text) RETURNS jsonb
-LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT public.domain_settings_rollback('plc22', 'deliverables', p_scope, p_scope_id, p_key, p_to_version, p_reason)
-$$;
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.app_actor(); sid text := coalesce(p_scope_id, ''); h record;
+BEGIN
+  IF actor IS NULL THEN RAISE EXCEPTION 'plc22: signed-in actor required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_scope IS NULL OR p_scope NOT IN ('global','tenant','project','role','user') THEN RAISE EXCEPTION 'plc22: bad scope' USING ERRCODE = 'raise_exception'; END IF;
+  IF p_scope = 'user' THEN sid := actor::text;
+  ELSIF p_scope IN ('global','tenant') THEN sid := ''; END IF;
+  SELECT * INTO h FROM public.settings_history
+   WHERE domain = 'plc22' AND scope = p_scope AND scope_id = sid AND key = p_key AND version = p_to_version
+   ORDER BY id DESC LIMIT 1;
+  IF h IS NULL THEN RAISE EXCEPTION 'plc22: no such settings version' USING ERRCODE = 'raise_exception'; END IF;
+  -- Through the validating plc22 save, never straight to the core.
+  RETURN public.plc22_settings_save(p_scope, sid, p_key, h.value, p_reason);
+END $$;
 
 CREATE OR REPLACE FUNCTION public.plc28_settings_resolve(p_key text, p_project text DEFAULT NULL) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -767,6 +779,54 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END IF;
+  END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 6. Registry doors read and write registry rows only (domain = '')
+--    Domain rows now share settings_scoped; without this filter the one
+--    write door's UPDATE/DELETE (key+scope+owner, no domain) would overwrite
+--    or delete a domain row with the same key, and the registry catalogue
+--    would list domain layers as registry layers. Patch the live definitions
+--    in place (the data_reset_plan pattern) and fail loudly if a definition
+--    no longer matches, instead of silently leaving a door unfiltered.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE f text; def text; patched text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'public.settings_resolve(text,text,uuid,text)',
+    'public.settings_scoped_list(text,text,uuid,text)',
+    'public.admin_save_setting(text,text,text,uuid,text,jsonb,text,integer)',
+    'public.admin_delete_setting(text,text,text,uuid,text,text)',
+    'public.admin_save_scoped_setting(text,text,text,uuid,text,jsonb,text)',
+    'public.settings_registry_json()',
+    'public.settings_registry_completeness_json()'] LOOP
+    def := pg_get_functiondef(f::regprocedure);
+    IF position('domain = ''''' IN def) > 0 OR position('sc.domain = ''''' IN def) > 0 THEN
+      CONTINUE; -- already filtered (idempotent re-run)
+    END IF;
+    patched := def;
+    patched := replace(patched, 'FROM public.settings_scoped WHERE',
+                                'FROM public.settings_scoped WHERE domain = '''' AND');
+    patched := replace(patched, 'FROM public.settings_scoped sc WHERE sc.key = r.key',
+                                'FROM public.settings_scoped sc WHERE sc.domain = '''' AND sc.key = r.key');
+    patched := replace(patched, 'FROM public.settings_scoped' || chr(10) || '  WHERE scope = p_scope',
+                                'FROM public.settings_scoped' || chr(10) || '  WHERE domain = '''' AND scope = p_scope');
+    patched := replace(patched, 'FROM public.settings_scoped' || chr(10) || '     WHERE key = key_',
+                                'FROM public.settings_scoped' || chr(10) || '     WHERE domain = '''' AND key = key_');
+    patched := replace(patched, 'FROM public.settings_scoped' || chr(10) || '   WHERE key = key_',
+                                'FROM public.settings_scoped' || chr(10) || '   WHERE domain = '''' AND key = key_');
+    patched := replace(patched, 'UPDATE public.settings_scoped SET value = p_value, updated_by = public.app_actor(), updated_at = clock_timestamp()' || chr(10) || '     WHERE key = key_',
+                                'UPDATE public.settings_scoped SET value = p_value, updated_by = public.app_actor(), updated_at = clock_timestamp()' || chr(10) || '     WHERE domain = '''' AND key = key_');
+    patched := replace(patched, 'UPDATE public.settings_scoped SET value = p_value, updated_by = public.app_actor(), updated_at = clock_timestamp()' || chr(10) || '   WHERE key = key_',
+                                'UPDATE public.settings_scoped SET value = p_value, updated_by = public.app_actor(), updated_at = clock_timestamp()' || chr(10) || '   WHERE domain = '''' AND key = key_');
+    patched := replace(patched, 'DELETE FROM public.settings_scoped WHERE key = key_',
+                                'DELETE FROM public.settings_scoped WHERE domain = '''' AND key = key_');
+    IF patched = def THEN
+      RAISE EXCEPTION '9999996: % has no settings_scoped access to filter; refusing to leave it unfiltered', f;
+    END IF;
+    EXECUTE patched;
   END LOOP;
 END $$;
 
