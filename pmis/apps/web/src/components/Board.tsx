@@ -12,9 +12,9 @@ const CARD_SIZE_CLASS: Record<CardSize, { cell: string; list: string }> = {
 /** A column of a board: its key, its name, the number of cards in it (all of them, not only the cards drawn) and an optional WIP limit. */
 export interface BoardColumn { key: string; name: string; count: number; wip?: { limit: number; over: boolean; text: string } | null }
 /** A swimlane: its key, its name and its number of cards. With one lane and `lanes` off, no lane title is drawn. */
-export interface BoardLane { key: string; name: string; count: number }
+interface BoardLane { key: string; name: string; count: number }
 /** The cards of one column in one lane, and a link or a button to the rest when the board drew only part of them. */
-export interface BoardCell<C> { cards: C[]; more?: ReactNode }
+interface BoardCell<C> { cards: C[]; more?: ReactNode }
 
 /**
  * The board layout (F5 of contract 0.15.32, shared by Site Master and every register since W2 of plan 2026-11-23-next-ui-cleanup): one column

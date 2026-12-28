@@ -23,7 +23,7 @@ export function thresholdErrors(t: Record<keyof NotificationThresholds, number |
 /** Lock rule: mandatory types and every security type cannot be switched off. */
 export const isLocked = (d: { mandatory: boolean; category: string }) => d.mandatory || d.category === 'security';
 
-export type RetentionIn = { system_log_days: number; security_log_days: number; audit_log_days: number };
+type RetentionIn = { system_log_days: number; security_log_days: number; audit_log_days: number };
 export const retentionErrors = (v: RetentionIn) => ({
   ...(!Number.isInteger(v.system_log_days) || v.system_log_days < RETENTION_MIN.system_log_days || v.system_log_days > 3650 ? { '/system_log_days': 'below_minimum' } : {}),
   ...(!Number.isInteger(v.security_log_days) || v.security_log_days < RETENTION_MIN.security_log_days || v.security_log_days > 3650 ? { '/security_log_days': 'below_minimum' } : {}),

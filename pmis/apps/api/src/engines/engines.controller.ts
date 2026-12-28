@@ -13,6 +13,11 @@ import { EnginesService } from './engines.service';
 export class EnginesController {
   constructor(private readonly engines: EnginesService) {}
 
+  @Get('switches')
+  switches(@Auth() _auth: AuthContext) {
+    void _auth;
+    return this.engines.switches();
+  }
 
   @Get('dry-run/user-delete/:userId')
   userDeleteDryRun(@Auth() _auth: AuthContext, @Param('userId') userId: string) {
@@ -47,6 +52,26 @@ export class EnginesController {
   @Get('search')
   search(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
     return this.engines.search(query);
+  }
+
+  @Get('search/coverage')
+  searchCoverage(@Auth() _auth: AuthContext) {
+    void _auth;
+    return this.engines.searchCoverage();
+  }
+
+  @Post('search/expand')
+  @HttpCode(200)
+  expandSearch(@Auth() _auth: AuthContext, @Body() body: unknown) {
+    void _auth;
+    return this.engines.expandStoredSearchTerm(body);
+  }
+
+  @Post('platform/test-matrix/evaluate')
+  @HttpCode(200)
+  evaluateTestMatrix(@Auth() _auth: AuthContext, @Body() body: unknown) {
+    void _auth;
+    return this.engines.evaluateTestMatrix(body);
   }
 
   @Post('search/index')

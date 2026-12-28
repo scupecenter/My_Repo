@@ -9,14 +9,14 @@ import type { Layout, NavHead, NavSub } from './navLayout';
  * badges and pins shortcuts.
  */
 export type UiNav = components['schemas']['UiNav'];
-export type BadgeStyle = NonNullable<UiNav['badge_style']>;
+type BadgeStyle = NonNullable<UiNav['badge_style']>;
 export const BADGE_STYLES: BadgeStyle[] = ['full', 'dot', 'none'];
 
 /** Screens a person can never hide: Dashboard is the fixed first entry of the menu (it is the way home). */
 const NEVER_HIDDEN: readonly string[] = ['dashboard'];
 export const isHideable = (key: string) => !NEVER_HIDDEN.includes(key);
 /** Device-local choice (Profile, My sidebar): whether the search box (Ctrl+K) also finds the screens hidden from the menu. Off by default. */
-export const PALETTE_HIDDEN_KEY = 'sham.palette.include_hidden';
+export const PALETTE_HIDDEN_KEY = 'workspace.palette.include_hidden';
 
 const KEY = /^[a-z0-9_.]{1,60}$/;
 const HEAD = /^[a-z0-9_.-]{1,60}$/;

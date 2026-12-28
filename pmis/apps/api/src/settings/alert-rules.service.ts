@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { jsonObjectSchema } from '../common/json-value';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -24,8 +25,8 @@ const reason = z.string().trim().min(3).max(1000);
 const ruleSchema = z.object({
   code: z.string().min(2).max(61),
   kind: z.string().max(40),
-  params: z.record(z.string(), z.unknown()).default({}),
-  audience: z.record(z.string(), z.unknown()),
+  params: jsonObjectSchema.default({}),
+  audience: jsonObjectSchema,
   title_en: z.string().max(200),
   title_ar: z.string().max(200),
   body_en: z.string().max(2000),

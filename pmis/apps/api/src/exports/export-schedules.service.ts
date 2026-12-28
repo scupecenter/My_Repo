@@ -232,7 +232,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
   private async unattendedPass(): Promise<number> {
     const due = await this.db.client.$transaction(async (tx) => {
       await applyContext(tx, jobContext('export_schedules'));
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.export_schedules')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.export_schedules')) AS ok`;
       if (!lock[0]?.ok) return [] as UnattendedRow[];
       // m-24 auto-stop: pause the schedules of owners who are no longer active before the pass (job context, no actor).
       await tx.$executeRaw`SAVEPOINT export_autopause`;

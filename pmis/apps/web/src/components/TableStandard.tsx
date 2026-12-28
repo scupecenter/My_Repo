@@ -173,7 +173,7 @@ export function bareHeader(c: { header: string; group_top?: string | null; group
   return h || c.header;
 }
 
-export type HeaderRun = { key: string; label: string; span: number; ids: string[]; pinned: boolean };
+type HeaderRun = { key: string; label: string; span: number; ids: string[]; pinned: boolean };
 /**
  * Adjacent columns with the same value merge into one header cell (W8 item 2). Frozen columns never merge with the columns after them, so the
  * merged cell can stay frozen with them. `level` reads the section (row 1) or the group (row 2) of a column id; null = no value.

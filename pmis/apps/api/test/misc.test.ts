@@ -28,7 +28,7 @@ describe('problem+json, request ids, unknown routes', () => {
       [api, 'put', '/users', 405],
       [api, 'delete', '/users/00000000-0000-4000-8000-000000000000', 405],
       [api, 'post', '/settings/no-such-setting/versions', 404], // no such route (every contract route is served since 0145)
-      [api, 'patch', '/groups/00000000-0000-4000-8000-000000000000', 405],
+      [api, 'put', '/groups/00000000-0000-4000-8000-000000000000', 405], // PATCH is served since item 251; PUT is not
       [api, 'get', '/settings/no-such-setting', 404], // no such route
       [new Api(app), 'get', '/settings/no-such-setting', 404], // unauthenticated: still a plain 404
     ];

@@ -631,7 +631,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
     try {
       const due = await this.door.clientTransaction(async (tx) => {
         await applyContext(tx, jobContext('document_engine'));
-        const lock = await this.door.rowsIn<{ ok: boolean }>(tx, Prisma.sql`SELECT pg_try_advisory_xact_lock(hashtext('sham.document_engine_schedules')) AS ok`);
+        const lock = await this.door.rowsIn<{ ok: boolean }>(tx, Prisma.sql`SELECT pg_try_advisory_xact_lock(hashtext('workspace.document_engine_schedules')) AS ok`);
         if (!lock[0]?.ok) return [] as ScheduleRow[];
         const rows = await this.door.rowsIn<{ j: ScheduleRow[] }>(tx, Prisma.sql`SELECT document_engine_schedules_due() AS j`);
         return rows[0]?.j ?? [];
