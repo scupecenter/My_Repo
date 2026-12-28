@@ -422,6 +422,8 @@ export const salesProtectionSettingsSchema = z
     integrity_status: z.enum(["unknown", "ok", "mismatch", "not_configured"]),
     integrity_detail: z.string().trim().max(1000),
     integrity_checked_at: z.string().nullable(),
+    evaluation_days: z.number().int().min(0).max(365),
+    evaluation_started_at: z.string().nullable(),
   })
   .strict();
 

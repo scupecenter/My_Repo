@@ -35,6 +35,17 @@ export class StartChecklistService {
     const links = await this.guarded('register_links', Prisma.sql`SELECT count(*) AS c FROM register_links`);
     const budgets = await this.n(Prisma.sql`SELECT coalesce(sum(jsonb_array_length(CASE WHEN jsonb_typeof(value -> 'lines') = 'array' THEN value -> 'lines' ELSE '[]'::jsonb END)), 0) AS c FROM settings WHERE key = 'finance.budgets'`);
     const staff = await this.n(Prisma.sql`SELECT count(*) AS c FROM users WHERE status::text = 'active' AND deleted_at IS NULL`);
+    const sw = await this.db.tx.$queryRaw<{ smtp: boolean; web_push: boolean; jobs: boolean }[]>(Prisma.sql`
+      SELECT public.integration_switch_allowed('smtp') AS smtp,
+             public.integration_switch_allowed('web_push') AS web_push,
+             public.integration_switch_allowed('jobs') AS jobs`)
+      .catch(() => [{ smtp: false, web_push: false, jobs: true }]);
+    const queued = await this.guarded('mail_outbox', Prisma.sql`SELECT count(*) AS c FROM mail_outbox WHERE status::text IN ('queued','pending')`);
+    const gate = await this.db.tx.$queryRaw<{ allowed: boolean }[]>(Prisma.sql`
+      SELECT coalesce((public.license_gate_check('seat', NULL) ->> 'allowed')::boolean, false) AS allowed`)
+      .catch(() => [{ allowed: false }]);
+    const backups = await this.guarded('installation_backups', Prisma.sql`SELECT count(*) AS c FROM installation_backups WHERE status = 'ok'`);
+    const drills = await this.guarded('installation_restores', Prisma.sql`SELECT count(*) AS c FROM installation_restores WHERE kind = 'drill' AND status = 'ok'`);
     const items: StartChecklistItem[] = [
       { key: 'calendar', done: cal > 0, count: cal, link: '/admin/settings/sla/calendar' },
       { key: 'holidays', done: hol > 0, count: hol, link: '/admin/settings/sla/calendar' },
@@ -45,6 +56,11 @@ export class StartChecklistService {
       { key: 'register_links', done: links > 0, count: links, link: '/admin/settings/registers/columns' },
       { key: 'budgets', done: budgets > 0, count: budgets, link: '/admin/settings/screens/finance-hub' },
       { key: 'staff', done: staff > 1, count: staff, link: '/admin/settings/security/staff' },
+      { key: 'mail_sending', done: sw[0]?.smtp === true, count: queued, link: '/admin/settings/data/schedules' },
+      { key: 'web_push', done: sw[0]?.web_push === true, count: sw[0]?.web_push ? 1 : 0, link: '/admin/settings/data/schedules' },
+      { key: 'background_jobs', done: sw[0]?.jobs === true, count: sw[0]?.jobs ? 1 : 0, link: '/admin/settings/data/schedules' },
+      { key: 'license', done: gate[0]?.allowed === true, count: gate[0]?.allowed ? 1 : 0, link: '/admin/settings/data/sales' },
+      { key: 'backup', done: backups > 0 && drills > 0, count: backups, link: '/admin/settings/client-setup/checklist' },
     ];
     return { items, done: items.filter((i) => i.done).length, total: items.length };
   }

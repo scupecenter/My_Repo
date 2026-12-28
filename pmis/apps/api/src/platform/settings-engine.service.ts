@@ -74,6 +74,85 @@ export class SettingsEngineService {
     return { ...(r[0]!.j as Json), rolled_back: true, falls_back_to: "next_layer_then_registry_default" };
   }
 
+  /** GET /settings/transfer/export (12852): signed bundle of every registry key, sensitive redacted. */
+  async transferExport(_auth: AuthContext) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT settings_transfer_export_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** POST /settings/transfer/preview (12852): differences against this system, scoped rows compared per scope. */
+  async transferPreview(_auth: AuthContext, raw: unknown) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const bundle = (raw as { bundle?: unknown })?.bundle ?? raw;
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT settings_transfer_preview_json(${JSON.stringify(bundle)}::jsonb) AS j`,
+    );
+    return r[0]!.j;
+  }
+
+  /** POST /settings/transfer/import (12852): schema-checked, audited per changed key; tampered bundles refused. */
+  async transferImport(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = raw as { bundle?: unknown; reason?: string };
+    if (!b?.reason || b.reason.trim().length < 3) throw new Error("reason is required");
+    await this.stepUp.require(auth);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT admin_import_settings(${JSON.stringify(b.bundle ?? raw)}::jsonb, ${b.reason}::text) AS j`,
+    );
+    return r[0]!.j;
+  }
+
+  /** POST /settings/transfer/signing-key (12852): create the sealed bundle signing key inside Settings. */
+  async transferSigningKey(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const reason = (raw as { reason?: string })?.reason;
+    if (!reason || reason.trim().length < 3) throw new Error("reason is required");
+    await this.stepUp.require(auth);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT admin_create_settings_transfer_key(${reason}::text) AS j`,
+    );
+    return r[0]!.j;
+  }
+
+  /** GET /settings/readiness (12854): merged Day-0 verification and master-switch states. */
+  async readiness(_auth: AuthContext) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT readiness_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /settings/report-embeds (SET-09): the reports.embed value in force. */
+  async reportEmbeds(_auth: AuthContext) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT settings_effective('reports.embed'::text, NULL, NULL, NULL) AS j`,
+    );
+    return { key: "reports.embed", value: r[0]!.j };
+  }
+
+  /** PUT /settings/report-embeds (SET-09): write reports.embed through the one settings door. */
+  async saveReportEmbeds(auth: AuthContext, raw: unknown) {
+    const b = raw as { value?: unknown; reason?: string };
+    return this.save(auth, { key: "reports.embed", scope: "global", value: b?.value, reason: b?.reason }, undefined);
+  }
+
+  /** POST /settings/engine/restore-default (12850): write the registry default, diff previewed by the screen. */
+  async restoreDefault(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = raw as { key?: string; reason?: string };
+    if (!b?.key || !b.reason || b.reason.trim().length < 3) throw new Error("key and reason are required");
+    await this.requireStepUpIfDeclared(auth, b.key);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT admin_restore_setting_default(${b.key}::text, ${b.reason}::text) AS j`,
+    );
+    return r[0]!.j;
+  }
+
   /** GET /settings/engine/search: registry search for web, mobile and Connect settings search. */
   async search(_auth: AuthContext, query: unknown) {
     void _auth;

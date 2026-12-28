@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   useDeleteSettingValue,
@@ -64,6 +65,47 @@ interface EditState {
   confirmed: boolean;
 }
 
+/** Schema-rendered fields for object keys (12850): switch, number, select or text per declared property, ar/en labels. */
+function SchemaFields({ item, text, ar, onChange }: {
+  item: SettingsRegistryItem; text: string; ar: boolean; onChange: (text: string) => void;
+}) {
+  const props = item.schema?.properties;
+  if (item.kind !== 'object' || !props) return null;
+  let obj: Record<string, unknown> = {};
+  try { obj = JSON.parse(text) as Record<string, unknown>; } catch { return null; }
+  const set = (k: string, v: unknown) => onChange(JSON.stringify({ ...obj, [k]: v }, null, 2));
+  return (
+    <span className="block space-y-2" data-testid="settings-registry-schema-fields">
+      {Object.entries(props).map(([k, sch]) => (
+        <label key={k} className="block text-sm font-normal">
+          <span className="font-mono text-xs" dir="ltr">{k}</span>
+          {sch.type === 'boolean' ? (
+            <Select className="input mt-1 w-auto" data-testid={`settings-registry-field-${k}`}
+              value={String(obj[k] === true)} onChange={(e) => set(k, e.target.value === 'true')}>
+              <option value="false">{ar ? 'إيقاف' : 'Off'}</option>
+              <option value="true">{ar ? 'تشغيل' : 'On'}</option>
+            </Select>
+          ) : sch.enum ? (
+            <Select className="input mt-1 w-auto" data-testid={`settings-registry-field-${k}`}
+              value={String(obj[k] ?? '')} onChange={(e) => set(k, e.target.value)}>
+              {sch.enum.map((v) => <option key={String(v)} value={String(v)}>{String(v)}</option>)}
+            </Select>
+          ) : sch.type === 'integer' || sch.type === 'number' ? (
+            <input type="number" className="input mt-1" data-testid={`settings-registry-field-${k}`}
+              min={sch.minimum} max={sch.maximum} value={typeof obj[k] === 'number' ? obj[k] : ''}
+              onChange={(e) => set(k, Number(e.target.value))} />
+          ) : sch.type === 'string' ? (
+            <input type="text" className="input mt-1" data-testid={`settings-registry-field-${k}`}
+              value={typeof obj[k] === 'string' ? obj[k] : ''} onChange={(e) => set(k, e.target.value)} />
+          ) : (
+            <span className="block font-mono text-xs text-mute" dir="ltr">{JSON.stringify(obj[k] ?? null)}</span>
+          )}
+        </label>
+      ))}
+    </span>
+  );
+}
+
 function initialText(item: SettingsRegistryItem, scope: string): string {
   if (item.sensitive) return '';
   const layer = (item.layers ?? []).find((l) => l.scope === scope);
@@ -88,7 +130,8 @@ export function SettingsRegistryScreen() {
   const completeness = useSettingsRegistryCompleteness();
   const save = useSaveSettingValue();
   const del = useDeleteSettingValue();
-  const [search, setSearch] = useState('');
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState(params.get('key') ?? '');
   const [scope, setScope] = useState('');
   const [edit, setEdit] = useState<EditState | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -188,7 +231,7 @@ export function SettingsRegistryScreen() {
             <div><dt className="text-xs text-mute">{t('settingsRegistry.scopes')}</dt><dd>{(i.scopes ?? []).map((s) => t(`settingsRegistry.scope_${s}`)).join('، ')}</dd></div>
             <div><dt className="text-xs text-mute">{t('settingsRegistry.default')}</dt><dd className="break-all font-mono text-xs" dir="ltr">{i.sensitive ? t('settingsRegistry.masked') : fmt(i.default)}</dd></div>
             <div><dt className="text-xs text-mute">{t('settingsRegistry.current')}</dt><dd className="break-all font-mono text-xs" dir="ltr">{i.sensitive ? t('settingsRegistry.masked') : fmt(i.current_value)}{i.is_set ? '' : ` (${t('settingsRegistry.not_set')})`}</dd></div>
-            <div><dt className="text-xs text-mute">{t('settingsRegistry.screen')}</dt><dd className="break-all font-mono text-xs" dir="ltr">{i.screen ?? t('settingsRegistry.unverified')}</dd></div>
+            <div><dt className="text-xs text-mute">{t('settingsRegistry.screen')}</dt><dd className="break-all font-mono text-xs" dir="ltr">{i.screen ? <Link className="underline" to={i.screen}>{i.screen}</Link> : t('settingsRegistry.unverified')}</dd></div>
             <div><dt className="text-xs text-mute">{t('settingsRegistry.owner_door')}</dt><dd className="break-all font-mono text-xs" dir="ltr">{i.owner_door ?? t('settingsRegistry.unverified')}</dd></div>
             <div className="sm:col-span-2"><dt className="text-xs text-mute">{t('settingsRegistry.where_used')}</dt>
               <dd>{(i.consumers ?? []).length ? (i.consumers ?? []).map((c) => `${c.surface}: ${(ar ? c.ar : c.en) || c.route || ''}`).join(' · ') : '—'}</dd></div>
@@ -263,8 +306,15 @@ export function SettingsRegistryScreen() {
                   min={edit.item.validation.min} max={edit.item.validation.max} maxLength={edit.item.validation.max_length}
                   onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
               ) : (
-                <textarea className="input mt-1 min-h-32 font-mono text-xs font-normal" data-testid="settings-registry-dialog-value" value={edit.text} dir="ltr"
-                  onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
+                <>
+                  <SchemaFields item={edit.item} text={edit.text} ar={ar}
+                    onChange={(text) => setEdit({ ...edit, text })} />
+                  <details>
+                    <summary className="text-xs text-mute">{ar ? 'JSON متقدم' : 'Advanced JSON'}</summary>
+                    <textarea className="input mt-1 min-h-32 font-mono text-xs font-normal" data-testid="settings-registry-dialog-value" value={edit.text} dir="ltr"
+                      onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
+                  </details>
+                </>
               )}
               <span className="block text-xs font-normal text-mute">
                 {t('settingsRegistry.default')}: <span className="font-mono" dir="ltr">{edit.item.sensitive ? t('settingsRegistry.masked') : fmt(edit.item.default)}</span>
