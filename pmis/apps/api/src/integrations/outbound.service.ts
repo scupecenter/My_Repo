@@ -38,9 +38,9 @@ function signDelivery(secret: string, timestamp: string, nonce: string, delivery
  *  signature over the raw body in constant time, and dedups on the delivery id. */
 function webhookDeliveryHeaders(secret: string, deliveryId: string, body: string, nowMs: number = Date.now(), nonce: string = randomBytes(16).toString("hex")): Record<string, string> {
   const ts = String(Math.floor(nowMs / 1000));
-  return { "x-webhook-timestamp": ts, "x-webhook-nonce": nonce, "x-webhook-delivery": deliveryId,
-    "x-webhook-signature-version": "2",
-    "x-webhook-signature": `sha256=${signDelivery(secret, ts, nonce, deliveryId, body)}` };
+  return { "x-workspace-timestamp": ts, "x-workspace-nonce": nonce, "x-workspace-delivery": deliveryId,
+    "x-workspace-signature-version": "2",
+    "x-workspace-signature": `sha256=${signDelivery(secret, ts, nonce, deliveryId, body)}` };
 }
 
 interface OverviewJson {

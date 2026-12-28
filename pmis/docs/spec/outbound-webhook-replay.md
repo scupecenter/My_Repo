@@ -9,11 +9,11 @@ receiver forever and a retry could not be told from a new event.
 
 | Header | Value |
 |---|---|
-| `x-webhook-timestamp` | Unix seconds of this attempt |
-| `x-webhook-nonce` | 16 random bytes, hex; fresh per attempt, never reused |
-| `x-webhook-delivery` | The delivery queue row id; stable across retries of the same delivery, unique per delivery |
-| `x-webhook-signature-version` | `2` |
-| `x-webhook-signature` | `sha256=` + hex HMAC-SHA256, keyed with the destination secret, over `<timestamp>.<nonce>.<delivery>.<raw body>` |
+| `x-workspace-timestamp` | Unix seconds of this attempt |
+| `x-workspace-nonce` | 16 random bytes, hex; fresh per attempt, never reused |
+| `x-workspace-delivery` | The delivery queue row id; stable across retries of the same delivery, unique per delivery |
+| `x-workspace-signature-version` | `2` |
+| `x-workspace-signature` | `sha256=` + hex HMAC-SHA256, keyed with the destination secret, over `<timestamp>.<nonce>.<delivery>.<raw body>` |
 
 The legacy headers that signed only the timestamp and body are no longer sent: a receiver that kept accepting
 them would stay replayable.
@@ -24,7 +24,7 @@ them would stay replayable.
    (a receiver may tighten the window to 60-900 seconds, never widen past 900).
 2. Recompute the signature over the raw body and compare in constant time. The nonce and the delivery id are
    inside the signature, so neither can be swapped on a captured request.
-3. Dedup on `x-webhook-delivery`: remember each id for at least the replay window plus the sender retry horizon
+3. Dedup on `x-workspace-delivery`: remember each id for at least the replay window plus the sender retry horizon
    and answer a repeat with success without applying it twice. A retry of the same delivery keeps the id and
    gets a fresh timestamp and nonce, so it passes step 1 and is caught here, not by expiry.
 4. A refused delivery reveals nothing beyond the refusal; the sender retries on its existing schedule and the
@@ -47,7 +47,7 @@ provider signature plus delivery-id dedup; the generic inbound receiver keeps it
 | Outbound webhook destination | HMAC over `<ts>.<nonce>.<delivery>.<body>` | fresh per attempt, 300s window | stable delivery id |
 | Custom channel (`hmac_sha256`) | HMAC over `<ts>.<nonce>.<delivery key>.<body>`; header names are definition settings (`timestamp_header`/`nonce_header`/`delivery_header`/`auth_header`) | fresh per attempt | stable delivery key |
 | Generic inbound receiver | HMAC over `<ts>.<nonce>.<body>` (9996) | per-source window setting `replay_window_seconds` (60-900, default 300) in Settings, nonce stored permanently (stronger than a retention expiry) | nonce + key dedup in the database, rejections logged |
-| ERP/tracker sync + e-sign callback | HMAC over `<ts>.<nonce>.<body>` (`x-webhook-timestamp`/`x-webhook-nonce`), required by default | window `webhook_replay_window_seconds` (60-900, default 300) and nonce retention `webhook_nonce_retention_seconds` (900-2592000, default 86400) in Settings; `webhook_require_fresh=false` is the only legacy opt-out | nonce claimed once in `webhook_nonces` (999947, hash only, pruned at expiry): a replay inside the window is 409; body-hash dedup (sync) / terminal-state door (e-sign) keep a new-nonce retry idempotent; claims and refusals audited |
+| ERP/tracker sync + e-sign callback | HMAC over `<ts>.<nonce>.<body>` (`x-workspace-timestamp`/`x-workspace-nonce`), required by default | window `webhook_replay_window_seconds` (60-900, default 300) and nonce retention `webhook_nonce_retention_seconds` (900-2592000, default 86400) in Settings; `webhook_require_fresh=false` is the only legacy opt-out | nonce claimed once in `webhook_nonces` (999947, hash only, pruned at expiry): a replay inside the window is 409; body-hash dedup (sync) / terminal-state door (e-sign) keep a new-nonce retry idempotent; claims and refusals audited |
 | Teams incoming webhook | provider HMAC (base64, body only — the provider form) | provider sends none | body-hash dedup, duplicate answered without reprocessing |
 | GitHub webhook | provider HMAC over the raw body | provider sends none | delivery-id dedup, idempotent dispatch |
 | Chat (Slack/Teams) destination | the URL is the secret | n/a | notice title only, no state change at the receiver |

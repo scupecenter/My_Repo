@@ -17,7 +17,7 @@ The system lives in `pmis/`. The binding rules are in this file and [`pmis/docs/
 5. **Permissions.** Permissions come from the responsibility matrix, never from code. A new register gets its matrix rows. A pull request does not widen a permission, a role, a grant or a default value unless that is its stated purpose.
 6. **Whole coverage.** A feature covers every register and screen where it belongs, and has its Settings. The pull request lists each place covered and any place left out, with the reason.
 7. **Both languages.** New text has keys in `en.json` and `ar.json`.
-8. **Contract and types.** `npm run gen:api` (in `pmis/apps/web`) leaves no change in `src/api/schema.d.ts`.
+8. **Contract and types.** `npm run gen:api` (in `pmis/apps/web`) leaves no change in `src/api/schema.d.ts`. Generated architecture diagrams, the relations-map foreign-key appendix, and the generated web API types are not hand-edited in pull requests; the main-branch workflow regenerates them after merge and commits only when they change.
 9. **Changing a SQL function.** Patch the stored text of the function with a marker, never rebuild it from an old body. See [`pmis/db/README.md`](pmis/db/README.md).
 10. **Dependencies.** A new package needs a license on the allowlist and a refreshed `pmis/THIRD_PARTY_NOTICES.md` ([`pmis/docs/ops/licenses.md`](pmis/docs/ops/licenses.md)).
 

@@ -6,7 +6,7 @@ import { pickSelect } from './select';
 // form with a document type and days (empty: the lead days of the type), and a create goes through the reason dialog.
 for (const c of [{ locale: 'en', theme: 'light' }, { locale: 'ar', theme: 'dark' }] as const) {
   test(`company document expiry rule: form and create (${c.locale}/${c.theme})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/admin/settings/alerts/rules');
     await page.getByTestId('ar-new').click();

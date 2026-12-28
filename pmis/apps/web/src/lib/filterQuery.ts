@@ -10,7 +10,7 @@ import type { FilterCondition, FilterField, FilterOperator, FilterSubGroup, Filt
  * empty, not empty. A field is its key or its label (EN or AR), quoted when it has spaces. Values: "text", number, true/false,
  * 2026-12-31, today, today+7, today-3, or the label of an enum option. Two levels at most, like the builder.
  */
-export type QueryResult = { tree: FilterTree; error?: undefined } | { tree?: undefined; error: { code: QueryErrorCode; at: number; detail?: string } };
+type QueryResult = { tree: FilterTree; error?: undefined } | { tree?: undefined; error: { code: QueryErrorCode; at: number; detail?: string } };
 export type QueryErrorCode = 'empty' | 'unexpected' | 'unknown_field' | 'bad_operator' | 'bad_value' | 'too_deep' | 'unclosed';
 
 type Tok = { t: 'word' | 'str' | 'sym'; v: string; at: number };

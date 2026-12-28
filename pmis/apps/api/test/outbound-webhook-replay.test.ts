@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto';
 import { buildCustomRequest, type CustomChannelDefinition } from '../src/notifications/custom-channel';
 
 /** ARCH46-27 completion: the custom-channel HMAC expires too. The outbound webhook
- *  headers are signed in outbound.service (x-webhook-*; spec docs/spec/outbound-webhook-replay.md)
+ *  headers are signed in outbound.service (x-workspace-*; spec docs/spec/outbound-webhook-replay.md)
  *  and the inbound provider webhook check is covered end to end in external-integrations.test.ts. */
 describe('custom channel replay expiry', () => {
   const secret = 'test-secret';

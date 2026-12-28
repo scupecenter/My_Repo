@@ -62,7 +62,7 @@ const settle = (qc: QueryClient) => {
   for (const k of ['approvals', 'my-work', 'task', 'notifications']) void qc.invalidateQueries({ queryKey: [k] });
 };
 
-export type DecideArgs = { item: ApprovalItem; op: 'review' | 'approve' | 'reject'; note?: string };
+type DecideArgs = { item: ApprovalItem; op: 'review' | 'approve' | 'reject'; note?: string };
 
 export function useDecide() {
   const qc = useQueryClient();
