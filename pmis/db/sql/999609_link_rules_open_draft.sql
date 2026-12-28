@@ -1,14 +1,14 @@
--- 12847_link_rules_open_draft: AUTO-17 on feat/batch1c-loops.
+-- 999609_link_rules_open_draft: AUTO-17 on feat/batch1c-loops.
 -- Link rules gain action_kind open_draft: on source approval one target
 -- draft opens (entry, prefill mapped, link_field stamped with the
 -- source entity, one per source + rule). register_chain_rules rows
 -- convert into link rules through register_chain_rules_convert(); the
--- seeded issues -> risks rule ships OFF. Byte order runs 12847 before
+-- seeded issues -> risks rule ships OFF. Byte order runs 999609 before
 -- 628/8040, so automation_link_rules is the surviving store and the
 -- executor reads it; link_triggers gains the same columns guarded when
 -- it exists. Nothing is dropped: the chain table stays until a
 -- conversion count proves every row converted.
--- Mirror: db/sql/12847_link_rules_open_draft.sql (byte-identical).
+-- Mirror: db/sql/999609_link_rules_open_draft.sql (byte-identical).
 DO $b12847$ BEGIN
   IF to_regclass('public.register_records') IS NULL OR to_regclass('public.settings') IS NULL THEN RETURN; END IF;
   EXECUTE $b12847body$
@@ -39,7 +39,7 @@ DO $$ BEGIN
                   AND tablename = 'automation_link_rules'
                   AND policyname = 'automation_link_rules_door') THEN
     CREATE POLICY automation_link_rules_door ON public.automation_link_rules
-      USING (public.app_actor() IS NOT NULL
+       TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '')
       WITH CHECK (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '');
@@ -57,7 +57,7 @@ END $$;
 REVOKE ALL ON public.automation_link_rules FROM PUBLIC;
 
 -- link_triggers gains the same shape when it exists (628 sorts after
--- 12847 on a fresh install, so this is guarded and the store above is
+-- 999609 on a fresh install, so this is guarded and the store above is
 -- the one the executor reads).
 DO $$ BEGIN
   IF to_regclass('public.link_triggers') IS NOT NULL THEN

@@ -1,6 +1,6 @@
--- 12843_automation_task_actions: AUTO-12 on feat/batch1c-loops.
+-- 999608_automation_task_actions: AUTO-12 on feat/batch1c-loops.
 -- task_create / task_complete join the automation action catalogue.
--- Byte order runs 12843 before 4297/99977, so the final doors carry new
+-- Byte order runs 999608 before 4297/99977, so the final doors carry new
 -- names that survive a fresh install: automation_flow_task_action_errs
 -- (task actions validated here, the rest delegated to the existing
 -- errs) and admin_automation_flow_save_v2 (the save door the API now
@@ -12,7 +12,7 @@
 -- by automation: it is reported multi_level_requires_human.
 -- Register approval with an empty task_id auto-links the open task of
 -- the same site and workflow register steps, then closes it.
--- Mirror: db/sql/12843_automation_task_actions.sql (byte-identical).
+-- Mirror: db/sql/999608_automation_task_actions.sql (byte-identical).
 DO $b12843$ BEGIN
   IF to_regclass('public.register_records') IS NULL OR to_regclass('public.settings') IS NULL THEN RETURN; END IF;
   EXECUTE $b12843body$
@@ -38,7 +38,7 @@ DO $$ BEGIN
                   AND tablename = 'automation_flow_task_runs'
                   AND policyname = 'automation_flow_task_runs_door') THEN
     CREATE POLICY automation_flow_task_runs_door ON public.automation_flow_task_runs
-      USING (public.app_actor() IS NOT NULL
+       TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '')
       WITH CHECK (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '');
@@ -394,7 +394,7 @@ BEGIN
   VALUES ('register_approval_task_linked', 'register_record', NEW.entity_id::text,
     jsonb_build_object('task_id', task.id, 'task_code', code,
       'closed', coalesce(task.levels_required, 1) <= 1, 'can_execute', false),
-    'AUTO-12 (12843): approval auto-linked the open workflow task.');
+    'AUTO-12 (999608): approval auto-linked the open workflow task.');
   RETURN NEW;
 END $$;
 DO $$ BEGIN

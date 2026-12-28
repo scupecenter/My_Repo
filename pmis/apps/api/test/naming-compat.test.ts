@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readEnvWithFallback } from '../src/common/env-fallback';
+import { readEnvWithFallback } from '../src/common/infra-env';
 import { UI_BRANDS, normalizeUiBrand, uiBrandInput } from '../src/platform/ui-identity.service';
 import {
   DEFAULT_DISPLAY_NAME,

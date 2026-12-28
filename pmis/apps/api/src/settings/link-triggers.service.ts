@@ -36,7 +36,7 @@ export class LinkTriggersService {
   async get(): Promise<unknown> {
     await this.requireAdmin();
     const base = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT link_triggers_json() AS j`))[0]!.j;
-    // AUTO-17 (12847): open_draft link rules ride the same screen payload.
+    // AUTO-17 (999609): open_draft link rules ride the same screen payload.
     const rules = (await this.db.tx.$queryRaw<{ j: { rules: unknown[] } }[]>(Prisma.sql`SELECT link_rules_json() AS j`))[0]!.j;
     return { ...base, link_rules: rules.rules };
   }
@@ -62,7 +62,7 @@ export class LinkTriggersService {
       SELECT link_rule_save(${JSON.stringify(rule)}::jsonb, ${reason}::text) AS j`))[0]!.j;
   }
 
-  /** AUTO-17 (12902): convert register_chain_rules rows into link rules,
+  /** AUTO-17 (999610): convert register_chain_rules rows into link rules,
    * prove every source row converted, then drop the chain table. */
   async convertChainRules(): Promise<unknown> {
     await this.requireAdmin();

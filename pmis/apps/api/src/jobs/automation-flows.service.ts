@@ -67,8 +67,8 @@ interface PendingRow {
 
 @Injectable()
 export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> implements OnModuleInit {
-  /** 12902 (AUTO-12): bind the legacy save door to save_v2 once 4297/99977
-   * have landed (fresh install: 12902 replayed before them), so a direct
+  /** 999610 (AUTO-12): bind the legacy save door to save_v2 once 4297/99977
+   * have landed (fresh install: 999610 replayed before them), so a direct
    * legacy save accepts task_create/task_complete like the API door. */
   async onModuleInit(): Promise<void> {
     try {
@@ -331,7 +331,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
       }
       for (const t of targets) {
         total += Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_flow_fire(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS n`)[0]?.n ?? 0);
-        // AUTO-12 (12843): task_create/task_complete of the fired rule.
+        // AUTO-12 (999608): task_create/task_complete of the fired rule.
         const taskRun = await tx.$queryRaw<{ j: { done?: number } }[]>(
           Prisma.sql`SELECT automation_flow_task_actions(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS j`);
         total += Number(taskRun[0]?.j?.done ?? 0);
@@ -344,7 +344,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
         }
       }
     }
-    // AUTO-12 (12843): event-trigger fires execute their task actions here.
+    // AUTO-12 (999608): event-trigger fires execute their task actions here.
     const taskDrain = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_flow_task_actions_drain() AS j`;
     total += Number(taskDrain[0]?.j?.done ?? 0);
     return total;
