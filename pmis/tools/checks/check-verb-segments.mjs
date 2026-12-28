@@ -162,7 +162,6 @@ export const CANDIDATE_VERBS = new Set([
   'compute',
   'configure',
   'consolidate',
-  'convert',
   'decrypt',
   'deduplicate',
   'delegate',

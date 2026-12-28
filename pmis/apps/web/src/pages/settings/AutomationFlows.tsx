@@ -513,6 +513,7 @@ export function AutomationFlows() {
   const setOrch = useSetOrchestrationSettings();
   const [orch, setOrchState] = useState<Record<string, boolean> | null>(null);
   const [askOrchReason, setAskOrchReason] = useState(false);
+  const [pendingLevel, setPendingLevel] = useState<'off' | 'notify_only' | 'assist' | 'full' | null>(null);
   const [orchNums, setOrchNums] = useState<Record<string, number> | null>(null);
   const update = useUpdateAutomationFlow();
   const replayEvent = useReplayAutomationEvent();
@@ -522,6 +523,11 @@ export function AutomationFlows() {
   if (!q.data) return <section className="card p-4" data-testid="page-automation-flows"><QueryFallback queries={[q]} testid="am-loading" /></section>;
 
   const { rules, alert_rules, link_triggers, catalogue, orchestration, governance, event_bus } = q.data;
+  const activation = (q.data as unknown as { activation?: {
+    level: string;
+    prerequisites: { key: string; ok: boolean; page: string; fix: string }[];
+    queue: { pending: number; dead: number; oldest_pending_seconds: number | null; last_processed_at: string | null; alert_oldest_over_15m: boolean };
+  } }).activation;
   const orchVal = orch ?? { outbox_dead_letter_auto: false, ...Object.fromEntries(Object.entries(orchestration).filter(([k, val]) => k !== 'version' && typeof val === 'boolean').map(([k, val]) => [k, val === true])) };
   const orchNumVal = orchNums ?? {
     outbox_max_attempts: Number((orchestration as Record<string, unknown>).outbox_max_attempts ?? 5),
@@ -581,6 +587,39 @@ export function AutomationFlows() {
         <h2 className="text-lg font-bold">{t('automationFlows.title')}</h2>
         <p className="text-sm text-mute">{t('automationFlows.note')}</p>
       </header>
+
+      <div className="card space-y-3 p-4" data-testid="am-activation">
+        <h3 className="font-semibold">{ar ? 'مستوى التفعيل' : 'Activation level'}</h3>
+        <p className="text-xs text-mute">
+          {ar ? 'إجراء واحد يضبط المفاتيح وناقل الأحداث (كل دقيقة) ويُعكس عند الإيقاف باستعادة القيم السابقة.'
+              : 'One action sets the switches and the event bus (every minute); switching off restores the prior values.'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {(['off', 'notify_only', 'assist', 'full'] as const).map((level) => (
+            <button key={level} className="btn" data-testid={`am-activation-${level}`}
+              disabled={setOrch.isPending || activation?.level === level}
+              onClick={() => { setPendingLevel(level); setAskOrchReason(true); }} data-level={level}>
+              {level}{activation?.level === level ? ' ✓' : ''}
+            </button>
+          ))}
+        </div>
+        {(activation?.prerequisites ?? []).map((pre) => (
+          <p key={pre.key} className="text-sm" data-testid={`am-prereq-${pre.key}`}>
+            {pre.ok ? '✓' : '✗'} {pre.key}{pre.ok ? '' : ` — ${pre.fix} (${pre.page})`}
+          </p>
+        ))}
+        <p className="text-sm" data-testid="am-activation-queue">
+          {ar ? 'قيد الانتظار' : 'Pending'}: {activation?.queue.pending ?? 0} · {ar ? 'ميت' : 'Dead'}: {activation?.queue.dead ?? 0}
+          {activation?.queue.oldest_pending_seconds != null
+            ? ` · ${ar ? 'أقدم انتظار (ثانية)' : 'Oldest pending (s)'}: ${activation.queue.oldest_pending_seconds}` : ''}
+          {activation?.queue.last_processed_at
+            ? ` · ${ar ? 'آخر تفريغ' : 'Last drain'}: ${activation.queue.last_processed_at}` : ''}
+        </p>
+        {activation?.queue.alert_oldest_over_15m && (
+          <p className="text-sm text-lateInk" role="alert" data-testid="am-activation-alert">
+            {ar ? 'أقدم حدث منتظر تجاوز 15 دقيقة.' : 'The oldest pending event is over 15 minutes old.'}
+          </p>)}
+      </div>
 
       <div className="card space-y-3 p-4" data-testid="am-orchestration">
         <h3 className="font-semibold">{t('automationFlows.orch_title')}</h3>
@@ -1011,8 +1050,8 @@ export function AutomationFlows() {
             outbox_max_attempts: orchNumVal.outbox_max_attempts, outbox_retry_minutes: orchNumVal.outbox_retry_minutes,
             outbox_batch: orchNumVal.outbox_batch, outbox_dead_letter_auto: orchVal.outbox_dead_letter_auto === true,
             outbox_dead_letter_delay_minutes: orchNumVal.outbox_dead_letter_delay_minutes,
-            outbox_dead_letter_max_replays: orchNumVal.outbox_dead_letter_max_replays, reason },
-            { onSuccess: () => { toast(t('settings.audited')); setAskOrchReason(false); setOrchState(null); }, onError: () => setAskOrchReason(false) })} />
+            outbox_dead_letter_max_replays: orchNumVal.outbox_dead_letter_max_replays, reason, ...(pendingLevel ? { activation_level: pendingLevel } : {}) },
+            { onSuccess: () => { toast(t('settings.audited')); setAskOrchReason(false); setOrchState(null); setPendingLevel(null); }, onError: () => { setAskOrchReason(false); setPendingLevel(null); } })} />
       )}
       {askReason && (
         <FormDialog open onClose={() => setAskReason(false)} testid="am-dialog" title={t('automationFlows.title')} busy={busy}
