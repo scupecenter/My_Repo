@@ -710,9 +710,13 @@ END $$;
 -- circuit read and write the one outbox, and the automation drain and
 -- replay never touch delivery rows (the outbound worker owns them).
 DO $$
-DECLARE item record; def text; n int;
+DECLARE item record; grp record; def text; n int; changed boolean;
 BEGIN
-  FOR item IN SELECT * FROM (VALUES
+  -- INT-02: group replacements by function signature, apply all to one text, EXECUTE once.
+  -- Applying (and recompiling) after each single replacement left intermediate bodies that
+  -- do not parse (did := ... followed by RETURNING id INTO did).
+  CREATE TEMP TABLE pg_temp.int02_patch (ord serial, sig text, old text, new text) ON COMMIT DROP;
+  INSERT INTO pg_temp.int02_patch (sig, old, new) VALUES
     ('public.outbound_on_notification()',
      'INSERT INTO public.outbound_deliveries (destination_id, event, notification_id, payload) VALUES (d.id, NEW.kind, NEW.id, pl)' || chr(10) || '    ON CONFLICT (destination_id, notification_id) DO NOTHING RETURNING id INTO did;',
      'did := public.outbound_delivery_enqueue(d.id, NEW.kind, NEW.id, pl);'),
@@ -872,17 +876,23 @@ BEGIN
     ('public.admin_automation_event_replay(bigint,text)',
      'IF o.status <> ''dead'' THEN',
      'IF o.subject ? ''outbound_delivery'' OR o.subject ? ''connector_delivery'' OR o.subject ? ''connector_retry'' THEN' || chr(10) || '    RETURN jsonb_build_object(''status'', ''not_automation_event'', ''seq'', p_seq);' || chr(10) || '  END IF;' || chr(10) || '  IF o.status <> ''dead'' THEN')
-  ) AS t(sig, old, new)
-  LOOP
-    IF to_regprocedure(item.sig) IS NULL THEN CONTINUE; END IF;
-    def := pg_get_functiondef(item.sig::regprocedure);
-    IF position(item.new IN def) > 0 THEN CONTINUE; END IF;
-    n := (length(def) - length(replace(def, item.old, ''))) / length(item.old);
-    IF n <> 1 THEN
-      RAISE EXCEPTION '9999893 patch %: anchor found % times, expected 1', item.sig, n;
-    END IF;
-    EXECUTE replace(def, item.old, item.new);
+  ;
+  FOR grp IN SELECT sig FROM pg_temp.int02_patch GROUP BY sig ORDER BY min(ord) LOOP
+    IF to_regprocedure(grp.sig) IS NULL THEN CONTINUE; END IF;
+    def := pg_get_functiondef(grp.sig::regprocedure);
+    changed := false;
+    FOR item IN SELECT * FROM pg_temp.int02_patch WHERE sig = grp.sig ORDER BY ord LOOP
+      IF position(item.new IN def) > 0 AND position(item.old IN def) = 0 THEN CONTINUE; END IF;
+      n := (length(def) - length(replace(def, item.old, ''))) / length(item.old);
+      IF n <> 1 THEN
+        RAISE EXCEPTION '9999893 patch %: anchor found % times, expected 1', item.sig, n;
+      END IF;
+      def := replace(def, item.old, item.new);
+      changed := true;
+    END LOOP;
+    IF changed THEN EXECUTE def; END IF;
   END LOOP;
+  DROP TABLE pg_temp.int02_patch;
 END $$;
 
 
