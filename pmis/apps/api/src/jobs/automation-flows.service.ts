@@ -89,7 +89,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
    * manual/suggestive only -- a trigger proposes, a human applies; no automatic write. */
   async get() {
     await this.requireAdmin();
-    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown>; governance: Record<string, unknown>; event_bus: Record<string, unknown>; event_coverage: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() || jsonb_build_object('governance', governance_automation_settings_json(), 'event_bus', automation_event_bus_json(50), 'event_coverage', automation_event_coverage_json()) AS j`))[0]!.j;
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown>; governance: Record<string, unknown>; event_bus: Record<string, unknown>; event_coverage: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() || jsonb_build_object('governance', governance_automation_settings_json(), 'event_bus', automation_event_bus_json(50), 'event_coverage', automation_event_coverage_json(), 'activation', automation_activation_status()) AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
@@ -170,10 +170,19 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
       outbox_dead_letter_auto: z.boolean().default(false),
       outbox_dead_letter_delay_minutes: z.number().int().min(1).max(10080).default(60),
       outbox_dead_letter_max_replays: z.number().int().min(0).max(10).default(3),
+      activation_level: z.enum(['off', 'notify_only', 'assist', 'full']).optional(),
       reason,
     }).strict();
     const b = parse(schema, raw);
-    const { reason: r, ...cfg } = b;
+    const { reason: r, activation_level, ...cfg } = b;
+    // AUTO-18: one activation action rides this existing door (routes are
+    // shrink-only): the level sets switches + bus job in one audited,
+    // reversible transaction and answers the activation status.
+    if (activation_level !== undefined) {
+      const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+        SELECT admin_automation_activate(${activation_level}::text, ${r}::text) AS j`);
+      return out[0]!.j;
+    }
     const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT admin_set_automation_orchestration_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
     return out[0]!.j;

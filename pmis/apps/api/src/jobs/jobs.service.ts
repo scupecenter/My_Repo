@@ -21,6 +21,8 @@ export type PolicyTickResult = Record<string, number>;
 const POLICY_TICK_MS = 3_600_000;
 /** FT-42 (migration 9625): the Jira sync tick, every 5 minutes; the stored sync_interval_minutes decides whether a pass is due. */
 const JIRA_SYNC_TICK_MS = 300_000;
+/** AUTO-18: the automation event bus drains every minute (was hourly-only), so an activated flow fires within 2 minutes; the registry switch + orchestration switches still gate it. */
+const EVENT_BUS_TICK_MS = 60_000;
 
 export interface DailyJobResult {
   /** open tasks whose SLA terms changed because a future-dated SLA version took effect */
@@ -112,6 +114,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private policyTimer: NodeJS.Timeout | undefined;
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
   private jiraSyncTimer: NodeJS.Timeout | undefined;
+  private eventBusTimer: NodeJS.Timeout | undefined;
   private jiraSyncInflight: Promise<Record<string, unknown> | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
   private stopped = false;
@@ -148,6 +151,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     this.jiraSyncTimer = setInterval(() => void this.runJiraSyncTick(), JIRA_SYNC_TICK_MS);   // FT-42 (9625): the Jira sync, every 5 minutes
     this.jiraSyncTimer.unref();
     void this.runJiraSyncTick();
+    this.eventBusTimer = setInterval(() => void this.automationEventBusTick().catch(() => undefined), EVENT_BUS_TICK_MS);
+    this.eventBusTimer.unref();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -158,6 +163,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
     if (this.jiraSyncTimer) clearInterval(this.jiraSyncTimer);
     this.jiraSyncTimer = undefined;
+    if (this.eventBusTimer) clearInterval(this.eventBusTimer);
+    this.eventBusTimer = undefined;
     if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(() => undefined);
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
