@@ -978,7 +978,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     }
     if (b.excel_signing_key !== undefined || b.excel_signing_old_keys !== undefined) {
       const prev = await this.readSecret('excel_signing').catch(() => null);
-      let old: string[] = [];
+      let old: string[];
       try { old = prev ? ((JSON.parse(prev) as { old?: string[] }).old ?? []) : []; } catch { old = []; }
       await this.saveSecret('excel_signing', JSON.stringify({
         current: b.excel_signing_key, old: b.excel_signing_old_keys ?? old }), false);
