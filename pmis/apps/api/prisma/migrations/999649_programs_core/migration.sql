@@ -41,7 +41,7 @@
 -- RLS, releases a hold (#4452), closes FAC, or changes contract_owner; those
 -- stay with their own formal permissions, and the negative tests prove it.
 -- On-Premise, project_id + contractors + FORCE RLS + signed licence; no
--- tenant_id, no SaaS metering. Additive, safe to repeat, drops no trigger,
+-- no tenant column, no SaaS metering. Additive, safe to repeat, drops no trigger,
 -- weakens no baseline or guard, edits no applied migration.
 -- 999649 allocated to MRG-05; verified free on main and carrier trees (no search API).
 

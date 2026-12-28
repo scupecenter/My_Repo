@@ -119,8 +119,8 @@ COMMENT ON TABLE gecol_pr_links IS '4178 (AH-71 G-B13): the Procurement requests
 CREATE TRIGGER a_reg_backstop BEFORE INSERT OR UPDATE OR DELETE ON gecol_pr_links FOR EACH ROW EXECUTE FUNCTION reg_backstop();
 ALTER TABLE gecol_pr_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gecol_pr_links FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON gecol_pr_links FOR SELECT  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (app_region_read(false, region_id));
-CREATE POLICY rls_seed_write ON gecol_pr_links FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON gecol_pr_links FOR SELECT  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (app_region_read(false, region_id));
+CREATE POLICY rls_seed_write ON gecol_pr_links FOR ALL  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The required Procurement requests of a site (no scope filter, Q56)
@@ -371,6 +371,14 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;
+  -- The wrapped reg_validate is the submit door every register calls as the
+  -- app role: it must stay executable by sham_app/pmis_app or every submit
+  -- fails permission denied (403). The pre-4178 body stays definer-only.
+  FOREACH f IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = f) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.reg_validate(uuid) TO %I', f);
+    END IF;
+  END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
      AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gecol_pr_links FROM sham_app, pmis_app;
