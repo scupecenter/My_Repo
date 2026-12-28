@@ -42,6 +42,7 @@ export interface OidcDiscovery {
   token_endpoint: string;
   jwks_uri: string;
   end_session_endpoint?: string;
+  userinfo_endpoint?: string;
   /** The rest of the validated discovery document, handed to the library as server metadata. */
   metadata: Record<string, unknown>;
 }
@@ -358,6 +359,8 @@ export function safeRedirectAfter(value: unknown): string {
 }
 
 export interface VerifiedIdToken {
+  /** Access token from the code exchange, for the UserInfo call; never stored. */
+  accessToken?: string;
   sub: string;
   email: string;
   name: string;
@@ -424,7 +427,8 @@ export async function exchangeOidcCode(
   }, { redirect_uri: opts.redirectUri });
   const claims = tokens.claims();
   if (!claims) throw new Error('The token answer has no id token.');
-  return verifiedFromClaims(claims as Record<string, unknown>, { tenantId: opts.tenantId });
+  return { ...verifiedFromClaims(claims as Record<string, unknown>, { tenantId: opts.tenantId }),
+    accessToken: tokens.access_token };
 }
 
 /**
@@ -485,3 +489,19 @@ export async function newPkce(): Promise<{ verifier: string; challenge: string }
 
 export const newState = (): string => client.randomState();
 export const newNonce = (): string => client.randomNonce();
+
+/** OIDC UserInfo (pinned https): claims for the access token; sub must match. */
+export async function fetchOidcUserinfo(discovery: OidcDiscovery, accessToken: string,
+  expectedSub: string): Promise<Record<string, unknown>> {
+  const endpoint = discovery.userinfo_endpoint
+    ?? (typeof discovery.metadata.userinfo_endpoint === 'string' ? discovery.metadata.userinfo_endpoint : '');
+  if (!endpoint || !isHttpsPublicUrl(endpoint)) throw new Error('The identity provider has no usable userinfo endpoint.');
+  const res = await pinnedOidcRequest(endpoint, {
+    method: 'GET', headers: { Accept: 'application/json', authorization: `Bearer ${accessToken}` },
+  });
+  if (res.status < 200 || res.status >= 300 || !res.body) {
+    throw new Error(`The identity provider answered ${res.status} at userinfo.`);
+  }
+  if (expectedSub && res.body.sub !== expectedSub) throw new Error('The userinfo subject does not match the id token.');
+  return res.body;
+}

@@ -7540,6 +7540,8 @@ paths:
       security: []
       parameters:
       - {name: filter, in: query, required: false, schema: {type: string}}
+      - {name: startIndex, in: query, required: false, schema: {type: integer, minimum: 1}, description: 'RFC 7644 pagination, 1-based.'}
+      - {name: count, in: query, required: false, schema: {type: integer, minimum: 1}, description: 'RFC 7644 page size, unbounded; absent count returns everything.'}
       responses:
         '200':
           description: The users.
@@ -7554,7 +7556,12 @@ paths:
       summary: SCIM 2.0 - the groups (bearer token, public)
       description: |
         0.15.8109. Public; the bearer token is the configured secret of the `scim` integration (401 on a bad one).
+        RFC 7644 pagination: 1-based `startIndex`, unbounded `count` (absent returns everything).
       security: []
+      parameters:
+      - {name: filter, in: query, required: false, schema: {type: string}}
+      - {name: startIndex, in: query, required: false, schema: {type: integer, minimum: 1}, description: 'RFC 7644 pagination, 1-based.'}
+      - {name: count, in: query, required: false, schema: {type: integer, minimum: 1}, description: 'RFC 7644 page size, unbounded; absent count returns everything.'}
       responses:
         '200':
           description: The groups.
@@ -9941,6 +9948,7 @@ paths:
               required: [provider]
               properties:
                 provider: {type: string, enum: [oidc, saml, scim, ldap]}
+                reason: {type: string, minLength: 3, maxLength: 1000}
       responses:
         '200':
           description: The test result; ok false with a plain detail when off, incomplete or unreachable.
@@ -9960,10 +9968,147 @@ paths:
                   secret_expired: {type: boolean}
                   client_secret_valid: {type: boolean, description: 'OIDC only: the provider token endpoint accepted the stored client secret.'}
                   checked_at: {type: string, format: date-time}
+                  fingerprint: {type: string, pattern: '^[0-9a-f]{64}$', description: 'The exact configuration fingerprint this result was recorded for (package 10 gate).'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/sso/aaa:
+    get:
+      tags: [settings]
+      operationId: getAaaConfig
+      summary: RADIUS/TACACS+ AAA configuration (package 57, off by default, secret never returned)
+      description: Settings admin read of the RADIUS and TACACS+ configuration; the shared secret is write-only and never returned.
+      responses:
+        '200':
+          description: The AAA configuration per protocol.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [radius, tacacs, catalog]
+                properties:
+                  radius: {$ref: '#/components/schemas/AaaProtocolConfig'}
+                  tacacs: {$ref: '#/components/schemas/AaaProtocolConfig'}
+                  catalog: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: saveAaaConfig
+      summary: Save one AAA protocol (allowlisted host, sealed shared secret; enabling needs a fresh recorded test)
+      description: System Admin with a reason and a step-up; enabling is refused without a fresh recorded Test Connection for the exact configuration fingerprint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protocol, enabled, host, allowlist, reason]
+              additionalProperties: false
+              properties:
+                protocol: {type: string, enum: [radius, tacacs]}
+                enabled: {type: boolean}
+                host: {type: string, maxLength: 253}
+                port: {type: integer, minimum: 1, maximum: 65535}
+                allowlist: {type: array, items: {type: string, maxLength: 253}, maxItems: 20}
+                secret: {type: string, minLength: 8, maxLength: 500, writeOnly: true}
+                clear_secret: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The saved AAA configuration.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [radius, tacacs]
+                properties:
+                  radius: {$ref: '#/components/schemas/AaaProtocolConfig'}
+                  tacacs: {$ref: '#/components/schemas/AaaProtocolConfig'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteAaaConfig
+      summary: Delete one AAA protocol configuration, its sealed secret and recorded test
+      description: System Admin with a reason and a step-up; the audit log stays.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protocol, reason]
+              additionalProperties: false
+              properties:
+                protocol: {type: string, enum: [radius, tacacs]}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Deleted., content: {application/json: {schema: {type: object, required: [deleted, protocol], properties: {deleted: {type: boolean}, protocol: {type: string, enum: [radius, tacacs]}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/sso/aaa/test:
+    post:
+      tags: [settings]
+      operationId: testAaaConfig
+      summary: Test one AAA protocol against the saved allowlisted host and record the result for the exact fingerprint
+      description: RADIUS Access-Request with response-authenticator verification, or TACACS+ authentication START with reply de-obfuscation; the secret never appears in the answer or the audit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [protocol, username, password, reason]
+              additionalProperties: false
+              properties:
+                protocol: {type: string, enum: [radius, tacacs]}
+                username: {type: string, minLength: 1, maxLength: 254}
+                password: {type: string, minLength: 1, maxLength: 500, writeOnly: true}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The recorded test result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, protocol, fingerprint, detail]
+                properties:
+                  ok: {type: boolean}
+                  protocol: {type: string, enum: [radius, tacacs]}
+                  fingerprint: {type: string, pattern: '^[0-9a-f]{64}$'}
+                  detail: {type: string}
+                  audit: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/sso/catalogue:
+    get:
+      tags: [settings]
+      operationId: ssoCatalogue
+      summary: Central catalogue tab 3 SSO/RADIUS/TACACS entries, report rows and mobile status (packages 10/57, OFF by default)
+      responses:
+        '200': {description: Catalogue, report rows and mobile status, no secret material., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/sso/inbound:
+    post:
+      tags: [settings]
+      operationId: ssoInboundApply
+      summary: Apply one inbound identity row (custom field map, FK links, conflict policy; packages 10/57)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason, protocol, external_id, row, field_map], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}, protocol: {type: string, enum: [oidc, saml, ldap, entra, radius, tacacs]}, external_id: {type: string}, row: {type: object, additionalProperties: true}, field_map: {type: array, items: {type: object, additionalProperties: true}}, conflict_policy: {type: string, enum: [manual, external_wins, local_wins, newest_wins]}, local: {type: object, nullable: true, additionalProperties: true}, provider_updated_at: {type: string, format: date-time, nullable: true}, local_updated_at: {type: string, format: date-time, nullable: true}, fk_links: {type: object, additionalProperties: true}, user_id: {type: string, format: uuid, nullable: true}}}
+      responses:
+        '200': {description: Applied/conflict/skipped result with mapped row, no secret material., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/sso/identity:
     get:
       tags: [settings]
@@ -74636,6 +74781,15 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    AaaProtocolConfig:
+      type: object
+      required: [enabled, host, port, allowlist, has_secret]
+      properties:
+        enabled: {type: boolean}
+        host: {type: string}
+        port: {type: integer}
+        allowlist: {type: array, items: {type: string}}
+        has_secret: {type: boolean}
     QrEntityType:
       type: string
       enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]

@@ -58,16 +58,71 @@ const idpBody = (n: number, cert: string) => ({
   reason: REASON,
 });
 
+/** Package 10 gate: seed a fresh recorded Test Connection pass for the exact
+ * stored configuration (the fake IdP cannot answer a live probe in tests). */
+const seedSsoTest = async (protocol: 'oidc' | 'saml' | 'ldap', override: Record<string, unknown> = {}) => {
+  const { createHash } = await import('node:crypto');
+  const row = await db.query("SELECT value FROM settings WHERE key = 'security.m365_sso'");
+  const c = { ...(row.rows[0]?.value ?? {}), ...override } as Record<string, unknown>;
+  const sha = (v: unknown) => (v ? createHash('sha256').update(String(v)).digest('hex') : '');
+  let gate: Record<string, unknown>;
+  if (protocol === 'oidc') {
+    gate = { p: 'oidc', e: (String(c.oidc_issuer_url ?? '').trim()
+      || (c.tenant_id ? `https://login.microsoftonline.com/${c.tenant_id}` : '')).toLowerCase(),
+      c: c.oidc_client_id ?? '', s: Boolean(c.oidc_client_secret_enc),
+      d: sha(c.oidc_client_secret_enc) };
+  } else if (protocol === 'saml') {
+    gate = { p: 'saml', e: String(c.saml_idp_sso_url ?? '').toLowerCase(),
+      c: c.saml_idp_entity_id ?? '', s: Boolean(c.saml_idp_cert_enc),
+      d: sha(c.saml_idp_cert_enc) };
+  } else {
+    gate = { p: 'ldap', e: String(c.ldap_url ?? '').toLowerCase(), c: c.ldap_bind_dn ?? '',
+      s: Boolean(c.ldap_bind_password_enc) || !c.ldap_bind_dn,
+      d: sha(c.ldap_bind_password_enc) };
+  }
+  const fingerprint = createHash('sha256').update(JSON.stringify(gate)).digest('hex');
+  const rec = { fingerprint, ok: true, at: new Date().toISOString().replace(/\.\d+Z$/, 'Z') };
+  await db.query(
+    `INSERT INTO settings (key, value, description, updated_at)
+     VALUES ('security.sso.test', $1::jsonb, 'Packages 10/57 recorded tests (test seed).', now())
+     ON CONFLICT (key) DO UPDATE SET value = settings.value || $1::jsonb`,
+    [JSON.stringify({ [protocol]: rec })]);
+  return fingerprint;
+};
+
+/** Package 10 gate: create the IdP off, seed its recorded test pass, enable. */
+const createEnabledIdp = async (api: Awaited<ReturnType<typeof adminApi>>['api'], n: number, cert: string) => {
+  const created = await api.call('put', '/settings/integrations/saml/idps/new', { ...idpBody(n, cert), enabled: false });
+  expect(created.status).toBe(200);
+  const { createHash } = await import('node:crypto');
+  const row = await db.query('SELECT sso_url, entity_id, cert_enc FROM saml_idps WHERE id = $1', [created.body.id]);
+  const r = row.rows[0];
+  const gate = { p: 'saml', e: String(r.sso_url).toLowerCase(), c: r.entity_id,
+    s: Boolean(r.cert_enc), d: r.cert_enc ? createHash('sha256').update(String(r.cert_enc)).digest('hex') : '' };
+  const fingerprint = createHash('sha256').update(JSON.stringify(gate)).digest('hex');
+  const rec = { fingerprint, ok: true, at: new Date().toISOString().replace(/\.\d+Z$/, 'Z') };
+  await db.query(
+    `INSERT INTO settings (key, value, description, updated_at)
+     VALUES ('security.sso.test', $1::jsonb, 'Packages 10/57 recorded tests (test seed).', now())
+     ON CONFLICT (key) DO UPDATE SET value = settings.value || $1::jsonb`,
+    [JSON.stringify({ saml: rec })]);
+  const { certificate: _cert, ...rest } = idpBody(n, cert);
+  const enabled = await api.call('put', `/settings/integrations/saml/idps/${created.body.id}`,
+    { ...rest, enabled: true }, { 'If-Match': `"${created.body.version}"` });
+  expect(enabled.status).toBe(200);
+  return enabled;
+};
+
 describe('SSO identity completion (9633)', () => {
   it('multiple SAML IdPs: create two, list them, public providers, per-IdP login, delete guard', async () => {
     const { api } = await adminApi(app, db);
     const cert = testCert();
-    const one = await api.call('put', '/settings/integrations/saml/idps/new', idpBody(1, cert));
+    const one = await createEnabledIdp(api, 1, cert);
     expect(one.status).toBe(200);
     expect(one.body.cert_set).toBe(true);
     expect(one.body).not.toHaveProperty('certificate');
     expect(one.body.linked_users).toBe(0);
-    const two = await api.call('put', '/settings/integrations/saml/idps/new', idpBody(2, cert));
+    const two = await createEnabledIdp(api, 2, cert);
     expect(two.status).toBe(200);
     const overview = await api.call('get', '/settings/integrations/saml');
     expect(overview.status).toBe(200);
@@ -226,8 +281,23 @@ describe('SSO identity completion (9633)', () => {
     };
     const noTag = await api.call('put', '/settings/m365-sso', { config: cfg, reason: REASON });
     expect(noTag.status).toBe(428);
+    // Package 10 gate: a client id + sealed secret saved off, recorded test
+    // pass for the preset tenant, then the preset may enable OIDC.
+    const ssoGot = await api.call('get', '/settings/sso');
+    const offSave = await api.call('put', '/settings/sso', {
+      enabled: false, tenant_id: 'contoso.onmicrosoft.com', oidc_enabled: false, saml_enabled: false,
+      jit_provision: ssoGot.body.jit_provision, allowed_domains: ssoGot.body.allowed_domains,
+      oidc_client_id: ssoGot.body.oidc_client_id || 'preset-client',
+      oidc_scopes: ssoGot.body.oidc_scopes, client_secret: 'preset-secret-0123456789',
+      saml_entity_id: ssoGot.body.saml_entity_id, saml_idp_sso_url: ssoGot.body.saml_idp_sso_url,
+      saml_idp_entity_id: ssoGot.body.saml_idp_entity_id, saml_nameid_format: ssoGot.body.saml_nameid_format,
+      oidc_issuer_url: '', reason: REASON,
+    }, { 'If-Match': `"${ssoGot.body.version}"` });
+    expect(offSave.status).toBe(200);
+    await seedSsoTest('oidc', { tenant_id: 'contoso.onmicrosoft.com', oidc_issuer_url: '' });
+    const before2 = await api.call('get', '/settings/m365-sso');
     const saved = await api.call('put', '/settings/m365-sso', { config: cfg, reason: REASON },
-      { 'If-Match': `"${before.body.version}"` });
+      { 'If-Match': `"${before2.body.version}"` });
     expect(saved.status).toBe(200);
     expect(saved.body.config.allowed_domains).toEqual(['contoso.com']);
     expect(saved.body.config.scim_enabled).toBe(true);
@@ -360,8 +430,7 @@ describe('SSO identity gaps (9634)', () => {
     expect(withdraw.status).toBe(200);
     // The sign-in state carries its IdP: create bound, peek names it, consume returns it once.
     const cert = testCert();
-    const idp = await api.call('put', '/settings/integrations/saml/idps/new',
-      { ...idpBody(7, cert), enabled: true });
+    const idp = await createEnabledIdp(api, 7, cert);
     expect(idp.status).toBe(200);
     const stateHash = 'a'.repeat(64);
     await db.query('BEGIN');

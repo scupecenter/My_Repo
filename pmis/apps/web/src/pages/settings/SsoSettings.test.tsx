@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { api } from '@/api/client';
-import { samlIdps, sso } from '@/mocks/handlers.settings';
+import { aaa, samlIdps, sso } from '@/mocks/handlers.settings';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
@@ -65,6 +65,26 @@ describe('SSO settings', () => {
     expect(screen.getByTestId('sso-oidc-issuer')).toBeInTheDocument();
     expect(screen.getByTestId('sso-ldap-ca')).toBeInTheDocument();
     expect(screen.getByTestId('sso-saml-logout')).toBeInTheDocument();
+  });
+
+  it('Passkeys and the AAA section are shown; AAA is OFF by default and saves off (packages 10/57)', async () => {
+    await signIn('pm');
+    await api.post('/__mock/step-up');
+    const u = userEvent.setup();
+    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/security/sso' });
+    await screen.findByTestId('page-sso-settings');
+    expect(screen.getByTestId('sso-passkeys')).toBeInTheDocument();
+    expect(screen.getByTestId('sso-aaa-radius-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('sso-aaa-tacacs-enabled')).not.toBeChecked();
+    await u.type(screen.getByTestId('sso-aaa-radius-host'), '10.0.0.10');
+    await u.type(screen.getByTestId('sso-aaa-radius-allowlist'), '10.0.0.10');
+    await u.type(screen.getByTestId('sso-aaa-radius-secret'), 'demo-aaa-secret');
+    await u.type(screen.getByTestId('sso-aaa-radius-reason'), 'AAA registration');
+    await u.click(screen.getByTestId('sso-aaa-radius-save'));
+    await screen.findByTestId('toast');
+    expect(aaa.radius).toMatchObject({ enabled: false, host: '10.0.0.10', has_secret: true });
+    expect(JSON.stringify(aaa)).not.toContain('demo-aaa-secret');
+    Object.assign(aaa.radius, { enabled: false, host: '', port: 1812, allowlist: [], has_secret: false });
   });
 
   it('the whole configuration can be deleted from the screen and nothing revives', async () => {

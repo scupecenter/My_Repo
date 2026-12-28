@@ -43,8 +43,10 @@ export class ScimController {
   @Public()
   @Get('Users')
   list(@Req() req: Request, @Headers('authorization') auth: string | undefined,
-    @Query('filter') filter: string | undefined) {
-    return this.svc.scimList(auth, req.ip ?? null, filter);
+    @Query('filter') filter: string | undefined,
+    @Query('startIndex') startIndex: string | undefined,
+    @Query('count') count: string | undefined) {
+    return this.svc.scimList(auth, req.ip ?? null, filter, startIndex, count);
   }
 
   @Public()
@@ -74,8 +76,11 @@ export class ScimController {
 
   @Public()
   @Get('Groups')
-  groups(@Req() req: Request, @Headers('authorization') auth: string | undefined) {
-    return this.svc.scimGroups(auth, req.ip ?? null);
+  groups(@Req() req: Request, @Headers('authorization') auth: string | undefined,
+    @Query('filter') filter: string | undefined,
+    @Query('startIndex') startIndex: string | undefined,
+    @Query('count') count: string | undefined) {
+    return this.svc.scimGroups(auth, req.ip ?? null, filter, startIndex, count);
   }
 
   /** SCIM 2.0 group provisioning (9632): create, read, patch and deactivate a provisioned group. */

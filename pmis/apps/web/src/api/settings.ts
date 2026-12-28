@@ -8,7 +8,7 @@ import type { NotificationsModule, NotificationIntelligenceState, LoginPageInput
   EmailInSettings, EmailInDrafts,
 } from './types';
 
-import type { DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
+import type { AaaConfig, AaaSaveInput, AaaTestResult, SsoCatalogue, SsoInboundInput, SsoInboundResult, DuplicateRowsSettings, SecurityPagesAccess, SecurityRoleAccess, SigninBlock, SsoPublic, SsoSettings, SsoSettingsInput, SsoTestResult } from './types';
 // The public signed-out reads live in ./publicSettings (entry-chunk weight, SKILLS-FIX-20261218-18); re-exported so signed-in imports are unchanged.
 export { useLoginPagePublic, useUiProductName, type UiProductName } from './publicSettings';
 import type { UiProductName } from './publicSettings';
@@ -171,6 +171,35 @@ export const useDeleteSsoSettings = () => {
 export const useTestSsoConnection = () => {
   return useMutation<SsoTestResult, ApiError, { provider: 'oidc' | 'saml' | 'scim' | 'ldap' }>({
     mutationFn: (body) => api.post<SsoTestResult>('/settings/sso/test-connection', { body }),
+  });
+};
+/** RADIUS/TACACS+ AAA (package 57): Settings > Security > SSO, off by default; shared secret write-only. */
+export const useAaaConfig = () => useQuery({ queryKey: ['aaa-config'], queryFn: () => api.get<AaaConfig>('/settings/sso/aaa') });
+export const useSaveAaaConfig = () => {
+  const qc = useQueryClient();
+  return useMutation<AaaConfig, ApiError, AaaSaveInput>({
+    mutationFn: (body) => api.put('/settings/sso/aaa', { body }), onSettled: () => refresh(qc, 'aaa-config'),
+  });
+};
+export const useTestAaaConfig = () => useMutation<AaaTestResult, ApiError,
+  { protocol: 'radius' | 'tacacs'; username: string; password: string; reason: string }>({
+  mutationFn: (body) => api.post<AaaTestResult>('/settings/sso/aaa/test', { body }),
+});
+export const useDeleteAaaConfig = () => {
+  const qc = useQueryClient();
+  return useMutation<{ deleted: boolean }, ApiError, { protocol: 'radius' | 'tacacs'; reason: string }>({
+    mutationFn: (body) => api.del('/settings/sso/aaa', { body }), onSettled: () => refresh(qc, 'aaa-config'),
+  });
+};
+/** Catalogue tab 3 + inbound field mapping (packages 10/57): the mapping
+ * screen applies one provider row through the one identity link/outbox. */
+export const useSsoCatalogue = () => useQuery({
+  queryKey: ['sso-catalogue'], queryFn: () => api.get<SsoCatalogue>('/settings/sso/catalogue') });
+export const useSsoInbound = () => {
+  const qc = useQueryClient();
+  return useMutation<SsoInboundResult, ApiError, SsoInboundInput>({
+    mutationFn: (body) => api.post<SsoInboundResult>('/settings/sso/inbound', { body }),
+    onSettled: () => refresh(qc, 'sso-catalogue'),
   });
 };
 export const useSetLoginPage = () => {

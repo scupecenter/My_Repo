@@ -254,6 +254,44 @@ export interface SsoTestResult {
   client_secret_valid?: boolean;
   checked_at?: string;
 }
+/** RADIUS/TACACS+ AAA (package 57): OFF by default; the shared secret is write-only and never appears here. */
+export interface AaaProtocolConfig {
+  enabled: boolean; host: string; port: number; allowlist: string[]; has_secret: boolean;
+}
+export interface AaaConfig { radius: AaaProtocolConfig; tacacs: AaaProtocolConfig }
+export interface AaaSaveInput {
+  protocol: 'radius' | 'tacacs'; enabled: boolean; host: string; port: number;
+  allowlist: string[]; secret?: string; clear_secret?: boolean; reason: string;
+}
+export interface AaaTestResult { ok: boolean; protocol: 'radius' | 'tacacs'; fingerprint: string; detail: string;
+  accounting?: string; authorization?: string; attribute_types?: number[] }
+/** Central catalogue tab 3 (identity_security) + inbound field mapping (packages 10/57). */
+export interface SsoCatalogueRow {
+  key: string; catalog_id: string; tab: number; label_en: string; label_ar: string;
+  enabled: boolean; default_enabled: boolean; dead_letters: number; native_features: string;
+}
+export interface SsoCatalogue {
+  tab: number; tab_key: string; tab_label_en: string; tab_label_ar: string;
+  report_rows: SsoCatalogueRow[];
+  mobile_status: Array<{ key: string; catalog_id: string; tab: number; label: string; enabled: boolean }>;
+  mobile_status_ar: Array<{ key: string; catalog_id: string; tab: number; label: string; enabled: boolean }>;
+}
+export interface SsoInboundInput {
+  reason: string;
+  protocol: 'oidc' | 'saml' | 'ldap' | 'entra' | 'radius' | 'tacacs';
+  external_id: string;
+  row: Record<string, unknown>;
+  field_map: Array<{ source: string; target: string; required?: boolean;
+    transform?: 'trim' | 'lower' | 'upper'; fk_entity?: string }>;
+  conflict_policy: 'manual' | 'external_wins' | 'local_wins' | 'newest_wins';
+  fk_links?: Record<string, Record<string, string>>;
+  user_id?: string | null;
+}
+export interface SsoInboundResult {
+  id: string | null; protocol: string; external_id: string;
+  status: 'applied' | 'conflict' | 'skipped'; conflict_policy: string;
+  outbox_status?: string; mapped: Record<string, unknown>; warnings: string[];
+}
 export interface SsoPublic {
   oidc_enabled: boolean;
   saml_enabled: boolean;

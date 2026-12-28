@@ -44,6 +44,13 @@ export const sso: {
   is_set: false,
   version: 1, updated_at: null, updated_by: null,
 };
+/** RADIUS/TACACS+ AAA (package 57), in memory, off by default. The shared secret is write-only and never stored here. */
+export const aaa: Record<'radius' | 'tacacs', {
+  enabled: boolean; host: string; port: number; allowlist: string[]; has_secret: boolean;
+}> = {
+  radius: { enabled: false, host: '', port: 1812, allowlist: [], has_secret: false },
+  tacacs: { enabled: false, host: '', port: 49, allowlist: [], has_secret: false },
+};
 /** The off-by-default SSO preset the delete returns to (nothing deleted revives). */
 const SSO_DEFAULTS = JSON.parse(JSON.stringify(sso)) as typeof sso;
 /** Identity completion (9633) mock state: SAML IdPs and link consent, in memory. */
@@ -2632,6 +2639,75 @@ export const settingsHandlers = [
     Object.assign(sso, JSON.parse(JSON.stringify(SSO_DEFAULTS)) as typeof sso, { is_set: false, version: 0, updated_at: null, updated_by: null });
     const j = ssoView();
     return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/sso/aaa`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(aaa); }),
+  http.put(`${B}/settings/sso/aaa`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ protocol?: string; enabled?: boolean; host?: string; port?: number;
+      allowlist?: string[]; secret?: string; clear_secret?: boolean; reason?: string }>(request);
+    if (b.protocol !== 'radius' && b.protocol !== 'tacacs') return fields({ path: '/protocol', code: 'invalid' });
+    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const cur = aaa[b.protocol];
+    const hasSecret = b.clear_secret ? false : cur.has_secret || !!(b.secret ?? '').trim();
+    if (b.enabled && (!(b.host ?? '').trim() || !hasSecret || !(b.allowlist ?? []).includes((b.host ?? '').trim()))) {
+      return fields({ path: '/host', code: 'host_not_allowlisted' });
+    }
+    Object.assign(cur, { enabled: b.enabled === true, host: (b.host ?? '').trim(),
+      port: b.port ?? cur.port, allowlist: b.allowlist ?? [], has_secret: hasSecret });
+    return HttpResponse.json(aaa);
+  }),
+  http.post(`${B}/settings/sso/aaa/test`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ protocol?: string; username?: string; password?: string; reason?: string }>(request);
+    if (b.protocol !== 'radius' && b.protocol !== 'tacacs') return fields({ path: '/protocol', code: 'invalid' });
+    const cur = aaa[b.protocol];
+    const ok = !!cur.host && cur.has_secret && cur.allowlist.includes(cur.host);
+    return HttpResponse.json({ ok, protocol: b.protocol, fingerprint: '0'.repeat(64),
+      detail: ok ? 'The AAA server answered.' : 'Save an allowlisted host and a shared secret first.' });
+  }),
+  http.delete(`${B}/settings/sso/aaa`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ protocol?: string; reason?: string }>(request);
+    if (b.protocol !== 'radius' && b.protocol !== 'tacacs') return fields({ path: '/protocol', code: 'invalid' });
+    if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    Object.assign(aaa[b.protocol], { enabled: false, host: '', allowlist: [], has_secret: false,
+      port: b.protocol === 'radius' ? 1812 : 49 });
+    return HttpResponse.json({ deleted: true, protocol: b.protocol });
+  }),
+  http.get(`${B}/settings/sso/catalogue`, () => {
+    const g = needAdmin(); if (g) return g;
+    const rows = [
+      { key: 'sso', catalog_id: 'sso', label_en: 'SSO (OIDC / SAML / LDAP / Entra / Passkeys)', label_ar: 'الدخول الموحد', native_features: 'oidc_userinfo,saml_slo,ldap_paged_results,passkeys_webauthn,entra_preset' },
+      { key: 'radius', catalog_id: 'radius', label_en: 'RADIUS', label_ar: 'راديوس', native_features: 'access_request,response_authenticator,accounting_request,attribute_parsing' },
+      { key: 'tacacs', catalog_id: 'tacacs', label_en: 'TACACS+', label_ar: 'تاكاكس', native_features: 'authen_start,reply_deobfuscation,authorization_request,accounting_request' },
+    ].map((r) => ({ ...r, tab: 3, enabled: false, default_enabled: false, dead_letters: 0 }));
+    return HttpResponse.json({ tab: 3, tab_key: 'identity_security',
+      tab_label_en: 'Identity & security', tab_label_ar: 'الهوية والأمن',
+      report_rows: rows,
+      mobile_status: rows.map((r) => ({ key: r.key, catalog_id: r.catalog_id, tab: 3, label: r.label_en, enabled: false })),
+      mobile_status_ar: rows.map((r) => ({ key: r.key, catalog_id: r.catalog_id, tab: 3, label: r.label_ar, enabled: false })) });
+  }),
+  http.post(`${B}/settings/sso/inbound`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ protocol?: string; external_id?: string; reason?: string;
+      row?: Record<string, unknown>;
+      field_map?: Array<{ source: string; target: string; required?: boolean }>;
+      conflict_policy?: string }>(request);
+    if (!b.protocol || !b.external_id || !b.reason || b.reason.trim().length < 3) {
+      return fields({ path: '/external_id', code: 'required' });
+    }
+    const mapped: Record<string, unknown> = {};
+    for (const e of b.field_map ?? []) {
+      const value = (b.row ?? {})[e.source];
+      if (value === undefined || value === null || value === '') {
+        if (e.required) return fields({ path: '/field_map', code: 'invalid' });
+        continue;
+      }
+      mapped[e.target] = value;
+    }
+    return HttpResponse.json({ id: null, protocol: b.protocol, external_id: b.external_id,
+      status: 'applied', conflict_policy: b.conflict_policy ?? 'manual',
+      outbox_status: 'done', mapped, warnings: [] });
   }),
   http.post(`${B}/settings/sso/test-connection`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

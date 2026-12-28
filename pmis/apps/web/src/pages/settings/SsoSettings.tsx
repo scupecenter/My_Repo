@@ -1,10 +1,10 @@
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useDeleteSsoSettings, useSetSsoSettings, useSsoSettings, useTestSsoConnection } from '@/api/settings';
+import { useAaaConfig, useDeleteAaaConfig, useDeleteSsoSettings, useSaveAaaConfig, useSetSsoSettings, useSsoCatalogue, useSsoInbound, useSsoSettings, useTestAaaConfig, useTestSsoConnection } from '@/api/settings';
 import { useDeleteSamlIdp, useIdentity, useM365Sso, useSaml, useSaveSamlIdp, useSetM365Sso, useSetSsoLink, useSsoLinkState, useTestSamlIdp } from '@/api/identity';
 import { usePicker } from '@/api/admin';
-import type { SsoTestResult } from '@/api/types';
+import type { SsoInboundInput, SsoTestResult } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -46,6 +46,223 @@ const NAMEID_FORMATS = [
  * fallback. Secrets are write-only: they are stored encrypted and never shown again. A System Admin changes this
  * with a reason and a step-up (audited).
  */
+/** RADIUS/TACACS+ AAA (package 57): one fieldset per protocol, OFF by default,
+ * allowlisted host, write-only shared secret, test before enable, full delete. */
+function AaaSection({ ro }: { ro: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useAaaConfig(), save = useSaveAaaConfig(), test = useTestAaaConfig(), del = useDeleteAaaConfig();
+  const [draft, setDraft] = useState<Partial<Record<'radius' | 'tacacs', {
+    enabled: boolean; host: string; port: number; allowlist: string; secret: string;
+    clear_secret: boolean; username: string; password: string; reason: string;
+  }>>>({});
+  const [results, setResults] = useState<Partial<Record<'radius' | 'tacacs', string>>>({});
+  if (!q.data) return null;
+  return (
+    <fieldset data-testid="sso-aaa">
+      <legend className="mb-1 text-sm font-semibold">{t('sso.aaa_title')}</legend>
+      <p className="mb-2 text-xs text-mute">{t('sso.aaa_note')}</p>
+      {(['radius', 'tacacs'] as const).map((protocol) => {
+        const cur = q.data[protocol];
+        const v = draft[protocol] ?? { enabled: cur.enabled, host: cur.host, port: cur.port,
+          allowlist: cur.allowlist.join(', '), secret: '', clear_secret: false, username: '', password: '', reason: '' };
+        const patch = (p: Partial<typeof v>) => setDraft({ ...draft, [protocol]: { ...v, ...p } });
+        const allowlist = v.allowlist.split(',').map((x) => x.trim()).filter(Boolean);
+        return (
+          <div key={protocol} className="mb-4 space-y-2" data-testid={`sso-aaa-${protocol}`}>
+            <p className="text-sm font-semibold">{t(protocol === 'radius' ? 'sso.aaa_radius' : 'sso.aaa_tacacs')}</p>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" data-testid={`sso-aaa-${protocol}-enabled`} checked={v.enabled} disabled={ro}
+                onChange={(e) => patch({ enabled: e.target.checked })} />{t('sso.aaa_enabled')}
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-host`}>{t('sso.aaa_host')}</label>
+                <input id={`aaa-${protocol}-host`} dir="ltr" maxLength={253} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-host`} value={v.host} disabled={ro}
+                  onChange={(e) => patch({ host: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-port`}>{t('sso.aaa_port')}</label>
+                <input id={`aaa-${protocol}-port`} type="number" min={1} max={65535} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-port`} value={v.port} disabled={ro}
+                  onChange={(e) => patch({ port: Number(e.target.value) })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-allowlist`}>{t('sso.aaa_allowlist')}</label>
+                <input id={`aaa-${protocol}-allowlist`} dir="ltr" maxLength={500} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-allowlist`} value={v.allowlist} disabled={ro}
+                  onChange={(e) => patch({ allowlist: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-secret`}>{t('sso.aaa_secret')}</label>
+                <input id={`aaa-${protocol}-secret`} dir="ltr" type="password" autoComplete="new-password" maxLength={500}
+                  className="input mt-1 w-full" data-testid={`sso-aaa-${protocol}-secret`} value={v.secret} disabled={ro}
+                  placeholder={t(cur.has_secret ? 'sso.aaa_secret_set' : 'sso.aaa_secret_empty')}
+                  onChange={(e) => patch({ secret: e.target.value, clear_secret: false })} />
+                {cur.has_secret && (
+                  <label className="mt-1 flex items-center gap-2 text-xs">
+                    <input type="checkbox" data-testid={`sso-aaa-${protocol}-secret-clear`} checked={v.clear_secret}
+                      disabled={ro || !!v.secret} onChange={(e) => patch({ clear_secret: e.target.checked })} />
+                    {t('sso.aaa_secret_clear')}
+                  </label>
+                )}
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-user`}>{t('sso.aaa_test_user')}</label>
+                <input id={`aaa-${protocol}-user`} dir="ltr" maxLength={254} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-test-user`} value={v.username} disabled={ro}
+                  onChange={(e) => patch({ username: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-password`}>{t('sso.aaa_test_password')}</label>
+                <input id={`aaa-${protocol}-password`} dir="ltr" type="password" autoComplete="new-password" maxLength={500}
+                  className="input mt-1 w-full" data-testid={`sso-aaa-${protocol}-test-password`} value={v.password} disabled={ro}
+                  onChange={(e) => patch({ password: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold" htmlFor={`aaa-${protocol}-reason`}>{t('sso.aaa_reason')}</label>
+                <input id={`aaa-${protocol}-reason`} maxLength={1000} className="input mt-1 w-full"
+                  data-testid={`sso-aaa-${protocol}-reason`} value={v.reason} disabled={ro}
+                  onChange={(e) => patch({ reason: e.target.value })} />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button className="btn" data-testid={`sso-aaa-${protocol}-save`} disabled={ro || save.isPending || v.reason.trim().length < 3}
+                onClick={() => save.mutate({ protocol, enabled: v.enabled, host: v.host.trim(), port: v.port, allowlist,
+                  ...(v.secret ? { secret: v.secret } : {}), ...(v.clear_secret ? { clear_secret: true } : {}),
+                  reason: v.reason.trim() },
+                  { onSuccess: () => { toast(t('settings.audited')); setDraft({ ...draft, [protocol]: undefined }); } })}>
+                {t('sso.aaa_save')}</button>
+              <button className="btn" data-testid={`sso-aaa-${protocol}-test`}
+                disabled={ro || test.isPending || !v.username || !v.password || v.reason.trim().length < 3}
+                onClick={() => test.mutate({ protocol, username: v.username, password: v.password, reason: v.reason.trim() },
+                  { onSuccess: (r) => setResults({ ...results, [protocol]: `${r.ok ? t('sso.test_ok') : t('sso.test_fail')} ${r.detail}` }) })}>
+                {t('sso.aaa_test')}</button>
+              <button className="btn" data-testid={`sso-aaa-${protocol}-delete`}
+                disabled={ro || del.isPending || v.reason.trim().length < 3}
+                onClick={() => del.mutate({ protocol, reason: v.reason.trim() },
+                  { onSuccess: () => { toast(t('settings.audited')); setDraft({ ...draft, [protocol]: undefined }); } })}>
+                {t('sso.aaa_delete')}</button>
+              {results[protocol] && <span className="text-sm" role="status" data-testid={`sso-aaa-${protocol}-result`}>{results[protocol]}</span>}
+            </div>
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+
+/** Catalogue tab 3 + inbound field mapping (packages 10/57): catalogue
+ * rows (web/report/mobile, OFF by default) and the admin mapping form that
+ * applies one provider row (source = target per line, * = required,
+ * fk:entity:source = target for a foreign-key link) through
+ * POST /settings/sso/inbound onto the one identity link and outbox. */
+function InboundSection({ ro }: { ro: boolean }) {
+  const { t, i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const L = (en: string, arText: string) => (ar ? arText : en);
+  const toast = useToast();
+  const cat = useSsoCatalogue(), apply = useSsoInbound();
+  const [v, setV] = useState<{ protocol: SsoInboundInput['protocol']; external_id: string;
+    field_map: string; row: string;
+    conflict_policy: SsoInboundInput['conflict_policy']; reason: string }>({
+    protocol: 'oidc', external_id: '',
+    field_map: 'sub = external_id*\nemail = email*', row: '{\n  "sub": "",\n  "email": ""\n}',
+    conflict_policy: 'manual', reason: '' });
+  const [result, setResult] = useState('');
+  const patch = (x: Partial<typeof v>) => setV({ ...v, ...x });
+  const submit = () => {
+    let row: Record<string, unknown>;
+    try { row = JSON.parse(v.row) as Record<string, unknown>; }
+    catch { setResult(L('The row is not valid JSON.', 'الصف ليس JSON صالحًا.')); return; }
+    const field_map = v.field_map.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+      const required = l.endsWith('*');
+      const [left, target] = l.replace(/\*$/, '').split('=').map((x) => x.trim());
+      const fk = /^fk:([a-z_]+):(.+)$/.exec(left ?? '');
+      return { source: fk ? fk[2]! : (left ?? ''), target: target ?? '',
+        ...(required ? { required: true } : {}), ...(fk ? { fk_entity: fk[1]! } : {}) };
+    });
+    apply.mutate({ reason: v.reason.trim(), protocol: v.protocol,
+      external_id: v.external_id.trim(), row, field_map,
+      conflict_policy: v.conflict_policy },
+    { onSuccess: (r) => { toast(L('Applied.', 'طُبّق.'));
+        setResult(`${r.status} · ${JSON.stringify(r.mapped)}`); },
+      onError: (e) => setResult(errText(e, t)) });
+  };
+  return (
+    <fieldset data-testid="sso-inbound">
+      <legend className="mb-1 text-sm font-semibold">
+        {cat.data ? (ar ? cat.data.tab_label_ar : cat.data.tab_label_en) : L('Identity & security', 'الهوية والأمن')}
+      </legend>
+      <ul className="mb-2 space-y-1 text-sm" data-testid="sso-catalogue">
+        {(cat.data?.report_rows ?? []).map((r) => (
+          <li key={r.key} data-testid={`sso-catalogue-${r.key}`}>
+            <span className="font-semibold">{ar ? r.label_ar : r.label_en}</span>
+            {' · '}{r.enabled ? L('on', 'مفعّل') : L('off', 'متوقف')}
+            {' · '}<span dir="ltr">{r.native_features}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mb-2 text-xs text-mute">{L(
+        'Inbound field mapping: one source = target per line (* required, fk:entity:source = target links a local record). The mapped row lands on the one identity link; conflicts retry on the one outbox, then dead-letter.',
+        'ربط حقول الوارد: مصدر = هدف في كل سطر (* إلزامي، fk:entity:source = target لربط سجل محلي). يصل الصف المربوط إلى رابط الهوية الواحد؛ والتعارض يُعاد على صندوق الصادر الواحد ثم يُحفظ كميت.')}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-protocol">protocol</label>
+          <select id="sso-inbound-protocol" dir="ltr" className="input mt-1 w-full"
+            data-testid="sso-inbound-protocol" value={v.protocol} disabled={ro}
+            onChange={(e) => patch({ protocol: e.target.value as typeof v.protocol })}>
+            {(['oidc', 'saml', 'ldap', 'entra', 'radius', 'tacacs'] as const).map((x) =>
+              <option key={x} value={x}>{x}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-external">external_id</label>
+          <input id="sso-inbound-external" dir="ltr" maxLength={200} className="input mt-1 w-full"
+            data-testid="sso-inbound-external" value={v.external_id} disabled={ro}
+            onChange={(e) => patch({ external_id: e.target.value })} />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-map">field_map</label>
+          <textarea id="sso-inbound-map" dir="ltr" rows={3} maxLength={10000} className="input mt-1 w-full"
+            data-testid="sso-inbound-map" value={v.field_map} disabled={ro}
+            onChange={(e) => patch({ field_map: e.target.value })} />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-row">row (JSON)</label>
+          <textarea id="sso-inbound-row" dir="ltr" rows={3} maxLength={20000} className="input mt-1 w-full"
+            data-testid="sso-inbound-row" value={v.row} disabled={ro}
+            onChange={(e) => patch({ row: e.target.value })} />
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-policy">conflict_policy</label>
+          <select id="sso-inbound-policy" dir="ltr" className="input mt-1 w-full"
+            data-testid="sso-inbound-policy" value={v.conflict_policy} disabled={ro}
+            onChange={(e) => patch({ conflict_policy: e.target.value as typeof v.conflict_policy })}>
+            {(['manual', 'external_wins', 'local_wins', 'newest_wins'] as const).map((x) =>
+              <option key={x} value={x}>{x}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="sso-inbound-reason">
+            {L('Reason (written to the audit log)', 'السبب (يُكتب في سجل التدقيق)')}</label>
+          <input id="sso-inbound-reason" maxLength={500} className="input mt-1 w-full"
+            data-testid="sso-inbound-reason" value={v.reason} disabled={ro}
+            onChange={(e) => patch({ reason: e.target.value })} />
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button className="btn" data-testid="sso-inbound-apply"
+          disabled={ro || apply.isPending || !v.external_id.trim() || v.reason.trim().length < 3}
+          onClick={submit}>{L('Apply mapping', 'تطبيق الربط')}</button>
+        {result && <span className="text-sm" role="status" data-testid="sso-inbound-result">{result}</span>}
+      </div>
+    </fieldset>
+  );
+}
+
 export function SsoSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -566,6 +783,15 @@ export function SsoSettings() {
         <p className="mt-1 text-xs text-mute">{t('sso.scim_manage_note')}</p>
         <div className="mt-2">{testRow('scim', t('sso.test_scim'))}</div>
       </fieldset>
+
+      <fieldset data-testid="sso-passkeys">
+        <legend className="mb-1 text-sm font-semibold">{t('sso.passkeys_title')}</legend>
+        <p className="text-xs text-mute">{t('sso.passkeys_note')}</p>
+      </fieldset>
+
+      <AaaSection ro={ro} />
+
+      <InboundSection ro={ro} />
 
       <p className="text-xs text-mute" data-testid="sso-updated">
         {cur.updated_by && cur.updated_at ? t('training.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, ar ? 'ar' : 'en') }) : t('sso.never')}

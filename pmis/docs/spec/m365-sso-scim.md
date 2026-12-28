@@ -164,3 +164,65 @@ URL, IdP entity id, IdP certificate, or an expired client-secret date).
   (`entryUUID` on OpenLDAP, `objectGUID` on Active Directory) when the
   directory returns one, so a renamed login name neither breaks the link
   nor moves it; the configured username attribute is only the fallback.
+
+## Packages 10/57 completion (999986)
+
+- Catalog: one identity-owned SSO connector (`kind: sso`, capabilities
+  OIDC/SAML/LDAP/SCIM/Passkeys) and one AAA connector (`kind: aaa`,
+  capabilities RADIUS/TACACS+), both OFF by default; no second identity
+  store, SCIM stays the external-integrations kind.
+- Screens: Settings > Security > SSO carries OIDC, SAML, LDAP, SCIM
+  status, Passkeys and the AAA (RADIUS/TACACS+) section, Arabic/English,
+  OFF by default, secrets write-only.
+- Test Connection works while a protocol is saved OFF and records the
+  result in the database for the exact configuration fingerprint
+  (SHA-256 incl. the sealed-secret envelope digest, so secret rotation
+  invalidates a recorded pass). Enabling OIDC/SAML/LDAP/RADIUS/TACACS+,
+  or changing one while enabled, is refused without a fresh (24h)
+  recorded pass. Zero env fallback: secrets are sealed only.
+- AAA: native RADIUS Access-Request (PAP hiding, Message-Authenticator,
+  response-authenticator verification) over UDP and TACACS+ authen START
+  (MD5-pad obfuscation, reply de-obfuscation) over TCP. The host must be
+  on the allowlist (an empty allowlist refuses) before any packet leaves.
+- SCIM Users/Groups paginate (`startIndex`/`count`, ListResponse with
+  `totalResults`); field mapping lands through the one local door,
+  deduped by `externalId`, conflicts refused, never merged.
+- Complete delete: `DELETE /settings/sso` removes configuration, sealed
+  secrets, recorded tests, identity links, states, proofs, group links
+  and used assertions; `DELETE /settings/sso/aaa` removes one AAA
+  protocol's configuration, sealed secret and recorded test. Users,
+  groups and the audit log stay.
+- Contract: `contracts/openapi.yaml` and the generated web
+  `apps/web/src/api/schema.d.ts` carry every SSO/AAA/SCIM route above
+  (public state, OIDC login/callback, SAML login/metadata/ACS, LDAP
+  login, settings, test-connection, AAA get/save/test/delete, complete
+  deletes, SCIM Groups CRUD + pagination).
+
+- Completion hardening (same carrier): every Test Connection door records
+  its result, SCIM included, and each fingerprint covers the whole
+  non-secret configuration (attribute/group mapping, domains, JIT, URLs,
+  bind mode; AAA allowlist and timeout), so changing any of it while
+  enabled needs a fresh test. The AAA database gate compares the recorded
+  fingerprint itself, not only ok/fresh. Complete SSO delete also removes
+  every SAML IdP row (sealed certificates) and OIDC group links.
+- SCIM pagination is unbounded (`count` absent returns everything) and
+  field mapping carries core, enterprise-extension and custom scalar
+  attributes namespaced (`custom_*`); local-owned fields (role,
+  permissions, admin flags) can never be written by provisioning, core
+  mapping wins conflicts, and a conflicting email/external_id pair is
+  refused, never merged.
+- AAA native surface: RADIUS Access-Request, Accounting-Request and
+  attribute parsing; TACACS+ authentication, authorization and accounting
+  requests. The probe retries 3 attempts with backoff (RADIUS retransmits
+  the identical packet for server-side dedupe; replies from a source other
+  than the allowlisted host are ignored; TACACS+ replies must carry an
+  even sequence number). Exhaustion is the recorded failed test plus the
+  audit row; no second queue/outbox is created — identity events stay on
+  the audit log and the one automation outbox.
+- Surfaces: the public SSO state (`GET /settings/sso/public`) is the one
+  read the web and mobile sign-in screens render from (off carriers name
+  nothing); identity reporting reads the audit log through Report Center
+  governance, never a parallel identity report store. Relations:
+  `sso_identities`/`sso_auth_states`/`sso_signin_proofs` link users and
+  `saml_idps`; group links link `groups`; AAA/SCIM configuration lives in
+  settings with sealed secrets only.

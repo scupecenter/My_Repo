@@ -22145,7 +22145,7 @@
     "margins": "Margins (mm)",
     "print_note": "The shared A4 print layout (header, logo, table, footer) is derived from the elements."
   },
-  "sso": {
+  "sso": {"aaa_title": "RADIUS / TACACS+ (network AAA)", "aaa_note": "Authentication against a RADIUS or TACACS+ server for network devices. Off by default; the host must be on the allowlist and the shared secret is write-only, stored encrypted and never shown again. Save off, run the test, then enable.", "aaa_radius": "RADIUS", "aaa_tacacs": "TACACS+", "aaa_enabled": "Turn on", "aaa_host": "Server host", "aaa_port": "Port", "aaa_allowlist": "Allowlisted hosts (comma separated)", "aaa_secret": "Shared secret", "aaa_secret_set": "A shared secret is stored.", "aaa_secret_empty": "No shared secret is stored.", "aaa_secret_clear": "Clear the stored shared secret", "aaa_test_user": "Test user name", "aaa_test_password": "Test password", "aaa_save": "Save", "aaa_test": "Test connection", "aaa_delete": "Delete configuration", "aaa_reason": "Reason (written to the audit log)", "delete_title": "Delete the SSO configuration", "delete_note": "Removes the SSO configuration, its sealed secrets and identity links. Local users, groups and the audit log stay; everything returns to off.", "delete_button": "Delete SSO configuration", "passkeys_title": "Passkeys", "passkeys_note": "Passkeys (WebAuthn) are managed per person under My passkeys and can be required by the sign-in policy; no shared secret is stored for them.", 
     "identity_title": "Identity",
     "identity_note": "Cloud identity preset, SAML identity providers, enforced single sign-on and admin-consent linking, in one place.",
     "identity_enforce": "Enforce SSO",
