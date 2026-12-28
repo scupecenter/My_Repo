@@ -27,7 +27,7 @@ describe('automation activation (AUTO-18, 9999996)', () => {
   it('levels set switches + minute bus job; off restores prior values', () => {
     expect(migration).toContain('admin_automation_activate');
     for (const level of ['notify_only', 'assist', 'full', 'off']) expect(migration).toContain(level);
-    expect(migration).toContain("cadence = 'every_minute'");
+    expect(migration).toContain("cadence = 'minutes'");
     expect(migration).toContain('automation.activation_prior');
     expect(migration).toContain('log_audit_write');
   });

@@ -3,7 +3,8 @@
 -- lists every prerequisite as {key, ok, page, fix} plus queue depth, oldest
 -- pending age, last processed time and the over-15-minutes alert flag.
 -- admin_automation_activate(level, reason) sets the orchestration switches
--- and the automation_event_bus job (minute cadence) in one audited
+-- and the automation_event_bus job (minutes cadence, the registry
+-- check value; the bus tick itself drains every minute) in one audited
 -- transaction for levels notify_only / assist / full; level 'off' restores
 -- the exact prior orchestration + job values saved at first activation.
 -- Number 9999996 verified free in migration-reservations.md and the
@@ -126,7 +127,7 @@ BEGIN
       || jsonb_build_object('version', coalesce((orch ->> 'version')::int, 0) + 1), updated_at = now()
      WHERE key = 'automation.orchestration';
     -- The bus follows event_intake && outbox at a minute cadence.
-    UPDATE public.job_registry SET is_active = true, cadence = 'every_minute'
+    UPDATE public.job_registry SET is_active = true, cadence = 'minutes'
      WHERE code = 'automation_event_bus';
   END IF;
 

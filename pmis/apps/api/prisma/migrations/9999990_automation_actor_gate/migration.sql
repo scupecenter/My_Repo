@@ -1,7 +1,8 @@
 -- 9999990_automation_actor_gate (batch 1A: ARC-09/AUTO-02/AUTO-05/AUTO-19;
 -- #4521 carrier). Mirror: db/sql/9999990_automation_actor_gate.sql
 -- (byte-identical). Sorts after 999998 (tower gate) and before 9999991.
--- Bodies below are the latest main bodies (4297 + 99965 audit guard +
+-- Bodies below are the latest main bodies (4297 + 9971 alias repair +
+-- 99965 audit guard +
 -- 99977 cross-register/entry_holders + 999998 tower gate + 99977
 -- trigger_errs) with only the batch-1A changes, re-asserted whole:
 -- no pg_get_functiondef patching, owner sham_definer, never pmis_definer.
@@ -46,20 +47,33 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- automation_dry_runs already exists (99958: rule_id/rule_code/trigger/
+-- actions/report); the would-do rows below add their dedupe identity as
+-- columns on that one table, never a parallel store.
 CREATE TABLE IF NOT EXISTS public.automation_dry_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  dedupe_key text NOT NULL UNIQUE,
-  kind text NOT NULL,
+  dedupe_key text,
+  kind text,
   subject jsonb NOT NULL DEFAULT '{}'::jsonb,
+  trigger jsonb NOT NULL DEFAULT '{}'::jsonb,
+  actions jsonb NOT NULL DEFAULT '[]'::jsonb,
+  report jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE public.automation_dry_runs
+  ADD COLUMN IF NOT EXISTS dedupe_key text,
+  ADD COLUMN IF NOT EXISTS kind text,
+  ADD COLUMN IF NOT EXISTS subject jsonb NOT NULL DEFAULT '{}'::jsonb;
+CREATE UNIQUE INDEX IF NOT EXISTS automation_dry_runs_dedupe_key
+  ON public.automation_dry_runs (dedupe_key);
 ALTER TABLE public.automation_dry_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_dry_runs FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
       AND tablename='automation_dry_runs' AND policyname='rls_seed_write') THEN
     CREATE POLICY rls_seed_write ON public.automation_dry_runs
-      FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+      FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner
+      USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.automation_dry_runs FROM PUBLIC;
@@ -261,9 +275,11 @@ BEGIN
   -- dry-run records the would-do and writes nothing else.
   IF public.engines_kill_switch_on() THEN RETURN 0; END IF;
   IF public.engines_dry_run_on() THEN
-    INSERT INTO public.automation_dry_runs (dedupe_key, kind, subject)
+    INSERT INTO public.automation_dry_runs (dedupe_key, kind, subject, rule_id, trigger, actions, report)
     VALUES ('flow:' || p_rule::text || ':' || p_period || ':' || p_target,
             'automation_flow_fire',
+            jsonb_build_object('rule_id', p_rule, 'period', p_period, 'target', p_target, 'subject', p_subject),
+            p_rule, '{}'::jsonb, '[]'::jsonb,
             jsonb_build_object('rule_id', p_rule, 'period', p_period, 'target', p_target, 'subject', p_subject))
     ON CONFLICT (dedupe_key) DO NOTHING;
     RETURN 0;
@@ -298,7 +314,7 @@ BEGIN
     IF NOT FOUND THEN RETURN 0; END IF;
     region := rec.region_id;
     lbl := coalesce(public.reg_label(rec.id), rec.id::text);
-    SELECT d.module_key, d.name_en INTO mod, reg FROM public.register_definitions d WHERE d.register_key = rec.register_key;
+    SELECT dd.module_key, dd.name_en INTO mod, reg FROM public.register_definitions dd WHERE dd.register_key = rec.register_key;
   END IF;
   FOR a IN SELECT e FROM jsonb_array_elements(r.actions) e LOOP
     i := i + 1;
@@ -412,7 +428,7 @@ BEGIN
                                  AND x.title = 'Proposed update from a linked record') THEN
                   PERFORM public.notify_emit(ARRAY[h.user_id], 'alert_rule', 'Proposed update from a linked record',
                           'A linked record changed. Review the proposed new version of ' || coalesce(pend.target_code, pend.target_register) || ' (' || lt.target_field || ').', '/link-proposals',
-                          NULL, NULL, (SELECT d.module_key FROM public.register_definitions d WHERE d.register_key = pend.target_register), 'none', NULL);
+                          NULL, NULL, (SELECT dd.module_key FROM public.register_definitions dd WHERE dd.register_key = pend.target_register), 'none', NULL);
                 END IF;
               END LOOP;
             END IF;

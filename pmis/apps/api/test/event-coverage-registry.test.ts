@@ -79,25 +79,25 @@ describe('event coverage registry (99965)', () => {
 
   it('real core writes land Outbox rows once per state; OFF queues nothing', async () => {
     const writes: Array<{ source: string; event: string; sql: string; params: unknown[] }> = [
-      { source: 'approval', event: 'approval_changed',
+      { source: 'approval', event: 'approval.changed',
         sql: `INSERT INTO approval_decisions (id, area, subject_table, decision, actor_id) VALUES ($1,'coverage','coverage','approved',$2)`,
         params: [randomUUID(), admin.user.id] },
-      { source: 'finance', event: 'finance_changed',
+      { source: 'finance', event: 'finance.changed',
         sql: `INSERT INTO pmo_ledger_entries (id, source, entry_ref, entry_date, amount, currency, created_by) VALUES ($1,'manual',$2,'2026-12-24',10,'LYD',$3)`,
         params: [randomUUID(), `${PREFIX}-ledger`, admin.user.id] },
-      { source: 'notification', event: 'notification_created',
+      { source: 'notification', event: 'notification.created',
         sql: `INSERT INTO notifications (id, user_id, kind, title) VALUES ($1,$2,'coverage','Coverage proof')`,
         params: [randomUUID(), admin.user.id] },
-      { source: 'report', event: 'report_changed',
+      { source: 'report', event: 'report.changed',
         sql: `INSERT INTO pmo_report_runs (id, owner_id, report_key, idempotency_key) VALUES ($1,$2,'coverage',$3)`,
         params: [randomUUID(), admin.user.id, `${PREFIX}-report`] },
-      { source: 'document', event: 'document_changed',
+      { source: 'document', event: 'document.changed',
         sql: `INSERT INTO document_engine_jobs (id, kind, stage, owner_id) VALUES ($1,'export','generated',$2)`,
         params: [randomUUID(), admin.user.id] },
-      { source: 'calendar', event: 'calendar_changed',
+      { source: 'calendar', event: 'calendar.changed',
         sql: `INSERT INTO connect_meetings (id, title, starts_at, ends_at, created_by) VALUES ($1,'Coverage proof','2026-12-24T10:00:00Z','2026-12-24T11:00:00Z',$2)`,
         params: [randomUUID(), admin.user.id] },
-      { source: 'daily_plan', event: 'daily_plan_changed',
+      { source: 'daily_plan', event: 'daily_plan.changed',
         sql: `INSERT INTO daily_plans (id, region_id, plan_date, created_by)
               SELECT $1, id, DATE '2099-01-01' + (floor(random() * 3000))::int, $2 FROM regions ORDER BY id LIMIT 1`,
         params: [randomUUID(), admin.user.id] },
@@ -136,6 +136,24 @@ describe('event coverage registry (99965)', () => {
     expect(rows.map((r: { source: string; event: string }) => [r.source, r.event]).sort()).toEqual(
       writes.map((w) => [w.source, w.event]).sort());
     expect(rows.every((r: { status: string }) => r.status === 'done')).toBe(true);
+
+    // DELETE coverage (12734): deleting a covered core row emits its
+    // .deleted event through the same intake, exactly once.
+    await setOrchestration(true);
+    try {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, admin.user.id, {});
+        await db.query('DELETE FROM connect_meetings WHERE id = $1', [ids[5]]);
+        await db.query('COMMIT');
+      } catch (e) { await db.query('ROLLBACK'); throw e; }
+    } finally {
+      await setOrchestration(false);
+    }
+    const deleted = (await db.query(
+      `SELECT source, event, status FROM automation_event_outbox
+        WHERE subject->>'record_id' = $1 AND event = 'calendar.deleted'`, [ids[5]])).rows;
+    expect(deleted).toEqual([{ source: 'calendar', event: 'calendar.deleted', status: 'done' }]);
   });
   it('orders the four engines and suppresses conflicting data reactions', () => {
     expect(AUTOMATION_ENGINE_PRIORITY.map((e) => e.engine)).toEqual(['link_triggers', 'derive_rules', 'automation_flows', 'alert_rules']);

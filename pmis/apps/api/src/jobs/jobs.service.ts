@@ -114,7 +114,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private policyTimer: NodeJS.Timeout | undefined;
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
   private jiraSyncTimer: NodeJS.Timeout | undefined;
-  private eventBusTimer: NodeJS.Timeout | undefined;
+  private minuteTicks = 0;
   private jiraSyncInflight: Promise<Record<string, unknown> | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
   private stopped = false;
@@ -148,11 +148,16 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     this.policyTimer = setInterval(() => void this.runPolicyTick(), POLICY_TICK_MS);   // 0530 (B1): the notification policy, every hour
     this.policyTimer.unref();
     void this.runPolicyTick();
-    this.jiraSyncTimer = setInterval(() => void this.runJiraSyncTick(), JIRA_SYNC_TICK_MS);   // FT-42 (9625): the Jira sync, every 5 minutes
+    // One minute wheel, no new timer (engines guard 2): the event bus
+    // drains every minute (AUTO-18) and the Jira sync rides every fifth
+    // tick (FT-42, every 5 minutes; its stored interval still gates a pass).
+    this.jiraSyncTimer = setInterval(() => {
+      this.minuteTicks += 1;
+      void this.automationEventBusTick().catch(() => undefined);
+      if (this.minuteTicks % (JIRA_SYNC_TICK_MS / EVENT_BUS_TICK_MS) === 0) void this.runJiraSyncTick();
+    }, EVENT_BUS_TICK_MS);
     this.jiraSyncTimer.unref();
     void this.runJiraSyncTick();
-    this.eventBusTimer = setInterval(() => void this.automationEventBusTick().catch(() => undefined), EVENT_BUS_TICK_MS);
-    this.eventBusTimer.unref();
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -163,8 +168,6 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
     if (this.jiraSyncTimer) clearInterval(this.jiraSyncTimer);
     this.jiraSyncTimer = undefined;
-    if (this.eventBusTimer) clearInterval(this.eventBusTimer);
-    this.eventBusTimer = undefined;
     if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(() => undefined);
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;

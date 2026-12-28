@@ -9,6 +9,8 @@ import { parse } from '../common/zod';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 import { applyLimits } from '../common/ops-limits';
+import { applyAiOperatorLockSettings } from '../common/operator-lock';
+import { applyDashboardCacheTtl } from '../dashboard/dashboard-cache.service';
 
 const putBody = z.object({
   values: z.record(z.string(), z.number()),
@@ -50,6 +52,16 @@ export class OpsLimitsService extends RefreshingSettingService {
       const rows = await this.db.client.$queryRaw<{ r: { values: Record<string, unknown>; explicit: string[] } }[]>`SELECT ops_limits_public() AS r`;
       const r = rows[0]?.r;
       if (r) applyLimits(r.values, r.explicit);
+      // The AI operator lock rides the same refresh: registry key
+      // ai.actions.operator_lock, consumed by aiActionsEnvLock().
+      const lock = await this.db.client.$queryRaw<{ v: unknown }[]>`
+        SELECT calc_setting('ai.actions.operator_lock', '{}'::jsonb) AS v`;
+      if (lock[0]) applyAiOperatorLockSettings(lock[0].v);
+      // Dashboard cache TTL rides the same refresh: registry key
+      // dashboard.cache_ttl_ms, consumed by DashboardCacheService.
+      const ttl = await this.db.client.$queryRaw<{ v: unknown }[]>`
+        SELECT calc_setting('dashboard.cache_ttl_ms', '{"ttl_ms": 30000}'::jsonb) AS v`;
+      if (ttl[0]) applyDashboardCacheTtl(ttl[0].v);
     } catch (e) {
       this.warnKeep(e, 'the limits');
     }

@@ -200,36 +200,66 @@ END $$;
 CREATE OR REPLACE FUNCTION public.automation_outbox_drain(p_limit integer DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb; lim int; base_min int; o public.automation_event_outbox;
-  res jsonb; seen int := 0; done_n int := 0; retry_n int := 0; dead_n int := 0; none_n int := 0;
+DECLARE cfg jsonb; lim int; base_min int; max_att int; o public.automation_event_outbox;
+  res jsonb; d record; tower_gate jsonb;
+  seen int := 0; done_n int := 0; retry_n int := 0; dead_n int := 0; none_n int := 0; auto_n int := 0;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows'
+     AND public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_event_bus'
      AND coalesce(current_setting('app.automation_emit', true), '') <> '1'
      AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
-    RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_outbox_drain'
+    RAISE EXCEPTION '%: the automation job, the event intake or a System Admin required', 'automation_outbox_drain'
       USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF NOT public.automation_orchestration_enabled('event_intake')
      OR NOT public.automation_orchestration_enabled('outbox') THEN
-    RETURN jsonb_build_object('status','off','seen',0,'done',0,'retry',0,'dead',0,'no_listener',0);
+    RETURN jsonb_build_object('status','off','seen',0,'done',0,'retry',0,'dead',0,'no_listener',0,'blocked',0,'auto_replayed',0);
   END IF;
   -- AUTO-19: kill switch leaves every row pending and untouched; dry-run
   -- records would-do rows (9999990) and dispatches nothing.
   IF to_regprocedure('public.engines_kill_switch_on()') IS NOT NULL
      AND public.engines_kill_switch_on() THEN
-    RETURN jsonb_build_object('status','suppressed','reason','engines_kill_switch',
-      'seen',0,'done',0,'retry',0,'dead',0,'no_listener',0);
+    RETURN jsonb_build_object('status','suppressed','suppressed',true,'reason','engines_kill_switch',
+      'seen',0,'done',0,'retry',0,'dead',0,'no_listener',0,
+      'blocked',(SELECT count(*) FROM public.automation_event_outbox WHERE channel = 'automation' AND status = 'pending'),
+      'auto_replayed',0);
   END IF;
   IF to_regprocedure('public.engines_dry_run_on()') IS NOT NULL
      AND public.engines_dry_run_on()
      AND to_regclass('public.automation_dry_runs') IS NOT NULL THEN
-    INSERT INTO public.automation_dry_runs (dedupe_key, kind, subject)
+    INSERT INTO public.automation_dry_runs (dedupe_key, kind, subject, trigger, actions, report)
     SELECT 'drain:' || x.dedupe_key, 'automation_outbox_drain',
+           jsonb_build_object('source', x.source, 'event', x.event, 'subject', x.subject),
+           '{}'::jsonb, '[]'::jsonb,
            jsonb_build_object('source', x.source, 'event', x.event, 'subject', x.subject)
       FROM public.automation_event_outbox x
      WHERE x.channel = 'automation' AND x.status = 'pending' AND x.available_at <= now()
     ON CONFLICT (dedupe_key) DO NOTHING;
-    RETURN jsonb_build_object('status','dry_run','seen',0,'done',0,'retry',0,'dead',0,'no_listener',0);
+    RETURN jsonb_build_object('status','dry_run','seen',0,'done',0,'retry',0,'dead',0,'no_listener',0,'blocked',0,'auto_replayed',0);
+  END IF;
+  -- Item 29 (999998): the tower master / automation_flows switch governs
+  -- the drain too, fail-closed: suppressed fires nothing, replays no dead
+  -- letter and leaves every queued row pending and untouched.
+  IF to_regprocedure('public.automation_tower_flows_gate()') IS NOT NULL THEN
+    tower_gate := public.automation_tower_flows_gate();
+    IF coalesce((tower_gate ->> 'allowed')::boolean, false) IS NOT TRUE THEN
+      IF NOT EXISTS (SELECT 1 FROM public.audit_log al
+                      WHERE al.action = 'automation_event_bus_suppressed'
+                        AND al.after ->> 'reason' = tower_gate ->> 'reason'
+                        AND al.at > now() - interval '10 minutes') THEN
+        PERFORM public.log_audit_write('automation_event_bus_suppressed', 'automation_event', NULL, NULL,
+          jsonb_build_object('engine', 'automation_flows', 'decision', 'suppressed',
+            'reason', tower_gate ->> 'reason',
+            'pending', (SELECT count(*) FROM public.automation_event_outbox WHERE channel = 'automation' AND status = 'pending')),
+          'engine settings suppressed automation event bus drain');
+      END IF;
+      RETURN jsonb_build_object('status','suppressed','suppressed',true,
+        'engine','automation_flows','decision','suppressed','reason',tower_gate ->> 'reason',
+        'seen',0,'done',0,'retry',0,'dead',0,'no_listener',0,
+        'blocked',(SELECT count(*) FROM public.automation_event_outbox WHERE channel = 'automation' AND status = 'pending'),
+        'pending',(SELECT count(*) FROM public.automation_event_outbox WHERE channel = 'automation' AND status = 'pending'),
+        'auto_replayed',0);
+    END IF;
   END IF;
   IF p_limit IS NOT NULL AND p_limit NOT BETWEEN 1 AND 500 THEN
     RAISE EXCEPTION 'automation_outbox_drain: limit 1..500' USING ERRCODE = 'raise_exception';
@@ -237,23 +267,52 @@ BEGIN
   SELECT value INTO cfg FROM public.settings WHERE key = 'automation.orchestration';
   lim := least(greatest(coalesce(p_limit, (cfg ->> 'outbox_batch')::int, 100), 1), 500);
   base_min := least(greatest(coalesce((cfg ->> 'outbox_retry_minutes')::int, 15), 1), 1440);
+  max_att := least(greatest(coalesce((cfg ->> 'outbox_max_attempts')::int, 5), 1), 20);
+  -- 99994: due dead rows re-queue first when the admin enabled automated
+  -- dead-letter replay (audited + alerted, replay-capped).
+  IF coalesce((cfg ->> 'outbox_dead_letter_auto')::boolean, false) THEN
+    FOR d IN
+      SELECT x.id, x.seq, x.source, x.event FROM public.automation_event_outbox x
+      WHERE x.channel = 'automation' AND x.status = 'dead'
+        AND x.replays < least(greatest(coalesce((cfg ->> 'outbox_dead_letter_max_replays')::int, 3), 0), 10)
+        AND coalesce(x.dead_at, x.processed_at, x.created_at)
+            < now() - make_interval(mins => least(greatest(coalesce((cfg ->> 'outbox_dead_letter_delay_minutes')::int, 60), 1), 10080))
+      ORDER BY x.seq LIMIT 100 FOR UPDATE SKIP LOCKED
+    LOOP
+      UPDATE public.automation_event_outbox
+         SET status = 'pending', attempts = 0, replays = replays + 1, available_at = now(),
+             processed_at = NULL, dead_at = NULL, locked_until = NULL, updated_at = now()
+       WHERE id = d.id;
+      PERFORM public.ext_audit('automation_event_auto_replay', 'automation_event', d.seq::text, NULL,
+        jsonb_build_object('seq', d.seq, 'source', d.source, 'event', d.event),
+        'automatic dead-letter replay');
+      auto_n := auto_n + 1;
+    END LOOP;
+    IF auto_n > 0 THEN
+      PERFORM public.integration_resilience_alert('Automation dead letters auto-replayed',
+        auto_n || ' dead event(s) were re-queued automatically.', '/settings/automation');
+    END IF;
+  END IF;
   -- Only the automation channel drains here: mail/notification rows on
   -- the one outbox belong to their own workers and must never be claimed
-  -- (or marked no_listener) by this drain. The claim locks rows without
-  -- a processing hop, so a register_effect row still moves pending->done
-  -- in one update and zz_register_effect_consume fires (999999).
+  -- (or marked no_listener) by this drain. Defined order is seq with
+  -- head-of-line per subject (4298); the claim locks rows without a
+  -- processing hop, so a register_effect row still moves pending->done
+  -- in one update and zz_register_effect_consume fires (999999). A row
+  -- left in processing by a crashed claim is reclaimed after its lease.
   FOR o IN
     SELECT * FROM public.automation_event_outbox x
      WHERE x.channel = 'automation'
        AND ((x.status = 'pending' AND x.available_at <= now())
             OR (x.status = 'processing' AND x.locked_until < now()))
-     ORDER BY x.created_at LIMIT lim FOR UPDATE SKIP LOCKED
+       AND NOT EXISTS (SELECT 1 FROM public.automation_event_outbox e
+                        WHERE e.channel = 'automation' AND e.subject_key = x.subject_key
+                          AND e.status = 'pending' AND e.seq < x.seq)
+     ORDER BY x.seq LIMIT lim FOR UPDATE SKIP LOCKED
   LOOP
     seen := seen + 1;
     BEGIN
       IF o.source = 'register_effect' THEN
-        -- Consumed by the pending->done trigger below; a row left in
-        -- processing by an earlier claim applies directly (idempotent).
         IF o.status = 'processing'
            AND to_regprocedure('public.register_effect_apply(jsonb)') IS NOT NULL THEN
           PERFORM public.register_effect_apply(o.subject);
@@ -266,6 +325,19 @@ BEGIN
       res := jsonb_build_object('flows', 1, 'errors',
         jsonb_build_array(jsonb_build_object('error', left(SQLERRM, 500))));
     END;
+    IF res ->> 'status' IN ('suppressed', 'off') THEN
+      -- A switch flipped mid-drain: leave this row pending untouched
+      -- (attempts unchanged, never done, never dead) and stop here.
+      RETURN jsonb_build_object('status', res ->> 'status',
+        'suppressed', res ->> 'status' = 'suppressed',
+        'engine', 'automation_flows', 'decision', 'suppressed',
+        'reason', res ->> 'reason',
+        'seen', seen, 'done', done_n, 'retry', retry_n, 'dead', dead_n,
+        'no_listener', none_n,
+        'blocked', (SELECT count(*) FROM public.automation_event_outbox WHERE channel = 'automation' AND status = 'pending'),
+        'pending', (SELECT count(*) FROM public.automation_event_outbox WHERE channel = 'automation' AND status = 'pending'),
+        'auto_replayed', auto_n);
+    END IF;
     IF coalesce(jsonb_array_length(res -> 'errors'), 0) = 0
        AND coalesce((res ->> 'flows')::int, 0) = 0 THEN
       UPDATE public.automation_event_outbox SET status = 'no_listener',
@@ -274,14 +346,21 @@ BEGIN
       none_n := none_n + 1;
     ELSIF coalesce(jsonb_array_length(res -> 'errors'), 0) = 0 THEN
       UPDATE public.automation_event_outbox SET status = 'done',
-        attempts = attempts + 1, result = res, last_error = NULL,
+        attempts = attempts + 1, result = res, last_error = NULL, dead_at = NULL,
         locked_until = NULL, processed_at = now(), updated_at = now() WHERE id = o.id;
       done_n := done_n + 1;
-    ELSIF o.attempts + 1 >= o.max_attempts THEN
+    ELSIF o.attempts + 1 >= least(coalesce(o.max_attempts, 5), max_att) THEN
       UPDATE public.automation_event_outbox SET status = 'dead',
         attempts = attempts + 1, result = res,
         last_error = left(res -> 'errors' -> 0 ->> 'error', 500),
-        locked_until = NULL, processed_at = now(), updated_at = now() WHERE id = o.id;
+        dead_at = now(), locked_until = NULL, processed_at = now(), updated_at = now() WHERE id = o.id;
+      PERFORM public.ext_audit('automation_event_dead', 'automation_event', o.seq::text, NULL,
+        jsonb_build_object('seq', o.seq, 'source', o.source, 'event', o.event,
+          'error', left(res -> 'errors' -> 0 ->> 'error', 500)), 'dead letter');
+      PERFORM public.integration_resilience_alert('Automation event dead-lettered',
+        'Event #' || o.seq || ' (' || o.source || '/' || o.event || ') exhausted its attempts: '
+          || coalesce(left(res -> 'errors' -> 0 ->> 'error', 300), 'unknown')
+          || '. Automatic replay follows the orchestration dead-letter settings.', '/settings/automation');
       dead_n := dead_n + 1;
     ELSE
       UPDATE public.automation_event_outbox SET status = 'pending',
@@ -294,7 +373,13 @@ BEGIN
     END IF;
   END LOOP;
   RETURN jsonb_build_object('status','ok','seen',seen,'done',done_n,
-    'retry',retry_n,'dead',dead_n,'no_listener',none_n);
+    'retry',retry_n,'dead',dead_n,'no_listener',none_n,
+    'blocked',(SELECT count(*) FROM public.automation_event_outbox x
+                WHERE x.channel = 'automation' AND x.status = 'pending' AND x.available_at <= now()
+                  AND EXISTS (SELECT 1 FROM public.automation_event_outbox e
+                               WHERE e.channel = 'automation' AND e.subject_key = x.subject_key
+                                 AND e.status = 'pending' AND e.seq < x.seq)),
+    'auto_replayed',auto_n);
 END $$;
 
 -- 6. DLQ replay: a dead/no_listener row re-queues as a new occurrence
@@ -324,47 +409,87 @@ BEGIN
 END $$;
 
 -- 8. Coverage DELETE + occurrence dedupe on the 9 coverage tables.
---    Old coverage triggers (99965, unseen locally) are dropped by catalog
---    lookup on function name, then one trigger per table is installed for
---    INSERT/UPDATE/DELETE. Dedupe = unit+row+op+occurrence instant, so a
---    state returning later fires again; DELETE uses OLD.
-CREATE OR REPLACE FUNCTION public.automation_coverage_emit() RETURNS trigger
+--    The 99965 contract is kept whole: orchestration OFF (or no signed
+--    actor/job) queues nothing and never breaks the core write,
+--    notifications created by dispatch itself do not re-emit, the subject
+--    carries record_id, dedupe is unit+row+op+state hash (a repeat of the
+--    same state is one event, a returning state is a new occurrence), the
+--    emit goes through the one intake automation_emit_event in the same
+--    transaction (inline drain, status done), a nested write queues
+--    pending for the one drain, and an emit failure is recorded pending
+--    with its error. 12734 adds DELETE (OLD row, the registry .deleted
+--    event) and the dotted registry event names.
+CREATE OR REPLACE FUNCTION public.automation_event_coverage_emit() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rowj jsonb; rid text; ev text; src text; occ text;
+DECLARE
+  reg record; -- not the registry row type: 99965 creates that table after 12734 sorts
+  rowj jsonb; row_id text; ev text; dedupe text; subj jsonb;
+  prior_emit text := coalesce(current_setting('app.automation_emit', true), '');
 BEGIN
+  -- Fresh-install order: 12734 sorts before 99965/4297 create the registry
+  -- and the intake; until they exist there is nothing to emit through.
+  IF to_regclass('public.automation_event_coverage_registry') IS NULL
+     OR to_regprocedure('public.automation_orchestration_enabled(text)') IS NULL
+     OR to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NULL THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  SELECT * INTO reg FROM public.automation_event_coverage_registry
+   WHERE table_name = TG_TABLE_NAME AND emitter_kind = 'coverage_trigger' AND enabled;
+  IF NOT FOUND THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
+  IF TG_TABLE_NAME = 'notifications' AND prior_emit = '1' THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  IF NOT public.automation_orchestration_enabled('event_intake')
+     OR NOT public.automation_orchestration_enabled('outbox') THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
   rowj := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
-  rid := coalesce(rowj ->> 'id', rowj ->> 'entity_id', 'unknown');
-  -- Canonical (source,event) per coverage unit, matching the registry in
-  -- event-coverage-registry.ts and automation_event_coverage_registry.
-  SELECT m.src, CASE WHEN TG_OP = 'DELETE' THEN m.deleted
-                     WHEN TG_OP = 'INSERT' THEN m.inserted ELSE m.updated END
-    INTO src, ev
-    FROM (VALUES
-      ('approval_decisions','approval','approval.changed','approval.changed','approval.deleted'),
-      ('task_instances','task','task.changed','task.changed','task.deleted'),
-      ('pmo_ledger_entries','finance','finance.changed','finance.changed','finance.deleted'),
-      ('integration_runs','integration','integration.changed','integration.changed','integration.deleted'),
-      ('notifications','notification','notification.created','notification.changed','notification.deleted'),
-      ('pmo_report_runs','report','report.changed','report.changed','report.deleted'),
-      ('document_engine_jobs','document','document.changed','document.changed','document.deleted'),
-      ('connect_meetings','calendar','calendar.changed','calendar.changed','calendar.deleted'),
-      ('daily_plans','daily_plan','daily_plan.changed','daily_plan.changed','daily_plan.deleted')
-    ) AS m(tbl, src, inserted, updated, deleted) WHERE m.tbl = TG_TABLE_NAME;
-  IF ev IS NULL THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
-  occ := 'coverage:' || TG_TABLE_NAME || ':' || rid || ':' || lower(TG_OP)
-         || ':' || floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint::text;
-  BEGIN
-    PERFORM public.queue_enqueue('automation', ev,
-      jsonb_build_object('table', TG_TABLE_NAME, 'op', lower(TG_OP),
-        'source', src, 'event', ev,
-        'subject_id', rid, 'occurrence_key', occ),
-      occ, NULL, 5, src);
-  EXCEPTION WHEN OTHERS THEN
-    RAISE WARNING 'coverage emit % % failed: %', TG_TABLE_NAME, TG_OP, SQLERRM;
+  row_id := rowj ->> 'id';
+  IF row_id IS NULL THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
+  ev := CASE
+    WHEN TG_OP = 'DELETE' THEN (SELECT e FROM unnest(reg.events) e WHERE e LIKE '%.deleted' LIMIT 1)
+    WHEN TG_OP = 'INSERT' THEN coalesce(
+      (SELECT e FROM unnest(reg.events) e WHERE e LIKE '%.created' LIMIT 1),
+      (SELECT e FROM unnest(reg.events) e WHERE e NOT LIKE '%.deleted' LIMIT 1))
+    ELSE coalesce(
+      (SELECT e FROM unnest(reg.events) e WHERE e LIKE '%.changed' LIMIT 1),
+      (SELECT e FROM unnest(reg.events) e WHERE e NOT LIKE '%.deleted' LIMIT 1))
   END;
+  IF ev IS NULL THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
+  dedupe := 'coverage:' || reg.unit || ':' || row_id || ':' || lower(TG_OP)
+            || ':' || md5(rowj::text);
+  subj := jsonb_build_object(
+    'record_id', row_id, 'unit', reg.unit, 'table', TG_TABLE_NAME,
+    'op', lower(TG_OP), 'source', reg.source, 'event', ev,
+    'occurrence_key', dedupe,
+    'label', reg.unit || ' ' || ev, 'link', '/admin/settings/automation');
+  IF prior_emit = '1' THEN
+    INSERT INTO public.automation_event_outbox
+      (source, event, subject, subject_key, dedupe_key, status, attempts, available_at, channel)
+    VALUES (reg.source, ev, subj,
+            public.automation_event_subject_key(subj, dedupe), dedupe,
+            'pending', 0, now(), 'automation')
+    ON CONFLICT (dedupe_key) DO NOTHING;
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  BEGIN
+    PERFORM public.automation_emit_event(reg.source, ev, subj, dedupe);
+  EXCEPTION WHEN OTHERS THEN
+    INSERT INTO public.automation_event_outbox
+      (source, event, subject, subject_key, dedupe_key, status, attempts, last_error, available_at, channel)
+    VALUES (reg.source, ev, subj,
+            public.automation_event_subject_key(subj, dedupe), dedupe,
+            'pending', 0, left(SQLERRM, 500), now(), 'automation')
+    ON CONFLICT (dedupe_key) DO NOTHING;
+  END;
+  PERFORM set_config('app.automation_emit', prior_emit, true);
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END $$;
+REVOKE ALL ON FUNCTION public.automation_event_coverage_emit() FROM PUBLIC;
 
 -- One INSTEAD OF trigger function for the 5 notice views above.
 CREATE OR REPLACE FUNCTION public.legacy_notice_outbox_io() RETURNS trigger
@@ -693,6 +818,95 @@ BEGIN
   END IF;
 END $$;
 
+-- 8. Coverage DELETE + occurrence dedupe on the 9 coverage tables.
+--    The 99965 contract is kept whole: orchestration OFF (or no signed
+--    actor/job) queues nothing and never breaks the core write,
+--    notifications created by dispatch itself do not re-emit, the subject
+--    carries record_id, dedupe is unit+row+op+state hash (a repeat of the
+--    same state is one event, a returning state is a new occurrence), the
+--    emit goes through the one intake automation_emit_event in the same
+--    transaction (inline drain, status done), a nested write queues
+--    pending for the one drain, and an emit failure is recorded pending
+--    with its error. 12734 adds DELETE (OLD row, the registry .deleted
+--    event) and the dotted registry event names.
+CREATE OR REPLACE FUNCTION public.automation_event_coverage_emit() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  reg record; -- not the registry row type: 99965 creates that table after 12734 sorts
+  rowj jsonb; row_id text; ev text; dedupe text; subj jsonb;
+  prior_emit text := coalesce(current_setting('app.automation_emit', true), '');
+BEGIN
+  -- Fresh-install order: 12734 sorts before 99965/4297 create the registry
+  -- and the intake; until they exist there is nothing to emit through.
+  IF to_regclass('public.automation_event_coverage_registry') IS NULL
+     OR to_regprocedure('public.automation_orchestration_enabled(text)') IS NULL
+     OR to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NULL THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  SELECT * INTO reg FROM public.automation_event_coverage_registry
+   WHERE table_name = TG_TABLE_NAME AND emitter_kind = 'coverage_trigger' AND enabled;
+  IF NOT FOUND THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
+  IF TG_TABLE_NAME = 'notifications' AND prior_emit = '1' THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  IF NOT public.automation_orchestration_enabled('event_intake')
+     OR NOT public.automation_orchestration_enabled('outbox') THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  rowj := CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;
+  row_id := rowj ->> 'id';
+  IF row_id IS NULL THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
+  ev := CASE
+    WHEN TG_OP = 'DELETE' THEN (SELECT e FROM unnest(reg.events) e WHERE e LIKE '%.deleted' LIMIT 1)
+    WHEN TG_OP = 'INSERT' THEN coalesce(
+      (SELECT e FROM unnest(reg.events) e WHERE e LIKE '%.created' LIMIT 1),
+      (SELECT e FROM unnest(reg.events) e WHERE e NOT LIKE '%.deleted' LIMIT 1))
+    ELSE coalesce(
+      (SELECT e FROM unnest(reg.events) e WHERE e LIKE '%.changed' LIMIT 1),
+      (SELECT e FROM unnest(reg.events) e WHERE e NOT LIKE '%.deleted' LIMIT 1))
+  END;
+  IF ev IS NULL THEN RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END; END IF;
+  dedupe := 'coverage:' || reg.unit || ':' || row_id || ':' || lower(TG_OP)
+            || ':' || md5(rowj::text);
+  subj := jsonb_build_object(
+    'record_id', row_id, 'unit', reg.unit, 'table', TG_TABLE_NAME,
+    'op', lower(TG_OP), 'source', reg.source, 'event', ev,
+    'occurrence_key', dedupe,
+    'label', reg.unit || ' ' || ev, 'link', '/admin/settings/automation');
+  IF prior_emit = '1' THEN
+    INSERT INTO public.automation_event_outbox
+      (source, event, subject, subject_key, dedupe_key, status, attempts, available_at, channel)
+    VALUES (reg.source, ev, subj,
+            public.automation_event_subject_key(subj, dedupe), dedupe,
+            'pending', 0, now(), 'automation')
+    ON CONFLICT (dedupe_key) DO NOTHING;
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+  END IF;
+  BEGIN
+    PERFORM public.automation_emit_event(reg.source, ev, subj, dedupe);
+  EXCEPTION WHEN OTHERS THEN
+    INSERT INTO public.automation_event_outbox
+      (source, event, subject, subject_key, dedupe_key, status, attempts, last_error, available_at, channel)
+    VALUES (reg.source, ev, subj,
+            public.automation_event_subject_key(subj, dedupe), dedupe,
+            'pending', 0, left(SQLERRM, 500), now(), 'automation')
+    ON CONFLICT (dedupe_key) DO NOTHING;
+  END;
+  PERFORM set_config('app.automation_emit', prior_emit, true);
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END $$;
+REVOKE ALL ON FUNCTION public.automation_event_coverage_emit() FROM PUBLIC;
+
+-- One coverage trigger per core table (99965 name, so the live coverage
+-- proof keeps reading it), now AFTER INSERT OR UPDATE OR DELETE. Any
+-- earlier coverage trigger (99965 insert/update, or a zz_coverage_emit
+-- from a previous sweep shape) is dropped first; the sweep re-asserts
+-- the function above because 99965 sorts after 12734 on a fresh install
+-- and would otherwise leave its insert/update-only body in place.
 DO $$
 DECLARE t text; trg record;
 BEGIN
@@ -705,15 +919,13 @@ BEGIN
                   AND pg_get_triggerdef(oid) ILIKE '%coverage%' LOOP
       EXECUTE format('DROP TRIGGER %I ON public.%I', trg.tgname, t);
     END LOOP;
-    EXECUTE format('DROP TRIGGER IF EXISTS zz_coverage_emit ON public.%I', t);
-    EXECUTE format('CREATE TRIGGER zz_coverage_emit AFTER INSERT OR UPDATE OR DELETE ON public.%I '
-                   'FOR EACH ROW EXECUTE FUNCTION public.automation_coverage_emit()', t);
+    EXECUTE format('CREATE TRIGGER automation_event_coverage_emit AFTER INSERT OR UPDATE OR DELETE ON public.%I '
+                   'FOR EACH ROW EXECUTE FUNCTION public.automation_event_coverage_emit()', t);
   END LOOP;
 END $$;
 
--- The old coverage trigger function (99965) has no caller left: its
--- triggers were dropped above and zz_coverage_emit replaces them.
-DROP FUNCTION IF EXISTS public.automation_event_coverage_emit();
+-- No parallel coverage function remains.
+DROP FUNCTION IF EXISTS public.automation_coverage_emit();
 
 -- 9. Migrate + drop the 7 parallel outbox tables; replace each with an
 --    updatable view over automation_event_outbox. Existing definer
@@ -1067,7 +1279,9 @@ END $$;
 -- dispatch/claim/mark doors) run as pmis_definer/sham_definer, so the
 -- views carry exactly the rights the dropped tables carried -- SELECT,
 -- INSERT, UPDATE, DELETE for the definer roles, SELECT+UPDATE for the
--- reset owners on the notice/governance views -- and nothing for
+-- reset owners on every view (mail_outbox is log-classified in
+-- data_reset_plan, so the reset role needs SELECT+UPDATE on it) -- and
+-- nothing for
 -- PUBLIC. The INSTEAD OF trigger functions lose PUBLIC EXECUTE (they
 -- fire as their owner; no direct caller). RLS/gates are untouched: the
 -- views read the FORCE-RLS outbox as the view owner, as the tables did
@@ -1087,13 +1301,11 @@ BEGIN
         EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO %I', t, r);
       END IF;
     END LOOP;
-    IF t <> 'mail_outbox' THEN
-      FOREACH r IN ARRAY ARRAY['pmis_reset_owner','sham_reset_owner'] LOOP
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
-          EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO %I', t, r);
-        END IF;
-      END LOOP;
-    END IF;
+    FOREACH r IN ARRAY ARRAY['pmis_reset_owner','sham_reset_owner'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO %I', t, r);
+      END IF;
+    END LOOP;
   END LOOP;
   FOREACH r IN ARRAY ARRAY['sham_definer'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
@@ -1111,11 +1323,12 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     ALTER FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) OWNER TO sham_definer;
     ALTER FUNCTION public.queue_replay(uuid) OWNER TO sham_definer;
-    ALTER FUNCTION public.automation_coverage_emit() OWNER TO sham_definer;
+    ALTER FUNCTION public.automation_event_coverage_emit() OWNER TO sham_definer;
   END IF;
 END $$;
 REVOKE ALL ON FUNCTION public.queue_enqueue(text,text,jsonb,text,uuid,integer,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.queue_replay(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.automation_event_coverage_emit() FROM PUBLIC;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
