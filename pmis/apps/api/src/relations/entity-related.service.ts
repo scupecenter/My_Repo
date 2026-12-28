@@ -95,6 +95,23 @@ export class EntityRelatedService {
    * (field+value) from source field through triggers to flows. Read only; no table, no second engine; permissions are inherited from
    * related()/record_related, so a record the caller may not read never appears, with its paths.
    */
+  /**
+   * REL-17 (12810): the typed link graph of one record of ANY entity kind in
+   * the catalogue (asset, warehouse_serial, om_ticket, pm_plan, contract,
+   * portfolio, programme, handover_batch, meeting included), read through
+   * entity_graph() over record_links. Row-level security of both link ends
+   * applies in the database; an unknown kind is a 422, a kind whose source
+   * table has not landed yet answers present=false with no edges.
+   */
+  async graph(_auth: AuthContext, kind: string, id: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,40}$/.test(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);
+    if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    const rows = await this.db.tx.$queryRaw<{ j: { known: boolean } }[]>`SELECT entity_graph(${kind}::text, ${id}::uuid) AS j`;
+    const j = rows[0]?.j;
+    if (!j || j.known !== true) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);
+    return j;
+  }
+
   async impact(auth: AuthContext, kind: string, id: string, q: Record<string, unknown>) {
     const depth = clampImpactDepth(q.depth);
     const field = typeof q.field === 'string' && /^[a-z][a-z0-9_]{0,40}$/.test(q.field) ? q.field : null;

@@ -13,6 +13,12 @@ export class EntityRelatedController {
     return this.svc.related(auth, kind, id);
   }
 
+  /** REL-17: GET /entities/{kind}/{id}/graph, the typed link graph of any catalogue kind (asset, ticket, contract, ...). */
+  @Get(':kind/:id/graph')
+  graph(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string) {
+    return this.svc.graph(auth, kind, id);
+  }
+
   /** Relationship & Trigger Impact View: multi-level paths, affected link_triggers/automation_flows and an optional value trace, before editing. Read only. */
   @Get(':kind/:id/impact')
   impact(@Auth() auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string, @Query() q: Record<string, unknown>) {
