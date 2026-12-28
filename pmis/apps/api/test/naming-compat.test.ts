@@ -73,7 +73,8 @@ describe('identifier family upgrade compatibility', () => {
     const product = read('db/sql/9730_product_name_default.sql');
     expect(read('apps/api/prisma/migrations/9730_product_name_default/migration.sql')).toBe(product);
     expect(product).toContain("value ->> 'name' = 'Sham PMIS'");
-    expect(product).toContain("d constant text := 'Workspace'");
+    // 9730 is historical: it ends at the old default; 9999998 (below) moves it to Workspace.
+    expect(product).toContain("d constant text := 'Sham EPM'");
     const brand = read('db/sql/9731_ui_brand_sapphire.sql');
     expect(read('apps/api/prisma/migrations/9731_ui_brand_sapphire/migration.sql')).toBe(brand);
     expect(brand).toContain("SET ui_brand = 'sapphire'");

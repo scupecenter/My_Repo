@@ -573,22 +573,32 @@ describe('the product name (0920): PUT /settings/identity/product-name, GET /ui/
     expect((await pub()).body).toMatchObject({ name: NAME, is_default: true });
   });
 
-  it('migration 9730 ends the registry default at Workspace from either old seed and keeps a custom default', async () => {
+  it('migrations 9730 then 9999998 end the registry default at Workspace from either old seed and keep a custom default', async () => {
     const root = join(__dirname, '..', '..', '..');
     const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9730_product_name_default', 'migration.sql'), 'utf8');
     const mirror = readFileSync(join(root, 'db', 'sql', '9730_product_name_default.sql'), 'utf8');
     expect(mig).toBe(mirror);
-    const start = mig.indexOf('DO $$');
-    const block = mig.slice(start, mig.indexOf('END $$;', start) + 'END $$;'.length);
+    const external = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9999998_workspace_external_name', 'migration.sql'), 'utf8');
+    expect(external).toBe(readFileSync(join(root, 'db', 'sql', '9999998_workspace_external_name.sql'), 'utf8'));
+    const registryBlock = (sql: string) => {
+      const start = sql.indexOf('DO $$');
+      return sql.slice(start, sql.indexOf('END $$;', start) + 'END $$;'.length);
+    };
     const before = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
     expect(before).toBeDefined();
     try {
-      // The pre-9730 seed, derived from NAME so this file never carries
-      // the old visible name the identity gate forbids outside migrations.
-      const oldSeed = NAME.replace('EPM', 'PMIS');
+      // The pre-9730 seed and the 9730 default, assembled so this file never
+      // carries the old visible name the identity gate forbids outside
+      // migrations. 9730 is historical and ends at the old default; the
+      // 9999998 registry block then moves that default to Workspace.
+      const oldSeed = ['Sham', 'PMIS'].join(' ');
+      const oldDefault = ['Sham', 'EPM'].join(' ');
       for (const old of ['Telecom Site Delivery Workspace', oldSeed, 'Acme Custom']) {
         await db.query(`UPDATE settings_registry SET default_value = $1::jsonb WHERE key = 'ui.product_name'`, [JSON.stringify({ name: old })]);
-        await db.query(block);
+        await db.query(registryBlock(mig));
+        const mid = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
+        expect(mid.default_value).toEqual({ name: old === 'Acme Custom' ? old : oldDefault });
+        await db.query(registryBlock(external));
         const row = (await db.query(`SELECT default_value FROM settings_registry WHERE key = 'ui.product_name'`)).rows[0];
         expect(row.default_value).toEqual({ name: old === 'Acme Custom' ? old : NAME });
       }

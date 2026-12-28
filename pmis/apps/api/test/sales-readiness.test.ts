@@ -154,7 +154,7 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(svc).toContain('createHash("sha256").update(b.key, "utf8")');
     expect(schema).toContain("WORKSPACE-");
     const parsed = activateLicenseSchema.safeParse({
-      key: "sham-ab12-cd34-ef56-gh78",
+      key: "workspace-ab12-cd34-ef56-gh78",
       issued_to: "Acme",
       expires_at: null,
       reason: "Activation at install.",
