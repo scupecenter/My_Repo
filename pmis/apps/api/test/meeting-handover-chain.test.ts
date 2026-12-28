@@ -606,4 +606,16 @@ describe('meeting/handover chain in the database (999996)', () => {
     asBuilt = await generated('as_built', site.id);
     expect(asBuilt[0].data.readiness_record_id).toBe(linked);
   }));
+
+  it('AUTO-10 migration 12841: one warranty door, mirror identical', () => {
+    const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations',
+      '12841_warranty_ensure', 'migration.sql'), 'utf8');
+    const mirror12841 = readFileSync(join(root, 'db', 'sql', '12841_warranty_ensure.sql'), 'utf8');
+    expect(mirror12841).toBe(sql);
+    expect(sql).toContain('warranty_ensure');
+    expect(sql).toContain('handover_batch_id');
+    expect(sql).toContain('warranty_dlp_site_kind_uq');
+    expect(sql).not.toContain('pg_get_functiondef');
+    expect(sql).not.toContain('pmis_definer');
+  });
 });
