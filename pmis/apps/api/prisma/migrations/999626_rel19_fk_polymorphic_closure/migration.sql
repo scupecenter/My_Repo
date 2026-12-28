@@ -1,4 +1,4 @@
--- 12812_rel19_fk_polymorphic_closure (REL-19): close the uuid reference
+-- 999626_rel19_fk_polymorphic_closure (REL-19): close the uuid reference
 -- columns #4530's 9999999 map does not name (actor *_by stamps, owner_id
 -- without a type sibling, programme/asset/serial/ticket/meeting/batch and
 -- the core masters when this lands first), register every remaining
@@ -6,7 +6,7 @@
 -- link_column_gaps() returns only exempted columns. Polymorphic columns
 -- never get a guessed foreign key; new FKs are NOT VALID first and are
 -- validated only with zero orphans; orphan counts land in fk_closure_report.
--- Mirror: db/sql/12812_rel19_fk_polymorphic_closure.sql (byte-identical).
+-- Mirror: db/sql/999626_rel19_fk_polymorphic_closure.sql (byte-identical).
 -- Union with #4530: polymorphic_ref_registry, fk_closure_report and
 -- entity_link_registry are created with the identical shape, inserts are
 -- ON CONFLICT DO NOTHING, and the guard trigger is installed only on pairs
@@ -57,6 +57,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
         AND tablename = t AND policyname = 'rls_seed_write') THEN
       EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL '
+                     'TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner '
                      'USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);

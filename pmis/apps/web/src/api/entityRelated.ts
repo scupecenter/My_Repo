@@ -39,11 +39,11 @@ export const useEntityImpact = (kind: EntityKind, id: string | null | undefined,
     queryFn: () => api.get<EntityImpact>(`/entities/${kind}/${id}/impact?depth=${depth}${field && value ? `&field=${encodeURIComponent(field)}&value=${encodeURIComponent(value)}` : ''}`),
   });
 
-export interface EntityGraphEdge {
+interface EntityGraphEdge {
   link_type: string; name_en: string | null; name_ar: string | null;
   direction: 'out' | 'in'; from_kind: string; from_id: string; to_kind: string; to_id: string;
 }
-export interface EntityGraph { kind: string; id: string; known: boolean; present: boolean; edges: EntityGraphEdge[] }
+interface EntityGraph { kind: string; id: string; known: boolean; present: boolean; edges: EntityGraphEdge[] }
 /** GET /entities/{kind}/{id}/graph (REL-17): typed links of any catalogue kind. */
 export const useEntityGraph = (kind: EntityKind, id: string | null | undefined) =>
   useQuery({
@@ -54,13 +54,13 @@ export const useEntityGraph = (kind: EntityKind, id: string | null | undefined) 
 export const useEngineParity = () =>
   useQuery({ queryKey: ['engine-parity'], queryFn: () => api.get<Record<string, unknown>>('/entities/engine/parity') });
 
-/** GET /entities/asset/{id}/detail (REL-17, 12939). */
+/** GET /entities/asset/{id}/detail (REL-17, 999630). */
 export const useAssetDetail = (id: string | null | undefined) =>
   useQuery({ queryKey: ['asset-detail', id], enabled: !!id,
     queryFn: () => api.get<Record<string, unknown>>(`/entities/asset/${id}/detail`) });
-/** GET /entities/delete-impact (REL-20, 12939): preview counts only. */
+/** GET /entities/delete-impact (REL-20, 999630): preview counts only. */
 export const fetchDeleteImpact = (table: string, id: string) =>
   api.get<Record<string, unknown>>('/entities/delete-impact', { query: { table, id } });
-/** POST /entities/engine/merge-step (REL-25, 12939): admin copy step. */
+/** POST /entities/engine/merge-step (REL-25, 999630): admin copy step. */
 export const mergeEngineFamily = (family: string, reason: string) =>
   api.post<Record<string, unknown>>('/entities/engine/merge-step', { body: { family, reason } });

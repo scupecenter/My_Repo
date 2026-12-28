@@ -374,6 +374,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| entity_link_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| polymorphic_ref_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| register_field_targets | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
 | report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
 | report_certifications | Certified reports and their terms (migration 10321); kept. |
 | report_certification_log | Certification history (migration 10321); kept. |
@@ -658,6 +661,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
+| rel_cascade_conversions | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
@@ -718,6 +723,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Reason |
 |---|---|
+| engine_records | DELETE | Carrier #4537 table: project data, deleted with the sites part. |
+| fk_closure_report | DELETE | Carrier #4537 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
 | task_instances | Site tasks. |

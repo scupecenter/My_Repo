@@ -1,10 +1,10 @@
--- 12939_rel_tail_closure: REL-17/18/20/25 code path inside #4537.
+-- 999630_rel_tail_closure: REL-17/18/20/25 code path inside #4537.
 -- REL-18: admin mapping apply for one exact unresolved value (no guessing).
 -- REL-17: asset detail read over the live asset table when O&M carriers land.
 -- REL-20: delete-impact JSON preview (counts only; O&M buttons stay in carriers).
 -- REL-25: one-family physical copy step with row-count proof; legacy tables
 -- stay until parity + a later release drops them (named remainder, not faked).
--- Mirror: db/sql/12939_rel_tail_closure.sql (byte-identical).
+-- Mirror: db/sql/999630_rel_tail_closure.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE TABLE IF NOT EXISTS public.engine_records (
@@ -29,11 +29,11 @@ ALTER TABLE public.engine_family_merges FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='engine_records' AND policyname='rls_seed_write') THEN
     CREATE POLICY rls_seed_write ON public.engine_records FOR ALL
-      USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+       TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='engine_family_merges' AND policyname='rls_seed_write') THEN
     CREATE POLICY rls_seed_write ON public.engine_family_merges FOR ALL
-      USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+       TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
 END $$;
 REVOKE ALL ON public.engine_records FROM PUBLIC;
@@ -179,3 +179,59 @@ DO $$ BEGIN
     GRANT SELECT, INSERT, UPDATE ON public.engine_records, public.engine_family_merges TO sham_definer;
   END IF;
 END $$;
+
+-- data_reset classification (union repair): every table this carrier creates
+-- has a decision in data_reset_plan() and docs/ops/data-reset.md, patched in
+-- place (0361/99965 pattern), never redefined from an old base. Delete tables
+-- take the first places in data_reset_core's delete order (children first).
+DO $$
+DECLARE def text; t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['register_field_targets','polymorphic_ref_registry','entity_link_registry'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''automation_flows''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flows anchor was not found'; END IF;
+      def := replace(def, '''automation_flows''', '''automation_flows'', ''' || t || '''');
+      EXECUTE def;
+    END IF;
+  END LOOP;
+  FOREACH t IN ARRAY ARRAY['rel_cascade_conversions','engine_family_merges'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''automation_flow_fires''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flow_fires anchor was not found'; END IF;
+      def := replace(def, '''automation_flow_fires''', '''automation_flow_fires'', ''' || t || '''');
+      EXECUTE def;
+    END IF;
+  END LOOP;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''fk_closure_report''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''fk_closure_report'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''fk_closure_report''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''fk_closure_report'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''engine_records''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''engine_records'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''engine_records''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''engine_records'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.register_field_targets TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.polymorphic_ref_registry TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.fk_closure_report TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.entity_link_registry TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.rel_cascade_conversions TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.engine_records TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.engine_family_merges TO sham_reset_owner'; END IF; END $$;

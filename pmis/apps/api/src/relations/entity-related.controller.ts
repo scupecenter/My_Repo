@@ -8,25 +8,25 @@ import { EntityRelatedService } from './entity-related.service';
 export class EntityRelatedController {
   constructor(private readonly svc: EntityRelatedService) {}
 
-  /** REL-25 (12900): family-vs-union parity proof for the five record engines. */
+  /** REL-25 (999629): family-vs-union parity proof for the five record engines. */
   @Get('engine/parity')
   engineParity() {
     return this.svc.engineParity();
   }
 
-  /** REL-17 (12939): asset detail read (O&M asset table when landed). */
+  /** REL-17 (999630): asset detail read (O&M asset table when landed). */
   @Get('asset/:id/detail')
   assetDetail(@Param('id') id: string) {
     return this.svc.assetDetail(id);
   }
 
-  /** REL-20 (12939): delete-impact preview counts. */
+  /** REL-20 (999630): delete-impact preview counts. */
   @Get('delete-impact')
   deleteImpact(@Query('table') table: string, @Query('id') id: string) {
     return this.svc.deleteImpact(table ?? '', id ?? '');
   }
 
-  /** REL-25 (12939): one-family physical merge step, admin + reason. */
+  /** REL-25 (999630): one-family physical merge step, admin + reason. */
   @Post('engine/merge-step')
   @HttpCode(200)
   engineMergeStep(@Body() body: unknown) {

@@ -1,8 +1,8 @@
--- 12813_rel20_evidence_restrict_void (REL-20): evidence foreign keys from
+-- 999627_rel20_evidence_restrict_void (REL-20): evidence foreign keys from
 -- the core masters stop cascading; O&M tickets/permits/dispatches are
 -- voided with a reason instead of hard-deleted; hard delete is refused
 -- outside the retention purge. Every conversion is logged.
--- Mirror: db/sql/12813_rel20_evidence_restrict_void.sql (byte-identical).
+-- Mirror: db/sql/999627_rel20_evidence_restrict_void.sql (byte-identical).
 -- No data is deleted. A converted FK keeps its columns and name; only the
 -- delete action changes CASCADE -> RESTRICT, so existing rows (already
 -- consistent under the old FK) validate unchanged.
@@ -21,11 +21,11 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'rel_cascade_conversions' AND policyname = 'rls_seed_write') THEN
     CREATE POLICY rls_seed_write ON public.rel_cascade_conversions
-      FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+      FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'rel_cascade_conversions' AND policyname = 'rls_select') THEN
-    CREATE POLICY rls_select ON public.rel_cascade_conversions FOR SELECT USING (true);
+    CREATE POLICY rls_select ON public.rel_cascade_conversions FOR SELECT  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (true);
   END IF;
 END $$;
 REVOKE ALL ON public.rel_cascade_conversions FROM PUBLIC;
@@ -153,7 +153,7 @@ BEGIN
   FOREACH t IN ARRAY ARRAY['om_tickets','om_permits','om_dispatches'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM pg_trigger
-                        WHERE tgrelid = ('public.' || t)::regclass
+                        WHERE tgrelid = to_regclass('public.' || t)
                           AND tgname = 'rel_no_hard_delete_trg') THEN
       EXECUTE format('CREATE TRIGGER rel_no_hard_delete_trg BEFORE DELETE ON public.%I '
                      'FOR EACH ROW EXECUTE FUNCTION public.rel_no_hard_delete()', t);

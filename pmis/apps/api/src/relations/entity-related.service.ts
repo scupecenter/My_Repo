@@ -20,9 +20,9 @@ type Row = { grp: string; register_key: string | null; record_type?: string | nu
 export class EntityRelatedService implements OnModuleInit {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
-  /** 12900 (REL-17/25): bind the QR asset CHECK/branch and steering union
+  /** 999629 (REL-17/25): bind the QR asset CHECK/branch and steering union
    * views once 999685 and the steering tables have landed (fresh install:
-   * 12900 replayed before them). */
+   * 999629 replayed before them). */
   async onModuleInit(): Promise<void> {
     try {
       await this.db.tx.$queryRaw`SELECT rel_tail_bind() AS j`;
@@ -31,13 +31,13 @@ export class EntityRelatedService implements OnModuleInit {
     }
   }
 
-  /** REL-25 (12900): live family-vs-union parity proof. */
+  /** REL-25 (999629): live family-vs-union parity proof. */
   async engineParity(): Promise<unknown> {
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT engine_family_parity() AS j`;
     return rows[0]?.j;
   }
 
-  /** REL-17 (12939): asset detail + linked register counts; absent O&M asset
+  /** REL-17 (999630): asset detail + linked register counts; absent O&M asset
    * table answers present=false with the named blocker, never an error. */
   async assetDetail(id: string): Promise<unknown> {
     if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
@@ -45,7 +45,7 @@ export class EntityRelatedService implements OnModuleInit {
     return rows[0]?.j;
   }
 
-  /** REL-20 (12939): delete-impact preview counts before any void/delete. */
+  /** REL-20 (999630): delete-impact preview counts before any void/delete. */
   async deleteImpact(table: string, id: string): Promise<unknown> {
     if (!/^[a-z][a-z0-9_]{0,63}$/.test(table) || !uuidSchema.safeParse(id).success) {
       throw problems.validation([{ path: '/table', code: 'invalid', message: 'table is a table name and id is a uuid.' }]);
@@ -54,7 +54,7 @@ export class EntityRelatedService implements OnModuleInit {
     return rows[0]?.j;
   }
 
-  /** REL-25 (12939): one-family physical copy step with row-count proof. */
+  /** REL-25 (999630): one-family physical copy step with row-count proof. */
   async engineMergeStep(raw: unknown): Promise<unknown> {
     await this.access.requireAdmin('settings', 'edit');
     const b = (raw ?? {}) as { family?: unknown; reason?: unknown };
@@ -143,7 +143,7 @@ export class EntityRelatedService implements OnModuleInit {
    * related()/record_related, so a record the caller may not read never appears, with its paths.
    */
   /**
-   * REL-17 (12810): the typed link graph of one record of ANY entity kind in
+   * REL-17 (999624): the typed link graph of one record of ANY entity kind in
    * the catalogue (asset, warehouse_serial, om_ticket, pm_plan, contract,
    * portfolio, programme, handover_batch, meeting included), read through
    * entity_graph() over record_links. Row-level security of both link ends

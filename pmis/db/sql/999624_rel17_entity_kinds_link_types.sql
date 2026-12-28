@@ -1,8 +1,8 @@
--- 12810_rel17_entity_kinds_link_types (REL-17): assets, serials, O&M tickets,
+-- 999624_rel17_entity_kinds_link_types (REL-17): assets, serials, O&M tickets,
 -- PM plans, contracts, portfolios, programmes, handover batches and meetings
 -- join the entity catalogue; seven typed links; QR labels accept 'asset';
 -- entity_graph(kind,id) is the one RelatedPanel read over record_links.
--- Mirror: db/sql/12810_rel17_entity_kinds_link_types.sql (byte-identical).
+-- Mirror: db/sql/999624_rel17_entity_kinds_link_types.sql (byte-identical).
 -- Additive and idempotent. Source tables that land with the O&M carriers are
 -- named in the catalogue now; entity_graph checks existence before reading,
 -- so a kind whose table has not landed yet answers an empty graph, never an

@@ -57,13 +57,13 @@ export class RegisterLinksService extends DoorService {
     return out;
   }
 
-  /** REL-18 (12900): unresolved reference values with exact-code candidates. */
+  /** REL-18 (999629): unresolved reference values with exact-code candidates. */
   async mappingQueue(): Promise<Json> {
     await this.access.requireAdmin('settings', 'view');
     return this.door(Prisma.sql`SELECT rel_link_mapping_queue(100) AS r`);
   }
 
-  /** REL-18 (12939): apply one admin-chosen mapping for an exact value. */
+  /** REL-18 (999630): apply one admin-chosen mapping for an exact value. */
   async mappingApply(raw: unknown): Promise<Json> {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(z.object({
@@ -75,7 +75,7 @@ export class RegisterLinksService extends DoorService {
     return this.door(Prisma.sql`SELECT rel_link_mapping_apply_json(${b.register}::text, ${b.field}::text, ${b.value}::text, ${b.target}::uuid, ${b.reason}::text) AS r`);
   }
 
-  /** REL-18 (12900): re-run the orphan-free enforce switch after mapping. */
+  /** REL-18 (999629): re-run the orphan-free enforce switch after mapping. */
   async reenforce(): Promise<Json> {
     await this.access.requireAdmin('settings', 'edit');
     return this.door(Prisma.sql`SELECT rel_register_links_reenforce() AS r`);

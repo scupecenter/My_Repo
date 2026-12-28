@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FormDialog } from '@/components/FormDialog';
-import { useEntityGraph, useEntityImpact, useEntityRelated, type EntityKind, type EntityRelatedGroup } from '@/api/entityRelated';
+import { fetchDeleteImpact, mergeEngineFamily, useAssetDetail, useEngineParity, useEntityGraph, useEntityImpact, useEntityRelated, type EntityKind, type EntityRelatedGroup } from '@/api/entityRelated';
 import { LoadingSkeleton } from '@/components/States';
 
 /** 0.15.904: the records linked to a site, company, task, snag, document or warehouse item, read from the links that already exist (one reader on the
@@ -111,7 +111,7 @@ export function EntityImpactView({ kind, id }: { kind: EntityKind; id: string })
 }
 
 /** REL-17: typed link graph of any catalogue kind (asset, contract, ticket, ...). */
-export function EntityGraphPanel({ kind, id }: { kind: EntityKind; id: string }) {
+function EntityGraphPanel({ kind, id }: { kind: EntityKind; id: string }) {
   const { t, i18n } = useTranslation();
   const q = useEntityGraph(kind, id);
   const edges = q.data?.edges ?? [];
@@ -137,7 +137,39 @@ function EntityRelatedBody({ kind, id }: { kind: EntityKind; id: string }) {
   if (q.isLoading) return <LoadingSkeleton rows={3} />;
   if (q.isError) return <p className="text-mute" data-testid="entity-related-error">{t('related.error')}</p>;
   if (!q.data?.length) return <p className="text-mute" data-testid="entity-related-empty">{t('related.empty')}</p>;
-  return <div className="space-y-4 text-sm" data-testid={`entity-related-${kind}`}><Groups groups={q.data} /><EntityImpactView kind={kind} id={id} /></div>;
+  return <div className="space-y-4 text-sm" data-testid={`entity-related-${kind}`}><Groups groups={q.data} /><EntityGraphPanel kind={kind} id={id} /><EntityImpactView kind={kind} id={id} /><EntityEngineTools kind={kind} id={id} /></div>;
+}
+
+/** REL-20/25 + asset detail (999630): delete-impact preview, engine parity,
+ *  one merge step and the asset detail read, all explicit admin actions. */
+function EntityEngineTools({ kind, id }: { kind: EntityKind; id: string }) {
+  const { t } = useTranslation();
+  const parity = useEngineParity();
+  const asset = useAssetDetail(kind === 'asset' ? id : null);
+  const [out, setOut] = useState('');
+  const [family, setFamily] = useState('');
+  const [reason, setReason] = useState('');
+  return (
+    <section className="space-y-2" data-testid="entity-engine-tools">
+      <h4 className="font-semibold">{t('related.engine_title', { defaultValue: 'Engine parity and delete impact' })}</h4>
+      {parity.data && <p className="mono text-xs">{JSON.stringify(parity.data).slice(0, 400)}</p>}
+      {kind === 'asset' && asset.data && <p className="mono text-xs">{JSON.stringify(asset.data).slice(0, 400)}</p>}
+      <div className="flex flex-wrap items-end gap-2">
+        <button type="button" className="btn" data-testid="entity-delete-impact"
+          onClick={() => void fetchDeleteImpact(kind, id).then((r) => setOut(JSON.stringify(r).slice(0, 400)))}>
+          {t('related.delete_impact', { defaultValue: 'Delete impact' })}</button>
+        <label className="text-sm">{t('related.merge_family', { defaultValue: 'Family' })}
+          <input className="input ms-1" value={family} onChange={(e) => setFamily(e.target.value)} /></label>
+        <label className="text-sm">{t('related.merge_reason', { defaultValue: 'Reason' })}
+          <input className="input ms-1" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+        <button type="button" className="btn" data-testid="entity-merge-step"
+          disabled={!family.trim() || reason.trim().length < 3}
+          onClick={() => void mergeEngineFamily(family.trim(), reason.trim()).then((r) => setOut(JSON.stringify(r).slice(0, 400)))}>
+          {t('related.merge_step', { defaultValue: 'Merge step' })}</button>
+      </div>
+      {out && <p className="mono text-xs" data-testid="entity-engine-out">{out}</p>}
+    </section>
+  );
 }
 
 /** A "Related" button for a row of a list (snag, document, warehouse item): the panel is read only when it is opened, so a list does not fire one call per row. */

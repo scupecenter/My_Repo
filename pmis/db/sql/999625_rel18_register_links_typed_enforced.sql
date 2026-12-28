@@ -1,11 +1,11 @@
--- 12811_rel18_register_links_typed_enforced (REL-18): every declared
+-- 999625_rel18_register_links_typed_enforced (REL-18): every declared
 -- register link gets a link_type; the 13 isolated registers and the
 -- reference-like text fields are wired; enforce switches on only where the
 -- orphan count is zero at install time; finance/warranty/permit links block
 -- on target void. Non-register targets (asset, warehouse_serial, user,
 -- company) are declared in register_field_targets because
 -- register_links.target_register is a register foreign key.
--- Mirror: db/sql/12811_rel18_register_links_typed_enforced.sql (byte-identical).
+-- Mirror: db/sql/999625_rel18_register_links_typed_enforced.sql (byte-identical).
 -- Additive and idempotent; no row is deleted and no value is rewritten.
 -- Union note: #4530 reports the enforce ratio only; it does not write
 -- link_type, so this migration is the single writer of that column.
@@ -19,10 +19,17 @@ ALTER TABLE public.register_links
   ADD COLUMN IF NOT EXISTS integrity_mode text NOT NULL DEFAULT 'report',
   ADD COLUMN IF NOT EXISTS on_target_void text NOT NULL DEFAULT 'warn';
 DO $$ BEGIN
+  -- link_type already exists on main with the legacy cardinality check
+  -- (one_many/many_one/parent_child); the typed catalogue replaces it, so
+  -- drop that check and bind the column to link_types instead.
+  IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.register_links'::regclass
+             AND conname = 'register_links_link_type_check') THEN
+    ALTER TABLE public.register_links DROP CONSTRAINT register_links_link_type_check;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.register_links'::regclass
                   AND conname = 'register_links_integrity_mode_check') THEN
     ALTER TABLE public.register_links ADD CONSTRAINT register_links_integrity_mode_check
-      CHECK (integrity_mode IN ('report','enforce'));
+      CHECK (integrity_mode IN ('report','refuse'));
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.register_links'::regclass
                   AND conname = 'register_links_on_target_void_check') THEN
@@ -42,6 +49,26 @@ INSERT INTO public.link_types (code, name_en, name_ar, from_kind, to_kind, sourc
   ('supersedes',   'Supersedes',    'يحل محل',      'register_record','register_record','register_field', 270),
   ('corrects',     'Corrects',      'يصحّح',        'register_record','register_record','register_field', 280)
 ON CONFLICT (code) DO UPDATE SET name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar, is_active = true;
+
+INSERT INTO public.link_types (code, name_en, name_ar, from_kind, to_kind, source, sort_order) VALUES
+  ('one_many',     'One to many',    'واحد إلى كثير', 'register_record','register_record','register_field', 200),
+  ('many_one',     'Many to one',    'كثير إلى واحد', 'register_record','register_record','register_field', 201),
+  ('parent_child', 'Parent to child','أب إلى ابن',    'register_record','register_record','register_field', 202)
+ON CONFLICT (code) DO NOTHING;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.register_links'::regclass
+                  AND conname = 'register_links_link_type_fk') THEN
+    ALTER TABLE public.register_links ADD CONSTRAINT register_links_link_type_fk
+      FOREIGN KEY (link_type) REFERENCES public.link_types (code)
+      ON UPDATE CASCADE ON DELETE RESTRICT;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.register_links'::regclass
+                  AND conname = 'register_links_target_kind_fk') THEN
+    ALTER TABLE public.register_links ADD CONSTRAINT register_links_target_kind_fk
+      FOREIGN KEY (target_kind) REFERENCES public.entity_kinds (kind)
+      ON UPDATE CASCADE ON DELETE RESTRICT;
+  END IF;
+END $$;
 
 -- Type every existing declaration from its field/target names; the fallback
 -- is the generic 'references', so no active link stays untyped.
@@ -105,7 +132,7 @@ CREATE TABLE IF NOT EXISTS public.register_field_targets (
                  ON UPDATE CASCADE ON DELETE RESTRICT,
   link_type    text NOT NULL REFERENCES public.link_types (code)
                  ON UPDATE CASCADE ON DELETE RESTRICT,
-  integrity_mode text NOT NULL DEFAULT 'report' CHECK (integrity_mode IN ('report','enforce')),
+  integrity_mode text NOT NULL DEFAULT 'report' CHECK (integrity_mode IN ('report','refuse')),
   on_target_void text NOT NULL DEFAULT 'warn' CHECK (on_target_void IN ('warn','block')),
   is_active    boolean NOT NULL DEFAULT true,
   PRIMARY KEY (register_key, field_code)
@@ -116,11 +143,11 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'register_field_targets' AND policyname = 'rls_seed_write') THEN
     CREATE POLICY rls_seed_write ON public.register_field_targets
-      FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+      FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
       AND tablename = 'register_field_targets' AND policyname = 'rls_select') THEN
-    CREATE POLICY rls_select ON public.register_field_targets FOR SELECT USING (true);
+    CREATE POLICY rls_select ON public.register_field_targets FOR SELECT  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (true);
   END IF;
 END $$;
 REVOKE ALL ON public.register_field_targets FROM PUBLIC;
@@ -167,7 +194,7 @@ BEGIN
                           AND t.entity_id = (r.data ->> k.field_code)::uuid);
     IF orphans = 0 THEN
       UPDATE public.register_links
-         SET enforce = true, integrity_mode = 'enforce'
+         SET enforce = true, integrity_mode = 'refuse'
        WHERE register_key = k.register_key AND field_code = k.field_code;
       switched := switched + 1;
     ELSE

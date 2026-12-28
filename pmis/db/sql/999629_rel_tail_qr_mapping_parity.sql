@@ -1,8 +1,8 @@
--- 12900_rel_tail_qr_mapping_parity: REL-17/18/20/25 tail on
+-- 999629_rel_tail_qr_mapping_parity: REL-17/18/20/25 tail on
 -- feat/rel-17-25-relations-closure (#4537).
 --   * REL-17: 'asset' joins QR labels end to end. 12810 widened the
 --     qr_labels CHECK only where the table already existed; byte order
---     runs 12900 (and 12810) before 999685 creates qr_labels on a fresh
+--     runs 999629 (and 12810) before 999685 creates qr_labels on a fresh
 --     install, so rel_tail_bind() re-applies the widened CHECK and the
 --     qr_entity_info asset branch at API boot (EntityRelatedService)
 --     and at the end of this migration on upgrade installs. The asset
@@ -18,9 +18,19 @@
 --     meetings gain origin-tagged union views beside committees.
 --   * REL-20: no new delete path; void/RESTRICT from 12813 stand, and
 --     the O&M delete buttons live in the O&M carriers, not main.
--- Mirror: db/sql/12900_rel_tail_qr_mapping_parity.sql (byte-identical).
+-- Mirror: db/sql/999629_rel_tail_qr_mapping_parity.sql (byte-identical).
 -- No stored body is patched by text anchor; counts are read live.
 SELECT set_config('app.region_ids', '*', true);
+-- rel_tail_bind runs as sham_definer and installs views by DDL; CREATE on
+-- the schema is the one privilege that DDL needs.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT CREATE ON SCHEMA public TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT CREATE ON SCHEMA public TO pmis_definer;
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.rel_tail_bind() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $bind$
@@ -48,7 +58,7 @@ BEGIN
     SELECT p.prosrc INTO src
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE n.nspname = 'public' AND p.proname = 'qr_entity_info';
-    IF src IS NULL OR position('12900 asset branch' IN src) = 0 THEN
+    IF src IS NULL OR position('999629 asset branch' IN src) = 0 THEN
       EXECUTE $qrddl$
 CREATE OR REPLACE FUNCTION public.qr_entity_info(p_type text, p_id text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -100,7 +110,7 @@ BEGIN
        AND (rr.id = p_id::uuid OR rr.entity_id = p_id::uuid)
      ORDER BY rr.version_no DESC LIMIT 1;
   ELSIF p_type = 'asset' THEN
-    -- 12900 asset branch (REL-17): assets land with the O&M carriers;
+    -- 999629 asset branch (REL-17): assets land with the O&M carriers;
     -- until then the kind answers NULL, never an error. Code/name only.
     IF to_regclass('public.assets') IS NOT NULL THEN
       EXECUTE $asset$
