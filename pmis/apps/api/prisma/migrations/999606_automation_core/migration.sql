@@ -74,14 +74,21 @@ CREATE TABLE IF NOT EXISTS public.automation_chain_pack_state (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 DO $$
-DECLARE t text;
+DECLARE t text; roles text;
 BEGIN
+  -- 999606 replays early in lexicographic order, before some roles exist:
+  -- the seed policy names only roles that already exist (later sweeps add
+  -- the rest); naming a missing role would fail the fresh-install gate.
+  SELECT string_agg(quote_ident(rolname), ', ') INTO roles FROM pg_roles
+   WHERE rolname IN ('sham_app','pmis_app','sham_migrator','pmis_migrator',
+                     'sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer',
+                     'sham_identity_owner','pmis_identity_owner');
   FOREACH t IN ARRAY ARRAY['automation_flow_skips', 'automation_core_runs', 'automation_chain_pack_state'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    IF to_regprocedure('public.app_is_seeding()') IS NOT NULL
+    IF roles IS NOT NULL AND to_regprocedure('public.app_is_seeding()') IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = t AND policyname = 'rls_seed_write') THEN
-      EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+      EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL TO %s USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t, roles);
     END IF;
   END LOOP;
 END $$;
@@ -837,6 +844,7 @@ BEGIN
     emit_def := pg_get_functiondef(emit_oid);
   END IF;
   IF emit_def IS NOT NULL
+     AND to_regclass('public.automation_flows') IS NOT NULL
      AND (position('IS DISTINCT FROM ''notify''' IN emit_def) > 0
           OR position('999606 pmo wrapper' IN emit_def) > 0) THEN
     EXECUTE $pmo$
