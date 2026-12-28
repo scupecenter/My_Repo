@@ -37,4 +37,19 @@ describe('om escalation and cost (12846)', () => {
     const jobs = readFileSync(join(__dirname, '../src/jobs/jobs.service.ts'), 'utf8');
     expect(jobs).toContain('om_escalation_cost_tick()');
   });
+  it('AUTO-16 tail 12894: idempotency value, source key, mirror identical', () => {
+    const sql = readFileSync(
+      join(__dirname, '../prisma/migrations/12894_om_escalation_cost_tail/migration.sql'), 'utf8');
+    const mirror = readFileSync(
+      join(__dirname, '../../../db/sql/12894_om_escalation_cost_tail.sql'), 'utf8');
+    expect(mirror).toBe(sql);
+    expect(sql).toContain('work_order_entity_id');
+    expect(sql).toContain("nullif(btrim(coalesce(p_input ->> 'idempotency_key'");
+    expect(sql).toContain('om.sla_policies');
+    expect(sql).not.toContain('pg_get_functiondef');
+    expect(sql).not.toContain('pmis_definer');
+    const src = readFileSync(
+      join(__dirname, '../../../db/sql/999737_om_fac_retention_warranty.sql'), 'utf8');
+    expect(src).not.toContain("integer)',, '");
+  });
 });

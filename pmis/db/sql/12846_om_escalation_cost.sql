@@ -410,7 +410,7 @@ END $$;
 
 DO $$ DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['om_escalation_cfg()','om_fac_cfg()','admin_save_om_fac(jsonb,text,integer)',, 'om_ticket_escalation_tick()',
+  FOREACH f IN ARRAY ARRAY['om_escalation_cfg()','om_fac_cfg()','admin_save_om_fac(jsonb,text,integer)', 'om_ticket_escalation_tick()',
       'om_ticket_cost_capture(uuid)', 'om_escalation_cost_tick()'] LOOP
     IF to_regprocedure('public.' || f) IS NULL THEN CONTINUE; END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
