@@ -207,7 +207,8 @@ export function checkUnification(root, baseline, archBaseline) {
   // (decisions 782/783), one pass over api/src.
   const envAllow = new Set([...(baseline.processEnvFiles || []), ...(baseline.processEnvInfraExceptions || [])]);
   // Measured on main 7391012dc86d, shrink-only: the TS settings_changed
-  // emitter is removed by #4522 and direct makeVault construction by the
+  // emitter (service + its settings-changed.ts subject/dedupe helper) is
+  // removed by #4522 and direct makeVault construction by the
   // vaultForConfig carrier; until they merge these exact files are the
   // baseline, and any new file fails. Delete rows as carriers land.
   const emitterAllow = new Set(baseline.settingsChangedEmitterFiles || []);

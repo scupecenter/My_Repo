@@ -519,6 +519,7 @@
     "pmis/apps/api/src/common/infra-env.ts"
   ],
   "settingsChangedEmitterFiles": [
+    "pmis/apps/api/src/platform/settings-changed.ts",
     "pmis/apps/api/src/platform/settings-engine.service.ts"
   ],
   "makeVaultFiles": [
