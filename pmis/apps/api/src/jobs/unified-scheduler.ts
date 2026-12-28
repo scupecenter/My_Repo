@@ -29,7 +29,7 @@
 export interface ScheduledJob {
   code: string;
   intervalMs: number;
-  handler: () => void | Promise<void>;
+  handler: () => unknown;
   /** next due instant (ms epoch); seeded one interval after register */
   nextDueAt: number;
   inFlight: boolean;

@@ -112,6 +112,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
   private jiraSyncInflight: Promise<Record<string, unknown> | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
+  private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   private offHours: (() => void) | undefined;
   /** The outcome of the last run (also when it did nothing); null until the first run ends. */

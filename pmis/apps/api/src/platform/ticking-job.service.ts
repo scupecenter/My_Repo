@@ -31,7 +31,7 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
     this.code = code ?? loggerName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   }
 
-  protected abstract tick(): void | Promise<void>;
+  protected abstract tick(): unknown;
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
