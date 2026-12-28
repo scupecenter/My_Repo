@@ -72,6 +72,8 @@ export interface DailyJobResult {
   engineDispatch?: string[];
   /** item 29: engines suppressed by tower settings this run (audited, never executed) */
   engineSuppressed?: string[];
+  /** AUTO-16 (12846): escalations + cost lines from the daily om_escalation_cost step */
+  omEscalationCost?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -185,7 +187,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const run = await this.runs.start('daily');
     try {
       const result: DailyJobResult | null = await this.db.client.$transaction(async (tx): Promise<DailyJobResult | null> => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.daily_job')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.daily_job')) AS ok`;
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'daily');
         const applied = await tx.$queryRaw<{ n: number }[]>`SELECT sla_apply_due_sets() AS n`;
@@ -257,6 +259,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (visual > 0) result.aiVisualExpired = visual;
         const tombstoned = await this.semanticTombstones();
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
+        const omEsc = await this.omEscalationCost();
+        if (omEsc > 0) result.omEscalationCost = omEsc;
         const retention = await this.notificationsRetention();
         if (retention.archived > 0) result.notificationsArchived = retention.archived;
         if (retention.purged > 0) result.notificationsPurged = retention.purged;
@@ -330,6 +334,21 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /** AUTO-16 (12846): escalation ladder + closed-ticket cost capture. */
+  private async omEscalationCost(): Promise<number> {
+    if (!(await this.jobEnabled('om_escalation_cost'))) return 0;
+    const n = await this.runs.run('om_escalation_cost', async (tx) => {
+      const r = await tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT om_escalation_cost_tick() AS j`;
+      const esc = (r[0]?.j?.escalation ?? {}) as Record<string, unknown>;
+      return Number(esc.escalated ?? 0) + Number(r[0]?.j?.cost_lines ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('om escalation cost tick failed');
+      return 0;
+    }
+    return n;
+  }
+
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
     // Migration 9506: job_enabled has a door (signed-in person or signed job), so the loop asks inside a signed job context.
     return this.db.client.$transaction(async (tx) => {
@@ -386,7 +405,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     let counts: Record<string, number> = {};
     let due = false;
     const tick = await this.runs.run('notification_policy', async (tx) => {
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.notification_policy')) AS ok`;
+      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.notification_policy')) AS ok`;
       if (!lock[0]?.ok) return 0;
       const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
       counts = r[0]?.t ?? {};
@@ -634,7 +653,7 @@ Open the app or reply to this email to answer.
 
 رسائل جديدة في القناة الخارجية «${d.channel}». افتح التطبيق أو ردّ على هذا البريد للإجابة.
 `;
-          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Sham EPM: new messages in "${d.channel}"`}::text, ${body}::text)`);
+          await tx.$executeRaw(Prisma.sql`SELECT msg_external_digest_send(${d.channel_id}::uuid, ${d.user_id}::uuid, ${`Workspace: new messages in "${d.channel}"`}::text, ${body}::text)`);
           mailed += 1;
         }
         await tx.$executeRaw`SELECT msg_external_expire_due()`;
@@ -663,7 +682,7 @@ Open the app or reply to this email to answer.
     const run = await this.runs.start('dashboard_snapshot');
     try {
       const n = await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.dashboard_snapshot')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.dashboard_snapshot')) AS ok`;
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'dashboard_snapshot');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT dash_snapshot_weekly() AS n`;
@@ -686,7 +705,7 @@ Open the app or reply to this email to answer.
     const run = await this.runs.start('contractor_alerts');
     try {
       const n = await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.contractor_alerts')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.contractor_alerts')) AS ok`;
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'contractor_alerts');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT contractors_daily_alerts() AS n`;
@@ -711,7 +730,7 @@ Open the app or reply to this email to answer.
     const run = await this.runs.start('sla_escalation');
     try {
       const n = await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.sla_escalation')) AS ok`;
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.sla_escalation')) AS ok`;
         if (!lock[0]?.ok) return null;
         await this.runs.context(tx, 'sla_escalation');
         const r = await tx.$queryRaw<{ n: number }[]>`SELECT sla_escalation_notify() AS n`;

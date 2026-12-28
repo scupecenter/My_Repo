@@ -59,3 +59,19 @@ export function retentionDecideRefusal(input: {
 }
 
 export const OM_FAC_AI_CAN_EXECUTE = false as const;
+
+/** AUTO-16: ladder levels due at an elapsed percentage of the resolution target. */
+export interface EscalationLevel { after_pct: number; to: string; channel?: string }
+export function escalationLevelsDue(ladder: EscalationLevel[], elapsedPct: number): number[] {
+  return ladder.map((l, i) => (elapsedPct >= l.after_pct ? i + 1 : 0)).filter((x) => x > 0);
+}
+
+/** AUTO-16: labour line amount from hours and the configured rate. */
+export function labourLineAmount(hours: number, ratePerHour: number): number {
+  return Math.round(hours * ratePerHour * 100) / 100;
+}
+
+/** AUTO-16: vendor SLA deduction draft amount (never auto-applied). */
+export function vendorDeductionDraft(invoiceAmount: number, deductionPct: number): number {
+  return Math.round(invoiceAmount * deductionPct) / 100;
+}
