@@ -682,7 +682,7 @@ END $$;
 DO $$
 BEGIN
   IF to_regclass('public.plc_governance_outbox') IS NOT NULL
-     AND (SELECT relkind FROM pg_class WHERE oid = 'public.plc_governance_outbox'::regclass) = 'r' THEN
+     AND (SELECT relkind FROM pg_class WHERE oid = to_regclass('public.plc_governance_outbox')) = 'r' THEN
     INSERT INTO public.automation_event_outbox
       (id, dedupe_key, source, event, subject, status, attempts, channel, created_at, processed_at)
     SELECT id, 'legacy:plc_governance_outbox:' || id::text, 'plc_governance_outbox',
@@ -731,9 +731,9 @@ END $$;
 DO $$
 BEGIN
   IF to_regclass('public.mail_outbox') IS NOT NULL
-     AND (SELECT relkind FROM pg_class WHERE oid = 'public.mail_outbox'::regclass) = 'r'
+     AND (SELECT relkind FROM pg_class WHERE oid = to_regclass('public.mail_outbox')) = 'r'
      AND EXISTS (SELECT 1 FROM pg_attribute
-                  WHERE attrelid = 'public.mail_outbox'::regclass
+                  WHERE attrelid = to_regclass('public.mail_outbox')
                     AND attname IN ('register_key','record_id','task_id')
                     AND NOT attisdropped
                   GROUP BY attrelid HAVING count(*) = 3) THEN
@@ -760,9 +760,12 @@ END $$;
 -- The view exists only once the table above was converted (or was
 -- already converted by an earlier sweep run); while the pre-8110 table
 -- is still in place it must stay a table for 8110's ALTER TABLE.
+-- Guards use to_regclass(...) (NULL when absent), never
+-- 'public.mail_outbox'::regclass: OR/AND do not short-circuit, so the
+-- cast throws "relation does not exist" right after the DROP above.
 DO $$ BEGIN
   IF to_regclass('public.mail_outbox') IS NULL
-     OR (SELECT relkind FROM pg_class WHERE oid = 'public.mail_outbox'::regclass) = 'v' THEN
+     OR (SELECT relkind FROM pg_class WHERE oid = to_regclass('public.mail_outbox')) = 'v' THEN
     EXECUTE $mail_view$
 CREATE OR REPLACE VIEW public.mail_outbox AS
 SELECT id, created_at, subject ->> 'kind' AS kind,
@@ -786,7 +789,7 @@ END $$;
 
 DO $$ BEGIN
   IF to_regclass('public.mail_outbox') IS NOT NULL
-     AND (SELECT relkind FROM pg_class WHERE oid = 'public.mail_outbox'::regclass) = 'v' THEN
+     AND (SELECT relkind FROM pg_class WHERE oid = to_regclass('public.mail_outbox')) = 'v' THEN
     EXECUTE 'DROP TRIGGER IF EXISTS mail_outbox_io ON public.mail_outbox';
     EXECUTE 'CREATE TRIGGER mail_outbox_io INSTEAD OF INSERT OR UPDATE OR DELETE '
             'ON public.mail_outbox FOR EACH ROW '
