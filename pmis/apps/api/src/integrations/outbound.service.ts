@@ -460,7 +460,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       const signature = `sha256=${signPayload(secret, ts, body)}`;
       const meta = await requestPinnedHttpsMeta(resolved.target, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-sham-timestamp": ts, "x-sham-signature": signature },
+        headers: { "content-type": "application/json", "x-workspace-timestamp": ts, "x-workspace-signature": signature },
         body,
       });
       return meta.status >= 200 && meta.status < 300 ? { ok: true, http: meta.status, error: null }

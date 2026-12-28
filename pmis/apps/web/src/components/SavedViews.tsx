@@ -73,7 +73,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const toggleChip = (id: string) => setChipIds((c) => { const next = c.includes(id) ? c.filter((x) => x !== id) : [...c, id]; savePref(chipKey, next); return next; });
   const [newFolder, setNewFolder] = useState('');
   const [folder, setFolder] = useState('');
-  const recentKey = `sham.recentfilters.${screen}`;
+  const recentKey = `workspace.recentfilters.${screen}`;
   const [recent, setRecent] = useState<F[]>(() => loadPref<F[]>(recentKey, []));
   const [sharing, setSharing] = useState<SavedView | null>(null);
   const [handing, setHanding] = useState<SavedView | null>(null);

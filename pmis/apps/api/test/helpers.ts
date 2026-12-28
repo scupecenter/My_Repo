@@ -584,7 +584,7 @@ let ipSeq = randomInt(1, 200);
 export class Api {
   token: string | undefined;
   csrf: string | undefined;
-  /** Pending sign-in cookie (sham_2fa): the password was right, the code or the enrolment is still to do. */
+  /** Pending sign-in cookie (workspace_2fa): the password was right, the code or the enrolment is still to do. */
   pending: string | undefined;
   readonly ip: string;
 
@@ -594,7 +594,7 @@ export class Api {
 
   raw(method: 'get' | 'post' | 'patch' | 'delete' | 'put', path: string): request.Test {
     const t = request(this.app.getHttpServer())[method](`${API}${path}`).set('X-Forwarded-For', this.ip);
-    if (this.token) t.set('Cookie', `sham_session=${this.token}`);
+    if (this.token) t.set('Cookie', `workspace_session=${this.token}`);
     return t;
   }
 
@@ -615,8 +615,8 @@ export class Api {
     if (res.status === 200) {
       this.token = tokenFromSetCookie(res);
       this.csrf = res.body.csrf_token;
-      const p = setCookies(res).find((x) => x.startsWith('sham_2fa='));
-      if (p) this.pending = p.split(';')[0]!.slice('sham_2fa='.length);
+      const p = setCookies(res).find((x) => x.startsWith('workspace_2fa='));
+      if (p) this.pending = p.split(';')[0]!.slice('workspace_2fa='.length);
     }
     return res;
   }
@@ -624,7 +624,7 @@ export class Api {
   /** A call that carries the pending sign-in cookie instead of a session. */
   pendingCall(path: string, body?: unknown, cookie: string | undefined = this.pending): request.Test {
     const t = request(this.app.getHttpServer()).post(`${API}${path}`).set('X-Forwarded-For', this.ip);
-    if (cookie) t.set('Cookie', `sham_2fa=${cookie}`);
+    if (cookie) t.set('Cookie', `workspace_2fa=${cookie}`);
     return t.send((body ?? {}) as object);
   }
 
@@ -645,8 +645,8 @@ export function setCookies(res: request.Response): string[] {
 }
 
 function tokenFromSetCookie(res: request.Response): string | undefined {
-  const c = setCookies(res).find((x) => x.startsWith('sham_session='));
-  return c ? c.split(';')[0]!.slice('sham_session='.length) : undefined;
+  const c = setCookies(res).find((x) => x.startsWith('workspace_session='));
+  return c ? c.split(';')[0]!.slice('workspace_session='.length) : undefined;
 }
 
 /** The latest new-device code mailed to the account (0292), for the parallel-suite fallback in loggedIn. */

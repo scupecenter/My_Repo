@@ -44,7 +44,7 @@ async function nativeRequest(
         ...(body === undefined ? {} : { "content-type": "application/json" }),
         ...authHeaders,
         ...extraHeaders,
-        "user-agent": "sham-erp-sync/1.0 (native adapter; non-personal)",
+        "user-agent": "workspace-erp-sync/1.0 (native adapter; non-personal)",
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
