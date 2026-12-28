@@ -7,6 +7,7 @@ import { DbCallService } from "../db/db-call.service";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "./jira-sync.providers";
 import { jiraRunSchema } from "./jira-sync.schema";
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -22,7 +23,7 @@ interface JiraConfig {
  * FT-42 (contract 0.15.7230): the Jira sync, off by default (system-values group `jira`). The connection (base URL, user, API token, project key)
  * comes from the environment, never the database. One-way inbound: the job reads the issues of the configured project and mirrors them in
  * jira_issues (migration 7230). The doors need admin.settings; the job_runs row `jira_sync` is the run record. Fixed env host, https only,
- * no redirect, a timeout; a failure leaves the old mirror in place.
+ * pinned to the validated addresses (ARC-18, no DNS-rebinding window), no redirect, a timeout; a failure leaves the old mirror in place.
  */
 @Injectable()
 export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -111,13 +112,17 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);
     if (!url) return null;
     try {
-      const res = await fetch(url, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+      // ARC-18: the token rides this request, so the name is resolved once,
+      // every address validated, and the socket pinned to those addresses.
+      const resolved = await resolveWebhookUrl(url);
+      if ("error" in resolved) return null;
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: "GET",
+        timeoutMs: TIMEOUT_MS, maxResponseBytes: 16 * 1024 * 1024,
         headers: { accept: "application/json", authorization: jiraAuthHeader(j.email, j.token), "user-agent": USER_AGENT },
       });
       if (res.status !== 200) return null;
-      return parseJiraSearch(await res.json(), j.projectKey);
+      return parseJiraSearch(JSON.parse(res.body.toString("utf8")), j.projectKey);
     } catch {
       return null;
     }
