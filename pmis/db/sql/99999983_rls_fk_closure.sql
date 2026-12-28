@@ -1,5 +1,5 @@
--- 9999999_rls_fk_closure (PR10 #4530, items 337+338; audit 2026-12-28).
--- Mirror: db/sql/9999999_rls_fk_closure.sql (byte-identical).
+-- 99999983_rls_fk_closure (PR10 #4530, items 337+338; audit 2026-12-28).
+-- Mirror: db/sql/99999983_rls_fk_closure.sql (byte-identical).
 -- Closure pass over the live catalogue (every migration file in the tree
 -- was read locally for this audit; the runtime catalogue is the authority,
 -- so dynamic DO-block tables/policies are covered too):

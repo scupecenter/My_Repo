@@ -31,9 +31,9 @@ for (const locale of ['ar', 'en'] as const) {
         test.setTimeout(120_000);
         await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
         await page.addInitScript(([l, t]) => {
-          localStorage.setItem('sham.locale', l);
-          localStorage.setItem('sham.theme', t);
-          localStorage.setItem('sham.settingsPreview', 'off');
+          localStorage.setItem('workspace.locale', l);
+          localStorage.setItem('workspace.theme', t);
+          localStorage.setItem('workspace.settingsPreview', 'off');
         }, [locale, theme]);
         await login(page, 'pm');
 

@@ -24,10 +24,10 @@ function useWrite<I, O>(version: number, etag: number, run: (input: I, etag: num
 
 const base = (v: number) => `/workflow/versions/${v}`;
 
-export type TaskCreateInput = { stage_code: string; code: string; name_en: string; name_ar?: string | null; counts_toward_milestone?: boolean; after_task_code?: string | null; predecessors?: string[]; reason: string; confirm_master_impact?: string };
-export type TaskPatchInput = { name_en?: string; name_ar?: string | null; counts_toward_milestone?: boolean; is_active?: boolean; claim_pool?: boolean; stage_code?: string; reason: string; confirm_master_impact?: string };
+type TaskCreateInput = { stage_code: string; code: string; name_en: string; name_ar?: string | null; counts_toward_milestone?: boolean; after_task_code?: string | null; predecessors?: string[]; reason: string; confirm_master_impact?: string };
+type TaskPatchInput = { name_en?: string; name_ar?: string | null; counts_toward_milestone?: boolean; is_active?: boolean; claim_pool?: boolean; stage_code?: string; reason: string; confirm_master_impact?: string };
 export type GateCondition = { type: string; ref?: string; accept_na?: boolean; offset_wd?: number };
-export type LightInput = { name_en?: string; name_ar?: string; reason: string; counts_in_project_status?: boolean; sla_min_wd?: number; sla_max_wd?: number; conditions?: GateCondition[]; confirm_master_impact?: string };
+type LightInput = { name_en?: string; name_ar?: string; reason: string; counts_in_project_status?: boolean; sla_min_wd?: number; sla_max_wd?: number; conditions?: GateCondition[]; confirm_master_impact?: string };
 
 export const useCreateDraft = () => {
   const qc = useQueryClient();
@@ -48,7 +48,7 @@ export const useSetLockMode = (v: number, etag: number) => useWrite<{ lock_mode:
 /** 0.15.16 (migration 0096): the task that closes its milestone, chosen in a draft. */
 export const useSetClosing = (v: number, etag: number) => useWrite<{ code: string; closing: boolean; reason: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/tasks/${code}/closing`, { body, version: e }));
 export type InsertInput = TaskCreateInput & { successors?: string[]; remove_direct_links?: boolean; add_to_open_sites?: boolean };
-export type TaskInsertPreview = S['TaskInsertPreview'];
+type TaskInsertPreview = S['TaskInsertPreview'];
 export type TaskInsertResult = S['TaskInsertResult'];
 export const useInsertTask = (v: number, etag: number) => useWrite<InsertInput, TaskInsertResult>(v, etag, (body, e) => api.post(`${base(v)}/tasks/insert`, { body, version: e }));
 export const useSetSuccessors = (v: number, etag: number) => useWrite<{ code: string; successors: string[]; reason: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/tasks/${code}/successors`, { body, version: e }));
@@ -65,7 +65,7 @@ export type StructureInput = {
 export const useReplaceStructure = (v: number, etag: number) => useWrite<StructureInput, unknown>(v, etag, (body, e) => api.put(`${base(v)}`, { body, version: e }));
 
 export type MigrationPreview = S['MigrationPreview'];
-export type SiteMigration = S['SiteMigration'];
+type SiteMigration = S['SiteMigration'];
 type Selection = { site_ids?: string[]; filter?: { from_version?: number } };
 export const usePreviewMigration = (v: number) => useMutation<MigrationPreview, ApiError, Selection>({ mutationFn: (body) => api.post(`${base(v)}/migration-preview`, { body }) });
 export const useMigrateSites = (v: number) => {
@@ -85,7 +85,7 @@ export const useRevertMigration = () => {
   });
 };
 
-export type RemoveResult = { outcome: 'deleted' | 'deactivated'; why: string[] };
+type RemoveResult = { outcome: 'deleted' | 'deactivated'; why: string[] };
 export const useRemoveItem = (v: number, etag: number) => useWrite<{ kind: 'task' | 'milestone' | 'gate'; code: string; reason: string }, RemoveResult>(v, etag, (body, e) => api.post(`${base(v)}/remove`, { body, version: e }));
 /** 0.15.436 (migration 0575): delete an old published version after the server archived a full snapshot of it. */
 export const useDeleteVersion = (v: number, etag: number) => useWrite<{ reason: string; confirm_text: string }, { version: number; deleted: boolean; archive_id: string }>(v, etag, (body, e) => api.post(`${base(v)}/delete`, { body, version: e }));
@@ -140,7 +140,7 @@ export type MilestoneWeightSuggestionSetting = { enabled: boolean; show_differen
 export const useMilestoneWeights = (v: number | null) =>
   useQuery({ queryKey: ['wf-milestone-weights', v], enabled: v !== null, retry: false, queryFn: () => api.get<{ items: MilestoneWeightItem[]; suggestion_setting: MilestoneWeightSuggestionSetting }>(`/workflow/versions/${v}/milestone-weights`) });
 /** Migration 0542: estimated man-days and an optional planned duration of a task (draft only); the suggested weight they imply is advice only. */
-export type EstimateInput = { est_man_days?: number | null; planned_duration_days?: number | null; reason: string };
+type EstimateInput = { est_man_days?: number | null; planned_duration_days?: number | null; reason: string };
 export const useSetEstimate = (v: number, etag: number) =>
   useWrite<EstimateInput & { code: string }, unknown>(v, etag, ({ code, ...body }, e) => api.put(`${base(v)}/tasks/${code}/estimate`, { body, version: e }));
 export type WeightTotal = { group: string; total: number; tasks: number; ok: boolean };

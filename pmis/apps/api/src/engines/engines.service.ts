@@ -5,6 +5,7 @@ import { oneParam, type Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
+import { AccessService } from '../access/access.service';
 import {
   attachmentDownloadAuditSchema,
   attachmentProfileSaveSchema,
@@ -21,23 +22,21 @@ import {
   scoreProfileSaveSchema,
   scoreSchemaProposeSchema,
   searchIndexRemoveSchema,
+  searchExpandSchema,
   searchIndexUpsertSchema,
+  testMatrixEvaluateSchema,
 } from './engines.schema';
 import {
   expandSearchTerm,
-  mergeUnifiedSearchHits,
   unifiedSearchCoverage,
   type CorpusRegistration,
   type SearchCoverage,
   type UnifiedSearchCompletionSettings,
-  type UnifiedSearchHit,
 } from './unified-search-completion';
 import {
-  matrixCoverage,
   matrixRunResult,
   type MatrixRunResult,
   requiredMatrixCases,
-  type MatrixCoverage,
   type PlatformIntegrationTestMatrixSettings,
 } from './platform-integration-test-matrix';
 
@@ -53,11 +52,19 @@ import {
  */
 @Injectable()
 export class EnginesService extends DoorService {
-  constructor(db: DbService) {
+  constructor(db: DbService, private readonly access: AccessService) {
     super(db);
   }
 
 
+  /** Kill Switch + Dry-Run + background-tick + AI operator lock state (9999999 registry keys, OFF by default). */
+  async switches(): Promise<unknown> {
+    return this.callJ(Prisma.sql`SELECT jsonb_build_object(
+      'kill_switch', engines_kill_switch_on(),
+      'dry_run', engines_dry_run_on(),
+      'background_tick', calc_setting('engines.background_tick', '{}'::jsonb),
+      'ai_operator_lock', calc_setting('ai.actions.operator_lock', '{}'::jsonb)) AS j`);
+  }
 
   /** Entity/relations reports (9999991/9999992/9999994): orphans, enforce ratio, RLS coverage, link gaps. Reads only. */
   async entityReports(): Promise<unknown> {
@@ -290,48 +297,57 @@ export class EnginesService extends DoorService {
     );
   }
 
-  /** Unified search completion (off by default): required-corpus coverage by name; the corpus
-   *  registry and index doors stay with the search engine above. */
-  searchCoverage(
-    settings: Partial<UnifiedSearchCompletionSettings> | null | undefined,
-    registered: CorpusRegistration[],
-  ): SearchCoverage {
-    return unifiedSearchCoverage(settings, registered);
+  /** The stored value of one registry setting (global layer), or null when never saved. */
+  private async storedSetting<T>(key: string): Promise<Partial<T> | null> {
+    const rows = await this.db.tx.$queryRaw<{ value: unknown }[]>(
+      Prisma.sql`SELECT value FROM settings WHERE key = ${key}`,
+    );
+    const value = rows[0]?.value;
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Partial<T>) : null;
   }
 
-  /** Admin synonym expansion for one query term (identity while the setting is off). */
-  expandSearchTerm(settings: Partial<UnifiedSearchCompletionSettings> | null | undefined, term: string): string[] {
-    return expandSearchTerm(settings, term);
+  /**
+   * GET /engines/search/coverage: unified search completion over the STORED
+   * search.unified_completion setting and the registered corpora. The setting
+   * is no longer inert: enabling it in Settings changes this answer, and the
+   * synonym expansion below feeds query building.
+   */
+  async searchCoverage(): Promise<SearchCoverage & { setting_key: string }> {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const settings = await this.storedSetting<UnifiedSearchCompletionSettings>('search.unified_completion');
+    const corpora = (await this.callJ(Prisma.sql`SELECT search_corpora_json() AS j`)) as
+      | { corpora?: { key?: unknown; enabled?: unknown }[] }
+      | { key?: unknown; enabled?: unknown }[]
+      | null;
+    const rows = Array.isArray(corpora) ? corpora : (corpora?.corpora ?? []);
+    const registered: CorpusRegistration[] = rows
+      .filter((r): r is { key: string; enabled?: unknown } => typeof r?.key === 'string')
+      .map((r) => ({ key: r.key, enabled: r.enabled !== false }));
+    return { setting_key: 'search.unified_completion', ...unifiedSearchCoverage(settings, registered) };
   }
 
-  /** One cross-corpus merge: weights, de-duplication and region scope (input order while off). */
-  mergeSearchHits(
-    settings: Partial<UnifiedSearchCompletionSettings> | null | undefined,
-    hits: UnifiedSearchHit[],
-    callerRegions: number[] | null,
-  ): UnifiedSearchHit[] {
-    return mergeUnifiedSearchHits(settings, hits, callerRegions);
+  /** POST /engines/search/expand: admin synonym expansion from the stored setting (identity while off). */
+  async expandStoredSearchTerm(body: unknown): Promise<{ term: string; expanded: string[] }> {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const b = parse(searchExpandSchema, body);
+    const settings = await this.storedSetting<UnifiedSearchCompletionSettings>('search.unified_completion');
+    return { term: b.term, expanded: expandSearchTerm(settings, b.term) };
   }
 
-  /** Platform integration test matrix: required case ids (none while the setting is off). */
-  integrationTestMatrixCases(settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined): string[] {
-    return requiredMatrixCases(settings);
-  }
 
-  /** Platform integration test matrix coverage over executed case ids; runs nothing itself. */
-  integrationTestMatrixCoverage(
-    settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
-    executedCaseIds: string[],
-  ): MatrixCoverage {
-    return matrixCoverage(settings, executedCaseIds);
-  }
-
-  /** Matrix entry/exit decision for one run on an exact head; runs nothing itself. */
-  integrationTestMatrixResult(
-    settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
-    executedCaseIds: string[],
-    exactHead: string | null | undefined,
-  ): MatrixRunResult {
-    return matrixRunResult(settings, executedCaseIds, exactHead);
+  /**
+   * POST /engines/platform/test-matrix/evaluate: the stored
+   * platform.integration_test_matrix setting decides the required cases; the
+   * caller reports what one run executed and its exact head. Runs nothing.
+   */
+  async evaluateTestMatrix(body: unknown): Promise<MatrixRunResult & { setting_key: string; required_cases: string[] }> {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const b = parse(testMatrixEvaluateSchema, body);
+    const settings = await this.storedSetting<PlatformIntegrationTestMatrixSettings>('platform.integration_test_matrix');
+    return {
+      setting_key: 'platform.integration_test_matrix',
+      required_cases: requiredMatrixCases(settings),
+      ...matrixRunResult(settings, b.executed_case_ids, b.exact_head ?? null),
+    };
   }
 }

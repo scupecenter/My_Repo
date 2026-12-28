@@ -7,26 +7,26 @@ type S = components["schemas"];
 
 /** PMO bundle J-2 (migrations 9670-9677): the path and automation surface (demand path, gate delivery, automation registry, ticks, governance, approval areas, path settings). */
 export type PmoPathSettings = S["PmoPathSettings"];
-export type PmoPathSettingsSave = S["PmoPathSettingsSave"];
-export type PmoPathMetrics = S["PmoPathMetrics"];
-export type PmoGateDue = S["PmoGateDue"];
-export type PmoAutomationKind = S["PmoAutomationKind"];
-export type PmoAutomationFlows = S["PmoAutomationFlows"];
-export type PmoAutomationFlow = S["PmoAutomationFlow"];
-export type PmoTicks = S["PmoTicks"];
-export type PmoPortfolioReviews = S["PmoPortfolioReviews"];
-export type PmoPortfolioReview = S["PmoPortfolioReview"];
-export type PmoPortfolioReviewDecideInput = S["PmoPortfolioReviewDecideInput"];
-export type PmoTickRun = S["PmoTickRun"];
-export type PmoTickRunAll = S["PmoTickRunAll"];
-export type PmoGovernanceTypes = S["PmoGovernanceTypes"];
-export type PmoApprovalAreas = S["PmoApprovalAreas"];
-export type PmoSettlements = S["PmoSettlements"];
-export type PmoSettlement = S["PmoSettlement"];
-export type PmoAutomationRegisterInput = S["PmoAutomationRegisterInput"];
-export type PmoSettlementSettleInput = S["PmoSettlementSettleInput"];
-export type PmoEnableInput = S["PmoEnableInput"];
-export type PmoPathSettingsPutInput = S["PmoPathSettingsPutInput"];
+type PmoPathSettingsSave = S["PmoPathSettingsSave"];
+type PmoPathMetrics = S["PmoPathMetrics"];
+type PmoGateDue = S["PmoGateDue"];
+type PmoAutomationKind = S["PmoAutomationKind"];
+type PmoAutomationFlows = S["PmoAutomationFlows"];
+type PmoAutomationFlow = S["PmoAutomationFlow"];
+type PmoTicks = S["PmoTicks"];
+type PmoPortfolioReviews = S["PmoPortfolioReviews"];
+type PmoPortfolioReview = S["PmoPortfolioReview"];
+type PmoPortfolioReviewDecideInput = S["PmoPortfolioReviewDecideInput"];
+type PmoTickRun = S["PmoTickRun"];
+type PmoTickRunAll = S["PmoTickRunAll"];
+type PmoGovernanceTypes = S["PmoGovernanceTypes"];
+type PmoApprovalAreas = S["PmoApprovalAreas"];
+type PmoSettlements = S["PmoSettlements"];
+type PmoSettlement = S["PmoSettlement"];
+type PmoAutomationRegisterInput = S["PmoAutomationRegisterInput"];
+type PmoSettlementSettleInput = S["PmoSettlementSettleInput"];
+type PmoEnableInput = S["PmoEnableInput"];
+type PmoPathSettingsPutInput = S["PmoPathSettingsPutInput"];
 
 const KEY = "pmoPath";
 

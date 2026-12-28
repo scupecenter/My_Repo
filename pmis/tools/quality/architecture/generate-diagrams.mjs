@@ -374,7 +374,7 @@ function relationsMap() {
 // ---------- 4. weak components of the FK graph + classification guard ----------
 // Static graph: tables and foreign keys parsed from the migrations above.
 // Runtime graph: the static graph plus the fixed foreign keys migration
-// 9999999_rls_fk_closure adds at install time (typed *_id column, explicit
+// 99999983_rls_fk_closure adds at install time (typed *_id column, explicit
 // map first, then singular/plural parent with a single-column id primary
 // key of the same type; polymorphic columns excluded). Every component
 // outside the largest one must be classified in weak-components.json:

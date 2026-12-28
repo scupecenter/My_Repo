@@ -149,7 +149,7 @@ export function ReportBuilderPage() {
             reportId={open?.id}
             onInstantiated={(r) => { void saved.refetch().then((res) => { const v = res.data?.items.find((x) => x.id === r.id); if (v) load(v); }); }}
           />
-          <p className="text-xs"><Link to="/reports/committee-policy" className="text-link" data-testid="reports-committee-policy-link">{t('reports.committee_policy_link')}</Link></p>
+          <p className="text-xs"><Link to="/reports/committee-policy" className="text-link underline" data-testid="reports-committee-policy-link">{t('reports.committee_policy_link')}</Link></p>
         </aside>
         <section className="card space-y-4 p-4" aria-label={t('reports.builder')}>
           <label className="block text-sm font-semibold">{t('reports.name')}
@@ -197,7 +197,7 @@ export function ReportBuilderPage() {
               <button type="button" className="btn" disabled={!ready || sched.isPending} onClick={schedule} data-testid="reports-schedule"><CalendarClock size={16} aria-hidden /> {t('reports.schedule')}</button>
             </span>
           </div>
-          <p className="text-xs text-mute">{t('reports.rights_note')} <Link to="/admin/settings/data/export" className="text-link" data-testid="reports-schedules-link">{t('reports.manage_schedules')}</Link> <Link to={`/reports/designer/${open?.id || 'register-' + source}`} className="text-link" data-testid="reports-design-layout">{t('reports.design_layout')}</Link></p>
+          <p className="text-xs text-mute">{t('reports.rights_note')} <Link to="/admin/settings/data/export" className="text-link underline" data-testid="reports-schedules-link">{t('reports.manage_schedules')}</Link> <Link to={`/reports/designer/${open?.id || 'register-' + source}`} className="text-link underline" data-testid="reports-design-layout">{t('reports.design_layout')}</Link></p>
         </section>
       </div>
     </div>
