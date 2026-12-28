@@ -107830,7 +107830,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
-                    description?: string;
+                    description?: string | null;
                     is_active?: boolean;
                     reason: components["schemas"]["Reason"];
                 };

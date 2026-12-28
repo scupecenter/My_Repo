@@ -170,6 +170,14 @@ export const useCreateGroup = () => {
   const qc = useQueryClient();
   return useMutation<GroupDetail, ApiError, { name: string; reason: string }>({ mutationFn: (body) => api.post('/groups', { body }), onSettled: () => refresh(qc, 'groups') });
 };
+/** Item 251: PATCH /groups/{id} rename/describe/deactivate; If-Match carries the content version, step-up is answered by the client handler. */
+export const useUpdateGroup = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation<GroupDetail, ApiError, { version: number; name: string; description: string | null; is_active: boolean; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.patch(`/groups/${groupId}`, { version, body }),
+    onSettled: () => refresh(qc, 'group', 'groups'),
+  });
+};
 export const useAddMembers = (groupId: string) => {
   const qc = useQueryClient();
   return useMutation<BulkResult, ApiError, { user_ids: string[]; reason: string }>({ mutationFn: (body) => api.post(`/groups/${groupId}/members`, { body }), onSettled: () => refresh(qc, 'group', 'groups') });

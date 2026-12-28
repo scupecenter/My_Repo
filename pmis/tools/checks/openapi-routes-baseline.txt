@@ -3,9 +3,3 @@
 # and on any stale line here, so this file only shrinks: serving or removing
 # an operation deletes its line in the same change. A served route missing
 # from the contract has no baseline at all.
-#
-# Item 255: one remains in this carrier. Every other formerly baselined
-# operation was superseded by a served route under its actual name or removed
-# from the contract. PATCH /groups/{group_id} is served by item 251 (#4509),
-# which deletes this last line when it merges; the union baseline is zero.
-PATCH /groups/{group_id}

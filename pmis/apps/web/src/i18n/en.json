@@ -3686,7 +3686,12 @@
     "remove_title": "Remove {{name}} from the group",
     "empty": "No members.",
     "saved": "Group saved.",
-    "removed": "Member removed."
+    "removed": "Member removed.",
+    "edit": "Edit group",
+    "description": "Description",
+    "active": "Active",
+    "active_hint": "An inactive group grants nothing. The System Admins group cannot be deactivated.",
+    "inactive": "Inactive"
   },
   "deleg": {
     "modules_unsupported": "Limiting a delegation to modules is not available yet. Choose rights and regions instead.",
