@@ -101,14 +101,16 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE f text;
+DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_setting_enforce_json(text,jsonb)',
                            'settings_scope_consumers_json()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
-    END IF;
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
   END LOOP;
 END $$;
 

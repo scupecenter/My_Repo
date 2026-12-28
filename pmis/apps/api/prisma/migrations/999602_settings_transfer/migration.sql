@@ -238,17 +238,17 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE f text;
+DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['settings_transfer_export_json()','settings_transfer_preview_json(jsonb)',
-    'admin_import_settings(jsonb,text)','admin_create_settings_transfer_key(text)'] LOOP
+    'admin_import_settings(jsonb,text)','admin_create_settings_transfer_key(text)',
+    'settings_transfer_sign(jsonb)','settings_transfer_redact(jsonb)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
-    END IF;
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
   END LOOP;
 END $$;
 

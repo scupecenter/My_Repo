@@ -54,17 +54,40 @@ BEGIN
   ));
 END $$;
 
-DO $$
-DECLARE f text;
+-- Start-checklist counts: mail_outbox and the installation backup tables are
+-- closed to direct app reads (app_grants), so the checklist counts through
+-- this definer door instead of counting the tables itself (42501 -> 403).
+CREATE OR REPLACE FUNCTION start_checklist_counts_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  FOREACH f IN ARRAY ARRAY['integration_switch_allowed(text)','readiness_json()'] LOOP
+  IF public.app_actor() IS NULL
+     OR NOT (public.app_actor_is_admin('settings', 'view')
+             OR public.app_actor_is_admin('settings', 'edit')
+             OR public.app_actor_is_admin('admin.settings', 'view')
+             OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'start checklist: settings view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object(
+    'mail_queued', (SELECT count(*)::int FROM public.mail_outbox WHERE status::text IN ('queued','pending')),
+    'backups_ok', (SELECT count(*)::int FROM public.installation_backups WHERE status = 'ok'),
+    'restore_drills_ok', (SELECT count(*)::int FROM public.installation_restores WHERE kind = 'drill' AND status = 'ok'));
+END $$;
+
+DO $$
+DECLARE f text; r text;
+BEGIN
+  -- The counts door runs as the definer role: the backup tables' RLS policy
+  -- and grants name pmis_definer (9963), not the migration role.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    EXECUTE 'ALTER FUNCTION public.start_checklist_counts_json() OWNER TO pmis_definer';
+  END IF;
+  FOREACH f IN ARRAY ARRAY['integration_switch_allowed(text)','readiness_json()','start_checklist_counts_json()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
-    END IF;
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
   END LOOP;
 END $$;
 

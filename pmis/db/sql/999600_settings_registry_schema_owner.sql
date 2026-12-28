@@ -107,10 +107,12 @@ BEGIN
   RETURN public.settings_schema_check_value(sch, p_value, '/value');
 END $$;
 
--- Retire dead keys (SET-12): replaced by the connector framework / versioned DLP rules.
-DELETE FROM public.settings_scoped WHERE key IN ('connector_sms','connector_calendar','sla.dlp_days.cw');
-DELETE FROM public.settings WHERE key IN ('connector_sms','connector_calendar','sla.dlp_days.cw');
-DELETE FROM public.settings_registry WHERE key IN ('connector_sms','connector_calendar','sla.dlp_days.cw');
+-- Retire dead keys (SET-12): connector_sms/connector_calendar have no consumer in code or
+-- database functions (the connector framework replaced them); sla.dlp_days.cw stays, it is
+-- read by the DLPD start event (0017).
+DELETE FROM public.settings_scoped WHERE key IN ('connector_sms','connector_calendar');
+DELETE FROM public.settings WHERE key IN ('connector_sms','connector_calendar');
+DELETE FROM public.settings_registry WHERE key IN ('connector_sms','connector_calendar');
 
 -- Declared keys with no screen/consumer before (SET-09, SET-12 remaining, SET-06 switches).
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
@@ -143,8 +145,26 @@ INSERT INTO public.settings_registry
   ('pmo.value_control', 'pmo', 'object', '{"enabled":false,"weight":1}'::jsonb, 'admin_save_setting', '/admin/settings/data/registry', 'PMO value control (999600).', 'settings core 999600', now(), ARRAY['global'], '{}'::jsonb, jsonb_build_object('control','json','section','data/registry','label_en','PMO value control','label_ar','ضبط قيمة PMO','order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/data/registry','en','PMO control tower','ar','برج ضبط PMO')), '{"type":"object","properties":{"enabled":{"type":"boolean"},"weight":{"type":"number","minimum":0,"maximum":100}},"required":["enabled","weight"]}'::jsonb),
   ('pmo.telecom_metrics', 'pmo', 'object', '{"enabled":false,"weight":1}'::jsonb, 'admin_save_setting', '/admin/settings/data/registry', 'PMO telecom metrics (999600).', 'settings core 999600', now(), ARRAY['global'], '{}'::jsonb, jsonb_build_object('control','json','section','data/registry','label_en','PMO telecom metrics','label_ar','مقاييس اتصالات PMO','order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/data/registry','en','PMO rollout metrics','ar','مقاييس نشر PMO')), '{"type":"object","properties":{"enabled":{"type":"boolean"},"weight":{"type":"number","minimum":0,"maximum":100}},"required":["enabled","weight"]}'::jsonb),
   ('integrations.switches', 'integrations', 'object', '{"smtp":false,"web_push":false,"jobs":true}'::jsonb, 'admin_save_setting', '/admin/settings/data/schedules', 'Integration switches (999600).', 'settings core 999600', now(), ARRAY['global'], '{}'::jsonb, jsonb_build_object('control','json','section','data/registry','label_en','Integration switches','label_ar','مفاتيح التكامل','order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/data/schedules','en','Schedules settings','ar','إعدادات الجداول')), '{"type":"object","properties":{"smtp":{"type":"boolean"},"web_push":{"type":"boolean"},"jobs":{"type":"boolean"}},"required":["smtp","web_push","jobs"]}'::jsonb)
-ON CONFLICT (key) DO UPDATE SET schema = EXCLUDED.schema, editor = EXCLUDED.editor,
-  consumers = EXCLUDED.consumers, screen = EXCLUDED.screen, owner_door = EXCLUDED.owner_door;
+ON CONFLICT (key) DO NOTHING;
+
+-- Knowledge Base keys (2731): declared here with their owner doors, because the doors
+-- insert the settings row on first save and the trigger below refuses unregistered keys.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, consumers, schema) VALUES
+  ('knowledge_base.settings', 'knowledge_base', 'object', '{"enabled":false,"help_button":true}'::jsonb,
+   'admin_set_kb_settings', '/admin/settings/screens/knowledge-base',
+   'Knowledge Base switch and Help button (2731), off by default.', 'settings core 999600', now(), ARRAY['global'], '{}'::jsonb,
+   jsonb_build_object('control','json','section','screens/knowledge-base','label_en','Knowledge Base','label_ar','قاعدة المعرفة','order',0),
+   jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/screens/knowledge-base','en','Knowledge Base settings','ar','إعدادات قاعدة المعرفة')),
+   '{"type":"object","properties":{"enabled":{"type":"boolean"},"help_button":{"type":"boolean"}},"required":["enabled","help_button"]}'::jsonb),
+  ('knowledge_base.governance', 'knowledge_base', 'object',
+   '{"enabled":false,"stale_after_days":180,"expiry_warning_days":30,"require_owner":true,"require_approval":true,"block_expired_citation":true,"block_conflicted_citation":true,"block_stale_citation":false}'::jsonb,
+   'admin_set_kb_governance_settings', '/admin/settings/screens/knowledge-base',
+   'Knowledge governance for AI sources (2731), off by default.', 'settings core 999600', now(), ARRAY['global'], '{}'::jsonb,
+   jsonb_build_object('control','json','section','screens/knowledge-base','label_en','Knowledge governance','label_ar','حوكمة المعرفة','order',0),
+   jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/screens/knowledge-base','en','Knowledge Base settings','ar','إعدادات قاعدة المعرفة')),
+   '{"type":"object","properties":{"enabled":{"type":"boolean"},"stale_after_days":{"type":"integer","minimum":1,"maximum":3650},"expiry_warning_days":{"type":"integer","minimum":0,"maximum":365},"require_owner":{"type":"boolean"},"require_approval":{"type":"boolean"},"block_expired_citation":{"type":"boolean"},"block_conflicted_citation":{"type":"boolean"},"block_stale_citation":{"type":"boolean"}},"required":["enabled","stale_after_days","expiry_warning_days","require_owner","require_approval","block_expired_citation","block_conflicted_citation","block_stale_citation"]}'::jsonb)
+ON CONFLICT (key) DO NOTHING;
 
 -- Every stored key gets a registry row (SET-10), declared from its shipped value.
 INSERT INTO public.settings_registry
@@ -178,6 +198,16 @@ WHERE s.key = r.key AND r.default_value IS DISTINCT FROM s.value
   AND NOT EXISTS (SELECT 1 FROM public.audit_log a WHERE a.entity_type = 'setting' AND a.entity_id = r.key);
 
 -- Real screens (SET-15): short /settings routes live under /admin/settings; raw-only keys open the registry.
+-- The trigger keeps later-seeded rows (migrations after 999600) on the real route as well.
+CREATE OR REPLACE FUNCTION settings_registry_screen_normalize() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
+BEGIN
+  IF NEW.screen LIKE '/settings/%' THEN NEW.screen := '/admin' || NEW.screen; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS settings_registry_screen_normalize_trg ON public.settings_registry;
+CREATE TRIGGER settings_registry_screen_normalize_trg BEFORE INSERT OR UPDATE OF screen
+  ON public.settings_registry FOR EACH ROW EXECUTE FUNCTION public.settings_registry_screen_normalize();
 UPDATE public.settings_registry SET screen = '/admin' || screen WHERE screen LIKE '/settings/%';
 UPDATE public.settings_registry SET screen = '/admin/settings/data/registry'
 WHERE screen IS NULL OR screen = 'no screen';
@@ -362,17 +392,16 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE f text;
+DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['settings_schema_check(text,jsonb)','settings_restore_preview(text)',
     'admin_restore_setting_default(text,text)','admin_restore_settings_to_date(timestamptz,text)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
-    END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
-    END IF;
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
   END LOOP;
 END $$;
 

@@ -14,7 +14,7 @@ VALUES ('sales.protection', '{"enabled":true,"require_signed_license":true,"enfo
 ON CONFLICT (key) DO NOTHING;
 UPDATE public.settings_registry SET
   owner_door = 'admin_set_sales_protection_settings', screen = '/admin/settings/data/sales',
-  schema = '{"type":"object","properties":{"enabled":{"type":"boolean"},"require_signed_license":{"type":"boolean"},"enforce_seats":{"type":"boolean"},"enforce_modules":{"type":"boolean"},"enforce_expiry":{"type":"boolean"},"warn_days":{"type":"integer","minimum":0,"maximum":365},"notify_on_reject":{"type":"boolean"},"notify_on_gate":{"type":"boolean"},"notify_on_import":{"type":"boolean"},"notify_license_expiry":{"type":"boolean"},"integrity_status":{"type":"string","enum":["unknown","ok","mismatch","not_configured"]},"integrity_detail":{"type":"string","maxLength":1000},"integrity_checked_at":{"type":"string"},"evaluation_days":{"type":"integer","minimum":0,"maximum":365},"evaluation_started_at":{"type":"string"}},"required":["enabled","require_signed_license","evaluation_days"]}'::jsonb,
+  schema = '{"type":"object","properties":{"enabled":{"type":"boolean"},"require_signed_license":{"type":"boolean"},"enforce_seats":{"type":"boolean"},"enforce_modules":{"type":"boolean"},"enforce_expiry":{"type":"boolean"},"warn_days":{"type":"integer","minimum":0,"maximum":365},"notify_on_reject":{"type":"boolean"},"notify_on_gate":{"type":"boolean"},"notify_on_import":{"type":"boolean"},"notify_license_expiry":{"type":"boolean"},"integrity_status":{"type":"string","enum":["unknown","ok","mismatch","not_configured"]},"integrity_detail":{"type":"string","maxLength":1000},"integrity_checked_at":{},"evaluation_days":{"type":"integer","minimum":0,"maximum":365},"evaluation_started_at":{}},"required":["enabled","require_signed_license","evaluation_days"]}'::jsonb,
   editor = jsonb_set(jsonb_set(coalesce(editor,'{}'::jsonb),'{label_en}','"Licence protection"'::jsonb),'{label_ar}','"حماية الترخيص"'::jsonb),
   consumers = '[{"surface":"web","route":"/admin/settings/data/sales","en":"Sales protection screen","ar":"شاشة حماية المبيعات"}]'::jsonb
 WHERE key = 'sales.protection';
@@ -56,6 +56,10 @@ BEGIN
   END IF;
   PERFORM 1 FROM public.settings WHERE key = 'sales.protection' FOR UPDATE;
   cur := public.sales_protection_settings();
+  -- Fields the screen does not send keep their stored value; the evaluation
+  -- start stamp is written only by admin_start_license_evaluation.
+  nxt := d || cur || p_body;
+  nxt := nxt || jsonb_build_object('evaluation_started_at', cur -> 'evaluation_started_at');
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('sales.protection') THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF cur = nxt THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the settings.')); END IF;
   UPDATE public.settings SET value = nxt, updated_by = public.app_actor(), updated_at = clock_timestamp(),
@@ -299,14 +303,14 @@ BEGIN
 END $$;
 
 DO $$
+DECLARE r text;
 BEGIN
   EXECUTE 'REVOKE ALL ON FUNCTION public.admin_start_license_evaluation(text) FROM PUBLIC';
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'GRANT EXECUTE ON FUNCTION public.admin_start_license_evaluation(text) TO pmis_app';
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    EXECUTE 'GRANT EXECUTE ON FUNCTION public.admin_start_license_evaluation(text) TO sham_app';
-  END IF;
+  FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.admin_start_license_evaluation(text) TO %I', r);
+    END IF;
+  END LOOP;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)

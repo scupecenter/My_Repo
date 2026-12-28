@@ -40,12 +40,16 @@ export class StartChecklistService {
              public.integration_switch_allowed('web_push') AS web_push,
              public.integration_switch_allowed('jobs') AS jobs`)
       .catch(() => [{ smtp: false, web_push: false, jobs: true }]);
-    const queued = await this.guarded('mail_outbox', Prisma.sql`SELECT count(*) AS c FROM mail_outbox WHERE status::text IN ('queued','pending')`);
     const gate = await this.db.tx.$queryRaw<{ allowed: boolean }[]>(Prisma.sql`
       SELECT coalesce((public.license_gate_check('seat', NULL) ->> 'allowed')::boolean, false) AS allowed`)
       .catch(() => [{ allowed: false }]);
-    const backups = await this.guarded('installation_backups', Prisma.sql`SELECT count(*) AS c FROM installation_backups WHERE status = 'ok'`);
-    const drills = await this.guarded('installation_restores', Prisma.sql`SELECT count(*) AS c FROM installation_restores WHERE kind = 'drill' AND status = 'ok'`);
+    // mail_outbox / installation backup tables are closed to direct app reads;
+    // the counts come through the definer door (999604).
+    const counts = await this.db.tx.$queryRaw<{ j: { mail_queued: number; backups_ok: number; restore_drills_ok: number } }[]>(
+      Prisma.sql`SELECT public.start_checklist_counts_json() AS j`);
+    const queued = counts[0]?.j.mail_queued ?? 0;
+    const backups = counts[0]?.j.backups_ok ?? 0;
+    const drills = counts[0]?.j.restore_drills_ok ?? 0;
     const items: StartChecklistItem[] = [
       { key: 'calendar', done: cal > 0, count: cal, link: '/admin/settings/sla/calendar' },
       { key: 'holidays', done: hol > 0, count: hol, link: '/admin/settings/sla/calendar' },
