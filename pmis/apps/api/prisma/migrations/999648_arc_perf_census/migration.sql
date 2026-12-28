@@ -97,7 +97,7 @@ DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') 
 -- offline vault custody are complete, and no private key is stored here.
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('security.release_signing',
-   '{"mode":"unsigned_draft","key_custody":"offline_vault","rotation_days":365,"public_key_fingerprint":null,"embedded_public_key":"REPLACE"}'::jsonb,
+   '{"mode":"unsigned_draft","key_custody":"offline_vault","rotation_days":365,"public_key_fingerprint":null,"embedded_public_key":"REPLACE","trust_bundle_version":0,"active_key_id":null}'::jsonb,
    'Release signing (ARC-21): unsigned draft while the embedded public key is REPLACE; private key only in the offline vendor vault (tools/vendor/release-key.sh), public fingerprint and rotation policy recorded here. Step-up and reason required.', now())
 ON CONFLICT (key) DO NOTHING;
 DO $$ BEGIN
@@ -105,11 +105,11 @@ DO $$ BEGIN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
       ('security.release_signing', 'security', 'object',
-       '{"mode":"unsigned_draft","key_custody":"offline_vault","rotation_days":365,"public_key_fingerprint":null,"embedded_public_key":"REPLACE"}'::jsonb,
+       '{"mode":"unsigned_draft","key_custody":"offline_vault","rotation_days":365,"public_key_fingerprint":null,"embedded_public_key":"REPLACE","trust_bundle_version":0,"active_key_id":null}'::jsonb,
        'admin_save_setting', '/settings/release-signing',
        'Release signing mode, offline vault custody, rotation days and public fingerprint (ARC-21). Private key material is never stored.',
        '999648', now(), ARRAY['global'],
-       '{"required_keys":["mode","key_custody","rotation_days","public_key_fingerprint","embedded_public_key"]}'::jsonb,
+       '{"required_keys":["mode","key_custody","rotation_days","public_key_fingerprint","embedded_public_key","trust_bundle_version","active_key_id"]}'::jsonb,
        '{"control":"json","section":"security/release-signing","label_en":"Release signing","label_ar":"توقيع الإصدارات","order":21}'::jsonb,
        '{"reason_required":true,"step_up":true}'::jsonb,
        '[{"surface":"api","route":"settings/release-signing","en":"Release signing","ar":"توقيع الإصدارات"}]'::jsonb)

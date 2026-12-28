@@ -69,6 +69,26 @@
   builds API/web, an SPDX SBOM, `manifest.json` and checksums, and stops
   at an unsigned draft; `tools/vendor/sign-release.sh` signs offline and
   refuses while the embedded public key is REPLACE or mismatched.
+  Decision 806 trust bundle: `tools/install/trust-bundle.json` is the
+  public registry shipped to customers (`bundle_version` anti-rollback;
+  keys with `key_id`, Ed25519 `public_key_pem`, `status`
+  active|retired|revoked, `not_before`, `expires_at`). The private key
+  exists only in the vendor offline vault — never CI, customer host or
+  database. `release-key.sh generate|rotate` writes/updates the bundle
+  (rotation retires the old entry and bumps `bundle_version`; revoke by
+  setting `status: revoked` and bumping). Verification
+  (`tools/install/verify-update-package.sh` and
+  `apps/api/src/common/release-trust.ts`) is fully offline and
+  fail-closed: empty/REPLACE bundle, unsigned package, forged signature,
+  revoked/retired/expired/not-yet-valid key and package/bundle rollback
+  are refused; production boot refuses an empty/REPLACE bundle
+  (`TRUST_BUNDLE_PATH`), and REPLACE bypass exists only in
+  development/test with the explicit `ALLOW_REPLACE_TRUST_DEV=true` flag.
+  `sign-release.sh` signs `manifest.json` and `sbom.spdx.json`, emitting
+  raw `.sig`, Cosign-compatible `.cosign.sig` (base64 for
+  `cosign verify-blob --key`) and Minisign `.minisig` per file, and
+  copies the public bundle into the release. Settings record
+  `trust_bundle_version` and `active_key_id` alongside the fingerprint.
 - **Cache (ARC-22).** Statement triggers on `settings`,
   `user_role_assignments` and `users` NOTIFY `cache_invalidate` with
   the group name; a 30 s poll fallback clears the dashboard cache when

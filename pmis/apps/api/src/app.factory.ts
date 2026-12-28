@@ -14,6 +14,7 @@ import type { AppConfig } from './config/config';
 import { configureExcelSigningSecret } from './imports/excel-identity';
 import { configureProcessGates } from './common/process-gates';
 import { configureTrustAnchors } from './common/trust-anchors';
+import { assertTrustBundleForBoot } from './common/release-trust';
 import { configureScanConfig } from './common/scan-config';
 import { configureAiOperatorEnvLock } from './common/operator-lock';
 import { configureOcrLangPath } from './documents/ocr-extract';
@@ -33,6 +34,9 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // narrowing-only AI operator override and the OCR data directory.
   configureProcessGates(config);
   configureTrustAnchors(config.trustAnchors ?? {});
+  // ARC-21: production boot refuses an empty/REPLACE trust bundle.
+  assertTrustBundleForBoot(config.trustAnchors?.trustBundle ?? null,
+    { production: config.nodeEnv === 'production', allowReplaceDev: config.trustAnchors?.allowReplaceTrustDev === true });
   configureScanConfig(config.scan);
   configureAiOperatorEnvLock(config.aiOperatorEnvLock ?? {});
   configureOcrLangPath(config.ocrLangPath);

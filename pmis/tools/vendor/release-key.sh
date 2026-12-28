@@ -26,7 +26,30 @@ generate(){
   echo "generated Ed25519 release key in vault: $vault_abs"
   echo "public key: $pub"
   echo "public key SHA-256 fingerprint: $(fingerprint "$pub")"
-  echo "next: embed the public key at pmis/tools/install/trusted-update-key.pub in release packaging, record the fingerprint in Settings > Security > Release signing (security.release_signing), and keep the private key only in this vault (offline backup, 0600)."
+  # ARC-21 public trust bundle: public keys only, safe to ship to customers.
+  python3 - "$vault_abs" "$pub" <<'PYEOF'
+import json, sys, datetime, hashlib, subprocess, os
+vault, pub = sys.argv[1], sys.argv[2]
+pem = open(pub).read()
+der = subprocess.run(["openssl","pkey","-pubin","-in",pub,"-outform","DER"],capture_output=True).stdout
+fp = hashlib.sha256(der).hexdigest()
+now = datetime.datetime.now(datetime.timezone.utc)
+days = int(os.environ.get("RELEASE_KEY_VALID_DAYS", "365"))
+bundle_path = os.path.join(vault, "trust-bundle.json")
+bundle = {"bundle_version": 0, "keys": []}
+if os.path.exists(bundle_path):
+    bundle = json.load(open(bundle_path))
+    for k in bundle["keys"]:
+        if k["status"] == "active": k["status"] = "retired"
+bundle["bundle_version"] = int(bundle.get("bundle_version", 0)) + 1
+bundle["keys"].append({
+    "key_id": "vendor-" + fp[:16], "public_key_pem": pem, "status": "active",
+    "not_before": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "expires_at": (now + datetime.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")})
+json.dump(bundle, open(bundle_path, "w"), indent=2)
+print(f"trust bundle: {bundle_path} (bundle_version={bundle['bundle_version']}, active key_id=vendor-{fp[:16]}, public keys only)")
+PYEOF
+  echo "next: ship the public trust-bundle.json at pmis/tools/install/trust-bundle.json in release packaging, record fingerprint, active_key_id and trust_bundle_version in Settings > Security > Release signing (security.release_signing), and keep the private key only in this vault (offline backup, 0600). Revoke by setting the bundle entry status to revoked and bumping bundle_version."
 }
 case "$cmd" in
   generate)

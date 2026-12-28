@@ -32,7 +32,10 @@ describe('ARC 1E rules', () => {
     expect(releaseSigningVerdict(RELEASE_SIGNING_DEFAULTS).ok).toBe(true);
     expect(releaseSigningVerdict({ ...RELEASE_SIGNING_DEFAULTS, mode: 'signed' }).ok).toBe(false);
     expect(releaseSigningVerdict({ ...RELEASE_SIGNING_DEFAULTS, mode: 'signed',
-      embedded_public_key: 'embedded', public_key_fingerprint: 'a'.repeat(64) }).ok).toBe(true);
+      embedded_public_key: 'embedded', public_key_fingerprint: 'a'.repeat(64),
+      trust_bundle_version: 1, active_key_id: 'vendor-2026' }).ok).toBe(true);
+    expect(releaseSigningVerdict({ ...RELEASE_SIGNING_DEFAULTS, mode: 'signed',
+      embedded_public_key: 'embedded', public_key_fingerprint: 'a'.repeat(64) }).ok).toBe(false);
     expect(releaseSigningVerdict({ ...RELEASE_SIGNING_DEFAULTS, rotation_days: 7 }).ok).toBe(false);
     expect(stepUpRequiredForKey('security.release_signing')).toBe(true);
     expect(containsPrivateKeyMaterial({ x: '-----BEGIN PRIVATE KEY-----' })).toBe(true);

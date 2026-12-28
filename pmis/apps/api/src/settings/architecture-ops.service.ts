@@ -41,6 +41,8 @@ const releaseSigningBody = z.object({
   rotation_days: z.number().int().min(30).max(3650),
   public_key_fingerprint: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
   embedded_public_key: z.enum(['REPLACE', 'embedded']),
+  trust_bundle_version: z.number().int().min(0),
+  active_key_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).nullable(),
   reason,
 }).strict();
 const dsrTransitionBody = z.object({
@@ -303,7 +305,9 @@ export class ArchitectureOpsService extends TickingJobService {
     return { ...value, verdict: releaseSigningVerdict(value),
       generation: 'pmis/tools/vendor/release-key.sh generate <vault-dir>',
       rotation: 'pmis/tools/vendor/release-key.sh rotate <vault-dir>',
-      signing: 'pmis/tools/vendor/sign-release.sh release' };
+      signing: 'pmis/tools/vendor/sign-release.sh release',
+      trust_bundle: 'pmis/tools/install/trust-bundle.json (public keys only: key_id, status active|retired|revoked, not_before, expires_at)',
+      verification: 'pmis/tools/install/verify-update-package.sh (offline, fail-closed, anti-rollback)' };
   }
 
   async saveReleaseSigning(auth: AuthContext, raw: unknown): Promise<Json> {
@@ -314,7 +318,8 @@ export class ArchitectureOpsService extends TickingJobService {
     const b = parse(releaseSigningBody, raw);
     const value: ReleaseSigningSettings = { mode: b.mode, key_custody: b.key_custody,
       rotation_days: b.rotation_days, public_key_fingerprint: b.public_key_fingerprint,
-      embedded_public_key: b.embedded_public_key };
+      embedded_public_key: b.embedded_public_key, trust_bundle_version: b.trust_bundle_version,
+      active_key_id: b.active_key_id };
     const verdict = releaseSigningVerdict(value);
     if (!verdict.ok) throw problems.validation([{ path: '/mode', code: 'invalid', message: verdict.reason }]);
     await this.stepUp.require(auth);

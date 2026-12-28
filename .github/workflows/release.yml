@@ -42,6 +42,7 @@ jobs:
         run: |
           mkdir -p release
           cp sbom.spdx.json release/ || true
+          cp pmis/tools/install/trust-bundle.json release/ || true
           python3 - <<'PY'
           import hashlib, json, os
           files = []

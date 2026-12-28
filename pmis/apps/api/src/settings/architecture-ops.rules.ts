@@ -96,10 +96,14 @@ export interface ReleaseSigningSettings {
   rotation_days: number;
   public_key_fingerprint: string | null;
   embedded_public_key: 'REPLACE' | 'embedded';
+  /** ARC-21 decision 806: public trust-bundle registry state (no private key). */
+  trust_bundle_version: number;
+  active_key_id: string | null;
 }
 export const RELEASE_SIGNING_DEFAULTS: ReleaseSigningSettings = {
   mode: 'unsigned_draft', key_custody: 'offline_vault', rotation_days: 365,
   public_key_fingerprint: null, embedded_public_key: 'REPLACE',
+  trust_bundle_version: 0, active_key_id: null,
 };
 export function releaseSigningVerdict(v: ReleaseSigningSettings): { ok: boolean; reason: string } {
   if (v.key_custody !== 'offline_vault') return { ok: false, reason: 'private key custody must stay in the offline vault' };
@@ -109,8 +113,15 @@ export function releaseSigningVerdict(v: ReleaseSigningSettings): { ok: boolean;
   if (v.public_key_fingerprint !== null && !/^[0-9a-f]{64}$/.test(v.public_key_fingerprint)) {
     return { ok: false, reason: 'public_key_fingerprint must be a SHA-256 hex fingerprint or null' };
   }
-  if (v.mode === 'signed' && (v.embedded_public_key === 'REPLACE' || !v.public_key_fingerprint)) {
-    return { ok: false, reason: 'signed mode needs the embedded vendor public key and its recorded fingerprint; until then releases stay unsigned drafts' };
+  if (!Number.isInteger(v.trust_bundle_version) || v.trust_bundle_version < 0) {
+    return { ok: false, reason: 'trust_bundle_version must be a non-negative integer (anti-rollback)' };
+  }
+  if (v.active_key_id !== null && !/^[A-Za-z0-9_-]{1,64}$/.test(v.active_key_id)) {
+    return { ok: false, reason: 'active_key_id must match a trust-bundle key_id or be null' };
+  }
+  if (v.mode === 'signed' && (v.embedded_public_key === 'REPLACE' || !v.public_key_fingerprint
+      || v.trust_bundle_version < 1 || !v.active_key_id)) {
+    return { ok: false, reason: 'signed mode needs the embedded vendor public key, its fingerprint, an active trust-bundle key_id and bundle_version >= 1; until then releases stay unsigned drafts and production refuses unsigned packages' };
   }
   return { ok: true, reason: v.mode === 'signed' ? 'signed releases with offline vault custody' : 'temporary REPLACE: unsigned draft only, generation/rotation settings and vault custody in place' };
 }
