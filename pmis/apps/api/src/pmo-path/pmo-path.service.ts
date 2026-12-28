@@ -198,6 +198,16 @@ export class PmoPathService extends PmoJsonDoorService {
     );
   }
 
+  /** GET /pmo/gate-executions?state= (PMO-03, migration 12864). */
+  async gateExecutions(auth: AuthContext, state?: string) {
+    await this.read(auth);
+    const st = state && ["pending_manual", "completed", "cancelled"].includes(state) ? state : null;
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_gate_executions_json(${st}::text) AS j`,
+    );
+  }
+
   /** GET /pmo/gate-due */
   async gateDue(auth: AuthContext) {
     await this.read(auth);

@@ -1430,10 +1430,22 @@ export class PmoFeaturesService extends PmoInitiationContextService {
       }).strict()).max(1000).optional(),
     }).strict(), raw);
     await this.settings(auth);
+    // PMO-05: stored pmo.value_control (infra_readiness + health_index only
+    // after 12863) merged over the constant defaults; the retired
+    // control_tower/early_warning/reprioritization sections live in
+    // pmo.predictive_control / pmo.reprioritization.
+    const storedRows = await this.door.queryRows<{ j: Record<string, unknown> | null }[]>`
+      SELECT (SELECT value FROM public.settings WHERE key = 'pmo.value_control') AS j`.catch(() => []);
+    const storedVc = (storedRows[0]?.j ?? {}) as Record<string, unknown>;
+    const valueControlCfg = { ...VALUE_CONTROL_SETTINGS,
+      infra_readiness: { ...VALUE_CONTROL_SETTINGS.infra_readiness,
+        ...((storedVc.infra_readiness as Record<string, unknown> | undefined) ?? {}) },
+      health_index: { ...VALUE_CONTROL_SETTINGS.health_index,
+        ...((storedVc.health_index as Record<string, unknown> | undefined) ?? {}) } };
     const tower = b.tower;
     const roi = b.value ? roiPct(b.value.total_benefit, b.value.total_cost) : null;
     return {
-      settings: VALUE_CONTROL_SETTINGS,
+      settings: valueControlCfg,
       ...(b.value ? {
         value: {
           roi_pct: roi,

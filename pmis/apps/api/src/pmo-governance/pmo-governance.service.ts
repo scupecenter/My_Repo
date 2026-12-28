@@ -101,10 +101,28 @@ export class PmoGovernanceService {
     }
     return this.one(Prisma.sql`SELECT admin_save_pmo_governance_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS result`);
   }
+  /** PMO-14: governance writes need a PMO approve/edit right (dashboard
+   * approve or edit grant, or admin.settings edit) — a PMO manager no
+   * longer needs admin.settings. Separation of duties stays in the rules. */
+  private async requirePmoWrite(auth: AuthContext) {
+    if (await this.access.isAdmin("admin.settings", "edit")) return;
+    if (await this.access.hasGrant(auth, "dashboard", "approve")) return;
+    if (await this.access.hasGrant(auth, "dashboard", "edit")) return;
+    throw new ProblemException(403, "action_forbidden",
+      { detail: "You need a PMO approve/edit right (dashboard approve/edit) for governance writes." });
+  }
   private async requireEnabled() {
     const s = await this.settingsRaw();
     if (!s.settings.enabled) throw new ProblemException(404, "not_found", { detail: "PMO governance is off." });
     return s.settings;
+  }
+  /** PMO-13 test-a-decision: resolve one kind/amount against the matrix. */
+  async authorityRoute(auth: AuthContext, kind: string, amount?: string, currency?: string) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const amt = amount === undefined || amount === "" ? null
+      : parse(z.coerce.number().min(0), amount);
+    return resolveAuthority(await this.authorityMatrix(),
+      { kind, amount: amt, currency: currency ?? null, schedule_delta_days: null });
   }
   async listBusinessCases(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard"); const cfg = await this.requireEnabled();
@@ -114,7 +132,7 @@ export class PmoGovernanceService {
       health: businessCaseHealth({ ...b, today }, cfg.business_case) })) };
   }
   async saveBusinessCase(_auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit"); await this.requireEnabled();
+    await this.requirePmoWrite(_auth); await this.requireEnabled();
     const b = parse(businessCaseBody, raw);
     return this.one(Prisma.sql`SELECT pmo_business_case_save(${JSON.stringify(b)}::jsonb) AS result`);
   }
@@ -129,7 +147,7 @@ export class PmoGovernanceService {
     return { items: rows.map((r) => ({ ...r, gate: readinessGate({ checks: r.checks ?? {}, evidence_links: r.evidence_links }, cfg.readiness_require_all) })) };
   }
   async saveReadiness(_auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit"); const cfg = await this.requireEnabled();
+    await this.requirePmoWrite(_auth); const cfg = await this.requireEnabled();
     const b = parse(readinessBody, raw);
     const saved = await this.one<JsonRow>(Prisma.sql`SELECT pmo_readiness_save(${JSON.stringify(b)}::jsonb) AS result`);
     return { ...saved, gate: readinessGate(b, cfg.readiness_require_all) };
@@ -141,7 +159,7 @@ export class PmoGovernanceService {
     return { items: rows, coverage: assuranceCoverage(rows, today) };
   }
   async saveAssurance(_auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit"); await this.requireEnabled();
+    await this.requirePmoWrite(_auth); await this.requireEnabled();
     const b = parse(assuranceBody, raw);
     const errors = assuranceErrors({ ...b, assured_by: b.assured_by ?? null, assured_at: b.assured_at ?? null, outcome: b.outcome ?? null, conditions: b.conditions ?? null });
     if (errors.length) throw new ProblemException(422, "validation_failed", { detail: errors.join(", ") });
@@ -154,7 +172,7 @@ export class PmoGovernanceService {
     return { items: rows, analytics: gateAnalytics(rows), evidence_pack: evidencePackCheck(evidence) };
   }
   async saveDecision(auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit"); await this.requireEnabled();
+    await this.requirePmoWrite(auth); await this.requireEnabled();
     const b = parse(decisionBody, raw);
     const errors = decisionErrors({ id: "", decided_by: auth.user.id, decided_at: new Date().toISOString(), ...b, conditions: b.conditions ?? null });
     if (errors.length) throw new ProblemException(422, "validation_failed", { detail: errors.join(", ") });
@@ -177,7 +195,7 @@ export class PmoGovernanceService {
       scenarios: compareWorkforceScenarios([...byScenario.entries()].map(([name, rs]) => ({ name, rows: rs }))) };
   }
   async saveWorkforce(_auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit"); await this.requireEnabled();
+    await this.requirePmoWrite(_auth); await this.requireEnabled();
     const b = parse(workforceBody, raw);
     return this.one(Prisma.sql`SELECT pmo_workforce_save(${JSON.stringify(b)}::jsonb) AS result`);
   }
@@ -187,7 +205,7 @@ export class PmoGovernanceService {
     return { items: rows.map((g) => ({ ...g, alignment: goalAlignmentScore(g) })) };
   }
   async proposeReprioritization(_auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit"); const cfg = await this.requireEnabled();
+    await this.requirePmoWrite(_auth); const cfg = await this.requireEnabled();
     const b = parse(reprioritizeBody, raw);
     const proposal = reprioritize(b.candidates, b.trigger, cfg.reprioritization);
     const saved = await this.one<JsonRow>(Prisma.sql`SELECT pmo_reprioritization_save(${JSON.stringify({ ...b, proposal })}::jsonb) AS result`);
@@ -198,7 +216,7 @@ export class PmoGovernanceService {
     return { items: await this.one<JsonRow[]>(Prisma.sql`SELECT pmo_reprioritization_json() AS result`) };
   }
   async decideReprioritization(_auth: AuthContext, id: string, raw: unknown) {
-    await this.access.requireAdmin("admin.settings", "edit"); await this.requireEnabled();
+    await this.requirePmoWrite(_auth); await this.requireEnabled();
     const b = parse(decideBody, raw); const pid = parse(uuid, id);
     return this.one(Prisma.sql`SELECT pmo_reprioritization_decide(${pid}::uuid, ${JSON.stringify(b)}::jsonb) AS result`);
   }

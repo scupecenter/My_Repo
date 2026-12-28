@@ -6,6 +6,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useEngineSetting, useSaveEngineSetting } from '@/api/pmoCore';
 
 /**
  * PMO-03 (migration 9795): stage gates with Go/Kill/Hold/Recycle decisions, decision rights that
@@ -93,6 +94,7 @@ export function StageGatesSettings() {
         onSave={(reason) => new Promise<boolean>((res) => set.mutate(
           { target_level: v, reason, version: cur.version },
           { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <GateAssuranceCard />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="stage-gates-dialog" title={t('stageGates.title')}
           busy={set.isPending} error={set.isError ? errText(set.error, t) : null} onSubmit={save}>
@@ -100,5 +102,40 @@ export function StageGatesSettings() {
         </FormDialog>
       )}
     </section>
+  );
+}
+
+/** PMO-05/04: gate assurance card — stored pmo.gate_assurance via the
+ * settings-engine door; evidence_requires_document is the PMO-04 switch. */
+function GateAssuranceCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useEngineSetting('pmo.gate_assurance');
+  const save = useSaveEngineSetting();
+  const [draft, setDraft] = useState<Record<string, unknown>>({});
+  const [reason, setReason] = useState('');
+  const v = { enabled: false, require_independent_assurer: true, assurance_expiry_days: 90,
+    evidence_require_hash: true, evidence_requires_document: false, ...(q.data?.value ?? {}), ...draft };
+  const check = (key: string) => (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={v[key] === true}
+        onChange={(e) => setDraft({ ...draft, [key]: e.target.checked })} />
+      {t(`pmoCore.assurance_${key}`)}</label>);
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="gate-assurance-card">
+      <h3 className="font-semibold">{t('pmoCore.gate_assurance')}</h3>
+      {check('enabled')}{check('require_independent_assurer')}
+      {check('evidence_require_hash')}{check('evidence_requires_document')}
+      <label className="block text-sm">{t('pmoCore.assurance_expiry_days')}
+        <input type="number" min={1} className="input mt-1 block" value={Number(v.assurance_expiry_days ?? 90)}
+          onChange={(e) => setDraft({ ...draft, assurance_expiry_days: Number(e.target.value) })} /></label>
+      <label className="block text-sm">{t('pmoCore.reason')}
+        <input className="input mt-1 block w-full" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <button type="button" className="btn btn-accent" disabled={reason.trim().length < 3 || save.isPending}
+        onClick={() => save.mutate({ key: 'pmo.gate_assurance', value: v, reason: reason.trim(),
+          version: q.data?.version }, { onSuccess: () => toast(t('pmoCore.saved')) })}>
+        {t('pmoCore.save')}</button>
+      {save.isError && <p role="alert" className="text-sm text-lateInk">{errText(save.error, t)}</p>}
+    </div>
   );
 }

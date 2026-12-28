@@ -4,6 +4,7 @@ import { useMe } from '@/api/hooks';
 import { PMO_SETTINGS_AREAS } from './settingsGroups';
 import { SETTINGS_TABS } from './settingsTabs';
 import { deepLinkForSectionId, withSettingHash } from './settingsDeepLink';
+import { PmoAssignmentSettings, ProjectOrchestrationSettings } from './ProjectOrchestrationSettings';
 
 /**
  * The PMO settings landing page (must-have P2-1, hosting the PMO column's landing page): the seven
@@ -41,6 +42,8 @@ export function SettingsPmoPage() {
           </Link>
         ))}
       </div>
+      <ProjectOrchestrationSettings />
+      <PmoAssignmentSettings />
     </div>
   );
 }

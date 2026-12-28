@@ -35,16 +35,39 @@ interface AuthorityMatrixRow {
 }
 export interface AuthorityMatrix { enabled: boolean; rows: AuthorityMatrixRow[] }
 
+/** PMO-13: every role carries its source — committee:<member role> or
+ * system:<system role code>. Legacy bare codes are normalised on read:
+ * committee member roles gain committee:, pmo_manager becomes the real
+ * system role PMO_MANAGER. Unknown codes are refused by
+ * authorityMatrixErrors with their row kind. */
+export const COMMITTEE_MEMBER_ROLES = ["chair", "vice_chair", "member", "sponsor", "pmo_secretary", "presenter", "observer"] as const;
+export const SYSTEM_ROLE_CODES = ["PMO_MANAGER", "SYSTEM_ADMIN", "PROJECT_MANAGER", "PROGRAMME_MANAGER"] as const;
+export function normalizeAuthorityRole(role: string): string {
+  const r = role.trim();
+  if (r.startsWith("committee:") || r.startsWith("system:")) return r;
+  if ((COMMITTEE_MEMBER_ROLES as readonly string[]).includes(r)) return `committee:${r}`;
+  if (r === "pmo_manager") return "system:PMO_MANAGER";
+  if ((SYSTEM_ROLE_CODES as readonly string[]).includes(r)) return `system:${r}`;
+  return r;
+}
+export function authorityRoleKnown(role: string): boolean {
+  const r = normalizeAuthorityRole(role);
+  if (r.startsWith("committee:")) return (COMMITTEE_MEMBER_ROLES as readonly string[]).includes(r.slice(10));
+  if (r.startsWith("system:")) return (SYSTEM_ROLE_CODES as readonly string[]).includes(r.slice(7));
+  return false;
+}
+const normRoles = (roles: string[]): string[] => [...new Set(roles.map(normalizeAuthorityRole))];
+
 const row = (kind: AuthorityDecisionKind, over: Partial<AuthorityMatrixRow> = {}): AuthorityMatrixRow => ({
-  kind, approver_roles: ["pmo_manager"], recommender_roles: ["pmo_secretary"],
-  notify_roles: ["sponsor", "pmo_secretary"], max_amount: null, currency: null,
+  kind, approver_roles: ["system:PMO_MANAGER"], recommender_roles: ["committee:pmo_secretary"],
+  notify_roles: ["committee:sponsor", "committee:pmo_secretary"], max_amount: null, currency: null,
   max_schedule_days: 14, tolerance_pct: 0, always_committee: false, ...over,
 });
 export const DEFAULT_AUTHORITY_MATRIX: AuthorityMatrix = {
   enabled: false,
   rows: AUTHORITY_DECISION_KINDS.map((k) => row(k,
     k === "gate_pmbok" || k === "gate_prince2" || k === "gate"
-      ? { always_committee: true, approver_roles: ["chair"], max_schedule_days: null }
+      ? { always_committee: true, approver_roles: ["committee:chair"], max_schedule_days: null }
       : {})),
 };
 
@@ -56,6 +79,9 @@ export function authorityMatrixErrors(m: AuthorityMatrix): string[] {
     if (seen.has(r.kind)) errors.push(`duplicate_kind:${r.kind}`);
     seen.add(r.kind);
     if (!r.approver_roles.length) errors.push(`approver_required:${r.kind}`);
+    for (const role of [...r.approver_roles, ...r.recommender_roles, ...r.notify_roles]) {
+      if (!authorityRoleKnown(role)) errors.push(`unknown_role:${r.kind}:${role}`);
+    }
     if (r.max_amount != null && !(r.max_amount >= 0)) errors.push(`max_amount_invalid:${r.kind}`);
     if (r.max_amount != null && !r.currency) errors.push(`currency_required:${r.kind}`);
     if (r.max_schedule_days != null && !(r.max_schedule_days >= 0)) errors.push(`max_schedule_days_invalid:${r.kind}`);
@@ -71,7 +97,11 @@ export function mergeAuthorityMatrix(stored: Partial<AuthorityMatrix> | null | u
   for (const r of stored?.rows ?? []) if (!byKind.has(r.kind)) byKind.set(r.kind, r);
   return {
     enabled: stored?.enabled === true,
-    rows: DEFAULT_AUTHORITY_MATRIX.rows.map((d) => ({ ...d, ...(byKind.get(d.kind) ?? {}), kind: d.kind })),
+    rows: DEFAULT_AUTHORITY_MATRIX.rows.map((d) => {
+      const merged = { ...d, ...(byKind.get(d.kind) ?? {}), kind: d.kind };
+      return { ...merged, approver_roles: normRoles(merged.approver_roles),
+        recommender_roles: normRoles(merged.recommender_roles), notify_roles: normRoles(merged.notify_roles) };
+    }),
   };
 }
 
@@ -87,7 +117,7 @@ export function resolveAuthority(
   input: { kind: string; amount?: number | null; currency?: string | null; schedule_delta_days?: number | null },
 ): AuthorityResolution {
   const r = matrix.rows.find((x) => x.kind === input.kind)
-    ?? row("other", { always_committee: true, approver_roles: ["chair"] });
+    ?? row("other", { always_committee: true, approver_roles: ["committee:chair"] });
   const base = {
     kind: input.kind, enabled: matrix.enabled, approver_roles: r.approver_roles,
     recommender_roles: r.recommender_roles, notify_roles: r.notify_roles,
