@@ -17,6 +17,9 @@ export class OmOperationsController {
   @Get("board")
   board(@Auth() auth: AuthContext) { return this.svc.board(auth); }
 
+  @Get("assets")
+  assets(@Query("site_id") siteId: string) { return this.svc.assetsForSite(siteId); }
+
   @Post("faults")
   createFault(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.createFault(auth, body); }
 

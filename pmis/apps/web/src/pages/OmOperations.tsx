@@ -6,7 +6,7 @@ import {
   useOmDeletePmPlan, useOmDeletePtw, useOmDeleteRunbook, useOmDeleteTicket,
   useOmDeleteWindow, useOmEnergySummary, useOmFault, useOmNocEvent, useOmOncall,
   useOmOncallAck, useOmPermit, useOmPermitsBoard, useOmPmGenerate, useOmPmPlan,
-  useOmPtw, useOmRunbook, useOmSkill, useOmSlaSweep, useOmTelemetryDegradationSweep,
+  useOmAssets, useOmPtw, useOmRunbook, useOmSkill, useOmSlaSweep, useOmTelemetryDegradationSweep,
   useOmTelemetryReading, useOmTransition, useOmWindow,
 } from "@/api/omOperations";
 import { useRegions, useSites } from "@/api/sites";
@@ -33,6 +33,8 @@ export function OmOperations() {
   const [tab, setTab] = useState<Tab>("tickets");
   const [regionId, setRegionId] = useState("");
   const [siteId, setSiteId] = useState("");
+  const [assetId, setAssetId] = useState("");
+  const assets = useOmAssets(siteId);
   const sites = useSites(
     { q: "", region_id: regionId, scenario: "", overall_status: "", stage_code: "" },
     !!regionId,
@@ -148,6 +150,14 @@ export function OmOperations() {
         <section aria-label={t("omops.tab_tickets")}>
           <h2>{t("omops.new_fault")}</h2>
           {regionSite}
+          <label>{t("omops.asset")}
+            <select value={assetId} onChange={(e) => setAssetId(e.target.value)} data-testid="om-fault-asset">
+              <option value="">{t("omops.select")}</option>
+              {(assets.data?.items ?? []).map((a) => (
+                <option key={a.id} value={a.id}>{a.label}{a.asset_type ? ` — ${a.asset_type}` : ""}</option>
+              ))}
+            </select>
+          </label>
           <label>{t("omops.fault_title")} <input value={title} onChange={(e) => setTitle(e.target.value)} /></label>
           <label>{t("omops.priority")}
             <select value={priority} onChange={(e) => setPriority(e.target.value)}>
@@ -163,6 +173,7 @@ export function OmOperations() {
             onClick={() => fault.mutate({
               title, region_id: Number(regionId), priority, work_type: workType,
               source_ref: `OM-${Date.now()}`, ...(siteId ? { site_id: siteId } : {}),
+              ...(assetId ? { asset_id: assetId } : {}),
             })}>
             {t("omops.create_wo")}
           </button>

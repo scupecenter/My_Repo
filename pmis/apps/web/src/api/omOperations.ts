@@ -105,3 +105,8 @@ export const useOmDeletePtw = () => useOmMutation<string>(
   (id) => api.del(`/om/operations/ptw/${id}`));
 export const useOmDeleteWindow = () => useOmMutation<string>(
   (id) => api.del(`/om/operations/windows/${id}`));
+
+export interface OmAssetOption { id: string; label: string; asset_type: string | null }
+export const useOmAssets = (siteId: string) =>
+  useQuery({ queryKey: ["om-assets", siteId], enabled: !!siteId,
+    queryFn: () => api.get<{ items: OmAssetOption[] }>(`/om/operations/assets?site_id=${encodeURIComponent(siteId)}`) });

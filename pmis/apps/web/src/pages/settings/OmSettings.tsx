@@ -85,7 +85,12 @@ export function OmSettings({ section }: { section: string }) {
   const items = (registry.data?.items ?? []).filter((i) => i.key.startsWith('om.'));
   const inSection = items.filter((i) => i.editor.section === `om/${section}`);
   const wizard = async () => {
-    for (const key of WIZARD_KEYS) {
+    // REL-11: the wizard also turns on the PTW and connector section keys,
+    // so a clean install ends with permits and connectors working too.
+    const extra = items
+      .filter((i) => ['om/permits-ptw', 'om/connectors'].includes(i.editor.section ?? ''))
+      .map((i) => i.key);
+    for (const key of [...WIZARD_KEYS, ...extra]) {
       const item = items.find((i) => i.key === key);
       if (!item) continue;
       await save.mutateAsync({
@@ -107,7 +112,9 @@ export function OmSettings({ section }: { section: string }) {
           </button>
           <h3>{t('omset.readiness')}</h3>
           <ul>
-            {WIZARD_KEYS.map((key) => {
+            {[...WIZARD_KEYS, ...items
+              .filter((i) => ['om/permits-ptw', 'om/connectors'].includes(i.editor.section ?? ''))
+              .map((i) => i.key)].map((key) => {
               const item = items.find((i) => i.key === key);
               const on = item ? currentObject(item).enabled === true : false;
               return <li key={key}><span className="mono">{key}</span>: {on ? t('omset.on') : t('omset.off')}</li>;

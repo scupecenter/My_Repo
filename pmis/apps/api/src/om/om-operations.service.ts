@@ -69,6 +69,13 @@ export class OmOperationsService {
   }
 
   /** GET /om/operations/board: tickets, PM dues, NOC events and on-call inside the caller's custody scope. */
+  /** GET /om/operations/assets?site_id= (REL-10, 12937): fault asset picker. */
+  async assetsForSite(siteId: string) {
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`
+      SELECT om_assets_for_site_json(${siteId}::uuid) AS j`.catch(() => [{ j: { items: [] } }]);
+    return r[0]?.j ?? { items: [] };
+  }
+
   async board(auth: AuthContext) {
     await this.access.requireModuleView(auth, "corrective_work_orders");
     const s = await this.settings();
