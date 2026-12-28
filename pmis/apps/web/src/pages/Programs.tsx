@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useAttachProgramProject, useCreateProgram, useDetachProgramProject, usePrograms, type Program } from '@/api/programs';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { OmMetricsPanel } from '@/components/OmMetricsPanel';
 
 /**
  * Programs (Master item 189): the optional grouping/oversight layer over
@@ -20,6 +22,7 @@ export function Programs() {
   const detach = useDetachProgramProject();
   const [form, setForm] = useState({ portfolio_id: '', code: '', name_ar: '', name_en: '', reason: '' });
   const [projectId, setProjectId] = useState<Record<string, string>>({});
+  useUnsavedGuard({ scope: 'pages', dirty: Object.values(form).some((v) => v.trim() !== ''), label: L('Programs', 'البرامج') });
   if (q.isLoading) return <LoadingSkeleton testid="programs-loading" />;
   if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} testid="programs-error" />;
   const items: Program[] = q.data.items;
@@ -73,6 +76,7 @@ export function Programs() {
                 {L('Attach project', 'ضم مشروع')}</button>
             </div>
           </section>))}
+      <OmMetricsPanel />
     </div>
   );
 }

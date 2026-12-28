@@ -1,5 +1,5 @@
--- 12928_gecol_hlc_link_parity
--- Mirror: db/sql/12928_gecol_hlc_link_parity.sql (byte-identical).
+-- 999650_gecol_hlc_link_parity
+-- Mirror: db/sql/999650_gecol_hlc_link_parity.sql (byte-identical).
 -- MRG-05 port of ah71b/gecol-hlc-link-parity 889b98750a55 (ex-4176/4178/4179 combined).
 -- 4176_gecol_link_pr: grid power gets the auto-derived procurement link optical fiber has (AH-71 G-B11).
 -- Mirror: db/sql/4176_gecol_link_pr.sql (kept identical to prisma/migrations/4176_gecol_link_pr/migration.sql).
@@ -119,8 +119,8 @@ COMMENT ON TABLE gecol_pr_links IS '4178 (AH-71 G-B13): the Procurement requests
 CREATE TRIGGER a_reg_backstop BEFORE INSERT OR UPDATE OR DELETE ON gecol_pr_links FOR EACH ROW EXECUTE FUNCTION reg_backstop();
 ALTER TABLE gecol_pr_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gecol_pr_links FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_select ON gecol_pr_links FOR SELECT USING (app_region_read(false, region_id));
-CREATE POLICY rls_seed_write ON gecol_pr_links FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY rls_select ON gecol_pr_links FOR SELECT  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (app_region_read(false, region_id));
+CREATE POLICY rls_seed_write ON gecol_pr_links FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The required Procurement requests of a site (no scope filter, Q56)
@@ -370,8 +370,11 @@ BEGIN
     FOREACH f IN ARRAY ARRAY['gecol_pr_view(uuid)', 'gecol_set_pr_links(uuid,integer,uuid[])'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gecol_pr_links FROM pmis_app;
-    GRANT SELECT ON gecol_pr_links TO pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gecol_pr_links FROM sham_app, pmis_app;
+    GRANT SELECT ON gecol_pr_links TO sham_app, pmis_app;
   END IF;
 END $$;
 
@@ -384,10 +387,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
     GRANT SELECT, UPDATE ON public.gecol_pr_links TO pmis_reset_owner;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gecol_pr_links FROM sham_app;
-    GRANT SELECT ON gecol_pr_links TO sham_app;
-  END IF;
+
 END $$;
 
 -- 4179_hlc_gecol_link_pick: a user-picked procurement link sticks (AH-71 G-B14).

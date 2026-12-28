@@ -1,8 +1,8 @@
--- 12927_programs_core
--- Mirror: db/sql/12927_programs_core.sql (byte-identical).
+-- 999649_programs_core
+-- Mirror: db/sql/999649_programs_core.sql (byte-identical).
 -- MRG-05 port; see header below.
--- 12927_programs_core (MRG-05 port of feat/programs-core 91c76749821c, ex-999750): Programs core and security.
--- Mirror: db/sql/12927_programs_core.sql (kept byte-identical).
+-- 999649_programs_core (MRG-05 port of feat/programs-core 91c76749821c, ex-999750): Programs core and security.
+-- Mirror: db/sql/999649_programs_core.sql (kept byte-identical).
 --
 -- WHAT ALREADY EXISTS (verified on main 49e8f2d3c07f, so nothing is rebuilt):
 --   pmo_programmes (9690: portfolio_id FK to pmo_portfolios, code, name_ar, name_en,
@@ -43,7 +43,7 @@
 -- On-Premise, project_id + contractors + FORCE RLS + signed licence; no
 -- tenant_id, no SaaS metering. Additive, safe to repeat, drops no trigger,
 -- weakens no baseline or guard, edits no applied migration.
--- 12927 allocated to MRG-05; verified free on main and carrier trees (no search API).
+-- 999649 allocated to MRG-05; verified free on main and carrier trees (no search API).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -529,7 +529,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,

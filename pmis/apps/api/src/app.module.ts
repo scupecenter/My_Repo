@@ -408,10 +408,10 @@ import { MeetingsController } from './meetings/meetings.controller';
 import { MeetingsService } from './meetings/meetings.service';
 import { MessagesService } from './messages/messages.service';
 import { PortfoliosController } from './portfolios/portfolios.controller';
-import { ProgramsController } from './programs/programs.controller'; // MRG-05 12927
-import { ProgramsService } from './programs/programs.service'; // MRG-05 12927
-import { OmMetricsController } from './om/om-metrics.controller'; // MRG-05 12929
-import { OmMetricsService } from './om/om-metrics.service'; // MRG-05 12929
+import { ProgramsController } from './programs/programs.controller'; // MRG-05 999649
+import { ProgramsService } from './programs/programs.service'; // MRG-05 999649
+import { OmMetricsController } from './settings/om-metrics.controller'; // MRG-05 999652
+import { OmMetricsService } from './om/om-metrics.service'; // MRG-05 999652
 import { PortfoliosService } from './portfolios/portfolios.service';
 import { SitesController } from './sites/sites.controller';
 import { SitesService } from './sites/sites.service';
@@ -578,8 +578,8 @@ GuestAccessController,
       // 0.15.430 (own line)
       // 0.15.1220 (own line)
       PortfoliosController, // 0.15.4253 (own line)
-      ProgramsController, // MRG-05 12927 (own line)
-      OmMetricsController, // MRG-05 12929 (own line)
+      ProgramsController, // MRG-05 999649 (own line)
+      OmMetricsController, // MRG-05 999652 (own line)
       // 0.15.4682 (own line)
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
@@ -726,8 +726,8 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       PortfoliosService, // 0.15.4253 (own line)
-      ProgramsService, // MRG-05 12927 (own line)
-      OmMetricsService, // MRG-05 12929 (own line)
+      ProgramsService, // MRG-05 999649 (own line)
+      OmMetricsService, // MRG-05 999652 (own line)
       DashboardSiteComplexityService, // 0.15.4682 (own line)
       StageTimesService, // 0.15.482 (own line)
       KnowledgeService, // 0.15.8603 (own line)

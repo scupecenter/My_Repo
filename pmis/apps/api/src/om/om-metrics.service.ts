@@ -25,7 +25,7 @@ const period = z.object({
 });
 const projectOnly = z.object({ project_id: uuidSchema }).strict();
 
-/** O&M metrics (12929, PR6): Uptime/MTTR/MTBF/SLA/DLP aging. Off by default.
+/** O&M metrics (999652, PR6): Uptime/MTTR/MTBF/SLA/DLP aging. Off by default.
  * Formulas live once in om_metrics_compute; doors enforce Report Center /
  * reports / exports scope from the O&M operations carrier. */
 @Injectable()

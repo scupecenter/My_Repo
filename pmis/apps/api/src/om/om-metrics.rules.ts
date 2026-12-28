@@ -1,4 +1,4 @@
-/** O&M metrics (12929, PR6): approved formulas, mirrored for display/tests.
+/** O&M metrics (999652, PR6): approved formulas, mirrored for display/tests.
  * The database (om_metrics_compute) is the one computation that stores numbers. */
 
 export interface OmMetricsInput {

@@ -374,6 +374,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| user_role_assignment_programs | KEEP | Carrier #4546 table: configuration/state, kept by a reset. |
 | report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
 | report_certifications | Certified reports and their terms (migration 10321); kept. |
 | report_certification_log | Certification history (migration 10321); kept. |
@@ -718,6 +719,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Reason |
 |---|---|
+| om_metric_snapshots | DELETE | Carrier #4546 table: project data, deleted with the kpi part. |
+| gecol_pr_links | DELETE | Carrier #4546 table: project data, deleted with the gecol part. |
+| program_target_benefits | DELETE | Carrier #4546 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
 | task_instances | Site tasks. |

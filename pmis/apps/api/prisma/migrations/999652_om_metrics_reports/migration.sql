@@ -1,10 +1,10 @@
--- 12929_om_metrics_reports
--- Mirror: db/sql/12929_om_metrics_reports.sql (byte-identical).
+-- 999652_om_metrics_reports
+-- Mirror: db/sql/999652_om_metrics_reports.sql (byte-identical).
 -- MRG-05 port of feat/om6-metrics-reports-999742 (metrics half only; operations half is in #4463).
--- 12929_om_metrics_reports (O&M PR6 of 8): Uptime / MTTR / MTBF / SLA
+-- 999652_om_metrics_reports (O&M PR6 of 8): Uptime / MTTR / MTBF / SLA
 -- compliance / DLP aging and reports, computed from the PR5 fault ledger
 -- (the O&M operations carrier) and the existing warranty_dlp register. OFF by default.
--- Mirror: db/sql/12929_om_metrics_reports.sql (kept byte-identical).
+-- Mirror: db/sql/999652_om_metrics_reports.sql (kept byte-identical).
 --
 -- APPROVED FORMULAS (one definition, in om_metrics_compute; the API rules
 -- file mirrors them for display only and never recomputes a stored number):
@@ -30,7 +30,7 @@
 -- period replaces the snapshot and is audited. AI can_execute hard false.
 -- On-premise; project_id NOT NULL; no tenant/SaaS; no trigger dropped.
 -- Dependency: stacked on PR5 (the O&M operations carrier); O&M core PR1-PR4 not on main, see the O&M operations carrier.
--- 12929 verified free on main ab8e521fad8e and in migration-reservations.md
+-- 999652 verified free on main ab8e521fad8e and in migration-reservations.md
 -- 2026-12-26; sorts after the O&M operations carrier and before the 9997 policy sweep.
 
 SELECT set_config('app.region_ids', '*', true);
@@ -38,7 +38,7 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('om.metrics',
         '{"version": 0, "enabled": false, "uptime_target_pct": 99.5, "dlp_aging_days": [30, 60, 90], "ai": {"can_execute": false}}'::jsonb,
-        'O&M metrics (12929): switch (off by default), uptime target percent and DLP aging bucket edges in days. AI can_execute stays false. Changed only through admin_save_om_metrics.',
+        'O&M metrics (999652): switch (off by default), uptime target percent and DLP aging bucket edges in days. AI can_execute stays false. Changed only through admin_save_om_metrics.',
         now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -63,8 +63,8 @@ INSERT INTO public.settings_registry
   ('om.metrics', 'data', 'object',
    '{"version": 0, "enabled": false, "uptime_target_pct": 99.5, "dlp_aging_days": [30, 60, 90], "ai": {"can_execute": false}}'::jsonb,
    'admin_save_om_metrics', '/admin/settings/operations/om-metrics',
-   'O&M metrics (12929): switch (off by default), uptime target, DLP aging buckets; AI can_execute hard false.',
-   'om metrics (12929): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
+   'O&M metrics (999652): switch (off by default), uptime target, DLP aging buckets; AI can_execute hard false.',
+   'om metrics (999652): key seeded and declared in the same carrier, after the 9639 settings registry', now(), ARRAY['global'],
    '{"required_keys":["version","enabled","uptime_target_pct","dlp_aging_days","ai"]}'::jsonb,
    '{"control":"json","section":"operations/om-metrics","label_en":"O&M metrics","label_ar":"مؤشرات الصيانة","order":120}'::jsonb,
    '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS public.om_metric_snapshots (
 );
 CREATE INDEX IF NOT EXISTS om_metric_snapshots_project_idx
   ON public.om_metric_snapshots (project_id, period_to DESC);
-COMMENT ON TABLE public.om_metric_snapshots IS '12929: stored Uptime/MTTR/MTBF/SLA/DLP-aging snapshots per project and period; definer doors only.';
+COMMENT ON TABLE public.om_metric_snapshots IS '999652: stored Uptime/MTTR/MTBF/SLA/DLP-aging snapshots per project and period; definer doors only.';
 
 DO $$
 DECLARE r text;
@@ -316,6 +316,63 @@ END $$;
 
 INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
 SELECT 'om_metrics_applied', 'setting', 'om.metrics',
-        jsonb_build_object('migration', 12929, 'enabled', false, 'ai_can_execute', false),
-        'Migration 12929: O&M Uptime/MTTR/MTBF/SLA compliance/DLP aging with approved formulas and reports; off by default.'
+        jsonb_build_object('migration', 999652, 'enabled', false, 'ai_can_execute', false),
+        'Migration 999652: O&M Uptime/MTTR/MTBF/SLA compliance/DLP aging with approved formulas and reports; off by default.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_metrics_applied');
+
+-- data_reset classification (union repair): every table this carrier creates
+-- has a decision in data_reset_plan() and docs/ops/data-reset.md, patched in
+-- place (0361/99965 pattern), never redefined from an old base. Delete tables
+-- take the first places in data_reset_core's delete order (children first).
+DO $$
+DECLARE def text; t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['user_role_assignment_programs'] LOOP
+    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+    IF position('''' || t || '''' IN def) = 0 THEN
+      IF position('''automation_flows''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flows anchor was not found'; END IF;
+      def := replace(def, '''automation_flows''', '''automation_flows'', ''' || t || '''');
+      EXECUTE def;
+    END IF;
+  END LOOP;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''program_target_benefits''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''program_target_benefits'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''program_target_benefits''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''program_target_benefits'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''gecol_pr_links''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''gecol_pr_links'', ''delete'', ''gecol'', ''ARRAY[''''gecol'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''gecol_pr_links''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''gecol_pr_links'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''om_metric_snapshots''' IN def) = 0 THEN
+    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
+    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''om_metric_snapshots'', ''delete'', ''kpi'', ''ARRAY[''''kpi'''']''),');
+    EXECUTE def;
+  END IF;
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''om_metric_snapshots''' IN def) = 0 THEN
+    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
+    def := replace(def, '''task_delay_periods''', '''om_metric_snapshots'', ''task_delay_periods''');
+    EXECUTE def;
+  END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.program_target_benefits TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.user_role_assignment_programs TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.gecol_pr_links TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.om_metric_snapshots TO sham_reset_owner'; END IF; END $$;

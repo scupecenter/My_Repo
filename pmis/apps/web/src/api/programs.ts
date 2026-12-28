@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 
-export interface ProgramProject { project_id: string; code: string; name_en: string; name_ar: string | null; status: string }
+interface ProgramProject { project_id: string; code: string; name_en: string; name_ar: string | null; status: string }
 export interface Program {
   id: string; portfolio_id: string; code: string; name_ar: string | null; name_en: string;
   description: string | null; program_manager_id: string | null; sponsor_id: string | null;
@@ -11,7 +11,7 @@ export interface Program {
   target_benefits: string[]; projects: ProgramProject[]; project_count: number;
   my_roles: string[]; row_version: number;
 }
-export interface ProgramCreate {
+interface ProgramCreate {
   reason: string; portfolio_id: string; code: string; name_ar?: string; name_en: string;
   description_ar?: string; description_en?: string;
   program_manager_id?: string | null; sponsor_id?: string | null;
