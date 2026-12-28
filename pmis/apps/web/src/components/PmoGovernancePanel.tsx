@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AuthorityMatrixEditor, type AuthorityMatrix } from "@/components/AuthorityMatrixEditor";
 import { refOptions, usePmoRefs } from "@/api/pmoFeatureBoards";
-import { usePmoCoreAction } from "@/api/pmoCore";
+import { useEngineSetting, usePmoCoreAction, useSaveEngineSetting } from "@/api/pmoCore";
 import { errText } from "@/components/FormDialog";
 import { useGovernanceDecide, useGovernanceSection, useGovernanceSettings, useGovernanceSettingsSave } from "@/api/pmoGovernance";
 
@@ -21,6 +21,8 @@ export function PmoGovernancePanel() {
   const decide = useGovernanceDecide();
   const refs = usePmoRefs();
   const coreAct = usePmoCoreAction();
+  const readinessCfg = useEngineSetting("pmo.readiness");
+  const saveEngine = useSaveEngineSetting();
   const [matrix, setMatrix] = useState<AuthorityMatrix | null>(null);
   const [readinessForm, setReadinessForm] = useState({ subject_key: "", site_id: "", grid_power: false, optical_fiber: false, materials: false, permits: false });
   const [assuranceForm, setAssuranceForm] = useState({ gate_key: "", criterion_key: "", submitted_by: "", assured_by: "", outcome: "assured" });
@@ -57,6 +59,15 @@ export function PmoGovernancePanel() {
             authority_matrix: matrix ?? s.authority_matrix ?? { enabled: false, rows: [] } } }); }}>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" defaultChecked={s.enabled} data-testid="pmo-gov-enabled" />{t("pmoGovernance.enabled")}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="readiness_require_all" defaultChecked={s.readiness_require_all} />{t("pmoGovernance.readiness_require_all")}</label>
+        <label className="flex items-center gap-2 text-sm" data-testid="pmo-gov-enforce-on-air">
+          <input type="checkbox"
+            checked={readinessCfg.data?.value?.enforce_on_air === true}
+            disabled={saveEngine.isPending}
+            onChange={(e) => saveEngine.mutate({
+              key: "pmo.readiness",
+              value: { ...(readinessCfg.data?.value ?? {}), enforce_on_air: e.target.checked },
+              reason: "PMO-14 readiness On-Air enforcement switch",
+            })} />{t("pmoGovernance.enforce_on_air")}</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="require_human_approval" defaultChecked={s.reprioritization?.require_human_approval} />{t("pmoGovernance.require_human_approval")}</label>
         {num("discount_rate_pct", t("pmoGovernance.discount_rate"), s.discount_rate_pct)}
         {num("cost_of_delay_per_week_pct", t("pmoGovernance.cost_of_delay_rate"), s.cost_of_delay_per_week_pct)}

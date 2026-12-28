@@ -21371,6 +21371,7 @@
     "note": "Business-case appraisal, readiness gate, gate assurance, decision register, workforce, goals alignment and reprioritization. Off by default; an admin only chooses, activates and adds data.",
     "enabled": "Enable PMO governance",
     "readiness_require_all": "Readiness requires every check",
+    "enforce_on_air": "Block On-Air until readiness is complete",
     "require_human_approval": "Reprioritization needs human approval",
     "discount_rate": "Discount rate %",
     "cost_of_delay_rate": "Cost of delay per week %",
