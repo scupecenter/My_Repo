@@ -38,7 +38,7 @@ DO $$ BEGIN
                   AND tablename = 'automation_flow_task_runs'
                   AND policyname = 'automation_flow_task_runs_door') THEN
     CREATE POLICY automation_flow_task_runs_door ON public.automation_flow_task_runs
-       TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_actor() IS NOT NULL
+       TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '')
       WITH CHECK (public.app_actor() IS NOT NULL
              OR coalesce(public.app_ctx_get('job_name'), '') <> '');
