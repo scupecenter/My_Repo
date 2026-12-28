@@ -2,6 +2,7 @@ import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import { z } from 'zod';
 import { redactSensitive } from './ai-interface';
+import { askModelHostAllowlisted } from '../common/host-allowlist';
 
 /**
  * N-140 "Ask" stage B (migration 3220, contract 0.15.3220; unified 3240): the local-model tier's
@@ -28,9 +29,9 @@ const TIMEOUT_MS = 15_000;
 
 const MAX_RESPONSE_BYTES = 1_000_000;
 
-/** Exact hosts an operator allowlisted for a legitimate private/on-prem target (env ASK_MODEL_HOST_ALLOWLIST, comma-separated). */
+/** Exact hosts the operator allowlisted for a legitimate private/on-prem target (ASK_MODEL_HOST_ALLOWLIST via APP_CONFIG). */
 function hostAllowlisted(host: string): boolean {
-  return (process.env.ASK_MODEL_HOST_ALLOWLIST ?? '').split(',').map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean).includes(host.toLowerCase());
+  return askModelHostAllowlisted(host);
 }
 
 function isPrivateAddress(address: string): boolean {
@@ -118,7 +119,7 @@ async function guardedHttps(url: string, init: { method?: string; headers?: Reco
 /** The prompt body: the question plus the semantic layer the model may use (built-in catalogue fields of the screen). */
 export function modelPayload(question: string, fields: { key: string; type: string; label_en: string }[]): Record<string, unknown> {
   return {
-    task: 'sham_ask_query',
+    task: 'workspace_ask_query',
     instruction:
       'Answer with JSON only. Either {"none": true, "note": "why"} when the question has no reliable answer over these fields, ' +
       'or {"screen": "sites", "filter": {"op": "and", "items": [conditions]}, "note": "one short line"}: a filter tree of the listed ' +

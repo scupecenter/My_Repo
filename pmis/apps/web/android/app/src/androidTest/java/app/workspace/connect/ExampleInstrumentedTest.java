@@ -1,4 +1,4 @@
-package app.sham.connect;
+package app.workspace.connect;
 
 import static org.junit.Assert.*;
 
@@ -21,6 +21,6 @@ public class ExampleInstrumentedTest {
         // Context of the app under test.
         Context appContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
-        assertEquals("app.sham.connect", appContext.getPackageName());
+        assertEquals("app.workspace.connect", appContext.getPackageName());
     }
 }

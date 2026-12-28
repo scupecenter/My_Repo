@@ -107,7 +107,7 @@ services:
     environment:
       SERVER_NAME: ${SERVER_NAME:-localhost}
       PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-443}
-      CSP_MODE: ${CSP_MODE:-report-only}
+      CSP_MODE: ${CSP_MODE:-enforce}
     ports:
       - "${HTTP_PORT:-80}:8080"
       - "${HTTPS_PORT:-443}:8443"

@@ -346,7 +346,7 @@ export class SecurityCompletionService {
     const dispatchProbeStatuses: number[] = [];
     for (const workflow of ['mobile-android.yml', 'mobile-ios.yml']) {
       const r = await probe('POST', `${repoPath}/actions/workflows/${workflow}/dispatches`,
-        { ref: `sham-pat-verify-${randomBytes(8).toString('hex')}` });
+        { ref: `workspace-pat-verify-${randomBytes(8).toString('hex')}` });
       dispatchProbeStatuses.push(r.status);
       if (r.status === 422) break;
     }

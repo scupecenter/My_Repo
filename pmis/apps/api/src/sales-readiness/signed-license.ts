@@ -1,6 +1,7 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { trustAnchors } from "../common/trust-anchors";
 
 /**
  * Vendor-signed license (migration 9968, protection item 1). The license document is
@@ -55,12 +56,19 @@ const KEY_CANDIDATES = [
   "../../../tools/install/trusted-update-key.pub",
 ];
 
-/** The vendor public key PEM, or null when only the release-packaging placeholder is present. */
-export function loadVendorPublicKey(env: NodeJS.ProcessEnv = process.env): string | null {
-  const inline = env.SHAM_VENDOR_PUBLIC_KEY_PEM?.trim();
+/**
+ * The vendor public key PEM, or null when only the release-packaging
+ * placeholder is present. Production reads the operator trust anchors
+ * installed from loadConfig at bootstrap (never an admin setting: a
+ * settings writer must not move the trust root); an explicit env object is
+ * honoured for tests.
+ */
+export function loadVendorPublicKey(env?: NodeJS.ProcessEnv): string | null {
+  const inline = (env ? env.SHAM_VENDOR_PUBLIC_KEY_PEM : trustAnchors().vendorPublicKeyPem)?.trim();
   if (inline) return inline.includes("BEGIN PUBLIC KEY") ? inline : null;
-  const paths = env.SHAM_VENDOR_PUBLIC_KEY_PATH
-    ? [env.SHAM_VENDOR_PUBLIC_KEY_PATH]
+  const configuredPath = env ? env.SHAM_VENDOR_PUBLIC_KEY_PATH : trustAnchors().vendorPublicKeyPath;
+  const paths = configuredPath
+    ? [configuredPath]
     : KEY_CANDIDATES.map((p) => join(process.cwd(), p));
   for (const path of paths) {
     if (!existsSync(path)) continue;
@@ -181,10 +189,11 @@ const MANIFEST_CANDIDATES = [
  * caller falls back to the integrity status field in the protection settings.
  */
 export function integrityManifestStatus(
-  env: NodeJS.ProcessEnv = process.env,
+  env?: NodeJS.ProcessEnv,
 ): { status: string; detail: string; checked_at: string | null; source: string } | null {
-  const paths = env.SHAM_INTEGRITY_MANIFEST_PATH
-    ? [env.SHAM_INTEGRITY_MANIFEST_PATH]
+  const configuredPath = env ? env.SHAM_INTEGRITY_MANIFEST_PATH : trustAnchors().integrityManifestStatusPath;
+  const paths = configuredPath
+    ? [configuredPath]
     : MANIFEST_CANDIDATES.map((p) => join(process.cwd(), p));
   for (const path of paths) {
     if (!existsSync(path)) continue;

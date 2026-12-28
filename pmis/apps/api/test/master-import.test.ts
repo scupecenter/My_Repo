@@ -107,7 +107,7 @@ async function fixture(): Promise<Fixture> {
 }
 
 describe('legacy Master import: identification, preview and the comparison report (Q1, Q211)', () => {
-  it('identifies the file by its sheets and headers, compares every cell with Sham EPM, writes nothing, keeps the original and logs the use', async () => {
+  it('identifies the file by its sheets and headers, compares every cell with Workspace, writes nothing, keeps the original and logs the use', async () => {
     const admin = await plainAdmin(app, db);
     const f = await fixture();
     const buf = await masterFile([
@@ -126,10 +126,10 @@ describe('legacy Master import: identification, preview and the comparison repor
     const d = await diffsOf(admin.api, run.id);
     const one = (col: string, code = f.site.code) => d.find((x) => x.master_col === col && x.site_code === code);
     // a typed task column that differs: applicable through the batch flow
-    expect(one('AO')).toMatchObject({ kind: 'diff', reason: 'value_differs', applicable: true, master_value: '2026-02-03', sham_value: null, source_ref: 'Master!5', field: 'B4:actual_date' });
+    expect(one('AO')).toMatchObject({ kind: 'diff', reason: 'value_differs', applicable: true, master_value: '2026-02-03', workspace_value: null, source_ref: 'Master!5', field: 'B4:actual_date' });
     expect(one('AM')).toMatchObject({ kind: 'diff', reason: 'value_differs', master_value: 'Eng Legacy' });
     // a calculated column is compared with the cached Master value, never applied
-    expect(one('V')).toMatchObject({ kind: 'diff', reason: 'calculated', applicable: false, master_value: '2026-01-05', sham_value: '2026-01-02' });
+    expect(one('V')).toMatchObject({ kind: 'diff', reason: 'calculated', applicable: false, master_value: '2026-01-05', workspace_value: '2026-01-02' });
     // the region goes through the alias table (Q10): "WM Area" is the site's region; an unknown value is an exception
     expect(one('E')).toBeUndefined();
     expect(one('E', f.other.code)).toMatchObject({ kind: 'exception', reason: 'region_alias_unknown', master_value: 'Nowhere Area' });
@@ -141,7 +141,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect((await diffsOf(admin.api, run.id, '&kind=exception')).every((x) => x.kind === 'exception')).toBe(true);
     expect((await diffsOf(admin.api, run.id, `&site_code=${f.other.code}`)).every((x) => x.site_code === f.other.code)).toBe(true);
 
-    // nothing changed in Sham EPM
+    // nothing changed in Workspace
     expect(await taskRow(db, f.b4)).toMatchObject({ state: 'open', actual_date: null });
     // the use is audited and in the System Log; the original is kept as uploaded
     const au = await q<{ after: Record<string, any> }>(db, `SELECT after FROM audit_log WHERE action = 'master_import.preview' AND entity_id = $1`, [run.id]);
