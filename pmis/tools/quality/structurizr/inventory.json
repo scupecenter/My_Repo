@@ -152,8 +152,8 @@
   "prismaMigrations": 1132,
   "dbSqlFiles": 1133,
   "duplicateMigrationNumberGroups": 3,
-  "openapiPaths": 2508,
-  "openapiOperations": 3107,
+  "openapiPaths": 2509,
+  "openapiOperations": 3108,
   "settingsControllersOutsideSettings": [],
   "ratchet": {
     "rawQueryFiles": 243,
