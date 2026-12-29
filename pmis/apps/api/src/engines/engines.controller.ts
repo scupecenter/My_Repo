@@ -14,9 +14,9 @@ export class EnginesController {
   constructor(private readonly engines: EnginesService) {}
 
   @Get('switches')
-  switches(@Auth() _auth: AuthContext) {
+  switches(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
     void _auth;
-    return this.engines.switches();
+    return this.engines.switches(query);
   }
 
   @Get('status')
