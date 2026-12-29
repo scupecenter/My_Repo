@@ -676,7 +676,7 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef(
     'public.ext_setting_save(text,boolean,jsonb,text,boolean,text)'::regprocedure);
-  IF position('trust-only' IN def) > 0 THEN
+  IF position('trust_require_chain' IN def) > 0 THEN
     RETURN;
   END IF;
   IF position('IF p_enabled AND p_kind <> ''release''' IN def) = 0 THEN
@@ -685,7 +685,7 @@ BEGIN
   def := replace(def,
     'IF p_enabled AND p_kind <> ''release''',
     'IF p_enabled AND p_kind <> ''release'' AND NOT (p_kind = ''esign'''
-    || ' AND coalesce(p_config ->> ''base_url'', '''') = '''' -- trust-only'
+    || ' AND coalesce(p_config ->> ''base_url'', '''') = '''''
     || ' AND ((p_config ->> ''trust_require_chain'') = ''true'''
     || ' OR (p_config ->> ''trust_require_timestamp'') = ''true'''
     || ' OR (p_config ->> ''trust_require_ocsp'') = ''true'''

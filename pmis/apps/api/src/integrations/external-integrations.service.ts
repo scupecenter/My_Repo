@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { createHash, createHmac, createPrivateKey, hkdfSync, randomBytes, randomUUID, sign as cryptoSign, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, createPrivateKey, randomBytes, randomUUID, sign as cryptoSign, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
