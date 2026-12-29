@@ -163,6 +163,10 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   connector_maintenance: 'hourly connector maintenance tick owns its renewals',
   connector_self_healing: 'self-healing tick owns its probes',
   field_assignment_lifecycle: 'runs inside the daily pass',
+  om_sla: '5-minute SLA sweep tick owns its at-risk/breached stamps (12840)',
+  om_pm_generate: 'daily PM generation tick owns its catch-up (12840)',
+  om_permits_expiry: 'daily lease/permit expiry tick (12840)',
+  om_telemetry: 'hourly telemetry degradation tick (12840)',
 };
 
 /** Retryable = registered in job_registry AND backed by a real runner. */
