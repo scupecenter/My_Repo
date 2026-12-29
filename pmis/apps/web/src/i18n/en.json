@@ -22417,7 +22417,7 @@
     "record_title": "Linked projects"
   },
   "trust.sealed_keys": "Sealed signing and vendor keys",
-  "trust.excel_signing_key": "Excel template signing key",
+  "trust.excel_signing_key": "Spreadsheet template signing key",
   "trust.vendor_public_key": "Vendor public key PEM",
   "trust.license_public_key": "Licence public key PEM",
   "trust.title": "Trust and signing",

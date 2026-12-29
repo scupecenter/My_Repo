@@ -1176,6 +1176,7 @@ describe('hybrid mode list', () => {
       'GET /trust/status', 'POST /trust/keys', 'POST /trust/keys/rotate', 'POST /trust/keys/revoke', 'POST /trust/oauth/clients', 'POST /trust/oauth/clients/revoke',
       'POST /trust/oauth/token', 'POST /trust/oauth/test', 'POST /trust/devices/revoke', 'POST /trust/devices/wipe-report',
       'POST /trust/settings', 'POST /trust/key-provider/test', 'POST /trust/secrets/wipe',
+      'POST /trust/seal/setup', 'POST /trust/seal/unlock', 'POST /trust/seal/lock',
       'POST /trust/vc/issue', 'POST /trust/vc/verify', 'POST /trust/vc/test',
       'GET /pmo-requests', 'GET /pmo-requests/:id/letter', 'GET /pmo-requests/dashboard', 'GET /settings/pmo-cycle',
       'POST /daily-plans/:date/regions/:region_id/generate-requests', 'POST /daily-plans/:date/regions/:region_id/sites/:site_id/needs',

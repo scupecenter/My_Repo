@@ -55,6 +55,7 @@ describe('ARC-06 envelope DEK/KEK (decision 806)', () => {
     const stored = await encryptSecretEnvelope('excel_signing', 'signing-key-material', p1.activeRef(),
       (dek) => p1.wrapDek(dek, 'excel_signing', p1.activeRef()));
     // Rotate: same file now current=2 (both versions present during overlap).
+    chmodSync(path, 0o600); // 0400 file: owner must re-open write access before rewriting
     writeFileSync(path, JSON.stringify({
       key_id: 'trust-kek', current_version: 2,
       keys: { 1: k1.toString('base64'), 2: k2.toString('base64') },
@@ -69,6 +70,7 @@ describe('ARC-06 envelope DEK/KEK (decision 806)', () => {
       .resolves.toBe('signing-key-material');
     // After dropping v1 from the file, the old envelope is unreadable and
     // the re-wrapped one still opens: rotation completed with no downtime.
+    chmodSync(path, 0o600);
     writeFileSync(path, JSON.stringify({
       key_id: 'trust-kek', current_version: 2, keys: { 2: k2.toString('base64') },
     }));

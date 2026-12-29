@@ -22417,7 +22417,7 @@
     "record_title": "المشاريع المرتبطة"
   },
   "trust.sealed_keys": "مفاتيح التوقيع والمورد المختومة",
-  "trust.excel_signing_key": "مفتاح توقيع قوالب إكسل",
+  "trust.excel_signing_key": "مفتاح توقيع قوالب جداول البيانات",
   "trust.vendor_public_key": "المفتاح العام للمورد PEM",
   "trust.license_public_key": "المفتاح العام للترخيص PEM",
   "trust.title": "الثقة والتوقيع",
