@@ -7,7 +7,7 @@ import { WHERE_USED } from "./settingsWhereUsed";
 import { SETTINGS_TABS } from "./settingsTabs";
 import { buildSettingDeepLink } from "./settingsDeepLink";
 
-export interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
+interface SettingsHit { tab: string; section: string | null; to: string; haystack: string }
 
 /** Lowercase, tatweel and spaces folded, so a typed word matches inside a label. */
 export const fold = (s: string): string => s.toLowerCase().replace(/\u0640/g, "").replace(/\s+/g, " ").trim();

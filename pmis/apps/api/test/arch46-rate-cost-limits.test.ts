@@ -5,7 +5,8 @@ import { hardCostRefusal } from '../src/ai/ai-platform-context';
 
 /**
  * ARCH46-25: a general rate limit and AI cost caps that an admin can raise or
- * remove (0 = no limit) from Settings, with the exceedance refused before the
+ * tighten from Settings (0 falls back to the shipped default, never removes
+ * the rate cap; AI cost caps keep 0 = no cap), with the exceedance refused before the
  * work runs. Pure/unit level; the guard and gate wiring is in session.guard /
  * ai.service and the durable counters are rate_limit_events / ai_calls.
  */
@@ -15,7 +16,7 @@ describe('general rate limit settings (ARCH46-25)', () => {
     expect(OPS_LIMIT_DEFAULTS['rate.global_ip_per_minute']).toBe(6000);
   });
 
-  it('plans one durable window per identity, and 0 removes that limit', () => {
+  it('plans one durable window per identity; 0 falls back to the shipped default, tighter values hold', () => {
     resetLimits();
     expect(globalRatePlan('user-1', '203.0.113.7')).toEqual([
       { key: 'global:user:user-1', limit: 1200 },
@@ -23,10 +24,13 @@ describe('general rate limit settings (ARCH46-25)', () => {
     ]);
     applyLimits({ 'rate.global_per_minute': 0, 'rate.global_ip_per_minute': 50 },
       ['rate.global_per_minute', 'rate.global_ip_per_minute']);
-    expect(globalRatePlan('user-1', '203.0.113.7')).toEqual([{ key: 'global:ip:203.0.113.7', limit: 50 }]);
+    expect(globalRatePlan('user-1', '203.0.113.7')).toEqual([
+      { key: 'global:user:user-1', limit: 1200 },
+      { key: 'global:ip:203.0.113.7', limit: 50 },
+    ]);
     applyLimits({ 'rate.global_per_minute': 5, 'rate.global_ip_per_minute': 0 },
       ['rate.global_per_minute', 'rate.global_ip_per_minute']);
-    expect(globalRatePlan(null, '203.0.113.7')).toEqual([]);
+    expect(globalRatePlan(null, '203.0.113.7')).toEqual([{ key: 'global:ip:203.0.113.7', limit: 6000 }]);
     expect(globalRatePlan('user-1', null)).toEqual([{ key: 'global:user:user-1', limit: 5 }]);
     resetLimits();
   });

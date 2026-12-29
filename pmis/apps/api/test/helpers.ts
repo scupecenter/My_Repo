@@ -35,14 +35,14 @@ export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
     webPush: { enabled: false, publicKey: '', privateKey: '', subject: '' },
     storage: { driver: 'local', localDir: TEST_STORAGE_DIR },
     fileEnc: parseMasterKeys({ FILE_ENC_KEY: TEST_FILE_ENC_KEY, FILE_ENC_KEY_ID: 'k1' }),
-    scan: { mode: 'off', host: '127.0.0.1', port: 3310, timeoutMs: 5000, onFailure: 'fail_closed' },
+    scan: { mode: 'clamd', socket: process.env.TEST_CLAMD_SOCKET, host: '127.0.0.1', port: 3310, timeoutMs: 5000, onFailure: 'fail_closed' },
+    // The /dashboard cache is off in the suites: many change data straight in the database and read again. test/dashboard-cache.test.ts overrides it.
+    dashboardCacheTtlMs: 0,
     ...over,
   };
 }
 
 export async function startApp(over: Partial<AppConfig> = {}): Promise<NestExpressApplication> {
-  // The /dashboard cache (30 s) is off in the suites: many of them change data straight in the database and read the dashboard again. test/dashboard-cache.test.ts sets its own value.
-  process.env.DASHBOARD_CACHE_TTL_MS ??= '0';
   const app = await createApp(testConfig(over), { logger: false });
   await app.init();
   return app;
@@ -184,7 +184,7 @@ export async function releaseExternalIntegrationsLock(c: PgClient): Promise<void
 
 /** Every external-integration kind back to the shipped default: release on, the rest off, empty config, no secret. */
 export async function resetExternalIntegrations(api: Api, reason: string): Promise<void> {
-  for (const kind of ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive']) {
+  for (const kind of ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'calendar', 'zoom', 'google_meet', 'sharepoint', 'onedrive']) {
     // 'release' ships enabled (ext_settings_json COALESCE), every other kind ships off.
     const off = await api.call('put', `/settings/integrations/external/${kind}`,
       { enabled: kind === 'release', config: {}, clear_secret: true, reason });
@@ -584,7 +584,7 @@ let ipSeq = randomInt(1, 200);
 export class Api {
   token: string | undefined;
   csrf: string | undefined;
-  /** Pending sign-in cookie (sham_2fa): the password was right, the code or the enrolment is still to do. */
+  /** Pending sign-in cookie (workspace_2fa): the password was right, the code or the enrolment is still to do. */
   pending: string | undefined;
   readonly ip: string;
 
@@ -594,7 +594,7 @@ export class Api {
 
   raw(method: 'get' | 'post' | 'patch' | 'delete' | 'put', path: string): request.Test {
     const t = request(this.app.getHttpServer())[method](`${API}${path}`).set('X-Forwarded-For', this.ip);
-    if (this.token) t.set('Cookie', `sham_session=${this.token}`);
+    if (this.token) t.set('Cookie', `workspace_session=${this.token}`);
     return t;
   }
 
@@ -615,8 +615,8 @@ export class Api {
     if (res.status === 200) {
       this.token = tokenFromSetCookie(res);
       this.csrf = res.body.csrf_token;
-      const p = setCookies(res).find((x) => x.startsWith('sham_2fa='));
-      if (p) this.pending = p.split(';')[0]!.slice('sham_2fa='.length);
+      const p = setCookies(res).find((x) => x.startsWith('workspace_2fa='));
+      if (p) this.pending = p.split(';')[0]!.slice('workspace_2fa='.length);
     }
     return res;
   }
@@ -624,7 +624,7 @@ export class Api {
   /** A call that carries the pending sign-in cookie instead of a session. */
   pendingCall(path: string, body?: unknown, cookie: string | undefined = this.pending): request.Test {
     const t = request(this.app.getHttpServer()).post(`${API}${path}`).set('X-Forwarded-For', this.ip);
-    if (cookie) t.set('Cookie', `sham_2fa=${cookie}`);
+    if (cookie) t.set('Cookie', `workspace_2fa=${cookie}`);
     return t.send((body ?? {}) as object);
   }
 
@@ -645,8 +645,8 @@ export function setCookies(res: request.Response): string[] {
 }
 
 function tokenFromSetCookie(res: request.Response): string | undefined {
-  const c = setCookies(res).find((x) => x.startsWith('sham_session='));
-  return c ? c.split(';')[0]!.slice('sham_session='.length) : undefined;
+  const c = setCookies(res).find((x) => x.startsWith('workspace_session='));
+  return c ? c.split(';')[0]!.slice('workspace_session='.length) : undefined;
 }
 
 /** The latest new-device code mailed to the account (0292), for the parallel-suite fallback in loggedIn. */

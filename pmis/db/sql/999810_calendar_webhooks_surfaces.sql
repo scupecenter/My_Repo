@@ -330,3 +330,24 @@ BEGIN
       calendar_webhook_channels_delete(text, uuid), calendar_webhook_channel_delete(text), calendar_report() TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset coverage: calendar_webhook_channels is KEEP (provider push
+-- channel/subscription rows, token hashes only; the full calendar delete
+-- removes them, a project data reset never reads or wipes them).
+-- data_reset_plan() is patched in place and idempotently next to
+-- calendar_connections (docs/ops/data-reset.md carries the same decision).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''calendar_webhook_channels''' IN def) = 0 THEN
+    IF position('''calendar_connections''' IN def) > 0 THEN
+      def := replace(def, '''calendar_connections''', '''calendar_connections'', ''calendar_webhook_channels''');
+    ELSE
+      RAISE EXCEPTION 'data_reset_plan: the calendar_connections anchor was not found';
+    END IF;
+    EXECUTE def;
+  END IF;
+END $$;
+
+GRANT SELECT, UPDATE ON public.calendar_webhook_channels TO pmis_reset_owner;

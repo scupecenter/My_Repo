@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { calendarGoogleEventId, calendarOutlookNextLink } from '../src/integrations/external-integrations.service';
-import { adminApi, grantProfile, loggedIn, makeUser, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import { adminApi, grantProfile, loggedIn, makeUser, resetExternalIntegrations, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import { calendarFingerprint, calendarMappedField, calendarOauthParts, extActivationProof, integrationEncKeys, EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 // The provider is unreachable in tests (bad key, 502), so a successful test
@@ -23,10 +23,17 @@ let db: Pg;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  const { api } = await adminApi(app, db);
+  await resetExternalIntegrations(api, 'calendar sync test');
 });
 afterAll(async () => {
-  await app.close();
-  await db.end();
+  try {
+    const { api } = await adminApi(app, db);
+    await resetExternalIntegrations(api, 'calendar sync test');
+  } finally {
+    await app.close();
+    await db.end();
+  }
 });
 
 const GOOGLE_KEY = JSON.stringify({ client_email: 'cal@test.iam.gserviceaccount.com', private_key: '-----BEGIN PRIVATE KEY-----\ninvalid\n-----END PRIVATE KEY-----\n' });
@@ -198,8 +205,8 @@ describe('calendar sync integration (9993)', () => {
 
   it('delete wipes config, secret, links, connections and outbox and nothing revives', async () => {
     const { api } = await adminApi(app, db);
-    await db.query(`INSERT INTO automation_event_outbox (dedupe_key, source, event, subject)
-      VALUES ('calendar:push:delete-me', 'calendar', 'calendar_push', '{}'::jsonb)
+    await db.query(`INSERT INTO automation_event_outbox (dedupe_key, source, event, subject, subject_key)
+      VALUES ('calendar:push:delete-me', 'calendar', 'calendar_push', '{}'::jsonb, 'calendar:push:delete-me')
       ON CONFLICT (dedupe_key) DO NOTHING`);
     const deleted = await api.call('delete', '/settings/integrations/external/calendar', { reason });
     expect(deleted.status).toBe(200);

@@ -62,7 +62,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const CELL = 'border:1px solid #8a8a8a;padding:4px 6px;vertical-align:top;font-family:Calibri,Arial,sans-serif;font-size:11pt';
 const HEAD = `${CELL};background:#d9e2f3;font-weight:bold`;
 
-export interface EmailTable { title: string; tab: DailyPlanTab; rows: DailyPlanRow[] }
+interface EmailTable { title: string; tab: DailyPlanTab; rows: DailyPlanRow[] }
 
 /** One table as HTML that pastes cleanly into Outlook (inline styles only, line breaks as <br>). */
 function tableHtml(t: EmailTable): string {
