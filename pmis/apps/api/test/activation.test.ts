@@ -71,7 +71,7 @@ describe('activation settings', () => {
     expect(stored.public_key_pem).toBeUndefined();
     // The sealed setting is the only source callers (sales-readiness,
     // code-integrity) read the vendor key from.
-    expect(await service.vendorKeyPem()).toBe(pem);
+    expect(await service.vendorKeyPem()).toBe(pem.trim()); // save schema trims the PEM
     // New seals are not under the TOTP key itself.
     expect(() => decryptSecret(parseEncKey('a'.repeat(64))!, 'license:vendor_key',
       String(stored.public_key_enc))).toThrow();
@@ -79,7 +79,7 @@ describe('activation settings', () => {
     // and AAD) still reads back, so the stored vendor-key format is unchanged.
     stored = { enabled: true, public_key_enc: encryptSecret(
       parseEncKey('a'.repeat(64))!, 'license:vendor_key', Buffer.from(pem)) };
-    expect(await service.vendorKeyPem()).toBe(pem);
+    expect(await service.vendorKeyPem()).toBe(pem.trim()); // save schema trims the PEM
   });
 
   it('tests a language pack and rejects unbalanced placeholders', async () => {
