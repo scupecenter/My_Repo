@@ -9,6 +9,7 @@ import {
 import { errText } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
+import { Table } from "@/components/Table";
 
 /** PMO-01: /pmo/control/:tab — a rendered screen for every PMO feature
  * switch. Each family lists, creates and acts through its existing
@@ -203,7 +204,7 @@ function FamilyBoard({ tab, fam }: { tab: PmoControlTab; fam: Family }) {
       {!list.data && <QueryFallback queries={[list]} testid={`pmo-control-loading-${fam.key}`} />}
       {list.data && rows.length === 0 && <p className="text-sm text-mute">{t("pmoCore.empty")}</p>}
       {rows.length > 0 && (
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <div className="overflow-x-auto"><Table caption={t(`pmoCore.family_${fam.key}`)} className="w-full text-sm">
           <thead><tr>{cols.map((c) => <th key={c} className="text-start">{c}</th>)}<th /></tr></thead>
           <tbody>{rows.map((r, i) => (
             <tr key={String(r.id ?? i)} data-testid={`pmo-control-row-${fam.key}`}>
@@ -223,7 +224,7 @@ function FamilyBoard({ tab, fam }: { tab: PmoControlTab; fam: Family }) {
                   </button>))}
               </td>
             </tr>))}
-          </tbody></table></div>
+          </tbody></Table></div>
       )}
       {(fam.create || editing) && (
         <div className="grid gap-2 sm:grid-cols-3">

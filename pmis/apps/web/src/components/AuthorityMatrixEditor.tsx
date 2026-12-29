@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { refOptions, usePmoRefs } from "@/api/pmoFeatureBoards";
 import { usePmoCoreGet } from "@/api/pmoCore";
+import { Table } from "@/components/Table";
 
 /** PMO-13: authority matrix table editor — kind, approver/recommender/
  * notify role multi-selects with source (committee:/system:), amount,
@@ -72,7 +73,7 @@ export function AuthorityMatrixEditor({ value, onChange }: {
         ))}
       </div>
       {users.length === 0 && <p role="alert" className="text-sm text-lateInk">{t("pmoCore.role_no_user_warn")}</p>}
-      <div className="overflow-x-auto"><table className="w-full text-sm">
+      <div className="overflow-x-auto"><Table caption={t("pmoCore.matrix_enabled")} className="w-full text-sm">
         <thead><tr>
           <th className="text-start">{t("pmoCore.kind")}</th><th>{t("pmoCore.approvers")}</th>
           <th>{t("pmoCore.recommenders")}</th><th>{t("pmoCore.notify")}</th>
@@ -96,7 +97,7 @@ export function AuthorityMatrixEditor({ value, onChange }: {
             <td><input type="checkbox" checked={r.always_committee}
               onChange={(e) => edit(i, { always_committee: e.target.checked })} /></td>
           </tr>))}</tbody>
-      </table></div>
+      </Table></div>
       <div className="flex flex-wrap items-end gap-2" data-testid="authority-test-decision">
         <h3 className="font-semibold">{t("pmoCore.test_decision")}</h3>
         <select className="input" value={test.kind} onChange={(e) => setTest({ ...test, kind: e.target.value })}>
