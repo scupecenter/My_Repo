@@ -52033,7 +52033,7 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Recorded messages and statuses } }
+      responses: { '200': { description: Recorded messages and statuses }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' } }
   /notifications/inbound/telegram:
     post:
       operationId: inboundTelegram
@@ -52043,7 +52043,7 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Recorded message } }
+      responses: { '200': { description: Recorded message }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' } }
   /notifications/inbound/sms:
     post:
       operationId: inboundSms
@@ -52053,12 +52053,12 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Recorded message } }
+      responses: { '200': { description: Recorded message }, '400': { $ref: '#/components/responses/BadRequest' }, '401': { $ref: '#/components/responses/Unauthorized' } }
   /notifications/inbound/settings:
     get:
       operationId: inboundSettings
       summary: Inbound messaging settings (config, sealed-secret presence and test fingerprint; no secret shown)
-      responses: { '200': { description: Settings with has_secret and fingerprint } }
+      responses: { '200': { description: Settings with has_secret and fingerprint }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
     put:
       operationId: inboundSettingsSave
       summary: Save inbound settings (SMPP TLS optional, certificate verified); secrets are write-only and sealed in the integration vault, enabling requires a fingerprint-matched Test Connection
@@ -52082,17 +52082,17 @@ paths:
       - name: before_id
         in: query
         schema: { type: string, format: uuid }
-      responses: { '200': { description: Inbound messages with apply state } }
+      responses: { '200': { description: Inbound messages with apply state }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
   /notifications/inbound/test:
     post:
       operationId: inboundTest
       summary: Real Test Connection (Telegram getMe, WhatsApp Graph read, SMPP bind, over TLS when smpp_tls is on) stored with its fingerprint; no secret shown
-      responses: { '200': { description: Per-channel checks and fingerprint } }
+      responses: { '200': { description: Per-channel checks and fingerprint }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
   /notifications/inbound/wipe:
     post:
       operationId: inboundWipe
       summary: Full delete of inbound messaging config and secrets
-      responses: { '200': { description: Wiped, back to OFF } }
+      responses: { '200': { description: 'Wiped, back to OFF' }, '401': { $ref: '#/components/responses/Unauthorized' }, '403': { $ref: '#/components/responses/Forbidden' } }
   /notifications:
     get:
       tags: [notifications]
