@@ -200,8 +200,8 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 ## 5. Appendix: every foreign key (parent, then children)
 
 <!-- generated:fk-appendix:start -->
-Generated from the 1132 migration folders under `pmis/apps/api/prisma/migrations` on main
-(810 tables, 1241 foreign keys) by
+Generated from the 1143 migration folders under `pmis/apps/api/prisma/migrations` on main
+(812 tables, 1242 foreign keys) by
 `pmis/tools/quality/architecture/generate-diagrams.mjs`; CI regenerates it on
 every push to main and fails on drift. The part in brackets is the
 referencing column(s). Do not hand-edit between the markers.
@@ -291,7 +291,7 @@ referencing column(s). Do not hand-edit between the markers.
 - **message_threads**: `connect_thread_contexts` (thread_id), `external_channel_invites` (channel_id), `message_attachments` (thread_id), `message_drafts` (thread_id), `message_participants` (thread_id), `message_pins` (thread_id), `message_reports` (thread_id), `message_task_proposals` (thread_id), `message_thread_prefs` (thread_id), `message_threads` (parent_channel_id), `messages` (thread_id)
 - **messages**: `message_attachments` (message_id), `message_link_hides` (message_id), `message_links` (message_id), `message_pins` (message_id), `message_reactions` (message_id), `message_reads` (message_id), `message_reports` (message_id), `message_task_proposals` (message_id), `message_threads` (root_message_id), `message_versions` (message_id), `messages` (forwarded_from), `messages` (system_message_id)
 - **outbound_deliveries**: `steering_connect_alert_deliveries` (delivery_id)
-- **outbound_destinations**: `outbound_deliveries` (destination_id), `steering_connect_alert_deliveries` (destination_id)
+- **outbound_destinations**: `outbound_deliveries` (destination_id), `outbound_inbound_events` (destination_id), `steering_connect_alert_deliveries` (destination_id)
 - **perf57_records**: `perf57_events` (record_id), `perf57_outbox` (record_id)
 - **permission_profiles**: `access_requests` (profile_id), `field_permissions` (profile_id), `permission_grants` (profile_id), `roles` (default_profile_id), `user_role_assignment_profiles` (profile_id)
 - **plan_freezes**: `plan_freeze_rows` (freeze_id)
