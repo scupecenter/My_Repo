@@ -704,6 +704,14 @@ jobs:
         run: |
           node pmis/tools/checks/check-settings-controllers.mjs
           node --test pmis/tools/checks/check-settings-controllers.test.mjs
+      # Every served /settings operation has a declared fate: wired in
+      # Settings (a production web caller is computed from the code) or
+      # documented api-only with a reason. A new settings route with no
+      # decided fate fails here; no new required check is added.
+      - name: Settings route fates (wired or documented api-only)
+        run: |
+          node pmis/tools/checks/check-settings-route-fates.mjs
+          node --test pmis/tools/checks/check-settings-route-fates.test.mjs
       # Every icon-only button carries an accessible name (ui/IconButton
       # forces aria-label by type; this covers the raw <button> majority).
       - name: Icon-only buttons (accessible name on every one)
