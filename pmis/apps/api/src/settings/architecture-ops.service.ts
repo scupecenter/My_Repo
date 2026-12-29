@@ -11,6 +11,7 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { TickingJobService } from '../platform/ticking-job.service';
 import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
@@ -69,12 +70,13 @@ export class ArchitectureOpsService extends TickingJobService {
     private readonly dashboardCache: DashboardCacheService,
     @Inject(APP_CONFIG) config: AppConfig,
     db: DbService,
+    dbDoor: DbDoorService,
   ) {
     // One 30 s wheel (TickingJobService, the unified scheduler owner):
     // heartbeat + cache poll every tick, governance/SIEM drain every
     // second tick in the worker role. alwaysRun: the heartbeat and the
     // cache poll also run in the api role (jobsEnabled false there).
-    super(db, 'ArchitectureOps', config, 30_000, true);
+    super(db, dbDoor, 'ArchitectureOps', config, 30_000, 'architecture_ops', true);
   }
 
   override onApplicationBootstrap(): void {

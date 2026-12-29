@@ -54,7 +54,7 @@ services:
       PORT: "3000"
       APP_URL: https://${SERVER_NAME:-localhost}${APP_URL_PORT:-}
       COOKIE_SECURE: "true"
-      DATABASE_URL: postgresql://pmis_app:${DB_APP_PASSWORD}@db:5432/${DB_NAME:-sham}
+      DATABASE_URL: postgresql://sham_app:${DB_APP_PASSWORD}@db:5432/${DB_NAME:-sham}
       LOG_HMAC_KEY: ${LOG_HMAC_KEY:?run infra/docker/setup.sh}
       TOTP_ENC_KEY: ${TOTP_ENC_KEY:?run infra/docker/setup.sh}
       # TEST2-09: dedicated key for external-integration secrets; empty on an older .env means the

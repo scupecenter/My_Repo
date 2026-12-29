@@ -13018,14 +13018,19 @@ export interface paths {
     };
     "/engines/switches": {
         parameters: {
-            query?: never;
+            query?: {
+                dry_run?: "user-delete" | "retention";
+                user_id?: string;
+                table?: string;
+                before?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         /**
          * Engine kill-switch, dry-run, background-tick and AI operator-lock state
-         * @description Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default)
+         * @description Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default). With dry_run=user-delete and user_id, or dry_run=retention with table and before, counts the delete/retention impact only and writes nothing.
          */
         get: operations["getEngineSwitches"];
         put?: never;
@@ -13098,7 +13103,12 @@ export interface paths {
     };
     "/engines/status": {
         parameters: {
-            query?: never;
+            query?: {
+                report?: "entity" | "lineage" | "delete-impact";
+                kind?: string;
+                id?: string;
+                table?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -34166,6 +34176,46 @@ export interface paths {
          *     default. Needs `admin.settings` edit.
          */
         post: operations["rollbackSettingValue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every registered settings key with labels, screen, owner and guard state (9999996)
+         * @description Generated from settings_registry: key, group, kind, guarded, label_en, label_ar, section, screen, owner_door, scopes, sensitive. Needs `admin.settings` view. Read only.
+         */
+        get: operations["listSettingsEngineKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings registry coverage counts and central-guard state (9999996)
+         * @description Total, labelled, screened, guarded and owned registry keys, the central-guard trigger count on settings (one), unified domain rows and settings history rows. Needs `admin.settings` view. Read only.
+         */
+        get: operations["getSettingsEngineCoverage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -67649,6 +67699,7 @@ export interface components {
                 /** Format: date-time */
                 processed_at: string | null;
             }[];
+            queue?: components["schemas"]["AutomationQueueContract"];
         };
         AutomationEventReplay: {
             /** @enum {string} */
@@ -67658,6 +67709,20 @@ export interface components {
             source?: string;
             event?: string;
             current_status?: string;
+            /**
+             * Format: uuid
+             * @description The new outbox row id, when a row uuid was replayed (0.15.12734).
+             */
+            id?: string | null;
+        };
+        AutomationQueueContract: {
+            channels: ("automation" | "notification" | "mail" | "integration" | "backup" | "attachment")[];
+            outcomes: ("pending" | "processing" | "done" | "no_listener" | "suppressed" | "dead")[];
+            rows: {
+                channel: string;
+                status: string;
+                n: number;
+            }[];
         };
         AutomationFlowsResponse: {
             rules: components["schemas"]["AutomationFlow"][];
@@ -108437,20 +108502,27 @@ export interface operations {
     };
     getEngineSwitches: {
         parameters: {
-            query?: never;
+            query?: {
+                dry_run?: "user-delete" | "retention";
+                user_id?: string;
+                table?: string;
+                before?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Engine switches state */
+            /** @description Engine switches state, or the dry-run impact counts when dry_run is given */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EngineSwitches"];
+                    "application/json": components["schemas"]["EngineSwitches"] | {
+                        [key: string]: unknown;
+                    };
                 };
             };
             403: components["responses"]["Forbidden"];
@@ -108533,7 +108605,12 @@ export interface operations {
     };
     getEngineStatus: {
         parameters: {
-            query?: never;
+            query?: {
+                report?: "entity" | "lineage" | "delete-impact";
+                kind?: string;
+                id?: string;
+                table?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -145276,6 +145353,54 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSettingsEngineKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registered keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSettingsEngineCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The coverage counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     searchSettingsRegistry: {
