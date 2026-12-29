@@ -235,7 +235,7 @@ DECLARE
 BEGIN
   FOREACH k IN ARRAY ARRAY[coalesce(NEW.key, OLD.key), coalesce(OLD.key, NEW.key)] LOOP
     SELECT * INTO reg FROM public.settings_registry WHERE key = k;
-    IF FOUND AND reg.guarded AND NOT public.app_in_admin_path() THEN
+    IF FOUND AND reg.guarded AND NOT public.app_in_admin_path() AND NOT public.app_is_seeding() THEN
       RAISE EXCEPTION 'permission denied: the setting % changes only through its audited function (central guard, 9999996)', k
         USING ERRCODE = 'insufficient_privilege';
     END IF;
