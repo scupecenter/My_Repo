@@ -323,9 +323,13 @@ describe("inbound messaging 45 surface sync", () => {
   });
   it("settings screen shows the webhook callback paths in both languages", () => {
     const screen = read("../../web/src/components/InboundMessaging.tsx");
-    expect(screen).toContain("/notifications/inbound/whatsapp");
-    expect(screen).toContain("/notifications/inbound/telegram");
-    expect(screen).toContain("/notifications/inbound/sms");
+    expect(screen).toContain("INBOUND_MESSAGING_ENDPOINTS.whatsappWebhook");
+    expect(screen).toContain("INBOUND_MESSAGING_ENDPOINTS.telegramWebhook");
+    expect(screen).toContain("INBOUND_MESSAGING_ENDPOINTS.smsWebhook");
+    const surface = read("../../connectmobile/src/inbound-messaging.ts");
+    expect(surface).toContain("/notifications/inbound/whatsapp");
+    expect(surface).toContain("/notifications/inbound/telegram");
+    expect(surface).toContain("/notifications/inbound/sms");
     for (const lang of ["en", "ar"]) {
       const i18n = JSON.parse(read(`../../web/src/i18n/${lang}.json`)) as Record<string, string>;
       expect(i18n["inboundmsg.webhooks"]).toBeTruthy();
