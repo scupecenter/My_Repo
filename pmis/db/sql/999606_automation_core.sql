@@ -941,8 +941,13 @@ END $fn$ $pmo$;
     BEGIN
       EXECUTE 'CREATE OR REPLACE FUNCTION public.automation_flow_action_errs(p_actions jsonb, p_trigger jsonb)
                RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
-               SET search_path = pg_catalog, public, pg_temp
-               AS $fn$ SELECT public.automation_core_action_errs(p_actions, p_trigger) $fn$';
+               SET search_path = pg_catalog, public
+               AS $fn$
+  -- door rule (9998, tighten only): guard first, original statement after.
+  SELECT public.definer_door_guard(''signed'', ''automation_flow_action_errs'');
+  SELECT public.automation_core_action_errs(p_actions, p_trigger)
+$fn$';
+      EXECUTE 'REVOKE EXECUTE ON FUNCTION public.automation_flow_action_errs(jsonb, jsonb) FROM PUBLIC';
       bound := bound || '"action_validator"'::jsonb;
     EXCEPTION WHEN insufficient_privilege THEN
       bound := bound || '"action_validator_skipped_not_owner"'::jsonb;
