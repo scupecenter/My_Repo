@@ -3,12 +3,12 @@ import { useTranslation } from "react-i18next";
 import {
   useInboundMessages, useInboundReport, useInboundSettings, useInboundTest, useInboundWipe, useSaveInboundSettings,
   type InboundMessageRow, type InboundTestResult,
-} from "../../api/inboundMessaging";
+} from "../api/inboundMessaging";
 import {
   INBOUND_MESSAGING_ENDPOINTS, INBOUND_MESSAGING_LABELS, INBOUND_MESSAGING_PERMISSION_KEY,
   INBOUND_MESSAGING_ROUTE_ID, evaluateInboundTest, inboundMessagingEnabled, inboundMessagingSurface,
   type InboundMessagingLanguage, type InboundMessagingRefusal, type InboundMessagingRequest,
-} from "../../../../connectmobile/src/inbound-messaging";
+} from "../../../connectmobile/src/inbound-messaging";
 
 const SECRET_FIELDS = [
   "whatsapp_app_secret", "whatsapp_verify_token", "whatsapp_access_token",

@@ -8,7 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
-import { InboundMessaging } from './InboundMessaging';
+import { InboundMessaging } from '../../components/InboundMessaging';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 

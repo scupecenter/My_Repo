@@ -1,11 +1,11 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { parseEncKey } from "../common/totp";
-import { makeVault, type Vault } from "../integrations/framework/secret-vault";
+import { vaultForConfig, type Vault } from "../integrations/framework/secret-vault";
 import { problems } from "../common/problem";
 import { APP_CONFIG, type AppConfig } from "../config/config";
-import { DbService } from "../db/db.service";
+import { DbCallService } from "../db/db-call.service";
+import { Prisma } from "../generated/prisma/client";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 import { applyContext } from "../common/context";
 import { createHash } from "node:crypto";
@@ -40,7 +40,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
   private smppNextAt = 0;
 
   constructor(
-    private readonly db: DbService,
+    private readonly calls: DbCallService,
     private readonly access: AccessService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -62,15 +62,15 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
   /** The one integration secret vault (9991), same key ring as every connector. */
   private vault(): Vault {
     try {
-      return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey));
+      return vaultForConfig(this.config);
     } catch {
       throw problems.badRequest("The encryption key is not configured.");
     }
   }
 
   private async settings(): Promise<InboundConfig> {
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-      SELECT inbound_config_get() AS j`;
+    const r = await this.calls.rows<{ j: Record<string, unknown> }>(Prisma.sql`
+      SELECT inbound_config_get() AS j`);
     return inboundConfig(r[0]?.j);
   }
 
@@ -84,8 +84,8 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     values: Partial<Record<InboundSecretName, string>>;
     digests: Record<string, string>;
   }> {
-    const rows = await this.db.tx.$queryRaw<{ name: string; secret_enc: string }[]>`
-      SELECT name, secret_enc FROM inbound_secrets_runtime()`;
+    const rows = await this.calls.rows<{ name: string; secret_enc: string }>(Prisma.sql`
+      SELECT name, secret_enc FROM inbound_secrets_runtime()`);
     const values: Partial<Record<InboundSecretName, string>> = {};
     const digests: Record<string, string> = {};
     const envelope = rows[0]?.secret_enc;
@@ -129,13 +129,13 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     const j = JSON.stringify(msg);
     // Signed job context: the record door emits to the one
     // automation_event_outbox, whose intake requires an actor or a named job.
-    const out = await this.db.client.$transaction(async (tx) => {
+    const out = await this.calls.clientTransaction(async (tx) => {
       await applyContext(tx, {
         ip: null, userAgent: null, requestId: null, via: "job", userId: null,
         jobName: "inbound_messaging",
       });
-      const r = await tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-        SELECT inbound_message_record(${j}::jsonb) AS j`;
+      const r = await this.calls.rowsIn<{ j: Record<string, unknown> }>(tx, Prisma.sql`
+        SELECT inbound_message_record(${j}::jsonb) AS j`);
       return r[0]?.j ?? { ok: false };
     });
     if (out.needs_decision === true) return { ...out, decision: await this.applyDecision(msg, out) };
@@ -153,21 +153,21 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     let ok = false;
     let detail = "";
     try {
-      await this.db.client.$transaction(async (tx) => {
+      await this.calls.clientTransaction(async (tx) => {
         await applyContext(tx, {
           ip: null, userAgent: null, requestId: null, via: "api", userId,
           jobName: "inbound_messaging",
         });
-        await tx.$queryRaw`SELECT reg_transition_record(${recordId}::uuid, ${version}::int,
-          ${action}::text, ${note}::text, false) AS j`;
+        await this.calls.rowsIn(tx, Prisma.sql`SELECT reg_transition_record(${recordId}::uuid, ${version}::int,
+          ${action}::text, ${note}::text, false) AS j`);
       });
       ok = true;
       detail = `${action} applied on ${String(rec.register_key ?? "register")} record ${msg.ref ?? ""}`;
     } catch (e) {
       detail = e instanceof Error ? e.message.split("\n")[0]!.slice(0, 300) : "decision refused";
     }
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`
-      SELECT inbound_apply_result(${String(rec.id)}::uuid, ${ok}::boolean, ${detail}::text) AS j`;
+    const r = await this.calls.rows<{ j: unknown }>(Prisma.sql`
+      SELECT inbound_apply_result(${String(rec.id)}::uuid, ${ok}::boolean, ${detail}::text) AS j`);
     return r[0]?.j;
   }
 
@@ -322,11 +322,11 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
         "Run Test Connection first: enabling requires a fresh (24h) successful test whose fingerprint matches the current configuration.");
     }
     // One atomic door: config + the vault envelope change, or nothing.
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+    const r = await this.calls.rows<{ j: Record<string, unknown> }>(Prisma.sql`
       SELECT inbound_config_save_with_secrets(
         ${JSON.stringify(next)}::jsonb, ${envelope}::text,
         ${vault?.activeKeyId ?? null}::text, ${clearSecrets}::boolean,
-        ${reason}::text) AS j`;
+        ${reason}::text) AS j`);
     void this.reconcileSmpp().catch(() => undefined);
     const saved = inboundConfig(r[0]?.j);
     const after = await this.secretState();
@@ -352,8 +352,8 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
         `https://api.telegram.org/bot${before.telegram_bot_token}/deleteWebhook`, {},
       ).catch(() => undefined);
     }
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`
-      SELECT inbound_wipe(${reason}::text) AS j`;
+    const r = await this.calls.rows<{ j: unknown }>(Prisma.sql`
+      SELECT inbound_wipe(${reason}::text) AS j`);
     await this.smpp?.unbind().catch(() => undefined);
     this.smpp = null;
     this.smppFingerprint = "";
@@ -455,8 +455,8 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     const states = Object.values(checks).map((c) => c.state);
     const ok = states.includes("ok") && !states.includes("failed");
     const fingerprint = inboundFingerprint(cfg, state.digests);
-    await this.db.tx.$queryRaw`
-      SELECT inbound_test_result_save(${fingerprint}::text, ${ok}::boolean) AS j`;
+    await this.calls.rows(Prisma.sql`
+      SELECT inbound_test_result_save(${fingerprint}::text, ${ok}::boolean) AS j`);
     return { ok, checks, enabled: cfg.enabled, fingerprint };
   }
 
@@ -472,8 +472,8 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     if (beforeId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beforeId)) {
       throw problems.badRequest("before_id must be a uuid.");
     }
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`
-      SELECT inbound_messages_list(${limit}::int, ${before ?? null}::timestamptz, ${beforeId ?? null}::uuid) AS j`;
+    const r = await this.calls.rows<{ j: unknown }>(Prisma.sql`
+      SELECT inbound_messages_list(${limit}::int, ${before ?? null}::timestamptz, ${beforeId ?? null}::uuid) AS j`);
     const items = (Array.isArray(r[0]?.j) ? r[0].j : []) as Record<string, unknown>[];
     const last = items[items.length - 1];
     return {
