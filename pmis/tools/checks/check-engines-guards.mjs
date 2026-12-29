@@ -79,8 +79,8 @@ export const BASELINES = {
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history)
-  distinctTriggers: 424, // 423 measured live triggers on the #4529 union with main 89b71f260e8c + 1 pre-guard #3898 backup_connector_objects_outbox_emit (carrier open 2026-12-11, recorded on union with main eec552edaf34) (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145)
-  controllerRoutes: 3094, // measured 3065 on main 2cbcc43baa7a (3061 on 6da8fde545bb + 4 in #4528) + 2 in #4529 (items 336+345) + 27 pre-guard #3898 backup/storage settings routes (carrier open 2026-12-11, recorded on union with main eec552edaf34); shrink-only from here
+  distinctTriggers: 424, // 423 measured live triggers on the #4529 union with main 89b71f260e8c + 1 pre-guard #3898 backup_connector_objects_outbox_emit (carrier open 2026-12-11, recorded on union with main eec552edaf34)
+  controllerRoutes: 3118, // 3067 measured on main 2cbcc43baa7a/#4529 + 24 pre-guard #3345 Marketplace/Updater doors (main a50341c8) + 27 pre-guard #3898 backup/storage settings routes (carrier open 2026-12-11); shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

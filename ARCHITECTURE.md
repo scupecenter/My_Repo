@@ -123,17 +123,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1138, "mirrors": 1138, "models": 246, "enums": 35, "paths": 2551, "operations": 3159, "apiDirs": 139, "webPages": 475, "apiTests": 925, "webTests": 744} -->
-| Fact | Value on 2026-12-27 | Recount |
+<!-- architecture-snapshot: {"migrations": 1143, "mirrors": 1143, "models": 246, "enums": 35, "paths": 2569, "operations": 3181, "apiDirs": 139, "webPages": 475, "apiTests": 929, "webTests": 745} -->
+| Fact | Value on 2026-12-29 | Recount |
 |---|---|---|
-| Prisma migrations | 1138 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1138 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1143 folders, highest `999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1143 files, highest `999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 246 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2551 and 3159 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API paths and operations | 2569 and 3181 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 139 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 475 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 925 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 744 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API test files | 929 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 745 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);
