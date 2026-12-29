@@ -99,13 +99,20 @@ describe('calendar sync integration (9993)', () => {
 
   it('a link to a local row that does not exist is 404; the list carries the recorded connection test', async () => {
     const { api } = await adminApi(app, db);
+    // Self-contained setup: shared calendar state may be reset or rewritten
+    // by other files in the shard between tests.
+    expect((await api.call('put', '/settings/integrations/external/calendar',
+      { enabled: false, config: { calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli' }, secret: SECRET, reason })).status).toBe(200);
+    await seedProof({ calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli' }, GOOGLE_KEY);
+    expect((await api.call('put', '/settings/integrations/external/calendar',
+      { enabled: true, config: { calendar_provider: 'google', calendar_id: 'primary', timezone: 'Africa/Tripoli' }, reason })).status).toBe(200);
     expect((await api.call('post', '/settings/integrations/external/calendar/links',
       { entity_type: 'task', local_id: UNKNOWN_ID, reason })).status).toBe(404);
     expect((await api.call('post', '/settings/integrations/external/calendar/links',
       { entity_type: 'site', local_id: UNKNOWN_ID, reason })).status).toBe(404);
     // Record a connection test in this test itself: sync-log rows are shared
     // state other files in the shard may reset between tests.
-    await api.call('post', '/settings/integrations/external/calendar/test-connection', { reason });
+    expect((await api.call('post', '/settings/integrations/external/calendar/test-connection', { reason })).status).toBe(502);
     const list = await api.call('get', '/settings/integrations/external/calendar/links');
     expect(list.status).toBe(200);
     expect(list.body.items).toEqual([]);
