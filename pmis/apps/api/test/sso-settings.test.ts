@@ -414,7 +414,7 @@ describe('SSO settings (9632)', () => {
     expect(priv.rows[0].ok).toBe(true);
     // employee_id is CHAR(4) (4-digit): pick a free id in the test range, as helpers.makeUser does,
     // and retry if a parallel suite takes it between the check and the insert.
-    let uid = '';
+    let uid!: string;
     for (let attempt = 0; ; attempt++) {
       const free = await db.query(
         `SELECT candidate::text AS id FROM generate_series(1021, 8999) AS candidate
