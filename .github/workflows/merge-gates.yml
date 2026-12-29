@@ -13,6 +13,7 @@ name: Merge gates
 on:
   push:
     branches: [main]
+  pull_request:
   schedule:
     - cron: '23 5 * * *'
   workflow_dispatch:
