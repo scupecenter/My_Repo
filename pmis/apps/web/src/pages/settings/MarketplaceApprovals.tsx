@@ -23,7 +23,7 @@ type Dlg =
 
 /**
  * Settings, Screens, Marketplace approvals (FT-32 PART 2, contract 0.15.5073): the approval workflow of the App Marketplace with role separation
- * (requester, approver, installer), request expiry and withdrawal, and the release records with the scan record (fingerprint, result, date), the
+ * (requester, approver-applier; no separate installer role), request expiry and withdrawal, and the release records with the scan record (fingerprint, result, date), the
  * compatibility check and the recorded rollback. The database enforces every rule; this screen shows who did what and offers only the steps the
  * caller may take. Every change has a reason and an audit row.
  */

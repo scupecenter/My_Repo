@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
+import { ExternalCall } from '../common/decorators';
 
 /** Calendar sync settings (System Admin; migration 9993): links, push, pull, busy times. */
 @Controller('settings/integrations/external/calendar')
@@ -19,12 +20,14 @@ export class CalendarSettingsController {
   }
 
   @Post('links/:id/push')
+  @ExternalCall()
   @HttpCode(200)
   pushLink(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.pushCalendarLink(id, body);
   }
 
   @Post('test-connection')
+  @ExternalCall()
   @HttpCode(200)
   testConnection(@Body() body: unknown) {
     return this.svc.calendarTestConnection(body);
@@ -39,12 +42,14 @@ export class CalendarSettingsController {
   }
 
   @Post('pull')
+  @ExternalCall()
   @HttpCode(200)
   pull(@Body() body: unknown) {
     return this.svc.pullCalendar(body);
   }
 
   @Get('freebusy')
+  @ExternalCall()
   @Header('Cache-Control', 'no-store')
   freeBusy(@Query('time_min') timeMin: string | undefined, @Query('time_max') timeMax: string | undefined) {
     return this.svc.calendarFreeBusy(timeMin, timeMax);
