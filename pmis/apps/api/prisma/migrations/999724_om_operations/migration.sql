@@ -822,3 +822,7 @@ VALUES ('om_operations_applied', 'workflow', NULL,
         jsonb_build_object('migration', 999724, 'can_execute', false,
           'note', 'O&M operations over corrective_work_orders; SLA P1-P4, documented pauses, BREACHED via Outbox; off by default.'),
         'O&M carrier 5/8 (999724): faults/PM/CM/EM, dispatch, SLA, PM plans, skills/safety/runbooks, NOC/on-call evidence.');
+
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('om_operations', 'registers', 96, '999724')
+ON CONFLICT (key) DO NOTHING;

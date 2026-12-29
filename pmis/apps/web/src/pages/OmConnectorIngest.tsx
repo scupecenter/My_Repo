@@ -5,6 +5,7 @@ import {
   useOmResolveUnmapped, useOmUnmapped,
 } from "../api/omConnector";
 import { omConnectorHomeCards } from "../../../connectmobile/src/om-connector";
+import { UnsavedGuard } from "@/lib/unsavedGuard";
 
 const KEYS = ["om.oss_ingestion", "om.snmp_syslog", "om.kafka_mqtt_bridge"] as const;
 
@@ -45,6 +46,8 @@ export function OmConnectorIngest() {
 
   return (
     <section className="card space-y-3 p-4" data-testid="om-connector">
+      <UnsavedGuard scope="settings" label={t("omconn.title")}
+        dirty={Object.keys(draft).length > 0 || Object.values(secrets).some(Boolean)} />
       <h2 className="font-bold">{t("omconn.title")}</h2>
       <p className="text-sm text-mute">{t("omconn.note")}</p>
       <label className="block text-sm">

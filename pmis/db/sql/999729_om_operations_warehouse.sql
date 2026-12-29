@@ -479,3 +479,7 @@ SELECT 'om_operations_applied', 'register', 'corrective_work_orders',
                            'spare_parts', 'warehouse_items.is_spare'),
         'Migration 999729: O&M PM/CM/EM dispatch SLA and spare parts inside Warehouse (no parallel table).'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_operations_applied');
+
+INSERT INTO nav_item_catalogue (key, default_group, ord, added_in)
+VALUES ('om_warehouse', 'registers', 97, '999729')
+ON CONFLICT (key) DO NOTHING;

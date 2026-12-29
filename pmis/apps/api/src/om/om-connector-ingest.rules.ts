@@ -405,9 +405,25 @@ export function sourceAllowed(address: string, allowed: readonly string[]): bool
   return false;
 }
 export function allowedSourcesValid(allowed: unknown): boolean {
+  // Fail-closed syntax: an exact IPv4/IPv6 address or an IPv4 CIDR only.
+  // sourceAllowed alone would accept any bare string as an exact match.
+  const v4 = (v: string): boolean => {
+    const parts = v.split(".");
+    return parts.length === 4
+      && parts.every((part) => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+  };
+  const v6 = (v: string): boolean => /^[0-9a-f:]+$/i.test(v) && v.includes(":")
+    && v.split(":").every((part) => part === "" || /^[0-9a-f]{1,4}$/i.test(part));
   return Array.isArray(allowed) && allowed.length > 0
-    && allowed.every((e) => typeof e === "string" && e.trim()
-      && sourceAllowed(e.trim().split("/")[0] as string, [e.trim()]));
+    && allowed.every((e) => {
+      if (typeof e !== "string" || !e.trim()) return false;
+      const entry = e.trim().replace(/^::ffff:/i, "");
+      const [base, bitsRaw, ...rest] = entry.split("/");
+      if (rest.length > 0 || !base) return false;
+      if (bitsRaw === undefined) return v4(base) || v6(base);
+      const bits = Number(bitsRaw);
+      return v4(base) && Number.isInteger(bits) && bits >= 0 && bits <= 32;
+    });
 }
 
 /** MQTT transport verdict: a sealed password never travels plain TCP. */
