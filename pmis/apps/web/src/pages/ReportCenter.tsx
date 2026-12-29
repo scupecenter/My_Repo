@@ -15,6 +15,7 @@ import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 import { DESIGN48_REPORT22_ROUTE } from '@/api/aiDesign48Report22';
 import { Select } from '@/components/ui/Select';
+import { UpdaterReportPanel } from '@/components/UpdaterSurfacesPanel';
 
 type View = 'table' | 'cards' | 'grouped' | 'chart';
 const VIEWS: View[] = ['table', 'cards', 'grouped', 'chart'];
@@ -119,6 +120,7 @@ export function ReportCenter() {
         {run.isError && <p className="text-lateInk" role="alert" data-testid="rc-error">{t('reportCenter.failed')}</p>}
       </section>
 
+      <UpdaterReportPanel />
       <PmiReportingPanel />
       <ReportExternalSourcesPanel />
       {!!allItems.length && (
