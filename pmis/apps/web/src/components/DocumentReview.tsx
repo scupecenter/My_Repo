@@ -8,7 +8,7 @@ import { useMyProfile } from '@/api/profile';
 import { QueryFallback } from '@/components/States';
 import { Select } from '@/components/ui/Select';
 
-export interface ReviewableFile {
+interface ReviewableFile {
   id: string; version: number; original_name: string;
   uploaded_by?: { id: string; display_name: string } | null;
 }

@@ -125,3 +125,25 @@ test('a six-digit registry row listed twice fails', () => {
   assert.equal(r.code, 1);
   assert.match(r.out, /registry duplicate row: 999945/);
 });
+
+test('seven- and eight-digit guard migrations with mirrors and rows pass (9999998, 99999981)', () => {
+  const r = run(fixture({
+    migrations: ['9999998_workspace_external_name', '99999981_settings_unification_central_guard'],
+    mirrors: ['9999998_workspace_external_name.sql', '99999981_settings_unification_central_guard.sql'],
+    rows: [
+      '| 9999998 | workspace_external_name | #4525 |',
+      '| 99999981 | settings_unification_central_guard | #4529 |',
+    ],
+  }));
+  assert.equal(r.code, 0, r.out);
+});
+
+test('an unreserved seven-digit migration fails', () => {
+  const r = run(fixture({
+    migrations: ['9999999_orphan_settings_wired'],
+    mirrors: ['9999999_orphan_settings_wired.sql'],
+    rows: [],
+  }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /unreserved migration: 9999999_orphan_settings_wired/);
+});

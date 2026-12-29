@@ -463,7 +463,7 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     iosCardKey: 'mobile:connect-mobile-ios',
     androidPackageTypes: ['apk', 'aab'],
     iosPackageTypes: ['ipa'],
-    bundleId: 'app.sham.connect',
+    bundleId: 'app.workspace.connect',
     directDownloadEnabled: false,
     mdmEnabled: false,
     updateChannel: 'stable',

@@ -15,7 +15,7 @@ export const usePlanHistory = (date: string | null, region: number | null) =>
   useQuery({ queryKey: ['history', 'plan', date, region], enabled: !!date && region !== null, queryFn: () => api.get<HistoryEntry[]>(`/daily-plans/${date}/regions/${region}/history`) });
 
 /** Claim and triage state of a plan day (target: region + date). */
-export interface PlanTriage {
+interface PlanTriage {
   region_id: number; plan_date: string; triage_state: 'pending' | 'accepted' | 'deferred' | null; triage_note?: string | null;
   triage_by?: { display_name?: string } | null; triage_at?: string | null; claimed_by?: { display_name?: string } | null; claimed_at?: string | null; can_triage: boolean;
 }

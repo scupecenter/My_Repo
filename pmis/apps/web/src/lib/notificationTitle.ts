@@ -110,7 +110,8 @@ const EXACT: Record<string, string> = {
   "A Permit to Work is": "t_a_permit_to_work_is",
   "Your Permit to Work was extended": "t_your_permit_to_work_was_extended",
   "A Permit to Work was extended": "t_a_permit_to_work_was_extended",
-  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work"
+  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work",
+  "Incoming call": "t_incoming_call"
 };
 
 const PATTERNS: [RegExp, string][] = [

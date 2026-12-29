@@ -1,4 +1,5 @@
 import { applyExcelSecuritySettings, resetExcelSecuritySettings } from '../src/imports/excel-security';
+import { applyLimits, resetLimits } from '../src/common/ops-limits';
 import { createHash } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import * as Xlsx from './workbook';
@@ -267,13 +268,13 @@ describe('upload: rejections are logged and make no batch', () => {
       resetExcelSecuritySettings();
     }
     // too many rows
-    process.env.SHAM_IMPORT_MAX_ROWS = '2';
+    applyLimits({ 'import.max_rows': 2 }, ['import.max_rows']);
     try {
       const rows: CellMap[] = [1, 2, 3].map((i) => ({ [H.site]: `ZZ-${i}`, [H.pr]: `P${i}` }));
       const three = await fillTemplate(dl.buffer, rows);
       expect((await uploadFile(t.entry.api, three)).body).toMatchObject({ reason: 'size_or_rows_exceeded' });
     } finally {
-      delete process.env.SHAM_IMPORT_MAX_ROWS;
+      resetLimits();
     }
     // a formula is a cell error of its row; the rest of the file goes on
     const site = await makeSite(db, R, { prefix: 'TPL' });

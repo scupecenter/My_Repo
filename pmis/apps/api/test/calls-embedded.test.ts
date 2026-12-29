@@ -1,4 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CALL_ACTIVATION_TEST_TTL_MS, CALL_TEST_MAX_ATTEMPTS, CallsService, callsActivationError, callTestRetryDelayMs, cloudCallUrlError, livekitHttpBase, mintCallAdminToken, mintCallToken, shouldRetryCallTest, turnCredential, verifyLiveKitWebhook } from '../src/calls/calls.service';
 import { encryptSecret, parseEncKey } from '../src/common/totp';
@@ -196,6 +198,7 @@ describe('activation-only calls: zero env/installer, fingerprint test, TURN from
     const svc = svcWith({ mode: 'cloud', url: '', api_key: '', secret_enc: null });
     svc.resolvePinned = async () => ({ target: { url: new URL('https://draft.example.com/x'), host: 'draft.example.com', addresses: [{ address: '203.0.114.10', family: 4 as const }] } });
     svc.requestPinned = async () => ({ status: 200, body: Buffer.from('{"rooms":[]}'), headers: {} });
+    svc.probeTurn = async () => ({ ok: true, detail: 'TURN allocation proved', relayed: null });
     const r = await svc.testConfig(AUTH, { reason: 'test draft', url: 'wss://draft.example.com', api_key: 'dk', secret: 'ds', turn_url: 'turn:turn.example.com:3478', turn_secret: 'ts' });
     expect(r.ok).toBe(true);
     expect(String(r.fingerprint)).toMatch(/^[0-9a-f]{64}$/);
@@ -203,8 +206,7 @@ describe('activation-only calls: zero env/installer, fingerprint test, TURN from
   });
 
   it('migration 999569 removes embedded mode, wipes on delete and emits through the one outbox', async () => {
-    const { readFileSync } = await import('node:fs');
-    const sql = readFileSync(new URL('../prisma/migrations/999569_calls_activation_only/migration.sql', import.meta.url), 'utf8');
+    const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '999569_calls_activation_only', 'migration.sql'), 'utf8');
     expect(sql).toContain("CHECK (mode = 'cloud')");
     expect(sql).toContain('automation_event_outbox');
     expect(sql).toContain('calls_config_deleted');
@@ -215,8 +217,7 @@ describe('activation-only calls: zero env/installer, fingerprint test, TURN from
   });
 
   it('migration 99956 delivers invitations with no parallel queue table', async () => {
-    const { readFileSync } = await import('node:fs');
-    const sql = readFileSync(new URL('../prisma/migrations/99956_calls_delivery_log/migration.sql', import.meta.url), 'utf8');
+    const sql = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '99956_calls_delivery_log', 'migration.sql'), 'utf8');
     expect(sql).not.toContain('CREATE TABLE');
     expect(sql).not.toContain('connect_call_deliveries');
     expect(sql).not.toContain('call_delivery_drain');

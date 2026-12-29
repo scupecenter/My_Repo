@@ -8,13 +8,13 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "app.sham.connect"
+    namespace = "app.workspace.connect"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         // Bundle/application id from Settings > Connect > Mobile
         // (distribution.bundleId via the build inventory); the literal is
         // only the local/PR test-build default, like the version below.
-        applicationId = System.getenv('CONNECT_BUNDLE_ID') ?: "app.sham.connect"
+        applicationId = System.getenv('CONNECT_BUNDLE_ID') ?: "app.workspace.connect"
         minSdkVersion rootProject.ext.minSdkVersion
         // Version governance comes from Settings > Connect > Mobile through the
         // build inventory (CONNECT_VERSION_NAME / CONNECT_VERSION_CODE); the

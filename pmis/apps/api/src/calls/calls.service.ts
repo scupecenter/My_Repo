@@ -337,6 +337,7 @@ export class CallsService {
   /** SSRF seams, replaced in tests: resolve+validate once, then connect only to the pinned addresses. */
   resolvePinned = resolveWebhookUrl;
   requestPinned = requestPinnedHttpsBody;
+  probeTurn = probeTurnAllocation;
   checkPinned = checkWebhookUrl;
 
   constructor(
@@ -513,7 +514,7 @@ export class CallsService {
           let turnOk = false;
           for (let t = 1; t <= CALL_TEST_MAX_ATTEMPTS; t++) {
             try {
-              const probe = await probeTurnAllocation(target.turnUrl, cred.username, cred.credential);
+              const probe = await this.probeTurn(target.turnUrl, cred.username, cred.credential);
               turnOk = probe.ok;
               turnDetail = probe.detail;
             } catch (e) {
@@ -729,7 +730,7 @@ export class CallsService {
     const recordStatus = failure ? 'failed' : b.action === 'start' ? 'active' : 'ended';
     const recorded = await this.door.rawDoorR<Record<string, unknown>>(
       Prisma.sql`SELECT call_egress_record(${id}::uuid, ${egressId}::text, ${recordStatus}::text, ${failure}::text) AS r`);
-    if (failure) throw new ProblemException(502, 'upstream_error', { detail: `The recording could not be ${b.action === 'start' ? 'started' : 'stopped'}: ${failure}` });
+    if (failure) throw new ProblemException(502, 'service_unavailable', { detail: `The recording could not be ${b.action === 'start' ? 'started' : 'stopped'}: ${failure}` });
     return recorded;
   }
 }

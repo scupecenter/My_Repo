@@ -9,9 +9,9 @@ export type DocumentSlot = S['DocumentSlot'];
 export type DocumentListItem = S['DocumentListItem'];
 export type DocumentType = S['DocumentType'];
 export type DocumentTypeInput = S['DocumentTypeInput'];
-export type DocumentTypePatch = S['DocumentTypePatch'];
+type DocumentTypePatch = S['DocumentTypePatch'];
 export type DocumentTypeVersion = S['DocumentTypeVersion'];
-export type ZipExportRequest = S['ZipExportRequest'];
+type ZipExportRequest = S['ZipExportRequest'];
 export type SlotSuggestion = { file_name: string; suggestions: { slot_id: string; doc_code: string; score: number }[] };
 
 // ------------------------------------------------------------------------------------------------------------- slots of a task
@@ -73,7 +73,7 @@ export function useAddSlot(owner: Pick<TaskDetail, 'id' | 'site_id'> | SlotTarge
 }
 
 /** The slots of a register record (keyed on its logical record), the task it is the source of and what Submit still needs (Q131). */
-export type RegisterRecordSlots = S['RegisterRecordSlots'];
+type RegisterRecordSlots = S['RegisterRecordSlots'];
 export const useRecordSlots = (key: string, id: string | null) =>
   useQuery({ queryKey: ['record-slots', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecordSlots>(`/registers/${key}/records/${id}/slots`) });
 
@@ -104,7 +104,7 @@ export async function zipDownload(scope: ZipExportRequest, onStart?: (id: string
 }
 
 // ------------------------------------------------------------------------------------------------------------- the Document Library (admin)
-export interface LibFilters { kind?: string; placement_ref?: string; include_inactive?: boolean }
+interface LibFilters { kind?: string; placement_ref?: string; include_inactive?: boolean }
 export const useLibrary = (f: LibFilters) =>
   useQuery({ queryKey: ['library', f], queryFn: () => api.get<Page<DocumentType>>('/document-library', { query: { ...f, limit: 200 } }).then((r) => r.items) });
 
@@ -144,7 +144,7 @@ export function useBlankForm() {
 }
 
 /** 0555: which document types need a signed and a stamped copy (Settings > Documents > Archive). */
-export type DocMarks = { types: Record<string, { signature: boolean; stamp: boolean }>; version: number };
+type DocMarks = { types: Record<string, { signature: boolean; stamp: boolean }>; version: number };
 export const useDocMarks = () => useQuery({ queryKey: ['doc-marks'], queryFn: () => api.get<DocMarks>('/settings/document-marks') });
 export function useSaveDocMark() {
   const qc = useQueryClient();

@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Telecom Site Delivery Workspace EPM API
-  version: 0.15.999997
+  version: 0.15.9999999
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9999999 (2026-12-28, migration 9999999, mirror `db/sql/9999999_orphan_settings_wired.sql`, items 334+335): orphan settings wired to production readers and env closure. New paths: `GET /engines/switches` (kill-switch, dry-run, background-tick and AI operator-lock state from settings_registry, all off by default), `GET /engines/search/coverage` and `POST /engines/search/expand` (the stored `search.unified_completion` applied: required-corpus coverage and admin synonym expansion; identity while off), `POST /engines/platform/test-matrix/evaluate` (the stored `platform.integration_test_matrix` entry/exit decision over a reported run and its exact head; runs nothing). The three stored-setting doors require `admin.settings` view. Additive.
     - 0.15.999695 (2026-12-25, migration 999695, mirror `db/sql/999695_change_control_loop.sql`): change_control loop closure (gap 1 of 6). Submit/approve of a change_control record evaluates the Authority & Tolerance Matrix in the database; inside tolerance the L2 approval stands, outside it a steering submission linked to the record opens at submit and final approval waits for the approved signed steering decision with its existing baseline effect delivered. Final approval applies the change in the same transaction: PMO projection folded onto the one register record, a draft baseline opened from the approved one (or the steering-frozen baseline linked; the loop never approves a baseline itself), planned costs with the cost impact for EVM, one linked risks entry, and one transactional Outbox event; the transition response carries `change_control_loop`. CCB holes closed: gate enforcement only on the project/gate the change names by a board chair/member, no direct approved/rejected/implemented minting through the save door, deciding requires board chair/member membership, What-If governance links require project/site belonging, and AI record reads require the record module permission on top of the ai_read scope. No new path, table, engine or committee.
     - 0.15.12730 (2026-12-24, migration 12730 + guard 999682, mirrors `db/sql/12730_contractors_vendors_portal_workspace.sql` and `db/sql/999682_contractors_portal_registry_guard.sql`): contractors/vendors gateway carrier 2, the one portal task workspace (web + mobile shell, one sign-in routed by the company binding synced from the carrier 1 identity): own tasks, actual/forecast date proposals into internal approval, task documents through the existing documents engine, related procurement records with the existing 3-way match, signed download links re-checked at redemption, offline flush guard; contractors_portal switches all off until Settings activation; IPC/RFI/submittal off (IPC is a separate later carrier). Additive.
     - 0.15.999997 (2026-12-25, migration 999997, mirror `db/sql/999997_payment_milestone_po_ipc.sql`): Payment Milestone linked to contract/PO/IPC over the existing Invoices register and the one Outbox, no new table, register, engine or permission. A tranche carries `milestone_code`, the existing order `procurement_record_id`, optional `contract_id` (pmo_contracts) and `payment_milestone_pct`; an IPC is the same record with `invoice_kind` IPC and `ipc_no`, emitted deduped as `finance/payment_milestone_ipc` through `automation_emit_event`. Optional from Settings: `finance_hub.payment_milestones` (default OFF, fields inert); when ON, saving a tranche with an unknown milestone (published workflow version), unknown order/contract, percent outside (0,100] or cumulative tranches over 100% for the milestone on the order is refused 422 and rolls back. New `GET /finance-hub/payment-milestones` (derived, read only, Invoices visibility; rows null when not viewable). The milestone weight counts computationally (`earned_weight_pct`) only while `finance_hub.payment_milestone_weight_computational` is ON; OFF it stays display only (10030) and task-weight progress math is unchanged. Folded from duplicate #4451: WBS-milestone payment leg (payment columns + CHECK, validate/transition doors requiring valid PO + approved IPC covering amount + independent approval, weighted progress null while unconfigured, CPM/predecessor/task auto-date), can_execute hard false.
@@ -72,7 +73,7 @@ info:
     - 0.15.12234 (2026-12-15, migration 12234, ISDP-09): AI visual inspection as a human reviewer's assistant only. Feature `visual_inspection` (default off) drafts findings over quality photos with evidence, confidence, checklist diff and sources; a person approves or rejects the draft. No automatic acceptance, sending or deletion (`auto_accepted` always false). `PUT /settings/ai/visual` (scope/model/limits/confidence/retention/cost/external lock/emergency stop/auto-request/maker-checker/escalation; reason, If-Match, step-up, audit), `POST/GET /ai/visual-inspection`, `GET /ai/visual-inspection/stats`, `GET /ai/visual-inspection/{id}`, `POST /ai/visual-inspection/{id}/run`, `POST /ai/visual-inspection/{id}/decision`; region-membership scoped, quality photo/slot/site/task/KCP relations, central notifications, daily expiry/escalation/retention job, forced-RLS door table.
     - 0.15.9735 (2026-12-16, migration 9735): semantic index (embeddings ranking behind the reader gates; the index never answers, it only ranks, every hit re-read as the caller). Feature `semantic_index` default off; `PUT /settings/ai/semantic` per-source doors and chunking knobs, reason/If-Match/step-up/audit; ask gains `semantic: true`. Deploy prerequisite: pgvector on PostgreSQL 16.
     - 0.15.9731 (2026-12-16): the visible UI design list carries `sapphire` (migration 9731, mirror `db/sql/9731_ui_brand_sapphire.sql`). Non-additive. `UiBrand` is `current`, `sapphire`, `executive`, `field`, `obsidian`, `sahara`, `primer`; stored user and organization design values move with the list, and an upgraded client sending the earlier design value reads as `sapphire`. The design is a visual profile only, independent of the internal code identifier and of the display name; status colours never change.
-    - 0.15.9730 (2026-12-16): the display-name default is Sham EPM (migration 9730, mirror `db/sql/9730_product_name_default.sql`). Non-additive. Setting `ui.product_name` carries Sham EPM only where it still carries the earlier default; a display name a manager set in Settings > Identity is kept exactly as set. `GET /ui/public/product-name` and `GET /ui/public/manifest` read the same name for the browser tab title and the installed-app manifest.
+    - 0.15.9730 (2026-12-16): the display-name default is Workspace (migration 9730, mirror `db/sql/9730_product_name_default.sql`). Non-additive. Setting `ui.product_name` carries Workspace only where it still carries the earlier default; a display name a manager set in Settings > Identity is kept exactly as set. `GET /ui/public/product-name` and `GET /ui/public/manifest` read the same name for the browser tab title and the installed-app manifest.
     - 0.15.10910 (2026-12-16): the complete Excel security settings (migration 10910, mirror `db/sql/10910_excel_security_settings.sql`). Additive. `GET /settings/imports/excel-security` (every signed-in user) and `PUT /settings/imports/excel-security` (a System Admin or an all-regions delegate of `settings` edit, a reason, If-Match, audited `excel_security_update` with before and after): the guarded setting `imports.excel_security` — activation, signed-template requirement and legacy-template acceptance, file, uncompressed, entry, sheet, row, column and cell limits, isolated worker timeout and memory, virus-scan requirement and failure mode, per-person upload rate limit, retention days, audit switches and compatible-template-version acceptance (same header checksum and field set, within the lag). The file-size and uncompressed limits are enforced from these settings on every Excel upload, audit switches govern the artefact log rows, and retention_days purges them in the daily job. Bounds are validated by the API and again by the database door `admin_set_excel_security`. No new permission, role or table.
     - 0.15.10870 (2026-12-12): Client Setup migration/import and commercial checklist (migration 10870, mirror `db/sql/10870_client_setup_onboarding.sql`; spec `docs/specs/client-setup-onboarding.md`). Additive, off by default. Settings gains one clearly labeled first tab, Client Setup (إعداد العميل, tab key `client-setup`), holding every client-installation topic; this change adds its Migration/import and Commercial checklist sections (branding and trial join the same tab). Migration/import (`client.migration_import`): `GET`/`PUT /settings/client-setup/migration-import`, `GET .../entities`, `POST .../runs` stages a CSV/TSV/JSON/XLSX file with field mapping and previews create/update/skip/error per row without writing target rows, `POST .../runs/{id}/apply` applies per row in its own savepoint, `GET .../runs/{id}/report.csv` reports what imported and what failed and why, `POST .../runs/{id}/undo` deactivates created rows and restores updated ones. Entities: sites, users (pending, no credential), companies, document types. Commercial checklist (`client.commercial_checklist`): seeded sale-to-operation steps with status, owner, due date, evidence and live verification from system state; custom steps and a reset that never deletes progress. New tables `client_import_runs`, `client_import_rows`, `commercial_checklist_items` (RLS, definer doors only). No new permission key or role.
     - 0.15.1510 (2026-12-15): KCP and Smart QC control points (ISDP-05, migration 1510, mirror `db/sql/1510_kcp_smart_qc.sql`), on the visit checklists of 0.15.1507 and the existing Quality register. Additive. A `check` field may carry `qc` {kind kcp|smart_qc, severity, on_fail none|snag|ncr|snag_ncr, blocking} and the form `quality` settings; a required control point is answered pass/fail with a mandatory photo (an optional non-critical point may be skipped; sampling and acceptance limits are form settings; measurement limits fail a point; the template version and snapshots are pinned per point), a failed point creates its Snag (configured active snag_type_code/snag_scope, System-raised, executor as finder) and/or its Quality NCR record (configured ncr_stage/ncr_target_days, entry state) at once in the submission transaction, linked from the point (unique links, replay creates nothing twice, an unusable follow-up configuration refuses the submission), approval/rejection/rework is per point by somebody other than the executor (`POST /field-forms/{id}/qc-decision`, Quality approve right), `GET /field-forms/{id}/qc`, `GET /sites/{site_id}/field-forms/qc-report`, `POST /field-forms/{id}/qc-ai-draft` (draft only). `FieldFormSubmit.links` links task/work order/acceptance. `DashboardOpsQuality.qc_points` shows the points live on the dashboard quality card (`field_form_qc_dashboard`, quality view); `NotificationKind` gains `quality_qc_submitted`, `quality_qc_decided`, `quality_qc_followup`. Forms without a qc point are unchanged.
@@ -198,7 +199,7 @@ info:
     - 0.15.10261 (2026-12-12, migration 10261, mirror `db/sql/10261_report_templates.sql`): report definition templates (C1-2) — a complete saved report definition (screen, filter tree, columns and order, layout, default format, schedule cadence, default recipients) shared at organisation, team or project scope, with every version kept, archive instead of delete and one default template per team or project (`GET /reports/templates`, `GET /reports/templates/default`, `GET /reports/templates/{id}`, `/versions`, `/uses`; `POST /reports/templates`, `/default`, `/{id}/publish`, `/{id}/archive`, `/{id}/instantiate`, `/{id}/reapply`). Instantiating creates the caller's own saved view through sv_save and re-applying is explicit, so editing a template never changes reports already created from it; managing templates needs the reports.manage_templates action, every write needs a reason and is audited, and writes go only through the report_template_* definer doors (dual-role revoke in `app_grants.sql`). Additive; no existing report path, grant or visibility rule changes.
     - 0.15.10260 (2026-12-12, migration 10260, mirror `db/sql/10260_report_folders_tags.sql`): report library organisation (C1-1) — hierarchical folders and a unified tag registry over the reports the caller may read (`GET /reports/library`, `GET /reports/library/suggest`); folder and tag create/rename, tag merge, folder/tag delete and report assignment (`POST /reports/library/folders`, `/folders/{id}/delete`, `/tags`, `/tags/merge`, `/tags/{id}/delete`, `/assign-folder`, `/assign-tags`) are audited, need a reason and their own right, and write only through the report_* definer doors (dual-role revoke in `app_grants.sql`); Settings > Data > Report library carries the complete bilingual settings screen. Additive; no existing report path, grant or visibility rule changes.
     - 0.15.9417 (2026-12-02): M8 Attendance shifts and the holiday calendar (migration 9417, mirror `db/sql/9417_attendance_shifts_holidays.sql`; spec `docs/plans/specs/m8-attendance-shifts-holidays.md`). Additive, no new table, no new permission key. `AttendanceShift` gains `name_en` and `name_ar`; the attendance setting gains `shift_assign` (person to shift code) and `holiday_clock_in` (allow or flag, default allow). A punch takes the assigned shift of the person, else the shift whose start is nearest. `GET /admin/attendance/daily` gains `holiday_ar`, `holiday_kind`, `weekend` and `not_punched` (people with an assigned shift and no punch on a working day); the exceptions queue gains the reason `on_holiday` when `holiday_clock_in` is flag. New `GET /admin/attendance/holidays?year=` (admin.settings or attendance.read): the holidays of the default work calendar, EN and AR.
-    - 0.15.9732 (2026-12-10): Connect Mobile (migration 9732, mirror `db/sql/9732_connect_mobile.sql`). Additive, off by default. `mobile.features` {`enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true), `settings` (the full Connect Mobile contract: communication, employee services, auth/device, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope, distribution)} with `GET`/`PUT /settings/connect-mobile-features` (System Admin or an all-regions delegate of `admin.settings`; reason, step-up, If-Match, audited `mobile_features_update`; the PUT merges the sent keys and the contract replaces whole). Capacitor is the one native wrapper (Android APK/AAB, iOS IPA, bundle id `app.sham.connect`, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`); external channels, location tracking and the bearer-token write scope are off by default and locked invariants cannot be weakened. While off, the Connect manifest is not served to the app. Server doors: the device token registry (`POST /connect-mobile/push/register`, `POST /connect-mobile/push/unregister`, `GET /connect-mobile/devices`; own devices only, tokens never returned), admin-entered APNs/FCM provider keys (`GET`/`PUT /settings/connect-mobile-push-keys`; sealed AES-256-GCM, write-only, reason + step-up, audited `connect_mobile_push_key_update`, environment fallback; provider switches `push_apns_enabled`/`push_fcm_enabled`/`push_apns_sandbox` and identifiers `push_apns_team_id`/`push_apns_key_id`/`push_fcm_project_id` merge beside the contract, all off/empty by default), the APNs/FCM sender over the central notifications unit with IDs-and-type-only payloads and quiet-hours holding, and the offline sync ledger (`POST /connect-mobile/sync/actions`; idempotent, approvals online-only). The bearer scope `connect-mobile.write` may write only the sync and push-registration paths while the contract bearer switch is on.
+    - 0.15.9732 (2026-12-10): Connect Mobile (migration 9732, mirror `db/sql/9732_connect_mobile.sql`). Additive, off by default. `mobile.features` {`enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true), `settings` (the full Connect Mobile contract: communication, employee services, auth/device, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope, distribution)} with `GET`/`PUT /settings/connect-mobile-features` (System Admin or an all-regions delegate of `admin.settings`; reason, step-up, If-Match, audited `mobile_features_update`; the PUT merges the sent keys and the contract replaces whole). Capacitor is the one native wrapper (Android APK/AAB, iOS IPA, bundle id `app.workspace.connect`, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`); external channels, location tracking and the bearer-token write scope are off by default and locked invariants cannot be weakened. While off, the Connect manifest is not served to the app. Server doors: the device token registry (`POST /connect-mobile/push/register`, `POST /connect-mobile/push/unregister`, `GET /connect-mobile/devices`; own devices only, tokens never returned), admin-entered APNs/FCM provider keys (`GET`/`PUT /settings/connect-mobile-push-keys`; sealed AES-256-GCM, write-only, reason + step-up, audited `connect_mobile_push_key_update`, environment fallback; provider switches `push_apns_enabled`/`push_fcm_enabled`/`push_apns_sandbox` and identifiers `push_apns_team_id`/`push_apns_key_id`/`push_fcm_project_id` merge beside the contract, all off/empty by default), the APNs/FCM sender over the central notifications unit with IDs-and-type-only payloads and quiet-hours holding, and the offline sync ledger (`POST /connect-mobile/sync/actions`; idempotent, approvals online-only). The bearer scope `connect-mobile.write` may write only the sync and push-registration paths while the contract bearer switch is on.
     - 0.15.9421 (2026-12-08, migration 9421, mirror `db/sql/9421_inbound_job_gates.sql`): the inbound receiver doors of 0.15.4084 carry their proof in the database: `inbound_receive` and `inbound_reject` answer only the signed `inbound_receive` job context (opened after the key, timestamp and HMAC are verified), and `inbound_overview_json` needs the System Admin right. No path or schema change; tighten-only.
     - 0.15.9472 (FR-2 follow-up, migration 9472, mirror `db/sql/9472_record_links_sync_door.sql`): door and worker for `record_links_sync` (grant-gate, tighten-only). No table, no grant to pmis_app, no behaviour change for a record save.
     - 0.15.5101 (FR-1 follow-up, migration 5101, mirror `db/sql/5101_entity_kinds_rls.sql`): row security on the `entity_kinds` catalogue of 0.15.921 — every signed-in caller reads it, only the seeding session writes it (ENABLE + FORCE RLS). No grant, role or permission change.
@@ -335,7 +336,7 @@ info:
     - 0.15.1370 (2026-12-01): legal hold on a document file or a site (migration 1370, mirror `db/sql/1370_legal_hold.sql`; spec `docs/spec/legal-hold.md`). Additive. New: `GET /legal-holds` (`listLegalHolds`), `POST /legal-holds` (`placeLegalHold`) and `POST /legal-holds/{hold_id}/release` (`releaseLegalHold`), for the System Admin or an all-regions delegate of `document_types` edit, with a reason, audited. While a hold is active the withdrawal and the move of the file (a file hold covers all versions of its file group; a site hold covers every file in the site's slots) and the voiding of a generated Library document of the site answer 409 `legal_hold`. `ErrorCode` gains `legal_hold`. No new permission.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
-    - **Auth**: session cookie `sham_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
+    - **Auth**: session cookie `workspace_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
       also need the header `X-CSRF-Token` with the value from `GET /auth/session`. A future mobile client will use `bearerAuth`.
     - **Errors**: RFC 9457 `application/problem+json` (schema `Problem`). `code` is machine-readable and stable; `errors[]` lists
       field problems. Every response carries `X-Request-Id`, which is also written to the System Log.
@@ -348,8 +349,8 @@ info:
     - **Step-up**: `x-step-up` is `true` (always) or a string naming the condition (for example when self-skip reaches final approval). Such operations need a re-authentication no older than the setting `stepup_max_age_seconds`
       (default 300). Otherwise 401 `step_up_required` with `step_up_url` (ADR 0002 §6). One step-up covers a whole bulk request.
     - **Idempotency**: bulk and job-starting POSTs accept `Idempotency-Key`; a replay within 24 h returns the first response.
-    - **Current screen (0.10.0)**: real (non-live) requests may carry `X-Sham-Screen: /app/route`; it becomes the session's `current_screen` in Online now.
-    - **Live polling (0.2.5)**: requests sent by a timer (notification bell, online-now list) carry the header `X-Sham-Live: 1`. The server must not extend the idle timeout for them; only real user activity does. They also do not update `last_activity_at`.
+    - **Current screen (0.10.0)**: real (non-live) requests may carry `X-Workspace-Screen: /app/route`; it becomes the session's `current_screen` in Online now.
+    - **Live polling (0.2.5)**: requests sent by a timer (notification bell, online-now list) carry the header `X-Workspace-Live: 1`. The server must not extend the idle timeout for them; only real user activity does. They also do not update `last_activity_at`.
     - **Long jobs** answer 202 with a `Job`; poll `GET /jobs/{job_id}`.
     - **Maintenance (0.15.62)**: while a project data reset started in Settings runs its database transaction, every route except `GET /settings/data-reset`, `GET /settings/data-reset/requests/{request_id}`, `GET /auth/session` and `GET /health` answers 503 `maintenance` (`Retry-After`).
     - **Database paths**: `x-db-path` names the SECURITY DEFINER function that performs the write (ADR 0003 §7). The API never writes
@@ -874,7 +875,7 @@ info:
     - 0.15.9916 (2026-12-02): `GET /bi/dictionary`, the metric dictionary of the BI feed: one entry per dataset the caller may read, with its curated metrics (code, EN and AR description, unit) and whether it has a `__deletes` companion. Same gate, token scope and per-read audit as the feed. No migration; spec `docs/spec/bi-metric-dictionary.md`.
     - 0.15.9892 (2026-12-02): AI integration foundation and the AI features (migration 1661, mirror `db/sql/1661_ai_foundation.sql`; FORCE RLS on `ai_provider` and `ai_calls` as shipped by 9610). Additive, off by default, System Admin only. Setting `ai.config` (mode off, read or read_write; local and external provider; per-user and global daily caps; per-feature switches) read with `GET /settings/ai` and changed with `PUT /settings/ai` (reason, step-up, If-Match, audited); `PUT /settings/ai/key` (a provider key, write-only, encrypted at rest); `GET /settings/ai/calls` (the per-use audit of one day). Features, each running as the caller with citations of the records used: `POST /ai/draft-text`, `POST /ai/summarize`, `POST /ai/search`, `POST /ai/data-quality`, `POST /ai/doc-reading`. The feature prompts omit the fields in `masked_fields_for('ai')` (migration 1843).
     - 0.15.9893 (2026-12-02): AI audit retention (migration 1662, mirror `db/sql/1662_ai_retention.sql`). Additive; no new table, key or permission. `ai.config` gains `retention_days` (7 to 3650, default 365; schema `AiConfig`), the same guarded `PUT /settings/ai` door; a daily scheduler sweep (`ai_retention_tick`, registry code `ai_retention`) deletes `ai_calls` rows older than that.
-    - 0.15.9894 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Sham.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
+    - 0.15.9894 (2026-12-02): m208 step 4, the BI feed as OData v4. Additive and read-only; the same gate, token scope (`reports:bi_read`) and per-read audit as the JSON feed. New `GET /bi/odata` (service document), `GET /bi/odata/$metadata` (CSDL, namespace Workspace.Bi, synthetic Int32 key row_id), `GET /bi/odata/{set}` (one page; `$top`, `$skip`, `$filter`, `$select`, `$orderby`, `$count=true`, `$format=json` only, any other option 400, page size at most the row cap, `@odata.nextLink` for the next page) and `GET /bi/odata/{set}/$count` (plain text). Unknown set 404; one audit row per call; nothing here writes.
     - 0.15.4285 (2026-12-03): the mail queue carries a typed record context (links and relations gap 27; migration 8110, mirror `db/sql/8110_mail_record_context.sql`; spec `docs/plans/specs/mail-record-context.md`). Additive. `mail_outbox` gains `register_key` + `record_id` (a pair, both or neither) and `task_id`, filled by the one door from the caller's `source`; `to_user_id` and `created_by` gain a FOREIGN KEY to users(id) (0182 pattern: NOT VALID, VALIDATE only with no orphans). `GET /admin/mail/outbox` gains the filters `register_key`, `record_id` and `task_id`, and `MailOutboxItem` the three fields. No grant, role or permission change.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
@@ -908,12 +909,12 @@ info:
     - 0.15.10960 (2026-12-12): import column-mapping learning (migration 10960). Additive, off by default. `POST /engines/import/column-mapping/learn` and `/suggest` learn and suggest header mappings per profile.
     - 0.15.10900 (2026-12-12): engine unification G (migration 10900, mirror `db/sql/10900_engine_unification_g.sql`): one import runner with profiles and a staging contract (paste and inbox alignment included), one export door with a kind registry (`POST /exports`, `GET /exports`, `GET /exports/kinds`, `GET /exports/{id}/download`; the disable_export lock on start and download; print/PDF kinds render through PdfService in their handler), and one template/form engine (registry, placeholder grammar, renderer, sanitizer, field-definition model) with registry reads, a render preview and the guarded `engines` settings (`GET/PUT /engines/settings`, reason, If-Match, audit). Additive: every per-feature import, export and form route keeps its own rights, audit and behaviour; carrier kinds register in the registry instead of building their own service.
   license:
-    name: Proprietary, Sham internal use
-    url: https://pmis.sham.internal/license
+    name: Proprietary, internal use
+    url: https://workspace.example.internal/license
   contact:
-    name: Sham EPM tech-lead
+    name: Workspace tech-lead
 servers:
-  - url: https://pmis.sham.internal/api/v1
+  - url: https://workspace.example.internal/api/v1
     description: Internal server (TLS from the internal CA)
 security:
   - cookieAuth: []
@@ -1006,7 +1007,7 @@ tags:
   - name: system
     description: Jobs and client error reporting.
   - name: staff-registry
-    description: "Registry of Sham staff: search, hover card with visibility, maintenance, import, field visibility."
+    description: "Registry of staff: search, hover card with visibility, maintenance, import, field visibility."
   - name: absences
     description: "Informational absence records (B12b)."
   - name: daily-plan
@@ -1014,7 +1015,7 @@ tags:
   - name: reassignment
     description: "Lead decisions on tasks of absent or idle people: reassign, act on behalf, keep (B12b)."
   - name: mfa-exemption
-    description: "Per-user removal of Sham EPM MFA requirement (ADR 0002)."
+    description: "Per-user removal of Workspace MFA requirement (ADR 0002)."
   - name: calendar
     description: "Work calendar: holidays and weekend days (B12)."
   - name: registers
@@ -9648,7 +9649,7 @@ paths:
         LDAPS as configured). The username, email and display-name attributes map to the local account
         exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is
         created only when just-in-time provisioning is on and always waits for an assignment, and the session
-        is the same proof-checked SSO session (cookie `sham_session`). When group mapping is on, directory
+        is the same proof-checked SSO session (cookie `workspace_session`). When group mapping is on, directory
         groups map to local groups of the same name. LDAP is off by default: off or incompletely configured
         answers 403 before any network call. A wrong password, an unknown user, an unlinked account and a
         refused domain all answer the same 401 `invalid_credentials`; an unreachable directory answers 502.
@@ -10361,60 +10362,12 @@ paths:
               schema: { $ref: '#/components/schemas/AskFeatures' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
-  /auth/login:
-    get:
-      tags: [auth]
-      operationId: authLogin
-      summary: Start the Entra ID sign-in (redirect), optionally from an identifier
-      description: |
-        With `identifier` (email, 4-digit employee ID or E.164 phone) the API resolves it in the staff registry and keeps the
-        resolved registry email **server-side only**, in the OIDC `state`/session record. The registry email never appears in
-        the redirect: `login_hint` is sent to Entra only when the caller typed an email themselves (they already know it), and
-        that value is passed as typed, whether or not it matches. An employee ID or phone never becomes a `login_hint`, so an
-        unauthenticated caller cannot learn anyone's email. Status, headers and timing are the same whether or not the identifier
-        matches. The lookup is rate limited per IP and per identifier (429 `rate_limited`). On the callback, when the identifier
-        resolved to a registry row, the token account must equal that row's email or sign-in is refused and logged (ADR 0002 §9b).
-        Sham never stores passwords; local sign-in is deferred.
-      security: []
-      parameters:
-        - name: identifier
-          in: query
-          description: 'Email, 4-digit employee ID, or phone in E.164 (`+2189...`). Anything else is treated as no match.'
-          schema: { type: string, maxLength: 254 }
-        - name: return_to
-          in: query
-          description: 'App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another.'
-          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\])[A-Za-z0-9/_?=&.~%-]*$' }
-      responses:
-        '302':
-          description: Redirect to the Entra authorize endpoint.
-          headers:
-            Location: { schema: { type: string, format: uri } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-  /auth/callback:
-    get:
-      tags: [auth]
-      operationId: authCallback
-      summary: OIDC redirect URI (server side)
-      description: Validates `iss`, `aud`, `tid`, signature and, when `require_mfa` is on, `amr` contains `mfa`. Creates the user on first sign-in with status `pending_assignment`.
-      security: []
-      parameters:
-        - { name: code, in: query, required: true, schema: { type: string } }
-        - { name: state, in: query, required: true, schema: { type: string } }
-      responses:
-        '302':
-          description: Session cookie set; redirect to the app (or to the employee-ID page on first sign-in).
-          headers:
-            Set-Cookie: { schema: { type: string } }
-            Location: { schema: { type: string } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
   /auth/session:
     get:
       tags: [auth]
       operationId: getSession
       summary: Current session state and CSRF token
-      description: 'A timer-driven call sends `X-Sham-Live: 1`; it does not extend the idle timeout.'
+      description: 'A timer-driven call sends `X-Workspace-Live: 1`; it does not extend the idle timeout.'
       security:
         - cookieAuth: []
       parameters:
@@ -10466,73 +10419,6 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-  /auth/step-up:
-    get:
-      tags: [auth]
-      operationId: startStepUp
-      summary: Start a step-up re-authentication (redirect)
-      description: Redirects to Entra with `prompt=login` and `max_age=0` (break-glass sessions get a TOTP page instead).
-      security:
-        - cookieAuth: []
-      parameters:
-        - name: return_to
-          in: query
-          required: true
-          description: 'App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another.'
-          schema: { type: string, maxLength: 512, pattern: '^/(?![/\\])[A-Za-z0-9/_?=&.~%-]*$' }
-      responses:
-        '302':
-          description: Redirect to Entra.
-          headers:
-            Location: { schema: { type: string, format: uri } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-  /auth/step-up/callback:
-    get:
-      tags: [auth]
-      operationId: stepUpCallback
-      summary: Step-up redirect URI (server side)
-      description: Step-up redirect URI (server side)
-      security:
-        - cookieAuth: []
-      parameters:
-        - { name: code, in: query, required: true, schema: { type: string } }
-        - { name: state, in: query, required: true, schema: { type: string } }
-      responses:
-        '302':
-          description: Step-up recorded (`stepup_at`), redirect to `return_to`.
-          headers:
-            Location: { schema: { type: string } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-  /auth/break-glass:
-    post:
-      tags: [auth]
-      operationId: breakGlassLogin
-      summary: Break-glass local admin sign-in (internal network only)
-      description: Accepted only from `internal_cidrs`. Every attempt is written to the System Log; success is audited as privileged and emailed to all System Admins. Locked 15 min after 5 failures.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [username, password, totp]
-              properties:
-                username: { type: string }
-                password: { type: string, format: password }
-                totp: { type: string, pattern: '^[0-9]{6}$' }
-      responses:
-        '200':
-          description: Signed in (session cookie set, max 60 minutes).
-          headers:
-            Set-Cookie: { schema: { type: string } }
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Session' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
-
   /auth/local/login:
     post:
       tags: [auth]
@@ -10543,12 +10429,12 @@ paths:
         same 401 `invalid_credentials` with the same text and similar timing, whether the identifier is unknown, the password is
         wrong, the account is locked (5 failures lock it for 15 minutes) or local sign-in is off for it, so the response never
         tells who is registered. Rate limited per IP and per identifier (429 `rate_limited`). On success the session cookie
-        `sham_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
+        `workspace_session` is set (`HttpOnly`, `Secure`, `SameSite=Strict`, path `/api`). When the password was set by an admin,
         `must_change_password` is true and every call except `/auth/*` and `GET /me` answers 403 `password_change_required`
         until `POST /auth/local/password` succeeds. A suspended or disabled account gets 401 `invalid_credentials` too.
 
         **Two-factor (0.5.0).** When the user's two-factor is on, a right password does not create a session: the answer is 200 `PendingSignIn`
-        and the cookie `sham_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
+        and the cookie `workspace_2fa` (HttpOnly, SameSite=Strict, path `/api/v1/auth/local/2fa`, 5 minutes, single use). `next` = `two_factor`
         (call `POST /auth/local/2fa`) or `enrol` (the user has no authenticator yet: call the enrolment endpoints). Nothing else is reachable
         with that cookie. The database refuses to create the session until a code success is recorded after the password check.
       security: []
@@ -10565,7 +10451,7 @@ paths:
                 password: { type: string, format: password, minLength: 1, maxLength: 128 }
       responses:
         '200':
-          description: Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `sham_2fa`).
+          description: Signed in (`Session`), or the password was right and a code or an enrolment is still needed (`PendingSignIn`, cookie `workspace_2fa`).
           headers:
             Set-Cookie: { schema: { type: string } }
           content:
@@ -10660,9 +10546,9 @@ paths:
       operationId: localTwoFactor
       summary: Second step of sign-in - the code from the authenticator app (or one recovery code)
       description: |
-        Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
+        Needs the pending sign-in cookie `workspace_2fa` from `POST /auth/local/login` (kind `two_factor`). Send `code` (6 digits, RFC 6238, SHA-1,
         30 seconds, one step of tolerance either side) or `recovery_code` (one of the 10 codes, each works once), not both. On success the
-        pending sign-in is used up, the session cookie `sham_session` is set and `Session.mfa` is true. A time step is accepted once: the
+        pending sign-in is used up, the session cookie `workspace_session` is set and `Session.mfa` is true. A time step is accepted once: the
         code that signed in cannot be used again (401 `invalid_code`, the detail says it was already used). A wrong code is 401 `invalid_code`
         and counts toward the lock: 5 wrong codes in a row lock the account for 15 minutes, the same lock as passwords, and end every pending
         sign-in. The code counter is separate from the password counter. A missing, expired, used or wrong-kind pending cookie is 401
@@ -10691,9 +10577,9 @@ paths:
       operationId: localDeviceCode
       summary: Second step of a sign-in from a new browser - the 6-digit code mailed to the account (0.15.192)
       description: |
-        Needs the pending sign-in cookie `sham_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
+        Needs the pending sign-in cookie `workspace_2fa` from `POST /auth/local/login` when it answered `next` = `device_code`. Only exists while an admin has turned the
         new-device code on (it is off by default). The code works once and ends after `code_minutes`. A wrong code is 422 `invalid_code`; the fifth wrong code ends the
-        challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `sham_dev` cookie), the session cookie
+        challenge (401 `unauthenticated`: sign in again). On success the browser is remembered for this account (a hash of the `workspace_dev` cookie), the session cookie
         is set. Rate limited (429). Failures are written to the security log.
       x-db-path: auth_device_challenge_verify
       security: []
@@ -10724,7 +10610,7 @@ paths:
       operationId: localPasskeyOptions
       summary: The passkey challenge for the pending two-step sign-in (0.15.194)
       description: |
-        Needs the pending sign-in cookie `sham_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
+        Needs the pending sign-in cookie `workspace_2fa` (`next` = `two_factor`). Answers `available` false and `options` null when passkeys are off or the account has none: the page then shows only the code. Otherwise `options` is the WebAuthn request (challenge valid 5 minutes, single use, user verification required). Rate limited (429).
       x-db-path: auth_passkey_challenge_create
       security: []
       requestBody:
@@ -14589,17 +14475,6 @@ paths:
         '204': { description: Set. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-    post:
-      tags: [meetings]
-      operationId: touchMyPresence
-      summary: The presence heartbeat
-      description: '0.15.9875. Marks me active now (tab activity plus about 30s while visible, sent by the web client). A no-op that writes no row while the door is off; a held Busy or DND survives the touch.'
-      x-db-path: presence_touch
-      responses:
-        '204': { description: Touched. }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-
-# ------------------------------------------------------------------ announcements (0.4.0)
   /settings/channels-features:
     get:
       tags: [settings]
@@ -15151,7 +15026,7 @@ paths:
       tags: [announcements, me]
       operationId: listMyPendingAnnouncements
       summary: Announcements I have not answered yet, oldest first (the web app shows them as a blocking pop-up)
-      description: 'Pending and must-change-password accounts may call it too. A timer-driven call sends `X-Sham-Live: 1`.'
+      description: 'Pending and must-change-password accounts may call it too. A timer-driven call sends `X-Workspace-Live: 1`.'
       parameters:
         - $ref: '#/components/parameters/LivePoll'
       responses:
@@ -17668,9 +17543,9 @@ paths:
       tags: [groups]
       operationId: updateGroup
       summary: Rename, describe or deactivate a group
-      description: Deactivating the System Admins group is refused with 409 `last_admin`.
+      description: Deactivating the System Admins group is refused with 409 `last_admin`. Served since item 251 through the existing idm_group_save door.
       x-step-up: true
-      x-db-path: idm_group_update
+      x-db-path: idm_group_save
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -17683,7 +17558,7 @@ paths:
               minProperties: 2
               properties:
                 name: { type: string, minLength: 2, maxLength: 120 }
-                description: { type: string, maxLength: 500 }
+                description: { type: [string, 'null'], maxLength: 500 }
                 is_active: { type: boolean }
                 reason: { $ref: '#/components/schemas/Reason' }
       responses:
@@ -18014,19 +17889,113 @@ paths:
                       lastModified: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /engines/switches:
+    get:
+      operationId: getEngineSwitches
+      summary: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state'
+      description: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default). With dry_run=user-delete and user_id, or dry_run=retention with table and before, counts the delete/retention impact only and writes nothing.'
+      tags: [engines]
+      parameters:
+        - {name: dry_run, in: query, required: false, schema: {type: string, enum: [user-delete, retention]}}
+        - {name: user_id, in: query, required: false, schema: {type: string}}
+        - {name: table, in: query, required: false, schema: {type: string}}
+        - {name: before, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: 'Engine switches state, or the dry-run impact counts when dry_run is given'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/EngineSwitches'
+                  - {type: object, additionalProperties: true}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/search/coverage:
+    get:
+      operationId: getEngineSearchCoverage
+      summary: 'Required-corpus coverage of the stored unified-search completion setting'
+      description: 'Required-corpus coverage of the stored search.unified_completion setting (admin.settings view; complete while the setting is off)'
+      tags: [engines]
+      responses:
+        '200':
+          description: 'Unified-search required-corpus coverage'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchCoverage'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/search/expand:
+    post:
+      operationId: expandEngineSearchTerm
+      summary: 'Expand one search term by the stored admin synonym groups'
+      description: 'Expand one search term by the stored search.unified_completion synonym groups (admin.settings view; identity while the setting is off)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SearchExpandInput'
+      responses:
+        '200':
+          description: 'Expanded search term'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchExpandResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /engines/platform/test-matrix/evaluate:
+    post:
+      operationId: evaluatePlatformTestMatrix
+      summary: 'Entry/exit decision of the stored platform integration test matrix over a reported run'
+      description: 'Entry/exit decision of the stored platform.integration_test_matrix setting over the executed case ids and exact head a caller reports (admin.settings view; runs nothing)'
+      tags: [engines]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TestMatrixEvaluateInput'
+      responses:
+        '200':
+          description: 'Test-matrix entry/exit decision'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestMatrixEvaluateResult'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
   /engines/status:
     get:
       operationId: getEngineStatus
       summary: 'Counters and settings of the five engines'
-      description: 'Counters and settings of the five engines'
+      description: 'Counters and settings of the five engines. With report=entity, the entity registry and RLS/FK/check closure reports; report=lineage with kind and id, the recorded lineage edges; report=delete-impact with table, the dry-run delete impact (nothing deleted).'
       tags: [engines]
+      parameters:
+        - {name: report, in: query, required: false, schema: {type: string, enum: [entity, lineage, delete-impact]}}
+        - {name: kind, in: query, required: false, schema: {type: string}}
+        - {name: id, in: query, required: false, schema: {type: string}}
+        - {name: table, in: query, required: false, schema: {type: string}}
       responses:
         '200':
-          description: 'Counters and settings of the five engines'
+          description: 'Counters and settings of the five engines, or the requested report'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EngineStatus'
+                oneOf:
+                  - $ref: '#/components/schemas/EngineStatus'
+                  - {type: object, additionalProperties: true}
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
@@ -18104,7 +18073,7 @@ paths:
     post:
       operationId: indexSearchEntry
       summary: 'Upsert one index entry through the search door'
-      description: 'Upsert one index entry through the search door'
+      description: 'Upsert one index entry through the search door. A body with a lineage object captures that lineage edge instead.'
       tags: [engines]
       requestBody:
         required: true
@@ -19778,7 +19747,7 @@ paths:
       operationId: addTaskSlot
       summary: Add a slot to the task (one more candidate, or a conditional document that applies)
       description: |
-        For a document type placed on the task: a document that is `conditional` and whose rule Sham EPM cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
+        For a document type placed on the task: a document that is `conditional` and whose rule Workspace cannot evaluate yet (declare that it applies), or one more slot of the same type for another candidate
         (`candidate_label`, for example each SAR candidate of A1). Allowed to Data Entry (L1) while the task is pending or ongoing. 409 `duplicate` when a slot of that type and label exists already.
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -22177,7 +22146,7 @@ paths:
       tags: [security]
       operationId: listAdminSessions
       summary: Online now, for the logs screens (device, sign-in method, MFA)
-      description: "Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Sham-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first."
+      description: "Same rights and polling rule as `GET /sessions/active` (System Admin or `manage_users`; `X-Workspace-Live: 1` never extends the idle timeout). The raw `ip` is returned to System Admins only. At most 500 live sessions, most recent activity first."
       parameters:
         - $ref: '#/components/parameters/LivePoll'
         - { name: status, in: query, schema: { type: string, enum: [online, idle] } }
@@ -22484,7 +22453,7 @@ paths:
       tags: [system]
       operationId: getHealth
       summary: Health for an external monitor (no session; words only)
-      description: 'For a monitor outside Sham EPM (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code''s migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
+      description: 'For a monitor outside Workspace (owner answer Q167). No counts, names or addresses. 200 with `ok` or `degraded` (mail failing, an integrity break, a failed job in the last 24 hours, the document store not writable, or the database behind the code''s migration level); 503 `down` when the database does not answer. The API itself does not limit it; a reverse proxy in front may answer 429.'
       security: []
       responses:
         '200':
@@ -22533,7 +22502,7 @@ paths:
       operationId: listActiveSessions
       summary: Who is online now
       description: |
-        Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Sham-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
+        Needs a System Admin or the grant `manage_users`. The screen polls this with `X-Workspace-Live: 1`; polling never counts as user activity, so it cannot keep a session alive. `status` is `online` when the person had real activity inside the presence window (server setting, default 5 minutes), otherwise `idle`. The raw `ip` is returned to System Admins only; for everyone else it is null.
       parameters:
         - $ref: '#/components/parameters/LivePoll'
         - { name: status, in: query, schema: { type: string, enum: [online, idle] } }
@@ -22969,23 +22938,6 @@ paths:
         '410': { $ref: '#/components/responses/Gone' }
 
   # ------------------------------------------------------------------ settings (read)
-  /settings:
-    get:
-      tags: [settings]
-      operationId: listSettings
-      summary: Settings visible to the caller (admin sees all keys)
-      description: Settings visible to the caller (admin sees all keys)
-      responses:
-        '200':
-          description: Settings.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/Setting' } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
   /settings/client-setup:
     get:
       tags: [settings]
@@ -26312,7 +26264,7 @@ paths:
       operationId: getAutomationEventBus
       summary: Automation event bus health and dead letters (0.15.4298)
       description: |
-        0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+        0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only), plus `queue` (0.15.12734): the unified queue contract over the same outbox — the closed channel and outcome lists with live row counts grouped by channel and status. Writes nothing.
       x-db-path: automation_event_bus_json
       responses:
         '200': {description: The event bus state., content: {application/json: {schema: {$ref: '#/components/schemas/AutomationEventBus'}}}}
@@ -26324,10 +26276,10 @@ paths:
       operationId: replayAutomationEvent
       summary: Replay one dead automation event (0.15.4298)
       description: |
-        0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+        0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off. A uuid in place of the seq (0.15.12734) replays one dead/no-listener outbox row by id through `queue_replay` as a new occurrence linked by `replay_of`; the original row stays for audit and the answer carries the new row `id`.
       x-db-path: admin_automation_event_replay
       parameters:
-        - { name: seq, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: seq, in: path, required: true, schema: { type: string }, description: 'The event seq, or a dead/no-listener outbox row uuid (0.15.12734).' }
       requestBody:
         required: true
         content:
@@ -26338,7 +26290,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
   /settings/automation-flows/{id}/preview:
     get:
       tags: [settings]
@@ -27262,7 +27213,7 @@ paths:
     get:
       tags: [settings]
       operationId: listSlaMasterColumns
-      summary: The 45 SLA sheet columns D:AV and Sham EPM task of each (Q14)
+      summary: The 45 SLA sheet columns D:AV and Workspace task of each (Q14)
       description: '0.12.0. Needs `admin.settings` view. B-10a and B-10b are both measured by B10 (flag `rt_or_gf`); B-6 is tagged `inherited` (Q13).'
       responses:
         '200':
@@ -27522,20 +27473,6 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /bi/odata/$metadata:
-    get:
-      tags: [reports]
-      operationId: getBiODataMetadata
-      summary: The OData v4 CSDL metadata of the BI feed (0.15.9894)
-      description: 0.15.9894. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
-      responses:
-        '200':
-          description: The CSDL document.
-          content:
-            application/xml:
-              schema: {type: string}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /bi/odata/{set}:
     get:
       tags: [reports]
@@ -27554,7 +27491,7 @@ paths:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @workspace.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The page.
@@ -27567,7 +27504,7 @@ paths:
                   '@odata.context': {type: string}
                   '@odata.count': {type: integer}
                   '@odata.nextLink': {type: string}
-                  '@sham.watermark': {type: string, format: date-time, description: 'The incremental-read watermark of this run; pass it back as the since parameter.'}
+                  '@workspace.watermark': {type: string, format: date-time, description: 'The incremental-read watermark of this run; pass it back as the since parameter.'}
                   value:
                     type: array
                     items: {type: object, additionalProperties: true}
@@ -27587,7 +27524,7 @@ paths:
       - {name: region_id, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: from, in: query, required: false, schema: {type: string, format: date}}
       - {name: to, in: query, required: false, schema: {type: string, format: date}}
-      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
+      - {name: since, in: query, required: false, schema: {type: string, format: date-time}, description: '0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @workspace.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md'}
       responses:
         '200':
           description: The count.
@@ -29650,8 +29587,8 @@ paths:
     put:
       tags: [mfa-exemption]
       operationId: setMfaExemption
-      summary: Exempt a user from Sham EPM MFA requirement
-      description: Removes only Sham EPM `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`).
+      summary: Exempt a user from Workspace MFA requirement
+      description: Removes only Workspace `amr = mfa` check for sign-in and step-up of that user. MFA enforced by Entra Conditional Access is not affected. Needs a reason and the acting admin's own step-up. Nobody can exempt themselves (403 `self_beneficiary`).
         The user is emailed and sees an "MFA exempt" badge on Users & Roles.
       x-step-up: true
       x-db-path: idm_set_mfa_exempt
@@ -36940,69 +36877,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /pmo/initiation-resource-drafts:
-    post:
-      tags: [pmo]
-      operationId: createInitiationResourceDraft
-      summary: Save a governed initiation resource AI draft (INIT-AI, 12222)
-      description: 'Builds the draft under the caller own permission and scope and the stored initiation settings, then persists it in the one initiation draft store. Idempotent on the draft key. A draft is never official; AI never approves, submits, sends, commits or activates.'
-      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-      responses:
-        '200': {description: The saved draft with its lifecycle status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-    get:
-      tags: [pmo]
-      operationId: listInitiationResourceDrafts
-      summary: List saved initiation resource AI drafts (12222)
-      description: List saved initiation resource AI drafts (12222)
-      parameters:
-      - {name: initiation_card_ref, in: query, required: false, schema: {type: string}}
-      - {name: status, in: query, required: false, schema: {type: string, enum: [draft, in_review, approved, rejected, undone]}}
-      responses:
-        '200': {description: 'Drafts visible to the caller (own, or review/approve scope).', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /pmo/initiation-resource-drafts/{id}:
-    get:
-      tags: [pmo]
-      operationId: getInitiationResourceDraft
-      summary: One saved initiation resource AI draft (12222)
-      description: One saved initiation resource AI draft (12222)
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200': {description: The draft., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-  /pmo/initiation-resource-drafts/{id}/transition:
-    post:
-      tags: [pmo]
-      operationId: transitionInitiationResourceDraft
-      summary: Review, approve, reject or undo an initiation resource AI draft (12222)
-      description: 'Human decision door with current-permission re-check in SQL: submit_review needs edit, approve/reject/undo need approve; the approver differs from the proposer; a stale base version refuses approval; undo returns the revert patch. Every move is audited and the proposer is notified in-app on a decision.'
-      parameters:
-      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [action]
-              properties:
-                action: {type: string, enum: [submit_review, approve, reject, undo]}
-                current_version: {type: integer, minimum: 0}
-                reason: {type: string, maxLength: 1000}
-      responses:
-        '200': {description: 'The draft after the transition, with triggers.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/allocations/roles:
     post:
       tags: [pmo]
@@ -43475,9 +43349,9 @@ paths:
       operationId: receiveInboundFile
       summary: "One file of an accepted inbound push, held for a person to attach (public, signed)"
       description: |
-        0.15.4086. No session. Body is the raw bytes (application/octet-stream, at most 8 MB). Headers `X-Sham-Key`, `X-Sham-Timestamp`, `X-Sham-Nonce`,
+        0.15.4086. No session. Body is the raw bytes (application/octet-stream, at most 8 MB). Headers `X-Workspace-Key`, `X-Workspace-Timestamp`, `X-Workspace-Nonce`,
         `X-Inbound-Request` (the nonce of an accepted push of this source, at most a day old), `X-Inbound-Filename` (URL-encoded), `X-Inbound-Sha256` (hex SHA-256 of the bytes) and
-        `X-Sham-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex>` with the key secret. At most 5 files and 20 MB per push. The file is only held.
+        `X-Workspace-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex>` with the key secret. At most 5 files and 20 MB per push. The file is only held.
         401 for any failed check, 404 unknown push, 409 duplicate, 413 size, 422 type, name or hash, 429 limit.
       security: []
       parameters:
@@ -46125,6 +45999,28 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/keys:
+    get:
+      tags: [settings]
+      operationId: listSettingsEngineKeys
+      summary: Every registered settings key with labels, screen, owner and guard state (9999996)
+      description: |
+        Generated from settings_registry: key, group, kind, guarded, label_en, label_ar, section, screen, owner_door, scopes, sensitive. Needs `admin.settings` view. Read only.
+      responses:
+        '200': {description: The registered keys., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/coverage:
+    get:
+      tags: [settings]
+      operationId: getSettingsEngineCoverage
+      summary: Settings registry coverage counts and central-guard state (9999996)
+      description: |
+        Total, labelled, screened, guarded and owned registry keys, the central-guard trigger count on settings (one), unified domain rows and settings history rows. Needs `admin.settings` view. Read only.
+      responses:
+        '200': {description: The coverage counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/engine/search:
     get:
       tags: [settings]
@@ -48083,7 +47979,7 @@ paths:
       operationId: activateSalesLicense
       summary: Activate the license key (0.15.9961)
       description: |
-        0.15.9961. Activates the license key of this installation (`license_activate`; key `SHAM-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+        0.15.9961. Activates the license key of this installation (`license_activate`; key `WORKSPACE-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
       x-db-path: license_activate
       requestBody:
         required: true
@@ -48819,7 +48715,7 @@ paths:
         The first failure answers 422 `template_rejected` with `reason` = TemplateRejectReason, writes a System Log row (`source = template-check`, the reason, the file name and hash) and creates no batch.
         A file that passes is read as values (a formula or a text starting with `=` is a cell error), staged by the database and answered 202 with the batch in status `validated`: each row is resolved inside the caller's regions, matched to a record by `Record ID` or by the register's natural key, validated with the same rules as manual entry, and classified. Rows with errors stay in the batch as `error` and never go on. Nothing reaches the register until the uploader sends the batch and the rows are approved.
         **Big files (0.15.3).** A file with more data rows (all its sheets) than 4 times the setting `imports.async_rows` (default 200) passes every check above in the request, then answers 202 with the upload in status `parsing` (`id` = `upload_id`, `progress` of `kind` `upload`, `warnings`); its parts are staged in the background, each in a transaction of its own under the uploader's context, with the same functions and the same result as the synchronous staging. Poll `GET /import-batches/{id}`: once staged it answers the batch the file produced (TPL-MASTER: the first part with `group_id`, `parts`, `warnings`). The same file of the same person while it is parsed answers 409 `upload_processing`.
-        **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Sham EPM does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
+        **Stream templates and TPL-MASTER (0.11.5).** A stream file is staged as one batch of task rows (`stream` set, `register_key` null): see the 0.11.3 line of the versions list for the checks. A TPL-MASTER file answers the first batch of its parts with `group_id`, `parts` (every batch, in the order Master sheet streams then register sheets) and `warnings`; 422 `validation_failed` when no cell can be entered (the values are only in columns Workspace does not read), 422 `template_rejected` (`checksum_mismatch`) when a sheet lost an issued header, and `import_not_allowed` only when no part may be imported. A task upload (`task_id`) accepts a stream template of the task's stream only.
       x-db-path: imp_stage_batch (stream and register templates), imp_stage_master (TPL-MASTER), imp_upload_start / imp_upload_step (0.15.3, a big file)
       parameters:
       - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -49135,7 +49031,7 @@ paths:
       description: |
         Admin-only path for the real Master (Q1): System Admin or a delegate of `administer` on `templates` (403 before the file is read). The package guard of the templates applies (size 5 MB, no macros, embedded objects, external links or zip bomb).
         The file is identified by its sheet names (`Master`) and the three Master header rows (group, sub-group, name), and its structure is checked against the 187 Master columns: a missing typed column refuses it (`structure_mismatch`); a moved or extra column is reported. A file with a `_tpl` sheet is a PMIS template (`is_pmis_template`: upload it on the Templates page).
-        The original is stored as uploaded with its SHA-256. Every Master row is compared with what Sham EPM holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
+        The original is stored as uploaded with its SHA-256. Every Master row is compared with what Workspace holds for its site (`MasterImportDiff`); the role and region values go through the alias tables (Q8, Q10). Nothing else changes.
         Each refusal answers 422 `template_rejected` with `reason` and writes a System Log row (`source = master-import`); each accepted upload is audited and logged.
         **Big files (0.15.3).** A Master with more data rows than 4 times `imports.async_rows` (default 200) passes the identification and structure checks in the request, then answers 202 with the run in status `staging` and `staging` (its progress); the rows are compared 100 at a time in the background under the same person, then the run is `previewed` with the same summary and differences as a comparison in the request. The same file of the same person while it is compared answers 409 `upload_processing`.
       x-db-path: mi_stage_run, mi_stage_start (0.15.3, a big file)
@@ -49300,7 +49196,7 @@ paths:
         **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
         **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
         **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
-        **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham EPM, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
+        **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Workspace, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
       x-step-up: true
       x-db-path: mi_apply_run
       parameters:
@@ -49386,7 +49282,7 @@ paths:
       summary: Test (dry run) or save a change of the template mapping
       description: |
         System Admin or a delegate of `edit` on `templates` for all regions (403 otherwise). A reason is required. `dry_run: true` applies the change in a transaction that is rolled back and answers the impact per template (columns added, removed, changed; the version a save would issue; batches still in preview). A save issues the next versions of the templates whose columns change, with the reason, and is audited with before and after.
-        Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Sham EPM does not own), `unknown_task`.
+        Field-level errors: `calculated_field` (a field the workflow sets, a calculated or register-owned field, or a task a template never writes, cannot become typed), `column_not_owned` (a Master column Workspace does not own), `unknown_task`.
       x-db-path: tpl_mapping_save
       requestBody:
         required: true
@@ -49550,246 +49446,6 @@ paths:
               schema: {$ref: '#/components/schemas/ImportAlias'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /generated-forms:
-    description: Superseded by the Library forms since 0.15.712 (migration 0712); kept for the contract record, not served.
-    get:
-      tags: [forms]
-      operationId: listGeneratedForms
-      summary: Forms issued by the system
-      description: Forms issued by the system
-      parameters:
-      - name: site_id
-        in: query
-        schema: {type: string, format: uuid}
-      - name: form_kind
-        in: query
-        schema: {$ref: '#/components/schemas/FormKind'}
-      - name: status
-        in: query
-        schema:
-          type: string
-          enum: [prepared, generated, voided]
-      - name: number
-        in: query
-        schema: {type: string}
-      - {$ref: '#/components/parameters/Limit'}
-      - {$ref: '#/components/parameters/Cursor'}
-      responses:
-        '200':
-          description: Forms.
-          content:
-            application/json:
-              schema:
-                allOf:
-                - {$ref: '#/components/schemas/PageEnvelope'}
-                - type: object
-                  properties:
-                    items:
-                      type: array
-                      items: {$ref: '#/components/schemas/GeneratedForm'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    post:
-      tags: [forms]
-      operationId: prepareGeneratedForm
-      summary: Prepare the record for a DN, RN, PAC, FAC or snag list
-      description: DN and RN lines come from the warehouse (stock is reserved as "pending issue" or "pending return"). PAC computes the BoQ (DN minus RN) and attaches the site snags. FAC references its PAC. No number is consumed yet.
-      x-db-path: forms_prepare
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/GeneratedFormInput'}
-      responses:
-        '201':
-          description: Prepared.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/GeneratedForm'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /generated-forms/{form_id}:
-    parameters:
-    - {$ref: '#/components/parameters/FormId'}
-    get:
-      tags: [forms]
-      operationId: getGeneratedForm
-      summary: One form
-      description: One form
-      responses:
-        '200':
-          description: Form.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/GeneratedForm'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-    patch:
-      tags: [forms]
-      operationId: updateGeneratedForm
-      summary: Edit a prepared form (before generation)
-      description: Edit a prepared form (before generation)
-      x-db-path: forms_prepare
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/GeneratedFormPatch'}
-      responses:
-        '200':
-          description: Updated.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/GeneratedForm'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /generated-forms/{form_id}/generate:
-    parameters:
-    - {$ref: '#/components/parameters/FormId'}
-    post:
-      tags: [forms]
-      operationId: generateFormPdf
-      summary: Generate the numbered PDF (template version recorded)
-      description: Takes the next number from the form's sequence. Refused with 422 `open_snags` for a CW PAC while an open CW snag exists on the site (TE snags do not block it; a TE PAC is blocked by open TE snags the same way). The signed scan is then uploaded into the slot in `slot_id` and goes through the 3-level approval. Audited.
-      x-db-path: forms_generate
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      - {$ref: '#/components/parameters/IdempotencyKey'}
-      responses:
-        '200':
-          description: Generated.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/GeneratedForm'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /generated-forms/{form_id}/void:
-    parameters:
-    - {$ref: '#/components/parameters/FormId'}
-    post:
-      tags: [forms]
-      operationId: voidGeneratedForm
-      summary: Void a wrong form with a reason, optionally reissue
-      description: The number is never reused. With `reissue` a replacement is generated with a new number.
-      x-step-up: true
-      x-db-path: forms_void
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      - {$ref: '#/components/parameters/IdempotencyKey'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/VoidFormRequest'}
-      responses:
-        '200':
-          description: Voided.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/VoidFormResult'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-        '412': {$ref: '#/components/responses/PreconditionFailed'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-        '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /generated-forms/{form_id}/download:
-    parameters:
-    - {$ref: '#/components/parameters/FormId'}
-    get:
-      tags: [forms]
-      operationId: downloadGeneratedForm
-      summary: Download the PDF (audited)
-      description: Download the PDF (audited)
-      responses:
-        '200':
-          description: The PDF.
-          headers:
-            Content-Disposition:
-              schema: {type: string}
-          content:
-            application/pdf:
-              schema: {type: string, contentMediaType: application/pdf}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '409': {$ref: '#/components/responses/Conflict'}
-  /form-templates:
-    get:
-      tags: [forms]
-      operationId: listFormTemplates
-      summary: HTML form templates and their versions
-      description: HTML form templates and their versions
-      responses:
-        '200':
-          description: Templates.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items: {$ref: '#/components/schemas/FormTemplate'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /form-templates/{form_kind}/versions:
-    parameters:
-    - {$ref: '#/components/parameters/FormKindPath'}
-    post:
-      tags: [forms]
-      operationId: uploadFormTemplateVersion
-      summary: Upload a new HTML template version
-      description: The server checks the placeholders against `FormTemplate.placeholders`. Each generated PDF records the version it used; earlier PDFs are not regenerated.
-      x-step-up: true
-      x-db-path: forms_publish_template
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required: [file, reason]
-              properties:
-                file: {type: string, format: binary}
-                reason: {type: string}
-      responses:
-        '201':
-          description: New current version.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/FormTemplate'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /library/forms:
     get:
@@ -52704,7 +52360,7 @@ paths:
       tags: [notifications]
       operationId: listNotifications
       summary: My in-app notifications
-      description: 'The bell polls this with `X-Sham-Live: 1`; such a call does not extend the idle timeout. Only the caller''s own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).'
+      description: 'The bell polls this with `X-Workspace-Live: 1`; such a call does not extend the idle timeout. Only the caller''s own notifications; one that points at a task or a register record is left out (with its count) once the caller can no longer read that module in that region (0.6.0).'
       parameters:
       - {$ref: '#/components/parameters/LivePoll'}
       - name: unread_only
@@ -53815,55 +53471,6 @@ paths:
       responses:
         '204': {description: Done.}
         '401': {$ref: '#/components/responses/Unauthorized'}
-  /me/notification-preferences:
-    get:
-      tags: [notifications]
-      operationId: getNotificationPreferences
-      summary: My channel preferences per kind
-      description: My channel preferences per kind
-      responses:
-        '200':
-          description: Preferences.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items: {$ref: '#/components/schemas/NotificationPreference'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [notifications]
-      operationId: setNotificationPreferences
-      summary: Replace my preferences
-      description: Last write wins (personal setting, no ETag). A `locked` kind cannot be switched off (422 `validation_failed`).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [items]
-              properties:
-                items:
-                  type: array
-                  items: {$ref: '#/components/schemas/NotificationPreference'}
-      responses:
-        '200':
-          description: Saved.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
-                    items: {$ref: '#/components/schemas/NotificationPreference'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /system-log:
     get:
       tags: [system-log]
@@ -54121,138 +53728,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /dashboard/milestone-pipeline:
-    get:
-      tags: [dashboard]
-      operationId: getMilestonePipeline
-      deprecated: true
-      description: 'Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller''s regions with more detail. Not built.'
-      summary: Milestone pipeline (counts per milestone, active workflow version per site)
-      parameters:
-      - name: region_id
-        in: query
-        schema: {$ref: '#/components/schemas/RegionId'}
-      - name: scenario
-        in: query
-        schema: {type: string}
-        description: Delivery scenario.
-      - name: exclude_overrides
-        in: query
-        schema: {type: boolean, default: false}
-        description: Exclude admin-override tasks. They are flagged in `meta` either way.
-      responses:
-        '200':
-          description: Pipeline.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/MilestonePipeline'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /dashboard/by-region:
-    get:
-      tags: [dashboard]
-      operationId: getKpiByRegion
-      deprecated: true
-      description: 'Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller''s regions with more detail. Not built.'
-      summary: Progress by region
-      parameters:
-      - name: scenario
-        in: query
-        schema: {type: string}
-        description: Delivery scenario.
-      - name: exclude_overrides
-        in: query
-        schema: {type: boolean, default: false}
-        description: Exclude admin-override tasks. They are flagged in `meta` either way.
-      responses:
-        '200':
-          description: Per region.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/KpiByRegion'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /dashboard/delay-attribution:
-    get:
-      tags: [dashboard]
-      operationId: getDelayAttribution
-      deprecated: true
-      description: 'Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller''s regions with more detail. Not built.'
-      summary: Delay attribution by responsible party (weight set `delay_attribution`)
-      parameters:
-      - name: region_id
-        in: query
-        schema: {$ref: '#/components/schemas/RegionId'}
-      - name: scenario
-        in: query
-        schema: {type: string}
-        description: Delivery scenario.
-      - name: exclude_overrides
-        in: query
-        schema: {type: boolean, default: false}
-        description: Exclude admin-override tasks. They are flagged in `meta` either way.
-      responses:
-        '200':
-          description: Attribution.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/DelayAttribution'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /dashboard/health-index:
-    get:
-      tags: [dashboard]
-      operationId: getHealthIndex
-      deprecated: true
-      description: 'Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller''s regions with more detail. Not built.'
-      summary: Project health index (weight set `health_index`)
-      parameters:
-      - name: region_id
-        in: query
-        schema: {$ref: '#/components/schemas/RegionId'}
-      - name: scenario
-        in: query
-        schema: {type: string}
-        description: Delivery scenario.
-      - name: exclude_overrides
-        in: query
-        schema: {type: boolean, default: false}
-        description: Exclude admin-override tasks. They are flagged in `meta` either way.
-      responses:
-        '200':
-          description: Index.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/HealthIndex'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /dashboard/final-closure:
-    get:
-      tags: [dashboard]
-      operationId: getFinalClosureKpi
-      deprecated: true
-      description: 'Superseded by `GET /dashboard` (0.7.2), which returns the same figures for the caller''s regions with more detail. Not built.'
-      summary: 'Final Closure KPI: sites closed, % closed, pending CW FAC and TE FAC with age'
-      parameters:
-      - name: region_id
-        in: query
-        schema: {$ref: '#/components/schemas/RegionId'}
-      - name: scenario
-        in: query
-        schema: {type: string}
-        description: Delivery scenario.
-      - name: exclude_overrides
-        in: query
-        schema: {type: boolean, default: false}
-        description: Exclude admin-override tasks. They are flagged in `meta` either way.
-      responses:
-        '200':
-          description: KPI.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/FinalClosureKpi'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /dashboard/share-links:
     get:
       tags: [dashboard]
@@ -54936,7 +54411,7 @@ paths:
       operationId: listManualProjectStatusItems
       summary: The central Project Status items with their manual percentage and its history (0.11.0, Q118)
       description: |
-        The central items of the Project Status weight set in force (project-wide items Sham EPM holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
+        The central items of the Project Status weight set in force (project-wide items Workspace holds no data for), the value in force today and every entry, newest first. Needs `dashboard.view`. `can_edit` says whether the caller may add a value: the Project Manager (a role of the setting `dashboard.manual_items.roles`, default PM, on an all-regions assignment), a System Admin, or anyone holding `dashboard.project_status` edit for all regions.
       responses:
         '200':
           description: The items.
@@ -74605,7 +74080,7 @@ components:
     cookieAuth:
       type: apiKey
       in: cookie
-      name: sham_session
+      name: workspace_session
       description: Server-side session created by the Entra OIDC flow (ADR 0002).
     csrfHeader:
       type: apiKey
@@ -74616,7 +74091,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Reserved for the future mobile app (Entra access token for Sham EPM API scope). Not enabled in v0.1.
+      description: Reserved for the future mobile app (Entra access token for Workspace API scope). Not enabled in v0.1.
 
   headers:
     ETag:
@@ -74704,7 +74179,7 @@ components:
       in: header
       schema: { type: string, maxLength: 100 }
     LivePoll:
-      name: X-Sham-Live
+      name: X-Workspace-Live
       in: header
       description: 'Sent as `1` by timer-driven polling (notification bell, online-now list). The server does not count the request as user activity: it neither extends the idle timeout nor updates `last_activity_at`. Only real user activity does.'
       schema: { type: string, enum: ['1'] }
@@ -79385,7 +78860,7 @@ components:
       type: object
       required: [type, title, status, code]
       properties:
-        type: { type: string, format: uri-reference, examples: ['https://pmis.sham.internal/problems/note_required'] }
+        type: { type: string, format: uri-reference, examples: ['https://workspace.example.internal/problems/note_required'] }
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
@@ -80147,7 +79622,7 @@ components:
         external_guest: { type: boolean, description: '0.15.9879. The account is an external-channel guest: no assignment, it sees exactly its channel. The web hides every module but Connect and lands on the channel.' }
     PendingSignIn:
       type: object
-      description: '0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in.'
+      description: '0.5.0. The password was right; no session exists yet. The cookie `workspace_2fa` (5 minutes, single use) says who is signing in.'
       required: [authenticated, next, expires_at]
       properties:
         authenticated: { type: boolean, const: false }
@@ -81529,7 +81004,7 @@ components:
         camera_only: { type: boolean }
         blank_form_file_id: { type: [string, 'null'], format: uuid }
         valid_to: { type: [string, 'null'], format: date }
-        determination_pending: { type: boolean, description: '0.12.4 (Q226): the rule of this conditional document waits for data Sham EPM does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies.' }
+        determination_pending: { type: boolean, description: '0.12.4 (Q226): the rule of this conditional document waits for data Workspace does not have yet (no approved Procurement order with a delivery). Shown as not required; the task cannot be approved until it is decided or Data Entry declares that the document applies.' }
         inherited_approval: { type: boolean, description: '0.12.4 (Q229): the slot kept the approval of the previous version of its record; a replacement sends it back to L2.' }
         shared_with:
           type: [object, 'null']
@@ -82445,11 +81920,11 @@ components:
         entity: { type: string, enum: [task, site], description: '0.15.6: a task date override or a direct admin edit of a site.' }
         task_id: { type: [string, 'null'], format: uuid, description: 'Null for a site edit.' }
         site_id: { type: string, format: uuid }
-        kind: { type: string, description: '`edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham EPM (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham EPM on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again.' }
+        kind: { type: string, description: '`edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Workspace (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Workspace on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again.' }
         reason: { type: string }
         before: { type: object, additionalProperties: true }
         after: { type: object, additionalProperties: true }
-        acted_by: { $ref: '#/components/schemas/UserRef', description: '0.15.44: absent for an override made by a rule of Sham EPM (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`).' }
+        acted_by: { $ref: '#/components/schemas/UserRef', description: '0.15.44: absent for an override made by a rule of Workspace (`gate_moved_past_open`, `no_microwave_na`; 0.15.52: `manual_ms_moved_past`; 0.15.58: `master_na`).' }
         on_behalf_of: { $ref: '#/components/schemas/UserRef' }
         created_at: { type: string, format: date-time }
         reverted_at: { type: [string, 'null'], format: date-time }
@@ -83043,7 +82518,7 @@ components:
     SlaMasterColumn:
       type: object
       required: [seq, master_column, sla_code, name_en, from_to, applies_when, task_code, flag_condition, inherited]
-      description: '0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Sham EPM task that measures it.'
+      description: '0.12.0 (Q14). One of the 45 step columns D:AV of the Master SLA sheet and Workspace task that measures it.'
       properties:
         seq: { type: integer, minimum: 1, maximum: 45 }
         master_column: { type: string, description: 'Column letter of the SLA sheet (D to AV).' }
@@ -83304,7 +82779,7 @@ components:
         name_ar: { type: [string, 'null'], maxLength: 200 }
         weight: { type: number, minimum: 0, maximum: 100, description: 'Percent inside the activity, at most 3 decimals. 0 means not weighted.' }
         unit: { type: [string, 'null'], maxLength: 40 }
-        measure_rule: { type: [string, 'null'], maxLength: 500, description: 'How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Sham EPM yet: it is left out and its weight redistributed. Any other text is kept and measures nothing.' }
+        measure_rule: { type: [string, 'null'], maxLength: 500, description: 'How the item is measured, as a JSON object in text (0.7.2): `{"method":"tasks","tasks":["A2"],"plan":"MS1"}` counts the approved and the applicable instances of those task codes (a milestone task has the code of its milestone, MS1 to MS10) and plans against the baseline of the milestone `plan`; `{"method":"none","central":true}` is a project-wide item with no data in Workspace yet: it is left out and its weight redistributed. Any other text is kept and measures nothing.' }
         source: { type: [string, 'null'], maxLength: 200 }
     WeightActivityInput:
       type: object
@@ -84994,7 +84469,7 @@ components:
       type: object
       required: [default_visible, allow, deny]
       properties:
-        default_visible: { type: boolean, description: 'true = every signed-in Sham employee sees the field (default).' }
+        default_visible: { type: boolean, description: 'true = every signed-in employee sees the field (default).' }
         allow: { type: array, items: { $ref: '#/components/schemas/MatrixAssignee' }, description: 'Roles, groups or persons who see it when `default_visible` is false.' }
         deny: { type: array, items: { $ref: '#/components/schemas/MatrixAssignee' }, description: 'Roles, groups or persons who never see it. Deny wins over allow and default.' }
     StaffVisibility:
@@ -85078,7 +84553,7 @@ components:
       required: [code, message]
       description: A note about a whole TPL-MASTER upload. Never blocking.
       properties:
-        code: { type: string, enum: [column_not_owned, extra_column, unknown_sheet, part_skipped], description: '`column_not_owned`: values were typed in a column Sham EPM calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).' }
+        code: { type: string, enum: [column_not_owned, extra_column, unknown_sheet, part_skipped], description: '`column_not_owned`: values were typed in a column Workspace calculates or another register owns (count given), `extra_column`: a column that is not in the issued template, `unknown_sheet`: a sheet that is not part of the template, `part_skipped`: a sheet or stream the caller may not import (the reason is in `message`).' }
         sheet: { type: string }
         column: { type: string }
         count: { type: integer }
@@ -85320,7 +84795,7 @@ components:
         version: { type: integer }
     MasterImportCreateSitesOffer:
       type: object
-      description: '0.15.73: the offer of the option "Create the sites that are not in Sham EPM from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions).'
+      description: '0.15.73: the offer of the option "Create the sites that are not in Workspace from the Master": a System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (then only in those regions).'
       required: [allowed, admin, regions]
       properties:
         allowed: { type: boolean }
@@ -85363,7 +84838,7 @@ components:
       properties:
         job_id: { type: string, format: uuid }
         state: { type: string, enum: [running, done, failed] }
-        sites_total: { type: integer, description: The sites of the file that Sham EPM knows. }
+        sites_total: { type: integer, description: The sites of the file that Workspace knows. }
         started_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         finished_at: { type: [string, 'null'], format: date-time }
@@ -85482,9 +84957,9 @@ components:
         region_id: { type: [integer, 'null'] }
         master_col: { type: [string, 'null'], description: The Master column letter. }
         header: { type: [string, 'null'] }
-        field: { type: [string, 'null'], description: 'Where Sham EPM holds the value (`B4:actual_date`, a site field, the issue projection).' }
+        field: { type: [string, 'null'], description: 'Where Workspace holds the value (`B4:actual_date`, a site field, the issue projection).' }
         master_value: { type: [string, 'null'], description: The value of the file (the cached value of a formula cell). }
-        sham_value: { type: [string, 'null'] }
+        workspace_value: { type: [string, 'null'] }
         kind: { type: string, enum: [diff, missing_in_pmis, missing_in_master, exception] }
         reason: { type: string, description: '`value_differs`, `empty_in_master`, `calculated`, `owned_elsewhere`, `issue_projection`, `site_not_in_pmis`, `site_not_in_master`, `duplicate_in_file`, `formula_in_input`, `ambiguous_mapping`, `region_alias_unknown`, `role_unmapped`, `role_ambiguous`, `role_unknown`.' }
         applicable: { type: boolean, description: A typed task column the apply can enter. }
@@ -85521,7 +84996,7 @@ components:
         create_sites:
           type: boolean
           default: false
-          description: '0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Sham EPM (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).'
+          description: '0.15.73 (owner request 2026-11-25): first create the sites of the file that are not in Workspace (the New sites validation, defaults, applicability, workflow version and audit), then enter their task columns and register sheets. A System Admin, or a person who holds both L1 and L2 of the Matrix row `site_creation` (403 `action_forbidden` otherwise); a step-up. Independent of `historical_load`. An existing Site ID is never touched (skipped with the reason).'
     MasterImportDiffResolve:
       type: object
       required: [resolution]
@@ -85828,7 +85303,7 @@ components:
         safety_cert_lead_days: { type: integer, minimum: 0, maximum: 365, description: 'D145b: days before the safety certificate expiry at which the team lead and Procurement are alerted (default 30). Information only.' }
         recipient_roles: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Role codes whose holders get the certificate and mismatch alerts ("Procurement"; default PROC_TEAM). Nobody: the System Admins.' }
         cw_delivery_scopes: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle).' }
-        internal_team_types: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House).' }
+        internal_team_types: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q147: the Team Type values of an internal (Workspace) team for an In-House order (default Internal, In-House).' }
         closed_order_statuses: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q145: the order statuses that end an order (default Closed, Cancelled, Completed).' }
     CompanyDocumentType:
       type: object
@@ -87902,6 +87377,8 @@ components:
               last_error: { type: [string, 'null'] }
               created_at: { type: string, format: date-time }
               processed_at: { type: [string, 'null'], format: date-time }
+        queue:
+          $ref: '#/components/schemas/AutomationQueueContract'
     AutomationEventReplay:
       type: object
       required: [status, seq]
@@ -87911,6 +87388,26 @@ components:
         source: { type: string }
         event: { type: string }
         current_status: { type: string }
+        id: { type: [string, 'null'], format: uuid, description: 'The new outbox row id, when a row uuid was replayed (0.15.12734).' }
+    AutomationQueueContract:
+      type: object
+      required: [channels, outcomes, rows]
+      properties:
+        channels:
+          type: array
+          items: { type: string, enum: [automation, notification, mail, integration, backup, attachment] }
+        outcomes:
+          type: array
+          items: { type: string, enum: [pending, processing, done, no_listener, suppressed, dead] }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [channel, status, n]
+            properties:
+              channel: { type: string }
+              status: { type: string }
+              n: { type: integer }
     AutomationFlowsResponse:
       type: object
       required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance, event_bus]
@@ -97525,7 +97022,7 @@ components:
     DispatchNeedStatus:
       type: string
       enum: [complete, short, pending_configuration, not_applicable]
-      description: 'D6: Sham EPM status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.'
+      description: 'D6: Workspace status against the approved need of the site. pending_configuration = a need the owner has not given, or a count that cannot be made yet (no WL vendor, no approved RF design): never complete.'
     SiteDispatchLine:
       type: object
       required: [need_unit, need_group, rule_status, line_status, delivered, items]
@@ -100062,7 +99559,7 @@ components:
       type: object
       required: [party, late_tasks, late_working_days, share_pct]
       properties:
-        party: { type: string, description: 'Responsible party (for example A&T Global, GECOL, HLC, Sham CW).' }
+        party: { type: string, description: 'Responsible party (for example A&T Global, GECOL, HLC, Workspace CW).' }
         external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
         late_tasks: { type: integer }
         late_working_days: { type: integer }
@@ -100416,8 +99913,8 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/ManualItem'}}
     DelayParty:
       type: string
-      enum: [gecol, hlc, client, contractor, external, sham]
-      description: '0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Sham. AAT SE is never a party.'
+      enum: [gecol, hlc, client, contractor, external, workspace]
+      description: '0.11.0 (Q122): GECOL, HLC, the client, the contractor, another external party, or Workspace. AAT SE is never a party.'
     DelayPeriod:
       type: object
       required: [id, task_id, from_date, to_date, party, reason, created_at, created_by, voided]
@@ -101384,6 +100881,62 @@ components:
               name_ar: {type: [string, 'null']}
         version: {type: integer}
         can_edit: {type: boolean}
+    EngineSwitches:
+      type: object
+      additionalProperties: true
+      required: [kill_switch, dry_run, background_tick, ai_operator_lock]
+      properties:
+        kill_switch: { type: boolean }
+        dry_run: { type: boolean }
+        background_tick: { type: object, additionalProperties: true }
+        ai_operator_lock: { type: object, additionalProperties: true }
+    SearchCoverage:
+      type: object
+      additionalProperties: true
+      required: [setting_key, complete, missing, disabled, covered]
+      properties:
+        setting_key: { type: string }
+        complete: { type: boolean }
+        missing: { type: array, items: { type: string } }
+        disabled: { type: array, items: { type: string } }
+        covered: { type: array, items: { type: string } }
+    SearchExpandInput:
+      type: object
+      additionalProperties: false
+      required: [term]
+      properties:
+        term: { type: string, minLength: 1, maxLength: 200 }
+    SearchExpandResult:
+      type: object
+      additionalProperties: true
+      required: [term, expanded]
+      properties:
+        term: { type: string }
+        expanded: { type: array, items: { type: string } }
+    TestMatrixEvaluateInput:
+      type: object
+      additionalProperties: false
+      required: [executed_case_ids]
+      properties:
+        executed_case_ids: { type: array, maxItems: 5000, items: { type: string, minLength: 3, maxLength: 120 } }
+        exact_head: { type: [string, 'null'], pattern: '^[0-9a-f]{7,64}$' }
+    TestMatrixEvaluateResult:
+      type: object
+      additionalProperties: true
+      required: [setting_key, required_cases, required, executed, coveragePercent, missing, unknown, passes, exactHead, entryCriteriaMet, exitCriteriaMet, blockers]
+      properties:
+        setting_key: { type: string }
+        required_cases: { type: array, items: { type: string } }
+        required: { type: integer }
+        executed: { type: integer }
+        coveragePercent: { type: number }
+        missing: { type: array, items: { type: string } }
+        unknown: { type: array, items: { type: string } }
+        passes: { type: boolean }
+        exactHead: { type: [string, 'null'] }
+        entryCriteriaMet: { type: boolean }
+        exitCriteriaMet: { type: boolean }
+        blockers: { type: array, items: { type: string } }
     EngineStatus:
       type: object
       additionalProperties: true
