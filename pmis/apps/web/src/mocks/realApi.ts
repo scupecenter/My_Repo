@@ -47,16 +47,16 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/committee-policy-links'],
   ['get', '/settings/project-register-links'],
   ['put', '/settings/project-register-links'],
-  ['get', '/settings/engines-hub/surface'], // ENG-27 engines hub (12085)
-  ['get', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
-  ['put', '/settings/engines-hub/settings'], // ENG-27 engines hub (12085)
-  ['post', '/settings/engines-hub/settings/rollback'], // ENG-27 engines hub (12085)
-  ['get', '/settings/engines-hub/settings/export'], // ENG-27 engines hub (12085)
-  ['get', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
-  ['post', '/settings/engines-hub/records'], // ENG-27 engines hub (12085)
-  ['post', '/settings/engines-hub/records/:id/transition'], // ENG-27 engines hub (12085)
-  ['post', '/settings/engines-hub/tick'], // ENG-27 engines hub (12085)
-  ['post', '/settings/engines-hub/run'], // ENG-27 engines hub (12085)
+  ['get', '/settings/engines-hub/surface'],
+  ['get', '/settings/engines-hub/settings'],
+  ['put', '/settings/engines-hub/settings'],
+  ['post', '/settings/engines-hub/settings/rollback'],
+  ['get', '/settings/engines-hub/settings/export'],
+  ['get', '/settings/engines-hub/records'],
+  ['post', '/settings/engines-hub/records'],
+  ['post', '/settings/engines-hub/records/:id/transition'],
+  ['post', '/settings/engines-hub/tick'],
+  ['post', '/settings/engines-hub/run'],
   ['get', '/engines/catalogue'],
   ['post', '/engines/graph/validate'],
   ['get', '/settings/advanced-ops'],
@@ -355,8 +355,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/versions'],
   ['post', '/registers/:key/records/:id/triage'],
-  ['get', '/registers/corrective_work_orders/summary'], // 8102 field work orders summary
-  ['post', '/registers/corrective_work_orders/records/:id/ai-draft'], // 8102 AI draft (off by default)
+  ['get', '/registers/corrective_work_orders/summary'],
+  ['post', '/registers/corrective_work_orders/records/:id/ai-draft'],
   ['get', '/templates'],
   ['get', '/templates/:id/changes'],
   ['get', '/templates/:id/download'],
@@ -365,7 +365,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
   ['get', '/finance-hub/controls'],
-  ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
+  ['get', '/finance-hub/outstanding'],
   ['get', '/finance-hub/budget'],
   ['get', '/settings/finance-budgets'],
   ['put', '/settings/finance-budgets'],
@@ -393,7 +393,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/template-mapping'],
   ['get', '/import-aliases'],
   ['put', '/import-aliases'],
-  ['get', '/import-header-aliases'], ['put', '/import-header-aliases'],
+  ['get', '/import-header-aliases'],
   ['put', '/import-header-aliases'],
   ['get', '/import-intake'],
   ['post', '/import-intake/stage'],
@@ -482,7 +482,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/reports/source-index/:sourceKey/refresh'],
   ['post', '/reports/source-index/:sourceKey/quality'],
   ['get', '/status-updates'],
-  ['get', '/status-updates/region-health'], // 0.15.241, item 12
+  ['get', '/status-updates/region-health'],
   ['post', '/status-updates'],
   ['patch', '/status-updates/:id'],
   ['get', '/dashboard/share-links'],
@@ -846,8 +846,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/saved-views'],
   ['post', '/saved-views'],
   ['post', '/saved-views/import'],
-  ['get', '/saved-views/filter-fields'], // 0.15.31 (F3)
-  ['get', '/saved-views/filter-fields/:field/values'], // 0.15.49
+  ['get', '/saved-views/filter-fields'],
+  ['get', '/saved-views/filter-fields/:field/values'],
   ['get', '/projects'],
   ['put', '/projects/default'],
   ['get', '/settings/multi-project'],
@@ -1362,8 +1362,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ai'],
   ['put', '/settings/ai/key'],
   ['get', '/settings/ai/calls'],
-  ['put', '/settings/ai/semantic'], // 0.15.9735: semantic index settings
-  ['put', '/settings/ai/visual'], ['post', '/ai/visual-inspection'], ['get', '/ai/visual-inspection'], ['get', '/ai/visual-inspection/stats'], ['post', '/ai/visual-inspection/:id/decision'], ['post', '/ai/visual-inspection/:id/run'], ['get', '/ai/visual-inspection/:id'],
+  ['put', '/settings/ai/semantic'],
+  ['put', '/settings/ai/visual'],
   ['post', '/ai/visual-inspection'],
   ['get', '/ai/visual-inspection'],
   ['get', '/ai/visual-inspection/stats'],
@@ -1398,16 +1398,16 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/ask/sessions'],
   ['get', '/ai/ask/sessions'],
   ['get', '/ai/ask/sessions/:session_id'],
-  ['patch', '/ai/ask/sessions/:session_id'], ['delete', '/ai/ask/sessions/:session_id'],
+  ['patch', '/ai/ask/sessions/:session_id'],
   ['delete', '/ai/ask/sessions/:session_id'],
-  ['get', '/ai/records/:kind/:id'], // 0.15.9586: the AI record reader (ai right + ai_read scope 9592, caller RLS)
-  ['post', '/ai/records/list'], ['post', '/ai/records/open'], ['post', '/ai/records/aggregate'], // 0.15.9587: the multi-record path over the reader (ai right + ai_read scope 9592, capped per call)
+  ['get', '/ai/records/:kind/:id'],
+  ['post', '/ai/records/list'],
   ['post', '/ai/records/open'],
   ['post', '/ai/records/aggregate'],
-  ['get', '/settings/ai/platform'], ['put', '/settings/ai/platform'], ['post', '/settings/ai/platform/simulate'], // 0.15.9587: AI platform settings (ai.reader.platform, admin door)
+  ['get', '/settings/ai/platform'],
   ['put', '/settings/ai/platform'],
   ['post', '/settings/ai/platform/simulate'],
-  ['get', '/ai/design48/report22/records'], // 12048: Report Center AI persisted surface (AI-03/PLATREV report22)
+  ['get', '/ai/design48/report22/records'],
   ['get', '/ai/design48/report22/settings'],
   ['get', '/ai/design48/report22/settings/export'],
   ['get', '/ai/design48/report22/surface'],
@@ -1417,9 +1417,9 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/ai/design48/report22/settings/rollback'],
   ['post', '/ai/design48/report22/tick'],
   ['put', '/ai/design48/report22/settings'],
-  ['get', '/ai/ask/availability'], // Ask visibility gate: no entry while the Ask module is absent
+  ['get', '/ai/ask/availability'],
   ['post', '/ai/ask/connect-thread'],
-  ['get', '/ai/training/modules'], ['post', '/ai/training/grade'],
+  ['get', '/ai/training/modules'],
   ['post', '/ai/training/grade'],
   ['post', '/ai/feedback'],
   ['post', '/settings/ai/test'],
@@ -1430,7 +1430,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/ai/knowledge'],
   ['get', '/settings/ai/feedback/candidates'],
   ['post', '/settings/ai/routing/simulate'],
-  ['post', '/settings/ai/prompt-diff'], // 0.15.9588/0.15.9937: free-form ask, feedback and AI governance settings routes
+  ['post', '/settings/ai/prompt-diff'],
   ['post', '/settings/ai/automation/simulate'],
   ['get', '/ai/design48/foundation/records'],
   ['get', '/ai/design48/foundation/settings'],
@@ -1709,7 +1709,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/weekend-days'],
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
   ['get', '/tasks/:task_id/checklist'],
-  ['get', '/time/week'], ['put', '/time/entries'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'], ['post', '/time/timer/start'], ['post', '/time/timer/stop'],
+  ['get', '/time/week'],
   ['put', '/time/entries'],
   ['post', '/time/week/submit'],
   ['post', '/time/week/decide'],
@@ -1780,8 +1780,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/:key/fields/:code/impact'],
   ['patch', '/registers/:key/fields/:code'],
   ['put', '/registers/:key/fields/:code/default'],
-  ['put', '/registers/:key/fields/:code/prefill-from-last'], // 0.15.731 (B3)
-  ['put', '/registers/:key/fields/:code/warn-duplicates'], // 8005 (C3-19)
+  ['put', '/registers/:key/fields/:code/prefill-from-last'],
+  ['put', '/registers/:key/fields/:code/warn-duplicates'],
   ['delete', '/registers/:key/fields/:code'],
   ['post', '/registers/:key/sections'],
   ['patch', '/registers/:key/sections/:id'],
@@ -2503,7 +2503,7 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/daily-plans/:date/regions/:regionId/sites/:siteId'],
   ['post', '/daily-plans/:date/regions/:regionId/lock'],
   ['post', '/daily-plans/:date/regions/:regionId/unlock'],
-  ['get', '/knowledge-base/articles'], // 2730 (N-135)
+  ['get', '/knowledge-base/articles'],
   ['post', '/knowledge-base/articles'],
   ['get', '/knowledge-base/articles/:id'],
   ['put', '/knowledge-base/articles/:id'],
@@ -2870,17 +2870,17 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/odata/$metadata'],
   ['post', '/project-portfolios'],
   ['post', '/project-portfolios/assign'],
-  ['get', '/ai/design48/mobile/records'], ['get', '/ai/design48/mobile/settings'], ['get', '/ai/design48/mobile/settings/export'], ['get', '/ai/design48/mobile/surface'],
+  ['get', '/ai/design48/mobile/records'],
   ['get', '/ai/design48/mobile/settings'],
   ['get', '/ai/design48/mobile/settings/export'],
   ['get', '/ai/design48/mobile/surface'],
-  ['post', '/ai/design48/mobile/records'], ['post', '/ai/design48/mobile/records/:id/transition'], ['post', '/ai/design48/mobile/run'], ['post', '/ai/design48/mobile/settings/rollback'],
+  ['post', '/ai/design48/mobile/records'],
   ['post', '/ai/design48/mobile/records/:id/transition'],
   ['post', '/ai/design48/mobile/run'],
   ['post', '/ai/design48/mobile/settings/rollback'],
-  ['post', '/ai/design48/mobile/tick'], ['put', '/ai/design48/mobile/settings'],
+  ['post', '/ai/design48/mobile/tick'],
   ['put', '/ai/design48/mobile/settings'],
-  ['get', '/perf/settings'], ['get', '/perf/settings/export'], ['put', '/perf/settings'], ['post', '/perf/settings/rollback'], ['post', '/perf/plan'],
+  ['get', '/perf/settings'],
   ['get', '/perf/settings/export'],
   ['put', '/perf/settings'],
   ['post', '/perf/settings/rollback'],
