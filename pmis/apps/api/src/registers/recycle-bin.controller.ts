@@ -22,6 +22,11 @@ export class RecycleBinController {
     return this.bin.documents(auth);
   }
 
+  @Get('removed')
+  removed(@Auth() auth: AuthContext) {
+    return this.bin.removed(auth);
+  }
+
   @Get('sites')
   sites(@Auth() auth: AuthContext) {
     return this.bin.sites(auth);
