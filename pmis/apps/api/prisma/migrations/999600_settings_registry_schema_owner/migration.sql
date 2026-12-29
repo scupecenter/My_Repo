@@ -405,3 +405,9 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_registry_schema_applied', 'workflow', NULL,
         jsonb_build_object('migration', 999600),
         'Settings registry schema, owner-door refusal, full registration (migration 999600).');
+
+-- notify_admins.cooldown_minutes is written through the general door from
+-- Settings > Alerts > Policy; me_notify_admins is its consumer, not a
+-- settings write door, so the owner-door refusal must not lock it.
+UPDATE public.settings_registry SET owner_door = 'admin_save_setting'
+WHERE key = 'notify_admins.cooldown_minutes';
