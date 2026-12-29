@@ -71,7 +71,7 @@ describe('outbound SSRF guard', () => {
     const s = readFileSync(join(__dirname, '..', 'src', 'common', 'pinned-https.ts'), 'utf8');
     expect(s).not.toMatch(/\bfetch\s*\(/);
     expect(s).toContain('lookup: pinnedLookup(addresses)');
-    expect(s).toContain('servername: isIP(host) ? undefined : host');
+    expect(s).toContain('servername: u.protocol === "https:" && !isIP(host) ? host : undefined');
     expect(s).toContain('agent: false');
     expect(s).toContain('rejectUnauthorized: true');
   });

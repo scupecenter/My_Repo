@@ -1,4 +1,5 @@
-import { parseAllowlistEntry, type PinnedTransportOptions } from "./pinned-https";
+import { inCidr, parseAllowlistEntry, type PinnedTransportOptions } from "./pinned-https";
+import { isIP } from "node:net";
 
 /**
  * INT-04 private destinations (Settings > Security, key
@@ -45,8 +46,11 @@ export function privateDestinationTransport(
     if (r.kinds && r.kinds.length > 0 && !r.kinds.includes(kind)) return false;
     const e = parseAllowlistEntry(r.host);
     if (!e) return false;
-    // CIDR rows match at resolve time in pinned-https; host rows must name this host.
-    return "cidr" in e || e.host === host;
+    // CIDR rows match a name at resolve time in pinned-https; a literal
+    // host must sit inside the CIDR (else an unrelated/expired literal
+    // would inherit this row's CA/mTLS). Host rows must name this host.
+    if ("cidr" in e) return isIP(host) === 0 || inCidr(host, e.cidr, e.prefix);
+    return e.host === host;
   });
   if (matched.length === 0) return undefined;
   const ca = matched.find((r) => r.ca_pem)?.ca_pem;

@@ -202,7 +202,7 @@ function addrBytes(addr: string): number[] | null {
 }
 
 /** True when `addr` sits inside the CIDR (same family; an IPv4-mapped IPv6 address matches its IPv4 CIDR). */
-function inCidr(addr: string, cidr: string, prefix: number): boolean {
+export function inCidr(addr: string, cidr: string, prefix: number): boolean {
   let a = addrBytes(addr);
   const c = addrBytes(cidr);
   if (!a || !c) return false;
