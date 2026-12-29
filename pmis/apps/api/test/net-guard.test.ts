@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { request as httpsRequest } from 'node:https';
 import { guardedHttpsAgent, staticHostRefused } from '../src/integrations/net-guard';
 import { checkWebhookUrl, isBlockedAddress } from '../src/integrations/pinned-https';
 
@@ -16,15 +17,17 @@ describe('net-guard', () => {
   });
   it('the https agent refuses a literal forbidden host before opening a socket (a stored push endpoint)', async () => {
     const agent = guardedHttpsAgent(publicOnly);
-    const err = await new Promise<Error | null>((resolve) => {
-      (agent.createConnection as (o: unknown, cb: (e: Error | null) => void) => unknown)({ host: '127.0.0.1', port: 443 }, resolve);
+    // Through https.request, as web-push uses the agent: a direct
+    // agent.createConnection call bypasses the agent options (the guarded
+    // lookup) and its callback never carries connect errors (CI timeout).
+    const viaRequest = (host: string) => new Promise<Error | null>((resolve) => {
+      const req = httpsRequest({ host, port: 443, path: '/', agent }, () => resolve(null));
+      req.on('error', (e) => resolve(e));
+      req.end();
     });
-    expect(err?.message).toBe('address not allowed');
+    expect((await viaRequest('127.0.0.1'))?.message).toBe('address not allowed');
     // a name that resolves to a forbidden address is refused by the guarded lookup
-    const dnsErr = await new Promise<Error | null>((resolve) => {
-      (agent.createConnection as (o: unknown, cb: (e: Error | null) => void) => unknown)({ host: 'localhost', port: 443 }, resolve);
-    });
-    expect(dnsErr?.message).toBe('address not allowed');
+    expect((await viaRequest('localhost'))?.message).toBe('address not allowed');
     agent.destroy();
   });
   it('the address rule judges an IPv6 form that embeds an IPv4 address by the embedded address', async () => {

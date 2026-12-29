@@ -14,7 +14,7 @@ BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
     INSERT INTO public.settings_registry
       (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers)
-    SELECT 'integrations.' || x.kind, 'integrations', 'object',
+    SELECT x.kind, 'integrations', 'object',
       '{"enabled": false, "tab": 2}'::jsonb, 'admin_save_outbound_channel',
       '/settings/integrations/outbound',
       x.label || ' connection (package ' || x.pkg || '), central catalogue tab 2 messaging_notifications. Off by default; sealed secret only, never env; Test fingerprint before activation; full delete from the same screen.',
@@ -28,8 +28,8 @@ BEGIN
         jsonb_build_object('surface', 'report', 'route', '/reports', 'en', 'Connector report', 'ar', 'تقرير الموصلات'),
         jsonb_build_object('surface', 'mobile', 'route', 'connector-status', 'en', x.label || ' status', 'ar', 'حالة ' || x.label_ar))
     FROM (VALUES
-      ('custom_channel', 'Custom channel', 'قناة مخصصة', 6, 220),
-      ('webhooks', 'Webhooks', 'خطافات الويب', 9, 221)
+      ('integrations.custom_channel', 'Custom channel', 'قناة مخصصة', 6, 220),
+      ('integrations.webhooks', 'Webhooks', 'خطافات الويب', 9, 221)
     ) AS x(kind, label, label_ar, pkg, ord)
     ON CONFLICT (key) DO NOTHING;
   END IF;
@@ -963,5 +963,24 @@ BEGIN
       'admin_dlq_replay(integer,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %s', f, roles);
     END LOOP;
+  END IF;
+END $$;
+
+-- Data reset coverage: inbound events are an append-only log (KEEP, like
+-- inbound_requests/outbound_deliveries). data_reset_plan() patched in place.
+DO $$
+DECLARE def text; anchor text := '''mail_outbox'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('outbound_inbound_events' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list was not found'; END IF;
+    def := replace(def, anchor, anchor || '''outbound_inbound_events'', ');
+    EXECUTE def;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.outbound_inbound_events TO pmis_reset_owner;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.outbound_inbound_events TO sham_reset_owner;
   END IF;
 END $$;
