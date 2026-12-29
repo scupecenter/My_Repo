@@ -1659,3 +1659,20 @@ DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') 
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.om_pm_plans TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.asset_meter_readings TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.asset_disposal_requests TO sham_reset_owner'; END IF; END $$;
+
+-- Project isolation (9432 pattern): site-bound tables follow their site.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['asset_lifecycle','om_pm_plans'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                        AND tablename = t AND policyname = 'project_isolation') THEN
+      EXECUTE format('CREATE POLICY project_isolation ON public.%I AS RESTRICTIVE FOR ALL '
+        || 'USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() '
+        || 'OR site_id IS NULL OR public.app_site_project_visible(site_id)) '
+        || 'WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() '
+        || 'OR site_id IS NULL OR public.app_site_project_visible(site_id))', t);
+    END IF;
+  END LOOP;
+END $$;
