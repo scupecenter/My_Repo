@@ -206,7 +206,7 @@ BEGIN
         NULL, NULL, NULL, 'pmo', 'none', NULL);
     END IF;
   END IF;
-  IF to_regproc('public.pmo_automation_emit(text,jsonb)') IS NOT NULL THEN
+  IF to_regprocedure('public.pmo_automation_emit(text,jsonb)') IS NOT NULL THEN
     BEGIN
       PERFORM public.pmo_automation_emit('gate_decided', jsonb_build_object(
         'occurrence_key', 'gate-decision:' || p_decision_id::text,
@@ -222,3 +222,33 @@ BEGIN
     'automation_error', automation_error);
 END $$;
 
+-- Registry declaration for pmo.readiness (completeness: every stored key
+-- is declared with owner door, screen and consumers).
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('pmo.readiness', 'pmo', 'object', '{"enforce_on_air":false}'::jsonb, 'admin_save_setting',
+   '/admin/settings/pmo/overview',
+   'Readiness enforcement (999616): block On-Air until ready. Off by default.',
+   'pmo gate executions (999616)', now(), ARRAY['global'],
+   '{"required_keys":["enforce_on_air"]}'::jsonb,
+   '{"control":"json","section":"pmo/overview","label_en":"PMO readiness enforcement","label_ar":"فرض جاهزية PMO","order":0}'::jsonb,
+   '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
+   '[{"surface":"web","route":"/admin/settings/pmo/overview","en":"PMO overview settings","ar":"إعدادات نظرة PMO"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+-- PUBLIC EXECUTE gate: definer doors are executable by the app/definer roles only.
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['plc_governance_tick_run()','pmo_control_tower_scan()',
+    'pmo_delegation_expiry_tick()','pmo_evm_portfolio_spi(integer[])',
+    'pmo_gate_decision_guard_12860()','pmo_gate_executions_json(text)',
+    'pmo_readiness_on_air_guard()','pmo_telecom_metrics_tick()'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;

@@ -171,7 +171,7 @@ function FamilyBoard({ tab, fam }: { tab: PmoControlTab; fam: Family }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [editing, setEditing] = useState<BoardRow | null>(null);
-  const rows = list.data?.items ?? [];
+  const rows = useMemo(() => list.data?.items ?? [], [list.data]);
   const cols = useMemo(() => {
     const seen: string[] = [];
     for (const r of rows) for (const k of Object.keys(r)) {

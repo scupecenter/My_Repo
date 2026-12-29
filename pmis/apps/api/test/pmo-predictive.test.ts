@@ -10,7 +10,7 @@ describe("predictive warning, health and control tower (11721)", () => {
   it("explains every health component behind the index", () => {
     const h = portfolioHealth({ spi: 0.9, critical_risks: 1, total_risks: 10, overdue_responses: 1, open_responses: 4,
       open_exceptions: 2, sla_breaches: 1, freshness_days: 2 });
-    expect(h.index).toBeGreaterThan(60); expect(h.components).toHaveLength(5);
+    expect(h.index).toBeGreaterThan(60); expect(h.components).toHaveLength(6);
     expect(h.components.every((c) => c.basis.length > 0)).toBe(true);
   });
   it("breaches acknowledgement SLA and escalates an unowned exception", () => {

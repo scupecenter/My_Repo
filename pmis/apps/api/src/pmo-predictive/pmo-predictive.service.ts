@@ -94,7 +94,7 @@ export class PmoPredictiveService {
         cpi: evm?.cpi ?? null,
         spi_coverage_pct: evm?.coverage_pct ?? null,
         spi_unavailable_reason: evm?.spi == null
-          ? "SPI not computed: no approved baseline with planned value (PV) in scope, so this component is excluded from the index (not proxied)"
+          ? "SPI not computed: no approved baseline with earned/planned value (EV/PV) in scope, so this component is excluded from the index (not proxied)"
           : undefined,
         critical_risks: num(agg?.portfolio?.by_band?.critical),
         total_risks: num(agg?.portfolio?.open_total),
