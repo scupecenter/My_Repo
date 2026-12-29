@@ -14,6 +14,14 @@ export interface UpdatedBy {
  * the updated-by user the same way. Each service keeps its own door,
  * permission check and apply function.
  */
+/**
+ * The settings poll cadence: a fallback, not the change channel.
+ * settings_changed (the database trigger) is the event; this 30 s refresh
+ * only bounds staleness for the in-process caches (ops limits, job hours,
+ * file limits) if an event is ever missed. One constant, one cadence.
+ */
+export const SETTINGS_POLL_MS = 30_000;
+
 export abstract class RefreshingSettingService implements OnModuleInit, OnModuleDestroy {
   protected readonly log: Logger;
   private timer: NodeJS.Timeout | undefined;
@@ -27,7 +35,7 @@ export abstract class RefreshingSettingService implements OnModuleInit, OnModule
 
   onModuleInit(): void {
     void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), 30_000);
+    this.timer = setInterval(() => void this.refresh(), SETTINGS_POLL_MS);
     this.timer.unref();
   }
 
