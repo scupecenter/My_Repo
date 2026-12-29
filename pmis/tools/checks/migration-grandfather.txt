@@ -1,5 +1,5 @@
 # A legacy folder not listed here is new work sorting before the last main
-# ARC-05: legacy migration folders already on main (9806e1b8dd86), one per line.
+# ARC-05: legacy migration folders already on main (ae2aea54c73e), one per line.
 # migration in byte order and is refused by check-migration-numbers.sh;
 # new work takes a YYYYMMDDHHMM_name timestamp (or the 12850-12859 tail
 # reservation). Never add a line here to admit a new legacy migration.
@@ -1133,6 +1133,8 @@
 999998_automation_tower_emit_gate
 9999990_automation_actor_gate
 9999996_automation_activation
+99999987_settings_changed_single_owner
+99999988_settings_labels_backfill
 9999998_workspace_external_name
 9999999_orphan_settings_wired
 999999_register_effects_outbox
