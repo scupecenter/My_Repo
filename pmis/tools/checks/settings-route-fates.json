@@ -328,6 +328,9 @@
     "GET /settings/coverage": {
       "fate": "ui"
     },
+    "GET /settings/credential-rotation-health": {
+      "fate": "ui"
+    },
     "GET /settings/daily-plan": {
       "fate": "ui"
     },
@@ -914,6 +917,9 @@
     "GET /settings/security-role-access": {
       "fate": "ui"
     },
+    "GET /settings/security/preflight": {
+      "fate": "ui"
+    },
     "GET /settings/signin-block": {
       "fate": "ui"
     },
@@ -1235,6 +1241,9 @@
       "fate": "ui"
     },
     "POST /settings/coverage/backend-doors": {
+      "fate": "ui"
+    },
+    "POST /settings/credential-rotation/record": {
       "fate": "ui"
     },
     "POST /settings/data-reset/requests": {
