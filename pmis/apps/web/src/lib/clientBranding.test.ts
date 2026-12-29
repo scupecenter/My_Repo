@@ -5,11 +5,11 @@ import { applyClientBranding, brandedName, clientPrimaryInk, CLIENT_BRANDING_DEF
 describe('clientBranding', () => {
   const on = { enabled: true, client_name: 'Acme Telecom', primary_color: '#123456', accent_color: '#abcdef', show_on_login: true, show_in_app: false, show_in_reports: true, version: 2 };
   it('shows the client name only on switched-on surfaces', () => {
-    expect(brandedName(on, 'login', 'Sham EPM')).toBe('Acme Telecom');
-    expect(brandedName(on, 'app', 'Sham EPM')).toBe('Sham EPM');
-    expect(brandedName(on, 'reports', 'Sham EPM')).toBe('Acme Telecom');
-    expect(brandedName({ enabled: false, version: 1 }, 'login', 'Sham EPM')).toBe('Sham EPM');
-    expect(brandedName(null, 'app', 'Sham EPM')).toBe('Sham EPM');
+    expect(brandedName(on, 'login', 'Workspace')).toBe('Acme Telecom');
+    expect(brandedName(on, 'app', 'Workspace')).toBe('Workspace');
+    expect(brandedName(on, 'reports', 'Workspace')).toBe('Acme Telecom');
+    expect(brandedName({ enabled: false, version: 1 }, 'login', 'Workspace')).toBe('Workspace');
+    expect(brandedName(null, 'app', 'Workspace')).toBe('Workspace');
   });
   it('applies the colour variables only on a switched-on surface and removes them otherwise', () => {
     applyClientBranding(on, 'app'); // show_in_app is off: no trace inside the app
@@ -53,20 +53,20 @@ describe('clientBranding', () => {
   });
   it('the client default theme paints only with no personal choice, and never stores a choice', () => {
     const root = document.documentElement;
-    localStorage.removeItem('sham.theme'); localStorage.removeItem('sham.theme.system');
+    localStorage.removeItem('workspace.theme'); localStorage.removeItem('workspace.theme.system');
     applyClientBranding({ ...on, show_in_app: true, default_theme: 'dark' as const }, 'app');
     expect(root.getAttribute('data-theme')).toBe('dark');
     expect(root.getAttribute('data-client-theme')).toBe('dark');
-    expect(localStorage.getItem('sham.theme')).toBeNull(); // painted, not stored as the person's choice
+    expect(localStorage.getItem('workspace.theme')).toBeNull(); // painted, not stored as the person's choice
     applyClientBranding({ enabled: false, version: 3 }, 'app');
     expect(root.getAttribute('data-theme')).toBeNull();
     expect(root.getAttribute('data-client-theme')).toBeNull();
     // A personal choice always wins over the client default.
-    localStorage.setItem('sham.theme', 'light');
+    localStorage.setItem('workspace.theme', 'light');
     applyClientBranding({ ...on, show_in_app: true, default_theme: 'dark' as const }, 'app');
     expect(root.getAttribute('data-theme')).toBeNull();
     expect(root.getAttribute('data-client-theme')).toBeNull();
-    localStorage.removeItem('sham.theme');
+    localStorage.removeItem('workspace.theme');
     applyClientBranding({ enabled: false, version: 3 }, 'app');
   });
   it('the reset defaults are the built-in look: off, empty, default font, user theme', () => {

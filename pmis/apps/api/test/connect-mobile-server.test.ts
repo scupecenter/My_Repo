@@ -73,7 +73,7 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
     distribution: {
       wrapper: 'capacitor', androidCapacitor: true, iosCapacitor: true,
       androidCardKey: 'mobile:connect-mobile-android', iosCardKey: 'mobile:connect-mobile-ios',
-      androidPackageTypes: ['apk', 'aab'], iosPackageTypes: ['ipa'], bundleId: 'app.sham.connect',
+      androidPackageTypes: ['apk', 'aab'], iosPackageTypes: ['ipa'], bundleId: 'app.workspace.connect',
       directDownloadEnabled: false, mdmEnabled: false, updateChannel: 'stable',
     },
     auth: {
@@ -477,7 +477,7 @@ describe('connect mobile server (9732)', () => {
     const mineFcm = fcmCalls.filter((c) => c.token === androidToken);
     expect(mineApns).toHaveLength(1);
     expect(mineFcm).toHaveLength(1);
-    expect(mineApns[0]!.bundleId).toBe('app.sham.connect');
+    expect(mineApns[0]!.bundleId).toBe('app.workspace.connect');
     expect(mineApns[0]!.payload).not.toContain('SECRET');
     expect(JSON.parse(mineApns[0]!.payload)).toMatchObject({ type: 'assigned', entityId: n.rows[0].id, routeId: 'notifications' });
     expect(mineFcm[0]!.projectId).toBe('connect-mobile-test');
@@ -700,7 +700,7 @@ describe('connect mobile server (9732)', () => {
     });
     const gs = JSON.stringify({
       project_info: { project_id: 'connect-mobile-test' },
-      client: [{ client_info: { android_client_info: { package_name: 'app.sham.connect' } } }],
+      client: [{ client_info: { android_client_info: { package_name: 'app.workspace.connect' } } }],
     });
     expect((await admin.api.call('put', '/settings/connect-mobile-google-services',
       { google_services_json: gs, reason: 'connect mobile build test' })).status).toBe(200);

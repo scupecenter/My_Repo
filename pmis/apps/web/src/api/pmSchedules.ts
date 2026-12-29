@@ -5,7 +5,7 @@ import type { components } from "./schema";
 /** Preventive-maintenance schedules that create drafts only (contract 0.15.161). */
 type S = components["schemas"];
 export type PmSchedules = S["PmSchedules"];
-export type PmSchedule = S["PmSchedule"];
+type PmSchedule = S["PmSchedule"];
 export type PmScheduleInput = S["PmScheduleInput"];
 
 export const usePmSchedules = () =>

@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { connect, isIP, type Socket } from "node:net";
-import { connect as tlsConnect } from "node:tls";
+import { connect as tlsConnect, type ConnectionOptions as TlsConnectionOptions } from "node:tls";
 import {
   parseDeliverSm, smppBindTransceiver, smppParseHeader, smppPdu, SMPP_COMMANDS,
   type InboundMessage,
@@ -186,12 +186,13 @@ export class SmppClient {
     const timeoutMs = this.opts.timeoutMs ?? 10_000;
     await new Promise<void>((resolve, reject) => {
       const hostName = this.opts.host.trim().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+      const tlsOptions: TlsConnectionOptions = {
+        host: target.address, port: this.opts.port, family: target.family,
+        rejectUnauthorized: true, minVersion: "TLSv1.2",
+        ...(isIP(hostName) ? {} : { servername: hostName }),
+      };
       const socket: Socket = this.opts.tls
-        ? tlsConnect({
-            host: target.address, port: this.opts.port, family: target.family,
-            servername: isIP(hostName) ? undefined : hostName,
-            rejectUnauthorized: true, minVersion: "TLSv1.2",
-          })
+        ? tlsConnect(tlsOptions)
         : connect({ host: target.address, port: this.opts.port, family: target.family });
       this.socket = socket;
       const timer = setTimeout(() => {

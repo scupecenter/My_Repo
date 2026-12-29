@@ -4,7 +4,7 @@ import type { AttendanceEntry, AttendancePosition } from './attendance';
 
 /** ISDP-07 (migration 9957): clock-in linked to the explicitly chosen task, site, Permit to Work,
  * contractors team, EHS photo and team count/members, with an aggregated distance report. */
-export interface AttendanceFieldLink {
+interface AttendanceFieldLink {
   id: string; entry_id: string; user_id: string; site_id: string | null; site_code: string | null;
   task_id: string | null;
   ptw_record_id: string | null; ptw_entity_id: string | null; ptw_no: string | null;
@@ -22,7 +22,7 @@ export interface AttendanceFieldLinkConfig {
   notify_on_link: boolean; notify_out_of_range: boolean; auto_flag_out_of_range: boolean;
   distance_report_enabled: boolean; ai_draft_enabled: boolean;
 }
-export interface AttendanceFieldLinkConfigState { version: number; field_link: AttendanceFieldLinkConfig }
+interface AttendanceFieldLinkConfigState { version: number; field_link: AttendanceFieldLinkConfig }
 interface AttendanceFieldTaskOption {
   task_id: string; code: string; name_en: string; name_ar: string | null; state: string;
   planned_start: string | null; planned_date: string | null; due_date: string | null;
@@ -36,7 +36,7 @@ interface AttendanceFieldTeamOption {
   record_id: string; entity_id: string; team_name: string | null; team_type: string | null;
   contractor_name: string | null; team_status: string; team_lead_user: string | null;
 }
-export interface AttendanceFieldOptions {
+interface AttendanceFieldOptions {
   enabled: boolean; field_link: AttendanceFieldLinkConfig; site_id: string;
   tasks: AttendanceFieldTaskOption[]; permits_to_work: AttendanceFieldPtwOption[];
   contractor_teams: AttendanceFieldTeamOption[];
@@ -50,7 +50,7 @@ interface AttendanceDistanceGroup {
   punches?: number; linked: number; out_of_range: number;
   avg_distance_m: number | null; max_distance_m: number | null; team_people: number; ehs_photos?: number;
 }
-export interface AttendanceDistanceReport {
+interface AttendanceDistanceReport {
   from: string; to: string; totals: AttendanceDistanceTotals;
   by_site: (AttendanceDistanceGroup & { site_id: string | null; site_code: string | null })[];
   by_day: (AttendanceDistanceGroup & { date: string })[];
@@ -59,7 +59,7 @@ export interface AttendanceDistanceReport {
   by_team: (AttendanceDistanceGroup & { team_entity_id: string; team_name: string | null; contractor_name: string | null; team_type: string | null })[];
   rows: Record<string, unknown>[];
 }
-export interface AttendanceFieldDashboard {
+interface AttendanceFieldDashboard {
   date: string; enabled: boolean; punches: number; linked: number; open: number;
   out_of_range: number; avg_distance_m: number | null; team_people: number; ehs_photos: number;
   permits_to_work: number; contractor_teams: number; tasks: number;
@@ -69,7 +69,7 @@ interface AttendanceFieldLinkInput {
   team_count?: number; team_member_user_ids?: string[];
   client_action_id?: string; source?: 'online' | 'offline' | 'mobile';
 }
-export type AttendanceClockInFieldInput = AttendancePosition & Omit<AttendanceFieldLinkInput, 'client_action_id'> & {
+type AttendanceClockInFieldInput = AttendancePosition & Omit<AttendanceFieldLinkInput, 'client_action_id'> & {
   link_client_action_id?: string;
 };
 

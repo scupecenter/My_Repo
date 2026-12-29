@@ -1,6 +1,6 @@
 # Documentation index
 
-The product is an on-premise Asset Lifecycle Management (ALM) platform for telecom, combining Portfolio and PMO governance, optional Programs, PMIS delivery, and Operations & Maintenance (O&M). Every document folder of the project and what it holds. Start with the first three rows if you are new.
+The product is the on-premise Telecom Asset Lifecycle Management (ALM) Platform. Its hierarchy is Steering Committee, Portfolio Management, direct projects or optional Programs, PMO & Governance, Project Delivery (PMIS), Asset Handover & Custody, and Operations & Maintenance (O&M), with Decommission / Refresh proposals returning from O&M to Portfolio Management and the Steering Committee. Shared Data Platform and Shared Intelligence sit beneath every layer. Every document folder of the project and what it holds. Start with the first three rows if you are new.
 
 | Read | What it is |
 |---|---|
@@ -49,6 +49,8 @@ Outside this folder:
 ## Keeping the docs current
 
 Every pull request updates the documents it touches (see ADR 0018). After each batch of merges the maintainer checks that these stay true: the architecture description in `ARCHITECTURE.md`, the feature list in the root `README.md`, and the ADR list above.
+
+Generated architecture files are not hand-edited in pull requests. On every push to `main`, the `architecture-diagrams` workflow regenerates the merged-system and full-system diagrams and the relations-map foreign-key appendix from the code and migrations on `main`, verifies OpenAPI route and generated-client parity, regenerates the web API types from the contract, and commits only when a generated file changed. The OpenAPI contract itself remains contract-first source, not a generated file: an endpoint or field is added there before the code that uses it.
 
 ## Status lines in plans, specs and ADRs
 

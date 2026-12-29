@@ -214,7 +214,7 @@ END $$;
 -- the fingerprint of the exact config + sealed-secret set it proved.
 CREATE OR REPLACE FUNCTION public.inbound_test_result_save(p_fingerprint text, p_ok boolean) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; next jsonb;
+DECLARE cur jsonb; nxt jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   IF coalesce(p_fingerprint, '') !~ '^[0-9a-f]{64}$' THEN
@@ -222,16 +222,16 @@ BEGIN
       public.reg_err_item('/fingerprint', 'invalid', 'A SHA-256 test fingerprint.')));
   END IF;
   SELECT value INTO cur FROM public.settings WHERE key = 'notifications.inbound';
-  next := jsonb_set(coalesce(cur, '{"enabled":false}'::jsonb), '{last_test}',
+  nxt := jsonb_set(coalesce(cur, '{"enabled":false}'::jsonb), '{last_test}',
     jsonb_build_object('fingerprint', p_fingerprint, 'ok', coalesce(p_ok, false),
                        'at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')), true);
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('notifications.inbound', next, 'Inbound messaging (999764, package 45).', public.app_actor(), now())
+  VALUES ('notifications.inbound', nxt, 'Inbound messaging (999764, package 45).', public.app_actor(), now())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now();
   PERFORM public.log_audit_write('inbound_test_connection', 'setting', 'notifications.inbound', NULL,
     jsonb_build_object('ok', coalesce(p_ok, false), 'fingerprint', p_fingerprint),
     'inbound test connection');
-  RETURN next;
+  RETURN nxt;
 END $$;
 
 -- Runtime read for the API process only: the vault envelope, never
