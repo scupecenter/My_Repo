@@ -284,7 +284,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   }
   /** POST /trust/seal/rewrap (ARC-06 rotation): re-wrap every stored
    * secret DEK under the current KEK version. No secret is re-entered,
-   * returned or logged; legacy v2 rows convert when the vault is unlocked. */
+   * returned or logged; older v2 rows convert when the vault is unlocked. */
   async rewrapSecrets(auth: AuthContext, raw: unknown) {
     this.requireAdmin(auth);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(500) }).strict(), raw);

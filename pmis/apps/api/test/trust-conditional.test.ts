@@ -99,7 +99,7 @@ describe('conditional trust row security (migration 12524 audit repair)', () => 
   it('every app write has an actor policy and the mirror is byte-identical', () => {
     expect(mirror).toBe(migration);
     for (const table of ['trust_keys', 'oauth_service_clients', 'mobile_device_revocations']) {
-      expect(migration).toContain(`CREATE POLICY rls_insert ON ${table} FOR INSERT TO %s WITH CHECK (app_actor() IS NOT NULL)`);
+      expect(migration).toContain(`CREATE POLICY rls_insert ON ${table} FOR INSERT TO %s WITH CHECK (public.app_actor_is_system_admin())`);
     }
     for (const table of ['trust_keys', 'mobile_device_revocations']) {
       expect(migration).toContain(`CREATE POLICY rls_update ON ${table} FOR UPDATE`);
