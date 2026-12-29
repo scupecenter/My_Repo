@@ -56,15 +56,25 @@ export function AuthorityMatrixEditor({ value, onChange }: {
   const [test, setTest] = useState({ kind: "change", amount: "40000", currency: "LYD" });
   const route = usePmoCoreGet<Record<string, unknown>>(
     `/pmo/governance/authority-route?kind=${test.kind}&amount=${test.amount}&currency=${test.currency}`, false);
+  // Stored settings may predate the matrix shape ({} or partial rows);
+  // normalize before rendering/editing so a missing array never crashes.
+  const rows: AuthorityRow[] = (Array.isArray(value?.rows) ? value.rows : []).map((r) => ({
+    ...r,
+    approver_roles: Array.isArray(r?.approver_roles) ? r.approver_roles : [],
+    recommender_roles: Array.isArray(r?.recommender_roles) ? r.recommender_roles : [],
+    notify_roles: Array.isArray(r?.notify_roles) ? r.notify_roles : [],
+    tolerance_pct: typeof r?.tolerance_pct === "number" ? r.tolerance_pct : 0,
+    always_committee: r?.always_committee === true,
+  }));
   const edit = (i: number, patch: Partial<AuthorityRow>) =>
-    onChange({ ...value, rows: value.rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
+    onChange({ ...value, enabled: value?.enabled === true, rows: rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
   const users = refOptions(refs.data, "users", "members");
   return (
     <div className="space-y-3" data-testid="authority-matrix-editor">
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={value.enabled}
-            onChange={(e) => onChange({ ...value, enabled: e.target.checked })} />
+          <input type="checkbox" checked={value?.enabled === true}
+            onChange={(e) => onChange({ ...value, enabled: e.target.checked, rows })} />
           {t("pmoCore.matrix_enabled")}</label>
         {(["small", "medium", "large"] as const).map((size) => (
           <button key={size} type="button" className="btn"
@@ -80,7 +90,7 @@ export function AuthorityMatrixEditor({ value, onChange }: {
           <th>{t("pmoCore.max_amount")}</th><th>{t("pmoCore.currency")}</th>
           <th>{t("pmoCore.max_days")}</th><th>{t("pmoCore.tolerance")}</th>
           <th>{t("pmoCore.always_committee")}</th></tr></thead>
-        <tbody>{value.rows.map((r, i) => (
+        <tbody>{rows.map((r, i) => (
           <tr key={r.kind} data-testid={`authority-row-${r.kind}`}>
             <td className="font-semibold">{r.kind}</td>
             <td><RoleSelect label="" value={r.approver_roles} onChange={(v) => edit(i, { approver_roles: v })} /></td>
