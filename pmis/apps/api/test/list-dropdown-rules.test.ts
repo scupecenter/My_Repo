@@ -2,6 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Client as PgClient } from "pg";
 import { randomBytes } from "node:crypto";
 import * as Xlsx from './workbook';
+import { signTemplateIdentity } from "../src/imports/excel-identity";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
@@ -47,8 +48,15 @@ const workbook = async (tplId: string, version: number, rows: (string | number)[
   data.addRow(["Value code", "Label EN", "Label AR", "Aliases (separate with ;)", "Colour (#RRGGBB)", "Kind (open, progress, waiting, done, late, rejected, neutral, lock)", "Parent value", "Sort order"]);
   for (const r of rows) data.addRow(r);
   const tpl = wb.addWorksheet("_tpl");
-  tpl.addRow(["template_id", tplId]);
-  tpl.addRow(["version", String(version)]);
+  // Signed identity like the issuer writes (12418: a signed template is required by default).
+  tpl.addRows([
+    ["template_id", tplId], ["version", String(version)], ["kind", "list-values"],
+    ["header_checksum", ""], ["field_set_hash", ""], ["issued_by", ""], ["issued_at", ""], ["prefilled", "no"],
+    ...signTemplateIdentity({
+      template_id: tplId, version, kind: "list-values", project_scope: "list-values", source: "list-values",
+      header_checksum: "", field_set_hash: "", sheets: ["Data", "_tpl"], issued_by: "", issued_at: "", prefilled: false,
+    }),
+  ]);
   tpl.state = "hidden";
   return Buffer.from(await wb.xlsx.writeBuffer());
 };

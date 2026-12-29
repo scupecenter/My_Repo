@@ -37,9 +37,11 @@ describe('general rate limit settings (ARCH46-25)', () => {
 });
 
 describe('AI cost caps (ARCH46-25)', () => {
-  it('daily and monthly caps default to removed (0) and normalize from settings', () => {
-    expect(AI_PLATFORM_DEFAULTS.limits.max_cost_per_day).toBe(0);
+  it('daily cap defaults finite (security slice item 25), monthly to removed (0), both normalize from settings', () => {
+    expect(AI_PLATFORM_DEFAULTS.limits.max_cost_per_day).toBeGreaterThan(0);
     expect(AI_PLATFORM_DEFAULTS.limits.max_cost_per_month).toBe(0);
+    // Removal path: an admin setting of 0 removes the daily cap again.
+    expect(normalizePlatform({ limits: { max_cost_per_day: 0 } }).limits.max_cost_per_day).toBe(0);
     const p = normalizePlatform({ limits: { max_cost_per_day: 10, max_cost_per_month: 100 } });
     expect(p.limits.max_cost_per_day).toBe(10);
     expect(p.limits.max_cost_per_month).toBe(100);

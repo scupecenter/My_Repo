@@ -1,21 +1,24 @@
 import { ExportAction } from '../security/export-lock';
-import {Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res} from '@nestjs/common';
+import {Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req, Res} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { AllowIncomplete, Auth } from '../auth/decorators';
 import { downloadHeaders } from '../documents/naming';
+import { IdempotencyService } from '../db/idempotency.service';
 import {
   AnnouncementDetailDto, AnnouncementResponseDto, AnnouncementSummaryDto, AnnouncementsService, PendingAnnouncementDto,
 } from './announcements.service';
 
 @Controller('announcements')
 export class AnnouncementsController {
-  constructor(private readonly announcements: AnnouncementsService) {}
+  constructor(private readonly announcements: AnnouncementsService, private readonly idem: IdempotencyService) {}
 
   @Post()
   @HttpCode(201)
-  send(@Body() body: unknown): Promise<AnnouncementSummaryDto> {
-    return this.announcements.send(body);
+  send(@Auth() auth: AuthContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown): Promise<AnnouncementSummaryDto> {
+    // Item 34: a retried send with the same Idempotency-Key replays the first
+    // announcement instead of broadcasting a duplicate; no key = unchanged.
+    return this.idem.run(auth.user.id, 'sendAnnouncement', key, body ?? null, () => this.announcements.send(body));
   }
 
   @Get()

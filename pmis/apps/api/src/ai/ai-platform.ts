@@ -70,7 +70,7 @@ export interface AiPlatformSettings {
 }
 
 export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
-  enabled: false, version: 1, privacy_mode: "local_only",
+  enabled: true, version: 1, privacy_mode: "local_only",
   hierarchy: { enabled: false, overrides: [], require_reason: true, preview_required: true },
   kill_switch: {
     enabled: false, global: false, tenants: [], projects: [], capabilities: [], tools: [],
@@ -78,7 +78,7 @@ export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
     resume_requires_approval: true, two_person_global: true,
   },
   classification: {
-    enabled: false, default: "internal", max_external: "internal",
+    enabled: true, default: "internal", max_external: "internal",
     sensitive_fields: [], restricted_fields: [], redact_pii: true, block_secrets: true,
     no_training: true, training_opt_in_tenants: [],
     residency: { allowed_regions: [], tenant_regions: {}, allow_fallback_region: false },
@@ -100,13 +100,18 @@ export const AI_PLATFORM_DEFAULTS: AiPlatformSettings = {
   tools: { enabled: false, disabled_tools: [], require_contract: true },
   semantic: { enabled: false, metric_version: "v1", unknown_metric: "refuse" },
   security: {
-    enabled: false, prompt_injection_guard: true, output_sanitization: true,
+    // Fail-closed defaults (security slice 22-34): the security layer is on until an admin
+    // turns it off in Settings; every bound below stays a setting, never hard-coded.
+    enabled: true, prompt_injection_guard: true, output_sanitization: true,
     cache_ttl_seconds: 60, deletion_propagation_hours: 24,
     file_scan: { enabled: false, max_bytes: 20_000_000, allowed_mime: ["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain"], block_active_content: true },
     consumption: { max_tokens_per_request: 0, max_cost_per_request: 0, max_agent_steps: 8 },
     supply_chain: { require_inventory: true, allowed_providers: [] },
   },
-  limits: { max_records: 0, max_cost_per_day: 0, max_cost_per_month: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0 },
+  // A finite daily cap by default (item 25): runaway spend soft-stops at 25 currency units a
+  // day at the default 0.01-per-1k-token estimate; an admin raises it or removes it (0) in
+  // Settings > AI. The durable day total is main's ai_cost_today() ledger sum.
+  limits: { max_records: 0, max_cost_per_day: 25, max_cost_per_month: 0, max_latency_ms: 0, alert_at_pct: 80, estimated_cost_per_1k_tokens: 0.01 },
 };
 
 type Obj = Record<string, unknown>;
@@ -592,6 +597,14 @@ const AI_OWASP_CONTROLS: Record<string, string> = {
 /** Daily cost budget: ok / alert (at alert_at_pct) / soft_stop (new calls refused, in-flight finishes).
  * A configured limit (> 0) is a hard cap enforced from the durable ai_calls cost ledger whether or
  * not the rest of the platform layer is enabled; limit 0 = unlimited. */
+/** Estimated cost of one call from its byte sizes at a per-1k-token price (about 4 bytes per token).
+ * The one definition (security slice 22-34): ai-platform-context re-exports it, and the durable
+ * day total itself is read through main's ai_cost_today() ledger door, never a second meter. */
+export function estimateCallCost(requestBytes: number, responseBytes: number, costPer1kTokens: number): number {
+  if (costPer1kTokens <= 0) return 0;
+  return ((requestBytes + responseBytes) / 4 / 1000) * costPer1kTokens;
+}
+
 export function costBudget(p: AiPlatformSettings, spentToday: number, limit: number = p.limits.max_cost_per_day):
   { spent_today: number; limit: number; remaining: number | null; alert_at_pct: number; state: "unlimited" | "ok" | "alert" | "soft_stop" } {
   const spent = Math.max(0, spentToday);

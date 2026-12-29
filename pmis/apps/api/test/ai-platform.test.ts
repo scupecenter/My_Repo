@@ -12,11 +12,12 @@ import {
 const on = (over: Record<string, unknown> = {}): AiPlatformSettings =>
   normalizePlatform({ enabled: true, ...over });
 
-describe('AI platform (AI-01/AI-02/AI-12/SYS/SEC, off by default)', () => {
-  it('defaults are off, protective defaults armed, normalize + snapshot round-trip', () => {
+describe('AI platform (AI-01/AI-02/AI-12/SYS/SEC, governance on by default)', () => {
+  it('defaults are on with a finite daily cap, protective defaults armed, normalize + snapshot round-trip', () => {
     const p = normalizePlatform(undefined);
     expect(p).toEqual(AI_PLATFORM_DEFAULTS);
-    expect(p.enabled).toBe(false);
+    expect(p.enabled).toBe(true);
+    expect(p.limits.max_cost_per_day).toBeGreaterThan(0);
     expect(p.classification.no_training).toBe(true);
     expect(p.citations.require_every_number).toBe(true);
     expect(validatePlatform(p)).toEqual([]);

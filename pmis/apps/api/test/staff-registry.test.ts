@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import * as Xlsx from './workbook';
+import { signTemplateIdentity } from '../src/imports/excel-identity';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -420,7 +421,7 @@ describe('deactivate, reactivate, bulk and TPL-STAFF import (9103)', () => {
       data.addRow([fresh.id, f.name_en, f.name_ar, f.email, f.phone, f.position, f.team, f.main_role ?? '', f.region, 'inactive', f.notes ?? '']);
       const o = (await db.query('SELECT * FROM staff_registry WHERE employee_id = $1', [other.id])).rows[0];
       data.addRow([other.id, o.name_en, o.name_ar, o.email, o.phone, o.position, o.team, o.main_role ?? '', o.region, 'inactive', o.notes ?? '']);
-      if (tpl) { const t = wb.addWorksheet('_tpl'); t.addRows([['template_id', 'TPL-STAFF'], ['version', '1']]); t.state = 'veryHidden'; }
+      if (tpl) { const t = wb.addWorksheet('_tpl'); t.addRows([['template_id', 'TPL-STAFF'], ['version', '1'], ['kind', 'staff-registry'], ['header_checksum', ''], ['field_set_hash', ''], ['issued_by', ''], ['issued_at', ''], ['prefilled', 'no'], ...signTemplateIdentity({ template_id: 'TPL-STAFF', version: 1, kind: 'staff-registry', project_scope: 'staff-registry', source: 'staff-registry', header_checksum: '', field_set_hash: '', sheets: ['Data', '_tpl'], issued_by: '', issued_at: '', prefilled: false })]); t.state = 'veryHidden'; }
       return Buffer.from(await wb.xlsx.writeBuffer());
     };
     const upload = (who: Actor, buf: Buffer, mode: string) => who.api.raw('post', '/staff-registry/import')
