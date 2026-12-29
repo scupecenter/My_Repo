@@ -17637,22 +17637,15 @@ paths:
     get:
       operationId: getEngineStatus
       summary: 'Counters and settings of the five engines'
-      description: 'Counters and settings of the five engines. With report=entity, the entity registry and RLS/FK/check closure reports; report=lineage with kind and id, the recorded lineage edges; report=delete-impact with table, the dry-run delete impact (nothing deleted).'
+      description: 'Counters and settings of the five engines'
       tags: [engines]
-      parameters:
-        - {name: report, in: query, required: false, schema: {type: string, enum: [entity, lineage, delete-impact]}}
-        - {name: kind, in: query, required: false, schema: {type: string}}
-        - {name: id, in: query, required: false, schema: {type: string}}
-        - {name: table, in: query, required: false, schema: {type: string}}
       responses:
         '200':
-          description: 'Counters and settings of the five engines, or the requested report'
+          description: 'Counters and settings of the five engines'
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/EngineStatus'
-                  - {type: object, additionalProperties: true}
+                $ref: '#/components/schemas/EngineStatus'
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
@@ -17730,7 +17723,7 @@ paths:
     post:
       operationId: indexSearchEntry
       summary: 'Upsert one index entry through the search door'
-      description: 'Upsert one index entry through the search door. A body with a lineage object captures that lineage edge instead.'
+      description: 'Upsert one index entry through the search door'
       tags: [engines]
       requestBody:
         required: true

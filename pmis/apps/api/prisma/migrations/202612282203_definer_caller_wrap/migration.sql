@@ -213,6 +213,35 @@ BEGIN
   END IF;
 END $$;
 
+-- Owner-sweep fallout (CI shard 2, dashboard-share + msg-external 403):
+-- doors that ran as the migration superuser lost two implicit rights when
+-- the sweep moved them to sham_definer. (1) idm_audit is identity-owned
+-- with EXECUTE for its owner only, so every sham_definer door that audits
+-- through it (dashboard_share_create/resolve/revoke, share_link_*) raised
+-- 42501; grant the definer role the audit writer explicitly. (2)
+-- msg_external_accept inserts into users/local_credentials, which the
+-- idm_users_backstop trigger allows only for sham_identity_owner (the
+-- superuser passed through app_is_seeding); like inv_accept, the door and
+-- its arc19 core belong to the identity owner.
+DO $$
+DECLARE f record;
+BEGIN
+  IF to_regprocedure('public.idm_audit(text,text,text,jsonb,jsonb,text)') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT EXECUTE ON FUNCTION public.idm_audit(text, text, text, jsonb, jsonb, text)
+      TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_identity_owner') THEN
+    FOR f IN
+      SELECT p.oid::regprocedure AS sig
+        FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace AND ns.nspname = 'public'
+       WHERE p.proname IN ('msg_external_accept', 'msg_external_accept_arc19_core')
+    LOOP
+      EXECUTE format('ALTER FUNCTION %s OWNER TO sham_identity_owner', f.sig);
+    END LOOP;
+  END IF;
+END $$;
+
 -- Self-check: no writing definer reachable by the app role lacks a check.
 DO $$
 DECLARE missing integer; super_owned integer;
