@@ -7,6 +7,9 @@
     "DELETE /settings/automation-reliability/conflict-policies/{}": {
       "fate": "ui"
     },
+    "DELETE /settings/calls-config": {
+      "fate": "ui"
+    },
     "DELETE /settings/engine/value": {
       "fate": "ui"
     },
@@ -187,6 +190,15 @@
       "fate": "ui"
     },
     "GET /settings/calendars": {
+      "fate": "ui"
+    },
+    "GET /settings/calls-config": {
+      "fate": "ui"
+    },
+    "GET /settings/calls-deliveries": {
+      "fate": "ui"
+    },
+    "GET /settings/calls-features": {
       "fate": "ui"
     },
     "GET /settings/capacity-plan": {
@@ -1186,6 +1198,9 @@
     "POST /settings/build-guard/verify-token": {
       "fate": "ui"
     },
+    "POST /settings/calls-config/test": {
+      "fate": "ui"
+    },
     "POST /settings/client-errors/alerts/{}/ack": {
       "fate": "ui"
     },
@@ -1791,6 +1806,12 @@
       "fate": "ui"
     },
     "PUT /settings/calendar/reminder-days": {
+      "fate": "ui"
+    },
+    "PUT /settings/calls-config": {
+      "fate": "ui"
+    },
+    "PUT /settings/calls-features": {
       "fate": "ui"
     },
     "PUT /settings/capacity-plan": {
