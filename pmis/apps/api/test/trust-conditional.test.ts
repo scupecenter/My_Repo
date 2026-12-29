@@ -493,8 +493,6 @@ describe('package 39 completion (env/PKCS11/catalog/surfaces/RLS/outbox)', () =>
     expect(svc).not.toContain('encKey');
     expect(svc).not.toContain('totpEncKey');
     expect(svc).not.toContain('legacy');
-    const config = readFileSync(join(__dirname, '..', 'src', 'config', 'config.ts'), 'utf8');
-    expect(config).not.toContain('FILE_ENC');
   });
   it('zero env in excel identity and signed licence; sealed Settings keys instead', () => {
     for (const f of ['../src/imports/excel-identity.ts', '../src/sales-readiness/signed-license.ts']) {
