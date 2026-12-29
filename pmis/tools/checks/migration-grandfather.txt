@@ -1,5 +1,5 @@
 # A legacy folder not listed here is new work sorting before the last main
-# ARC-05: legacy migration folders already on main (9eedca3abdf7), one per line.
+# ARC-05: legacy migration folders already on main (eec552edaf34), one per line.
 # migration in byte order and is refused by check-migration-numbers.sh;
 # new work takes a YYYYMMDDHHMM_name timestamp (or the 12850-12859 tail
 # reservation). Never add a line here to admit a new legacy migration.
@@ -1136,8 +1136,11 @@
 9999990_automation_actor_gate
 9999991_audit_relations_automation
 9999992_entity_registry
+9999993_escalation_retention_scheduler
 9999994_rls_check_completion
+9999995_attachments_engine
 9999996_automation_activation
+9999997_attachment_records_unified
 99999981_settings_unification_central_guard
 99999982_trigger_function_dedup
 99999983_rls_fk_closure
