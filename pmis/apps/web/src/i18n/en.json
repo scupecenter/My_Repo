@@ -16390,6 +16390,14 @@
     "master_confirm": "Save the derived order-status values for the Master import?"
   },
   "settingsRegistry": {
+    "coverage": "Labels {{labelled}}/{{total}} · screens {{screened}} · guarded {{guarded}} · central guard triggers {{triggers}}",
+    "engine_keys": "Engine keys: {{total}} registered, {{guarded}} guarded by the central trigger.",
+    "engine_matrix": "Key matrix: {{total}} keys in {{domains}} domains, {{missingOwner}} without an owner door.",
+    "engine_where_used": "Where used: {{used}} of {{total}} keys declare a consumer.",
+    "engine_constants": "Main constants: {{total}} groups, override on for {{override}}.",
+    "engine_search": "Engine search matches {{n}} keys.",
+    "rollback_layer": "Roll back this layer",
+    "rollback_note": "Rollback clears this layer through the engine door; resolution falls back to the next layer, then the registry default.",
     "title": "Settings registry",
     "note": "Every settings key declared once: {{total}} keys. Search, see where each is used, and edit a layer with a reason. The admin only chooses, activates and adds data — never coding.",
     "readonly": "System administrators only.",

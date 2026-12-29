@@ -88,7 +88,7 @@ describe('plc28 foundation28 persisted core', () => {
   it('has RLS enabled and forced on every plc28 table', async () => {
     const rows = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
-       WHERE relname IN ('plc28_settings','plc28_settings_history','plc28_records','plc28_events')`);
+       WHERE relname IN ('settings_scoped','settings_history','plc28_records','plc28_events')`);
     expect(rows.rows).toHaveLength(4);
     for (const r of rows.rows) {
       expect(r.relrowsecurity).toBe(true);
