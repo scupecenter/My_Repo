@@ -7,6 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { DUE_DATE_ESCALATION_DEFAULT, DUE_DATE_LABELS, inQuietHours, overdueAction, type DueDateEscalationPolicy } from '../jobs/due-date-escalation';
 import { PLC_TELECOM_TEMPLATE } from '../pmo-path/plc-core';
 import { splitSettingsBody as split } from './settings-system.service';
@@ -74,7 +75,7 @@ function parseSource(name: string, v: unknown, toggles: string[], current: Recor
 @Injectable()
 export class SettingsScreensService implements OnModuleInit {
   private readonly logger = new Logger(SettingsScreensService.name);
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly dbDoor: DbDoorService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
 
   /** SET-05 (decision 806): security preflight at startup. Metadata only,
    * strictly redacted; a failure is logged loudly, never with material. */
@@ -89,7 +90,7 @@ export class SettingsScreensService implements OnModuleInit {
   }
 
   private async kekConfig(): Promise<{ provider: string; path: string; name: string }> {
-    const rows = await this.db.queryRows<{ j: unknown }[]>(
+    const rows = await this.dbDoor.queryRows<{ j: unknown }[]>(
       Prisma.sql`SELECT value AS j FROM settings WHERE key = 'trust.kek_provider'`).catch(() => []);
     const v = (rows[0]?.j ?? {}) as Record<string, unknown>;
     return {
@@ -112,7 +113,7 @@ export class SettingsScreensService implements OnModuleInit {
       trustBundle: async () => {
         let envelopes = 0; let unreadable = 0;
         for (const kind of ['key_provider', 'verifiable_credential', 'excel_signing', 'vendor_keys']) {
-          const rows = await this.db.queryRows<{ j: string | null }[]>(
+          const rows = await this.dbDoor.queryRows<{ j: string | null }[]>(
             Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => null);
           if (!rows) continue;
           const enc = rows[0]?.j;
@@ -130,7 +131,7 @@ export class SettingsScreensService implements OnModuleInit {
   async securityPreflight(): Promise<unknown> {
     await this.access.requireSecuritySettingsView();
     const report = await this.runPreflight();
-    await this.db.queryRows(Prisma.sql`SELECT log_audit_write('security_preflight'::text, 'settings'::text, 'kek'::text, NULL, ${JSON.stringify(redactSecrets(report))}::jsonb, 'SET-05 preflight'::text) AS j`).catch(() => []);
+    await this.dbDoor.queryRows(Prisma.sql`SELECT log_audit_write('security_preflight'::text, 'settings'::text, 'kek'::text, NULL, ${JSON.stringify(redactSecrets(report))}::jsonb, 'SET-05 preflight'::text) AS j`).catch(() => []);
     return redactSecrets(report);
   }
 
