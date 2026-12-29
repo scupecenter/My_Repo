@@ -665,3 +665,37 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Trust-only e-sign activation (no provider base_url, trust data entered)
+-- needs no sealed provider secret: the API gate already exempts it, but
+-- ext_setting_save (4296) refused every enabled kind without a secret, so
+-- activation answered 422 after a green trust test. Patch that one
+-- condition in place, preserving the current definition otherwise.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef(
+    'public.ext_setting_save(text,boolean,jsonb,text,boolean,text)'::regprocedure);
+  IF position('trust-only' IN def) > 0 THEN
+    RETURN;
+  END IF;
+  IF position('IF p_enabled AND p_kind <> ''release''' IN def) = 0 THEN
+    RAISE EXCEPTION 'ext_setting_save: secret-required anchor not found';
+  END IF;
+  def := replace(def,
+    'IF p_enabled AND p_kind <> ''release''',
+    'IF p_enabled AND p_kind <> ''release'' AND NOT (p_kind = ''esign'''
+    || ' AND coalesce(p_config ->> ''base_url'', '''') = '''' -- trust-only'
+    || ' AND ((p_config ->> ''trust_require_chain'') = ''true'''
+    || ' OR (p_config ->> ''trust_require_timestamp'') = ''true'''
+    || ' OR (p_config ->> ''trust_require_ocsp'') = ''true'''
+    || ' OR (p_config ->> ''trust_require_crl'') = ''true'''
+    || ' OR (p_config ->> ''trust_pades_enabled'') = ''true'''
+    || ' OR (p_config ->> ''trust_cades_enabled'') = ''true'''
+    || ' OR nullif(btrim(coalesce(p_config ->> ''trust_ca_pem'', '''')), '''') IS NOT NULL'
+    || ' OR nullif(btrim(coalesce(p_config ->> ''trust_intermediate_pem'', '''')), '''') IS NOT NULL'
+    || ' OR nullif(btrim(coalesce(p_config ->> ''trust_tsa_url'', '''')), '''') IS NOT NULL'
+    || ' OR nullif(btrim(coalesce(p_config ->> ''trust_ocsp_url'', '''')), '''') IS NOT NULL'
+    || ' OR nullif(btrim(coalesce(p_config ->> ''trust_crl_url'', '''')), '''') IS NOT NULL))');
+  EXECUTE def;
+END $$;
