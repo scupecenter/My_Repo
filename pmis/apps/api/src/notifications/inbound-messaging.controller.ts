@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth, Public } from "../auth/decorators";
 import { InboundMessagingService } from "./inbound-messaging.service";
+import { parseLimit } from "../common/cursor";
 
 /** Package 45 inbound doors; webhooks are signature-verified, never trusted. */
 @Controller("notifications/inbound")
@@ -52,7 +53,7 @@ export class InboundMessagingController {
     @Auth() auth: AuthContext, @Query("limit") limit?: string,
     @Query("before") before?: string, @Query("before_id") beforeId?: string,
   ) {
-    return this.svc.listMessages(auth, Math.min(Math.max(Number(limit ?? 50) || 50, 1), 200), before, beforeId);
+    return this.svc.listMessages(auth, parseLimit(limit), before, beforeId);
   }
 
   @Post("wipe")
