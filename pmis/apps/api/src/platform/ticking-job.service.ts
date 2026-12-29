@@ -24,7 +24,7 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
 
   protected constructor(
     protected readonly db: DbService,
-    private readonly dbDoor: DbDoorService,
+    protected readonly dbDoor: DbDoorService,
     loggerName: string,
     protected readonly config: AppConfig,
     private readonly intervalMs: number,

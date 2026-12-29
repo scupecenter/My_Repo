@@ -66,7 +66,7 @@ export class AutomationSuiteService extends TickingJobService {
     private readonly stepUp: StepUpService,
     private readonly external: ExternalIntegrationsService,
     private readonly pdf: PdfService,
-    private readonly dbDoor: DbDoorService,
+    dbDoor: DbDoorService,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
     super(db, dbDoor, 'AutomationSuite', config, TICK_MS);
