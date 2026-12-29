@@ -19,9 +19,17 @@ ALTER TABLE public.settings_credential_rotations ADD COLUMN IF NOT EXISTS kek_ve
 ALTER TABLE public.settings_credential_rotations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings_credential_rotations FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS settings_credential_rotations_admin ON public.settings_credential_rotations;
-CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_rotations
-  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner
-  USING (public.app_is_system_admin()) WITH CHECK (public.app_is_system_admin());
+-- Role list filtered to roles that exist (12340 pattern): on a fresh database
+-- 12930 replays before sham_migrator and kin are created (CI shard3 job
+-- 162125031099: role "sham_migrator" does not exist).
+DO $$ DECLARE roles text; BEGIN
+  SELECT string_agg(quote_ident(r), ', ') INTO roles
+    FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r
+    JOIN pg_roles ON rolname = r;
+  IF roles IS NOT NULL THEN
+    EXECUTE format('CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_rotations FOR ALL TO %s USING (public.app_is_system_admin()) WITH CHECK (public.app_is_system_admin())', roles);
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.settings_credential_rotation_record(p_key text, p_note text DEFAULT '', p_kek_version int DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
