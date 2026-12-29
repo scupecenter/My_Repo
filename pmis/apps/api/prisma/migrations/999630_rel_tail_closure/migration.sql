@@ -187,7 +187,7 @@ END $$;
 DO $$
 DECLARE def text; t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['register_field_targets','polymorphic_ref_registry','entity_link_registry'] LOOP
+  FOREACH t IN ARRAY ARRAY['register_field_targets'] LOOP -- polymorphic_ref_registry/entity_link_registry: KEEP added by main 99999983; carrier copy duplicated reset_plan (CI shard3)
     def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
     IF position('''' || t || '''' IN def) = 0 THEN
       IF position('''automation_flows''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flows anchor was not found'; END IF;
