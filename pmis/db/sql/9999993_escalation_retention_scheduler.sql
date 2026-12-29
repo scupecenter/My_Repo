@@ -363,3 +363,17 @@ DO $$ DECLARE def text; t text; BEGIN
   END LOOP;
   EXECUTE def;
 END $$;
+
+-- The reset role needs its right on the classified tables (shard 3:
+-- 'the reset role has no right on ... grant it in the migration that
+-- classified them'); SELECT, UPDATE like the 99999983 registries.
+DO $$ DECLARE t text; r text; BEGIN
+  FOREACH t IN ARRAY ARRAY['escalation_events', 'retention_policies', 'job_schedule_state'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_reset_owner','pmis_reset_owner'] LOOP
+      IF to_regclass('public.' || t) IS NOT NULL
+         AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO %I', t, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
