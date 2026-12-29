@@ -250,9 +250,20 @@ BEGIN
     EXECUTE format('SELECT count(*) FROM public.%I ch WHERE ch.%I IS NOT NULL '
                    'AND NOT EXISTS (SELECT 1 FROM public.%I p WHERE p.id = ch.%I)',
                    d.child, d.col, d.parent, d.col) INTO n;
+    -- Steering mirror decisions are deletable by design: 9919's
+    -- steering_proposal_mirror_row deletes the mirrored steering_decisions
+    -- row when a proposal outcome clears (e.g. a structure proposal is
+    -- reverted), and 12623 routes that decision into pmo_decision_register
+    -- (and plc_decisions / plc22_initiation_decisions) by steering_decision_id.
+    -- A RESTRICT FK there made the revert approval die on the FK (409).
+    -- The link columns are nullable, so SET NULL keeps the routed row and
+    -- only drops the link, exactly as before this closure (the pre-existing
+    -- steering_proposal_links FK is SET NULL for the same reason).
     EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (%I) '
-                   'REFERENCES public.%I (id) ON DELETE RESTRICT NOT VALID',
-                   d.child, cname, d.col, d.parent);
+                   'REFERENCES public.%I (id) ON DELETE %s NOT VALID',
+                   d.child, cname, d.col, d.parent,
+                   CASE WHEN d.col = 'steering_decision_id'
+                        THEN 'SET NULL' ELSE 'RESTRICT' END);
     added := added + 1;
     IF n = 0 THEN
       EXECUTE format('ALTER TABLE public.%I VALIDATE CONSTRAINT %I', d.child, cname);
@@ -353,4 +364,28 @@ BEGIN
     def := replace(def, 'r.reason, r.changed_by', 'r.reason, actor');
     EXECUTE def;
   END IF;
+END $$;
+
+-- Same steering-decision rule for a database where this closure (or a
+-- union sibling) already created the steering_decision_id FK as RESTRICT:
+-- convert it to SET NULL so the 9919 mirror delete can proceed.
+DO $$
+DECLARE k record;
+BEGIN
+  FOR k IN
+    SELECT c.relname AS child, con.conname, a.attname AS col
+      FROM pg_constraint con
+      JOIN pg_class c ON c.oid = con.conrelid
+      JOIN pg_namespace ns ON ns.oid = c.relnamespace AND ns.nspname = 'public'
+      JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = con.conkey[1]
+     WHERE con.contype = 'f' AND con.confdeltype = 'r'
+       AND cardinality(con.conkey) = 1
+       AND a.attname = 'steering_decision_id'
+       AND con.conname LIKE '%\_steering\_decision\_id\_%\_fk'
+  LOOP
+    EXECUTE format('ALTER TABLE public.%I DROP CONSTRAINT %I', k.child, k.conname);
+    EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (%I) '
+                   'REFERENCES public.steering_decisions (id) ON DELETE SET NULL',
+                   k.child, k.conname, k.col);
+  END LOOP;
 END $$;
