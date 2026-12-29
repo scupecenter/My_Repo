@@ -35,7 +35,7 @@ export function CallPage() {
   const [err, setErr] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(true);
   const micOnRef = useRef(true);
-  micOnRef.current = micOn;
+  useEffect(() => { micOnRef.current = micOn; }, [micOn]);
   const [camOn, setCamOn] = useState(false);
   const [shareOn, setShareOn] = useState(false);
   const [room] = useState(() => new Room());
