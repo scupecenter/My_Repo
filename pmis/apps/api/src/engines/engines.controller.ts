@@ -14,21 +14,9 @@ export class EnginesController {
   constructor(private readonly engines: EnginesService) {}
 
   @Get('switches')
-  switches(@Auth() _auth: AuthContext) {
+  switches(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
     void _auth;
-    return this.engines.switches();
-  }
-
-  @Get('dry-run/user-delete/:userId')
-  userDeleteDryRun(@Auth() _auth: AuthContext, @Param('userId') userId: string) {
-    void _auth;
-    return this.engines.userDeleteDryRun(userId);
-  }
-
-  @Get('dry-run/retention/:table')
-  retentionDryRun(@Auth() _auth: AuthContext, @Param('table') table: string, @Query() query: QueryParams) {
-    void _auth;
-    return this.engines.retentionDryRun(table, String(query.before ?? ''));
+    return this.engines.switches(query);
   }
 
   @Get('status')

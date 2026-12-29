@@ -59,7 +59,16 @@ export class EnginesService extends DoorService {
 
 
   /** Kill Switch + Dry-Run + background-tick + AI operator lock state (9999999 registry keys, OFF by default). */
-  async switches(): Promise<unknown> {
+  async switches(query: Query = {}): Promise<unknown> {
+    // Delete/retention dry-runs ride this existing door (engines guard 10:
+    // no new controller route): ?dry_run=user-delete&user_id= or
+    // ?dry_run=retention&table=&before= counts only, writes nothing.
+    const dryRun = oneParam(query, 'dry_run');
+    if (dryRun === 'user-delete') return this.userDeleteDryRun(oneParam(query, 'user_id') ?? '');
+    if (dryRun === 'retention') return this.retentionDryRun(oneParam(query, 'table') ?? '', oneParam(query, 'before') ?? '');
+    if (dryRun !== undefined) {
+      throw problems.validation([{ path: '/dry_run', code: 'invalid', message: 'dry_run is user-delete or retention.' }]);
+    }
     return this.callJ(Prisma.sql`SELECT jsonb_build_object(
       'kill_switch', engines_kill_switch_on(),
       'dry_run', engines_dry_run_on(),

@@ -17557,52 +17557,22 @@ paths:
     get:
       operationId: getEngineSwitches
       summary: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state'
-      description: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default)'
-      tags: [engines]
-      responses:
-        '200':
-          description: 'Engine switches state'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/EngineSwitches'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
-  /engines/dry-run/user-delete/{userId}:
-    get:
-      operationId: getEngineUserDeleteDryRun
-      summary: 'Dry-run user delete impact (nothing deleted)'
-      description: 'Dry-run user delete impact (nothing deleted)'
+      description: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default). With dry_run=user-delete and user_id, or dry_run=retention with table and before, counts the delete/retention impact only and writes nothing.'
       tags: [engines]
       parameters:
-        - {name: userId, in: path, required: true, schema: {type: string}}
-      responses:
-        '200':
-          description: 'Dry-run user delete impact (nothing deleted)'
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/Unprocessable'
-  /engines/dry-run/retention/{table}:
-    get:
-      operationId: getEngineRetentionDryRun
-      summary: 'Dry-run retention sweep for one table (nothing deleted)'
-      description: 'Dry-run retention sweep for one table (nothing deleted)'
-      tags: [engines]
-      parameters:
-        - {name: table, in: path, required: true, schema: {type: string}}
+        - {name: dry_run, in: query, required: false, schema: {type: string, enum: [user-delete, retention]}}
+        - {name: user_id, in: query, required: false, schema: {type: string}}
+        - {name: table, in: query, required: false, schema: {type: string}}
         - {name: before, in: query, required: false, schema: {type: string}}
       responses:
         '200':
-          description: 'Dry-run retention sweep for one table (nothing deleted)'
+          description: 'Engine switches state, or the dry-run impact counts when dry_run is given'
           content:
             application/json:
-              schema: {type: object, additionalProperties: true}
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/EngineSwitches'
+                  - {type: object, additionalProperties: true}
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
