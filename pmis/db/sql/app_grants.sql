@@ -5,25 +5,53 @@
 -- 9403: a migration numbered after 8856 that still names an alias (OWNER TO pmis_definer, GRANT ... TO pmis_reset_owner) is repaired here,
 -- before the grants, on every deployment (installer, test setup): the sweep copies the alias rights to the sham_* role, moves the ownership,
 -- rewrites quoted pmis_* role names in function bodies and re-points policies. Idempotent; a no-op without the sham_* roles.
-DO $$ BEGIN
-  IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
+DO $$ DECLARE attempt int; BEGIN
+  -- Concurrent deployment/test DDL can deadlock with the sweep's ALTER POLICY
+  -- lock ordering (fresh-database CI job 162673055020). The exception block
+  -- rolls back only this sweep attempt, releasing its locks so the other
+  -- transaction can finish; retrying the idempotent sweep then converges.
+  FOR attempt IN 1..5 LOOP
+    BEGIN
+      IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
+      EXIT;
+    EXCEPTION WHEN deadlock_detected OR lock_not_available THEN
+      IF attempt = 5 THEN RAISE; END IF;
+      PERFORM pg_sleep(attempt * 0.5);
+    END;
+  END LOOP;
 END $$;
 -- 9997: no RLS policy applies to PUBLIC. A later carrier that still writes CREATE POLICY
 -- without TO is re-pointed at the named application/migrator/reset/door-owner roles here,
 -- before the blanket grants, on every deployment. Idempotent.
-DO $$ BEGIN
-  IF to_regprocedure('public.rls_policy_roles_sweep()') IS NOT NULL THEN PERFORM public.rls_policy_roles_sweep(); END IF;
+DO $$ DECLARE attempt int; BEGIN
+  FOR attempt IN 1..5 LOOP
+    BEGIN
+      IF to_regprocedure('public.rls_policy_roles_sweep()') IS NOT NULL THEN PERFORM public.rls_policy_roles_sweep(); END IF;
+      EXIT;
+    EXCEPTION WHEN deadlock_detected OR lock_not_available THEN
+      IF attempt = 5 THEN RAISE; END IF;
+      PERFORM pg_sleep(attempt * 0.5);
+    END;
+  END LOOP;
 END $$;
 -- 12734: queue convergence. Lexicographic migration order runs 12734
 -- before 4297/4298 and the ai48/plc/perf outbox tables, so the sweep
 -- re-asserts the one-queue state here, after all migrations and before
 -- the blanket grants (the legacy-outbox view revokes below then apply).
 -- Idempotent; a no-op before 12734.
-DO $$ BEGIN
-  -- ARC-09: DDL first, as the migration user running this script; the
-  -- sweep then applies only DML/grants.
-  IF to_regprocedure('public.queue_engine_ddl()') IS NOT NULL THEN PERFORM public.queue_engine_ddl(); END IF;
-  IF to_regprocedure('public.queue_engine_sweep()') IS NOT NULL THEN PERFORM public.queue_engine_sweep(); END IF;
+DO $$ DECLARE attempt int; BEGIN
+  FOR attempt IN 1..5 LOOP
+    BEGIN
+      -- ARC-09: DDL first, as the migration user running this script; the
+      -- sweep then applies only DML/grants.
+      IF to_regprocedure('public.queue_engine_ddl()') IS NOT NULL THEN PERFORM public.queue_engine_ddl(); END IF;
+      IF to_regprocedure('public.queue_engine_sweep()') IS NOT NULL THEN PERFORM public.queue_engine_sweep(); END IF;
+      EXIT;
+    EXCEPTION WHEN deadlock_detected OR lock_not_available THEN
+      IF attempt = 5 THEN RAISE; END IF;
+      PERFORM pg_sleep(attempt * 0.5);
+    END;
+  END LOOP;
 END $$;
 GRANT USAGE ON SCHEMA public TO sham_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
