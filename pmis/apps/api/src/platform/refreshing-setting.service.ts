@@ -1,4 +1,5 @@
 import { Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import type { DbService } from '../db/db.service';
 
 export interface UpdatedBy {
@@ -14,33 +15,25 @@ export interface UpdatedBy {
  * the updated-by user the same way. Each service keeps its own door,
  * permission check and apply function.
  */
-/**
- * The settings poll cadence: a fallback, not the change channel.
- * settings_changed (the database trigger) is the event; this 30 s refresh
- * only bounds staleness for the in-process caches (ops limits, job hours,
- * file limits) if an event is ever missed. One constant, one cadence.
- */
-export const SETTINGS_POLL_MS = 30_000;
-
 export abstract class RefreshingSettingService implements OnModuleInit, OnModuleDestroy {
   protected readonly log: Logger;
-  private timer: NodeJS.Timeout | undefined;
+  private readonly code: string;
 
   protected constructor(
     protected readonly db: DbService,
     loggerName: string,
   ) {
     this.log = new Logger(loggerName);
+    this.code = 'refresh_' + loggerName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   }
 
   onModuleInit(): void {
     void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), SETTINGS_POLL_MS);
-    this.timer.unref();
+    unifiedScheduler.register(this.code, 30_000, () => this.refresh());
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    unifiedScheduler.unregister(this.code);
   }
 
   /** Reads the effective values outside any request. A failure keeps the previous values. */
