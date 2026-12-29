@@ -15,7 +15,7 @@ import { makeVault } from '../common/secret-vault';
 import { privateDestinationTransport } from '../common/private-destinations';
 import type { PinnedTransportOptions } from '../common/pinned-https';
 import { SettingsEngineService } from './settings-engine.service';
-import { DbDoorService } from './db-door.service';
+import { DbDoorService } from './db-door';
 import {
   OTEL_DEFAULTS, dedupeSpans, evaluateSlo, exporterFingerprint, exporterMayReceiveSecret, isSloEcho, safeExporterEndpoint,
   normalizeOtelSettings, otelReadiness, otlpExportRetryBackoffSeconds,

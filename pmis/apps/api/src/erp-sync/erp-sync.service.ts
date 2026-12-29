@@ -363,12 +363,11 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       protocol: cfg?.native.protocol ?? "generic_rest",
       push_errors: [],
       direction: cfg?.direction ?? "inbound",
-      fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped", error: null, error: null,
+      fetched: 0, stored: 0, skipped: 0, conflicts: 0, pushed: 0, push_status: "skipped", error: null,
     };
     const run = await this.runs.start("erp_sync");
     if (!cfg || !erpRunAllowed(cfg.enabled, cfg.baseUrl, cfg.secret, cfg.authType)
       || (isNativeErpProvider(cfg.provider) && (!cfg.secret || cfg.authType === "none"))) {
-      out.error = cfg && !cfg.enabled ? "erp_integration_off" : "erp_not_configured_or_unreachable";
       out.error = cfg && !cfg.enabled ? "erp_integration_off" : "erp_not_configured_or_unreachable";
       await this.runs.finish(run, "failed", 0, cfg && !cfg.enabled ? "ERP integration is off" : "ERP not configured or not reachable", { ...out });
       return out;

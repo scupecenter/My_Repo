@@ -7,7 +7,7 @@ import { privateDestinationReadiness, privateDestinationRows, privateDestination
 import { problems } from '../common/problem';
 import { makeVault } from '../common/secret-vault';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { DbDoorService } from '../platform/db-door.service';
+import { DbDoorService } from '../platform/db-door';
 import { SettingsEngineService } from '../platform/settings-engine.service';
 
 const KEY = 'security.private_destinations';

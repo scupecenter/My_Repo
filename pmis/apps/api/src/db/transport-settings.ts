@@ -7,6 +7,7 @@ import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
+import type { PinnedTransportOptions } from '../common/pinned-https';
 
 /**
  * The sealed SMTP and VAPID settings store (migration 12225; activation gate lifted by
@@ -187,6 +188,8 @@ export interface MailApiTransportConfig {
   provider: 'resend' | 'sendgrid' | 'mailgun';
   apiKey: string; fromAddress: string; fromName: string;
   domain: string; apiBase: string; timeoutMs: number;
+  /** INT-04 admin row transport (kind 'mail') for an on-premise API base. */
+  transport?: PinnedTransportOptions;
 }
 
 /** Stored mail-API row -> the provider config, or null when SMTP/not complete. */
