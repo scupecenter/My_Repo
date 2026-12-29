@@ -1207,7 +1207,7 @@
     },
     {
       "tables": [
-        "settings_guarded_keys_registry"
+        "guarded_keys_registry"
       ],
       "disposition": "intentional-settings",
       "reason": "seeded settings/catalogue; read by key through its door, no parent register"

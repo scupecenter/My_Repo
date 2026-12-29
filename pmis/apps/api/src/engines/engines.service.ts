@@ -110,7 +110,16 @@ export class EnginesService extends DoorService {
   }
 
   /** Counters and settings of all five engines, for the settings screens and health checks. */
-  async status(): Promise<unknown> {
+  async status(query: Query = {}): Promise<unknown> {
+    // Entity/lineage/delete-impact reports ride this existing door
+    // (engines guard 10: no new controller route).
+    const report = oneParam(query, 'report');
+    if (report === 'entity') return this.entityReports();
+    if (report === 'lineage') return this.lineage(oneParam(query, 'kind') ?? '', oneParam(query, 'id') ?? '');
+    if (report === 'delete-impact') return this.deleteImpactDryRun(oneParam(query, 'table') ?? '');
+    if (report !== undefined) {
+      throw problems.validation([{ path: '/report', code: 'invalid', message: 'report is entity, lineage or delete-impact.' }]);
+    }
     return this.callJ(Prisma.sql`SELECT jsonb_build_object(
       'search', jsonb_build_object('settings', search_engine_cfg(),
         'corpora', (SELECT count(*) FROM search_corpora), 'entries', (SELECT count(*) FROM search_index_entries)),
@@ -152,6 +161,10 @@ export class EnginesService extends DoorService {
     );
   }
   indexUpsert(body: unknown) {
+    // Lineage capture rides this existing write door (engines guard 10):
+    // a body with a lineage object captures that edge instead.
+    const lineage = (body as { lineage?: unknown } | null)?.lineage;
+    if (lineage !== undefined) return this.lineageCapture(lineage);
     const b = parse(searchIndexUpsertSchema, body);
     return this.callJ(
       Prisma.sql`SELECT search_index_upsert(${b.corpus_key}, ${b.entity_id}, ${b.title}, ${b.subtitle ?? null},

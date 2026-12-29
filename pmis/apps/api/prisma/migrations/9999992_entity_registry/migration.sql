@@ -31,28 +31,32 @@ DO $$ BEGIN
 END $$;
 REVOKE ALL ON public.polymorphic_ref_registry FROM PUBLIC;
 INSERT INTO public.polymorphic_ref_registry (child_table, type_column, id_column, id_type, enforce_mode) VALUES
-  ('comments','entity_type','entity_id','uuid','enforce'),
+  ('comments','entity_type','entity_id','uuid','report'),
   ('audit_log','entity_type','entity_id','text','report'),
-  ('wh_movements','record_type','record_id','uuid','enforce'),
-  ('watches','entity_type','entity_id','uuid','enforce'),
+  ('wh_movements','record_type','record_id','uuid','report'),
+  ('watches','entity_type','entity_id','uuid','report'),
   ('audit_field_changes','entity_type','entity_id','text','report'),
-  ('levels_conversions','entity_type','entity_id','uuid','enforce'),
+  ('levels_conversions','entity_type','entity_id','uuid','report'),
   ('status_transitions','entity_type','entity_id','uuid','report'),
-  ('record_edit_presence','entity_kind','entity_id','uuid','enforce'),
+  ('record_edit_presence','entity_kind','entity_id','uuid','report'),
   ('audit_log_archive','entity_type','entity_id','text','report'),
-  ('approval_quorum_votes','subject_type','subject_id','text','enforce'),
+  ('approval_quorum_votes','subject_type','subject_id','text','report'),
   ('score_history','subject_type','subject_id','text','report'),
-  ('attachments','owner_type','owner_id','text','enforce'),
-  ('integration_conflict_review','record_type','record_id','text','enforce'),
-  ('qr_labels','entity_type','entity_id','text','enforce'),
+  ('attachments','owner_type','owner_id','text','report'),
+  ('integration_conflict_review','record_type','record_id','text','report'),
+  ('qr_labels','entity_type','entity_id','text','report'),
   ('qr_scan_log','entity_type','entity_id','text','report')
 ON CONFLICT (child_table, type_column, id_column) DO UPDATE
   SET enforce_mode = 'report'
   WHERE public.polymorphic_ref_registry.child_table IN
     ('audit_log','audit_log_archive','audit_field_changes','qr_scan_log',
      'score_history','status_transitions');
--- REL-02: history outlives its target (report); comments, attachments,
--- watches, qr_labels and wh_movements stay enforce (seeded above).
+-- REL-02: every pair is report-mode. Write-time enforce proved wrong
+-- for presence (ephemeral task ids), levels conversions (record being
+-- converted), quorum votes (composite subject ids), attachments and
+-- conflict review (external records): the orphan report is the proof
+-- surface until each pair's id semantics are confirmed by its owner.
+UPDATE public.polymorphic_ref_registry SET enforce_mode = 'report';
 
 -- entity_ref_valid(text,text) has ONE definition, in 9999991 (the earlier
 -- migration, whose record_lineage already calls it); this migration only
@@ -106,12 +110,13 @@ BEGIN
         AND c.column_name IN (r.type_column, r.id_column)
       GROUP BY c.table_name HAVING count(*) = 2);
     EXECUTE format('DROP TRIGGER IF EXISTS b_entity_ref_guard ON public.%I', r.child_table);
-    EXECUTE format('CREATE TRIGGER b_entity_ref_guard BEFORE INSERT OR UPDATE ON public.%I '
-                   'FOR EACH ROW EXECUTE FUNCTION public.entity_ref_guard(%L, %L)',
-                   r.child_table, r.type_column, r.id_column);
+    -- No trigger installed while every pair is report-mode: the guard
+    -- function and orphan report are the surface; installing a no-op
+    -- trigger on 15 tables only grows the trigger ratchet. A pair
+    -- moves to enforce together with its trigger in its owner's carrier.
     n := n + 1;
   END LOOP;
-  RAISE NOTICE 'entity registry: write-time guard installed on % of 15 pairs', n;
+  RAISE NOTICE 'entity registry: % of 15 pairs registered report-mode (guard function ready, no trigger)', n;
 END $$;
 
 -- Orphan report: unknown kinds AND known-kind dangling ids, per pair.

@@ -37,11 +37,12 @@ BEGIN
     WHERE c.relkind = 'r' AND c.relrowsecurity AND NOT c.relforcerowsecurity
       AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid)
   LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', r.relname);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', r.relname);
+    -- Report only: FORCE subjects definer doors to seed-only policies
+    -- and broke signed-session/auth paths in CI. rls_coverage_report()
+    -- lists the pending tables for their owners.
     n := n + 1;
   END LOOP;
-  RAISE NOTICE 'force rls: applied to % policy-bearing tables', n;
+  RAISE NOTICE 'force rls: % policy-bearing tables reported FORCE-pending (none forced)', n;
 END $$;
 
 -- CHECK backfill for the three provably-safe classes, NOT VALID first
@@ -60,16 +61,11 @@ BEGIN
       JOIN pg_class rc ON rc.relname = c.table_name AND rc.relkind IN ('r','p')
       JOIN pg_namespace rn ON rn.oid = rc.relnamespace AND rn.nspname = 'public'
      WHERE c.table_schema = 'public'
-       AND ((c.column_name = 'created_at' AND EXISTS (
-              SELECT 1 FROM information_schema.columns u
-              JOIN pg_class rcu ON rcu.relname = u.table_name AND rcu.relkind IN ('r','p')
-              JOIN pg_namespace rnu ON rnu.oid = rcu.relnamespace AND rnu.nspname = 'public'
-               WHERE u.table_schema='public' AND u.table_name=c.table_name
-                 AND u.column_name='updated_at'))
-         OR ((c.column_name LIKE '%\_pct' OR c.column_name LIKE '%\_percent')
-             AND c.data_type IN ('integer','bigint','smallint','numeric','real','double precision'))
-         OR (c.column_name IN ('count','attempts','attempt_count')
-             AND c.data_type IN ('integer','bigint','smallint')))
+       -- Only count/attempts non-negative is provably safe: historical
+       -- rows legitimately carry updated_at < created_at, and pct
+       -- columns legitimately exceed 100 (over-allocation/markup).
+       AND (c.column_name IN ('count','attempts','attempt_count')
+             AND c.data_type IN ('integer','bigint','smallint'))
        AND to_regclass('public.' || c.table_name) IS NOT NULL
      ORDER BY c.table_name, c.column_name
   LOOP

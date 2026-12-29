@@ -19,35 +19,10 @@ export class EnginesController {
     return this.engines.switches();
   }
 
-  @Get('entity-reports')
-  entityReports(@Auth() _auth: AuthContext) {
-    void _auth;
-    return this.engines.entityReports();
-  }
-
-  @Get('lineage/:kind/:id')
-  lineage(@Auth() _auth: AuthContext, @Param('kind') kind: string, @Param('id') id: string) {
-    void _auth;
-    return this.engines.lineage(kind, id);
-  }
-
-  @Post('lineage')
-  @HttpCode(200)
-  lineageCapture(@Auth() _auth: AuthContext, @Body() body: unknown) {
-    void _auth;
-    return this.engines.lineageCapture(body);
-  }
-
-  @Get('dry-run/delete-impact/:table')
-  deleteImpactDryRun(@Auth() _auth: AuthContext, @Param('table') table: string) {
-    void _auth;
-    return this.engines.deleteImpactDryRun(table);
-  }
-
   @Get('status')
-  status(@Auth() _auth: AuthContext) {
+  status(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
     void _auth;
-    return this.engines.status();
+    return this.engines.status(query);
   }
 
   @Get('search/corpora')

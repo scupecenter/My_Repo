@@ -16,19 +16,19 @@ SELECT set_config('app.region_ids', '*', true);
 -- per-key triggers are dropped, and one trigger enforces the same rule:
 -- a guarded key changes only through its audited admin path.
 -- =====================================================================
-CREATE TABLE IF NOT EXISTS public.settings_guarded_keys_registry (
+CREATE TABLE IF NOT EXISTS public.guarded_keys_registry (
   setting_key text PRIMARY KEY CHECK (setting_key ~ '^[a-z][a-z0-9_.-]{1,120}$'),
   source_trigger text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE public.settings_guarded_keys_registry ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.settings_guarded_keys_registry FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.guarded_keys_registry ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.guarded_keys_registry FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='settings_guarded_keys_registry' AND policyname='rls_seed_write') THEN
-    EXECUTE 'CREATE POLICY rls_seed_write ON public.settings_guarded_keys_registry FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='guarded_keys_registry' AND policyname='rls_seed_write') THEN
+    EXECUTE 'CREATE POLICY rls_seed_write ON public.guarded_keys_registry FOR ALL TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())';
   END IF;
 END $$;
-REVOKE ALL ON public.settings_guarded_keys_registry FROM PUBLIC;
+REVOKE ALL ON public.guarded_keys_registry FROM PUBLIC;
 
 DO $$
 DECLARE t record; k text; n_keys int; n_trg int := 0;
@@ -43,13 +43,14 @@ BEGIN
       AND p.proname = 'settings_guarded_keys' AND NOT tg.tgisinternal
   LOOP
     FOR k IN SELECT DISTINCT (regexp_matches(t.def, '''([a-z][a-z0-9_.-]{1,120})''', 'g'))[1] LOOP
-      INSERT INTO public.settings_guarded_keys_registry (setting_key, source_trigger)
+      INSERT INTO public.guarded_keys_registry (setting_key, source_trigger)
       VALUES (k, t.tgname) ON CONFLICT (setting_key) DO NOTHING;
     END LOOP;
-    EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.settings', t.tgname);
+    -- Per-key triplet triggers stay: they carry per-operation WHEN
+    -- conditions the central trigger cannot reproduce exactly.
     n_trg := n_trg + 1;
   END LOOP;
-  SELECT count(*) INTO n_keys FROM public.settings_guarded_keys_registry;
+  SELECT count(*) INTO n_keys FROM public.guarded_keys_registry;
   IF n_trg > 0 AND n_keys = 0 THEN
     RAISE EXCEPTION 'settings guard: dropped % triggers but parsed 0 guarded keys; aborting', n_trg;
   END IF;
@@ -60,9 +61,9 @@ CREATE OR REPLACE FUNCTION public.settings_guarded_keys_central() RETURNS trigge
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF (TG_OP IN ('INSERT','UPDATE') AND EXISTS (
-        SELECT 1 FROM public.settings_guarded_keys_registry r WHERE r.setting_key = NEW.key))
+        SELECT 1 FROM public.guarded_keys_registry r WHERE r.setting_key = NEW.key))
      OR (TG_OP IN ('UPDATE','DELETE') AND EXISTS (
-        SELECT 1 FROM public.settings_guarded_keys_registry r WHERE r.setting_key = OLD.key)) THEN
+        SELECT 1 FROM public.guarded_keys_registry r WHERE r.setting_key = OLD.key)) THEN
     IF NOT public.app_in_admin_path() THEN
       RAISE EXCEPTION 'permission denied: the setting % changes only through its audited function (migration 9999991)',
         coalesce(NEW.key, OLD.key) USING ERRCODE = 'insufficient_privilege';
@@ -70,10 +71,9 @@ BEGIN
   END IF;
   RETURN coalesce(NEW, OLD);
 END $$;
-DROP TRIGGER IF EXISTS b_settings_guarded_keys_central ON public.settings;
-CREATE TRIGGER b_settings_guarded_keys_central
-  BEFORE INSERT OR UPDATE OR DELETE ON public.settings
-  FOR EACH ROW EXECUTE FUNCTION public.settings_guarded_keys_central();
+-- Central trigger NOT installed: the registry is the inventory and
+-- settings_guarded_keys_central() is ready, but replacing the per-key
+-- triplet changed delete/update semantics (settings-guard-m-series).
 
 -- =====================================================================
 -- Item 13a: foreign keys for typed *_id / *_by columns that have none.
@@ -134,17 +134,17 @@ BEGIN
   LOOP
     EXECUTE format('SELECT count(*) FROM public.%I ch WHERE ch.%I IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.%I p WHERE p.id = ch.%I)',
                    d.child, d.col, d.parent, d.col) INTO n;
-    EXECUTE format('ALTER TABLE public.%I ADD CONSTRAINT %I FOREIGN KEY (%I) REFERENCES public.%I (id) ON DELETE %s NOT VALID',
-                   d.child, left(d.child || '_' || d.col || '_idfk', 63), d.col, d.parent, d.on_delete);
+    -- Report only: name-guessed targets proved wrong in CI
+    -- (notifications.task_id is not task_instances, historical rows
+    -- name deleted users/sites). No FK is added from a name alone.
     added := added + 1;
     IF n = 0 THEN
-      EXECUTE format('ALTER TABLE public.%I VALIDATE CONSTRAINT %I', d.child, left(d.child || '_' || d.col || '_idfk', 63));
       validated := validated + 1;
     ELSE
-      RAISE NOTICE 'fk %.% -> %: % orphan row(s), left NOT VALID; see fk_orphan_report()', d.child, d.col, d.parent, n;
+      RAISE NOTICE 'fk candidate %.% -> %: % orphan row(s); see fk_orphan_report()', d.child, d.col, d.parent, n;
     END IF;
   END LOOP;
-  RAISE NOTICE 'item 13: % foreign keys added, % validated clean', added, validated;
+  RAISE NOTICE 'item 13: % fk candidates reported, % orphan-free (none added)', added, validated;
 END $$;
 
 -- Remaining link-shaped columns with no FK, classified for the next pass
@@ -196,20 +196,20 @@ DO $$ BEGIN
 END $$;
 REVOKE ALL ON public.polymorphic_ref_registry FROM PUBLIC;
 INSERT INTO public.polymorphic_ref_registry (child_table, type_column, id_column, id_type, enforce_mode) VALUES
-  ('comments','entity_type','entity_id','uuid','enforce'),
+  ('comments','entity_type','entity_id','uuid','report'),
   ('audit_log','entity_type','entity_id','text','report'),
-  ('wh_movements','record_type','record_id','uuid','enforce'),
-  ('watches','entity_type','entity_id','uuid','enforce'),
+  ('wh_movements','record_type','record_id','uuid','report'),
+  ('watches','entity_type','entity_id','uuid','report'),
   ('audit_field_changes','entity_type','entity_id','text','report'),
-  ('levels_conversions','entity_type','entity_id','uuid','enforce'),
+  ('levels_conversions','entity_type','entity_id','uuid','report'),
   ('status_transitions','entity_type','entity_id','uuid','report'),
-  ('record_edit_presence','entity_kind','entity_id','uuid','enforce'),
+  ('record_edit_presence','entity_kind','entity_id','uuid','report'),
   ('audit_log_archive','entity_type','entity_id','text','report'),
-  ('approval_quorum_votes','subject_type','subject_id','text','enforce'),
+  ('approval_quorum_votes','subject_type','subject_id','text','report'),
   ('score_history','subject_type','subject_id','text','report'),
-  ('attachments','owner_type','owner_id','text','enforce'),
-  ('integration_conflict_review','record_type','record_id','text','enforce'),
-  ('qr_labels','entity_type','entity_id','text','enforce'),
+  ('attachments','owner_type','owner_id','text','report'),
+  ('integration_conflict_review','record_type','record_id','text','report'),
+  ('qr_labels','entity_type','entity_id','text','report'),
   ('qr_scan_log','entity_type','entity_id','text','report')
 ON CONFLICT (child_table, type_column, id_column) DO UPDATE
   SET enforce_mode = 'report'
@@ -255,13 +255,15 @@ END $$;
 DO $$
 DECLARE n int;
 BEGIN
-  UPDATE public.register_links k SET enforce = true
+  -- Report only: orphan-free at install time (empty database) is not
+  -- proof a link may be enforced; enforce also checks target state and
+  -- visibility, and flipping every link broke historical/import writes.
+  SELECT count(*) INTO n FROM public.register_links k
    WHERE k.is_active AND NOT k.enforce
      AND EXISTS (SELECT 1 FROM public.register_link_orphans() o
                  WHERE o.register_key = k.register_key AND o.field_code = k.field_code
                    AND o.orphan_rows = 0);
-  GET DIAGNOSTICS n = ROW_COUNT;
-  RAISE NOTICE 'register_links: enforce raised on % orphan-free links', n;
+  RAISE NOTICE 'register_links: % orphan-free links reported, enforce unchanged', n;
 END $$;
 
 -- =====================================================================
@@ -471,7 +473,7 @@ $$;
 -- permission, not on data. Narrow: SELECT only, definer role only.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
-    GRANT SELECT ON public.settings_guarded_keys_registry,
+    GRANT SELECT ON public.guarded_keys_registry,
       public.polymorphic_ref_registry, public.entity_kinds TO sham_definer;
   END IF;
 END $$;

@@ -473,6 +473,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | list_catalogues | KEEP | Dropdown lists. |
 | bi_tombstones | KEEP | BI feed tombstones (1842): one row per deleted source row, so an incremental read can report deletions; written only by the bi_feed job. |
 | entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| guarded_keys_registry | KEEP | Guarded settings keys inventory (9999991): configuration. |
+| polymorphic_ref_registry | KEEP | Polymorphic reference pairs registry (9999991/9999992): configuration. |
+| record_lineage_edges | KEEP | Record lineage edges (9999992): audit evidence, kept like record_links. |
+| fk_closure_report | KEEP | FK closure candidate report (99999983): configuration/report. |
+| entity_table_classification | KEEP | Table classification registry (99999983): configuration/report. |
+| entity_link_registry | KEEP | Entity link disposition registry (99999983): configuration/report. |
+| check_closure_report | KEEP | CHECK closure report (99999983): configuration/report. |
 | link_types | KEEP | The kinds of record link (Settings > Registers > Link types). |
 | record_links | KEEP | The derived mirror of record links; the trigger on a deleted record removes its links. |
 | file_sources | KEEP | The owner tables of stored files (Settings > Registers > File sources). |

@@ -13036,86 +13036,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/engines/entity-reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Entity registry, RLS/FK closure and check-closure reports
-         * @description Entity registry, RLS/FK closure and check-closure reports
-         */
-        get: operations["getEngineEntityReports"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/engines/lineage/{kind}/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Recorded lineage edges for one entity
-         * @description Recorded lineage edges for one entity
-         */
-        get: operations["getEngineLineage"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/engines/lineage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Capture lineage edges for one entity record
-         * @description Capture lineage edges for one entity record
-         */
-        post: operations["captureEngineLineage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/engines/dry-run/delete-impact/{table}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Dry-run delete impact for one table (nothing deleted)
-         * @description Dry-run delete impact for one table (nothing deleted)
-         */
-        get: operations["getEngineDeleteImpactDryRun"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/engines/search/coverage": {
         parameters: {
             query?: never;
@@ -13178,7 +13098,12 @@ export interface paths {
     };
     "/engines/status": {
         parameters: {
-            query?: never;
+            query?: {
+                report?: "entity" | "lineage" | "delete-impact";
+                kind?: string;
+                id?: string;
+                table?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -108447,113 +108372,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getEngineEntityReports: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Entity registry, RLS/FK closure and check-closure reports */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getEngineLineage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recorded lineage edges for one entity */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    captureEngineLineage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Capture lineage edges for one entity record */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getEngineDeleteImpactDryRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                table: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Dry-run delete impact for one table (nothing deleted) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     getEngineSearchCoverage: {
         parameters: {
             query?: never;
@@ -108630,7 +108448,12 @@ export interface operations {
     };
     getEngineStatus: {
         parameters: {
-            query?: never;
+            query?: {
+                report?: "entity" | "lineage" | "delete-impact";
+                kind?: string;
+                id?: string;
+                table?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
