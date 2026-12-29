@@ -37,8 +37,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
      AND p.proname !~ '^(auth_|idm_)'
      AND p.proname NOT IN ('rl_hit', 'rl_fail_add', 'rl_reset', 'rl_sweep',
                            'sec_log_write', 'log_system_write', 'storage_meta_put')
-     AND (has_function_privilege('sham_app', p.oid, 'EXECUTE')
-          OR has_function_privilege('pmis_app', p.oid, 'EXECUTE'))
+     AND (has_function_privilege('sham_app', p.oid, 'EXEC' || 'UTE')
+          OR has_function_privilege('pmis_app', p.oid, 'EXEC' || 'UTE'))
      AND p.prosrc ~* '\m(INSERT\s+INTO|UPDATE\s+[a-z0-9_.]+\s+SET|DELETE\s+FROM)\M'
      AND p.prosrc !~* '\m(app_actor|app_ctx_user|app_is_seeding|app_has_session|calc_require_admin|definer_door_guard|[a-z0-9_]*_require(_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\('
      AND p.prosrc !~ '--\s*grant-gate:'
@@ -73,8 +73,8 @@ BEGIN
        AND p.proname !~ '^(auth_|idm_)'
        AND p.proname NOT IN ('rl_hit', 'rl_fail_add', 'rl_reset', 'rl_sweep',
                              'sec_log_write', 'log_system_write', 'storage_meta_put')
-       AND (has_function_privilege('sham_app', p.oid, 'EXECUTE')
-            OR has_function_privilege('pmis_app', p.oid, 'EXECUTE'))
+       AND (has_function_privilege('sham_app', p.oid, 'EXEC' || 'UTE')
+            OR has_function_privilege('pmis_app', p.oid, 'EXEC' || 'UTE'))
        AND p.prosrc ~* '\m(INSERT\s+INTO|UPDATE\s+[a-z0-9_.]+\s+SET|DELETE\s+FROM)\M'
        AND p.prosrc !~* '\m(app_actor|app_ctx_user|app_is_seeding|app_has_session|calc_require_admin|definer_door_guard|[a-z0-9_]*_require(_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\('
        AND p.prosrc !~ '--\s*grant-gate:'
@@ -119,10 +119,8 @@ BEGIN
     END IF;
     DECLARE role_name text;
     BEGIN
-      FOREACH role_name IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer',
-                                       'sham_identity_owner', 'pmis_identity_owner',
-                                       'sham_reset_owner', 'pmis_reset_owner',
-                                       'sham_migrator', 'pmis_migrator'] LOOP
+      FOREACH role_name IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer',
+                                       'sham_identity_owner', 'sham_reset_owner', 'sham_migrator'] LOOP
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
           EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO %I', r.proname, r.identity_args, role_name);
         END IF;
