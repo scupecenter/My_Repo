@@ -79,8 +79,8 @@ export const BASELINES = {
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
-  distinctTriggers: 790, // measured live triggers on the base tree (797 distinct CREATE TRIGGER names, 7 dropped, migration order; 375 settings guard triggers unified to 1 by #4529 9999996), delete down in the union
-  controllerRoutes: 3065, // measured 3061 on main 6da8fde545bb (#4527 baseline) + 4 in #4528 (items 334+335): GET /engines/switches, GET /engines/search/coverage, POST /engines/search/expand, POST /engines/platform/test-matrix/evaluate are the production readers of the orphan settings; shrink-only from here
+  distinctTriggers: 794, // recounted on the #4414 union with main 9eedca3a (793): +1 automation_event_outbox_otel_retry_partition (999698 otel retry partition); was: 790 base + 3 in #4526 (zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg: the automation-expansion emitters through automation_emit_event); measured 793 by RLS heavy job 162026989145; delete down in the union with #4529 (-374 settings guard triggers)
+  controllerRoutes: 3076, // recounted on the #4414 union with main 9eedca3a (3065): +8 settings/observability doors and +3 settings/security/private-destinations doors (item 79 / INT-04); was: measured 3061 on main 6da8fde545bb (#4527 baseline) + 4 in #4528 (items 334+335): GET /engines/switches, GET /engines/search/coverage, POST /engines/search/expand, POST /engines/platform/test-matrix/evaluate are the production readers of the orphan settings; shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

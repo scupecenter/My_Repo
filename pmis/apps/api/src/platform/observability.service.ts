@@ -154,14 +154,13 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     if (this.config.jobsEnabled) {
       // Tick every minute; the settings interval decides when an evaluation
       // is due, gated() enforces the registry switch + single-operation lock.
-      this.evalTimer = setInterval(() => void this.maybeEvaluate(), 60_000);
-      this.evalTimer.unref();
+      this.scheduleEvaluate();
     }
   }
 
   onModuleDestroy(): void {
     if (this.timer) clearTimeout(this.timer);
-    if (this.evalTimer) clearInterval(this.evalTimer);
+    if (this.evalTimer) clearTimeout(this.evalTimer);
     this.timer = null;
     this.evalTimer = null;
     setOtelRuntime(OTEL_DEFAULTS, null);
@@ -187,6 +186,14 @@ export class ObservabilityService implements OnApplicationBootstrap, OnModuleDes
     }
     setOtelRuntime(this.cfg, (spans) => this.enqueueSpans(spans));
     return this.cfg;
+  }
+
+  private scheduleEvaluate(): void {
+    if (this.evalTimer) clearTimeout(this.evalTimer);
+    this.evalTimer = setTimeout(() => {
+      void this.maybeEvaluate().finally(() => this.scheduleEvaluate());
+    }, 60_000);
+    this.evalTimer.unref();
   }
 
   private enqueueSpans(spans: SpanRecord[]): void {

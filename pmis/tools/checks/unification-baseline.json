@@ -401,6 +401,7 @@
     "PmoType.tsx",
     "PmoWbsSettings.tsx",
     "PortfolioSettings.tsx",
+    "PrivateDestinations.tsx",
     "ProgressRag.tsx",
     "ProjectAuthority.tsx",
     "QuorumPolicies.tsx",

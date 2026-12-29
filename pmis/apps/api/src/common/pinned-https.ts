@@ -136,7 +136,7 @@ export function isAlwaysBlockedAddress(addr: string): boolean {
   if (bytes.every((v) => v === 0)) return true; // ::
   if (bytes[0] === 0xff) return true; // multicast
   if (bytes[0] === 0xfe && (bytes[1]! & 0xc0) === 0x80) return true; // fe80::/10 link-local
-  if (is([0xfd, 0x00, 0x0e, 0xc2]) && bytes.slice(4, 15).every((v) => v === 0) && bytes[15] === 0xfe) return true;
+  if (is([0xfd, 0x00, 0x0e, 0xc2]) && bytes.slice(4, 14).every((v) => v === 0) && bytes[14] === 0x02 && bytes[15] === 0x54) return true; // fd00:ec2::254
   if (is([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff])) return isAlwaysBlockedAddress(embedded.join('.'));
   if (bytes.slice(0, 12).every((v) => v === 0)) return isAlwaysBlockedAddress(embedded.join('.'));
   if (is([0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0])) return isAlwaysBlockedAddress(embedded.join('.'));

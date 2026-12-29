@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { decryptSecret, encryptSecret } from '../common/totp';
-import { integrationEncKeys } from './external-integrations.service';
+import { integrationEncKeys } from '../config/enc-keys';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from '../common/pinned-https';

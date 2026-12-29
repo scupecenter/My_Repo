@@ -22,6 +22,7 @@ import { X509Certificate } from 'node:crypto';
 import { requestPinnedHttpsBody, resolveWebhookUrl, type PinnedTransportOptions } from '../common/pinned-https';
 import { loadPrivateDestinationTransport } from '../common/private-destinations';
 import { makeVault } from '../common/secret-vault';
+import { vaultForConfig } from '../integrations/framework/secret-vault';
 import { loginLimits } from '../common/ops-limits';
 
 type Json = Record<string, unknown>;
@@ -643,7 +644,7 @@ export class SsoService {
     try {
       // The SCIM token is sealed by the integrations vault (9991, v2 envelope;
       // legacy v1 ext:scim envelopes stay readable through the same vault).
-      const stored = makeVault(this.config.fileEnc, this.encKey()).decrypt('scim', secretEnc);
+      const stored = vaultForConfig(this.config).decrypt('scim', secretEnc);
       tokenValid = !!stored && stored.length >= 16;
     } catch { tokenValid = false; }
     if (!tokenValid) {
