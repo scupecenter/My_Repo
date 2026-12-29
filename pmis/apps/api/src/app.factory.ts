@@ -7,18 +7,36 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
 import { redactPathForLog } from './common/redact';
 import { methodNotAllowedMiddleware } from './common/method-not-allowed';
-import { heavyPayloadBudget, heavyReservationBytes, limit, parserLimitBytes } from './common/ops-limits';
+import { heavyPayloadBudget, heavyReservationBytes, limit, OPS_LIMIT_DEFAULTS, parserLimitBytes } from './common/ops-limits';
 import { requestIdMiddleware, securityHeaders } from './common/request-id';
 import { MaintenanceService } from './settings/maintenance.service';
 import type { AppConfig } from './config/config';
 import { configureExcelSigningSecret } from './imports/excel-identity';
+import { configureProcessGates } from './common/process-gates';
+import { configureTrustAnchors } from './common/trust-anchors';
+import { configureScanConfig } from './common/scan-config';
+import { configureAiOperatorEnvLock } from './common/operator-lock';
+import { configureOcrLangPath } from './documents/ocr-extract';
+import { configureDashboardCacheTtl } from './dashboard/dashboard-cache.service';
 
 const API_PREFIX = 'api/v1';
 
 /** Builds the HTTP app. main.ts listens on it; the tests call it with a test configuration. */
 export async function createApp(config: AppConfig, opts: { logger?: boolean } = {}): Promise<NestExpressApplication> {
   // Template identity signing derives its key from the configured context key (see excel-identity).
-  configureExcelSigningSecret(config.contextKey);
+  configureExcelSigningSecret(config.contextKey, {
+    key: config.excelSigningKey,
+    oldKeys: config.excelSigningOldKeys,
+  });
+  // Infrastructure state parsed by loadConfig, installed once for the pure
+  // modules: process gates, trust anchors, scanner connection, the
+  // narrowing-only AI operator override and the OCR data directory.
+  configureProcessGates(config);
+  configureTrustAnchors(config.trustAnchors ?? {});
+  configureScanConfig(config.scan);
+  configureAiOperatorEnvLock(config.aiOperatorEnvLock ?? {});
+  configureOcrLangPath(config.ocrLangPath);
+  configureDashboardCacheTtl(config.dashboardCacheTtlMs);
   const app = await NestFactory.create<NestExpressApplication>(appModuleFor(config), {
     logger: opts.logger === false ? false : ['error', 'warn', 'log'],
     bodyParser: true,
@@ -45,14 +63,14 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // ARCH46-24: heavy-payload budget, enforced before any parser reads a body.
   // Uploads (multer memoryStorage) and AI image JSON allocate in proportion to
   // the declared size, so in-flight heavy bytes/concurrency are capped from
-  // Settings > Security > Limits (upload.heavy_*; 0 removes a cap). A refusal
+  // Settings > Security > Limits (upload.heavy_*; 0 falls back to the shipped cap, never removes it). A refusal
   // is 429 memory_budget_exceeded + Retry-After, before allocation, no writes.
   app.use(`/${API_PREFIX}`, (req: Request, res: Response, next: NextFunction) => {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
     const ceiling = req.path.startsWith('/ai/visual-inspection')
-      ? parserLimitBytes(limit('upload.ai_visual_json_max_mb'), 1024 * 1024)
+      ? parserLimitBytes(limit('upload.ai_visual_json_max_mb'), 1024 * 1024, OPS_LIMIT_DEFAULTS['upload.ai_visual_json_max_mb'])
       : req.path.startsWith('/ai/doc-reading')
-        ? parserLimitBytes(limit('upload.ai_doc_json_max_mb'), 1024 * 1024)
+        ? parserLimitBytes(limit('upload.ai_doc_json_max_mb'), 1024 * 1024, OPS_LIMIT_DEFAULTS['upload.ai_doc_json_max_mb'])
         : Math.max(limit('upload.heavy_memory_budget_mb'), 64) * 1024 * 1024;
     const reserve = heavyReservationBytes(req.headers['content-length'], req.headers['content-type'], ceiling);
     if (reserve === null) return next();
@@ -70,7 +88,7 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays small. Registered first: body-parser skips a request a parser already read.
   // ARCH46-24: the ceilings are Settings > Security > Limits values read per
   // request (upload.ai_doc_json_max_mb / upload.ai_visual_json_max_mb /
-  // upload.json_max_kb / upload.inbound_file_max_mb; 0 removes a ceiling), so
+  // upload.json_max_kb / upload.inbound_file_max_mb; 0 falls back to the shipped ceiling, never removes it), so
   // a saved change applies to the next request without a restart.
   // TEST2-20261218-01: the two large parsers below run before the session guard, so a cheap
   // credential-presence + per-address pre-limit check runs first (same pattern as inbound files):
@@ -83,10 +101,10 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
     next();
   };
   app.use(`/${API_PREFIX}/ai/doc-reading`, largeBodyPrecheck, (req: Request, res: Response, next: NextFunction) =>
-    json({ limit: parserLimitBytes(limit('upload.ai_doc_json_max_mb'), 1024 * 1024) })(req, res, next));
+    json({ limit: parserLimitBytes(limit('upload.ai_doc_json_max_mb'), 1024 * 1024, OPS_LIMIT_DEFAULTS['upload.ai_doc_json_max_mb']) })(req, res, next));
   // 12234 (ISDP-09): visual inspection carries up to 4 images as base64 JSON (10 MB each decoded); that path only.
   app.use(`/${API_PREFIX}/ai/visual-inspection`, largeBodyPrecheck, (req: Request, res: Response, next: NextFunction) =>
-    json({ limit: parserLimitBytes(limit('upload.ai_visual_json_max_mb'), 1024 * 1024) })(req, res, next));
+    json({ limit: parserLimitBytes(limit('upload.ai_visual_json_max_mb'), 1024 * 1024, OPS_LIMIT_DEFAULTS['upload.ai_visual_json_max_mb']) })(req, res, next));
   // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
   // integration webhooks (inbound sync, e-sign callback, GitHub, team/channel chat) verify over the bytes the provider sent.
   // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
@@ -102,15 +120,15 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.use(`/${API_PREFIX}/public/share`, urlencoded({ extended: false, limit: '16kb' }));
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
   // ARCH46-24: the general JSON ceiling is the upload.json_max_kb setting read
-  // per request (0 removes it). The verify hook keeps the exact bytes as
+  // per request (0 falls back to the shipped ceiling). The verify hook keeps the exact bytes as
   // rawBody, exactly what Nest's rawBody parser kept for HMAC webhooks; the
   // Nest parser below then skips the already-read body and stays a backstop.
   app.use(`/${API_PREFIX}`, (req: Request, res: Response, next: NextFunction) =>
     json({
-      limit: parserLimitBytes(limit('upload.json_max_kb'), 1024),
+      limit: parserLimitBytes(limit('upload.json_max_kb'), 1024, OPS_LIMIT_DEFAULTS['upload.json_max_kb']),
       verify: (r, _res, buf) => { (r as Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf); },
     })(req, res, next));
-  app.useBodyParser('json', { limit: parserLimitBytes(limit('upload.json_max_kb'), 1024) });
+  app.useBodyParser('json', { limit: parserLimitBytes(limit('upload.json_max_kb'), 1024, OPS_LIMIT_DEFAULTS['upload.json_max_kb']) });
   // 4086: one file of an inbound push is sent as raw bytes to /inbound/:code/files only (8 MB); every other route keeps JSON only
   // The cheap checks (declared size, headers, per-address count) run before the body is read; the parser limit still stops an undeclared oversize while streaming (413).
   const filePreLimit = createPreLimiter(60);
@@ -126,7 +144,7 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.use(`/${API_PREFIX}/auth/sso/saml/acs`, urlencoded({ extended: false, limit: '512kb' }));
   app.use(`/${API_PREFIX}/auth/sso/saml/slo`, urlencoded({ extended: false, limit: '512kb' }));
   app.use(`/${API_PREFIX}/inbound`, (req: Request, res: Response, next: NextFunction) =>
-    raw({ type: 'application/octet-stream', limit: parserLimitBytes(limit('upload.inbound_file_max_mb'), 1024 * 1024) })(req, res, next));
+    raw({ type: 'application/octet-stream', limit: parserLimitBytes(limit('upload.inbound_file_max_mb'), 1024 * 1024, OPS_LIMIT_DEFAULTS['upload.inbound_file_max_mb']) })(req, res, next));
   // Prev51: the finished Connect Mobile build uploads its package file (APK/AAB/IPA) as raw
   // bytes to register itself in the App Marketplace; that one path only, OIDC-proved in the door.
   app.use(`/${API_PREFIX}/connect-mobile/build-release`, raw({ type: 'application/octet-stream', limit: '512mb' }));  // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)

@@ -5,9 +5,9 @@ import type { components } from "./schema";
 type S = components["schemas"];
 
 /** 0.15.6021 (item 29): the switch of the carry-over of open meeting actions, the state of one meeting and the carry itself. */
-export type MeetingCarryOver = S["MeetingCarryOver"];
-export type MeetingCarryState = S["MeetingCarryState"];
-export type MeetingCarryResult = S["MeetingCarryResult"];
+type MeetingCarryOver = S["MeetingCarryOver"];
+type MeetingCarryState = S["MeetingCarryState"];
+type MeetingCarryResult = S["MeetingCarryResult"];
 
 export const useMeetingCarryOver = () =>
   useQuery({ queryKey: ["meetingCarryOver"], queryFn: () => api.get<MeetingCarryOver>("/settings/meeting-carry-over") });

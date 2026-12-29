@@ -5,10 +5,10 @@ import { api } from '@/api/client';
 import {
   dispatchItsmAction, itsmScreenFor,
   type ItsmScreenModel, type ItsmShellAction, type ItsmTransport,
-} from '../../../connectmobile/src/shell';
+} from '../../../../connectmobile/src/shell';
 import type {
   ItsmConnectionState, ItsmLanguage,
-} from '../../../connectmobile/src/itsm';
+} from '../../../../connectmobile/src/itsm';
 
 /**
  * Connect Mobile ServiceNow/Zendesk screen, rendered by the Capacitor

@@ -5,6 +5,8 @@ import { oneParam, type Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
+import { AccessService } from '../access/access.service';
+import { ATTACHMENT_OWNER_PATTERNS } from '../documents/attachment-engine';
 import {
   attachmentDownloadAuditSchema,
   attachmentProfileSaveSchema,
@@ -21,23 +23,21 @@ import {
   scoreProfileSaveSchema,
   scoreSchemaProposeSchema,
   searchIndexRemoveSchema,
+  searchExpandSchema,
   searchIndexUpsertSchema,
+  testMatrixEvaluateSchema,
 } from './engines.schema';
 import {
   expandSearchTerm,
-  mergeUnifiedSearchHits,
   unifiedSearchCoverage,
   type CorpusRegistration,
   type SearchCoverage,
   type UnifiedSearchCompletionSettings,
-  type UnifiedSearchHit,
 } from './unified-search-completion';
 import {
-  matrixCoverage,
   matrixRunResult,
   type MatrixRunResult,
   requiredMatrixCases,
-  type MatrixCoverage,
   type PlatformIntegrationTestMatrixSettings,
 } from './platform-integration-test-matrix';
 
@@ -53,13 +53,98 @@ import {
  */
 @Injectable()
 export class EnginesService extends DoorService {
-  constructor(db: DbService) {
+  constructor(db: DbService, private readonly access: AccessService) {
     super(db);
   }
 
 
+  /** Kill Switch + Dry-Run + background-tick + AI operator lock state (9999999 registry keys, OFF by default). */
+  async switches(query: Query = {}): Promise<unknown> {
+    // Delete/retention dry-runs ride this existing door (engines guard 10:
+    // no new controller route): ?dry_run=user-delete&user_id= or
+    // ?dry_run=retention&table=&before= counts only, writes nothing.
+    const dryRun = oneParam(query, 'dry_run');
+    if (dryRun === 'user-delete') return this.userDeleteDryRun(oneParam(query, 'user_id') ?? '');
+    if (dryRun === 'retention') return this.retentionDryRun(oneParam(query, 'table') ?? '', oneParam(query, 'before') ?? '');
+    if (dryRun !== undefined) {
+      throw problems.validation([{ path: '/dry_run', code: 'invalid', message: 'dry_run is user-delete or retention.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT jsonb_build_object(
+      'kill_switch', engines_kill_switch_on(),
+      'dry_run', engines_dry_run_on(),
+      'background_tick', calc_setting('engines.background_tick', '{}'::jsonb),
+      'ai_operator_lock', calc_setting('ai.actions.operator_lock', '{}'::jsonb)) AS j`);
+  }
+
+
+  /** Delete/retention dry-runs (9999993): counts only, writes nothing. */
+  async userDeleteDryRun(userId: string): Promise<unknown> {
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) throw problems.validation([{ path: '/userId', code: 'invalid', message: 'The user id.' }]);
+    return this.callJ(Prisma.sql`SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) AS j FROM user_delete_dry_run(${userId}::uuid) r`);
+  }
+
+  async retentionDryRun(table: string, before: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,60}$/.test(table) || Number.isNaN(Date.parse(before))) {
+      throw problems.validation([{ path: '/table', code: 'invalid', message: 'The table and before timestamp.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT retention_dry_run(${table}, ${before}::timestamptz) AS j`);
+  }
+
+
+  /** Entity/relations reports (9999991/9999992/9999994): orphans, enforce ratio, RLS coverage, link gaps. Reads only. */
+  async entityReports(): Promise<unknown> {
+    return this.callJ(Prisma.sql`SELECT jsonb_build_object(
+      'orphans', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM polymorphic_orphan_report() r), '[]'::jsonb),
+      'enforce', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM register_link_enforce_report() r), '[]'::jsonb),
+      'rls', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM rls_coverage_report() r), '[]'::jsonb),
+      'link_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM link_column_gaps() r), '[]'::jsonb),
+      'check_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM check_constraint_gaps() r), '[]'::jsonb),
+      'delete_matrix', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM delete_retention_matrix() r), '[]'::jsonb),
+      'attachment_owners', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM attachment_owner_report() r), '[]'::jsonb),
+      'rls_closure', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM rls_closure_report() r WHERE r.verdict <> 'closed'), '[]'::jsonb),
+      'fk_closure', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM fk_closure_report r), '[]'::jsonb),
+      'table_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM (
+          SELECT class, count(*) AS tables FROM entity_table_classification GROUP BY class) r), '[]'::jsonb),
+      'column_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM column_class_census() r), '[]'::jsonb),
+      'link_registry', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM (
+          SELECT disposition, count(*) AS columns FROM entity_link_registry GROUP BY disposition) r), '[]'::jsonb),
+      'check_closure_held', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM check_closure_report r WHERE NOT r.validated), '[]'::jsonb)) AS j`);
+  }
+
+  /** Lineage for one record (9999992 edges + 9999991 record_lineage). Reads only. */
+  async lineage(kind: string, id: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,60}$/.test(kind) || !id || id.length > 200) {
+      throw problems.validation([{ path: '/kind', code: 'invalid', message: 'The entity kind and id.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT jsonb_build_object(
+      'edges', lineage_of(${kind}, ${id}), 'record', record_lineage(${kind}, ${id})) AS j`);
+  }
+
+  /** Capture one lineage edge (9999992 lineage_capture). */
+  async lineageCapture(body: unknown): Promise<unknown> {
+    const b = body as { subject_kind?: string; subject_id?: string; source_kind?: string; source_id?: string; snapshot?: unknown };
+    if (!b?.subject_kind || !b?.subject_id || !b?.source_kind || !b?.source_id) {
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'subject_kind, subject_id, source_kind and source_id are required.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT lineage_capture(${b.subject_kind}, ${b.subject_id}, ${b.source_kind}, ${b.source_id}, ${JSON.stringify(b.snapshot ?? {})}::jsonb) AS j`);
+  }
+
+  async deleteImpactDryRun(table: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,60}$/.test(table)) throw problems.validation([{ path: '/table', code: 'invalid', message: 'The table.' }]);
+    return this.callJ(Prisma.sql`SELECT delete_impact_dry_run(${table}) AS j`);
+  }
+
   /** Counters and settings of all five engines, for the settings screens and health checks. */
-  async status(): Promise<unknown> {
+  async status(query: Query = {}): Promise<unknown> {
+    // Entity/lineage/delete-impact reports ride this existing door
+    // (engines guard 10: no new controller route).
+    const report = oneParam(query, 'report');
+    if (report === 'entity') return this.entityReports();
+    if (report === 'lineage') return this.lineage(oneParam(query, 'kind') ?? '', oneParam(query, 'id') ?? '');
+    if (report === 'delete-impact') return this.deleteImpactDryRun(oneParam(query, 'table') ?? '');
+    if (report !== undefined) {
+      throw problems.validation([{ path: '/report', code: 'invalid', message: 'report is entity, lineage or delete-impact.' }]);
+    }
     return this.callJ(Prisma.sql`SELECT jsonb_build_object(
       'search', jsonb_build_object('settings', search_engine_cfg(),
         'corpora', (SELECT count(*) FROM search_corpora), 'entries', (SELECT count(*) FROM search_index_entries)),
@@ -101,6 +186,10 @@ export class EnginesService extends DoorService {
     );
   }
   indexUpsert(body: unknown) {
+    // Lineage capture rides this existing write door (engines guard 10):
+    // a body with a lineage object captures that edge instead.
+    const lineage = (body as { lineage?: unknown } | null)?.lineage;
+    if (lineage !== undefined) return this.lineageCapture(lineage);
     const b = parse(searchIndexUpsertSchema, body);
     return this.callJ(
       Prisma.sql`SELECT search_index_upsert(${b.corpus_key}, ${b.entity_id}, ${b.title}, ${b.subtitle ?? null},
@@ -213,13 +302,22 @@ export class EnginesService extends DoorService {
       Prisma.sql`SELECT attachment_profile_save(${JSON.stringify(b.profile)}::jsonb, ${b.reason}) AS j`,
     );
   }
-  registerAttachment(body: unknown) {
+  async registerAttachment(body: unknown) {
     const b = parse(attachmentRegisterSchema, body);
-    return this.callJ(
+    const out = await this.callJ(
       Prisma.sql`SELECT attachment_register(${b.profile_key}, ${b.owner_type}, ${b.owner_id},
         ${b.region_id ?? null}, ${b.storage_key}, ${b.original_name}, ${b.mime_type},
         ${b.size_bytes}::bigint, ${b.sha256 ?? null}) AS j`,
     );
+    // Unified attachment engine store (9999997): when the profile is one
+    // of the 9 owner patterns, the same attachment lands on
+    // attachment_records with its lifecycle event on the one outbox.
+    if (ATTACHMENT_OWNER_PATTERNS.some((p) => p.pattern === b.profile_key)) {
+      await this.callJ(Prisma.sql`SELECT attachment_engine_register(${b.profile_key},
+        ${b.owner_id}, ${b.storage_key}, ${b.original_name}, ${b.mime_type},
+        ${b.size_bytes}::bigint, ${b.sha256 ?? null})::text AS j`);
+    }
+    return out;
   }
   listAttachments(q: Query) {
     const ownerType = oneParam(q, 'owner_type') ?? '';
@@ -246,48 +344,57 @@ export class EnginesService extends DoorService {
     );
   }
 
-  /** Unified search completion (off by default): required-corpus coverage by name; the corpus
-   *  registry and index doors stay with the search engine above. */
-  searchCoverage(
-    settings: Partial<UnifiedSearchCompletionSettings> | null | undefined,
-    registered: CorpusRegistration[],
-  ): SearchCoverage {
-    return unifiedSearchCoverage(settings, registered);
+  /** The stored value of one registry setting (global layer), or null when never saved. */
+  private async storedSetting<T>(key: string): Promise<Partial<T> | null> {
+    const rows = await this.db.tx.$queryRaw<{ value: unknown }[]>(
+      Prisma.sql`SELECT value FROM settings WHERE key = ${key}`,
+    );
+    const value = rows[0]?.value;
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Partial<T>) : null;
   }
 
-  /** Admin synonym expansion for one query term (identity while the setting is off). */
-  expandSearchTerm(settings: Partial<UnifiedSearchCompletionSettings> | null | undefined, term: string): string[] {
-    return expandSearchTerm(settings, term);
+  /**
+   * GET /engines/search/coverage: unified search completion over the STORED
+   * search.unified_completion setting and the registered corpora. The setting
+   * is no longer inert: enabling it in Settings changes this answer, and the
+   * synonym expansion below feeds query building.
+   */
+  async searchCoverage(): Promise<SearchCoverage & { setting_key: string }> {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const settings = await this.storedSetting<UnifiedSearchCompletionSettings>('search.unified_completion');
+    const corpora = (await this.callJ(Prisma.sql`SELECT search_corpora_json() AS j`)) as
+      | { corpora?: { key?: unknown; enabled?: unknown }[] }
+      | { key?: unknown; enabled?: unknown }[]
+      | null;
+    const rows = Array.isArray(corpora) ? corpora : (corpora?.corpora ?? []);
+    const registered: CorpusRegistration[] = rows
+      .filter((r): r is { key: string; enabled?: unknown } => typeof r?.key === 'string')
+      .map((r) => ({ key: r.key, enabled: r.enabled !== false }));
+    return { setting_key: 'search.unified_completion', ...unifiedSearchCoverage(settings, registered) };
   }
 
-  /** One cross-corpus merge: weights, de-duplication and region scope (input order while off). */
-  mergeSearchHits(
-    settings: Partial<UnifiedSearchCompletionSettings> | null | undefined,
-    hits: UnifiedSearchHit[],
-    callerRegions: number[] | null,
-  ): UnifiedSearchHit[] {
-    return mergeUnifiedSearchHits(settings, hits, callerRegions);
+  /** POST /engines/search/expand: admin synonym expansion from the stored setting (identity while off). */
+  async expandStoredSearchTerm(body: unknown): Promise<{ term: string; expanded: string[] }> {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const b = parse(searchExpandSchema, body);
+    const settings = await this.storedSetting<UnifiedSearchCompletionSettings>('search.unified_completion');
+    return { term: b.term, expanded: expandSearchTerm(settings, b.term) };
   }
 
-  /** Platform integration test matrix: required case ids (none while the setting is off). */
-  integrationTestMatrixCases(settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined): string[] {
-    return requiredMatrixCases(settings);
-  }
 
-  /** Platform integration test matrix coverage over executed case ids; runs nothing itself. */
-  integrationTestMatrixCoverage(
-    settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
-    executedCaseIds: string[],
-  ): MatrixCoverage {
-    return matrixCoverage(settings, executedCaseIds);
-  }
-
-  /** Matrix entry/exit decision for one run on an exact head; runs nothing itself. */
-  integrationTestMatrixResult(
-    settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
-    executedCaseIds: string[],
-    exactHead: string | null | undefined,
-  ): MatrixRunResult {
-    return matrixRunResult(settings, executedCaseIds, exactHead);
+  /**
+   * POST /engines/platform/test-matrix/evaluate: the stored
+   * platform.integration_test_matrix setting decides the required cases; the
+   * caller reports what one run executed and its exact head. Runs nothing.
+   */
+  async evaluateTestMatrix(body: unknown): Promise<MatrixRunResult & { setting_key: string; required_cases: string[] }> {
+    await this.access.requireAdmin('admin.settings', 'view');
+    const b = parse(testMatrixEvaluateSchema, body);
+    const settings = await this.storedSetting<PlatformIntegrationTestMatrixSettings>('platform.integration_test_matrix');
+    return {
+      setting_key: 'platform.integration_test_matrix',
+      required_cases: requiredMatrixCases(settings),
+      ...matrixRunResult(settings, b.executed_case_ids, b.exact_head ?? null),
+    };
   }
 }

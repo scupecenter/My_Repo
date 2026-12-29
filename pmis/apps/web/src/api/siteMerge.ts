@@ -3,7 +3,7 @@ import { api, type ApiError } from './client';
 
 /** Contract 0.15.823 (migration 0823, extra item 6): merge a duplicate site into the site that stays (Settings > Data). */
 export type SiteMergeSite = { id: string; site_code: string; name: string; region_id: number };
-export type SiteMergePreview = {
+type SiteMergePreview = {
   ok: boolean; keep?: SiteMergeSite; duplicate?: SiteMergeSite;
   moves?: { table: string; rows: number }[]; stays?: { table: string; rows: number }[]; clashes?: SiteMergeClash[]; conflicts: { code: string; table?: string; rows?: number }[];
 };
@@ -13,7 +13,7 @@ export type SiteMergeClash = {
   method: SiteMergeMethod; winner: 'keep' | 'duplicate' | null; needs_choice: boolean;
 };
 export type SiteMergeChoice = { table: SiteMergeClash['table']; key: string; choice: SiteMergeMethod };
-export type SiteMergeResult = { ok: boolean; keep: SiteMergeSite; duplicate: SiteMergeSite; moved: { table: string; rows: number }[]; stays: { table: string; rows: number }[] };
+type SiteMergeResult = { ok: boolean; keep: SiteMergeSite; duplicate: SiteMergeSite; moved: { table: string; rows: number }[]; stays: { table: string; rows: number }[] };
 
 export const useSiteMergePreview = (keep: string, duplicate: string, choices: SiteMergeChoice[] = []) => {
   const resolutions = choices.length ? JSON.stringify(choices) : undefined;

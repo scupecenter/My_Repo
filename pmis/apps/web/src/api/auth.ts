@@ -12,7 +12,7 @@ function useAdoptSession() {
   };
 }
 
-export type LoginResult = Session | PendingSignIn;
+type LoginResult = Session | PendingSignIn;
 /** The password was right but a code (or the enrolment) is still to do: no session yet (contract 0.5.0). */
 export const isPending = (r: LoginResult): r is PendingSignIn => r.authenticated === false && 'next' in r;
 
