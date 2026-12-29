@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useInboundMessages, useInboundReport, useInboundSettings, useInboundTest, useInboundWipe, useSaveInboundSettings,
@@ -48,8 +48,11 @@ export function InboundMessaging() {
   const [older, setOlder] = useState<InboundMessageRow[]>([]);
   const messages = useInboundMessages(cursor);
 
-  useEffect(() => {
-    if (!q.data) return;
+  const [seededFor, setSeededFor] = useState<unknown>(null);
+  // Seed the form from the stored values: adjusting state during render is
+  // the React-recommended alternative to an effect for this.
+  if (q.data && seededFor !== q.data) {
+    setSeededFor(q.data);
     setEnabled(q.data.enabled);
     setAllowDecisions(q.data.allow_inbound_decisions);
     setSmppHost(q.data.smpp_host ?? "");
@@ -59,7 +62,7 @@ export function InboundMessaging() {
     setPhoneId(q.data.whatsapp_phone_number_id ?? "");
     setRefFields((q.data.ref_fields ?? []).join(", "));
     setSenderRows(q.data.sender_map.map((m) => ({ ...m })));
-  }, [q.data]);
+  }
 
   if (q.isError) {
     return (

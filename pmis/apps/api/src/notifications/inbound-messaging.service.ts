@@ -151,7 +151,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
       : rec.record_state === "in_review" ? "review" : "approve";
     const note = `Inbound ${msg.command.toUpperCase()} ${msg.ref ?? ""} via ${msg.channel}`;
     let ok = false;
-    let detail = "";
+    let detail: string;
     try {
       await this.calls.clientTransaction(async (tx) => {
         await applyContext(tx, {
