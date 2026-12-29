@@ -10,6 +10,7 @@ import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { EVENT_COVERAGE_SOURCES, resolveEngineConflicts } from './event-coverage-registry';
+import { QUEUE_CHANNELS, QUEUE_OUTCOMES, backoffSeconds, classifyOutcome, dedupeKey, normalizeEventName, type QueueChannel, type QueueOutcome } from '../engines/queue';
 import type { AuthContext } from '../auth/auth.types';
 import {
   analyzeWorkflowRuns,
@@ -88,7 +89,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
    * manual/suggestive only -- a trigger proposes, a human applies; no automatic write. */
   async get() {
     await this.requireAdmin();
-    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown>; governance: Record<string, unknown>; event_bus: Record<string, unknown>; event_coverage: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() || jsonb_build_object('governance', governance_automation_settings_json(), 'event_bus', automation_event_bus_json(50), 'event_coverage', automation_event_coverage_json()) AS j`))[0]!.j;
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown>; governance: Record<string, unknown>; event_bus: Record<string, unknown>; event_coverage: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() || jsonb_build_object('governance', governance_automation_settings_json(), 'event_bus', automation_event_bus_json(50), 'event_coverage', automation_event_coverage_json(), 'activation', automation_activation_status()) AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
@@ -105,6 +106,14 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
        WHERE d.is_active AND d.enabled AND f.is_active AND NOT f.derived ORDER BY d.sort_order, f.sort_order`);
     return {
       ...data,
+      queue_contract: {
+        channels: QUEUE_CHANNELS as readonly QueueChannel[],
+        outcomes: QUEUE_OUTCOMES as readonly QueueOutcome[],
+        dedupe_example: dedupeKey({ channel: 'automation', event: 'task.deleted', subjectId: 'example', op: 'delete', occurrenceId: 'example' }),
+        no_listener_outcome: classifyOutcome({ listeners: 0, errors: 0, attempts: 0, maxAttempts: 5 }),
+        event_name_example: normalizeEventName('change_control_approved'),
+        backoff_ceiling_seconds: [0, 1, 2, 3, 4].map((a) => backoffSeconds(a, 900, 86400, () => 1)),
+      },
       catalogue: {
         triggers: [
           { kind: 'state_changed', params: ['register_key', 'to'] },
@@ -161,10 +170,19 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
       outbox_dead_letter_auto: z.boolean().default(false),
       outbox_dead_letter_delay_minutes: z.number().int().min(1).max(10080).default(60),
       outbox_dead_letter_max_replays: z.number().int().min(0).max(10).default(3),
+      activation_level: z.enum(['off', 'notify_only', 'assist', 'full']).optional(),
       reason,
     }).strict();
     const b = parse(schema, raw);
-    const { reason: r, ...cfg } = b;
+    const { reason: r, activation_level, ...cfg } = b;
+    // AUTO-18: one activation action rides this existing door (routes are
+    // shrink-only): the level sets switches + bus job in one audited,
+    // reversible transaction and answers the activation status.
+    if (activation_level !== undefined) {
+      const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+        SELECT admin_automation_activate(${activation_level}::text, ${r}::text) AS j`);
+      return out[0]!.j;
+    }
     const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT admin_set_automation_orchestration_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
     return out[0]!.j;
@@ -197,16 +215,42 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
   /** GET /settings/automation-flows/event-bus: ordered bus health and the dead-letter list (4298). System Admin; reads only. */
   async eventBus() {
     await this.requireAdmin();
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_event_bus_json(50) AS j`))[0]!.j;
+    const bus = (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_event_bus_json(50) AS j`))[0]!.j;
+    // 12734: the unified queue contract rides this existing door (routes
+    // are shrink-only, engines guard 10): channel/outcome counts on the
+    // one outbox beside the event-bus state.
+    return { ...(bus as Record<string, unknown>), queue: await this.queueContract() };
   }
 
   /** POST /settings/automation-flows/event-bus/{seq}/replay: re-queue one dead letter, reason, audited, idempotent (4298). */
   async replayEvent(seq: string, raw: unknown) {
     await this.requireAdmin();
-    if (!/^[0-9]{1,18}$/.test(seq)) throw problems.validation([{ path: '/seq', code: 'invalid', message: 'The event sequence.' }]);
     const b = parse(z.object({ reason }).strict(), raw);
+    // 12734: a uuid here is a dead/no-listener outbox row id, replayed
+    // through queue_replay on this same audited door (routes shrink-only).
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(seq)) {
+      const r = await this.queueReplay(seq);
+      return { status: r.id ? 'replayed' : 'not_found', seq: 0, id: r.id };
+    }
+    if (!/^[0-9]{1,18}$/.test(seq)) throw problems.validation([{ path: '/seq', code: 'invalid', message: 'The event sequence.' }]);
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_automation_event_replay(${seq}::bigint, ${b.reason}::text) AS j`))[0]!.j;
+  }
+
+  /** Queue contract report (12734): channel/outcome counts on the one outbox. System Admin; reads only. */
+  async queueContract() {
+    await this.requireAdmin();
+    const rows = await this.db.tx.$queryRaw<{ channel: string; status: string; n: bigint }[]>(
+      Prisma.sql`SELECT channel, status, count(*) AS n FROM automation_event_outbox GROUP BY channel, status ORDER BY channel, status`);
+    return { channels: QUEUE_CHANNELS, outcomes: QUEUE_OUTCOMES, rows: rows.map((r) => ({ ...r, n: Number(r.n) })) };
+  }
+
+  /** POST queue replay (12734): re-queue one dead/suppressed outbox row by id through queue_replay. */
+  async queueReplay(id: string) {
+    await this.requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The outbox row id.' }]);
+    const rows = await this.db.tx.$queryRaw<{ id: string | null }[]>(Prisma.sql`SELECT queue_replay(${id}::uuid)::text AS id`);
+    return { id: rows[0]?.id ?? null };
   }
 
   /** GET /settings/automation-flows/governance-preview: candidate counts, writes nothing. */

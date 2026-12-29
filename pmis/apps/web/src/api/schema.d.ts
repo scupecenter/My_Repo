@@ -67626,6 +67626,7 @@ export interface components {
                 /** Format: date-time */
                 processed_at: string | null;
             }[];
+            queue?: components["schemas"]["AutomationQueueContract"];
         };
         AutomationEventReplay: {
             /** @enum {string} */
@@ -67635,6 +67636,20 @@ export interface components {
             source?: string;
             event?: string;
             current_status?: string;
+            /**
+             * Format: uuid
+             * @description The new outbox row id, when a row uuid was replayed (0.15.12734).
+             */
+            id?: string | null;
+        };
+        AutomationQueueContract: {
+            channels: ("automation" | "notification" | "mail" | "integration" | "backup" | "attachment")[];
+            outcomes: ("pending" | "processing" | "done" | "no_listener" | "suppressed" | "dead")[];
+            rows: {
+                channel: string;
+                status: string;
+                n: number;
+            }[];
         };
         AutomationFlowsResponse: {
             rules: components["schemas"]["AutomationFlow"][];
