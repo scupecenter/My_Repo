@@ -3,7 +3,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { ProblemException, problems } from "../common/problem";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { RegistersService } from "../registers/registers.service";
 import {
   OM_AI_CAN_EXECUTE, OM_PRIORITY_SEVERITY, OM_PRIORITY_WO, OM_WORK_TYPE_WO,
@@ -27,13 +27,13 @@ import {
 @Injectable()
 export class OmOperationsService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbDoor: DbDoorService,
     private readonly access: AccessService,
     private readonly registers: RegistersService,
   ) {}
 
   private async settings() {
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_settings() AS j`;
+    const r = await this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_settings() AS j`;
     return omOperationsSettings(r[0]?.j);
   }
 
@@ -50,18 +50,18 @@ export class OmOperationsService {
   private async door(fn: string, body: unknown) {
     const j = JSON.stringify(body);
     const q = {
-      om_ops_ticket_create: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_ticket_create(${j}::jsonb) AS j`,
-      om_ops_ticket_transition: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_ticket_transition(${j}::jsonb) AS j`,
-      om_ops_pm_plan_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_pm_plan_save(${j}::jsonb) AS j`,
-      om_ops_pm_plan_due: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_pm_plan_due(${j}::jsonb) AS j`,
-      om_ops_pm_generate: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_pm_generate(${j}::jsonb) AS j`,
-      om_ops_noc_ingest: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_noc_ingest(${j}::jsonb) AS j`,
-      om_ops_oncall_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_oncall_save(${j}::jsonb) AS j`,
-      om_ops_oncall_ack: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_oncall_ack(${j}::jsonb) AS j`,
-      om_ops_runbook_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_runbook_save(${j}::jsonb) AS j`,
-      om_ops_skill_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_skill_save(${j}::jsonb) AS j`,
-      om_ops_dispatch_context: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_dispatch_context(${j}::jsonb) AS j`,
-      om_ops_delete: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_delete(${j}::jsonb) AS j`,
+      om_ops_ticket_create: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_ticket_create(${j}::jsonb) AS j`,
+      om_ops_ticket_transition: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_ticket_transition(${j}::jsonb) AS j`,
+      om_ops_pm_plan_save: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_pm_plan_save(${j}::jsonb) AS j`,
+      om_ops_pm_plan_due: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_pm_plan_due(${j}::jsonb) AS j`,
+      om_ops_pm_generate: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_pm_generate(${j}::jsonb) AS j`,
+      om_ops_noc_ingest: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_noc_ingest(${j}::jsonb) AS j`,
+      om_ops_oncall_save: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_oncall_save(${j}::jsonb) AS j`,
+      om_ops_oncall_ack: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_oncall_ack(${j}::jsonb) AS j`,
+      om_ops_runbook_save: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_runbook_save(${j}::jsonb) AS j`,
+      om_ops_skill_save: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_skill_save(${j}::jsonb) AS j`,
+      om_ops_dispatch_context: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_dispatch_context(${j}::jsonb) AS j`,
+      om_ops_delete: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_delete(${j}::jsonb) AS j`,
     }[fn];
     if (!q) throw new Error(`unknown om_ops door ${fn}`);
     const r = await q();
@@ -71,7 +71,7 @@ export class OmOperationsService {
   /** GET /om/operations/board: tickets, PM dues, NOC events and on-call inside the caller's custody scope. */
   /** GET /om/operations/assets?site_id= (REL-10, 12937): fault asset picker. */
   async assetsForSite(siteId: string) {
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`
+    const r = await this.dbDoor.queryRows<{ j: unknown }[]>`
       SELECT om_assets_for_site_json(${siteId}::uuid) AS j`.catch(() => [{ j: { items: [] } }]);
     return r[0]?.j ?? { items: [] };
   }
@@ -79,7 +79,7 @@ export class OmOperationsService {
   async board(auth: AuthContext) {
     await this.access.requireModuleView(auth, "corrective_work_orders");
     const s = await this.settings();
-    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT om_ops_board() AS j`;
+    const r = await this.dbDoor.queryRows<{ j: Record<string, unknown> }[]>`SELECT om_ops_board() AS j`;
     const board = (r[0]?.j ?? {}) as Record<string, unknown>;
     // The TS SLA rule is the display verdict (same formulas the SQL door
     // enforces): paused time is rebuilt from the ticket's closed total plus
@@ -202,7 +202,7 @@ export class OmOperationsService {
   async slaSweep(auth: AuthContext) {
     await this.requireEnabled();
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "edit"))) throw problems.forbidden();
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_sla_sweep() AS j`;
+    const r = await this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_sla_sweep() AS j`;
     return r[0]?.j;
   }
 
@@ -210,7 +210,7 @@ export class OmOperationsService {
   async generatePmDue(auth: AuthContext) {
     await this.requireEnabled();
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ops_pm_generate_due() AS j`;
+    const r = await this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ops_pm_generate_due() AS j`;
     return r[0]?.j;
   }
 

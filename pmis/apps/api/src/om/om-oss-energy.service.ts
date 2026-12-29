@@ -3,7 +3,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import {
   OM_OSS_ENERGY_CAN_EXECUTE, omDecommissionRefreshSchema,
   omDecommissionRefreshVerdict, omDegradationVerdict, omEnergyAnomaly,
@@ -21,19 +21,19 @@ import {
 @Injectable()
 export class OmOssEnergyService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbDoor: DbDoorService,
     private readonly access: AccessService,
   ) {}
 
   private async door(fn: string, body: unknown) {
     const j = JSON.stringify(body);
     const q = {
-      om_oss_alarm_ingest: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_oss_alarm_ingest(${j}::jsonb) AS j`,
-      om_telemetry_reading_ingest: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_telemetry_reading_ingest(${j}::jsonb) AS j`,
-      om_energy_summary: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_energy_summary(${j}::jsonb) AS j`,
-      om_telemetry_degradation_sweep: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_telemetry_degradation_sweep(${j}::jsonb) AS j`,
-      om_decommission_refresh_propose: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_decommission_refresh_propose(${j}::jsonb) AS j`,
-      om_telemetry_delete: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_telemetry_delete(${j}::jsonb) AS j`,
+      om_oss_alarm_ingest: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_oss_alarm_ingest(${j}::jsonb) AS j`,
+      om_telemetry_reading_ingest: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_telemetry_reading_ingest(${j}::jsonb) AS j`,
+      om_energy_summary: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_energy_summary(${j}::jsonb) AS j`,
+      om_telemetry_degradation_sweep: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_telemetry_degradation_sweep(${j}::jsonb) AS j`,
+      om_decommission_refresh_propose: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_decommission_refresh_propose(${j}::jsonb) AS j`,
+      om_telemetry_delete: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_telemetry_delete(${j}::jsonb) AS j`,
     }[fn];
     if (!q) throw new Error(`unknown om oss/energy door ${fn}`);
     const r = await q();
@@ -50,7 +50,7 @@ export class OmOssEnergyService {
   async ingestReading(auth: AuthContext, raw: unknown) {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "create"))) throw problems.forbidden();
     const b = parse(omTelemetryReadingSchema, raw);
-    const settings = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT om_energy_settings() AS j`;
+    const settings = await this.dbDoor.queryRows<{ j: Record<string, unknown> }[]>`SELECT om_energy_settings() AS j`;
     const anomaly = omEnergyAnomaly(b.metric_code, b.value, {
       fuel_anomaly_pct: Number(settings[0]?.j?.fuel_anomaly_pct ?? 20),
       battery_low_pct: Number(settings[0]?.j?.battery_low_pct ?? 30),

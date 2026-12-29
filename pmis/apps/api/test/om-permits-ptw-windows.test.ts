@@ -49,10 +49,10 @@ describe("om permits/ptw/windows items 43/49/50", () => {
   });
   it("REL-03: savePtw parses with omPtwSchema and reaches the om_ptw_save door", async () => {
     const seen: string[] = [];
-    const db = { tx: { $queryRaw: async (strings: TemplateStringsArray) => {
+    const db = { queryRows: async (strings: TemplateStringsArray) => {
       seen.push(strings.join("?"));
       return [{ j: { status: "requested" } }];
-    } } };
+    } };
     const access = { hasGrant: async () => true };
     const svc = new OmPermitsService(db as never, access as never);
     const site = "00000000-0000-4000-8000-000000000001";

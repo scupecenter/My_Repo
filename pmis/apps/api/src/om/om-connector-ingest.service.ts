@@ -9,7 +9,7 @@ import { applyContext, jobContext } from "../common/context";
 import { problems } from "../common/problem";
 import { decryptSecret, encryptSecret, parseEncKey } from "../common/totp";
 import { APP_CONFIG, type AppConfig } from "../config/config";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
 import {
   OM_METRICS_CATALOG, clearOnRestore, configFingerprint, decodeSnmpMessage,
@@ -70,7 +70,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   private busy = false;
 
   constructor(
-    private readonly db: DbService,
+    private readonly dbDoor: DbDoorService,
     private readonly access: AccessService,
     @Inject(APP_CONFIG) private readonly appConfig: AppConfig,
   ) {}
@@ -119,15 +119,15 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     return configFingerprint({ key, ...this.visible(key, cfg), ...sealed });
   }
   private async settings(key: ConnectorKey): Promise<Cfg> {
-    const r = await this.db.tx.$queryRaw<{ value: Cfg }[]>`
+    const r = await this.dbDoor.queryRows<{ value: Cfg }[]>`
       SELECT value FROM public.settings WHERE key = ${key}`;
     if (r[0]?.value) return r[0].value;
-    const d = await this.db.tx.$queryRaw<{ value: Cfg }[]>`
+    const d = await this.dbDoor.queryRows<{ value: Cfg }[]>`
       SELECT default_value AS value FROM public.settings_registry WHERE key = ${key}`;
     return d[0]?.value ?? { enabled: false };
   }
   private async saveSetting(key: ConnectorKey, value: Cfg, reason: string): Promise<void> {
-    await this.db.tx.$queryRaw`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
+    await this.dbDoor.queryRows`SELECT admin_save_setting(${key}::text, 'global'::text, NULL::text, NULL::uuid, NULL::text,
       ${JSON.stringify(value)}::jsonb, ${reason}::text, NULL::text)`;
   }
   private async admin(auth: AuthContext): Promise<void> {
@@ -157,7 +157,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   }
   private async ingest(alarm: OmAlarmEnvelope): Promise<unknown> {
     const j = JSON.stringify(alarm);
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_oss_alarm_ingest(${j}::jsonb) AS j`;
+    const r = await this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_oss_alarm_ingest(${j}::jsonb) AS j`;
     return r[0]?.j;
   }
   private mapping(cfg: Cfg): FieldMapping | null {
@@ -221,7 +221,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     if (!KEYS.includes(key)) throw problems.badRequest(`unknown connector key ${keyRaw}`);
     // Full delete through the one delete door: config + sealed secrets go,
     // the registry default (OFF) is what remains.
-    await this.db.tx.$queryRaw`SELECT admin_delete_setting(${key}::text, 'global'::text,
+    await this.dbDoor.queryRows`SELECT admin_delete_setting(${key}::text, 'global'::text,
       NULL::text, NULL::uuid, NULL::text, 'om connector full delete'::text)`;
     if (key === "om.snmp_syslog") {
       this.udpSyslog?.close(); this.udpTrap?.close(); this.tcpSyslog?.close();
@@ -385,7 +385,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     const results: unknown[] = [];
     for (const reading of readings) {
       const j = JSON.stringify(reading);
-      const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_telemetry_reading_ingest(${j}::jsonb) AS j`;
+      const r = await this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_telemetry_reading_ingest(${j}::jsonb) AS j`;
       results.push(r[0]?.j);
     }
     return { ingested: results.length, rejected, results };
@@ -414,7 +414,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   }
   async unmapped(auth: AuthContext): Promise<unknown> {
     await this.access.requireModuleView(auth, "corrective_work_orders");
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_connector_unmapped_list() AS j`;
+    const r = await this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_connector_unmapped_list() AS j`;
     return r[0]?.j;
   }
   async resolveUnmapped(auth: AuthContext, raw: { id?: string; site_id?: string; asset_id?: string }): Promise<unknown> {
@@ -423,7 +423,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
       throw problems.badRequest("id and a real site_id or asset_id link are required; an unmapped alarm is never marked mapped without a link");
     }
     const j = JSON.stringify(raw ?? {});
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_connector_unmapped_resolve(${j}::jsonb) AS j`;
+    const r = await this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_connector_unmapped_resolve(${j}::jsonb) AS j`;
     return r[0]?.j;
   }
 
@@ -516,9 +516,9 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
     this.mqttSock?.destroy();
   }
   private jobTx<T>(fn: () => Promise<T>): Promise<T> {
-    return this.db.client.$transaction(async (tx) => {
+    return this.dbDoor.underlyingDb().client.$transaction(async (tx) => {
       await applyContext(tx, jobContext("om_connector"));
-      return this.db.runIn(tx, fn, jobContext("om_connector"));
+      return this.dbDoor.underlyingDb().runIn(tx, fn, jobContext("om_connector"));
     });
   }
   private async reconcile(): Promise<void> {
@@ -711,7 +711,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
           const { readings } = parseTelemetryReadings(rows, regionId, this.mapping(oss));
           for (const reading of readings) {
             const j = JSON.stringify(reading);
-            await this.db.tx.$queryRaw`SELECT om_telemetry_reading_ingest(${j}::jsonb) AS j`;
+            await this.dbDoor.queryRows`SELECT om_telemetry_reading_ingest(${j}::jsonb) AS j`;
           }
         } else {
           const { alarms } = parseJsonAlarms(rows, regionId, this.mapping(oss));
@@ -726,7 +726,7 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
           topic, protocol: bridge.protocol ?? "kafka",
           error: msg, payload: payload.slice(0, 2000),
         });
-        await this.db.tx.$queryRaw`SELECT om_connector_consume_failed(${j}::jsonb) AS j`;
+        await this.dbDoor.queryRows`SELECT om_connector_consume_failed(${j}::jsonb) AS j`;
         this.log.warn(`bridge consume reported to outbox: ${msg}`);
       }
     };

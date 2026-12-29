@@ -3,7 +3,7 @@ import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { problems } from "../common/problem";
 import { parse } from "../common/zod";
-import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import {
   OM_PERMITS_CAN_EXECUTE, omFreezeGate, omPermitGate, omPermitObligationSchema,
   omPermitsBoardSchema, omPtwGate, omPtwSchema, omWindowSchema,
@@ -19,18 +19,18 @@ import {
 @Injectable()
 export class OmPermitsService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbDoor: DbDoorService,
     private readonly access: AccessService,
   ) {}
 
   private async door(fn: string, body: unknown) {
     const j = JSON.stringify(body);
     const q = {
-      om_permits_board: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_permits_board(${j}::jsonb) AS j`,
-      om_permits_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_permits_save(${j}::jsonb) AS j`,
-      om_ptw_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_ptw_save(${j}::jsonb) AS j`,
-      om_windows_save: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_windows_save(${j}::jsonb) AS j`,
-      om_permits_delete: () => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_permits_delete(${j}::jsonb) AS j`,
+      om_permits_board: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_permits_board(${j}::jsonb) AS j`,
+      om_permits_save: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_permits_save(${j}::jsonb) AS j`,
+      om_ptw_save: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_ptw_save(${j}::jsonb) AS j`,
+      om_windows_save: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_windows_save(${j}::jsonb) AS j`,
+      om_permits_delete: () => this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_permits_delete(${j}::jsonb) AS j`,
     }[fn];
     if (!q) throw new Error(`unknown om permits door ${fn}`);
     const r = await q();
@@ -109,7 +109,7 @@ export class OmPermitsService {
   /** POST /om/operations/permits/expiry-sweep: 90/60/30 Outbox alerts. */
   async expirySweep(auth: AuthContext) {
     if (!(await this.access.hasGrant(auth, "corrective_work_orders", "edit"))) throw problems.forbidden();
-    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT om_permits_expiry_sweep() AS j`;
+    const r = await this.dbDoor.queryRows<{ j: unknown }[]>`SELECT om_permits_expiry_sweep() AS j`;
     return r[0]?.j;
   }
   /** DELETE /om/operations/{permits|ptw|windows}/:id */

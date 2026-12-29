@@ -7,7 +7,7 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door';
 import { RegistersService } from '../registers/registers.service';
 import {
   omBomErrors, omBomRequirements, omMaterialLineErrors, omReconcile, omReorderVerdict,
@@ -89,30 +89,30 @@ interface WoRow { id: string; entity_id: string; site_id: string | null; site_co
 @Injectable()
 export class OmOperationsService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbDoor: DbDoorService,
     private readonly access: AccessService,
     private readonly registers: RegistersService,
     private readonly warehouse: WarehouseService,
   ) {}
 
   private async settings(): Promise<OmSettings> {
-    const rows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
+    const rows = await this.dbDoor.queryRows<{ rules: unknown }[]>(Prisma.sql`
       SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
     return omSettings(rows[0]?.rules);
   }
 
   private async call<T>(sql: Prisma.Sql): Promise<T> {
-    await this.db.tx.$executeRaw`SAVEPOINT om_call`;
+    await this.dbDoor.execute`SAVEPOINT om_call`;
     try {
-      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      const rows = await this.dbDoor.queryRows<{ r: T }[]>(sql);
       if (rows[0]?.r === undefined || rows[0]?.r === null) throw new ProblemException(500, 'internal_error', {});
-      await this.db.tx.$executeRaw`RELEASE SAVEPOINT om_call`;
+      await this.dbDoor.execute`RELEASE SAVEPOINT om_call`;
       return rows[0].r;
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       const p = mapDbError(e);
       if (!p) throw e;
-      await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT om_call`;
+      await this.dbDoor.execute`ROLLBACK TO SAVEPOINT om_call`;
       throw p;
     }
   }
@@ -133,7 +133,7 @@ export class OmOperationsService {
       throw problems.validation([{ path: '/om_kind', code: 'invalid', message: 'om_kind is PM, CM or EM.' }]);
     }
     const onlyBreached = oneParam(q, 'breached') === 'true';
-    const rows = await this.db.tx.$queryRaw<WoRow[]>(Prisma.sql`
+    const rows = await this.dbDoor.queryRows<WoRow[]>(Prisma.sql`
       SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.site_id::text AS site_id, s.site_code,
         r.region_id, r.data, t.id::text AS ticket_id, t.status AS ticket_status
       FROM register_records r LEFT JOIN sites s ON s.id = r.site_id
@@ -199,7 +199,7 @@ export class OmOperationsService {
     void auth;
     await this.access.requireRegions('warehouse', 'view');
     const onlyReorder = oneParam(q, 'needs_reorder') === 'true';
-    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    const rows = await this.dbDoor.queryRows<Record<string, unknown>[]>(Prisma.sql`
       SELECT i.id::text AS item_id, i.item_code, i.name AS item_name, i.name_ar, i.unit AS uom,
         i.serialised AS serial_tracked, i.criticality AS spare_category, i.contract_qty::float8 AS contract_qty,
         i.min_stock::float8 AS min_qty, i.max_stock::float8 AS max_qty,
@@ -248,7 +248,7 @@ export class OmOperationsService {
     if (!uuidSchema.safeParse(entityId).success) throw problems.notFound('Unknown work order.');
     const regs = await this.access.requireRegions('corrective_work_orders', 'view');
     const b = parse(materialBody, raw);
-    const wo = (await this.db.tx.$queryRaw<WoRow[]>(Prisma.sql`
+    const wo = (await this.dbDoor.queryRows<WoRow[]>(Prisma.sql`
       SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.site_id::text AS site_id,
         NULL::text AS site_code, r.region_id, r.data
       FROM register_records r
@@ -261,13 +261,13 @@ export class OmOperationsService {
     const s = await this.settings();
     const contract = b.contract_ref ?? (typeof wo.data?.contract_ref === 'string' ? wo.data.contract_ref : undefined);
     const itemIds = [...new Set(b.lines.map((l) => l.item_id))];
-    const facts = await this.db.tx.$queryRaw<{ id: string; serialised: boolean; is_spare_part: boolean }[]>(Prisma.sql`
+    const facts = await this.dbDoor.queryRows<{ id: string; serialised: boolean; is_spare_part: boolean }[]>(Prisma.sql`
       SELECT id::text, serialised, is_spare AS is_spare_part FROM warehouse_items WHERE id::text = ANY(${itemIds}::text[])`);
     const byId = new Map(facts.map((f) => [f.id, f]));
     // What this work order still holds per item (posted + pending issues minus returns).
     const held = new Map<string, number>();
     if (direction === 'return') {
-      const rows = await this.db.tx.$queryRaw<{ item_id: string; held: number }[]>(Prisma.sql`
+      const rows = await this.dbDoor.queryRows<{ item_id: string; held: number }[]>(Prisma.sql`
         SELECT l.item_id::text AS item_id,
           sum(CASE WHEN m.kind = 'issue' THEN abs(l.qty) WHEN m.kind = 'return' THEN -abs(l.qty) ELSE 0 END)::float8 AS held
         FROM wh_movement_lines l JOIN wh_movements m ON m.id = l.movement_id
@@ -324,7 +324,7 @@ export class OmOperationsService {
     if (site !== undefined && !uuidSchema.safeParse(site).success) {
       throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
     }
-    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+    const rows = await this.dbDoor.queryRows<Record<string, unknown>[]>(Prisma.sql`
       SELECT i.id::text AS item_id, i.item_code, i.name AS item_name, i.unit AS uom,
         coalesce(i.contract_qty, 0)::float8 AS contractual,
         coalesce(sum(CASE WHEN m.kind = 'receipt' THEN abs(l.qty) ELSE 0 END), 0)::float8 AS received,
@@ -365,7 +365,7 @@ export class OmOperationsService {
     }
     const boms = await this.call<Record<string, unknown>[]>(Prisma.sql`SELECT om_boms_json() AS r`);
     const stock = new Map<string, number>();
-    const rows = await this.db.tx.$queryRaw<{ item_id: string; available: number }[]>(Prisma.sql`
+    const rows = await this.dbDoor.queryRows<{ item_id: string; available: number }[]>(Prisma.sql`
       SELECT item_id::text AS item_id, available::float8 AS available FROM wh_stock_levels(NULL::uuid, NULL::uuid)`);
     for (const r of rows) stock.set(r.item_id, Number(r.available));
     return {
