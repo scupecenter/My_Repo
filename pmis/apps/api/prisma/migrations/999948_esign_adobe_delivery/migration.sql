@@ -652,3 +652,16 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.esign_connection_delete(text) TO pmis_app;
   END IF;
 END $$;
+
+-- The complete-delete door runs as pmis_definer; it needs DELETE on the
+-- framework/outbox rows it wipes (RLS policies already admit the definer).
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['intfw_webhook_subscriptions', 'inbound_sources',
+      'intfw_connections', 'automation_event_outbox'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      EXECUTE format('GRANT SELECT, DELETE ON public.%I TO pmis_definer', t);
+    END IF;
+  END LOOP;
+END $$;
