@@ -42,7 +42,7 @@ const seed999632 = readFileSync(join(root, 'db', 'sql', '999632_int17_int16_job_
 
 const seeded = (sql: string): string[] => {
   const block = /INSERT INTO (?:public\.)?job_registry \(code, label_en, label_ar, cadence(?:, is_active)?\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';
-  return [...block.matchAll(/\('([a-z][a-z0-9_]*)', '/g)].map((m) => m[1] as string);
+  return [...block.matchAll(/\('([a-z][a-z0-9_]*)', ?'/g)].map((m) => m[1] as string);
 };
 
 const env = (over: Record<string, string> = {}): NodeJS.ProcessEnv => ({
