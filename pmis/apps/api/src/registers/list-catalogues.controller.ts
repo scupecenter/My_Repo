@@ -93,6 +93,18 @@ export class ListCataloguesController {
     return this.lists.importValues(auth, code, file, body?.reason, req.id);
   }
 
+  @Post(":code/values/:id/redirect")
+  @HttpCode(200)
+  redirectValue(
+    @Auth() _auth: AuthContext,
+    @Param("code") code: string,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+  ) {
+    return this.lists.redirectValue(code, id, ifMatch, body);
+  }
+
   @Delete(":code/values/:id")
   deleteValue(
     @Auth() _auth: AuthContext,
