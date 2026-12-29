@@ -517,3 +517,19 @@ BEGIN
     EXECUTE 'ALTER TABLE public.inbound_messages OWNER TO pmis_definer';
   END IF;
 END $$;
+
+-- Data-reset classification: inbound_messages is delivery history (KEEP,
+-- docs/ops/data-reset.md); plan patched in place (9991 pattern).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''inbound_messages''' IN def) = 0 THEN
+    IF position('''region_aliases''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: region_aliases anchor was not found'; END IF;
+    def := replace(def, '''region_aliases''',
+      '''region_aliases'', ''inbound_messages''');
+    EXECUTE def;
+  END IF;
+END $$;
+
+GRANT SELECT, UPDATE ON public.inbound_messages TO pmis_reset_owner;
