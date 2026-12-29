@@ -865,6 +865,9 @@
     "GET /settings/register-links/check": {
       "fate": "ui"
     },
+    "GET /settings/register-links/mapping-queue": {
+      "fate": "ui"
+    },
     "GET /settings/register-rules": {
       "fate": "ui"
     },
@@ -1642,6 +1645,12 @@
       "fate": "ui"
     },
     "POST /settings/pmo-exports/pdf-test": {
+      "fate": "ui"
+    },
+    "POST /settings/register-links/mapping-apply": {
+      "fate": "ui"
+    },
+    "POST /settings/register-links/reenforce": {
       "fate": "ui"
     },
     "POST /settings/registry": {
