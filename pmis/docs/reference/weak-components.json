@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 809,
-    "staticForeignKeys": 1302,
+    "tables": 814,
+    "staticForeignKeys": 1306,
     "closureForeignKeys": 160,
     "static": {
-      "components": 169,
-      "largest": 620,
-      "singletons": 152
+      "components": 172,
+      "largest": 622,
+      "singletons": 155
     },
     "runtime": {
-      "components": 142,
-      "largest": 657,
-      "singletons": 131
+      "components": 145,
+      "largest": 659,
+      "singletons": 134
     }
   },
   "mergedByClosure": [
@@ -1310,6 +1310,27 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "mail outbox attachment rows; mail_id references the mail outbox door, no typed *_id binds to a confirmed parent table in the static graph, retained with the mail domain"
+    },
+    {
+      "tables": [
+        "archive_records"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "archiving journal (#3898, migration 12430); records are keyed by domain and period through the archiving door, no typed *_id to a parent register"
+    },
+    {
+      "tables": [
+        "archive_retention_policies"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "archiving/retention policy per domain (#3898, migration 12430); domain-keyed settings table, no parent register"
+    },
+    {
+      "tables": [
+        "backup_connector_objects"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "backup connector object catalogue (#3898, migration 999950); objects are keyed by destination and external provider id, no parent register"
     }
   ]
 }
