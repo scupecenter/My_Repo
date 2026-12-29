@@ -1,5 +1,5 @@
 # A legacy folder not listed here is new work sorting before the last main
-# ARC-05: legacy migration folders already on main (eec552edaf34), one per line.
+# ARC-05: legacy migration folders already on main (a50341c8334f), one per line.
 # migration in byte order and is refused by check-migration-numbers.sh;
 # new work takes a YYYYMMDDHHMM_name timestamp (or the 12850-12859 tail
 # reservation). Never add a line here to admit a new legacy migration.
@@ -572,6 +572,7 @@
 12414_site_hub_list_identifiers
 12415_site_hub_automation_generation
 12416_site_hub_project_pin
+12423_marketplace_packages
 1244_unsaved_guard_pages
 1251_alert_lookback_hours
 12526_pmo_requests
@@ -746,6 +747,7 @@
 7221_photo_stamp
 7223_stage_documents_publish
 7224_photo_stamp_server_fill
+7225_external_suspended
 7226_multi_project_membership
 7230_jira_sync
 8005_register_warn_duplicates
@@ -1062,11 +1064,13 @@
 9988_report_designer_registry_guard
 9989_report_settings_registry_guard
 99901_test2_transport_activation_pmo14
+99902_external_suspended_registry_guard
 9990_site_health_weights_registry_guard
 9991_integration_framework
 9992_pmo_dashboards_registry_guard
 9994_site_hub_automation_late_binding
 999501_erp_item_mirror
+999506_updater_audit_completion
 99950_project_board_steering
 99951_link_trigger_proposal_loop
 99952_sso_registry_reset_guard
@@ -1103,6 +1107,7 @@
 99973_pmo_settings_digest_doors
 99974_day0_sector_blueprints
 99975_report_export_pdf_activation
+999762_updater_marketplace_remote
 99976_auto02_mail_kind_guard
 99977_automation_flows_entry_holders_cross_register
 99978_zero_code_starters_portfolios_default
@@ -1112,6 +1117,8 @@
 99981_durable_job_queue
 99982_durable_job_circuit_settings
 99983_paste_cap_display
+999841_marketplace_release_compatible_reasons
+999842_marketplace_approver_apply
 99984_loop_activation_guard
 99985_security_completion
 99986_teams_graph_complete
