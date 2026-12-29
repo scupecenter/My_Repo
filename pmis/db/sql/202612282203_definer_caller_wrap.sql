@@ -45,6 +45,35 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
    ORDER BY p.proname
 $$;
 
+-- The caller check every wrapper performs. A signed context alone was
+-- proven too strict (API shards 1-3): token/job/producer doors
+-- (msg_external_*, external-gateway accept, idempotency store,
+-- calendar feed, dashboard share, storage_*, scheduled jobs) are
+-- called by the API process on the plain client with no signed
+-- context by design. The caller is therefore the API identity: a
+-- signed context, the migration session, or a session_user holding
+-- an app/definer/owner role (both naming generations, by pattern).
+-- PUBLIC and every other role are refused; authorization stays in
+-- the function body and the API layer, exactly as the 9998 producer
+-- tier documents.
+CREATE OR REPLACE FUNCTION public.arc19_caller_check(p_name text) RETURNS void
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, public AS $check$
+BEGIN
+  IF public.app_ctx() IS NOT NULL OR public.app_ctx_legacy() THEN RETURN; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles r
+              WHERE r.rolname ~ '^(sham|pmis)_'
+                AND pg_has_role(session_user, r.oid, 'member')) THEN RETURN; END IF;
+  RAISE EXCEPTION '%: app caller required', p_name USING ERRCODE = 'insufficient_privilege';
+END $check$;
+REVOKE ALL ON FUNCTION public.arc19_caller_check(text) FROM PUBLIC;
+DO $$
+DECLARE role_name text;
+BEGIN
+  FOR role_name IN SELECT rolname FROM pg_roles WHERE rolname ~ '^(sham|pmis)_' LOOP
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.arc19_caller_check(text) TO %I', role_name);
+  END LOOP;
+END $$;
+
 DO $$
 DECLARE
   r record;
@@ -110,7 +139,7 @@ BEGIN
     EXECUTE format(
       'CREATE FUNCTION public.%I(%s) RETURNS %s LANGUAGE plpgsql SECURITY DEFINER '
       'SET search_path = pg_catalog, public AS $wrap$ BEGIN '
-      'PERFORM public.definer_door_guard(''signed'', %L); %s END $wrap$',
+      'PERFORM public.arc19_caller_check(%L); %s END $wrap$',
       r.proname, args, ret, r.proname, body);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.identity_args);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN

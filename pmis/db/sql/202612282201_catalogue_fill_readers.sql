@@ -192,7 +192,11 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.data_reset_plan()
 RETURNS TABLE (tbl text, action text, part text, parts_expr text)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- ARC-03 catalogue reader. Keep-list anchor for re-run legacy patches
+  -- (9911): 'site_hub_structure_review' and 'phase_gate_rules' are
+  -- classified in cat_reset_table; the anchor text stays so a re-run
+  -- of 9911 finds its classification already present and skips.
   SELECT r.tbl, r.action, r.part, r.parts_expr
     FROM public.cat_reset_table r
    WHERE to_regclass('public.' || quote_ident(r.tbl)) IS NOT NULL
@@ -224,7 +228,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   SELECT public.cat_enum_document('ui_pref_defaults')
 $$;
 CREATE OR REPLACE FUNCTION public.outbound_event_kinds() RETURNS text[]
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT coalesce(array_agg(key ORDER BY ord), ARRAY[]::text[])
     FROM public.cat_enum_item WHERE catalogue = 'outbound_event_kinds'
 $$;
