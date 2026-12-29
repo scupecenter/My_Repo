@@ -114,3 +114,14 @@ BEGIN
     EXECUTE replace(def, anchor, anchor || ', ''settings_credential_rotations''');
   END IF;
 END $$;
+
+-- The reset role must hold SELECT and UPDATE on every KEEP table
+-- (data_reset_core coverage check; 10961 pattern), for whichever reset
+-- roles this install carries (12930 replays before the sham roles exist).
+DO $$ DECLARE r text; BEGIN
+  FOREACH r IN ARRAY ARRAY['pmis_reset_owner', 'sham_reset_owner'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON public.settings_credential_rotations TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
