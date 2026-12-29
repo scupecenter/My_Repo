@@ -461,7 +461,7 @@ export class KafkaNativeClient {
       coordinator = await this.connectNode(nodeId);
     } finally { boot.close(); }
     let memberId = "";
-    let generation = -1;
+    let generation: number;
     try {
       const subscription = new Writer().i16(0).i32(1).str(topic).bytes(null).build();
       const joinBody = () => new Writer().str(groupId).i32(30000).i32(60000)

@@ -464,7 +464,7 @@ function berOid(oid: string): Buffer {
 interface BerNode { tag: number; body: Buffer; children: BerNode[]; raw: Buffer }
 function berParse(buf: Buffer, offset = 0): { node: BerNode; next: number } {
   const tag = buf[offset] ?? 0;
-  let lenByte = buf[offset + 1] ?? 0;
+  const lenByte = buf[offset + 1] ?? 0;
   let pos = offset + 2;
   let len = lenByte;
   if (lenByte & 0x80) {
