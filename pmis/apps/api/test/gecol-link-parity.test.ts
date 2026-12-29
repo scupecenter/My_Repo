@@ -138,7 +138,7 @@ describe('4178: the GECOL record names its purchase requests', () => {
     const { proc, gecol } = await gecolTeam();
     const pr = await createRec(proc, { ...PROC, pr_no: 'PR-1' });
     const away = await createRec(await otherSite(db, proc), PROC);        // another site
-    const rec = await createRec(gecol, GECOL);
+    const rec = await createRec(gecol, GECOL, { external_party_id: await partyWithContract(db, { type: 'gecol', scopes: ['GECOL'] }) });
     const path = recPath('gecol', rec.id, '/purchase-requests');
     const bad = await gecol.entry.api.call('put', path, { procurement_entity_ids: [away.entity_id] }, { 'If-Match': `"${rec.version}"` });
     expect(bad.status).toBe(422);
@@ -151,7 +151,10 @@ describe('4178: the GECOL record names its purchase requests', () => {
     const ok = await gecol.entry.api.call('put', path, { procurement_entity_ids: [pr.entity_id] }, { 'If-Match': `"${rec.version}"` });
     expect(ok.status).toBe(200);
     expect((await audits('gecol_pr_links_set', rec.id)).length).toBe(1);
-    const v2 = await post(gecol.entry.api, 'gecol', rec.id, 'versions', ok.body.version);
+    // a new version is made from the approved version in force: C1 open, the stage approver approves, then version it
+    const stage = await withTasks(gecol, ['C1'], ['C1']);
+    const approved = await pass('gecol', gecol.entry, stage, rec.id, ok.body.version);
+    const v2 = await post(gecol.entry.api, 'gecol', rec.id, 'versions', approved.version);
     expect(v2.body.purchase_requests.linked_explicitly).toBe(true);
     expect((await q(db, 'SELECT procurement_entity_id FROM gecol_pr_links WHERE gecol_record_id = $1', [v2.body.id])).length).toBe(1);
   });
@@ -163,7 +166,7 @@ describe('4178: the GECOL record names its purchase requests', () => {
     const path = recPath('gecol', rec.id, '/purchase-requests');
     const ok = await gecol.entry.api.call('put', path, { procurement_entity_ids: [pr.entity_id] }, { 'If-Match': `"${rec.version}"` });
     expect(ok.status).toBe(200);
-    await withTasks(gecol, ['C1'], ['C1']);
+    await withTasks(gecol, ['C1'], ['C1', 'B1']);   // B1 open too: the named Procurement request is submitted below
     const refused = await post(gecol.entry.api, 'gecol', rec.id, 'submit', ok.body.version);
     expect(refused.status).toBe(422);
     expect(codesOf(refused.body)).toEqual(['no_approved_gecol_pr']);
@@ -182,7 +185,7 @@ describe('4178: the GECOL record names its purchase requests', () => {
     const path = recPath('gecol', rec.id, '/purchase-requests');
     const ok = await gecol.entry.api.call('put', path, { procurement_entity_ids: [pr.entity_id] }, { 'If-Match': `"${rec.version}"` });
     expect(ok.status).toBe(200);
-    const stage = await withTasks(gecol, ['C1'], ['C1']);
+    const stage = await withTasks(gecol, ['C1'], ['C1', 'B1']);   // B1 open too: the named request gets a cancelling version below
     const sub = await submit('gecol', gecol.entry, rec.id, ok.body.version);
     expect(sub.state).toBe('in_approval');
     // the named request is cancelled in a new version: it leaves the set
@@ -268,7 +271,8 @@ describe('4179: a valid explicit pick of the procurement link sticks', () => {
     const rec = await createRec(fiber, HLC);
     await db.query(`UPDATE register_records SET data = data || $1::jsonb WHERE id = $2`, [JSON.stringify({ procurement_record_id: prA.id }), rec.id]);
     const cur = (await q<{ version: number }>(db, `SELECT version FROM register_records WHERE id = $1`, [rec.id]))[0]!.version;
-    const v2 = await post(fiber.entry.api, 'hlc', rec.id, 'versions', cur);
+    const approved = await pass('hlc', fiber.entry, fiber.approve, rec.id, cur);   // a new version is made from the approved version in force
+    const v2 = await post(fiber.entry.api, 'hlc', rec.id, 'versions', approved.version);
     expect(v2.body.purchase_requests).toMatchObject({ linked_explicitly: true, required: 1 });
     expect((await q<{ e: string }>(db, `SELECT procurement_entity_id AS e FROM hlc_pr_links WHERE hlc_record_id = $1`, [v2.body.id])).map((r) => r.e)).toEqual([prA.entity_id]);
   });

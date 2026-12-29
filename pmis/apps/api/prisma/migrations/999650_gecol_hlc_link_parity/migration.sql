@@ -121,6 +121,7 @@ ALTER TABLE gecol_pr_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gecol_pr_links FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON gecol_pr_links FOR SELECT  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (app_region_read(false, region_id));
 CREATE POLICY rls_seed_write ON gecol_pr_links FOR ALL  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+CREATE POLICY project_isolation ON gecol_pr_links AS RESTRICTIVE FOR ALL TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id)) WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The required Procurement requests of a site (no scope filter, Q56)
@@ -332,8 +333,9 @@ DECLARE h record; actor uuid := public.app_actor();
 BEGIN
   IF public.app_is_seeding() OR NEW.historical_direct_approved THEN RETURN NULL; END IF;
   IF NEW.site_id IS NULL THEN RETURN NULL; END IF;
+  -- is_current marks the latest APPROVED version, so an entry row is never is_current: state alone decides here.
   IF NOT EXISTS (SELECT 1 FROM public.register_records g
-                 WHERE g.register_key = 'gecol' AND g.site_id = NEW.site_id AND g.is_current AND g.state = 'entry'
+                 WHERE g.register_key = 'gecol' AND g.site_id = NEW.site_id AND g.state = 'entry'
                    AND (EXISTS (SELECT 1 FROM public.gecol_pr_links l WHERE l.gecol_record_id = g.id AND l.procurement_entity_id = NEW.entity_id)
                         OR NEW.entity_id = (SELECT p.entity_id FROM public.register_records p
                                             WHERE p.id = CASE WHEN (g.data ->> 'procurement_record_id') ~* '^[0-9a-f-]{36}$'
