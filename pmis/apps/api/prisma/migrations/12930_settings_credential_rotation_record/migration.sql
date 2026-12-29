@@ -98,3 +98,19 @@ BEGIN
     EXECUTE 'REVOKE ALL ON public.settings_credential_rotations FROM sham_app';
   END IF;
 END $$;
+
+-- Data-reset classification (CI shard3 legal-hold on the union head):
+-- settings_credential_rotations is SET-05 rotation closure state over the
+-- append-only audit rows, configuration like settings_scoped/settings_registry;
+-- a reset keeps it (KEEP in docs/ops/data-reset.md).
+DO $$
+DECLARE def text; anchor text := '''data_reset_marker''';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''settings_credential_rotations''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_plan: keep-list anchor not found';
+    END IF;
+    EXECUTE replace(def, anchor, anchor || ', ''settings_credential_rotations''');
+  END IF;
+END $$;
