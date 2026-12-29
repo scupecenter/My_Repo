@@ -157,6 +157,7 @@ test('new parallel settings table after 12730 fails (decisions 782/783)', () => 
     'pmis/apps/api/prisma/migrations/12740_new_thing/migration.sql': 'CREATE TABLE public.thing_settings (id uuid PRIMARY KEY);',
   });
   assert.match(checkUnification(root, baseline, arch).join('\n'), /new parallel settings table thing_settings/);
+});
 test('new direct process.env reader fails; named infra exceptions pass (items 334/335)', () => {
   const withEnv = { ...clean, 'pmis/apps/api/src/orders/o.service.ts': 'export const v = process.env.SOME_FLAG;' };
   const f = checkUnification(fixture(withEnv), baseline, arch);

@@ -79,7 +79,8 @@ CREATE TRIGGER b_settings_registry_labels BEFORE INSERT OR UPDATE ON public.sett
 
 -- Declare the guarded keys once in the registry (insert the undeclared, mark the rest).
 INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, guarded)
-SELECT k, split_part(k, '.', 1), 'object', '{}'::jsonb, 'settings_guarded_keys', NULL,
+SELECT k, split_part(k, '.', 1), 'object', '{}'::jsonb, 'settings_guarded_keys',
+       CASE WHEN k LIKE 'knowledge_base.%' THEN '/settings/knowledge-base' ELSE '/settings/registry' END,
        'Guarded setting: changes only through its audited door (central guard, 9999996).',
        'central settings guard (9999996)', now(), true
 FROM unnest(ARRAY[
