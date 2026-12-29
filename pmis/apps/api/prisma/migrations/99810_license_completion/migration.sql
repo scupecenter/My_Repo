@@ -7,7 +7,7 @@
 -- replace its doors). Mirror: db/sql/99810_license_completion.sql (kept byte-identical).
 --
 --   1. license_activate() refuses a text key while protection is enabled and
---      require_signed_license is on (the seeded default): any ALM-XXXX key used to
+--      require_signed_license is on (the seeded default): any WORKSPACE-XXXX key used to
 --      "activate" with no vendor check. Turning require_signed_license off in the
 --      protection settings is the audited admin decision that re-allows the text key.
 --   2. license_gate_check() enforces require_signed_license: while it is on and no

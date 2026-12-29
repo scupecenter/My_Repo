@@ -4,12 +4,12 @@ import type { components } from './schema';
 
 /** Business case, value economics, leakage and PIR (migration 11624). Rights and verdicts are decided by the server from the stored settings. */
 type S = components['schemas'];
-export type PmoBusinessCaseSettings = S['PmoBusinessCaseSettings'];
-export type PmoBusinessCaseSettingsInput = S['PmoBusinessCaseSettingsInput'];
+type PmoBusinessCaseSettings = S['PmoBusinessCaseSettings'];
+type PmoBusinessCaseSettingsInput = S['PmoBusinessCaseSettingsInput'];
 export type PmoBusinessCase = S['PmoBusinessCase'];
-export type PmoBusinessCaseInput = S['PmoBusinessCaseInput'];
-export type PmoBusinessCaseList = S['PmoBusinessCaseList'];
-export type PmoBenefitsLeakageRegister = S['PmoBenefitsLeakageRegister'];
+type PmoBusinessCaseInput = S['PmoBusinessCaseInput'];
+type PmoBusinessCaseList = S['PmoBusinessCaseList'];
+type PmoBenefitsLeakageRegister = S['PmoBenefitsLeakageRegister'];
 
 const BC_KEY = ['pmo-business-cases'] as const;
 

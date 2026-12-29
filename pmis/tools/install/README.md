@@ -55,7 +55,7 @@ Only the certificate question is skipped. Every other question is still asked.
 ## Health gate
 
 After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
-migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
+migrations (the level the installer recorded in the database setting `workspace.migration_level` against the newest migration folder shipped) or the document storage is
 not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
 
 ## Database backup (pgBackRest, optional, Q196)

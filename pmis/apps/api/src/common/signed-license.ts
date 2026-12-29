@@ -1,6 +1,7 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { trustAnchors } from "./trust-anchors";
 
 /**
  * Vendor-signed license (migration 9968, protection item 1). The license document is
@@ -182,7 +183,8 @@ const MANIFEST_CANDIDATES = [
  */
 export function integrityManifestStatus(
 ): { status: string; detail: string; checked_at: string | null; source: string } | null {
-  const paths = MANIFEST_CANDIDATES.map((p) => join(process.cwd(), p));
+  const configured = trustAnchors().integrityManifestStatusPath;
+  const paths = [...(configured ? [configured] : []), ...MANIFEST_CANDIDATES.map((p) => join(process.cwd(), p))];
   for (const path of paths) {
     if (!existsSync(path)) continue;
     try {

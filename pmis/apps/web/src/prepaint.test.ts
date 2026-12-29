@@ -21,8 +21,8 @@ describe('prepaint locale and theme', () => {
   });
 
   it('Arabic + dark paint immediately', () => {
-    localStorage.setItem('sham.locale', 'ar');
-    localStorage.setItem('sham.theme', 'dark');
+    localStorage.setItem('workspace.locale', 'ar');
+    localStorage.setItem('workspace.theme', 'dark');
     run();
     expect(document.documentElement.lang).toBe('ar');
     expect(document.documentElement.dir).toBe('rtl');
@@ -38,8 +38,8 @@ describe('prepaint locale and theme', () => {
   });
 
   it('follow-device reads prefers-color-scheme', () => {
-    localStorage.setItem('sham.theme.system', '1');
-    localStorage.setItem('sham.theme', 'light');
+    localStorage.setItem('workspace.theme.system', '1');
+    localStorage.setItem('workspace.theme', 'light');
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     run();
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');

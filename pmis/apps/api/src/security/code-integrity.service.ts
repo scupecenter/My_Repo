@@ -1,10 +1,12 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { ActivationService } from '../settings/activation.service';
+import { trustAnchors } from '../common/trust-anchors';
 import {
   assessUpdateDescriptor,
   buildIntegrityAlert,
@@ -29,7 +31,6 @@ import {
 @Injectable()
 export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('CodeIntegrity');
-  private timer: NodeJS.Timeout | undefined;
   private lastRunAt = 0;
   private running = false;
 
@@ -53,13 +54,11 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     }
     // One-minute tick; the configured interval decides when a check is due, so an admin change
     // applies without a restart.
-    this.timer = setInterval(() => void this.tick(), 60_000);
-    this.timer.unref();
+    unifiedScheduler.register('code_integrity', 60_000, () => this.tick());
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('code_integrity');
   }
 
   private async tick(): Promise<void> {
@@ -85,9 +84,11 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     };
   }
 
-  /** The installed code root: the setting, then the first ancestor holding pmis/tools/install. */
+  /** The installed code root: setting, then the operator trust-anchor override, then the first ancestor holding pmis/tools/install. */
   private codeRoot(settings: CodeIntegritySettings): string {
     if (settings.code_root) return resolve(settings.code_root);
+    const override = trustAnchors().codeRoot;
+    if (override) return resolve(override);
     let dir = resolve(process.cwd());
     for (let i = 0; i < 8; i++) {
       if (existsSync(join(dir, 'pmis', 'tools', 'install'))) return dir;
@@ -126,13 +127,14 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
       if (!integrity.enabled) return [];
       const root = this.codeRoot(integrity);
       const manifestPath =
-        integrity.manifest_path || join(root, 'pmis', 'integrity-manifest.json');
+        integrity.manifest_path || trustAnchors().integrityManifestPath || join(root, 'pmis', 'integrity-manifest.json');
       const manifest = readManifest(manifestPath);
       const publicKey = await this.publicKey(integrity);
       const findings = verifyIntegrity(root, manifest, publicKey, integrity.exclusions);
       // An update descriptor left by an update attempt must carry the vendor signature.
-      const descriptorPath = (integrity as CodeIntegritySettings & { update_descriptor_path?: string })
-        .update_descriptor_path || join(root, 'pmis', 'update-descriptor.json');
+      const descriptorPath = trustAnchors().updateDescriptorPath ||
+        (integrity as CodeIntegritySettings & { update_descriptor_path?: string }).update_descriptor_path ||
+        join(root, 'pmis', 'update-descriptor.json');
       if (descriptorPath && existsSync(descriptorPath)) {
         let descriptor: { signature?: string; payload?: string } | null = null;
         try {
@@ -174,7 +176,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
       if (!integrity.enabled) return { status: 'unknown', detail: 'Code integrity checks are off in Settings.', checked_at, source: 'live', findings: 0 };
       const root = this.codeRoot(integrity);
       const manifestPath =
-        integrity.manifest_path || join(root, 'pmis', 'integrity-manifest.json');
+        integrity.manifest_path || trustAnchors().integrityManifestPath || join(root, 'pmis', 'integrity-manifest.json');
       const findings = verifyIntegrity(root, readManifest(manifestPath), await this.publicKey(integrity), integrity.exclusions);
       if (findings.length === 0) return { status: 'ok', detail: '', checked_at, source: 'live', findings: 0 };
       return {

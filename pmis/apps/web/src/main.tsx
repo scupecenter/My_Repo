@@ -42,7 +42,7 @@ async function boot() {
       const pack = await api.get<{ dir: 'ltr' | 'rtl'; translations: Record<string, string> }>(`/settings/languages/${savedPack}`);
       await applyLanguagePack(savedPack, pack.dir, pack.translations);
     } catch (e) {
-      // A wiped or disabled pack is forgotten; a transient or signed-out failure keeps sham.locale for the next start.
+      // A wiped or disabled pack is forgotten; a transient or signed-out failure keeps workspace.locale for the next start.
       if ((e as { status?: number }).status === 404) forgetLanguagePack(savedPack);
       else { document.documentElement.lang = currentLocale(); document.documentElement.dir = currentLocale() === 'ar' ? 'rtl' : 'ltr'; }
     }

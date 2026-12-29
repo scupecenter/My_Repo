@@ -72,7 +72,7 @@ keys themselves is the separate server procedure above.
 - **First activation is data entry only** (no environment edit, no code): install the vendor
   public key as above, then in Settings → Data → Sales readiness use **Verify** on the signed
   license document, import it, and switch the license-expiry notices on in the license section.
-  The setup wizard's license step does the same in one form. A text `ALM-…` key alone does
+  The setup wizard's license step does the same in one form. A text `WORKSPACE-…` key alone does
   not activate while a signed license is required (the default); turning that requirement off
   in the protection settings is the audited admin decision that re-allows the text key.
 - **Backup encryption keys** (age/recipient keys on the backup page) decrypt backups. Losing

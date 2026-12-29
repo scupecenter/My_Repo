@@ -3,8 +3,6 @@
  * OpsLimitsService refreshes from the database (on start, every 30 seconds, and right after a save). Until the first refresh, and when the database cannot be read,
  * the default applies, which is the number the code used before. The same defaults are in ops_limits_catalogue() in SQL; a test compares them.
  */
-import { readEnvWithFallback } from './env-fallback';
-
 export const OPS_LIMIT_DEFAULTS = {
   'users.return_claims_on_deactivation': 1,
   'session.idle_hours': 8,
@@ -44,12 +42,12 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.export_per_minute': 10,
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
-  // ARCH46-25: the general rate limit over every API route; 0 = no limit (removed by an admin)
+  // ARCH46-25: the general rate limit over every API route; OPS_LIMIT_FLOORS keeps 0 from removing it
   'rate.global_per_minute': 1200,
   'rate.global_ip_per_minute': 6000,
   // ARCH46-24: upload/AI memory exhaustion. Parser ceilings that used to sit in
   // app.factory as literals, plus an in-flight heavy-payload budget enforced
-  // before any body is read; 0 removes a ceiling/budget (admin choice).
+  // before any body is read; OPS_LIMIT_FLOORS keeps 0 from removing a cap.
   'upload.json_max_kb': 100,
   'upload.ai_doc_json_max_mb': 15,
   'upload.ai_visual_json_max_mb': 56,
@@ -66,21 +64,50 @@ export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
 
 let current: Partial<Record<OpsLimitKey, number>> = {};
 
-/** The installer and tests may still set SHAM_IMPORT_MAX_ROWS; it is the default for import.max_rows until an admin saves a value. */
+/** Defaults are the shipped numbers; import.max_rows is governed by the ops.limits registry value alone (no environment override). */
 function defaultFor(key: OpsLimitKey): number {
-  if (key === 'import.max_rows') {
-    const raw = readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS');
-    const v = raw === undefined ? Number.NaN : Number(raw);
-    if (Number.isFinite(v) && v > 0) return Math.floor(v);
-  }
   return OPS_LIMIT_DEFAULTS[key];
 }
 
+/**
+ * Security floors: a stored 0 (or an invalid value) never removes these
+ * caps. One settings write must not uncap memory allocation, request rate
+ * or credential guessing; 0 falls back to the shipped default. A positive
+ * value is always respected, tighter or looser than the default: an admin
+ * may tighten a cap below the shipped number. Keys whose 0 is a documented
+ * feature switch (session concurrency, invitations, password character
+ * classes) are deliberately absent. password.min_length is the one true
+ * floor: a positive value under 8 is raised to 8.
+ */
+export const OPS_LIMIT_FLOORS: Partial<Record<OpsLimitKey, number>> = {
+  'password.min_length': 8,
+  'login.lock_attempts': 1,
+  'login.lock_minutes': 1,
+  'login.ip_attempts': 1,
+  'login.identifier_attempts': 1,
+  'rate.export_per_minute': OPS_LIMIT_DEFAULTS['rate.export_per_minute'],
+  'rate.import_per_minute': OPS_LIMIT_DEFAULTS['rate.import_per_minute'],
+  'rate.search_per_minute': OPS_LIMIT_DEFAULTS['rate.search_per_minute'],
+  'rate.global_per_minute': OPS_LIMIT_DEFAULTS['rate.global_per_minute'],
+  'rate.global_ip_per_minute': OPS_LIMIT_DEFAULTS['rate.global_ip_per_minute'],
+  'upload.json_max_kb': OPS_LIMIT_DEFAULTS['upload.json_max_kb'],
+  'upload.ai_doc_json_max_mb': OPS_LIMIT_DEFAULTS['upload.ai_doc_json_max_mb'],
+  'upload.ai_visual_json_max_mb': OPS_LIMIT_DEFAULTS['upload.ai_visual_json_max_mb'],
+  'upload.inbound_file_max_mb': OPS_LIMIT_DEFAULTS['upload.inbound_file_max_mb'],
+  'upload.heavy_threshold_kb': OPS_LIMIT_DEFAULTS['upload.heavy_threshold_kb'],
+  'upload.heavy_max_concurrent': OPS_LIMIT_DEFAULTS['upload.heavy_max_concurrent'],
+  'upload.heavy_memory_budget_mb': OPS_LIMIT_DEFAULTS['upload.heavy_memory_budget_mb'],
+};
+
 export function limit(key: OpsLimitKey): number {
-  return current[key] ?? defaultFor(key);
+  const value = current[key] ?? defaultFor(key);
+  const floor = OPS_LIMIT_FLOORS[key];
+  if (floor === undefined) return value;
+  if (!Number.isFinite(value) || value <= 0) return floor;
+  return key === 'password.min_length' ? Math.max(value, floor) : value;
 }
 
-/** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default, so the environment override still applies). */
+/** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default). */
 export function applyLimits(values: Record<string, unknown>, explicit: string[]): void {
   const next: Partial<Record<OpsLimitKey, number>> = {};
   for (const k of explicit) {
@@ -113,9 +140,12 @@ export function loginLimits(): { perIp: number; windowMs: number; baseSeconds: n
   return { perIp: limit('login.ip_attempts'), windowMs: limit('login.ip_window_seconds') * 1000, baseSeconds: base, maxSeconds: Math.max(limit('login.ip_max_seconds'), base), perIdentifier: limit('login.identifier_attempts') };
 }
 
-/** ARCH46-24: parser ceiling in bytes for a settings value; 0 removes the ceiling. */
-export function parserLimitBytes(value: number, unitBytes: number): number {
-  return value > 0 ? value * unitBytes : Number.MAX_SAFE_INTEGER;
+/** Parser ceiling in bytes for a settings value. A stored 0 (or a
+ * negative/NaN value) never removes the ceiling: the shipped default for
+ * that parser is the floor, so one settings write cannot uncap allocation. */
+export function parserLimitBytes(value: number, unitBytes: number, floorValue: number): number {
+  const effective = Number.isFinite(value) && value > 0 ? value : floorValue;
+  return effective * unitBytes;
 }
 
 /**
@@ -155,6 +185,7 @@ export class HeavyPayloadBudget {
 }
 
 export const heavyPayloadBudget = new HeavyPayloadBudget(() => ({
+  // limit() already applies OPS_LIMIT_FLOORS: neither cap can be stored away.
   maxConcurrent: limit('upload.heavy_max_concurrent'),
   budgetBytes: limit('upload.heavy_memory_budget_mb') * 1024 * 1024,
 }));

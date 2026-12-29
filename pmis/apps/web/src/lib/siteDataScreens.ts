@@ -5,7 +5,7 @@
  * without the toolbar or the count. Screens without site data (audit, system and security logs, Users & Roles, Settings tables) are out of scope.
  */
 type ScreenState = 'done' | 'not_applicable';
-export interface SiteDataScreen {
+interface SiteDataScreen {
   id: string;
   /** the route, as a user opens it */
   route: string;

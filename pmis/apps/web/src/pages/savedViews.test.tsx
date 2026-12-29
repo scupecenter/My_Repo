@@ -40,7 +40,7 @@ describe('saved views on the list screens', () => {
     await screen.findByTestId('sites-list');
     await u.click(screen.getByTestId('cols-menu'));
     await u.click(screen.getByTestId('col-toggle-scenario'));
-    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
+    await waitFor(() => expect(within(screen.getByTestId('sites-list-head')).queryByText('Scenario')).toBeNull());
     await u.keyboard('{Escape}');
     await u.click(screen.getByTestId('views-save'));
     await u.type(screen.getByTestId('views-name'), 'Tripoli lean');
@@ -50,11 +50,11 @@ describe('saved views on the list screens', () => {
     await u.click(await screen.findByTestId('filter-clear-all'));
     await u.click(screen.getByTestId('cols-menu'));
     await u.click(screen.getByTestId('cols-reset'));
-    expect(await screen.findByRole('columnheader', { name: /Scenario/ })).toBeInTheDocument();
+    expect(await within(screen.getByTestId('sites-list-head')).findByText('Scenario')).toBeInTheDocument();
     await u.keyboard('{Escape}');
     await pickSelect(u, screen.getByTestId('views-select'), { name: 'Tripoli lean' });
     expect(await screen.findByTestId('filter-chip-x-region_id')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
+    await waitFor(() => expect(within(screen.getByTestId('sites-list-head')).queryByText('Scenario')).toBeNull());
   });
 
   it('shows the folder field when saving, and hides it when the switch filter_folders is off', async () => {
