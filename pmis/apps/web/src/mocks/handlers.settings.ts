@@ -1,6 +1,7 @@
 import { threadCfg } from './commentThreads';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { isFooterContactEmail } from '@/lib/systemFooter';
+import { PERF_DEFAULTS } from '@/lib/perf';
 /** SSO (migration 9632): single sign-on with Microsoft 365 / Entra ID, in memory, off by default. Secrets are write-only and never stored here. */
 export const sso: {
   enabled: boolean; tenant_id: string; oidc_enabled: boolean; saml_enabled: boolean; jit_provision: boolean;
@@ -441,6 +442,10 @@ export const settingsHandlers = [
   http.get(`${B}/engines/labels`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [], missing_arabic: 0 }); }),
   http.get(`${B}/engines/attachments/profiles`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false }, items: [] }); }),
   http.get(`${B}/settings/api-perf`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(apiPerfView()); }),
+  // Safe-performance settings (PERF-20261213): the screen reads its stored
+  // settings from /perf/settings; without this handler the read never
+  // answers in tests and the screen stays on its loading skeleton.
+  http.get(`${B}/perf/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [], settingsKey: 'perf.settings', settings: PERF_DEFAULTS, defaults: PERF_DEFAULTS, layers: [], scopes: ['global', 'tenant', 'project', 'role', 'user'], operations: [], outOfScope: [] }); }),
   http.put(`${B}/settings/api-perf`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const b = await body<Record<string, unknown>>(request);
