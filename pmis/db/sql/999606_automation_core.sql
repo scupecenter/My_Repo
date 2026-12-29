@@ -36,9 +36,6 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     GRANT CREATE ON SCHEMA public TO sham_definer;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    GRANT CREATE ON SCHEMA public TO pmis_definer;
-  END IF;
 END $$;
 
 -- ---------------------------------------------------------------- tables
@@ -81,7 +78,7 @@ BEGIN
   -- the rest); naming a missing role would fail the fresh-install gate.
   SELECT string_agg(quote_ident(rolname), ', ') INTO roles FROM pg_roles
    WHERE rolname IN ('sham_app','pmis_app','sham_migrator','pmis_migrator',
-                     'sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer',
+                     'sham_reset_owner','pmis_reset_owner','sham_definer',
                      'sham_identity_owner','pmis_identity_owner');
   FOREACH t IN ARRAY ARRAY['automation_flow_skips', 'automation_core_runs', 'automation_chain_pack_state'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
@@ -644,8 +641,21 @@ END $$;
 -- --------------------------------------------------- outbox canonicaliser (03)
 CREATE OR REPLACE FUNCTION public.automation_outbox_canonical_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rec public.register_records%ROWTYPE; ev text;
+DECLARE rec public.register_records%ROWTYPE; ev text; alias_key text; existing_key text;
 BEGIN
+  -- One occurrence, one gate, across source words: a register spelling
+  -- queued first was canonicalised below and its original identity kept
+  -- as occurrence_alias, so the same occurrence emitted later under
+  -- another source (occurrence_key = the original dedupe) resolves to
+  -- the canonical row and conflicts as a duplicate instead of queueing
+  -- a second row for the same saved write.
+  SELECT o.dedupe_key INTO existing_key FROM public.automation_event_outbox o
+   WHERE o.subject ->> 'occurrence_alias' = NEW.dedupe_key
+   ORDER BY o.created_at LIMIT 1;
+  IF existing_key IS NOT NULL THEN
+    NEW.dedupe_key := existing_key;
+    RETURN NEW;
+  END IF;
   IF NEW.source <> 'register' THEN RETURN NEW; END IF;
   IF (NEW.subject ->> 'record_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     SELECT * INTO rec FROM public.register_records WHERE id = (NEW.subject ->> 'record_id')::uuid;
@@ -661,11 +671,12 @@ BEGIN
              THEN ':field_changed:' || (NEW.subject ->> 'field')
              WHEN NEW.event IN ('approved','voided','submitted','rejected','triaged','closed','status_changed')
              THEN ':' || NEW.event ELSE '' END;
+  alias_key := NEW.dedupe_key;
   NEW.dedupe_key := 'register:' || rec.entity_id::text || ':v' || rec.version_no || ':' || rec.version || ev;
   NEW.subject := NEW.subject || jsonb_build_object(
     'record_id', rec.id::text, 'entity_id', rec.entity_id::text,
     'register_key', rec.register_key, 'version_no', rec.version_no, 'version', rec.version,
-    'occurrence_key', NEW.dedupe_key);
+    'occurrence_key', NEW.dedupe_key, 'occurrence_alias', alias_key);
   RETURN NEW;
 END $$;
 

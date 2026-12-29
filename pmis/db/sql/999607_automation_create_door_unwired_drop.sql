@@ -386,7 +386,7 @@ END $$;
 -- with permission denied for table settings. Grant the one missing right.
 DO $$ DECLARE r text;
 BEGIN
-  FOREACH r IN ARRAY ARRAY['sham_definer','pmis_definer'] LOOP
+  FOREACH r IN ARRAY ARRAY['sham_definer'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r)
        AND to_regclass('public.settings') IS NOT NULL THEN
       EXECUTE format('GRANT SELECT, DELETE ON public.settings TO %I', r);

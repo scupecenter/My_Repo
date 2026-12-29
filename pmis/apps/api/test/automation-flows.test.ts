@@ -512,7 +512,7 @@ describe('automation-flows routes (4297)', () => {
           expect(first.outbox?.done, ev).toBeGreaterThanOrEqual(1);
           expect((await emit(source, ev, subject, dedupe)).status, ev).toBe('duplicate');
           expect((await emit('approval', ev, { ...subject, occurrence_key: dedupe }, `${dedupe}-other-layer`)).status, ev).toBe('duplicate');
-          const own = await db.query('SELECT status, attempts FROM automation_event_outbox WHERE dedupe_key = $1', [dedupe]);
+          const own = await db.query('SELECT status, attempts FROM automation_event_outbox WHERE dedupe_key = $1 OR subject ->> \'occurrence_alias\' = $1', [dedupe]);
           expect(own.rows, ev).toHaveLength(1);
           expect(own.rows[0], ev).toMatchObject({ status: 'done', attempts: 1 });
         }
