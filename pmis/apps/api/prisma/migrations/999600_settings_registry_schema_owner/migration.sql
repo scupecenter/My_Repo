@@ -189,13 +189,9 @@ ON CONFLICT (key) DO NOTHING;
 UPDATE public.settings_registry SET schema = public.settings_schema_from_value(default_value)
 WHERE schema = '{}'::jsonb;
 
--- Registry default = shipped value for keys never edited through a door (SET-19).
-UPDATE public.settings_registry r SET default_value = s.value,
-  schema = CASE WHEN r.schema = public.settings_schema_from_value(r.default_value)
-                THEN public.settings_schema_from_value(s.value) ELSE r.schema END
-FROM public.settings s
-WHERE s.key = r.key AND r.default_value IS DISTINCT FROM s.value
-  AND NOT EXISTS (SELECT 1 FROM public.audit_log a WHERE a.entity_type = 'setting' AND a.entity_id = r.key);
+-- SET-19: the declared default stays the registry truth; the stored value
+-- may lag newer declared fields (security_alerts) or carry another shape,
+-- so it never overwrites default_value/schema here.
 
 -- Real screens (SET-15): short /settings routes live under /admin/settings; raw-only keys open the registry.
 -- The trigger keeps later-seeded rows (migrations after 999600) on the real route as well.
