@@ -1,6 +1,8 @@
 import { Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import type { AppConfig } from '../config/config';
 import type { DbService } from '../db/db.service';
+import { Prisma } from '../generated/prisma/client';
+import type { DbDoorService } from './db-door';
 import { unifiedScheduler } from '../jobs/unified-scheduler';
 
 /**
@@ -22,6 +24,7 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
 
   protected constructor(
     protected readonly db: DbService,
+    private readonly dbDoor: DbDoorService,
     loggerName: string,
     protected readonly config: AppConfig,
     private readonly intervalMs: number,
@@ -43,15 +46,15 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
    *  A failed claim (lease held, or failure backoff) skips this tick. */
   private async runClaimed(): Promise<void> {
     const leaseSeconds = Math.max(30, Math.ceil(this.intervalMs / 1000) * 2);
-    const claimed = await this.db.client.$queryRaw<{ ok: boolean }[]>`
-      SELECT job_claim(${this.code}, ${leaseSeconds}, ${Math.max(10, Math.round(this.intervalMs / 1000))}) AS ok`;
+    const claimed = await this.dbDoor.clientRows<{ ok: boolean }>(Prisma.sql`
+      SELECT job_claim(${this.code}, ${leaseSeconds}, ${Math.max(10, Math.round(this.intervalMs / 1000))}) AS ok`);
     if (!claimed[0]?.ok) return;
     try {
       await this.tick();
-      await this.db.client.$queryRaw`SELECT job_complete(${this.code}, 'ok')`;
+      await this.dbDoor.clientRows(Prisma.sql`SELECT job_complete(${this.code}, 'ok')`);
     } catch (e) {
-      await this.db.client.$queryRaw`
-        SELECT job_complete(${this.code}, 'failed', ${e instanceof Error ? e.message : 'failed'})`;
+      await this.dbDoor.clientRows(Prisma.sql`
+        SELECT job_complete(${this.code}, 'failed', ${e instanceof Error ? e.message : 'failed'})`);
       throw e;
     }
   }

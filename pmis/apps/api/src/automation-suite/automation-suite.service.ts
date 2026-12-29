@@ -69,7 +69,7 @@ export class AutomationSuiteService extends TickingJobService {
     private readonly dbDoor: DbDoorService,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
-    super(db, 'AutomationSuite', config, TICK_MS);
+    super(db, dbDoor, 'AutomationSuite', config, TICK_MS);
   }
 
   private secret(): string {
