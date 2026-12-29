@@ -295,7 +295,8 @@ The copy is a pg_dump file encrypted with age (authenticated encryption; install
 1. The setting. A System Admin turns on Settings > Data > System values > "Backup copy to Drive" > "Send the backup copy to Drive" (a reason is required, the change is audited).
    "Copies kept in the folder" (1 to 60, default 7) is on the same card.
 2. The server. In `/etc/pgbackrest/db-backup.env` (paths only, no secret): `DB_DRIVE_FOLDER_ID`, `DB_DRIVE_SA_KEY_FILE` (service account key file) and
-   `DB_DRIVE_ENC_KEY_FILE` (an age identity file: `age-keygen -o FILE; chmod 600 FILE`). Both files are owned by postgres, mode 600; the script refuses anything wider. Share the folder with the
+   `DB_DRIVE_ENC_KEY_FILE` (an age identity file: `age-keygen -o FILE; chmod 600 FILE`). Both files are owned by postgres, mode 600; the script refuses anything wider. The identity file must
+   live outside the repository and outside the postgres home (for example `/etc/pgbackrest/`); the script checks the resolved path at every start and refuses a file inside either. Share the folder with the
    service account only (editor). The script refuses a folder that is shared with anyone, a whole domain, a group or any user other than the service account and the folder owner, or that is in the bin. The access token reaches curl through a private config file, never on a command line, and the work folder is made with `mktemp -d` and removed at the end.
 
 Run it after the nightly backup, for example with a timer unit that starts after `sham-db-dump.service`, as postgres: `sudo -u postgres bash infra/backup/db-drive-upload.sh`.
@@ -305,6 +306,8 @@ Older copies beyond the keep count are moved to the Drive bin (reversible, never
 Each run writes one job row (Logs > Job runs, `db_drive_upload`) and one System Log row (source `backup_drive`). That row is not a backup row: the data reset still needs a real backup.
 
 Key custody: the identity file is needed to read a copy. Keep a sealed copy of it away from the server and from the Drive folder (8.4). A copy without its identity cannot be opened.
+Know the limit: the identity sits on the server so that the nightly run can encrypt and read back, so the encryption guards the copy against a Drive or service-account leak, not against someone
+who can read this server. A server compromise is covered by the off-server backup chain (8.1 to 8.7), not by this copy.
 Restore from a copy, into a scratch database only:
 
 ```bash
