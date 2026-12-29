@@ -1,7 +1,7 @@
 {
   "mpa": {
     "title": "Marketplace approvals",
-    "note": "Who asked for a change to a marketplace part, who approved it and who applied it. The requester, the approver and the installer are different people, and the database enforces it. Releases carry their security scan and a compatibility check before they can be enabled.",
+    "note": "Who asked for a change to a marketplace part, who approved it and who applied it. The requester never approves or applies an own request; the approver applies, and the database enforces it. Releases carry their security scan and a compatibility check before they can be enabled.",
     "on": "On",
     "off": "Off",
     "settings_line": "A request stays open {{days}} days. Approver alerts: {{alerts}}. Records are kept {{keep}} days and are never deleted.",

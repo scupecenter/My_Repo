@@ -385,7 +385,8 @@
     "section_integration_templates": "القوالب",
     "section_integration_identities": "الهويات",
     "section_integration_ownership": "الملكية",
-    "section_integration_mapping": "التعيين"
+    "section_integration_mapping": "التعيين",
+    "section_screens_marketplace": "سوق الإضافات"
   },
   "settings.section_pmo_cycle": "دورة PMO",
   "settings.section_security_trust": "الثقة والتوقيع"
