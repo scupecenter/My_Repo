@@ -33278,7 +33278,7 @@ paths:
     put:
       tags: [registers]
       operationId: setGecolPurchaseRequests
-      summary: Name the purchase requests a GECOL record covers (MRG-05, 999650)
+      summary: Name the purchase requests a Grid Power record covers (MRG-05, 999650)
       x-db-path: gecol_set_pr_links
       parameters:
         - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
