@@ -16582,7 +16582,11 @@ export interface paths {
          */
         put: operations["setBackupActivation"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete the backup connection completely
+         * @description 999950 (package 28). `admin.settings` edit; a reason is required. Purges point-in-time backup through the provisioning helper first (nothing is deleted when the purge fails), removes the stored-files SFTP identity, then deletes the connection and its sealed secrets completely. The POST /settings/backup/activation/delete alias is the same door for clients that cannot send a DELETE body.
+         */
+        delete: operations["deleteBackupActivation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -16682,6 +16686,26 @@ export interface paths {
          * @description 999950 (package 28). Same door as DELETE /settings/backup/activation for clients that cannot send a DELETE body.
          */
         post: operations["deleteBackupActivationAlias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/backup/activation/drill/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable the restore drill capability
+         * @description 999950 (package 28). `admin.settings` edit; a reason is required. Records the restore-drill grant through the backup_drill_grant door and answers with the scratch-database capability (`CREATEDB`) read back, so the screen can show whether a drill can actually run.
+         */
+        post: operations["enableBackupRestoreDrill"];
         delete?: never;
         options?: never;
         head?: never;
@@ -115656,6 +115680,63 @@ export interface operations {
         };
         responses: {
             /** @description Deleted counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deleteBackupActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Deleted counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    enableBackupRestoreDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The drill grant result with the scratch-database capability. */
             200: {
                 headers: {
                     [name: string]: unknown;

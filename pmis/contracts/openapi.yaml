@@ -22660,6 +22660,25 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [settings]
+      operationId: deleteBackupActivation
+      summary: Delete the backup connection completely
+      description: '999950 (package 28). `admin.settings` edit; a reason is required. Purges point-in-time backup through the provisioning helper first (nothing is deleted when the purge fails), removes the stored-files SFTP identity, then deletes the connection and its sealed secrets completely. The POST /settings/backup/activation/delete alias is the same door for clients that cannot send a DELETE body.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: Deleted counts.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /settings/backup/activation/test:
     post:
       tags: [settings]
@@ -22752,6 +22771,25 @@ paths:
       responses:
         '200':
           description: Deleted counts.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/backup/activation/drill/enable:
+    post:
+      tags: [settings]
+      operationId: enableBackupRestoreDrill
+      summary: Enable the restore drill capability
+      description: '999950 (package 28). `admin.settings` edit; a reason is required. Records the restore-drill grant through the backup_drill_grant door and answers with the scratch-database capability (`CREATEDB`) read back, so the screen can show whether a drill can actually run.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '200':
+          description: The drill grant result with the scratch-database capability.
           content:
             application/json:
               schema: { type: object, additionalProperties: true }
