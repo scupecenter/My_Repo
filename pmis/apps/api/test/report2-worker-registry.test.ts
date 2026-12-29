@@ -39,6 +39,7 @@ const seed12702 = readFileSync(join(root, 'db', 'sql', '12702_outbound_suppressi
 const seed99979 = readFileSync(join(root, 'db', 'sql', '99979_connector_activation_framework.sql'), 'utf8');
 const seed999641 = readFileSync(join(root, 'db', 'sql', '999641_field_assignments_centralization.sql'), 'utf8');
 const seed12314 = readFileSync(join(root, 'db', 'sql', '12314_esign_envelope_lifecycle.sql'), 'utf8');
+const seed12844 = readFileSync(join(root, 'db', 'sql', '12844_wh_shortage_pr.sql'), 'utf8');
 
 const seeded = (sql: string): string[] => {
   const block = /INSERT INTO (?:public\.)?job_registry \(code, label_en, label_ar, cadence(?:, is_active)?\) VALUES([\s\S]*?)ON CONFLICT/.exec(sql)?.[1] ?? '';
@@ -102,6 +103,7 @@ describe('job registry completeness (Report2 A2, 8040)', () => {
     expect(seeded(seed99966)).toEqual(['m365_files']);
     expect(seeded(seed999641)).toEqual(['field_assignment_lifecycle']);
     expect(seeded(seed12314)).toEqual(['esign_sweep']);
+    expect(seeded(seed12844)).toEqual(['material_replenishment']);
     expect(seed99958).toMatch(/'hourly', false\)/);
     expect(seed9968).toMatch(/'hourly', false\)/);
     expect(migration).toContain("'minutes'");
