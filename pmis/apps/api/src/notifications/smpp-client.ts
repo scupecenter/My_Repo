@@ -187,7 +187,7 @@ export class SmppClient {
     await new Promise<void>((resolve, reject) => {
       const hostName = this.opts.host.trim().replace(/^\[|\]$/g, "").replace(/\.$/, "");
       const tlsOptions: TlsConnectionOptions = {
-        host: target.address, port: this.opts.port, family: target.family,
+        host: target.address, port: this.opts.port,
         rejectUnauthorized: true, minVersion: "TLSv1.2",
         ...(isIP(hostName) ? {} : { servername: hostName }),
       };
