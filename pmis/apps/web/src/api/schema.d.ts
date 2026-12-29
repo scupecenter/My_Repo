@@ -10974,10 +10974,7 @@ export interface paths {
          * @description 0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
          */
         put: operations["setMyPresence"];
-        /**
-         * The presence heartbeat
-         * @description 0.15.9875. Marks me active now (tab activity plus about 30s while visible, sent by the web client). A no-op that writes no row while the door is off; a held Busy or DND survives the touch.
-         */
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12860,7 +12857,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, describe or deactivate a group
-         * @description Deactivating the System Admins group is refused with 409 `last_admin`.
+         * @description Deactivating the System Admins group is refused with 409 `last_admin`. Served since item 251 through the existing idm_group_save door.
          */
         patch: operations["updateGroup"];
         trace?: never;
@@ -13018,12 +13015,7 @@ export interface paths {
     };
     "/engines/switches": {
         parameters: {
-            query?: {
-                dry_run?: "user-delete" | "retention";
-                user_id?: string;
-                table?: string;
-                before?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -13103,19 +13095,14 @@ export interface paths {
     };
     "/engines/status": {
         parameters: {
-            query?: {
-                report?: "entity" | "lineage" | "delete-impact";
-                kind?: string;
-                id?: string;
-                table?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         /**
          * Counters and settings of the five engines
-         * @description Counters and settings of the five engines
+         * @description Counters and settings of the five engines. With report=entity, the entity registry and RLS/FK/check closure reports; report=lineage with kind and id, the recorded lineage edges; report=delete-impact with table, the dry-run delete impact (nothing deleted).
          */
         get: operations["getEngineStatus"];
         put?: never;
@@ -13181,7 +13168,7 @@ export interface paths {
         put?: never;
         /**
          * Upsert one index entry through the search door
-         * @description Upsert one index entry through the search door
+         * @description Upsert one index entry through the search door. A body with a lineage object captures that lineage edge instead.
          */
         post: operations["indexSearchEntry"];
         delete?: never;
@@ -19072,7 +19059,7 @@ export interface paths {
         };
         /**
          * Automation event bus health and dead letters (0.15.4298)
-         * @description 0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+         * @description 0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only), plus `queue` (0.15.12734): the unified queue contract over the same outbox — the closed channel and outcome lists with live row counts grouped by channel and status. Writes nothing.
          */
         get: operations["getAutomationEventBus"];
         put?: never;
@@ -19094,7 +19081,7 @@ export interface paths {
         put?: never;
         /**
          * Replay one dead automation event (0.15.4298)
-         * @description 0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+         * @description 0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off. A uuid in place of the seq (0.15.12734) replays one dead/no-listener outbox row by id through `queue_replay` as a new occurrence linked by `replay_of`; the original row stays for audit and the answer carries the new row `id`.
          */
         post: operations["replayAutomationEvent"];
         delete?: never;
@@ -54517,8 +54504,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-}
-export type webhooks = Record<string, never>;
     "/settings/voice-meeting": {
         parameters: {
             query?: never;
@@ -54825,9 +54810,220 @@ export type webhooks = Record<string, never>;
         patch?: never;
         trace?: never;
     };
-
+}
+export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description 0.15.12424 (activation). A connection, key or pack test verdict; nothing was saved. */
+        ActivationTestResult: {
+            ok: boolean;
+            detail: string;
+            fingerprint?: string;
+            keys?: number;
+            completeness?: components["schemas"]["LanguageCompleteness"];
+        };
+        /** @description 0.15.12424 (activation). How complete an added language pack is against the reference catalogue. */
+        LanguageCompleteness: {
+            complete: boolean;
+            total: number;
+            valid: number;
+            percent: number;
+            missing_count: number;
+            extra_count: number;
+            error_count: number;
+            missing: string[];
+            extra: string[];
+            errors: string[];
+            reference_fingerprint: string;
+            stale?: boolean;
+            /** Format: date-time */
+            checked_at?: string | null;
+        };
+        /** @description 0.15.12424 (activation). One added language pack. */
+        LanguagePack: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            dir: "ltr" | "rtl";
+            translations: {
+                [key: string]: string;
+            };
+        };
+        /** @description 0.15.12424 (activation). */
+        LanguagePackInfo: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            dir: "ltr" | "rtl";
+            enabled: boolean;
+            keys: number;
+            completeness: components["schemas"]["LanguageCompleteness"];
+        };
+        /** @description 0.15.12424 (activation). */
+        LanguagePackState: {
+            code: string;
+            enabled?: boolean;
+            wiped?: boolean;
+            version: number;
+            completeness?: components["schemas"]["LanguageCompleteness"];
+        };
+        /** @description 0.15.12424 (activation). The signed-license vendor key as stored; only its fingerprint is returned. */
+        LicenseKeySettings: {
+            enabled: boolean;
+            has_key: boolean;
+            fingerprint: string | null;
+            version: number;
+        };
+        SalesLicenseExpiryJob: {
+            /** @enum {string} */
+            code: "sales_readiness";
+            enabled: boolean;
+            cadence: string;
+            updated_at: string | null;
+        };
+        SalesLicenseExpiryJobInput: {
+            enabled: boolean;
+            reason: string;
+        };
+        /** @description 0.15.9981 (license completion). A text key, a signed license document, or both; at least one is needed. Nothing is written. */
+        SalesLicenseVerifyInput: {
+            key?: string;
+            /** @description The signed license document {payload, signature}; verified offline against the vendor key in Settings and never stored. A malformed document answers ok false, it is not a field error. */
+            document?: {
+                [key: string]: unknown;
+            };
+        };
+        SalesLicenseVerifyResult: {
+            require_signed_license: boolean;
+            key: {
+                ok: boolean;
+                fingerprint_prefix: string;
+                would_activate: boolean;
+                detail: string;
+            } | null;
+            document: {
+                ok: boolean;
+                license_id?: string;
+                issued_to?: string;
+                /** @enum {string|null} */
+                edition?: "standard" | "professional" | "enterprise" | null;
+                seat_limit?: number | null;
+                modules?: string[];
+                expires_at?: string | null;
+                grace_days?: number;
+                signing_key_fingerprint?: string;
+                detail: string;
+            } | null;
+        };
+        VoiceMeetingRuntime: {
+            enabled: boolean;
+            captions_enabled: boolean;
+            translation_enabled: boolean;
+            transcription_enabled: boolean;
+            voiceover_enabled: boolean;
+            voiceover_rate: number;
+            store_transcript: boolean;
+            /** @enum {string} */
+            provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            source_language: string;
+            target_languages: string[];
+        };
+        VoiceMeetingSettings: {
+            enabled: boolean;
+            captions_enabled: boolean;
+            translation_enabled: boolean;
+            transcription_enabled: boolean;
+            voiceover_enabled: boolean;
+            voiceover_rate: number;
+            /** @enum {string} */
+            provider: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            base_url: string;
+            region: string;
+            model: string;
+            translation_model: string;
+            source_language: string;
+            target_languages: string[];
+            store_transcript: boolean;
+            retention_days: number;
+            has_secret: boolean;
+            version: number;
+        };
+        VoiceMeetingSettingsInput: {
+            enabled?: boolean;
+            captions_enabled?: boolean;
+            translation_enabled?: boolean;
+            transcription_enabled?: boolean;
+            voiceover_enabled?: boolean;
+            voiceover_rate?: number;
+            /** @enum {string} */
+            provider?: "browser" | "openai" | "azure" | "deepgram" | "google" | "custom";
+            base_url?: string;
+            region?: string;
+            model?: string;
+            translation_model?: string;
+            source_language?: string;
+            target_languages?: string[];
+            store_transcript?: boolean;
+            retention_days?: number;
+            secret?: string;
+            clear_secret?: boolean;
+            reason?: string;
+        };
+        VoiceTranscribeInput: {
+            audio_base64: string;
+            mime?: string;
+            language?: string;
+        };
+        VoiceTranscribeResult: {
+            text: string;
+            language: string | null;
+            provider: string;
+        };
+        VoiceTranscriptInput: {
+            /** Format: uuid */
+            meeting_id: string;
+            text: string;
+            language?: string;
+            translated_text?: string;
+            target_language?: string;
+        };
+        /** @description 0.15.12424 (activation). One stored meeting voice transcript line. */
+        VoiceTranscriptLine: {
+            /** Format: uuid */
+            id: string;
+            body: string;
+            language: string | null;
+            translated_body: string | null;
+            target_language: string | null;
+            /** Format: uuid */
+            author_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VoiceTranscriptList: {
+            /** Format: uuid */
+            meeting_id: string;
+            items: components["schemas"]["VoiceTranscriptLine"][];
+        };
+        VoiceTranscriptRecorded: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            meeting_id: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        VoiceTranslateInput: {
+            text: string;
+            source_language?: string;
+            target_language: string;
+        };
+        VoiceTranslateResult: {
+            text: string;
+            source_language: string | null;
+            target_language: string;
+            provider: string;
+        };
         /** @enum {string} */
         QrEntityType: "site" | "warehouse_lot" | "warehouse_serial" | "tools_equipment" | "vehicle" | "as_built" | "deliverables";
         /** @enum {string} */
@@ -86813,545 +87009,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getAddedLanguage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The language pack translations. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LanguagePack"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getLicenseVendorKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The vendor key settings. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LicenseKeySettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getSalesLicenseExpiryJob: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The expiry-notice job switch. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getVoiceMeetingRuntime: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The runtime configuration. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceMeetingRuntime"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    getVoiceMeetingSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The meeting voice settings. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceMeetingSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    listAddedLanguages: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The added languages. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["LanguagePackInfo"][];
-                        version: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    listVoiceMeetingTranscript: {
-        parameters: {
-            query: {
-                meeting_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The stored transcript lines, oldest first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceTranscriptList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    putLicenseVendorKey: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled: boolean;
-                    public_key_pem?: string;
-                    clear_key?: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved settings. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LicenseKeySettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    putVoiceMeetingSettings: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description The saved settings. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceMeetingSettings"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    recordVoiceMeetingTranscript: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoiceTranscriptInput"];
-            };
-        };
-        responses: {
-            /** @description The stored line id and time. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceTranscriptRecorded"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    saveAddedLanguage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    pack: components["schemas"]["LanguagePack"];
-                    enabled?: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved language state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LanguagePackState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setAddedLanguageEnabled: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The new state. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LanguagePackState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    setSalesLicenseExpiryJob: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesLicenseExpiryJobInput"];
-            };
-        };
-        responses: {
-            /** @description The expiry-notice job switch after the change. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    testAddedLanguage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    pack: components["schemas"]["LanguagePack"];
-                };
-            };
-        };
-        responses: {
-            /** @description The test verdict. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActivationTestResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    testLicenseVendorKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    public_key_pem: string;
-                    /** @description An optional sample signed license document. */
-                    document?: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The test verdict with the key fingerprint. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActivationTestResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    testVoiceMeetingSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description The test verdict. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ActivationTestResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    transcribeVoiceMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoiceTranscribeInput"];
-            };
-        };
-        responses: {
-            /** @description The transcript text. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceTranscribeResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    translateVoiceMeeting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoiceTranslateInput"];
-            };
-        };
-        responses: {
-            /** @description The translated text. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoiceTranslateResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    verifySalesLicense: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SalesLicenseVerifyInput"];
-            };
-        };
-        responses: {
-            /** @description The verification result; nothing was activated or imported. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SalesLicenseVerifyResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    wipeAddedLanguage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The pack was wiped. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LanguagePackState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getPortalWorkspace: {
         parameters: {
             query?: never;
@@ -100273,56 +99930,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    authLogin: {
-        parameters: {
-            query?: {
-                /** @description Email, 4-digit employee ID, or phone in E.164 (`+2189...`). Anything else is treated as no match. */
-                identifier?: string;
-                /** @description App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another. */
-                return_to?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirect to the Entra authorize endpoint. */
-            302: {
-                headers: {
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["BadRequest"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    authCallback: {
-        parameters: {
-            query: {
-                code: string;
-                state: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Session cookie set; redirect to the app (or to the employee-ID page on first sign-in). */
-            302: {
-                headers: {
-                    "Set-Cookie"?: string;
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getSession: {
         parameters: {
             query?: never;
@@ -100393,85 +100000,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    startStepUp: {
-        parameters: {
-            query: {
-                /** @description App-relative path to open after sign-in or step-up. Server allowlist: `/my-work` (default after login, also used when the value is missing or rejected), `/step-up-done` (the step-up popup), and any other same-origin app route that matches the pattern. The server decodes it, rejects any scheme, host, `//`, backslash or encoded slash, matches it against the server allowlist, and stores the validated value in the server-side OIDC state; the callback never reads it from the URL again. The `step_up_url` of a 401 `step_up_required` already includes `return_to`; clients must not append another. */
-                return_to: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Redirect to Entra. */
-            302: {
-                headers: {
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    stepUpCallback: {
-        parameters: {
-            query: {
-                code: string;
-                state: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Step-up recorded (`stepup_at`), redirect to `return_to`. */
-            302: {
-                headers: {
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    breakGlassLogin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    username: string;
-                    /** Format: password */
-                    password: string;
-                    totp: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Signed in (session cookie set, max 60 minutes). */
-            200: {
-                headers: {
-                    "Set-Cookie"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -105714,25 +105242,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    touchMyPresence: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Touched. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getChannelsFeaturesSettings: {
         parameters: {
             query?: never;
@@ -109373,13 +108882,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Counters and settings of the five engines */
+            /** @description Counters and settings of the five engines, or the requested report */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EngineStatus"];
+                    "application/json": components["schemas"]["EngineStatus"] | {
+                        [key: string]: unknown;
+                    };
                 };
             };
             403: components["responses"]["Forbidden"];
@@ -115285,29 +114796,6 @@ export interface operations {
             410: components["responses"]["Gone"];
         };
     };
-    listSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["Setting"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
     getClientSetup: {
         parameters: {
             query?: never;
@@ -119652,7 +119140,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                seq: number;
+                /** @description The event seq, or a dead/no-listener outbox row uuid (0.15.12734). */
+                seq: string;
             };
             cookie?: never;
         };
@@ -121194,28 +120683,6 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getBiODataMetadata: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The CSDL document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/xml": string;
-                };
-            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
@@ -133899,129 +133366,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    listInitiationResourceDrafts: {
-        parameters: {
-            query?: {
-                initiation_card_ref?: string;
-                status?: "draft" | "in_review" | "approved" | "rejected" | "undone";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Drafts visible to the caller (own, or review/approve scope). */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    createInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The saved draft with its lifecycle status. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The draft. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    transitionInitiationResourceDraft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    action: "submit_review" | "approve" | "reject" | "undo";
-                    current_version?: number;
-                    reason?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The draft after the transition, with triggers. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -150428,294 +149772,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    listGeneratedForms: {
-        parameters: {
-            query?: {
-                site_id?: string;
-                form_kind?: components["schemas"]["FormKind"];
-                status?: "prepared" | "generated" | "voided";
-                number?: string;
-                limit?: components["parameters"]["Limit"];
-                /** @description Opaque cursor from `page.next_cursor`. */
-                cursor?: components["parameters"]["Cursor"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Forms. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PageEnvelope"] & {
-                        items?: components["schemas"]["GeneratedForm"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    prepareGeneratedForm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GeneratedFormInput"];
-            };
-        };
-        responses: {
-            /** @description Prepared. */
-            201: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getGeneratedForm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Form. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    updateGeneratedForm: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GeneratedFormPatch"];
-            };
-        };
-        responses: {
-            /** @description Updated. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    generateFormPdf: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Generated. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeneratedForm"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    voidGeneratedForm: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VoidFormRequest"];
-            };
-        };
-        responses: {
-            /** @description Voided. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VoidFormResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    downloadGeneratedForm: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Generated form. */
-                form_id: components["parameters"]["FormId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The PDF. */
-            200: {
-                headers: {
-                    "Content-Disposition"?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/pdf": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-        };
-    };
-    listFormTemplates: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Templates. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["FormTemplate"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    uploadFormTemplateVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Form kind. */
-                form_kind: components["parameters"]["FormKindPath"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    file: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description New current version. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FormTemplate"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            413: components["responses"]["PayloadTooLarge"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listLibraryForms: {
         parameters: {
             query?: {
@@ -155677,59 +154733,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
-    getNotificationPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Preferences. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["NotificationPreference"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setNotificationPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    items: components["schemas"]["NotificationPreference"][];
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: components["schemas"]["NotificationPreference"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listSystemLog: {
         parameters: {
             query?: {
@@ -156017,145 +155020,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getMilestonePipeline: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Pipeline. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MilestonePipeline"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getKpiByRegion: {
-        parameters: {
-            query?: {
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Per region. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KpiByRegion"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getDelayAttribution: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Attribution. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DelayAttribution"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getHealthIndex: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Index. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthIndex"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getFinalClosureKpi: {
-        parameters: {
-            query?: {
-                region_id?: components["schemas"]["RegionId"];
-                /** @description Delivery scenario. */
-                scenario?: string;
-                /** @description Exclude admin-override tasks. They are flagged in `meta` either way. */
-                exclude_overrides?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description KPI. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinalClosureKpi"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     listDashboardShareLinks: {
@@ -181388,6 +180252,545 @@ export interface operations {
                 content?: never;
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting voice settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testVoiceMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceMeetingSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description The test verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getVoiceMeetingRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runtime configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceMeetingRuntime"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    transcribeVoiceMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranscribeInput"];
+            };
+        };
+        responses: {
+            /** @description The transcript text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscribeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    translateVoiceMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranslateInput"];
+            };
+        };
+        responses: {
+            /** @description The translated text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranslateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listVoiceMeetingTranscript: {
+        parameters: {
+            query: {
+                meeting_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored transcript lines, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscriptList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordVoiceMeetingTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceTranscriptInput"];
+            };
+        };
+        responses: {
+            /** @description The stored line id and time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceTranscriptRecorded"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLicenseVendorKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The vendor key settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseKeySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putLicenseVendorKey: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    public_key_pem?: string;
+                    clear_key?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseKeySettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testLicenseVendorKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    public_key_pem: string;
+                    /** @description An optional sample signed license document. */
+                    document?: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The test verdict with the key fingerprint. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listAddedLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The added languages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["LanguagePackInfo"][];
+                        version: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pack: components["schemas"]["LanguagePack"];
+                    enabled?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved language state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    pack: components["schemas"]["LanguagePack"];
+                };
+            };
+        };
+        responses: {
+            /** @description The test verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivationTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The language pack translations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePack"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    wipeAddedLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The pack was wiped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAddedLanguageEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    verifySalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesLicenseVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description The verification result; nothing was activated or imported. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseVerifyResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesLicenseExpiryJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expiry-notice job switch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSalesLicenseExpiryJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesLicenseExpiryJobInput"];
+            };
+        };
+        responses: {
+            /** @description The expiry-notice job switch after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesLicenseExpiryJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

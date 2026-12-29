@@ -74486,6 +74486,24 @@ components:
         fingerprint: { type: string }
         keys: { type: integer }
         completeness: {$ref: '#/components/schemas/LanguageCompleteness'}
+    LanguageCompleteness:
+      type: object
+      description: '0.15.12424 (activation). How complete an added language pack is against the reference catalogue.'
+      required: [complete, total, valid, percent, missing_count, extra_count, error_count, missing, extra, errors, reference_fingerprint]
+      properties:
+        complete: { type: boolean }
+        total: { type: integer }
+        valid: { type: integer }
+        percent: { type: number }
+        missing_count: { type: integer }
+        extra_count: { type: integer }
+        error_count: { type: integer }
+        missing: { type: array, items: { type: string } }
+        extra: { type: array, items: { type: string } }
+        errors: { type: array, items: { type: string } }
+        reference_fingerprint: { type: string }
+        stale: { type: boolean }
+        checked_at: { type: [string, 'null'], format: date-time }
     LanguagePack:
       type: object
       description: '0.15.12424 (activation). One added language pack.'
@@ -74667,6 +74685,19 @@ components:
         language: { type: string }
         translated_text: { type: string, minLength: 1, maxLength: 5000 }
         target_language: { type: string }
+    VoiceTranscriptLine:
+      type: object
+      additionalProperties: false
+      description: '0.15.12424 (activation). One stored meeting voice transcript line.'
+      required: [id, body, language, translated_body, target_language, author_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        language: { type: [string, 'null'] }
+        translated_body: { type: [string, 'null'] }
+        target_language: { type: [string, 'null'] }
+        author_id: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
     VoiceTranscriptList:
       type: object
       additionalProperties: false
