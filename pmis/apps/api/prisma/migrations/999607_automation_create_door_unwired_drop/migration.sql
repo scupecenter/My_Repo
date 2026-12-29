@@ -91,7 +91,7 @@ CREATE OR REPLACE FUNCTION public.automation_core_execute(
 RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  r record; rec record; a jsonb; total int := 0; n int; new_id uuid;
+  r record; rec public.register_records%ROWTYPE; a jsonb; total int := 0; n int; new_id uuid;
   fields jsonb; k text; v jsonb; who uuid; to_st text; subj jsonb := coalesce(p_subject, '{}'::jsonb);
   region int; lbl text; mod text; reg text; u record; d record; did uuid; lt record; pend record; h record;
 BEGIN

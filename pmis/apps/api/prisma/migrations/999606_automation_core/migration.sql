@@ -145,7 +145,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.automation_condition_value(p_record uuid, p_subject jsonb, p_field text)
 RETURNS text LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rec record; code text;
+DECLARE rec public.register_records%ROWTYPE; code text;
 BEGIN
   IF p_field LIKE 'subject.%' THEN
     RETURN nullif(p_subject ->> substr(p_field, 9), '');
@@ -247,7 +247,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.automation_template_resolve(p_value jsonb, p_record uuid, p_subject jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE s text; m record; whole text[]; rec record; out_text text;
+DECLARE s text; m record; whole text[]; rec public.register_records%ROWTYPE; out_text text;
 BEGIN
   IF p_value IS NULL OR jsonb_typeof(p_value) <> 'string' THEN RETURN p_value; END IF;
   s := p_value #>> '{}';
@@ -290,7 +290,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.automation_assign_resolve(p_action jsonb, p_record uuid)
 RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rec record; who uuid;
+DECLARE rec public.register_records%ROWTYPE; who uuid;
 BEGIN
   IF to_regclass('public.register_records') IS NULL THEN RETURN NULL; END IF;
   SELECT * INTO rec FROM public.register_records WHERE id = p_record;
@@ -345,7 +345,7 @@ CREATE OR REPLACE FUNCTION public.automation_core_execute(
 RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  r record; rec record; a jsonb; total int := 0; n int; new_id uuid;
+  r record; rec public.register_records%ROWTYPE; a jsonb; total int := 0; n int; new_id uuid;
   fields jsonb; k text; v jsonb; who uuid; to_st text; subj jsonb := coalesce(p_subject, '{}'::jsonb);
   region int; lbl text; mod text; reg text; u record; d record; did uuid; lt record; pend record; h record;
 BEGIN
@@ -544,13 +544,15 @@ END $$;
 CREATE OR REPLACE FUNCTION public.automation_core_claim_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  r record; rec record; subj jsonb := '{}'::jsonb; ev text; needs_core boolean;
+  r record; rec public.register_records%ROWTYPE; subj jsonb := '{}'::jsonb; ev text; needs_core boolean;
   done_n int; err_text text; corr text;
 BEGIN
   SELECT * INTO r FROM public.automation_flows WHERE id = NEW.rule_id;
   IF NOT FOUND THEN RETURN NEW; END IF;
   -- Resolve the target: a record id, else the live version of an entity_id
-  -- (the reg_emit_change_row spelling), else not a record at all.
+  -- (the reg_emit_change_row spelling), else not a record at all (weekly
+  -- region, 'schedule', PMO decision id: rec stays a NULL rowtype, so
+  -- rec.id reads NULL instead of raising 'record "rec" is not assigned').
   IF NEW.target ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     SELECT * INTO rec FROM public.register_records WHERE id = NEW.target::uuid;
     IF NOT FOUND THEN
@@ -625,12 +627,13 @@ BEGIN
     -- AUTO-06: a forced failure leaves a visible pending outbox row under
     -- the same occurrence; the drain retry re-fires and the core claim is
     -- free again because the failed claim above was released.
-    INSERT INTO public.automation_event_outbox (source, event, subject, dedupe_key, status, last_error, available_at)
+    INSERT INTO public.automation_event_outbox (source, event, subject, subject_key, dedupe_key, status, last_error, available_at)
     VALUES (CASE WHEN r.trigger ->> 'kind' = 'pmo_event' THEN 'pmo' ELSE 'register' END,
             coalesce(r.trigger ->> 'event', 'updated'),
             subj || jsonb_build_object('record_id', rec.id::text, 'entity_id', rec.entity_id::text,
               'register_key', rec.register_key, 'occurrence_key', substr(NEW.period_key, 7),
               'automation_error', err_text),
+            public.automation_event_subject_key(subj, substr(NEW.period_key, 7)),
             substr(NEW.period_key, 7), 'pending', err_text, now())
     ON CONFLICT (dedupe_key) DO UPDATE
       SET status = 'pending', last_error = EXCLUDED.last_error, available_at = now();
@@ -641,7 +644,7 @@ END $$;
 -- --------------------------------------------------- outbox canonicaliser (03)
 CREATE OR REPLACE FUNCTION public.automation_outbox_canonical_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rec record; ev text;
+DECLARE rec public.register_records%ROWTYPE; ev text;
 BEGIN
   IF NEW.source <> 'register' THEN RETURN NEW; END IF;
   IF (NEW.subject ->> 'record_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
@@ -882,8 +885,8 @@ BEGIN
   claim_key := 'event:' || occ;
   subj := coalesce(p_subject, '{}'::jsonb) || jsonb_build_object('occurrence_key', occ);
   BEGIN
-    INSERT INTO public.automation_event_outbox (source, event, subject, dedupe_key, status)
-    VALUES ('pmo', p_kind, subj, occ, 'done')
+    INSERT INTO public.automation_event_outbox (source, event, subject, subject_key, dedupe_key, status)
+    VALUES ('pmo', p_kind, subj, public.automation_event_subject_key(subj, occ), occ, 'done')
     ON CONFLICT (dedupe_key) DO UPDATE SET subject = EXCLUDED.subject;
     FOR f IN SELECT * FROM public.automation_flows x
              WHERE x.enabled AND x.trigger ->> 'kind' = 'pmo_event'
@@ -922,8 +925,9 @@ BEGIN
     END LOOP;
   EXCEPTION WHEN OTHERS THEN
     INSERT INTO public.automation_event_outbox
-      (source, event, subject, dedupe_key, status, last_error, available_at)
-    VALUES ('pmo', p_kind, subj, occ, 'pending', left(SQLERRM, 500), now())
+      (source, event, subject, subject_key, dedupe_key, status, last_error, available_at)
+    VALUES ('pmo', p_kind, subj, public.automation_event_subject_key(subj, occ),
+            occ, 'pending', left(SQLERRM, 500), now())
     ON CONFLICT (dedupe_key) DO UPDATE
       SET status = 'pending', last_error = EXCLUDED.last_error, available_at = now();
     errs := errs || jsonb_build_object('error', left(SQLERRM, 500));
