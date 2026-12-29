@@ -27,7 +27,7 @@ DO $$ DECLARE roles text; BEGIN
     FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r
     JOIN pg_roles ON rolname = r;
   IF roles IS NOT NULL THEN
-    EXECUTE format('CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_rotations FOR ALL TO %s USING (public.app_is_system_admin()) WITH CHECK (public.app_is_system_admin())', roles);
+    EXECUTE format('CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_rotations FOR ALL TO %s USING (public.app_actor_is_system_admin()) WITH CHECK (public.app_actor_is_system_admin())', roles);
   END IF;
 END $$;
 
