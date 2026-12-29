@@ -5,7 +5,6 @@ import type { AuthContext } from "../auth/auth.types";
 import { StepUpService } from "../auth/step-up.service";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
-import { settingsChangedDedupe, settingsChangedSubject } from "./settings-changed";
 import {
   settingsEngineDeleteSchema,
   settingsEngineRollbackSchema,
@@ -70,7 +69,6 @@ export class SettingsEngineService {
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
       SELECT admin_delete_setting(${b.key}::text, ${b.scope}::text, ${b.project ?? null}::text,
         ${b.user ?? null}::uuid, ${b.device ?? null}::text, ${b.reason}::text) AS j`);
-    await this.emitSettingsChanged(b.key, b.scope);
     return { ...(r[0]!.j as Json), rolled_back: true, falls_back_to: "next_layer_then_registry_default" };
   }
 
@@ -103,7 +101,6 @@ export class SettingsEngineService {
       SELECT admin_save_setting(${b.key}::text, ${b.scope}::text, ${b.project ?? null}::text,
         ${b.user ?? null}::uuid, ${b.device ?? null}::text, ${JSON.stringify(b.value)}::jsonb,
         ${b.reason}::text, ${Number.isInteger(version) ? version : null}::int) AS j`);
-    await this.emitSettingsChanged(b.key, b.scope);
     return r[0]!.j;
   }
 
@@ -115,31 +112,12 @@ export class SettingsEngineService {
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
       SELECT admin_delete_setting(${b.key}::text, ${b.scope}::text, ${b.project ?? null}::text,
         ${b.user ?? null}::uuid, ${b.device ?? null}::text, ${b.reason}::text) AS j`);
-    await this.emitSettingsChanged(b.key, b.scope);
     return r[0]!.j;
   }
 
-  /**
-   * One settings_changed event per write, through the one orchestration intake
-   * (automation_emit_event, automation carrier) with a dedupe key, so consumers
-   * subscribe instead of polling. Guarded and best-effort: while the intake is
-   * not merged or its switch is off this is a no-op and never fails the write;
-   * the audit row of the write door remains the record either way.
-   */
-  private async emitSettingsChanged(key: string, scope: string): Promise<void> {
-    const subject = settingsChangedSubject(key, scope);
-    const dedupe = settingsChangedDedupe(key, scope, Date.now());
-    try {
-      const present = await this.db.tx.$queryRaw<{ ok: boolean }[]>(
-        Prisma.sql`SELECT to_regprocedure('public.automation_emit_event(text,text,text,text)') IS NOT NULL AS ok`,
-      );
-      if (present[0]?.ok) {
-        await this.db.tx.$queryRaw(
-          Prisma.sql`SELECT public.automation_emit_event('settings', 'settings_changed', ${subject}, ${dedupe})`,
-        );
-      }
-    } catch {
-      /* best-effort: a settings write never fails because the event intake is absent */
-    }
-  }
+  // settings_changed has ONE owner: the database trigger on the settings
+  // tables (zz_automation_settings_changed). Every door that writes a
+  // setting -- this engine, the scoped door and the per-setting screens --
+  // emits exactly once through it, with the flow-matching subject shape.
+  // No TypeScript door emits it again.
 }
