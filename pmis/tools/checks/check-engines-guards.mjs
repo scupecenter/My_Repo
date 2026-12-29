@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
-  distinctTriggers: 793, // 790 base + 3 in #4526 (zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg: the automation-expansion emitters through automation_emit_event); measured 793 by RLS heavy job 162026989145; delete down in the union with #4529 (-374 settings guard triggers)
-  controllerRoutes: 3066, // recounted on the #4550 union with main 9eedca3a (3065): +1 explicit GET $metadata door in bi-odata.controller.ts, the OData metadata document the OpenAPI contract already declared; shrink-only from here
+  settingsTables: 9, // union main b8e90e5b (9) + carrier #4550 delta vs 9eedca3a (+0); exact union count, shrink-only from here
+  distinctTriggers: 423, // union main b8e90e5b (423) + carrier #4550 delta vs 9eedca3a (+0); exact union count, shrink-only from here
+  controllerRoutes: 3068, // union main b8e90e5b (3067) + carrier #4550 delta vs 9eedca3a (+1); exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {
