@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 818,
+    "tables": 809,
     "staticForeignKeys": 1302,
     "closureForeignKeys": 160,
     "static": {
-      "components": 178,
+      "components": 169,
       "largest": 620,
-      "singletons": 161
+      "singletons": 152
     },
     "runtime": {
-      "components": 151,
+      "components": 142,
       "largest": 657,
-      "singletons": 140
+      "singletons": 131
     }
   },
   "mergedByClosure": [
@@ -419,20 +419,6 @@
         "ai_write_keys"
       ],
       "disposition": "intentional-standalone-domain",
-      "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
-    },
-    {
-      "tables": [
-        "ai48_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
-    },
-    {
-      "tables": [
-        "ai48_settings_history"
-      ],
-      "disposition": "intentional-log",
       "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
     },
     {
@@ -948,20 +934,6 @@
     },
     {
       "tables": [
-        "perf57_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "perf57_settings_history"
-      ],
-      "disposition": "intentional-log",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
         "permit_types"
       ],
       "disposition": "intentional-settings",
@@ -993,48 +965,6 @@
         "plc_tolerance_requests"
       ],
       "disposition": "intentional-standalone-domain",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc15_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc15_settings_history"
-      ],
-      "disposition": "intentional-log",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc22_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc22_settings_history"
-      ],
-      "disposition": "intentional-log",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc28_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc28_settings_history"
-      ],
-      "disposition": "intentional-log",
       "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
     },
     {
@@ -1204,6 +1134,13 @@
       ],
       "disposition": "intentional-settings",
       "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+    },
+    {
+      "tables": [
+        "settings_history"
+      ],
+      "disposition": "intentional-log",
+      "reason": "unified domain settings history (99999981): append-only history of the five migrated domain settings pairs, read by domain/scope/key through its door, no parent register"
     },
     {
       "tables": [
