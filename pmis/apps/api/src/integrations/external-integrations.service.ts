@@ -2536,8 +2536,20 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           ? body.webhookNotificationId : payloadHash,
       _payload_hash: payloadHash,
     };
-    const env = await this.doorJob(
-      Prisma.sql`SELECT esign_callback(${JSON.stringify(payload)}::jsonb) AS r`, 'esign_callback');
+    let env: Json;
+    try {
+      env = await this.doorJob(
+        Prisma.sql`SELECT esign_callback(${JSON.stringify(payload)}::jsonb) AS r`, 'esign_callback');
+    } catch (e) {
+      // The refusal rolled back its in-transaction ledger insert; record the
+      // rejected attempt in its own transaction so the events ledger is whole.
+      if (e instanceof ProblemException && (e.getStatus() === 409 || e.getStatus() === 422)) {
+        await this.doorJob(Prisma.sql`SELECT esign_webhook_rejected_record(
+          ${JSON.stringify(payload)}::jsonb, ${e.message}::text) AS r`, 'esign_callback')
+          .catch(() => undefined);
+      }
+      throw e;
+    }
     if (env.status === 'completed' && env.landing_status === 'pending'
         && typeof env.id === 'string' && typeof env.external_id === 'string') {
       const landed = await this.landSignedCopy(env.id, env.external_id);

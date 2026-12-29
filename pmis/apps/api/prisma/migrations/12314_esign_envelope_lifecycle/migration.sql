@@ -1676,7 +1676,7 @@ BEGIN
           '[]'::jsonb)),
       'raised_by', row.created_by,
       'returned_at', row.returned_at, 'return_reason', row.return_reason,
-      'effect', CASE WHEN row.landing_status = 'landed' THEN 'signed version landed in slot'
+      'landing_effect', CASE WHEN row.landing_status = 'landed' THEN 'signed version landed in slot'
                      WHEN row.status = 'completed' THEN 'landing ' || row.landing_status
                      ELSE 'none yet' END,
       'link', '/integrations/esign/envelopes/' || row.id::text));

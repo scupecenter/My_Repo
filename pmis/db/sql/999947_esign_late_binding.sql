@@ -452,6 +452,35 @@ BEGIN
   IF changed THEN EXECUTE def; END IF;
 END $$;
 
+
+-- A rejected callback raises inside esign_callback, so its in-transaction
+-- webhook-event insert rolls back with the refusal. The service records the
+-- rejection through this door in its own transaction after the refusal, so
+-- the ledger keeps forged/stale/out-of-order/late attempts (one row per
+-- provider + idempotency key, never a second row for a duplicate).
+CREATE OR REPLACE FUNCTION public.esign_webhook_rejected_record(p_json jsonb, p_detail text)
+RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_envelope uuid;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'esign_callback' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed esign_callback job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT id INTO v_envelope FROM public.esign_envelopes
+  WHERE external_id = btrim(p_json->>'external_id');
+  INSERT INTO public.esign_webhook_events (provider, idempotency_key, payload_hash, envelope_id,
+      external_id, event_type, outcome, detail)
+  VALUES (COALESCE(NULLIF(btrim(p_json->>'_provider'), ''), 'generic'),
+          btrim(p_json->>'_idempotency_key'),
+          lower(btrim(p_json->>'_payload_hash')), v_envelope,
+          btrim(p_json->>'external_id'),
+          lower(btrim(COALESCE(p_json->>'status', p_json->>'event_type', 'unknown'))),
+          'rejected', left(COALESCE(p_detail, 'callback rejected'), 500))
+  ON CONFLICT (provider, idempotency_key) DO NOTHING;
+  RETURN jsonb_build_object('recorded', true);
+END $$;
+
 DO $$
 DECLARE f text;
 BEGIN
@@ -459,7 +488,8 @@ BEGIN
       'ext_can_read()', 'ext_can_write()', 'ext_require_read()', 'ext_require_write()',
       'ext_audit(text,text,text,jsonb,jsonb,text)',
       'esign_envelope_json(esign_envelopes)', 'esign_create(jsonb,text)', 'esign_list(integer,integer)',
-      'esign_get(uuid)', 'esign_mark_sent(uuid,text,text)', 'esign_callback(jsonb)'] LOOP
+      'esign_get(uuid)', 'esign_mark_sent(uuid,text,text)', 'esign_callback(jsonb)',
+      'esign_webhook_rejected_record(jsonb,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
@@ -467,7 +497,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.esign_create(jsonb, text), public.esign_list(integer, integer),
       public.esign_get(uuid), public.esign_mark_sent(uuid, text, text),
-      public.esign_callback(jsonb)
+      public.esign_callback(jsonb), public.esign_webhook_rejected_record(jsonb, text)
       TO pmis_app;
   END IF;
 END $$;
