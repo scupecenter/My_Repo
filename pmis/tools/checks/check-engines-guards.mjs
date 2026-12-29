@@ -79,7 +79,7 @@ export const BASELINES = {
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history)
-  distinctTriggers: 420, // measured live triggers on the #4529 union with main ae2aea54c73e (419 on the union with main 2cbcc43baa7a: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function; +1 from merged #4522 99999987 zz_automation_settings_changed_scoped on settings_scoped)
+  distinctTriggers: 423, // measured live triggers on the #4529 union with main 89b71f260e8c (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145)
   controllerRoutes: 3067, // measured 3065 on main 2cbcc43baa7a (3061 on 6da8fde545bb + 4 in #4528) + 2 in #4529 (items 336+345): GET /settings/engine/keys and GET /settings/engine/coverage, the registry completeness doors of 99999981; shrink-only from here
 };
 
