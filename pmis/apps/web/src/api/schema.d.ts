@@ -55932,6 +55932,7 @@ export interface components {
             url: string;
             /** Format: date-time */
             expires_at: string;
+        };
         /** @description 0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only). */
         ExternalSuspended: {
             suspended: boolean;
