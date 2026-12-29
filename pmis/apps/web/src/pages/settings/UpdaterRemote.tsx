@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { UnsavedGuard } from "../../lib/unsavedGuard";
 import { useDeleteRemoteCatalog, useRemoteCatalog, useRemoteCatalogConfig, useSaveRemoteCatalog, useSaveUpdaterRemoteConfig, useUpdaterFeedApply, useUpdaterFeedCheck, useUpdaterFeedTest, useUpdaterRemoteConfig, useWipeUpdaterRemote } from "../../api/updaterRemote";
 
 /** Packages 34/41 settings surface: OFF by default, test before enable, full delete. */
@@ -41,6 +42,7 @@ export function UpdaterRemote() {
   );
   return (
     <section className="card space-y-3 p-4" data-testid="updater-remote">
+      <UnsavedGuard scope="settings" dirty={draft !== null} label={t("updremote.title")} />
       <h2 className="font-bold">{t("updremote.title")}</h2>
       <p className="text-sm text-mute">{t("updremote.note")}</p>
       {supportLink?.usable && supportLink.url && (

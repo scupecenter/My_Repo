@@ -106,7 +106,11 @@ export function supportLinkVerdict(raw: string): { ok: boolean; error: string | 
     return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127)
       || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 0 || b === 168))
       || (a === 198 && (b === 18 || b === 19)); })();
-  const mappedV4 = host.startsWith("::ffff:") ? host.slice(7) : "";
+  const mapped = /^::ffff:(.+)$/.exec(host)?.[1] ?? "";
+  const mappedHex = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
+  const mappedV4 = mappedHex
+    ? [parseInt(mappedHex[1]!, 16) >> 8, parseInt(mappedHex[1]!, 16) & 255, parseInt(mappedHex[2]!, 16) >> 8, parseInt(mappedHex[2]!, 16) & 255].join(".")
+    : mapped;
   if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host === "::1" || host === "::"
     || privateV4 || /^f[cd][0-9a-f]{2}:/.test(host) || host.startsWith("fe80:")
     || (mappedV4 !== "" && !supportLinkVerdict(`https://${mappedV4}/`).ok)) {

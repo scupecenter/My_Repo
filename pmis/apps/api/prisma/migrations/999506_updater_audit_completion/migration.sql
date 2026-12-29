@@ -126,3 +126,19 @@ BEGIN
     GRANT SELECT ON public.marketplace_package_links TO pmis_app;
   END IF;
 END $$;
+
+/** Data-reset classification: installed-package links are configuration and
+ *  audit evidence like marketplace_releases/requests, so a project data
+ *  reset KEEPS marketplace_package_links (docs/ops/data-reset.md). */
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''marketplace_package_links''' IN def) = 0 THEN
+    IF position('''marketplace_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: marketplace_requests anchor was not found'; END IF;
+    def := replace(def, '''marketplace_requests''', '''marketplace_requests'', ''marketplace_package_links''');
+  END IF;
+  EXECUTE def;
+END $$;
+
+GRANT SELECT, UPDATE ON public.marketplace_package_links TO pmis_reset_owner;

@@ -534,7 +534,7 @@ describe('hybrid mode list', () => {
       'GET /settings/marketplace/packages/:key/translations',
       'GET /settings/updater/config', 'PUT /settings/updater/config',
       'POST /settings/updater/feed/test', 'POST /settings/updater/feed/check',
-      'POST /settings/updater/feed/apply', 'GET /settings/updater/support-link',
+      'POST /settings/updater/feed/apply', 'GET /settings/updater/support-link', 'GET /settings/updater/mobile-summary', 'GET /settings/updater/report-center',
       'POST /settings/updater/wipe', 'GET /settings/marketplace/remote',
       'PUT /settings/marketplace/remote', 'DELETE /settings/marketplace/remote',
       'POST /settings/marketplace/remote/test', 'POST /settings/marketplace/remote/browse',
