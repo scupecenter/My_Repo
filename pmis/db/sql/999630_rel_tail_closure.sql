@@ -279,7 +279,7 @@ BEGIN
     END IF;
     seen := seen || ((e ->> 'from_register') || '.' || (e ->> 'field'));
     -- the ERP columns, optional, validated when present
-    IF e ? 'link_type' AND e ->> 'link_type' IS NOT NULL AND e ->> 'link_type' NOT IN ('one_many', 'many_one', 'parent_child', 'references', 'belongs_to', 'issued_under', 'supplied_by', 'assigned_to', 'located_at', 'supersedes', 'corrects') THEN
+    IF e ? 'link_type' AND e ->> 'link_type' IS NOT NULL AND e ->> 'link_type' NOT IN ('one_many', 'many_one', 'parent_child', 'references', 'belongs_to', 'issued_under', 'supplied_by', 'assigned_to', 'located_at', 'supersedes', 'corrects', 'covered_by') THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/links/' || i || '/link_type', 'invalid', 'A link type from the typed catalogue (999625).')));
     END IF;
     IF e ? 'direction' AND coalesce(e ->> 'direction', 'both') NOT IN ('in', 'out', 'both') THEN
