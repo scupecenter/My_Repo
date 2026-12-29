@@ -1,5 +1,5 @@
 {
-  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-28 on PR #4529: 779 served operations (559 paths), 707 ui, 72 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-29 on carrier #3345 (FT-32 marketplace/updater) unioned with main eec552edaf34: 803 served operations, 727 ui, 76 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
       "fate": "ui"
@@ -38,6 +38,12 @@
       "fate": "ui"
     },
     "DELETE /settings/integrations/saml/idps/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/marketplace/packages/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/marketplace/remote": {
       "fate": "ui"
     },
     "DELETE /settings/pmo-exports/pdf-engine": {
@@ -749,10 +755,26 @@
     "GET /settings/map-google-key": {
       "fate": "ui"
     },
+    "GET /settings/marketplace": {
+      "fate": "ui"
+    },
     "GET /settings/marketplace/approvals": {
       "fate": "ui"
     },
+    "GET /settings/marketplace/external-suspended": {
+      "fate": "api-only",
+      "reason": "embedded: the kill-switch state is read from the marketplace catalogue payload (external_suspended); the Settings screen only writes it through the PUT door."
+    },
+    "GET /settings/marketplace/packages": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/packages/{}/translations": {
+      "fate": "ui"
+    },
     "GET /settings/marketplace/releases": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/remote": {
       "fate": "ui"
     },
     "GET /settings/marketplace/requests": {
@@ -1022,6 +1044,19 @@
     },
     "GET /settings/updater": {
       "fate": "ui"
+    },
+    "GET /settings/updater/config": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/mobile-summary": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/report-center": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/support-link": {
+      "fate": "api-only",
+      "reason": "embedded: the validated support link is rendered from the updater/config payload; no Settings screen calls this door separately."
     },
     "GET /settings/view-log": {
       "fate": "ui"
@@ -1660,8 +1695,25 @@
     "POST /settings/mail-bounce/suppressions": {
       "fate": "ui"
     },
+    "POST /settings/marketplace/packages/install": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/packages/test": {
+      "fate": "ui"
+    },
     "POST /settings/marketplace/releases": {
       "fate": "ui"
+    },
+    "POST /settings/marketplace/remote/browse": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/remote/install": {
+      "fate": "api-only",
+      "reason": "operational: remote-catalog package install door with no Settings caller; packages are installed from file through the Marketplace screen."
+    },
+    "POST /settings/marketplace/remote/test": {
+      "fate": "api-only",
+      "reason": "operational: remote-catalog connection test door with no Settings caller; the screen probes the catalog through browse and the fingerprint-bound save."
     },
     "POST /settings/marketplace/requests": {
       "fate": "ui"
@@ -1719,10 +1771,22 @@
     "POST /settings/updater/approve": {
       "fate": "ui"
     },
+    "POST /settings/updater/feed/apply": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/feed/check": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/feed/test": {
+      "fate": "ui"
+    },
     "POST /settings/updater/host-token": {
       "fate": "ui"
     },
     "POST /settings/updater/import": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/wipe": {
       "fate": "ui"
     },
     "POST /settings/weight-sets": {
@@ -2208,7 +2272,16 @@
     "PUT /settings/marketplace/approvals": {
       "fate": "ui"
     },
+    "PUT /settings/marketplace/external-suspended": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/packages/{}/enabled": {
+      "fate": "ui"
+    },
     "PUT /settings/marketplace/releases/{}/enabled": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/remote": {
       "fate": "ui"
     },
     "PUT /settings/marketplace/requests/{}/decision": {
@@ -2421,6 +2494,9 @@
       "fate": "ui"
     },
     "PUT /settings/updater": {
+      "fate": "ui"
+    },
+    "PUT /settings/updater/config": {
       "fate": "ui"
     },
     "PUT /settings/view-log-settings": {
