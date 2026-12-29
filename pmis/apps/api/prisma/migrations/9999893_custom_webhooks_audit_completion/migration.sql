@@ -984,3 +984,15 @@ BEGIN
     GRANT SELECT, UPDATE ON public.outbound_inbound_events TO sham_reset_owner;
   END IF;
 END $$;
+
+-- notify_one and the other definer doors call the enqueue/finish helpers
+-- as pmis_definer; the app grant above does not cover that owner.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    ALTER FUNCTION public.outbound_delivery_enqueue(uuid,text,uuid,jsonb,text,uuid) OWNER TO pmis_definer;
+    ALTER FUNCTION public.outbound_delivery_finish(uuid,boolean,text) OWNER TO pmis_definer;
+    GRANT EXECUTE ON FUNCTION public.outbound_delivery_enqueue(uuid,text,uuid,jsonb,text,uuid),
+      public.outbound_delivery_finish(uuid,boolean,text) TO pmis_definer;
+  END IF;
+END $$;
