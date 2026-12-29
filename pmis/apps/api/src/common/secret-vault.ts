@@ -1,5 +1,10 @@
 import { decryptSecret, encryptSecret } from './totp';
-import type { MasterKeys } from '../config/file-crypto';
+/** Structural twin of config/file-crypto MasterKeys (kept local so common/
+ * never imports config/ and no import cycle forms). */
+export interface MasterKeys {
+  readonly activeId: string;
+  readonly keys: ReadonlyMap<string, Buffer>;
+}
 
 /**
  * Generic integration secret vault (migration 9991).
