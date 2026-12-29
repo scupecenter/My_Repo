@@ -219,9 +219,9 @@ describe('Settings, Marketplace (FT-32)', () => {
     await u.click(await screen.findByTestId('mp-pkg-apply-demo-pack'));
     expect(await screen.findByTestId('mp-pkg-result')).toHaveTextContent('Language applied.');
     expect(i18n.language).toBe('fr');
-    expect(localStorage.getItem('sham.locale')).toBe('fr');
-    expect(localStorage.getItem('sham.marketplacePackage')).toBe('demo-pack');
-    localStorage.removeItem('sham.marketplacePackage');
-    localStorage.setItem('sham.locale', 'en');
+    expect(localStorage.getItem('workspace.locale')).toBe('fr');
+    expect(localStorage.getItem('workspace.marketplacePackage')).toBe('demo-pack');
+    localStorage.removeItem('workspace.marketplacePackage');
+    localStorage.setItem('workspace.locale', 'en');
   });
 });

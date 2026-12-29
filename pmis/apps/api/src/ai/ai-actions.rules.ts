@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { externalPartyRefusal } from "../common/ask-contract";
+import { aiOperatorLock } from "../common/operator-lock";
 
 /**
  * Ahmed governed AI actions (backend, 2026-12-25): the pure policy layer.
@@ -333,11 +334,12 @@ export function normalizeAiActionsSettings(raw: Record<string, unknown> | null |
 }
 
 /**
- * Env lock (local/on-prem only, set by the operator on the customer's
- * server, never by a setting): AI_ACTIONS_ENV_LOCK=restricted forces every
- * capability to suggest_only; AI_ACTIONS_COST_CAP_PER_DAY and the circuit
- * breaker state likewise stop auto and fall back to suggest_only. The lock
- * can only narrow, never widen.
+ * Operator lock (registry key ai.actions.operator_lock, 9999999): restricted
+ * forces every capability to suggest_only; the daily cost cap and the
+ * circuit breaker likewise stop auto and fall back to suggest_only. The
+ * stored registry value is refreshed into common/operator-lock by
+ * OpsLimitsService; the operator environment values remain a narrowing-only
+ * override installed at bootstrap. The lock can only narrow, never widen.
  */
 export interface AiActionsEnvLock {
   restricted: boolean;
@@ -345,13 +347,19 @@ export interface AiActionsEnvLock {
   circuit_open: boolean;
 }
 
-export function aiActionsEnvLock(env: NodeJS.ProcessEnv = process.env): AiActionsEnvLock {
-  const cap = Number(env.AI_ACTIONS_COST_CAP_PER_DAY);
-  return {
-    restricted: (env.AI_ACTIONS_ENV_LOCK ?? "").trim().toLowerCase() === "restricted",
-    cost_cap_per_day: Number.isFinite(cap) && cap >= 0 && env.AI_ACTIONS_COST_CAP_PER_DAY ? cap : null,
-    circuit_open: (env.AI_ACTIONS_CIRCUIT_BREAKER ?? "").trim().toLowerCase() === "open",
-  };
+export function aiActionsEnvLock(env?: NodeJS.ProcessEnv): AiActionsEnvLock {
+  // An explicit env object is honoured for tests and the standalone
+  // evaluation path; production callers pass nothing and read the registry
+  // value merged with the narrowing-only operator override.
+  if (env) {
+    const cap = Number(env.AI_ACTIONS_COST_CAP_PER_DAY);
+    return {
+      restricted: (env.AI_ACTIONS_ENV_LOCK ?? "").trim().toLowerCase() === "restricted",
+      cost_cap_per_day: Number.isFinite(cap) && cap >= 0 && env.AI_ACTIONS_COST_CAP_PER_DAY ? cap : null,
+      circuit_open: (env.AI_ACTIONS_CIRCUIT_BREAKER ?? "").trim().toLowerCase() === "open",
+    };
+  }
+  return aiOperatorLock();
 }
 
 export interface ModeDecision {

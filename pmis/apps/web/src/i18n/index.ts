@@ -4,7 +4,7 @@ import { coreAr, coreEn } from 'virtual:i18n-core';
 import { withArabicPlurals } from './arPlurals';
 
 type Locale = 'en' | 'ar';
-const saved = (): Locale => (localStorage.getItem('sham.locale') === 'ar' ? 'ar' : 'en');
+const saved = (): Locale => (localStorage.getItem('workspace.locale') === 'ar' ? 'ar' : 'en');
 
 // SKILLS-FIX-20261218-18 (LCP): first paint never waits for a ~1MB catalogue. The signed-out core
 // (login/auth/common and the session-gate namespaces, extracted from en.json/ar.json at build time
@@ -65,38 +65,38 @@ export function scheduleFullLocale(): void {
 
 /** Sets lang + dir on <html>; logical CSS does the rest. Resolves when the language is active. */
 export function applyLocale(l: Locale, full = true): Promise<void> {
-  localStorage.removeItem('sham.marketplacePackage');
-  localStorage.setItem('sham.locale', l);
+  localStorage.removeItem('workspace.marketplacePackage');
+  localStorage.setItem('workspace.locale', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   return ensureLocale(l, full);
 }
-/** An added language pack (FT-32 marketplace package): applied now and saved in sham.locale, so the next start loads the same pack again (main.tsx). */
+/** An added language pack (FT-32 marketplace package): applied now and saved in workspace.locale, so the next start loads the same pack again (main.tsx). */
 export async function applyLanguagePack(code: string, dir: 'ltr' | 'rtl', translations: Record<string, string>) {
   i18n.addResourceBundle(code, 'translation', translations, true, true);
-  localStorage.setItem('sham.locale', code);
+  localStorage.setItem('workspace.locale', code);
   document.documentElement.lang = code;
   document.documentElement.dir = dir;
   await i18n.changeLanguage(code);
 }
 /** The saved added-language code at start, or null for the built-in Arabic/English. */
 export const savedLanguageCode = (): string | null => {
-  const code = localStorage.getItem('sham.locale') ?? '';
+  const code = localStorage.getItem('workspace.locale') ?? '';
   return code !== 'en' && code !== 'ar' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code) ? code : null;
 };
 /** The Marketplace language-package key behind the saved code, so boot reloads its translations. */
 export const savedMarketplacePackage = (): string | null => {
-  const key = localStorage.getItem('sham.marketplacePackage') ?? '';
+  const key = localStorage.getItem('workspace.marketplacePackage') ?? '';
   return /^[a-z][a-z0-9_-]{1,60}$/.test(key) ? key : null;
 };
 export function rememberMarketplacePackage(key: string) {
-  localStorage.setItem('sham.marketplacePackage', key);
+  localStorage.setItem('workspace.marketplacePackage', key);
 }
 export function forgetMarketplacePackage() {
-  localStorage.removeItem('sham.marketplacePackage');
+  localStorage.removeItem('workspace.marketplacePackage');
 }
 /** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
-const FOLLOW_KEY = 'sham.theme.system';
+const FOLLOW_KEY = 'workspace.theme.system';
 const deviceDark = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
 export const themeFollowsDevice = (): boolean => localStorage.getItem(FOLLOW_KEY) === '1';
 const paint = (t: 'light' | 'dark') => {
@@ -105,12 +105,12 @@ const paint = (t: 'light' | 'dark') => {
 };
 export function setThemeFollowsDevice(on: boolean) {
   if (on) localStorage.setItem(FOLLOW_KEY, '1'); else localStorage.removeItem(FOLLOW_KEY);
-  if (on) { const t = deviceDark() ? 'dark' : 'light'; localStorage.setItem('sham.theme', t); paint(t); }
+  if (on) { const t = deviceDark() ? 'dark' : 'light'; localStorage.setItem('workspace.theme', t); paint(t); }
 }
 /** An explicit light or dark choice (top-bar button, profile) ends the following. */
 export function applyTheme(t: 'light' | 'dark') {
   localStorage.removeItem(FOLLOW_KEY);
-  localStorage.setItem('sham.theme', t);
+  localStorage.setItem('workspace.theme', t);
   paint(t);
 }
 if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -118,5 +118,5 @@ if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
   if (themeFollowsDevice()) setThemeFollowsDevice(true);
 }
 export const currentLocale = (): Locale => (i18n.language === 'ar' ? 'ar' : 'en');
-export const currentTheme = (): 'light' | 'dark' => (themeFollowsDevice() ? (deviceDark() ? 'dark' : 'light') : localStorage.getItem('sham.theme') === 'dark' ? 'dark' : 'light');
+export const currentTheme = (): 'light' | 'dark' => (themeFollowsDevice() ? (deviceDark() ? 'dark' : 'light') : localStorage.getItem('workspace.theme') === 'dark' ? 'dark' : 'light');
 export default i18n;

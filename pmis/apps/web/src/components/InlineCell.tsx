@@ -7,7 +7,7 @@ import { Select } from '@/components/ui/Select';
  * The cell only asks `onCommit` to save; the caller decides where it goes (the DRAFT version for the SLA rules, so nothing goes live before Publish).
  * Nothing is saved when the value did not change or when `disabled`. A failed save keeps the editor open and shows the message.
  */
-export interface InlineCellProps {
+interface InlineCellProps {
   value: string | number | null | undefined;
   /** What to show when not editing (defaults to the value, or "-" when empty). */
   display?: React.ReactNode;
