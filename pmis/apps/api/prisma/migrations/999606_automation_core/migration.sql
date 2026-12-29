@@ -939,14 +939,24 @@ END $fn$ $pmo$;
   END IF;
   IF to_regprocedure('public.automation_flow_action_errs(jsonb,jsonb)') IS NOT NULL THEN
     BEGIN
-      EXECUTE 'CREATE OR REPLACE FUNCTION public.automation_flow_action_errs(p_actions jsonb, p_trigger jsonb)
-               RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
-               SET search_path = pg_catalog, public
-               AS $fn$
+      -- Lexicographic replay runs 999606 before 9998 defines the guard:
+      -- carry the door when it exists (boot bind), else install plain and
+      -- the 9998 sweep patches the door in later in the same replay.
+      IF to_regprocedure('public.definer_door_guard(text,text)') IS NOT NULL THEN
+        EXECUTE 'CREATE OR REPLACE FUNCTION public.automation_flow_action_errs(p_actions jsonb, p_trigger jsonb)
+                 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+                 SET search_path = pg_catalog, public
+                 AS $fn$
   -- door rule (9998, tighten only): guard first, original statement after.
   SELECT public.definer_door_guard(''signed'', ''automation_flow_action_errs'');
   SELECT public.automation_core_action_errs(p_actions, p_trigger)
 $fn$';
+      ELSE
+        EXECUTE 'CREATE OR REPLACE FUNCTION public.automation_flow_action_errs(p_actions jsonb, p_trigger jsonb)
+                 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+                 SET search_path = pg_catalog, public
+                 AS $fn$ SELECT public.automation_core_action_errs(p_actions, p_trigger) $fn$';
+      END IF;
       EXECUTE 'REVOKE EXECUTE ON FUNCTION public.automation_flow_action_errs(jsonb, jsonb) FROM PUBLIC';
       bound := bound || '"action_validator"'::jsonb;
     EXCEPTION WHEN insufficient_privilege THEN
