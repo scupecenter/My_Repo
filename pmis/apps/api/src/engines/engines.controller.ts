@@ -20,9 +20,9 @@ export class EnginesController {
   }
 
   @Get('status')
-  status(@Auth() _auth: AuthContext) {
+  status(@Auth() _auth: AuthContext, @Query() query: QueryParams) {
     void _auth;
-    return this.engines.status();
+    return this.engines.status(query);
   }
 
   @Get('search/corpora')
