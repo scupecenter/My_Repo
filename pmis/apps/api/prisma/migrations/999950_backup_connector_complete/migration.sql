@@ -39,8 +39,6 @@ BEGIN
     REVOKE ALL ON public.backup_connector_objects FROM sham_app, pmis_app;
   ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     REVOKE ALL ON public.backup_connector_objects FROM sham_app;
-  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE format('REVOKE ALL ON public.backup_connector_objects FROM %I', 'pmis_app');
   END IF;
   GRANT SELECT, INSERT, UPDATE, DELETE ON public.backup_connector_objects TO pmis_definer;
   GRANT SELECT, UPDATE ON public.backup_connector_objects TO pmis_reset_owner;
