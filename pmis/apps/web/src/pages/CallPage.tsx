@@ -34,6 +34,8 @@ export function CallPage() {
   const [state, setState] = useState<'connecting' | 'live' | 'error'>('connecting');
   const [err, setErr] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(true);
+  const micOnRef = useRef(true);
+  micOnRef.current = micOn;
   const [camOn, setCamOn] = useState(false);
   const [shareOn, setShareOn] = useState(false);
   const [room] = useState(() => new Room());
@@ -87,7 +89,7 @@ export function CallPage() {
         });
       } else if (e.action === 'hold' || e.action === 'unhold') {
         const hold = e.action === 'hold';
-        void room.localParticipant.setMicrophoneEnabled(!hold && micOn).then(() => {
+        void room.localParticipant.setMicrophoneEnabled(!hold && micOnRef.current).then(() => {
           setHeld(hold);
           void setNativeCallHeld(nativeUuid, hold);
         });
@@ -96,9 +98,9 @@ export function CallPage() {
       // reportNativeCallConnected fires when the media is live below.
     }).then((h) => { if (cancelled) void h.remove(); else remove = h.remove; });
     return () => { cancelled = true; if (remove) void remove(); };
-    // micOn is read for the hold restore only; re-subscribing on every
-    // toggle would drop system actions between remove and re-add.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // micOn is read through micOnRef for the hold restore only;
+    // re-subscribing on every toggle would drop system actions between
+    // remove and re-add.
   }, [callId, nativeUuid, room, mine, end, nav]);
 
   useEffect(() => {
