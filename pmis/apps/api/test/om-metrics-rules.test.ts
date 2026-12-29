@@ -51,8 +51,7 @@ describe('O&M metrics (999652): approved formulas', () => {
     expect(mirror).toBe(sql);
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).toContain('project_id      uuid NOT NULL');
-    expect(sql).toContain("om_scope_check('report_center'");
-    expect(sql).toContain("om_scope_check('exports'");
+    expect(sql).toContain('app_project_visible(p_project)');
     expect(sql).not.toMatch(/tenant_id|DROP TRIGGER|DROP POLICY/);
   });
 });

@@ -374,9 +374,14 @@ BEGIN
   -- The wrapped reg_validate is the submit door every register calls as the
   -- app role: it must stay executable by sham_app/pmis_app or every submit
   -- fails permission denied (403). The pre-4178 body stays definer-only.
-  FOREACH f IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+  -- Definer submit doors call reg_validate as sham_definer/pmis_definer too:
+  -- without the grant every register submit fails permission denied (403).
+  FOREACH f IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = f) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.reg_validate(uuid) TO %I', f);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.reg_validate_pre_4178(uuid) TO %I', f);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.reg_validate_gecol(uuid) TO %I', f);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.gecol_pr_gate(uuid,jsonb,uuid) TO %I', f);
     END IF;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
@@ -543,4 +548,16 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['reg_hlc_link_pr()', 'hlc_pr_links_copy()', 'reg_gecol_link_pr()', 'gecol_pr_links_copy()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
+END $$;
+
+-- Project isolation (9432 pattern): site-bound table follows its site.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+                  AND tablename = 'gecol_pr_links' AND policyname = 'project_isolation') THEN
+    CREATE POLICY project_isolation ON public.gecol_pr_links AS RESTRICTIVE FOR ALL
+      USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding()
+             OR site_id IS NULL OR public.app_site_project_visible(site_id))
+      WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding()
+             OR site_id IS NULL OR public.app_site_project_visible(site_id));
+  END IF;
 END $$;
