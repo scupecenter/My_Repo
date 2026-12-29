@@ -1513,6 +1513,20 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/assets:
+    get:
+      tags: [registers]
+      operationId: getOmOperationsAssets
+      summary: Fault asset picker for one site (REL-10, 12937)
+      description: Assets of the site for the fault form; an empty list when the site has none or the door is absent.
+      x-db-path: om_assets_for_site_json
+      parameters:
+        - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /om/operations/faults:
     post:
       tags: [registers]
@@ -1567,6 +1581,19 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/operations/pm/generate-due:
+    post:
+      tags: [registers]
+      operationId: generateOmPmDueAll
+      summary: Generate every due preventive-maintenance work order (0.15.999724)
+      description: Runs the PM due generation door once for the caller; Settings om.operations off by default (409 while off), AI can_execute=false.
+      x-db-path: om_ops_pm_generate_due
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /om/operations/pm-plans:
