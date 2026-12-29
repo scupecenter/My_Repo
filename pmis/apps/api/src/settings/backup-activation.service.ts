@@ -3,7 +3,6 @@ import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectC
 import { spawn } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
 import { request as httpsRequest } from 'node:https';
-import { isIP } from 'node:net';
 import { createHash, createSign, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
 import type { Readable } from 'node:stream';
@@ -999,7 +998,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
        '--keep-monthly', '12', '--prune'], env, FULL_COPY_TIMEOUT_MS);
     if (forget.code !== 0) throw new Error(`restic retention failed: ${(forget.err || forget.out).slice(-300)}`);
     const summary = backup.out.trim().split('\n').pop() ?? '{}';
-    let files = 0;
+    let files: number;
     try { files = Number((JSON.parse(summary) as { total_files_processed?: number }).total_files_processed ?? 0); }
     catch { files = 0; }
     return { ok: true, at: new Date().toISOString(), repository: cfg.files_repository,
@@ -1297,7 +1296,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     // run-now request can never both pass the guard and dump at the same time.
     this.running = true;
     let cfg: RuntimeJson | undefined;
-    let attempts = 0;
+    let attempts: number;
     try {
       cfg = await this.runtime();
       if (!cfg.enabled && !cfg.pitr_enabled && !cfg.files_enabled) {

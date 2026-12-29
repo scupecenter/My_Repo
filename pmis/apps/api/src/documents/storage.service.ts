@@ -198,7 +198,7 @@ export async function migrateStoredObjects(
     if (rows.length === 0) break;
     for (const row of rows) {
       total++;
-      let present = false;
+      let present: boolean;
       try { const s = await target.get(row.storage_key); s.destroy(); present = true; } catch { present = false; }
       if (!present) {
         let last: unknown;
