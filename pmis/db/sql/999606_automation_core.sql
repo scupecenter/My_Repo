@@ -847,6 +847,7 @@ BEGIN
      AND to_regclass('public.automation_flows') IS NOT NULL
      AND (position('IS DISTINCT FROM ''notify''' IN emit_def) > 0
           OR position('999606 pmo wrapper' IN emit_def) > 0) THEN
+    BEGIN
     EXECUTE $pmo$
 CREATE OR REPLACE FUNCTION public.pmo_automation_emit(p_kind text, p_subject jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $fn$
@@ -931,13 +932,21 @@ BEGIN
     'notified', notified_n, 'errors', errs);
 END $fn$ $pmo$;
     bound := bound || '"pmo_wrapper"'::jsonb;
+    EXCEPTION WHEN insufficient_privilege THEN
+      -- mig_probe / non-owner replay: the owner install binds at boot.
+      bound := bound || '"pmo_wrapper_skipped_not_owner"'::jsonb;
+    END;
   END IF;
   IF to_regprocedure('public.automation_flow_action_errs(jsonb,jsonb)') IS NOT NULL THEN
-    EXECUTE 'CREATE OR REPLACE FUNCTION public.automation_flow_action_errs(p_actions jsonb, p_trigger jsonb)
-             RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
-             SET search_path = pg_catalog, public, pg_temp
-             AS $fn$ SELECT public.automation_core_action_errs(p_actions, p_trigger) $fn$';
-    bound := bound || '"action_validator"'::jsonb;
+    BEGIN
+      EXECUTE 'CREATE OR REPLACE FUNCTION public.automation_flow_action_errs(p_actions jsonb, p_trigger jsonb)
+               RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+               SET search_path = pg_catalog, public, pg_temp
+               AS $fn$ SELECT public.automation_core_action_errs(p_actions, p_trigger) $fn$';
+      bound := bound || '"action_validator"'::jsonb;
+    EXCEPTION WHEN insufficient_privilege THEN
+      bound := bound || '"action_validator_skipped_not_owner"'::jsonb;
+    END;
   END IF;
   RETURN jsonb_build_object('bound', bound);
 END $$;
