@@ -332,6 +332,14 @@ END $$;
 UPDATE public.polymorphic_ref_registry SET enforce_mode = 'report'
  WHERE child_table = 'record_edit_presence';
 
+-- record_links is the derived link index: a dangling row is exactly what
+-- the link_orphans alert rule and register_link_orphans_json exist to
+-- report (0650), and non-enforced register links may dangle by design.
+-- Enforcing the guard here refused the index row itself, so no orphan
+-- could ever be recorded or reported.
+UPDATE public.polymorphic_ref_registry SET enforce_mode = 'report'
+ WHERE child_table = 'record_links';
+
 -- The FK closure adds sla_rules.changed_by -> users. Seeded SLA rows carry
 -- the zero system stamp, and admin_create_workflow_draft copied it verbatim
 -- into the new draft, so every draft creation died on the new FK (409).
