@@ -31,6 +31,19 @@ BEGIN
     EXECUTE 'ALTER TABLE public.cat_rls_classification OWNER TO sham_definer';
   END IF;
   EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.cat_rls_classification FROM PUBLIC, sham_app, pmis_app';
+  -- data_reset_core coverage: keep table, reset role SELECT+UPDATE.
+  DECLARE reset_roles text;
+  BEGIN
+    SELECT string_agg(quote_ident(rolname), ', ') INTO reset_roles
+      FROM pg_roles WHERE rolname IN ('sham_reset_owner', 'pmis_reset_owner');
+    IF reset_roles IS NOT NULL THEN
+      EXECUTE 'DROP POLICY IF EXISTS cat_reset ON public.cat_rls_classification';
+      EXECUTE format('CREATE POLICY cat_reset ON public.cat_rls_classification FOR SELECT TO %s USING (true)', reset_roles);
+      EXECUTE 'DROP POLICY IF EXISTS cat_reset_update ON public.cat_rls_classification';
+      EXECUTE format('CREATE POLICY cat_reset_update ON public.cat_rls_classification FOR UPDATE TO %s USING (true) WITH CHECK (true)', reset_roles);
+      EXECUTE format('GRANT SELECT, UPDATE ON public.cat_rls_classification TO %s', reset_roles);
+    END IF;
+  END;
 END $$;
 SELECT public.cat_reset_table_upsert('cat_rls_classification', 'keep', NULL, NULL, 0, NULL,
   'RLS classification catalogue is configuration (ARC-08)');

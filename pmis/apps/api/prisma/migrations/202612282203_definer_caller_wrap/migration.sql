@@ -78,6 +78,7 @@ DO $$
 DECLARE
   r record;
   core text;
+  orig_owner text;
   args text;
   call_args text;
   ret text;
@@ -85,6 +86,7 @@ DECLARE
 BEGIN
   FOR r IN
     SELECT p.oid, p.proname, p.prokind, p.proretset,
+           (SELECT rolname FROM pg_roles WHERE oid = p.proowner) AS owner_name,
            pg_get_function_identity_arguments(p.oid) AS identity_args,
            CASE WHEN p.proargmodes && ARRAY['o', 't']::"char"[]
                 THEN pg_get_function_identity_arguments(p.oid)
@@ -142,9 +144,14 @@ BEGIN
       'PERFORM public.arc19_caller_check(%L); %s END $wrap$',
       r.proname, args, ret, r.proname, body);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.identity_args);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
-      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.identity_args);
-      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', core, r.identity_args);
+    -- Preserve the original owner on wrapper and core: forcing
+    -- sham_definer broke identity/definer doors whose rights and
+    -- internal calls are keyed to pmis_identity_owner / pmis_definer
+    -- (CI: inv_accept 403, log purge null).
+    orig_owner := r.owner_name;
+    IF orig_owner IS NOT NULL THEN
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO %I', r.proname, r.identity_args, orig_owner);
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO %I', core, r.identity_args, orig_owner);
     END IF;
     DECLARE role_name text;
     BEGIN

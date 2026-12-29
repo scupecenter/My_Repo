@@ -119,6 +119,20 @@ BEGIN
       EXECUTE format('ALTER TABLE public.%I OWNER TO sham_definer', t);
     END IF;
     EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.%I FROM PUBLIC', t);
+    -- data_reset_core coverage: a keep table needs SELECT+UPDATE for the
+    -- reset role (CI shard 3, legal-hold reset check).
+    DECLARE reset_roles text;
+    BEGIN
+      SELECT string_agg(quote_ident(rolname), ', ') INTO reset_roles
+        FROM pg_roles WHERE rolname IN ('sham_reset_owner', 'pmis_reset_owner');
+      IF reset_roles IS NOT NULL THEN
+        EXECUTE format('DROP POLICY IF EXISTS cat_reset ON public.%I', t);
+        EXECUTE format('CREATE POLICY cat_reset ON public.%I FOR SELECT TO %s USING (true)', t, reset_roles);
+        EXECUTE format('DROP POLICY IF EXISTS cat_reset_update ON public.%I', t);
+        EXECUTE format('CREATE POLICY cat_reset_update ON public.%I FOR UPDATE TO %s USING (true) WITH CHECK (true)', t, reset_roles);
+        EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO %s', t, reset_roles);
+      END IF;
+    END;
   END LOOP;
 END $$;
 
@@ -365,6 +379,18 @@ BEGIN
     EXECUTE 'ALTER TABLE public.cat_table_grant OWNER TO sham_definer';
   END IF;
   EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.cat_table_grant FROM PUBLIC';
+  DECLARE reset_roles text;
+  BEGIN
+    SELECT string_agg(quote_ident(rolname), ', ') INTO reset_roles
+      FROM pg_roles WHERE rolname IN ('sham_reset_owner', 'pmis_reset_owner');
+    IF reset_roles IS NOT NULL THEN
+      EXECUTE 'DROP POLICY IF EXISTS cat_reset ON public.cat_table_grant';
+      EXECUTE format('CREATE POLICY cat_reset ON public.cat_table_grant FOR SELECT TO %s USING (true)', reset_roles);
+      EXECUTE 'DROP POLICY IF EXISTS cat_reset_update ON public.cat_table_grant';
+      EXECUTE format('CREATE POLICY cat_reset_update ON public.cat_table_grant FOR UPDATE TO %s USING (true) WITH CHECK (true)', reset_roles);
+      EXECUTE format('GRANT SELECT, UPDATE ON public.cat_table_grant TO %s', reset_roles);
+    END IF;
+  END;
 END $$;
 CREATE OR REPLACE FUNCTION public.cat_table_grant_upsert(
   p_tbl text, p_revoke_writes boolean, p_reason text)

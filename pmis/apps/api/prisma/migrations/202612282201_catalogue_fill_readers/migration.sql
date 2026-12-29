@@ -129,22 +129,40 @@ BEGIN
     ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs;
     IF jsonb_typeof(doc) = 'array' THEN
       INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
+      -- notif_catalogue rows are keyed by code: kind repeats across types
+      -- (security_alert, system, ...), so keying by kind collapsed 53
+      -- types to 42 (CI shard 1, settings-screens notification policy).
       SELECT fn, d.key, d.value, d.ord, '202612282201'
-        FROM (SELECT DISTINCT ON (coalesce(e.value ->> 'key', e.value ->> 'kind',
-                                           e.value ->> 'code', e.value ->> 'name',
-                                           e.ord::text))
-                     coalesce(e.value ->> 'key', e.value ->> 'kind', e.value ->> 'code',
-                              e.value ->> 'name', e.ord::text) AS key,
+        FROM (SELECT DISTINCT ON (CASE WHEN fn = 'notif_catalogue'
+                                       THEN coalesce(e.value ->> 'code', e.ord::text)
+                                       ELSE coalesce(e.value ->> 'key', e.value ->> 'kind',
+                                                     e.value ->> 'code', e.value ->> 'name',
+                                                     e.ord::text) END)
+                     CASE WHEN fn = 'notif_catalogue'
+                          THEN coalesce(e.value ->> 'code', e.ord::text)
+                          ELSE coalesce(e.value ->> 'key', e.value ->> 'kind',
+                                        e.value ->> 'code', e.value ->> 'name',
+                                        e.ord::text) END AS key,
                      e.value, e.ord
                 FROM jsonb_array_elements(doc) WITH ORDINALITY AS e(value, ord)
-               ORDER BY coalesce(e.value ->> 'key', e.value ->> 'kind', e.value ->> 'code',
-                                 e.value ->> 'name', e.ord::text), e.ord DESC) d
+               ORDER BY CASE WHEN fn = 'notif_catalogue'
+                             THEN coalesce(e.value ->> 'code', e.ord::text)
+                             ELSE coalesce(e.value ->> 'key', e.value ->> 'kind',
+                                           e.value ->> 'code', e.value ->> 'name',
+                                           e.ord::text) END, e.ord DESC) d
       ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs, ord = EXCLUDED.ord;
     ELSIF jsonb_typeof(doc) = 'object' THEN
       INSERT INTO public.cat_enum_item (catalogue, key, attrs, ord, added_in)
       SELECT fn, e.key, e.value, row_number() OVER (ORDER BY e.key), '202612282201'
         FROM jsonb_each(doc) AS e(key, value)
       ON CONFLICT (catalogue, key) DO UPDATE SET attrs = EXCLUDED.attrs, ord = EXCLUDED.ord;
+    END IF;
+    -- The fill must not collapse rows: reader count equals source count.
+    IF (SELECT count(*) FROM public.cat_enum_item
+         WHERE catalogue = fn AND key <> '__shape')
+       <> CASE WHEN jsonb_typeof(doc) = 'array' THEN jsonb_array_length(doc)
+               ELSE (SELECT count(*) FROM jsonb_object_keys(doc)) END THEN
+      RAISE EXCEPTION '202612282201: catalogue % fill collapsed rows', fn;
     END IF;
   END LOOP;
   IF to_regprocedure('public.outbound_event_kinds()') IS NOT NULL THEN
@@ -216,9 +234,23 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   SELECT public.cat_enum_document('system_values_catalogue')
 $$;
 CREATE OR REPLACE FUNCTION public.dashboard_settings_catalogue() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.cat_enum_document('dashboard_settings_catalogue')
-$$;
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE doc jsonb := public.cat_enum_document('dashboard_settings_catalogue');
+BEGIN
+  -- 0886: custom widget cards are live (dash_custom_cards reads the
+  -- setting), first in the list; the fill froze them out (CI shard 2,
+  -- custom-widgets catalogue). Stored duplicates of a custom code drop.
+  IF to_regprocedure('public.dash_custom_cards()') IS NOT NULL
+     AND jsonb_typeof(doc -> 'cards') = 'array' THEN
+    doc := jsonb_set(doc, '{cards}',
+      public.dash_custom_cards() || coalesce((
+        SELECT jsonb_agg(c ORDER BY o)
+          FROM jsonb_array_elements(doc -> 'cards') WITH ORDINALITY AS e(c, o)
+         WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.dash_custom_cards()) x
+                            WHERE x ->> 'code' = e.c ->> 'code')), '[]'::jsonb));
+  END IF;
+  RETURN doc;
+END $$;
 CREATE OR REPLACE FUNCTION public.ui_pref_options() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.cat_enum_document('ui_pref_options')
@@ -314,7 +346,9 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'public.cat_enum_document(text)', 'public.alert_rules_step(jsonb)',
-    'public.notif_policy_step(jsonb)', 'public.engine_steps_run(text,jsonb)'] LOOP
+    'public.notif_policy_step(jsonb)', 'public.engine_steps_run(text,jsonb)',
+    'public.ui_features_validate(jsonb)',
+    'public.dashboard_settings_catalogue()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', f);
@@ -323,6 +357,14 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
     END IF;
   END LOOP;
+END $$;
+
+DO $$
+BEGIN
+  IF to_regprocedure('public.dash_custom_cards()') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.dash_custom_cards() TO sham_definer';
+  END IF;
 END $$;
 
 -- Self-check: every reader answers, reset coverage is closed, rows exist.
