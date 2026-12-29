@@ -160,8 +160,8 @@ BEGIN
     -- The fill must not collapse rows: reader count equals source count.
     IF (SELECT count(*) FROM public.cat_enum_item
          WHERE catalogue = fn AND key <> '__shape')
-       <> CASE WHEN jsonb_typeof(doc) = 'array' THEN jsonb_array_length(doc)
-               ELSE (SELECT count(*) FROM jsonb_object_keys(doc)) END THEN
+       <> (CASE WHEN jsonb_typeof(doc) = 'array' THEN jsonb_array_length(doc)
+                ELSE (SELECT count(*) FROM jsonb_object_keys(doc)) END) THEN
       RAISE EXCEPTION '202612282201: catalogue % fill collapsed rows', fn;
     END IF;
   END LOOP;
