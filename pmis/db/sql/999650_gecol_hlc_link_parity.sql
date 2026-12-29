@@ -550,14 +550,3 @@ BEGIN
   END LOOP;
 END $$;
 
--- Project isolation (9432 pattern): site-bound table follows its site.
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-                  AND tablename = 'gecol_pr_links' AND policyname = 'project_isolation') THEN
-    CREATE POLICY project_isolation ON public.gecol_pr_links AS RESTRICTIVE FOR ALL
-      USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding()
-             OR site_id IS NULL OR public.app_site_project_visible(site_id))
-      WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding()
-             OR site_id IS NULL OR public.app_site_project_visible(site_id));
-  END IF;
-END $$;
