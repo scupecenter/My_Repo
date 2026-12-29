@@ -245,7 +245,12 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE ON archive_retention_policies TO pmis_definer;
   GRANT SELECT, INSERT ON archive_records TO pmis_definer;
   GRANT SELECT, DELETE ON public.notifications TO pmis_definer;
-  GRANT SELECT, DELETE ON public.automation_event_outbox TO pmis_definer;
+  -- automation_event_outbox is created by 4297/12734, which sort after this file on a fresh
+  -- database and make pmis_definer the table owner; grant here too when it already exists
+  -- (an upgraded database), and never fail the fresh order on its absence.
+  IF to_regclass('public.automation_event_outbox') IS NOT NULL THEN
+    GRANT SELECT, DELETE ON public.automation_event_outbox TO pmis_definer;
+  END IF;
   GRANT SELECT ON public.audit_log TO pmis_definer;
   -- audit_log_archive is created by 1844, which sorts after this file on a fresh database and
   -- itself grants SELECT, INSERT on it to pmis_definer; grant here too when it already exists
