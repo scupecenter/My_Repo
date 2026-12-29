@@ -11,7 +11,7 @@ import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { signPayload } from "./outbound.service";
-import { ErpSyncService } from "../erp-sync/erp-sync.service";
+import { ErpSyncPort } from "../common/erp-sync.port";
 import { requestPinnedHttps, resolveWebhookUrl } from "../common/pinned-https";
 import { privateDestinationTransport } from "../common/private-destinations";
 import { makeVault } from "../common/secret-vault";
@@ -51,7 +51,7 @@ export class ErpIntegrationService extends TickingJobService {
     db: DbService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
-    private readonly erpSync: ErpSyncService,
+    private readonly erpSync: ErpSyncPort,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
     super(db, "erp-integrations", config, TICK_MS);

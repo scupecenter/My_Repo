@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
+import type { ErpSyncPort } from "../common/erp-sync.port";
 import { DbDoorService } from "../platform/db-door";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
@@ -64,7 +65,7 @@ interface ErpApplyResult {
  * full state (fetch re-reads the item master, push re-sends the whole mirror).
  */
 @Injectable()
-export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
+export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy, ErpSyncPort {
   private readonly log = new Logger("erp-sync");
   private timer: NodeJS.Timeout | undefined;
   private lastRunAt = 0;
