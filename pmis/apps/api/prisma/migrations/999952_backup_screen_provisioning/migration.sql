@@ -313,8 +313,9 @@ BEGIN
     '\s*\{"group": "backup", "key": "backup\.drive_upload_enabled"[^}]*\},', '', 'g');
   def := regexp_replace(def,
     '\s*\{"group": "backup", "key": "backup\.drive_keep_copies"[^}]*\}', '', 'g');
-  -- The two rows were the last of the catalogue: drop a trailing comma
-  -- left before the closing bracket, if any.
+  -- Removing rows can leave a doubled comma where they sat between other
+  -- rows, or a trailing comma before the closing bracket: collapse both.
+  def := regexp_replace(def, '\},(\s*),', '},\1', 'g');
   def := regexp_replace(def, ',(\s*)\]''::jsonb', '\1]''::jsonb');
   EXECUTE def;
 END $$;
