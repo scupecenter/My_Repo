@@ -33051,6 +33051,69 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/security/private-destinations:
+    get:
+      tags: [settings]
+      operationId: getPrivateDestinations
+      summary: Private destination rows that open one on-premise host/CIDR through the pinned transport (INT-04)
+      description: |
+        Settings admin view only (403 `action_forbidden` otherwise). Answers the connector kinds, the
+        stored rows (host, optional port, kinds, CA, mTLS certificate, owner, expiry; the sealed mTLS
+        private key is never returned, only `has_mtls_key`) and per-kind readiness. Metadata/link-local
+        destinations stay refused under every row.
+      responses:
+        '200':
+          description: The private destination rows and readiness.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: savePrivateDestinations
+      summary: Save the private destination rows through the settings-engine door (INT-04)
+      description: |
+        Settings admin edit only (403 `action_forbidden` otherwise). Body is `{rows, reason}` with a
+        reason of 3+ characters; each row needs a host, IP or CIDR (metadata/link-local always refused,
+        422), an optional port 1-65535, kinds among the declared connector kinds and an optional expiry
+        date. An `mtls_key` is sealed on save and never returned. Writes go through the one
+        settings-engine door (reason + step-up from the registry audit policy) and answer the saved list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Saved; the private destination rows and readiness.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/security/private-destinations/test:
+    post:
+      tags: [settings]
+      operationId: testPrivateDestination
+      summary: Test one destination URL through the pinned transport (INT-04)
+      description: |
+        Settings admin view only (403 `action_forbidden` otherwise). Body is `{url, kind}`; answers
+        `{ok, detail, private_row_matched}` in words only, never an address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The test verdict.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/access-explanation:
     get:
       tags: [settings]
