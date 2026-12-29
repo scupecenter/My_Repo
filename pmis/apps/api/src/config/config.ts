@@ -381,7 +381,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   if (problems.length === 0) {
     try {
-      assertTrustBundleForBoot(trustBundle, { production: v.NODE_ENV === 'production', allowReplaceDev: v.ALLOW_REPLACE_TRUST_DEV === 'true' });
+      assertTrustBundleForBoot(trustBundle, { production: v.NODE_ENV === 'production', allowReplaceDev: v.NODE_ENV !== 'production' || v.ALLOW_REPLACE_TRUST_DEV === 'true' });
     } catch (e) { problems.push((e as Error).message); }
   }
   if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((x) => `  ${x}`).join('\n')}`);

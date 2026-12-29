@@ -36,7 +36,7 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   configureTrustAnchors(config.trustAnchors ?? {});
   // ARC-21: production boot refuses an empty/REPLACE trust bundle.
   assertTrustBundleForBoot(config.trustAnchors?.trustBundle ?? null,
-    { production: config.nodeEnv === 'production', allowReplaceDev: config.trustAnchors?.allowReplaceTrustDev === true });
+    { production: config.nodeEnv === 'production', allowReplaceDev: config.nodeEnv !== 'production' || config.trustAnchors?.allowReplaceTrustDev === true });
   configureScanConfig(config.scan);
   configureAiOperatorEnvLock(config.aiOperatorEnvLock ?? {});
   configureOcrLangPath(config.ocrLangPath);
