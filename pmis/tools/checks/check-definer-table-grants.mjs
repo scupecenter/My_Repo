@@ -108,7 +108,9 @@ function main() {
     const mirror = readFileSync(join(root, 'db/sql', `${name}.sql`), 'utf8');
     if (mig !== mirror) { console.error('wave0 grant migration mirror differs'); process.exit(1); }
     for (const needle of ['GRANT SELECT ON public.sso_signin_proofs TO sham_identity_owner',
-                          "relkind IN ('r', 'p')", 'has_any_column_privilege', 'GRANT EXECUTE ON FUNCTION %s TO sham_definer']) {
+                          "relkind IN ('r', 'p')", 'has_any_column_privilege', 'GRANT EXECUTE ON FUNCTION %s TO sham_definer',
+                          'derived grants for every non-superuser definer owner',
+                          'GRANT EXECUTE ON FUNCTION %s TO %I']) {
       if (!mig.includes(needle)) { console.error(`wave0 grant migration missing: ${needle}`); process.exit(1); }
     }
     console.log('definer owner grants: static fixer present (set DEFINER_GRANTS_DATABASE_URL for the live check)');

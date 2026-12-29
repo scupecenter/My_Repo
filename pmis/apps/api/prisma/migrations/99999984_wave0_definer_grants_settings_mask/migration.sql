@@ -445,3 +445,68 @@ BEGIN
     GRANT SELECT ON public.audit_log, public.settings_registry TO sham_definer;
   END IF;
 END $$;
+
+-- ARC-02 tail: derived grants for every non-superuser definer owner, not only
+-- sham_definer. The block above missed owners such as sham_identity_owner
+-- (admin_allow_sso_link calling notify_admins/wfe_err1, the absence-delegation
+-- doors calling absence_delegation_sync/_cancel) and doors still owned by a
+-- pre-rename alias at apply time (intfw_inbound_key_delete deleting from
+-- inbound_keys): ren_sham_sweep() in app_grants.sql copies alias grants to the
+-- sham_* role and reassigns ownership, but a grant that never existed cannot
+-- be copied, so the live gate still reported those 5 missing pairs. Granting
+-- to whichever role owns each definer body at apply time covers both the
+-- already-swept database (sham_* owner) and the fresh one (alias owner, swept
+-- afterwards). Exactly the verb each body uses, plus callee EXECUTE.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    WITH bodies AS (
+      SELECT pg_get_userbyid(p.proowner) AS owner, p.prosrc
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
+        JOIN pg_roles ro ON ro.oid = p.proowner AND NOT ro.rolsuper
+       WHERE p.prosecdef AND p.prokind = 'f'
+    ), refs AS (
+      SELECT DISTINCT owner, upper(m[1]) AS verb, lower(m[2]) AS tbl
+        FROM bodies b,
+             LATERAL regexp_matches(b.prosrc,
+               '(?i)\m(insert\s+into|update|delete\s+from|from|join)\s+(?:only\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?', 'g') AS m
+    ), mapped AS (
+      SELECT owner,
+             CASE WHEN verb LIKE 'INSERT%' THEN 'INSERT'
+                  WHEN verb LIKE 'DELETE%' THEN 'DELETE'
+                  WHEN verb = 'UPDATE' THEN 'UPDATE' ELSE 'SELECT' END AS verb, tbl
+        FROM refs
+    )
+    SELECT mapped.owner, mapped.verb, mapped.tbl FROM mapped
+      JOIN pg_class c ON c.relname = mapped.tbl AND c.relkind IN ('r', 'p')
+      JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+     WHERE NOT has_table_privilege(mapped.owner, c.oid, mapped.verb)
+       AND CASE WHEN mapped.verb = 'DELETE' THEN true
+                ELSE NOT has_any_column_privilege(mapped.owner, c.oid, mapped.verb) END
+  LOOP
+    EXECUTE format('GRANT %s ON public.%I TO %I', r.verb, r.tbl, r.owner);
+  END LOOP;
+  FOR r IN
+    WITH bodies AS (
+      SELECT pg_get_userbyid(p.proowner) AS owner, p.prosrc
+        FROM pg_proc p
+        JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
+        JOIN pg_roles ro ON ro.oid = p.proowner AND NOT ro.rolsuper
+       WHERE p.prosecdef AND p.prokind = 'f'
+    ), calls AS (
+      SELECT DISTINCT owner, lower(m[1]) AS fn
+        FROM bodies b,
+             LATERAL regexp_matches(b.prosrc, '(?i)(?:public\.)?([a-z_][a-z0-9_]*)\s*\(', 'g') AS m
+    )
+    SELECT c.owner, p.oid::regprocedure::text AS sig
+      FROM calls c
+      JOIN pg_proc p ON p.proname = c.fn
+      JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
+     WHERE p.prokind = 'f' AND pg_get_userbyid(p.proowner) <> c.owner
+       AND NOT has_function_privilege(c.owner, p.oid, 'EXECUTE')
+  LOOP
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I', r.sig, r.owner);
+  END LOOP;
+END $$;
