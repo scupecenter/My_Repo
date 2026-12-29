@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -36,7 +36,14 @@ const reason = 'jira sync test';
 function signedPost(path: string, payload: Record<string, unknown>, secret: string | null = SECRET, delivery?: string) {
   const raw = JSON.stringify(payload);
   const req = request(app.getHttpServer()).post(`${API}${path}`).set('Content-Type', 'application/json');
-  if (secret !== null) req.set('X-Signature', createHmac('sha256', secret).update(raw).digest('hex'));
+  if (secret !== null) {
+    // ARCH46-27: a fresh signature is required by default; sign
+    // `<timestamp>.<nonce>.<raw body>` with a unique nonce per delivery.
+    const ts = String(Math.floor(Date.now() / 1000));
+    const nonce = randomUUID().replace(/-/g, '');
+    req.set('X-Webhook-Timestamp', ts).set('X-Webhook-Nonce', nonce)
+      .set('X-Signature', createHmac('sha256', secret).update(`${ts}.${nonce}.`).update(raw).digest('hex'));
+  }
   if (delivery) req.set('X-Delivery-Id', delivery);
   return req.send(raw);
 }
