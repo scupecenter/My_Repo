@@ -947,7 +947,7 @@ DO $$ BEGIN
                     AND pg_get_constraintdef(oid) NOT LIKE '%5 minutes%') THEN
     ALTER TABLE public.job_registry DROP CONSTRAINT job_registry_cadence_check;
     ALTER TABLE public.job_registry ADD CONSTRAINT job_registry_cadence_check
-      CHECK (cadence IN ('5 minutes', 'hourly', 'daily', 'weekly'));
+      CHECK (cadence IN ('minutes', '5 minutes', 'hourly', 'daily', 'weekly'));
   END IF;
 END $$;
 INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES

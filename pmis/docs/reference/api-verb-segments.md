@@ -47,7 +47,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `generate` | 4 | `POST /library/forms/:id/generate`, `POST /admin/web-push/generate` (VAPID generation, item 23) |
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
-| `dispatch` | 3 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job) |
+| `dispatch` | 4 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job), `POST /warehouse/om/work-orders/:id/dispatch` (O&M work-order dispatch, #4463) |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |
