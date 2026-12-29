@@ -79,7 +79,7 @@ describe('activation settings', () => {
     // and AAD) still reads back, so the stored vendor-key format is unchanged.
     stored = { enabled: true, public_key_enc: encryptSecret(
       parseEncKey('a'.repeat(64))!, 'license:vendor_key', Buffer.from(pem)) };
-    expect(await service.vendorKeyPem()).toBe(pem.trim()); // save schema trims the PEM
+    expect(await service.vendorKeyPem()).toBe(pem); // legacy seal reads back byte-exact
   });
 
   it('tests a language pack and rejects unbalanced placeholders', async () => {
