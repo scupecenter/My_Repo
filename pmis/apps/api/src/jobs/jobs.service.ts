@@ -124,7 +124,6 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private jiraSyncTimer: NodeJS.Timeout | undefined;
   private minuteTicks = 0;
   private jiraSyncInflight: Promise<Record<string, unknown> | null> | undefined;
-  private omSlaTimer: NodeJS.Timeout | undefined;
   private omSlaInflight: Promise<Record<string, unknown> | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
   private stopped = false;
@@ -165,11 +164,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       this.minuteTicks += 1;
       void this.automationEventBusTick().catch(() => undefined);
       if (this.minuteTicks % (JIRA_SYNC_TICK_MS / EVENT_BUS_TICK_MS) === 0) void this.runJiraSyncTick();
+      // AUTO-08 (12840): the O&M SLA sweep rides the same wheel every 5 minutes.
+      if (this.minuteTicks % (OM_SLA_TICK_MS / EVENT_BUS_TICK_MS) === 0) void this.runOmSlaTick();
     }, EVENT_BUS_TICK_MS);
     this.jiraSyncTimer.unref();
     void this.runJiraSyncTick();
-    this.omSlaTimer = setInterval(() => void this.runOmSlaTick(), OM_SLA_TICK_MS);   // AUTO-08 (12840): O&M SLA sweep, every 5 minutes
-    this.omSlaTimer.unref();
     void this.runOmSlaTick();
   }
 
@@ -182,8 +181,6 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (this.jiraSyncTimer) clearInterval(this.jiraSyncTimer);
     this.jiraSyncTimer = undefined;
     if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(() => undefined);
-    if (this.omSlaTimer) clearInterval(this.omSlaTimer);
-    this.omSlaTimer = undefined;
     if (this.omSlaInflight) await this.omSlaInflight.catch(() => undefined);
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;

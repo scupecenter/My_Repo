@@ -506,12 +506,18 @@ export class OmConnectorIngestService implements OnApplicationBootstrap, OnModul
   /* ---------- actual linking: listeners / polling / consumer worker ---------- */
   onApplicationBootstrap(): void {
     if (!this.appConfig.jobsEnabled) return;
-    this.timer = setInterval(() => void this.reconcile(), 30000);
-    this.timer.unref();
+    this.scheduleReconcile();
     void this.reconcile();
   }
+  private scheduleReconcile(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      void this.reconcile().finally(() => this.scheduleReconcile());
+    }, 30000);
+    this.timer.unref();
+  }
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) clearTimeout(this.timer);
     this.udpSyslog?.close(); this.udpTrap?.close(); this.tcpSyslog?.close();
     this.mqttSock?.destroy();
   }
