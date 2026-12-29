@@ -380,6 +380,20 @@ BEGIN
   END LOOP;
 END $$;
 
+-- automation_tail_bind deletes the automation.actions setting as its owner
+-- (sham_definer); the definer roles hold SELECT/INSERT/UPDATE on settings
+-- from earlier migrations but never DELETE, so a fresh install died here
+-- with permission denied for table settings. Grant the one missing right.
+DO $$ DECLARE r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_definer','pmis_definer'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r)
+       AND to_regclass('public.settings') IS NOT NULL THEN
+      EXECUTE format('GRANT SELECT, DELETE ON public.settings TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
+
 -- Upgrade installs drop now; fresh installs drop at API boot.
 SELECT public.automation_tail_bind();
 
