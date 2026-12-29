@@ -1213,6 +1213,8 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     // saved: the configuration is never enabled before provisioning and
     // its recording have both succeeded.
     const before = await this.runtime();
+    const pitrSealed = b.pitr_s3_secret_key ? this.seal(b.pitr_s3_secret_key) : '';
+    const pitrClear = b.pitr_clear_s3_secret ?? false;
     const saveAll = (enabled: boolean, pitrEnabled: boolean, filesEnabled: boolean, atVersion: number | null) =>
       this.door.queryRows<{ j: Omit<ActivationJson, 'restore_drill_available' | 'restore_drill_detail'> }[]>(Prisma.sql`
       SELECT backup_activation_save_all(${JSON.stringify({
@@ -1225,8 +1227,8 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
         pitr_enabled: pitrEnabled, pitr_repo1: b.pitr_repo1, pitr_repo2: b.pitr_repo2,
         pitr_weekly_repo: b.pitr_weekly_repo, pitr_monthly_repo: b.pitr_monthly_repo,
         pitr_s3_access_key: b.pitr_s3_access_key,
-        pitr_s3_secret_enc: b.pitr_s3_secret_key ? this.seal(b.pitr_s3_secret_key) : '',
-        pitr_clear_s3_secret: b.pitr_clear_s3_secret ?? false,
+        pitr_s3_secret_enc: pitrSealed,
+        pitr_clear_s3_secret: pitrClear,
         pitr_sftp_host_fingerprints: b.pitr_sftp_host_fingerprints,
         files_enabled: filesEnabled, files_repository: b.files_repository,
         files_password_enc: b.files_password ? this.seal(b.files_password) : '',

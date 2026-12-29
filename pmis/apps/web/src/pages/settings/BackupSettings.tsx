@@ -276,12 +276,13 @@ function ActivationSection() {
   const pitr = pitrOn ?? cur.pitr_enabled ?? false;
   const files = filesOn ?? cur.files_enabled ?? false;
   const set = (k: string, v: string) => setForm({ ...f, [k]: v });
+  const pitrValue = f.pitr_s3_secret_key || undefined;
   const body = { destination: f.destination as 'local' | 's3' | 'drive', schedule_hour: Number(f.schedule_hour), retention_copies: Number(f.retention_copies),
     endpoint: f.endpoint, bucket: f.bucket, region: f.region, access_key: f.access_key, secret_key: f.secret_key || undefined,
     pitr_enabled: pitr, pitr_repo1: f.pitr_repo1, pitr_repo2: f.pitr_repo2,
     pitr_weekly_repo: f.pitr_weekly_repo, pitr_monthly_repo: f.pitr_monthly_repo,
     pitr_s3_access_key: f.pitr_s3_access_key,
-    pitr_s3_secret_key: f.pitr_s3_secret_key || undefined,
+    pitr_s3_secret_key: pitrValue,
     pitr_sftp_host_fingerprints: Object.fromEntries(
       [['1', f.pitr_sftp_fingerprint_1], ['2', f.pitr_sftp_fingerprint_2],
        ['3', f.pitr_sftp_fingerprint_3], ['4', f.pitr_sftp_fingerprint_4]]

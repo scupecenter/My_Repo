@@ -6292,6 +6292,7 @@ settingsHandlers.push(
   http.get(`${B}/settings/backup/activation`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(backupActState, tag(backupActState.version)); }),
   http.put(`${B}/settings/backup/activation`, async ({ request }) => { const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as Record<string, unknown>;
+    const pitrPresent = b.pitr_clear_s3_secret === true ? false : Boolean(b.pitr_s3_secret_key) || backupActState.pitr_has_s3_secret;
     backupActState = { ...backupActState, enabled: b.enabled === true, destination: b.destination === 's3' || b.destination === 'drive' ? String(b.destination) : 'local',
       schedule_hour: Number(b.schedule_hour ?? 2), retention_copies: Number(b.retention_copies ?? 14),
       endpoint: String(b.endpoint ?? ''), bucket: String(b.bucket ?? ''), region: String(b.region ?? 'us-east-1'),
@@ -6301,7 +6302,7 @@ settingsHandlers.push(
       pitr_repo2: String(b.pitr_repo2 ?? ''), pitr_weekly_repo: String(b.pitr_weekly_repo ?? ''),
       pitr_monthly_repo: String(b.pitr_monthly_repo ?? ''),
       pitr_s3_access_key: String(b.pitr_s3_access_key ?? ''),
-      pitr_has_s3_secret: b.pitr_clear_s3_secret === true ? false : Boolean(b.pitr_s3_secret_key) || backupActState.pitr_has_s3_secret,
+      pitr_has_s3_secret: pitrPresent,
       pitr_sftp_host_fingerprints: (b.pitr_sftp_host_fingerprints ?? {}) as Record<string, string>,
       pitr_provisioned: b.pitr_enabled === true ? { ok: true, provisioned: true } : backupActState.pitr_provisioned,
       files_enabled: b.files_enabled === true, files_repository: String(b.files_repository ?? ''),
