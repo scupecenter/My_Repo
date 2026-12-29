@@ -296,8 +296,14 @@ describe('pbx integration (999989)', () => {
     expect(due.rows[0].due).toBe(true);
 
     // The one outbox carries the applied status, ids only, no secret/numbers.
+    // The drain may already have processed (and removed) the outbox row;
+    // the journal is the durable record that the status entered the one outbox.
     const outbox = await db.query(
-      "SELECT subject FROM automation_event_outbox WHERE source = 'pbx' ORDER BY created_at DESC LIMIT 5");
+      `SELECT subject FROM automation_event_outbox WHERE source = 'pbx'
+       UNION ALL
+       SELECT jsonb_build_object('subject_key', subject_key, 'event', event)
+         FROM automation_event_journal WHERE source = 'pbx'
+       LIMIT 5`);
     expect(outbox.rows.length).toBeGreaterThanOrEqual(1);
     expect(JSON.stringify(outbox.rows)).not.toContain(API_TOKEN);
     expect(JSON.stringify(outbox.rows)).not.toContain('+218920000000');
