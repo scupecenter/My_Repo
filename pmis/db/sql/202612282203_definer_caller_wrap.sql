@@ -5,13 +5,23 @@
 -- signed-context caller check (definer_door_guard 'signed': a context only
 -- the API process can sign, or the migration session) before calling the
 -- core. The 'signed' tier is the 9998 producer/pre-login door: these
--- remaining writers include pre-login and internal-producer doors (sign-in
--- block, trial enforcement) that run before any actor exists, so the
--- 'user' tier refused every login (API shard 1: login 403). A bare
--- app-role session still cannot call them; authorization stays in the
--- API layer and the function body. Identity doors (auth_*/idm_*) are pre-login by design
--- and are not wrapped. No stored body is read or rewritten: the wrapper is
--- generated from pg_proc signature metadata only.
+-- remaining writers include pre-login doors (sign-in block, trial
+-- enforcement) that run before any actor exists, so the 'user' tier
+-- refused every login (API shard 1: login 403). A bare app-role session
+-- still cannot call them; authorization stays in the API layer and the
+-- function body. Identity doors (auth_*/idm_*) are pre-login by design
+-- and are not wrapped. Two sets are not wrapped, by proof from CI:
+-- (1) internal-only functions (EXECUTE revoked from the app roles, held
+-- by definer roles only, e.g. mina_apply_batch, hmm_restore_task,
+-- connect_advanced_defaults): the grant is their caller check, and
+-- wrapping re-granted them to sham_app and broke definer chains.
+-- (2) context-free producer doors the API calls on the plain client
+-- with no signed context by design (rate limiter rl_*, autocommit log
+-- writers sec_log_write/log_system_write, storage_meta_put): a signed
+-- guard refused every login (rl_hit) and every storage write. Their
+-- caller check is the EXECUTE grant, normalised below to the app
+-- roles only (PUBLIC revoked). No stored body is read or rewritten:
+-- the wrapper is generated from pg_proc signature metadata only.
 -- Mirror: db/sql/202612282203_definer_caller_wrap.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
@@ -25,6 +35,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
      AND p.prorettype <> 'trigger'::regtype
      AND p.proname !~ '_(arc19_core)$'
      AND p.proname !~ '^(auth_|idm_)'
+     AND p.proname NOT IN ('rl_hit', 'rl_fail_add', 'rl_reset', 'rl_sweep',
+                           'sec_log_write', 'log_system_write', 'storage_meta_put')
+     AND (has_function_privilege('sham_app', p.oid, 'EXECUTE')
+          OR has_function_privilege('pmis_app', p.oid, 'EXECUTE'))
      AND p.prosrc ~* '\m(INSERT\s+INTO|UPDATE\s+[a-z0-9_.]+\s+SET|DELETE\s+FROM)\M'
      AND p.prosrc !~* '\m(app_actor|app_ctx_user|app_is_seeding|app_has_session|calc_require_admin|definer_door_guard|[a-z0-9_]*_require(_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\('
      AND p.prosrc !~ '--\s*grant-gate:'
@@ -57,6 +71,10 @@ BEGIN
        AND p.prorettype <> 'trigger'::regtype
        AND p.proname !~ '_(arc19_core)$'
        AND p.proname !~ '^(auth_|idm_)'
+       AND p.proname NOT IN ('rl_hit', 'rl_fail_add', 'rl_reset', 'rl_sweep',
+                             'sec_log_write', 'log_system_write', 'storage_meta_put')
+       AND (has_function_privilege('sham_app', p.oid, 'EXECUTE')
+            OR has_function_privilege('pmis_app', p.oid, 'EXECUTE'))
        AND p.prosrc ~* '\m(INSERT\s+INTO|UPDATE\s+[a-z0-9_.]+\s+SET|DELETE\s+FROM)\M'
        AND p.prosrc !~* '\m(app_actor|app_ctx_user|app_is_seeding|app_has_session|calc_require_admin|definer_door_guard|[a-z0-9_]*_require(_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\('
        AND p.prosrc !~ '--\s*grant-gate:'
@@ -99,9 +117,37 @@ BEGIN
       EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.identity_args);
       EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', core, r.identity_args);
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_app', r.proname, r.identity_args);
-    END IF;
+    DECLARE role_name text;
+    BEGIN
+      FOREACH role_name IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer',
+                                       'sham_identity_owner', 'pmis_identity_owner',
+                                       'sham_reset_owner', 'pmis_reset_owner',
+                                       'sham_migrator', 'pmis_migrator'] LOOP
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
+          EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO %I', r.proname, r.identity_args, role_name);
+        END IF;
+      END LOOP;
+    END;
+  END LOOP;
+END $$;
+
+-- Context-free producer doors: the EXECUTE grant is the caller check.
+-- PUBLIC revoked; the app roles only.
+DO $$
+DECLARE f record; role_name text;
+BEGIN
+  FOR f IN
+    SELECT p.oid::regprocedure AS sig
+      FROM pg_proc p JOIN pg_namespace ns ON ns.oid = p.pronamespace AND ns.nspname = 'public'
+     WHERE p.proname IN ('rl_hit', 'rl_fail_add', 'rl_reset', 'rl_sweep',
+                         'sec_log_write', 'log_system_write', 'storage_meta_put')
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f.sig);
+    FOREACH role_name IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I', f.sig, role_name);
+      END IF;
+    END LOOP;
   END LOOP;
 END $$;
 
