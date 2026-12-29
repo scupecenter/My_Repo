@@ -750,29 +750,6 @@ Open the app or reply to this email to answer.
     }
   }
 
-  /** 0165: the SLA escalation ladder, notify only: one in-app notification per person and task for the escalation role of an overdue task's SLA rule. A failure is logged and leaves the other steps alone. */
-  private async slaEscalations(): Promise<number> {
-    if (!(await this.jobEnabled('sla_escalation'))) return 0;
-    const run = await this.runs.start('sla_escalation');
-    try {
-      const n = await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.sla_escalation')) AS ok`;
-        if (!lock[0]?.ok) return null;
-        await this.runs.context(tx, 'sla_escalation');
-        const r = await tx.$queryRaw<{ n: number }[]>`SELECT sla_escalation_notify() AS n`;
-        return Number(r[0]?.n ?? 0);
-      }, { maxWait: 10_000, timeout: 60_000 });
-      await this.runs.finish(run, n === null ? 'skipped' : 'ok', n, null, n === null ? { reason: 'locked' } : null);
-      return n ?? 0;
-    } catch (e) {
-      const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      await this.runs.finish(run, 'failed', null, message);
-      this.log.warn(`sla escalation failed: ${message}`);
-      await this.syslog.write('error', 'sla escalation failed', { error: message });
-      return 0;
-    }
-  }
-
   /**
    * Q245 (migration 0067): the setting calendar.official_confirmed goes back to false when a new year began (1 January, Africa/Tripoli), so the "calendar not
    * confirmed" banner returns until the new year's dates are confirmed. A job of its own: its own job_runs row `calendar_year_reset` (rows = 1 when it reset)

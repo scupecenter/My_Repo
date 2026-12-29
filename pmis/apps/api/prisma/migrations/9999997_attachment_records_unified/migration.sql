@@ -189,9 +189,14 @@ BEGIN
 END $$;
 
 -- The sync trigger / register door / retention sweep run as
--- pmis_definer (BYPASSRLS, but table grants are still required);
+-- sham_definer (BYPASSRLS, but table grants are still required);
 -- attachment_enqueue (9999995) reads the owner registry the same way.
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON public.attachment_records
+      TO sham_definer;
+    GRANT SELECT ON public.attachment_owner_registry TO sham_definer;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     GRANT SELECT, INSERT, UPDATE, DELETE ON public.attachment_records
       TO pmis_definer;
@@ -207,10 +212,15 @@ BEGIN
     'attachment_engine_register(text,text,text,text,text,bigint,text)',
     'attachment_retention_sweep()'
   ] LOOP
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
+    END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
     END IF;

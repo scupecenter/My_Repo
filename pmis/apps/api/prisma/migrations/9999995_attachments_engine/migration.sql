@@ -56,14 +56,26 @@ END $$;
 
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    ALTER FUNCTION public.attachment_enqueue(text,text,jsonb,text) OWNER TO sham_definer;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     ALTER FUNCTION public.attachment_enqueue(text,text,jsonb,text) OWNER TO pmis_definer;
   END IF;
 END $$;
 REVOKE ALL ON FUNCTION public.attachment_enqueue(text,text,jsonb,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.attachment_enqueue(text,text,jsonb,text) TO pmis_definer;
 DO $$
 BEGIN
+  -- sham_app is the real API role since the 8853 rename; pmis_app is the
+  -- kept alias. Grant both where they exist (see 9999993).
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT EXECUTE ON FUNCTION public.attachment_enqueue(text,text,jsonb,text) TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    GRANT EXECUTE ON FUNCTION public.attachment_enqueue(text,text,jsonb,text) TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.attachment_enqueue(text,text,jsonb,text) TO sham_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.attachment_enqueue(text,text,jsonb,text) TO pmis_app;
   END IF;

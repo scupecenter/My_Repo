@@ -291,9 +291,22 @@ BEGIN
   RETURN nxt;
 END $$;
 
--- The definer doors write their own state tables as pmis_definer
--- (BYPASSRLS, but table grants are still required).
+-- The definer doors write their own state tables as sham_definer
+-- (BYPASSRLS, but table grants are still required). The API connects as
+-- sham_app since the 8853 rename: granting EXECUTE only to the pmis_app
+-- alias left escalation_engine_tick permission-denied for the real
+-- caller, so the unified tick silently returned 0 (API shard 1 job
+-- 162452091819). Grant both names where the roles exist; owner prefers
+-- sham_definer.
 DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT, INSERT, UPDATE ON public.escalation_events,
+      public.job_schedule_state TO sham_definer;
+    GRANT SELECT ON public.retention_policies TO sham_definer;
+    IF to_regclass('public.legal_holds') IS NOT NULL THEN
+      GRANT SELECT ON public.legal_holds TO sham_definer;
+    END IF;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     GRANT SELECT, INSERT, UPDATE ON public.escalation_events,
       public.job_schedule_state TO pmis_definer;
@@ -315,8 +328,15 @@ BEGIN
     'job_claim(text,int,int)',
     'job_complete(text,text,text)'
   ] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app', f);
+    END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
     END IF;
