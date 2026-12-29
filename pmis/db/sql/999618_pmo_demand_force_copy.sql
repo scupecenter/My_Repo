@@ -139,3 +139,19 @@ BEGIN
     'headroom', CASE WHEN ceiling IS NULL THEN NULL ELSE ceiling - committed END,
     'decision_source', d.decision_source, 'governance_decision_id', d.governance_decision_id);
 END $$;
+
+-- EXECUTE for the new 3-argument overload: 9998 (which sorts after 999618)
+-- revokes PUBLIC on pmo_demand_create_project, so without named grants the
+-- 2-argument wrapper (owner sham_definer, called by the accept trigger) and
+-- the API role (manual create-project door) both get permission denied and
+-- every demand accept answers 403. Named grants survive the PUBLIC revoke.
+DO $$
+DECLARE r text;
+BEGIN
+  REVOKE ALL ON FUNCTION public.pmo_demand_create_project(uuid, uuid, boolean) FROM PUBLIC;
+  FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.pmo_demand_create_project(uuid, uuid, boolean) TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
