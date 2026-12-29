@@ -1,11 +1,6 @@
 #!/usr/bin/env node
 // ARC-02 gate: every non-superuser SECURITY DEFINER function owner must hold the table verb its body
 // uses (FROM/JOIN=SELECT, INSERT INTO, UPDATE, DELETE FROM) and EXECUTE on public functions it calls.
-// Privilege checks take the pg_class oid from the JOIN, never the extracted name:
-// a body can name a dropped/view/false-positive relation (app_user_delegations,
-// ON CONFLICT DO UPDATE SET -> 'set'), and has_table_privilege(owner, 'public.'||tbl)
-// raises 'relation does not exist' when the planner evaluates it before the
-// existence filter. The JOIN drops those rows without resolving the name.
 // Live mode: set DEFINER_GRANTS_DATABASE_URL (or DATABASE_URL) to a migrated database after
 // app_grants.sql; the check runs the SQL below through psql and fails on any missing pair.
 // Static mode (no URL): proves the wave-0 grant migration and its mirror carry the derived-grant
@@ -51,7 +46,7 @@ SELECT proname || ' owner=' || owner || ' missing ' || verb || ' on ' || tbl
   JOIN pg_class c ON c.relname = mapped.tbl AND c.relkind IN ('r', 'p')
   JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
  WHERE NOT has_table_privilege(owner, c.oid, verb)
-   AND NOT has_any_column_privilege(owner, c.oid, verb)
+   AND (verb = 'DELETE' OR NOT has_any_column_privilege(owner, c.oid, verb))
 UNION ALL
 SELECT b.proname || ' owner=' || b.owner || ' missing EXECUTE on ' || p.oid::regprocedure::text
   FROM bodies b,
