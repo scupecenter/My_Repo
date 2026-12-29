@@ -1,13 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { z } from 'zod';
-import { parseEncKey } from '../../common/totp';
 import { ProblemException, problems } from '../../common/problem';
 import { parse } from '../../common/zod';
 import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbDoorService } from '../../platform/db-door';
 import { applyContext, jobContext } from '../../common/context';
-import { makeVault, Vault } from './secret-vault';
+import { vaultForConfig, Vault } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
@@ -250,7 +249,7 @@ export class IntegrationFrameworkService {
   ) {}
 
   private vault(): Vault {
-    return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey));
+    return vaultForConfig(this.config);
   }
 
   private async door(sql: Prisma.Sql): Promise<Json> {
