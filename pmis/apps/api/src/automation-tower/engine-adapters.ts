@@ -167,6 +167,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   om_pm_generate: 'daily PM generation tick owns its catch-up (12840)',
   om_permits_expiry: 'daily lease/permit expiry tick (12840)',
   om_telemetry: 'hourly telemetry degradation tick (12840)',
+  material_replenishment: 'daily shortage-to-PR tick owns its drafts, setting-gated',
 };
 
 /** Retryable = registered in job_registry AND backed by a real runner. */
