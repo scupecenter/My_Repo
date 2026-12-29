@@ -40,6 +40,14 @@
     "policy_confirm": "يحتاج تأكيدًا",
     "policy_sensitive": "حساس، مخفي",
     "complete": "الاكتمال: كل مفتاح مسجل بباب مالك وشاشة.",
-    "incomplete": "الاكتمال: {{missing}} غير مسجل، {{owner}} بلا باب مالك، {{screen}} بلا شاشة، {{noScreen}} بلا شاشة مخصصة."
+    "incomplete": "الاكتمال: {{missing}} غير مسجل، {{owner}} بلا باب مالك، {{screen}} بلا شاشة، {{noScreen}} بلا شاشة مخصصة.",
+    "coverage": "التسميات {{labelled}}/{{total}} · الشاشات {{screened}} · المحروسة {{guarded}} · triggers الحراسة المركزية {{triggers}}",
+    "engine_keys": "مفاتيح المحرك: {{total}} مسجلًا، {{guarded}} محروسًا بالترجر المركزي.",
+    "engine_matrix": "مصفوفة المفاتيح: {{total}} مفتاحًا في {{domains}} مجالًا، {{missingOwner}} بلا باب مالك.",
+    "engine_where_used": "أين يُستخدم: {{used}} من {{total}} مفتاحًا يعلن مستهلكًا.",
+    "engine_constants": "الثوابت الرئيسية: {{total}} مجموعة، التجاوز مشغّل في {{override}}.",
+    "engine_search": "بحث المحرك يطابق {{n}} مفتاحًا.",
+    "rollback_layer": "التراجع عن هذه الطبقة",
+    "rollback_note": "التراجع يمسح هذه الطبقة عبر باب المحرك؛ ويرجع الحل إلى الطبقة التالية، ثم افتراضي السجل."
   }
 }
