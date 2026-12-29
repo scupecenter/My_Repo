@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
+  settingsTables: 19, // 18 measured on main 9eedca3a + 1 in #4535 (SET-05, decision 806): settings_credential_rotations (12930) records credential rotations so rotated keys leave the health list while append-only audit rows stay untouched; it is rotation closure state, not a settings key store, and no existing table holds it; shrink-only from here
   distinctTriggers: 793, // 790 base + 3 in #4526 (zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg: the automation-expansion emitters through automation_emit_event); measured 793 by RLS heavy job 162026989145; delete down in the union with #4529 (-374 settings guard triggers)
-  controllerRoutes: 3065, // measured 3061 on main 6da8fde545bb (#4527 baseline) + 4 in #4528 (items 334+335): GET /engines/switches, GET /engines/search/coverage, POST /engines/search/expand, POST /engines/platform/test-matrix/evaluate are the production readers of the orphan settings; shrink-only from here
+  controllerRoutes: 3068, // 3065 measured on main 9eedca3a + 3 in #4535 (SET-05, decision 806): GET /settings/credential-rotation-health, GET /settings/security/preflight, POST /settings/credential-rotation/record are the production doors behind SettingsHealth (separated admin.settings permissions, metadata only); shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

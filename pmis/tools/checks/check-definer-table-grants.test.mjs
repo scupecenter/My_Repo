@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { aliasRolesIn, checkGuardedMigrations, isGuardedMigrationName } from './check-definer-table-grants.mjs';
+import { aliasRolesIn, checkGuardedMigrations, isGuardedMigrationName, MISSING_SQL } from './check-definer-table-grants.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 test('static mode passes on this tree and the live SQL filters relkind r/p', async () => {
@@ -54,4 +54,15 @@ test('only guarded migrations are scanned for alias roles (ARC-04)', () => {
   assert.equal(problems.length, 2);
   assert.match(problems[0], /^202612281800_bad: names alias role\(s\) pmis_definer;/);
   assert.match(problems[1], /^99999991_also_bad: names alias role\(s\) pmis_migrator;/);
+});
+
+test('live SQL checks privileges by pg_class oid, never by extracted name', () => {
+  // Regression: API shard 3 job 162452909425 died with
+  // relation "public.app_user_delegations" does not exist because
+  // has_table_privilege(owner, 'public.' || tbl, verb) was evaluated for a
+  // name with no live r/p relation. The JOIN must supply the oid.
+  assert.match(MISSING_SQL, /JOIN pg_class c ON c\.relname = mapped\.tbl AND c\.relkind IN \('r', 'p'\)/);
+  assert.match(MISSING_SQL, /has_table_privilege\(owner, c\.oid, verb\)/);
+  assert.match(MISSING_SQL, /has_any_column_privilege\(owner, c\.oid, verb\)/);
+  assert.doesNotMatch(MISSING_SQL, /'public\.' \|\| tbl/);
 });
