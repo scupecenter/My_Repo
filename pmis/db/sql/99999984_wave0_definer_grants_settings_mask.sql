@@ -83,14 +83,14 @@ BEGIN
         FROM bodies b,
              LATERAL regexp_matches(b.prosrc, '(?i)(?:public\.)?([a-z_][a-z0-9_]*)\s*\(', 'g') AS m
     )
-    SELECT p.oid AS sig
+    SELECT p.oid::regprocedure::text AS sig
       FROM calls c
       JOIN pg_proc p ON p.proname = c.fn
       JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
      WHERE p.prokind = 'f' AND p.proowner <> 'sham_definer'::regrole
        AND NOT has_function_privilege('sham_definer', p.oid, 'EXECUTE')
   LOOP
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s::regprocedure TO sham_definer', r.sig);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', r.sig);
   END LOOP;
   EXECUTE 'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_definer';
 END $$;
@@ -303,12 +303,12 @@ BEGIN
                 AND NOT has_sequence_privilege(sh, c.oid, a.privilege_type) LOOP
       EXECUTE format('GRANT ALL ON SEQUENCE %s TO %I', r.o, sh); n := n + 1;
     END LOOP;
-    FOR r IN SELECT p.oid AS o
+    FOR r IN SELECT p.oid::regprocedure::text AS o
                FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a
               WHERE p.pronamespace = 'public'::regnamespace
                 AND a.grantee = ali::regrole AND a.privilege_type = 'EXECUTE'
                 AND NOT has_function_privilege(sh, p.oid, 'EXECUTE') LOOP
-      EXECUTE format('GRANT EXECUTE ON FUNCTION %s::regprocedure TO %I', r.o, sh); n := n + 1;
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I', r.o, sh); n := n + 1;
     END LOOP;
     FOR r IN SELECT c.oid::regclass::text AS o, t.attname AS col, a.privilege_type AS pt
                FROM pg_class c JOIN pg_attribute t ON t.attrelid = c.oid
