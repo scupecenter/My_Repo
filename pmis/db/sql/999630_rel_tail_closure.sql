@@ -203,18 +203,8 @@ BEGIN
       EXECUTE def;
     END IF;
   END LOOP;
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''fk_closure_report''' IN def) = 0 THEN
-    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
-    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''fk_closure_report'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
-    EXECUTE def;
-  END IF;
-  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
-  IF position('''fk_closure_report''' IN def) = 0 THEN
-    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
-    def := replace(def, '''task_delay_periods''', '''fk_closure_report'', ''task_delay_periods''');
-    EXECUTE def;
-  END IF;
+  -- fk_closure_report: KEEP per main 99999983 (configuration/report);
+  -- the carrier DELETE row duplicated it in reset_plan (CI shard3).
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''engine_records''' IN def) = 0 THEN
     IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
@@ -230,7 +220,7 @@ BEGIN
 END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.register_field_targets TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.polymorphic_ref_registry TO sham_reset_owner'; END IF; END $$;
-DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.fk_closure_report TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.fk_closure_report TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.entity_link_registry TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.rel_cascade_conversions TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.engine_records TO sham_reset_owner'; END IF; END $$;

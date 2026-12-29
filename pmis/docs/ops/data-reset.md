@@ -732,7 +732,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Reason |
 |---|---|
 | engine_records | DELETE | Carrier #4537 table: project data, deleted with the sites part. |
-| fk_closure_report | DELETE | Carrier #4537 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
 | task_instances | Site tasks. |
