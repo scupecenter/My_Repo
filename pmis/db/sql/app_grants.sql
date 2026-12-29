@@ -553,6 +553,11 @@ END $$;
 -- is re-asserted here on every deployment once both the table and the
 -- trigger function exist. Idempotent; a no-op before 99999987/9152.
 DO $$ BEGIN
+  -- 99999987: re-assert the emit door stays closed to PUBLIC on databases that
+  -- applied the migration before the REVOKE landed in it (trigger-internal).
+  IF to_regprocedure('public.automation_settings_changed_emit(text,jsonb,jsonb,text,text,text,text)') IS NOT NULL THEN
+    EXECUTE 'REVOKE EXECUTE ON FUNCTION public.automation_settings_changed_emit(text, jsonb, jsonb, text, text, text, text) FROM PUBLIC';
+  END IF;
   IF to_regclass('public.settings_scoped') IS NOT NULL
      AND to_regprocedure('public.automation_settings_changed_trg()') IS NOT NULL THEN
     EXECUTE 'DROP TRIGGER IF EXISTS zz_automation_settings_changed_scoped ON public.settings_scoped';

@@ -59,6 +59,11 @@ BEGIN
          || jsonb_build_object('setting_key', p_key, 'changed_fields', to_jsonb(changed), 'dedupe_key', occurrence);
 END $$;
 
+-- The emit door is trigger-internal (the SECURITY DEFINER trigger calls it
+-- as the function owner); PUBLIC gets no EXECUTE on the new signature, so
+-- the public-execute gate stays closed without an allowlist entry.
+REVOKE EXECUTE ON FUNCTION public.automation_settings_changed_emit(text, jsonb, jsonb, text, text, text, text) FROM PUBLIC;
+
 -- One trigger function for both settings tables. `settings` is the global
 -- layer; `settings_scoped` carries system/project/user/device layers.
 -- DELETE emits with the old value as before and NULL as after, so clearing
@@ -103,13 +108,3 @@ DO $$ BEGIN
     EXECUTE 'CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg()';
   END IF;
 END $$;
-
--- The emit is called only by the definer trigger above; PUBLIC must not
--- execute it directly (public-execute gate).
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    ALTER FUNCTION public.automation_settings_changed_emit(text, jsonb, jsonb, text, text, text, text) OWNER TO pmis_definer;
-  END IF;
-END $$;
-REVOKE ALL ON FUNCTION public.automation_settings_changed_emit(text, jsonb, jsonb, text, text, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.automation_settings_changed_emit(text, jsonb, jsonb, text, text, text, text) TO pmis_definer;
