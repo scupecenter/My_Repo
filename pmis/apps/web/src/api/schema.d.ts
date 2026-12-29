@@ -13015,14 +13015,19 @@ export interface paths {
     };
     "/engines/switches": {
         parameters: {
-            query?: never;
+            query?: {
+                dry_run?: "user-delete" | "retention";
+                user_id?: string;
+                table?: string;
+                before?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         /**
          * Engine kill-switch, dry-run, background-tick and AI operator-lock state
-         * @description Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default)
+         * @description Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default). With dry_run=user-delete and user_id, or dry_run=retention with table and before, counts the delete/retention impact only and writes nothing.
          */
         get: operations["getEngineSwitches"];
         put?: never;
@@ -108276,20 +108281,27 @@ export interface operations {
     };
     getEngineSwitches: {
         parameters: {
-            query?: never;
+            query?: {
+                dry_run?: "user-delete" | "retention";
+                user_id?: string;
+                table?: string;
+                before?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Engine switches state */
+            /** @description Engine switches state, or the dry-run impact counts when dry_run is given */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EngineSwitches"];
+                    "application/json": components["schemas"]["EngineSwitches"] | {
+                        [key: string]: unknown;
+                    };
                 };
             };
             403: components["responses"]["Forbidden"];
