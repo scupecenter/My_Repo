@@ -24,7 +24,7 @@ import {
 import { WorkflowService } from '../workflow/workflow.service';
 import {
   GoogleCalendarClient, OAUTH_SECRET_RE, OAUTH_STATE_MINUTES, OutlookCalendarClient, newOAuthSecrets, planPull, planPush, sha256Hex,
-  type ExternalEvent, type ProviderClient, type SyncLink, type SyncTask,
+  type ProviderClient, type SyncLink, type SyncTask,
 } from './calendar-providers';
 
 const EVERY_MS = 5 * 60 * 1000; // the tick; each connection is synced when its last run is older than the poll interval of the setting
@@ -32,8 +32,7 @@ const CALLBACK_PATH = '/api/v1/me/calendar-sync/callback';
 /** The binding cookie of a connect flow. Lax, not Strict: the provider sends the browser back to the callback from another site. */
 export const CAL_STATE_COOKIE = 'sham_calstate';
 const CAL_STATE_COOKIE_PATH = '/api/v1/me/calendar-sync';
-const PROVIDERS = ['google', 'outlook'] as const;
-type Provider = (typeof PROVIDERS)[number];
+type Provider = 'google' | 'outlook';
 
 interface PublicState { enabled: boolean; push: boolean; pull: boolean; pull_days: number; google: boolean; outlook: boolean }
 

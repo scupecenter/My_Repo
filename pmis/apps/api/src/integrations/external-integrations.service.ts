@@ -4638,7 +4638,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       if (v.trim()) merged[k] = v.trim(); else delete merged[k];
     }
     if (typeof merged.google_service_account_key === 'string') {
-      let key: Json | null = null;
+      let key: Json | null;
       try { key = JSON.parse(merged.google_service_account_key) as Json; } catch { key = null; }
       if (!key || typeof key.client_email !== 'string' || !/@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.gserviceaccount\.com$/.test(key.client_email)
         || typeof key.private_key !== 'string' || !key.private_key.includes('PRIVATE KEY')) {
@@ -4677,7 +4677,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       createHash('sha256').update(credential).digest('hex')].join(':');
     const cached = noCache ? undefined : this.calTokenCache.get(cacheKey);
     if (cached && cached.exp > Date.now() / 1000 + 60) return cached.token;
-    let token: string | null = null;
+    let token: string | null;
     let exp = 0;
     try {
       if (provider === 'google') {
@@ -4902,7 +4902,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const token = await this.calendarAccessToken(provider, config, parts);
     const timeMin = timeMinRaw ?? new Date().toISOString();
     const timeMax = timeMaxRaw ?? new Date(Date.now() + 30 * 24 * 3600_000).toISOString();
-    let items: Json[] = [];
+    let items: Json[];
     if (provider === 'google') {
       const rawItems: Json[] = [];
       let pageToken: string | null = null;
