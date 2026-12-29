@@ -26,7 +26,7 @@ describe('sip message units', () => {
       + 'Call-ID: abc@example.com\r\nCSeq: 1 REGISTER\r\nContent-Length: 0\r\n\r\n')!;
     expect(res.status).toBe(401);
     const challenge = parseDigestChallenge(res.headers.get('www-authenticate') ?? '');
-    expect(challenge).toEqual({ realm: 'example.com', nonce: 'n1', qop: 'auth', algorithm: 'MD5' });
+    expect(challenge).toEqual({ realm: 'example.com', nonce: 'n1', qop: 'auth', algorithm: 'MD5', opaque: null });
   });
 
   it('builds digest authorization matching the RFC 3261 example vector', () => {
@@ -201,6 +201,9 @@ describe('sip client against a loopback registrar', () => {
       expect(cancelled.status).toBe(200);
       const invited = await inviting;
       expect(invited.status).toBe(487);
+      for (let i = 0; i < 100 && !ringing.includes('ACK'); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
       expect(ringing).toEqual(expect.arrayContaining(['INVITE', 'CANCEL', 'ACK']));
     } finally {
       client.close();
