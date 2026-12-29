@@ -238,6 +238,8 @@ import { GIS_AREA_CONTROLLERS, GIS_AREA_PROVIDERS } from './gis/gis-area.provide
 import { MapsGoogleController } from './maps/maps-google.controller';
 import { MapsGoogleService } from './maps/maps-google.service';
 import { MapsGoogleSettingsController } from './settings/maps-google-settings.controller';
+import { MapsProvidersController } from './maps/maps-providers.controller';
+import { MapsProvidersService } from './maps/maps-providers.service';
 import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
 import { WeatherSettingsController } from './settings/weather-settings.controller';
@@ -617,7 +619,7 @@ GuestAccessController,
       SettingsSystemController, SettingsChangesController, PmoSettingsDigestController, // C2-6 (own line)
       // 0.15.10182 (own line)
       SettingsLiveValuesController, // C2-7 (own line; after SETTINGS_CONTROLLERS literal where-used routes)
-      ...GIS_AREA_CONTROLLERS, WeatherSettingsController, WeatherController, MapsGoogleSettingsController, MapsGoogleController, // 2770 + 9635 + 12308 ISDP-08
+      ...GIS_AREA_CONTROLLERS, WeatherSettingsController, WeatherController, MapsGoogleSettingsController, MapsGoogleController, MapsProvidersController, // 2770 + 9635 + 12308 ISDP-08
       // 0.15.2772 (own line)
       PasskeyController, // S4
       // 0.15.893 (own line: N-050 security settings role access)
@@ -758,7 +760,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SettingsDefaultsService, // 0.15.10181 (own line)
       SettingsSystemService, SettingsChangesService, PmoSettingsDigestService, // C2-6 (own line)
       // 0.15.10182 (own line)
-      ...GIS_AREA_PROVIDERS, WeatherService, MapsGoogleService, // 2770 + 9635 + 12308
+      ...GIS_AREA_PROVIDERS, WeatherService, MapsGoogleService, MapsProvidersService, // 2770 + 9635 + 12308
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
       MeetingCarryService, // 0.15.6021 (own line)

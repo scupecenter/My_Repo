@@ -33,6 +33,18 @@ export interface ConnectorTemplate {
   expiry_fields: string[];
   /** Smoke checks that must all pass before activation is allowed. */
   smoke_checks: string[];
+  /** Settings tab + bilingual labels + OFF default (maps providers 26+46). */
+  tab?: string;
+  label_en?: string;
+  label_ar?: string;
+  default_enabled?: boolean;
+  /** Maps package metadata: the central catalogue is the only provider list. */
+  maps_provider?: 'google' | 'nominatim' | 'osrm' | 'mapbox' | 'here';
+  hosts?: string[];
+  operations?: string[];
+  pagination?: 'cursor' | 'offset' | 'page_token' | 'exclude_ids' | 'none';
+  config_fields?: { key: string; kind: 'text' | 'number' | 'boolean' | 'select'; label_en: string; label_ar: string; options?: string[] }[];
+  attribution?: string;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
@@ -238,6 +250,87 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     config_defaults: {},
     required_config: [], secret_fields: [], scopes: [], webhook_events: [], expiry_fields: [],
     smoke_checks: ['settings_complete'],
+  }),
+  T({
+    key: 'google_maps', provider: 'google-maps', display_name: 'Google Maps', auth_type: 'api_key',
+    deployment_modes: ['cloud'], tab: 'maps', label_en: 'Google Maps', label_ar: 'خرائط جوجل', default_enabled: false,
+    maps_provider: 'google', hosts: ['geocode.googleapis.com', 'places.googleapis.com', 'routes.googleapis.com', 'tile.googleapis.com'],
+    operations: ['geocode', 'reverse', 'places', 'route', 'tiles', 'test'], pagination: 'page_token',
+    config_defaults: { region: '', language: 'ar', layer: 'roadmap', features: { geocoding: true, places: true, routing: true, tiles: true } },
+    config_fields: [
+      { key: 'language', kind: 'text', label_en: 'Language', label_ar: 'اللغة' },
+      { key: 'region', kind: 'text', label_en: 'Region', label_ar: 'المنطقة' },
+      { key: 'layer', kind: 'select', label_en: 'Tile layer', label_ar: 'طبقة البلاطات', options: ['roadmap', 'satellite'] },
+    ],
+    required_config: [], secret_fields: ['api_key'],
+    scopes: [{ name: 'geocoding', purpose: 'Address lookup through the server.' }, { name: 'places', purpose: 'Place search.' }, { name: 'routes', purpose: 'Routing.' }, { name: 'tiles', purpose: 'Map tiles.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
+    attribution: 'Google Maps',
+  }),
+  T({
+    key: 'nominatim', provider: 'nominatim', display_name: 'Nominatim (OpenStreetMap)', auth_type: 'none',
+    deployment_modes: ['cloud', 'self_hosted'], tab: 'maps', label_en: 'Nominatim (OpenStreetMap)', label_ar: 'نوميناتيم (خرائط الشارع المفتوح)', default_enabled: false,
+    maps_provider: 'nominatim', hosts: ['nominatim.openstreetmap.org', 'tile.openstreetmap.org'],
+    operations: ['geocode', 'reverse', 'places', 'tiles', 'test'], pagination: 'exclude_ids',
+    config_defaults: { base_url: 'https://nominatim.openstreetmap.org', language: 'ar', country_codes: '', limit: 10, features: { geocoding: true, places: true, tiles: true } },
+    config_fields: [
+      { key: 'base_url', kind: 'text', label_en: 'Base URL', label_ar: 'الرابط الأساسي' },
+      { key: 'language', kind: 'text', label_en: 'Language', label_ar: 'اللغة' },
+      { key: 'country_codes', kind: 'text', label_en: 'Country codes', label_ar: 'رموز الدول' },
+      { key: 'limit', kind: 'number', label_en: 'Page size', label_ar: 'حجم الصفحة' },
+    ],
+    required_config: [], secret_fields: [],
+    scopes: [{ name: 'geocoding', purpose: 'Address lookup and reverse geocoding.' }, { name: 'tiles', purpose: 'OpenStreetMap tiles.' }],
+    webhook_events: [], expiry_fields: [], smoke_checks: ['settings_complete', 'connection'],
+    attribution: '© OpenStreetMap contributors',
+  }),
+  T({
+    key: 'osrm', provider: 'osrm', display_name: 'OSRM routing', auth_type: 'none',
+    deployment_modes: ['cloud', 'self_hosted'], tab: 'maps', label_en: 'OSRM routing', label_ar: 'التوجيه OSRM', default_enabled: false,
+    maps_provider: 'osrm', hosts: ['router.project-osrm.org'], operations: ['route', 'test'], pagination: 'none',
+    config_defaults: { base_url: 'https://router.project-osrm.org', profile: 'driving', features: { routing: true } },
+    config_fields: [
+      { key: 'base_url', kind: 'text', label_en: 'Base URL', label_ar: 'الرابط الأساسي' },
+      { key: 'profile', kind: 'select', label_en: 'Profile', label_ar: 'الملف', options: ['driving', 'cycling', 'walking'] },
+    ],
+    required_config: [], secret_fields: [],
+    scopes: [{ name: 'routing', purpose: 'Route distance, duration and polyline.' }],
+    webhook_events: [], expiry_fields: [], smoke_checks: ['settings_complete', 'connection'],
+    attribution: 'OSRM / OpenStreetMap contributors',
+  }),
+  T({
+    key: 'mapbox', provider: 'mapbox', display_name: 'Mapbox', auth_type: 'api_key',
+    deployment_modes: ['cloud'], tab: 'maps', label_en: 'Mapbox', label_ar: 'ماب بوكس', default_enabled: false,
+    maps_provider: 'mapbox', hosts: ['api.mapbox.com'],
+    operations: ['geocode', 'reverse', 'places', 'route', 'tiles', 'test'], pagination: 'none',
+    config_defaults: { language: 'ar', country: '', profile: 'driving', style: 'mapbox/streets-v12', features: { geocoding: true, places: true, routing: true, tiles: true } },
+    config_fields: [
+      { key: 'language', kind: 'text', label_en: 'Language', label_ar: 'اللغة' },
+      { key: 'country', kind: 'text', label_en: 'Country', label_ar: 'الدولة' },
+      { key: 'profile', kind: 'select', label_en: 'Profile', label_ar: 'الملف', options: ['driving', 'walking', 'cycling'] },
+      { key: 'style', kind: 'text', label_en: 'Tile style', label_ar: 'نمط البلاطات' },
+    ],
+    required_config: [], secret_fields: ['access_token'],
+    scopes: [{ name: 'geocoding', purpose: 'Forward and reverse geocoding.' }, { name: 'directions', purpose: 'Routing.' }, { name: 'tiles', purpose: 'Map tiles.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
+    attribution: '© Mapbox © OpenStreetMap',
+  }),
+  T({
+    key: 'here', provider: 'here', display_name: 'HERE Maps', auth_type: 'api_key',
+    deployment_modes: ['cloud'], tab: 'maps', label_en: 'HERE Maps', label_ar: 'خرائط هير', default_enabled: false,
+    maps_provider: 'here', hosts: ['geocode.search.hereapi.com', 'revgeocode.search.hereapi.com', 'discover.search.hereapi.com', 'router.hereapi.com', 'maps.hereapi.com'],
+    operations: ['geocode', 'reverse', 'places', 'route', 'tiles', 'test'], pagination: 'offset',
+    config_defaults: { language: 'ar', country: '', transport_mode: 'car', limit: 20, features: { geocoding: true, places: true, routing: true, tiles: true } },
+    config_fields: [
+      { key: 'language', kind: 'text', label_en: 'Language', label_ar: 'اللغة' },
+      { key: 'country', kind: 'text', label_en: 'Country', label_ar: 'الدولة' },
+      { key: 'transport_mode', kind: 'select', label_en: 'Transport mode', label_ar: 'وسيلة النقل', options: ['car', 'truck', 'pedestrian', 'bicycle'] },
+      { key: 'limit', kind: 'number', label_en: 'Page size', label_ar: 'حجم الصفحة' },
+    ],
+    required_config: [], secret_fields: ['api_key'],
+    scopes: [{ name: 'geocoding', purpose: 'Geocoding and discover.' }, { name: 'routing', purpose: 'Routing.' }, { name: 'tiles', purpose: 'Map tiles.' }],
+    webhook_events: [], expiry_fields: ['secret_expires_at'], smoke_checks: ['settings_complete', 'connection'],
+    attribution: '© HERE',
   }),
 ];
 
