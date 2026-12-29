@@ -67,12 +67,12 @@ export function normalizeKekSettings(raw: unknown): KekSettings {
 }
 
 /** Where the KEK file is for file-backed providers; null for vault-transit. */
-export function resolveKekPath(cfg: KekSettings, env: NodeJS.ProcessEnv = process.env): string | null {
+export function resolveKekPath(cfg: KekSettings, credentialsDirectory?: string): string | null {
   switch (cfg.provider) {
     case 'local-file': return cfg.path;
     case 'docker-secret': return join('/run/secrets', cfg.name);
     case 'systemd-credential': {
-      const dir = env.CREDENTIALS_DIRECTORY;
+      const dir = credentialsDirectory;
       return dir ? join(dir, cfg.name) : null;
     }
     case 'vault-transit': return null;
@@ -150,7 +150,7 @@ export class KekProvider {
   constructor(
     private readonly cfg: KekSettings,
     private readonly vault?: VaultTransitDoor,
-    private readonly env: NodeJS.ProcessEnv = process.env,
+    private readonly credentialsDirectory?: string,
   ) {}
 
   get settings(): KekSettings { return this.cfg; }
@@ -160,7 +160,7 @@ export class KekProvider {
   }
 
   private file(): KekFile {
-    const path = resolveKekPath(this.cfg, this.env);
+    const path = resolveKekPath(this.cfg, this.credentialsDirectory);
     if (!path) {
       throw new Error(this.cfg.provider === 'systemd-credential'
         ? 'systemd credential directory is not set (LoadCredential missing); KEK unavailable.'

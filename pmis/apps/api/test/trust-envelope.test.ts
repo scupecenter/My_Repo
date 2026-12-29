@@ -85,9 +85,9 @@ describe('ARC-06 envelope DEK/KEK (decision 806)', () => {
     const docker = normalizeKekSettings({ provider: 'docker-secret', name: 'trust-kek' });
     expect(resolveKekPath(docker)).toBe('/run/secrets/trust-kek');
     const systemd = normalizeKekSettings({ provider: 'systemd-credential', name: 'trust-kek' });
-    expect(resolveKekPath(systemd, { CREDENTIALS_DIRECTORY: '/run/credentials/api' }))
+    expect(resolveKekPath(systemd, '/run/credentials/api'))
       .toBe('/run/credentials/api/trust-kek');
-    expect(resolveKekPath(systemd, {})).toBeNull();
+    expect(resolveKekPath(systemd)).toBeNull();
     const ok = provider(kekFile({ 1: randomBytes(32), 2: randomBytes(32) }, 2));
     const status = ok.status();
     expect(status).toMatchObject({ present: true, mode_ok: true, kek_version: 2, versions: [1, 2] });

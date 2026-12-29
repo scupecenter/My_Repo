@@ -265,7 +265,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
         },
       };
     }
-    return new KekProvider(cfg, vault);
+    return new KekProvider(cfg, vault, this.config.credentialsDirectory);
   }
   private vaultToken(cfg: KekSettings): string {
     const st = statSync(cfg.token_path);
