@@ -55,11 +55,16 @@ BEGIN
                   WHEN verb = 'UPDATE' THEN 'UPDATE' ELSE 'SELECT' END AS verb, tbl
         FROM refs
     )
-    SELECT verb, tbl FROM mapped
-     WHERE EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                    WHERE n.nspname = 'public' AND c.relname = mapped.tbl AND c.relkind IN ('r', 'p'))
-       AND NOT has_table_privilege('sham_definer', 'public.' || tbl, verb)
-       AND NOT has_any_column_privilege('sham_definer', 'public.' || tbl, verb)
+    -- Join pg_class and check privileges by oid, never by name: the body
+    -- regex also matches non-tables (e.g. ON CONFLICT DO UPDATE SET yields
+    -- tbl='set'), and has_table_privilege('public.set', ...) raises
+    -- "relation public.set does not exist" if the planner evaluates it
+    -- before the existence filter. The join drops false positives first.
+    SELECT mapped.verb, mapped.tbl FROM mapped
+      JOIN pg_class c ON c.relname = mapped.tbl AND c.relkind IN ('r', 'p')
+      JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+     WHERE NOT has_table_privilege('sham_definer', c.oid, mapped.verb)
+       AND NOT has_any_column_privilege('sham_definer', c.oid, mapped.verb)
   LOOP
     EXECUTE format('GRANT %s ON public.%I TO sham_definer', r.verb, r.tbl);
   END LOOP;
