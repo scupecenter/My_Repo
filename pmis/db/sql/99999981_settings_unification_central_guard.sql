@@ -874,3 +874,13 @@ VALUES ('settings_unification_applied', 'workflow', NULL,
         jsonb_build_object('migration', 9999996, 'central_guard', true,
                            'domain_tables_dropped', 10, 'history_table', 'settings_history'),
         'Central settings guard, unified domain settings store and registry labels (migration 9999996, items 336+345).');
+
+-- The guard is a trigger function only; PUBLIC must not execute it
+-- directly (public-execute gate).
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    ALTER FUNCTION public.settings_guarded_keys() OWNER TO pmis_definer;
+  END IF;
+END $$;
+REVOKE ALL ON FUNCTION public.settings_guarded_keys() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.settings_guarded_keys() TO pmis_definer;
