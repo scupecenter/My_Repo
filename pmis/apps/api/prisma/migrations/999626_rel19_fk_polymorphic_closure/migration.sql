@@ -324,3 +324,25 @@ BEGIN
   SELECT count(*) INTO n FROM public.link_column_gaps();
   IF n <> 0 THEN RAISE EXCEPTION 'REL-19: % uuid reference column(s) unclassified', n; END IF;
 END $$;
+
+-- Advisory presence is not a reference: record_edit_presence rows are a
+-- heartbeat keyed by any screen entity id, swept after 2 minutes, and the
+-- door accepts ids with no target row by design (0345). Enforcing the
+-- polymorphic guard here refused kind='task' heartbeats with 409.
+UPDATE public.polymorphic_ref_registry SET enforce_mode = 'report'
+ WHERE child_table = 'record_edit_presence';
+
+-- The FK closure adds sla_rules.changed_by -> users. Seeded SLA rows carry
+-- the zero system stamp, and admin_create_workflow_draft copied it verbatim
+-- into the new draft, so every draft creation died on the new FK (409).
+-- The copied rows are changed by the drafting actor, like the
+-- task_definitions and matrix_cells copies in the same door.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.admin_create_workflow_draft(uuid,text)'::regprocedure);
+  IF position('r.reason, r.changed_by' IN def) > 0 THEN
+    def := replace(def, 'r.reason, r.changed_by', 'r.reason, actor');
+    EXECUTE def;
+  END IF;
+END $$;
