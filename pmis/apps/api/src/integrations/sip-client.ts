@@ -306,7 +306,7 @@ export function decodeALaw(data: Buffer): Int16Array {
     const sign = b & 0x80;
     const exp = (b >> 4) & 0x07;
     const mant = b & 0x0f;
-    let v = exp === 0 ? (mant << 4) + 8 : ((mant << 4) + 0x108) << (exp - 1);
+    const v = exp === 0 ? (mant << 4) + 8 : ((mant << 4) + 0x108) << (exp - 1);
     out[i] = sign ? v : -v;
   }
   return out;

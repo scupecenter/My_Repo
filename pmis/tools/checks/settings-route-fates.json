@@ -598,6 +598,21 @@
     "GET /settings/integrations/external/jira/webhook-registrations": {
       "fate": "ui"
     },
+    "GET /settings/integrations/external/pbx/calls": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/pbx/cdr": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/pbx/extensions": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/pbx/recordings": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/pbx/report": {
+      "fate": "ui"
+    },
     "GET /settings/integrations/external/slack/channels": {
       "fate": "ui"
     },
@@ -1402,6 +1417,25 @@
       "fate": "ui"
     },
     "POST /settings/integrations/external/jira/webhook-registrations": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/pbx/calls": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/pbx/calls/{}/hangup": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/pbx/delete": {
+      "fate": "api-only",
+      "reason": "other-surface: dispatched from the Connect Mobile PBX surface builder (apps/connectmobile/src/pbx.ts buildPbxDeleteRequest via PbxMobilePanel dispatch), which the web-caller scan does not count as a literal web route caller"
+    },
+    "POST /settings/integrations/external/pbx/extensions/{}/link-user": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/pbx/sync": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/pbx/test-connection": {
       "fate": "ui"
     },
     "POST /settings/integrations/external/slack/deliveries": {

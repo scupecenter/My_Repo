@@ -91,7 +91,7 @@ export function PbxMobilePanel() {
   };
   const nextPage = () => {
     if (!page) return;
-    const request = pbxNextPageRequest(page.resource, page.data);
+    const request = pbxNextPageRequest(page.resource, page.data as PbxPage<unknown>);
     if (request) void list(page.resource, request);
   };
   const loadReport = async () => {
