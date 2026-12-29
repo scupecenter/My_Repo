@@ -8,9 +8,9 @@ import type { components } from './schema';
  * files validated change requests for the governed switch. No keys are ever sent or received: the status
  * carries only set-or-not-set flags. Types come from the generated OpenAPI schema (single source).
  */
-export type StorageDriverStatus = components['schemas']['StorageDriverStatus'];
+type StorageDriverStatus = components['schemas']['StorageDriverStatus'];
 export type StorageDriverRequest = components['schemas']['StorageDriverRequest'];
-export type StorageDriverRequestInput = components['schemas']['StorageDriverRequestInput'];
+type StorageDriverRequestInput = components['schemas']['StorageDriverRequestInput'];
 
 export const useStorageDriver = () =>
   useQuery({ queryKey: ['storageDriver'], queryFn: () => api.get<StorageDriverStatus>('/settings/storage-driver') });
