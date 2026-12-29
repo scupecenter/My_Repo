@@ -209,3 +209,16 @@ DO $reg99999982$ BEGIN
 ON CONFLICT (key) DO NOTHING;$ins99999982$;
   END IF;
 END $reg99999982$;
+
+-- Data reset coverage: KEEP (migration-time dedup evidence, no site data),
+-- next to auth_pending. data_reset_plan() is patched in place, never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''function_dedup_report''' IN def) = 0 THEN
+    IF position('''auth_pending',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the anchor auth_pending was not found'; END IF;
+    EXECUTE replace(def, '''auth_pending',', '''auth_pending', 'function_dedup_report',');
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.function_dedup_report TO pmis_reset_owner;
