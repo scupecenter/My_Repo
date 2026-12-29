@@ -74,19 +74,16 @@ export function SettingsHealth() {
           </ul>
         )}
         {rot.data?.metadata && rot.data.metadata.length > 0 && (
-          <table className="mt-2 w-full text-sm" data-testid="settings-health-rotation-metadata">
-            <thead><tr>
-              <th className="text-start">{t('settingsHealthSet.meta_name', { defaultValue: 'Name' })}</th>
-              <th className="text-start">{t('settingsHealthSet.meta_status', { defaultValue: 'Status' })}</th>
-              <th className="text-start">kek_version</th>
-              <th className="text-start">{t('settingsHealthSet.meta_last_rotation', { defaultValue: 'Last rotation' })}</th>
-            </tr></thead>
-            <tbody>
-              {rot.data.metadata.map((m) => (
-                <tr key={m.name}><td className="mono">{m.name}</td><td>{m.status}</td><td>{m.kek_version ?? '—'}</td><td>{m.last_rotation}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="mt-2 space-y-1 text-sm" data-testid="settings-health-rotation-metadata">
+            {rot.data.metadata.map((m) => (
+              <li key={m.name}>
+                <span className="mono">{m.name}</span>
+                {' · '}{t('settingsHealthSet.meta_status', { defaultValue: 'Status' })}: {m.status}
+                {' · '}kek_version: {m.kek_version ?? '—'}
+                {' · '}{t('settingsHealthSet.meta_last_rotation', { defaultValue: 'Last rotation' })}: {m.last_rotation}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
       <div>
