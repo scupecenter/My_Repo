@@ -270,8 +270,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.settings, public.settings_scoped,
 -- ARC-04 tail: cheap ren_sham_sweep(). The 9403 body deparsed every public
 -- function on every call to find quoted alias literals. This replacement
 -- touches only objects whose owner or ACL names an alias role (names only,
--- relkind IN ('r','p') for tables), plus policies naming an alias. It never
--- reads or rewrites a stored function definition: a body that still compares
+-- relkind IN ('r','p','v','m','f') for tables/views, as 9403: adapter
+-- views granted only to an alias, e.g. pmo_portfolio_sites, must reach the
+-- sham owner or its definer doors answer 42501), plus policies naming an
+-- alias. It never reads or rewrites a stored function definition: a body that still compares
 -- current_user with an alias literal is a codemod/CI matter (the alias rule in
 -- check-definer-table-grants.mjs refuses it in guarded migrations), not a
 -- runtime text patch. Alias names are built, never written as owner literals.
@@ -291,7 +293,7 @@ BEGIN
     FOR r IN SELECT c.oid::regclass::text AS o, a.privilege_type AS pt
                FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
               WHERE c.relnamespace = 'public'::regnamespace
-                AND c.relkind IN ('r', 'p')
+                AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
                 AND a.grantee = ali::regrole
                 AND NOT has_table_privilege(sh, c.oid, a.privilege_type) LOOP
       EXECUTE format('GRANT %s ON %s TO %I', r.pt, r.o, sh); n := n + 1;
@@ -313,7 +315,7 @@ BEGIN
     FOR r IN SELECT c.oid::regclass::text AS o, t.attname AS col, a.privilege_type AS pt
                FROM pg_class c JOIN pg_attribute t ON t.attrelid = c.oid
                CROSS JOIN LATERAL aclexplode(t.attacl) a
-              WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+              WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
                 AND a.grantee = ali::regrole AND t.attacl IS NOT NULL
                 AND NOT has_column_privilege(sh, c.oid, t.attnum, a.privilege_type) LOOP
       EXECUTE format('GRANT %s (%I) ON %s TO %I', r.pt, r.col, r.o, sh); n := n + 1;
