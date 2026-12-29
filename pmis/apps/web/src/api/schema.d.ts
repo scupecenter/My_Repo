@@ -13015,12 +13015,7 @@ export interface paths {
     };
     "/engines/switches": {
         parameters: {
-            query?: {
-                dry_run?: "user-delete" | "retention";
-                user_id?: string;
-                table?: string;
-                before?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -13100,19 +13095,14 @@ export interface paths {
     };
     "/engines/status": {
         parameters: {
-            query?: {
-                report?: "entity" | "lineage" | "delete-impact";
-                kind?: string;
-                id?: string;
-                table?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         /**
          * Counters and settings of the five engines
-         * @description Counters and settings of the five engines
+         * @description Counters and settings of the five engines. With report=entity, the entity registry and RLS/FK/check closure reports; report=lineage with kind and id, the recorded lineage edges; report=delete-impact with table, the dry-run delete impact (nothing deleted).
          */
         get: operations["getEngineStatus"];
         put?: never;
@@ -13178,7 +13168,7 @@ export interface paths {
         put?: never;
         /**
          * Upsert one index entry through the search door
-         * @description Upsert one index entry through the search door
+         * @description Upsert one index entry through the search door. A body with a lineage object captures that lineage edge instead.
          */
         post: operations["indexSearchEntry"];
         delete?: never;
@@ -19069,7 +19059,7 @@ export interface paths {
         };
         /**
          * Automation event bus health and dead letters (0.15.4298)
-         * @description 0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only). Writes nothing.
+         * @description 0.15.4298 (migration 4298, architecture item 17): System Admin. The one ordered event bus over the 4297 outbox: seq order head-of-line per subject, canonical dedupe, retry/dead-letter from the orchestration settings. Returns counts, blocked-by-order, oldest pending and the bounded dead-letter list (ids and errors only), plus `queue` (0.15.12734): the unified queue contract over the same outbox — the closed channel and outcome lists with live row counts grouped by channel and status. Writes nothing.
          */
         get: operations["getAutomationEventBus"];
         put?: never;
@@ -19091,7 +19081,7 @@ export interface paths {
         put?: never;
         /**
          * Replay one dead automation event (0.15.4298)
-         * @description 0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off.
+         * @description 0.15.4298 (migration 4298): System Admin, a reason, audited. Dead -> pending with the same seq and dedupe key; idempotent (not_dead/not_found/off are reported, nothing duplicated). Refused while the bus is switched off. A uuid in place of the seq (0.15.12734) replays one dead/no-listener outbox row by id through `queue_replay` as a new occurrence linked by `replay_of`; the original row stays for audit and the answer carries the new row `id`.
          */
         post: operations["replayAutomationEvent"];
         delete?: never;
@@ -54866,6 +54856,414 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/updater/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Updater feed config (OFF by default, no secret values; the remote catalog has its own door) */
+        get: operations["updaterRemoteConfig"];
+        /** Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited) */
+        put: operations["saveUpdaterRemoteConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/feed/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test update feed (pinned host from Settings, fingerprint-bound) */
+        post: operations["updaterFeedTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/feed/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remote update check (anti-rollback) */
+        post: operations["updaterFeedCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/feed/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused) */
+        post: operations["updaterFeedApply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/support-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The validated support-centre link from updater.feed */
+        get: operations["updaterSupportLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/mobile-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Updater/Support Mobile summary (package 34 point 9, read-only whitelist, System Admin)
+         * @description Enabled/configured flags from `updater.feed` and whole-table support-case totals
+         *     counted in SQL over `support_cases` (no page-size cap). Host, feed/support URLs,
+         *     secrets, case titles/descriptions and raw errors never leave through this surface.
+         *     Needs System Admin (403 `action_forbidden` otherwise).
+         */
+        get: operations["getUpdaterMobileSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/report-center": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Updater/Support Report Center aggregate (package 34 point 9, read-only whitelist, System Admin)
+         * @description Same whitelist as the Mobile summary, plus whole-table aggregates by case status
+         *     and severity and a sanitized recent log (id/status/severity/times/breached only).
+         *     Needs System Admin (403 `action_forbidden` otherwise).
+         */
+        get: operations["getUpdaterReportCenter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/remote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Remote catalog config summary (secret presence and fingerprint only) */
+        get: operations["marketplaceRemoteGet"];
+        /** Save remote catalog config; enabling probes the catalog in the same save */
+        put: operations["marketplaceRemoteSave"];
+        post?: never;
+        /** Full delete of the remote catalog config row */
+        delete: operations["marketplaceRemoteDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/remote/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test the remote catalog without enabling it */
+        post: operations["marketplaceRemoteTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/remote/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Browse the signed remote catalog, cursor-paged, with update flags */
+        post: operations["marketplaceRemoteBrowse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/remote/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download, checksum-verify and install one remote catalog package */
+        post: operations["marketplaceRemoteInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/updater/wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Full delete of the updater feed config */
+        post: operations["updaterWipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The app marketplace catalogue (FT-32)
+         * @description 0.15.5070 (2026-12-06, FT-32 slice 1; no migration, no table; spec `docs/specs/ft32-app-marketplace.md`). View on `admin.settings` (403
+         *     `action_forbidden` otherwise), like the System values screen. One read-only catalogue of every optional part of the system, merged live from the
+         *     four sources that already exist: the built-in modules of the permission catalogue (`kind` `module`, always on, `gated` - the grants decide who may
+         *     use them, so they have no switch), the custom registers (`kind` `custom_register`, `enabled` is the live switch and a hidden one, `is_active` false, reads off), the interface features of `ui.features`
+         *     (`kind` `ui_feature`, one card per section; a section with an `enabled` flag reads it, every other section is on) and the module switches of the
+         *     settings table (`kind` `module_switch`: the weather overlay `weather.config`, scanned-document text `documents.ocr_enabled` and outbound
+         *     integrations `integrations.outbound_enabled`, all off by default). The marketplace stores no state of its own. Each card names the Settings screen
+         *     that owns the part (`settings_link`) and whether the caller may change it (`can_edit`: a System Admin or a delegate of `admin.settings` edit for all
+         *     regions); a card the caller may not change is shown read only, never hidden. `counts` totals the cards by state.
+         */
+        get: operations["getMarketplace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/external-suspended": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The global external kill switch (FT-32)
+         * @description 0.15.5072 (2026-12-06, FT-32 extras; migration 7225; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
+         *     Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
+         */
+        get: operations["getExternalSuspended"];
+        /**
+         * Set the global external kill switch (FT-32)
+         * @description 0.15.5072. System Admin only, If-Match required, a reason is required and the change is audited
+         *     (`external_suspended_update`). All-at-once: one switch suspends outbound and weather together (the OCR pass is local and is not gated).
+         */
+        put: operations["setExternalSuspended"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Packages installed from file (FT-32)
+         * @description 0.15.12423 (2026-12-19, FT-32 install from file; migration 12423). System Admin only (403 otherwise).
+         *     Lists the installed packages without their payloads, with the registry version.
+         */
+        get: operations["listMarketplacePackages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test a package file without installing it (FT-32)
+         * @description 0.15.12423. System Admin only. Multipart `file`: a `marketplace-package/1` JSON package
+         *     (a custom register or a language pack, at most 5 MB). The SHA-256 checksum over
+         *     every field except checksum and signature and the Ed25519 vendor signature over every
+         *     field except the signature itself (checksum included) are verified offline against the
+         *     one vendor public key entered and enabled in Settings (license.vendor_key, read through
+         *     activation_setting_json; no server-environment or server-file fallback, refused while it
+         *     is absent, disabled, wiped or a placeholder, installed packages keep working); nothing
+         *     is installed and no code from the file is ever executed.
+         */
+        post: operations["testMarketplacePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install a package from file (FT-32)
+         * @description 0.15.12423. System Admin only, a reason is required and the change is audited
+         *     (`marketplace_packages_update`). Multipart `file` plus `reason`. The package checksum
+         *     and Ed25519 vendor signature are verified exactly as in the test route before anything
+         *     is created. Installing actually
+         *     creates its part: a custom-register package creates its register through the existing
+         *     register door; a language pack serves its translations while enabled. Reinstalling the
+         *     same key replaces the package and keeps its register.
+         */
+        post: operations["installMarketplacePackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/{key}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enable or disable an installed package (FT-32)
+         * @description 0.15.12423. System Admin only, a reason is required, audited. Disabling a
+         *     custom-register package hides its register; all data is kept.
+         */
+        put: operations["setMarketplacePackageEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Wipe an installed package (FT-32)
+         * @description 0.15.12423. System Admin only, a reason is required, audited. The package record is
+         *     removed; a custom-register package keeps its register data, hidden.
+         */
+        delete: operations["wipeMarketplacePackage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/marketplace/packages/{key}/translations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The live translations of an enabled language pack (FT-32)
+         * @description 0.15.12423. Any signed-in user. 404 while the pack is not installed or is off.
+         */
+        get: operations["getMarketplacePackageTranslations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -55115,6 +55513,156 @@ export interface components {
             activated?: boolean;
             /** Format: date-time */
             tested_at?: string;
+        };
+        /** @description 0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only). */
+        ExternalSuspended: {
+            suspended: boolean;
+            /** @description The If-Match counter. */
+            version: number;
+            /** @description The caller is a System Admin. */
+            can_edit: boolean;
+        };
+        /** @description 0.15.5070 (FT-32 slice 1). One optional part of the system as a marketplace card, read live from its owner. */
+        MarketplaceCard: {
+            /** @description Stable identity: module:<key>, register:<module_key>, ui:<section>, switch:<key>. */
+            key: string;
+            /** @enum {string} */
+            kind: "module" | "custom_register" | "ui_feature" | "module_switch" | "package";
+            name_en: string;
+            name_ar: string | null;
+            summary_en: string | null;
+            summary_ar: string | null;
+            /**
+             * @description on: live for everyone; restricted: live but grants limit who may use it; off: not live.
+             * @enum {string}
+             */
+            state: "on" | "off" | "restricted";
+            /** @description Grants, not a switch, decide who may use the part. */
+            gated: boolean;
+            /** @description The part has an owning switch; turning it stays with the owning screen. */
+            switchable: boolean;
+            /** @description The Settings screen that owns and configures the part. */
+            settings_link: string | null;
+            /** @description The caller may change the owning setting. */
+            can_edit: boolean;
+            /**
+             * @description The right the owning route checks; null where there is nothing to change.
+             * @enum {string|null}
+             */
+            owner_right: "admin.settings:edit" | "fields:edit" | "system_admin" | null;
+            audience_en: string | null;
+            audience_ar: string | null;
+            /** @description The owning setting live version (its If-Match counter); null where the owner keeps none. */
+            version: number | null;
+            compat_en: string | null;
+            compat_ar: string | null;
+            /** @description The last change through the owning route, from the audit log; null for built-in modules and parts never changed. */
+            last_change: {
+                at: string;
+                by: string;
+                /** @description The audit action of the last change. */
+                action: string;
+            } | null;
+            /** @description The grants a built-in module offers; null for the other kinds. */
+            actions: string[] | null;
+            /** @description Talks to an outside system; external and automatic options are OFF by default. */
+            external: boolean;
+            /** @description The global external kill switch currently suspends this card owner gate. */
+            suspended: boolean;
+            permissions_en: string;
+            permissions_ar: string;
+            data_policy_en: string;
+            data_policy_ar: string;
+            /** @description Informational dependencies (card keys); enforcement stays with the owners. */
+            depends_on: string[];
+            approval_en: string;
+            approval_ar: string;
+            security_en: string;
+            security_ar: string;
+            rollback_en: string;
+            rollback_ar: string;
+            release_en: string;
+            release_ar: string;
+        };
+        /** @description 0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms. */
+        MarketplaceCatalogue: {
+            cards: components["schemas"]["MarketplaceCard"][];
+            counts: {
+                total: number;
+                /** @description Live for everyone. */
+                on: number;
+                off: number;
+                /** @description Live, but grants limit who may use it (0.15.5071). */
+                restricted: number;
+            };
+            external_suspended: components["schemas"]["ExternalSuspended"];
+        };
+        /** @description 0.15.12423 (FT-32 install from file). An installed marketplace package record; the payload is returned on install and stripped from the list. */
+        MarketplacePackage: {
+            key: string;
+            /** @enum {string} */
+            kind: "custom_register" | "language_pack";
+            name_en: string;
+            name_ar: string | null;
+            version: string;
+            enabled: boolean;
+            register_key: string | null;
+            /** @description The package payload (custom register or language pack fields); present on install, stripped from the list. */
+            payload?: {
+                name_en?: string;
+                name_ar?: string | null;
+                site_scoped?: boolean;
+                multiple_per_site?: boolean;
+                code?: string;
+                name?: string;
+                /** @enum {string} */
+                dir?: "ltr" | "rtl";
+                translations?: {
+                    [key: string]: string;
+                };
+            };
+            /** Format: date-time */
+            installed_at: string;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). */
+        MarketplacePackageInstall: {
+            installed: components["schemas"]["MarketplacePackage"];
+            version: number;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). */
+        MarketplacePackageState: {
+            key: string;
+            enabled?: boolean;
+            wiped?: boolean;
+            version: number;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). The verdict of testing a package file; nothing was installed. */
+        MarketplacePackageTest: {
+            ok: boolean;
+            key: string;
+            /** @enum {string} */
+            kind: "custom_register" | "language_pack";
+            name_en: string;
+            name_ar: string | null;
+            version: string;
+            already_installed: boolean;
+            detail: string;
+        };
+        /** @description 0.15.12423 (FT-32 install from file). An enabled language pack, live. */
+        MarketplacePackageTranslations: {
+            code: string;
+            name: string;
+            /** @enum {string} */
+            dir: "ltr" | "rtl";
+            translations: {
+                [key: string]: string;
+            };
+        };
+        /** @description 0.15.12423 (FT-32 install from file). */
+        MarketplacePackages: {
+            items: components["schemas"]["MarketplacePackage"][];
+            /** @description The registry version counter. */
+            version: number;
         };
         /** @enum {string} */
         QrEntityType: "site" | "warehouse_lot" | "warehouse_serial" | "tools_equipment" | "vehicle" | "as_built" | "deliverables";
@@ -108974,13 +109522,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Counters and settings of the five engines */
+            /** @description Counters and settings of the five engines, or the requested report */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EngineStatus"];
+                    "application/json": components["schemas"]["EngineStatus"] | {
+                        [key: string]: unknown;
+                    };
                 };
             };
             403: components["responses"]["Forbidden"];
@@ -119230,7 +119780,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                seq: number;
+                /** @description The event seq, or a dead/no-listener outbox row uuid (0.15.12734). */
+                seq: string;
             };
             cookie?: never;
         };
@@ -180862,6 +181413,635 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    updaterRemoteConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The updater feed config with its fingerprint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveUpdaterRemoteConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    updater_feed?: {
+                        [key: string]: unknown;
+                    };
+                    tested_fingerprint?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The saved config */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, including a failed enable probe */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updaterFeedTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feed test result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updaterFeedCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Update verdict and feed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updaterFeedApply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    fingerprint: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Approved version and sha256 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Refused, including an unsigned or tampered feed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updaterSupportLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enabled flag and usable https support link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getUpdaterMobileSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mobile summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        surface: "mobile";
+                        /** @enum {string} */
+                        connector: "updater_support";
+                        read_only: boolean;
+                        enabled: boolean;
+                        host_configured: boolean;
+                        feed_configured: boolean;
+                        support_centre_configured: boolean;
+                        cases_total: number;
+                        cases_open: number;
+                        cases_breached: number;
+                        cases_resolved: number;
+                        last_case_at: string | null;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getUpdaterReportCenter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report center aggregate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        surface: "report_center";
+                        /** @enum {string} */
+                        connector: "updater_support";
+                        read_only: boolean;
+                        enabled: boolean;
+                        host_configured: boolean;
+                        feed_configured: boolean;
+                        support_centre_configured: boolean;
+                        totals: {
+                            cases: number;
+                            open: number;
+                            breached: number;
+                            resolved: number;
+                        };
+                        by_status: {
+                            key: string;
+                            count: number;
+                        }[];
+                        by_severity: {
+                            key: string;
+                            count: number;
+                        }[];
+                        recent: {
+                            id: string | null;
+                            status: string | null;
+                            severity: string | null;
+                            opened_at: string | null;
+                            resolved_at: string | null;
+                            breached: boolean;
+                        }[];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remote catalog config */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved config */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Probe result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteBrowse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catalog page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    marketplaceRemoteInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installed package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updaterWipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    key?: "updater.feed";
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Wiped, back to OFF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMarketplace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplaceCatalogue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getExternalSuspended: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The kill-switch state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setExternalSuspended: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    suspended: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new kill-switch state. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalSuspended"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listMarketplacePackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The installed packages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackages"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    testMarketplacePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The package is valid. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageTest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    installMarketplacePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The installed package and the new registry version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageInstall"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMarketplacePackageEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new state and registry version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    wipeMarketplacePackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The package was wiped. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMarketplacePackageTranslations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The language pack translations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketplacePackageTranslations"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

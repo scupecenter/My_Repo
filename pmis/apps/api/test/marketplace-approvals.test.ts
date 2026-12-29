@@ -47,10 +47,9 @@ describe('marketplace requests', () => {
     expect(find(list.body, made.body.id)?.status).toBe('withdrawn');
   });
 
-  it('the requester who is a System Admin cannot decide or apply their own request; the approver cannot apply either', async () => {
+  it('the requester who is a System Admin cannot decide or apply their own request; the approver applies (two-person rule, installer role removed)', async () => {
     const one = await admin();
     const two = await admin();
-    const three = await admin();
     const made = await one.api.call('post', `${B}/requests`, { card_key: key(), action: 'install' });
     expect(made.status).toBe(201);
     const own = await one.api.call('put', `${B}/requests/${made.body.id}/decision`, { approve: true, reason: 'my own request' }, { 'If-Match': '"1"' });
@@ -59,9 +58,7 @@ describe('marketplace requests', () => {
     expect(ok.status).toBe(200);
     const ownApply = await one.api.call('post', `${B}/requests/${made.body.id}/apply`, undefined, { 'If-Match': '"2"' });
     expect(ownApply.status).toBeGreaterThanOrEqual(400);
-    const approverApply = await two.api.call('post', `${B}/requests/${made.body.id}/apply`, undefined, { 'If-Match': '"2"' });
-    expect(approverApply.status).toBeGreaterThanOrEqual(400);
-    const applied = await three.api.call('post', `${B}/requests/${made.body.id}/apply`, undefined, { 'If-Match': '"2"' });
+    const applied = await two.api.call('post', `${B}/requests/${made.body.id}/apply`, undefined, { 'If-Match': '"2"' });
     expect(applied.status).toBe(200);
     const audit = await db.query(`SELECT count(*)::int AS c FROM audit_log WHERE entity_id = $1`, [made.body.id]);
     expect(audit.rows[0].c).toBeGreaterThan(0);
@@ -96,6 +93,21 @@ describe('marketplace releases', () => {
     expect(rb.status).toBe(201);
     expect((await one.api.call('put', `${B}/requests/${rb.body.id}/decision`, { approve: true, reason: 'my own rollback' }, { 'If-Match': '"1"' })).status).toBeGreaterThanOrEqual(400);
     expect((await two.api.call('put', `${B}/requests/${rb.body.id}/decision`, { approve: true, reason: 'rollback is safe' }, { 'If-Match': '"1"' })).status).toBe(200);
+  });
+
+  it('a release whose scan is still pending lists with its incompatibility reasons, and enabling it is refused', async () => {
+    const one = await admin();
+    const card = key();
+    const pending = await one.api.call('post', `${B}/releases`, { card_key: card, version: '2.0.0', scan_status: 'scan_pending', reason: 'record the release' });
+    expect(pending.status).toBe(201);
+    const list = await one.api.call('get', `${B}/releases`);
+    expect(list.status).toBe(200);
+    const row = find(list.body, pending.body.id);
+    expect(row?.compatible).toBe(false);
+    expect(Array.isArray(row?.compat_reasons)).toBe(true);
+    expect((row?.compat_reasons as string[]).length).toBeGreaterThan(0);
+    const enable = await one.api.call('put', `${B}/releases/${pending.body.id}/enabled`, { enabled: true, reason: 'try to enable' }, { 'If-Match': '"1"' });
+    expect(enable.status).toBe(422);
   });
 });
 
