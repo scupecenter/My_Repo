@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { calendarGoogleEventId, calendarOutlookNextLink } from '../src/integrations/external-integrations.service';
-import { adminApi, grantProfile, loggedIn, makeUser, resetExternalIntegrations, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
+import { adminApi, externalIntegrationsLock, grantProfile, loggedIn, makeUser, releaseExternalIntegrationsLock, resetExternalIntegrations, startApp, superDb, Api, TEST_TOTP_ENC_KEY } from './helpers';
 import { calendarFingerprint, calendarMappedField, calendarOauthParts, extActivationProof, integrationEncKeys, EXT_ACTIVATION_PROOF_KEY, EXT_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
 
 // The provider is unreachable in tests (bad key, 502), so a successful test
@@ -20,12 +20,16 @@ async function seedProof(config: Record<string, unknown>, secretPart: string): P
 /** Calendar sync (migration 9993): off by default, testable before activation, split credential fields with partial rotation, delete with no resurrection, links verify the local row, provider unreachable is 502. */
 let app: NestExpressApplication;
 let db: Pg;
+let lock: Pg;
+// Serialise on the external-integrations advisory lock: sibling suites reset
+// every kind (calendar included) on the shared test database.
 beforeAll(async () => {
+  lock = await externalIntegrationsLock();
   app = await startApp();
   db = await superDb();
   const { api } = await adminApi(app, db);
   await resetExternalIntegrations(api, 'calendar sync test');
-});
+}, 600_000);
 afterAll(async () => {
   try {
     const { api } = await adminApi(app, db);
@@ -33,6 +37,7 @@ afterAll(async () => {
   } finally {
     await app.close();
     await db.end();
+    await releaseExternalIntegrationsLock(lock);
   }
 });
 
