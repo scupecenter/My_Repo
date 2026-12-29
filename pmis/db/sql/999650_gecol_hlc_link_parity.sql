@@ -368,6 +368,15 @@ BEGIN
   ] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
+  -- The ready-notify trigger is SECURITY DEFINER and its first guard is
+  -- app_is_seeding() (pg_has_role(current_user, 'sham_migrator')). Owned by
+  -- the migration role (postgres in mig_probe / fresh install) that guard
+  -- is always true and the notice never sends. Own it by sham_definer --
+  -- bypassrls, not a migrator -- like reg_notify / reg_entry_holders.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    EXECUTE 'ALTER FUNCTION public.proc_gecol_ready_notify() OWNER TO sham_definer';
+    EXECUTE 'GRANT SELECT ON public.gecol_pr_links TO sham_definer';
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['gecol_pr_view(uuid)', 'gecol_set_pr_links(uuid,integer,uuid[])'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);

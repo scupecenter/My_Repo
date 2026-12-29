@@ -167,6 +167,7 @@ describe('4178: the GECOL record names its purchase requests', () => {
     const ok = await gecol.entry.api.call('put', path, { procurement_entity_ids: [pr.entity_id] }, { 'If-Match': `"${rec.version}"` });
     expect(ok.status).toBe(200);
     await withTasks(gecol, ['C1'], ['C1', 'B1']);   // B1 open too: the named Procurement request is submitted below
+    await setCell(db, 'B1', R, 'approve', { user: [proc.approve.user.id] });   // an open B1 makes its task cell the approve holder
     const refused = await post(gecol.entry.api, 'gecol', rec.id, 'submit', ok.body.version);
     expect(refused.status).toBe(422);
     expect(codesOf(refused.body)).toEqual(['no_approved_gecol_pr']);
@@ -186,6 +187,7 @@ describe('4178: the GECOL record names its purchase requests', () => {
     const ok = await gecol.entry.api.call('put', path, { procurement_entity_ids: [pr.entity_id] }, { 'If-Match': `"${rec.version}"` });
     expect(ok.status).toBe(200);
     const stage = await withTasks(gecol, ['C1'], ['C1', 'B1']);   // B1 open too: the named request gets a cancelling version below
+    await setCell(db, 'B1', R, 'approve', { user: [proc.approve.user.id] });   // an open B1 makes its task cell the approve holder
     const sub = await submit('gecol', gecol.entry, rec.id, ok.body.version);
     expect(sub.state).toBe('in_approval');
     // the named request is cancelled in a new version: it leaves the set
