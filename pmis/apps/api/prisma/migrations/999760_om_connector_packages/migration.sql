@@ -713,6 +713,7 @@ BEGIN
      AND NOT (t.status = 'closed' AND v_ticket <> 'closed');
   RETURN NEW;
 END $$;
+REVOKE EXECUTE ON FUNCTION public.om_wo_register_sync() FROM PUBLIC;
 DO $$ BEGIN
   IF to_regclass('public.register_records') IS NOT NULL
      AND to_regclass('public.om_tickets') IS NOT NULL
