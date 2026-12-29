@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /** Activation settings: signed-license vendor key, added languages, meeting voice. */
-export type LicenseKeySettings = { enabled: boolean; has_key: boolean; fingerprint: string | null; version: number };
+type LicenseKeySettings = { enabled: boolean; has_key: boolean; fingerprint: string | null; version: number };
 export const useLicenseKey = () =>
   useQuery({ queryKey: ['activation-license-key'], retry: false, queryFn: () => api.get<LicenseKeySettings>('/settings/license-key') });
 export const useSaveLicenseKey = () => {
@@ -16,13 +16,13 @@ export const useTestLicenseKey = () => useMutation<{ ok: boolean; detail: string
   mutationFn: (body) => api.post('/settings/license-key/test', { body }),
 });
 
-export type LanguageCompleteness = {
+type LanguageCompleteness = {
   complete: boolean; total: number; valid: number; percent: number;
   missing_count: number; extra_count: number; error_count: number;
   missing: string[]; extra: string[]; errors: string[];
   reference_fingerprint: string; stale?: boolean; checked_at?: string | null;
 };
-export type LanguagePackInfo = { code: string; name: string; dir: 'ltr' | 'rtl'; enabled: boolean; keys: number;
+type LanguagePackInfo = { code: string; name: string; dir: 'ltr' | 'rtl'; enabled: boolean; keys: number;
   completeness: LanguageCompleteness };
 export const useLanguages = () =>
   useQuery({ queryKey: ['activation-languages'], retry: false,
@@ -52,7 +52,7 @@ export const useWipeLanguage = () => {
   });
 };
 
-export type VoiceMeetingSettings = {
+type VoiceMeetingSettings = {
   enabled: boolean; captions_enabled: boolean; translation_enabled: boolean;
   transcription_enabled: boolean;
   voiceover_enabled: boolean; voiceover_rate: number;
@@ -78,11 +78,11 @@ export const useTestVoiceMeeting = () =>
   useMutation<{ ok: boolean; detail: string }, ApiError, Omit<VoiceMeetingSave, 'enabled' | 'reason' | 'version'>>({
     mutationFn: (body) => api.post('/settings/voice-meeting/test', { body }),
   });
-export type VoiceMeetingRuntime = Pick<VoiceMeetingSettings,
+type VoiceMeetingRuntime = Pick<VoiceMeetingSettings,
   'enabled' | 'captions_enabled' | 'translation_enabled' | 'transcription_enabled'
   | 'voiceover_enabled' | 'voiceover_rate' | 'store_transcript'
   | 'provider' | 'source_language' | 'target_languages'>;
-export type VoiceTranscriptLine = {
+type VoiceTranscriptLine = {
   id: string; body: string; language: string | null;
   translated_body: string | null; target_language: string | null;
   author_id: string; created_at: string };

@@ -1,5 +1,5 @@
 {
-  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-28 on PR #4529: 779 served operations (559 paths), 707 ui, 72 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-29 on carrier #4067 (activation) unioned with main eec552edaf34: 796 served operations, 723 ui, 73 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
       "fate": "ui"
@@ -38,6 +38,9 @@
       "fate": "ui"
     },
     "DELETE /settings/integrations/saml/idps/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/languages/{}": {
       "fate": "ui"
     },
     "DELETE /settings/pmo-exports/pdf-engine": {
@@ -692,7 +695,17 @@
     "GET /settings/knowledge-governance": {
       "fate": "ui"
     },
+    "GET /settings/languages": {
+      "fate": "ui"
+    },
+    "GET /settings/languages/{}": {
+      "fate": "api-only",
+      "reason": "embedded: one added language pack is read through the languages list payload; the Settings screen never calls the single-pack door separately."
+    },
     "GET /settings/library-archive": {
+      "fate": "ui"
+    },
+    "GET /settings/license-key": {
       "fate": "ui"
     },
     "GET /settings/link-fills": {
@@ -1012,6 +1025,15 @@
       "fate": "ui"
     },
     "GET /settings/view-log-settings": {
+      "fate": "ui"
+    },
+    "GET /settings/voice-meeting": {
+      "fate": "ui"
+    },
+    "GET /settings/voice-meeting/runtime": {
+      "fate": "ui"
+    },
+    "GET /settings/voice-meeting/transcript": {
       "fate": "ui"
     },
     "GET /settings/warehouse-lots": {
@@ -1614,6 +1636,15 @@
     "POST /settings/integrations/slack/{}/verification": {
       "fate": "ui"
     },
+    "POST /settings/languages": {
+      "fate": "ui"
+    },
+    "POST /settings/languages/test": {
+      "fate": "ui"
+    },
+    "POST /settings/license-key/test": {
+      "fate": "ui"
+    },
     "POST /settings/link-triggers": {
       "fate": "ui"
     },
@@ -1689,6 +1720,18 @@
       "fate": "ui"
     },
     "POST /settings/updater/import": {
+      "fate": "ui"
+    },
+    "POST /settings/voice-meeting/test": {
+      "fate": "ui"
+    },
+    "POST /settings/voice-meeting/transcribe": {
+      "fate": "ui"
+    },
+    "POST /settings/voice-meeting/transcript": {
+      "fate": "ui"
+    },
+    "POST /settings/voice-meeting/translate": {
       "fate": "ui"
     },
     "POST /settings/weight-sets": {
@@ -2132,7 +2175,13 @@
     "PUT /settings/knowledge-governance": {
       "fate": "ui"
     },
+    "PUT /settings/languages/{}/enabled": {
+      "fate": "ui"
+    },
     "PUT /settings/library-archive": {
+      "fate": "ui"
+    },
+    "PUT /settings/license-key": {
       "fate": "ui"
     },
     "PUT /settings/link-fills": {
@@ -2390,6 +2439,9 @@
       "fate": "ui"
     },
     "PUT /settings/view-log-settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/voice-meeting": {
       "fate": "ui"
     },
     "PUT /settings/warehouse-lots": {
