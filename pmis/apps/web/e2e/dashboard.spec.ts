@@ -14,7 +14,7 @@ for (const c of CASES) {
     // the 30 s default on a busy runner (the en/light cold-start reds of 2026-12-07/08), so this one test gets the same
     // headroom the a11y walk has. Each step keeps its own checks.
     test.setTimeout(120_000);
-    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('workspace.locale', l); localStorage.setItem('workspace.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.getByTestId('nav-dashboard').click();
     await expect(page.getByTestId('page-dashboard')).toBeVisible();
@@ -86,7 +86,7 @@ for (const c of CASES) {
 
 test('main dashboard on a phone: no horizontal page scroll, filters and cards stack', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await page.addInitScript(() => { localStorage.setItem('sham.locale', 'en'); localStorage.setItem('sham.theme', 'light'); });
+  await page.addInitScript(() => { localStorage.setItem('workspace.locale', 'en'); localStorage.setItem('workspace.theme', 'light'); });
   await login(page, 'pm');
   await page.goto('/dashboard');
   await expect(page.getByTestId('dash-progress-value')).toBeVisible();

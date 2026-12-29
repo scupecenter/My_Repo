@@ -4,7 +4,7 @@
 # units and settings file), a different registry value derives different names everywhere, the
 # compatibility link is left at a former path without replacing a real folder, and the generated
 # identifier file carries the derived names to the scripts installed outside the checkout.
-# Needs only bash. The Android application id stays app.sham.connect.
+# Needs only bash. The Android application id default is app.workspace.connect (item 330).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -63,7 +63,7 @@ ok "missing registry definition refused"
 
 # 5. The Android application id default is unchanged; Settings > Connect > Mobile
 # may stamp another bundle id into a build through CONNECT_BUNDLE_ID.
-grep -q "appId: process.env.CONNECT_BUNDLE_ID || 'app.sham.connect'" "$ROOT/apps/web/capacitor.config.ts" || bad "android application id"
-ok "android application id default app.sham.connect unchanged, bundle id from settings"
+grep -q "appId: process.env.CONNECT_BUNDLE_ID || 'app.workspace.connect'" "$ROOT/apps/web/capacitor.config.ts" || bad "android application id"
+ok "android application id default app.workspace.connect unchanged, bundle id from settings"
 
 echo "system-identifier: all checks passed"

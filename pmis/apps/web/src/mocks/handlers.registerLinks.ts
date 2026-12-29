@@ -287,7 +287,7 @@ export const integrationHandlers = [
     if (!b.label?.trim() || !b.expires_at) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/label', code: 'too_short', message: 'Label and expiry are required.' }] });
     const id = `idn-${db.identities.length + 1}`;
     db.identities.push({ id, link_id: b.link_id ?? 'lnk-1', label: b.label.trim(), prefixes: b.prefixes ?? [], expires_at: b.expires_at, ip_allowlist: b.ip_allowlist ?? [], last_used_at: null, revoked_at: null });
-    return HttpResponse.json({ id, token: `sham_int_secret_${id}_once` }, { status: 201 });
+    return HttpResponse.json({ id, token: `workspace_int_secret_${id}_once` }, { status: 201 });
   }),
   http.post(`${B}/settings/integration/identities/:id/revoke`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

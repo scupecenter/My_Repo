@@ -153,7 +153,7 @@ def apply_ios(name_en, name_ar, colors):
 def main(platform):
     if platform not in ("android", "ios"):
         fail("usage: apply_branding.py <android|ios>")
-    bundle_id = env("CONNECT_BUNDLE_ID", "app.sham.connect")
+    bundle_id = env("CONNECT_BUNDLE_ID", "app.workspace.connect")
     if not BUNDLE_RE.match(bundle_id):
         fail(f"CONNECT_BUNDLE_ID is not a bundle/application id: {bundle_id!r}")
     name_en = app_name("CONNECT_APP_NAME_EN", "Connect Mobile")

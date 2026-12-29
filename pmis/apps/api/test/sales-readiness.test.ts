@@ -152,17 +152,17 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(svc).toContain('createHash("sha256")');
     expect(svc).toContain("license_activate(");
     expect(svc).toContain('createHash("sha256").update(b.key, "utf8")');
-    expect(schema).toContain("SHAM-");
+    expect(schema).toContain("WORKSPACE-");
     const parsed = activateLicenseSchema.safeParse({
-      key: "sham-ab12-cd34-ef56-gh78",
+      key: "workspace-ab12-cd34-ef56-gh78",
       issued_to: "Acme",
       expires_at: null,
       reason: "Activation at install.",
     });
     expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.key).toBe("SHAM-AB12-CD34-EF56-GH78");
+    if (parsed.success) expect(parsed.data.key).toBe("WORKSPACE-AB12-CD34-EF56-GH78");
     expect(activateLicenseSchema.safeParse({ key: "not-a-key", issued_to: "Acme", reason: "x".repeat(10) }).success).toBe(false);
-    const key = "SHAM-AB12-CD34-EF56-GH78";
+    const key = "WORKSPACE-AB12-CD34-EF56-GH78";
     const fp = createHash("sha256").update(key, "utf8").digest("hex");
     expect(fp).toHaveLength(64);
     expect(fp).not.toContain("SHAM");

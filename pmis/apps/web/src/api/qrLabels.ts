@@ -13,7 +13,7 @@ export interface QrLabelsView {
   include_name: boolean;
   allow_offline_scan_cache: boolean;
 }
-export interface QrLabelsSettings extends QrLabelsView {
+interface QrLabelsSettings extends QrLabelsView {
   version: number;
   updated_at: string | null;
   updated_by: { id: string; display_name: string } | null;
