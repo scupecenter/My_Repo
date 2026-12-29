@@ -8,8 +8,6 @@ import { createHash } from 'node:crypto';
  * vendor signature verified by the caller against license.vendor_key.
  */
 type Json = Record<string, unknown>;
-const obj = (v: unknown): Json =>
-  (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : {}) as Json;
 const arr = (v: unknown): Json[] =>
   (Array.isArray(v) ? v.filter((e) => typeof e === 'object' && e !== null) : []) as Json[];
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');

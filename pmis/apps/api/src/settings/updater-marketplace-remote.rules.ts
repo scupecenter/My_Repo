@@ -35,7 +35,7 @@ export function parseUpdateFeed(raw: Record<string, unknown>, pinnedHost: string
   const sha256 = shaField.value;
   if (!semver(version)) return { ok: false, feed: null, error: "feed version must be semver" };
   if (!/^[0-9a-f]{64}$/.test(sha256)) return { ok: false, feed: null, error: "feed sha256 is required" };
-  let host = "";
+  let host: string;
   try { const u = new URL(url); if (u.protocol !== "https:") throw new Error("https"); host = u.hostname; }
   catch { return { ok: false, feed: null, error: "feed url must be https" }; }
   if (host !== pinnedHost) return { ok: false, feed: null, error: "feed host is not the pinned Settings host" };
