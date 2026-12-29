@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, StreamableFile } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -128,7 +129,6 @@ const TICK_MS = 5 * 60 * 1000;
 @Injectable()
 export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('DocumentEngine');
-  private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
   constructor(
@@ -146,14 +146,14 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.runDueSchedules().catch((e: unknown) => {
-      this.log.warn(`scheduled exports: ${e instanceof Error ? e.message : String(e)}`);
-    }), TICK_MS);
-    this.timer.unref();
+    unifiedScheduler.register('document_engine_schedules', TICK_MS, () =>
+      this.runDueSchedules().catch((e: unknown) => {
+        this.log.warn(`scheduled exports: ${e instanceof Error ? e.message : String(e)}`);
+      }));
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    unifiedScheduler.unregister('document_engine_schedules');
   }
 
   // -------------------------------------------------------------- settings
@@ -631,7 +631,7 @@ export class DocumentEngineService implements OnApplicationBootstrap, OnModuleDe
     try {
       const due = await this.door.clientTransaction(async (tx) => {
         await applyContext(tx, jobContext('document_engine'));
-        const lock = await this.door.rowsIn<{ ok: boolean }>(tx, Prisma.sql`SELECT pg_try_advisory_xact_lock(hashtext('sham.document_engine_schedules')) AS ok`);
+        const lock = await this.door.rowsIn<{ ok: boolean }>(tx, Prisma.sql`SELECT pg_try_advisory_xact_lock(hashtext('workspace.document_engine_schedules')) AS ok`);
         if (!lock[0]?.ok) return [] as ScheduleRow[];
         const rows = await this.door.rowsIn<{ j: ScheduleRow[] }>(tx, Prisma.sql`SELECT document_engine_schedules_due() AS j`);
         return rows[0]?.j ?? [];

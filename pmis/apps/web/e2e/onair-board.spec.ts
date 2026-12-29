@@ -9,7 +9,7 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     // visits plus two dashboard visits outlast the 60 s default while every assertion itself passes.
     test.setTimeout(120_000);
     await page.setViewportSize({ width: c.w, height: 800 });
-    await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, c.locale);
+    await page.addInitScript((l) => { if (!localStorage.getItem('workspace.locale')) localStorage.setItem('workspace.locale', l); }, c.locale);
     await login(page, 'pm');
     // Self-contained switch state: a previous variant (or a shared browser profile) may have left the board off.
     await page.goto('/admin/settings/screens/motion');
@@ -24,6 +24,6 @@ for (const c of [{ locale: 'en', w: 1280 }, { locale: 'ar', w: 1280 }, { locale:
     // Restore the default so no later test inherits the board switched off. The switch-on path is already
     // proven above; restoring is cleanup, so write the same browser preference the switch writes instead of
     // a third full Settings navigation.
-    await page.evaluate(() => localStorage.setItem('sham.onair_board', 'true'));
+    await page.evaluate(() => localStorage.setItem('workspace.onair_board', 'true'));
   });
 }

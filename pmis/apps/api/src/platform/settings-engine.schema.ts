@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { jsonValueSchema } from "../common/json-value";
 
 /** Settings engine door bodies (contract 0.15.9640). The database checks the registry declaration again. */
 const key = z.string().trim().min(1).max(128);
@@ -9,7 +10,7 @@ const user = z.string().uuid().optional();
 const device = z.string().trim().min(1).max(128).optional();
 
 export const settingsEngineSaveSchema = z
-  .object({ reason, key, scope, project, user, device, value: z.unknown() })
+  .object({ reason, key, scope, project, user, device, value: jsonValueSchema })
   .strict()
   .refine((b) => b.value !== null && b.value !== undefined, { message: "value is required; delete the row to clear it." });
 

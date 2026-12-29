@@ -4,11 +4,11 @@ import type { components } from './schema';
 
 type S = components['schemas'];
 export type DashboardShareLink = S['DashboardShareLink'];
-export type DashboardShareResolve = S['DashboardShareResolve'];
-export type ShareLinkSettings = S['ShareLinkSettings'];
+type DashboardShareResolve = S['DashboardShareResolve'];
+type ShareLinkSettings = S['ShareLinkSettings'];
 export type ShareTargetKind = 'dashboard' | 'report' | 'report_pack' | 'board_pack';
 
-export interface ShareCreateBody {
+interface ShareCreateBody {
   label?: string;
   params?: Record<string, string>;
   days?: number;

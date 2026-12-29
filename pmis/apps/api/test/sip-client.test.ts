@@ -193,10 +193,11 @@ describe('sip client against a loopback registrar', () => {
       for (let i = 0; i < 100 && !provisional; i++) {
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      expect(provisional?.status).toBe(180);
+      const provisionalDialog = provisional as { callId: string; cseq: number; localTag: string; remoteTag: string; status: number } | null;
+      expect(provisionalDialog?.status).toBe(180);
       const cancelled = await client.cancel(
-        provisional!.callId, '200', provisional!.cseq,
-        provisional!.localTag, provisional!.remoteTag);
+        provisionalDialog!.callId, '200', provisionalDialog!.cseq,
+        provisionalDialog!.localTag, provisionalDialog!.remoteTag);
       expect(cancelled.status).toBe(200);
       const invited = await inviting;
       expect(invited.status).toBe(487);

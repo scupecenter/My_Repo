@@ -12,7 +12,7 @@ export type Via = 'manual' | 'template' | 'bulk' | 'api' | 'job';
 export const VIAS: Via[] = ['manual', 'template', 'bulk', 'api', 'job'];
 export type DeviceInfo = { browser: string; os: string; type: 'desktop' | 'mobile' | 'tablet' | 'bot' | 'other' };
 export type LogActor = { id: string; name: string; employee_id: string | null };
-export type PagedList<T> = { items: T[]; page: { limit: number; next_cursor: string | null; total?: number; filter_window?: { rows: number; full: boolean } } };
+type PagedList<T> = { items: T[]; page: { limit: number; next_cursor: string | null; total?: number; filter_window?: { rows: number; full: boolean } } };
 
 /** Fields the Audit Log rows carry once the server adds them; the contract's AuditEntry does not have them yet. */
 export type AuditRow = AuditEntry & { via?: Via | null; device?: DeviceInfo | null; user_agent?: string | null; session_id?: string | null; auth_method?: 'local' | 'oidc' | null };
@@ -57,7 +57,7 @@ function filterQuery(f: LogFilter, kind: 'audit' | 'field') {
 function usePaged<T>(key: string, path: string, query: Record<string, string | number | undefined | null>, opts: { enabled?: boolean; limit?: number; live?: boolean } = {}) {
   const q = useInfiniteQuery({
     queryKey: [key, query], enabled: opts.enabled ?? true, initialPageParam: '' as string,
-    queryFn: ({ pageParam }) => api.get<PagedList<T>>(path, { query: { ...query, limit: opts.limit ?? 50, cursor: pageParam || undefined }, headers: opts.live ? { 'X-Sham-Live': '1' } : undefined }),
+    queryFn: ({ pageParam }) => api.get<PagedList<T>>(path, { query: { ...query, limit: opts.limit ?? 50, cursor: pageParam || undefined }, headers: opts.live ? { 'X-Workspace-Live': '1' } : undefined }),
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
   return Object.assign(q, { items: q.data?.pages.flatMap((p) => p.items) ?? [], windowFull: q.data?.pages.some((p) => p.page.filter_window?.full) ?? false });
@@ -104,7 +104,7 @@ export const exportAuditArchive = () => runExport('/audit-log/archive/exports', 
 export const ONLINE_POLL_MS = 15_000;
 type Snap = { rollback: () => void };
 export const useAdminSessions = () =>
-  useQuery({ queryKey: ['admin-sessions'], refetchInterval: ONLINE_POLL_MS, refetchIntervalInBackground: false, queryFn: () => api.get<{ items: AdminSession[] }>('/admin/sessions', { headers: { 'X-Sham-Live': '1' } }).then((r) => r.items) });
+  useQuery({ queryKey: ['admin-sessions'], refetchInterval: ONLINE_POLL_MS, refetchIntervalInBackground: false, queryFn: () => api.get<{ items: AdminSession[] }>('/admin/sessions', { headers: { 'X-Workspace-Live': '1' } }).then((r) => r.items) });
 export function useEndSession() {
   const qc = useQueryClient();
   return useMutation<unknown, ApiError, { session: AdminSession; reason: string }, Snap>({
@@ -130,7 +130,7 @@ export const useAlerts = (status: string) => usePaged<SecurityAlert>('security-a
 export const useOpenAlertCount = (enabled: boolean) =>
   useQuery({
     queryKey: ['security-alerts-open-count'], enabled, refetchInterval: 60_000, refetchIntervalInBackground: false,
-    queryFn: () => api.get<PagedList<SecurityAlert>>('/admin/security-alerts', { query: { status: 'open', limit: 100 }, headers: { 'X-Sham-Live': '1' } }).then((r) => r.page.total ?? r.items.length),
+    queryFn: () => api.get<PagedList<SecurityAlert>>('/admin/security-alerts', { query: { status: 'open', limit: 100 }, headers: { 'X-Workspace-Live': '1' } }).then((r) => r.page.total ?? r.items.length),
   });
 export function useAckAlert() {
   const qc = useQueryClient();
@@ -153,10 +153,10 @@ export const useActivityReport = (month: string) => useQuery({ queryKey: ['activ
 // ---------------------------------------------------------------- P9 (contract 0.12.3): mail delivery, integrity runs, alert rules, activity workbook
 export type MailStatus = components['schemas']['MailStatus'];
 export type MailOutboxItem = components['schemas']['MailOutboxItem'];
-export type MailTestResult = components['schemas']['MailTestResult'];
+type MailTestResult = components['schemas']['MailTestResult'];
 export type LogIntegrityRun = components['schemas']['LogIntegrityRun'];
 export type AlertSettings = components['schemas']['SecurityAlertSettings'];
-export type AlertSettingsInput = components['schemas']['SecurityAlertSettingsInput'];
+type AlertSettingsInput = components['schemas']['SecurityAlertSettingsInput'];
 export type Severity = components['schemas']['AlertSeverity'];
 export const SEVERITIES: Severity[] = ['info', 'low', 'medium', 'high', 'critical'];
 export const RULES_WITH_SEVERITY = ['failed_sign_ins', 'failed_sign_ins_ip', 'new_ip', 'large_export', 'admin_set_changed', 'alert_settings_weakened', 'malware_upload', 'break_glass_used', 'backup_missing', 'backup_late', 'job_failed'] as const;
@@ -183,7 +183,7 @@ const INTEGRITY_POLL_MS = 2_000;
 export const useIntegrityRuns = () =>
   useQuery({
     queryKey: ['integrity-runs'],
-    queryFn: () => api.get<PagedList<LogIntegrityRun>>('/admin/log-integrity/runs', { query: { limit: 20 }, headers: { 'X-Sham-Live': '1' } }).then((r) => r.items),
+    queryFn: () => api.get<PagedList<LogIntegrityRun>>('/admin/log-integrity/runs', { query: { limit: 20 }, headers: { 'X-Workspace-Live': '1' } }).then((r) => r.items),
     refetchInterval: (q) => ((q.state.data ?? []).some((r) => r.status === 'running') ? INTEGRITY_POLL_MS : false),
   });
 export function useStartIntegrityRun() {
@@ -209,7 +209,7 @@ export const downloadActivityXlsx = (month: string) => downloadFile('/reports/ac
 
 // ---------------------------------------------------------------- System Log (owner request 2026-11-09, contract 0.15.2)
 export type SystemLogEntry = components['schemas']['SystemLogEntry'];
-export type SysLevel = SystemLogEntry['level'];
+type SysLevel = SystemLogEntry['level'];
 export const SYS_LEVELS: SysLevel[] = ['error', 'warn', 'info'];
 /** Sources the server writes today (the filter also takes any other text). */
 export const SYS_SOURCES = ['api', 'template-check', 'master-import', 'mail', 'storage', 'integrity', 'contractors', 'assignments', 'job'];

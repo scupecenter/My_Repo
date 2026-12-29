@@ -23,17 +23,17 @@ const REASON = 'Historical Master of the owner, loaded again with direct approva
 
 beforeAll(async () => {
   db = await superDbHrap();
-  // 0913 (S-3): this file starts more than ten imports in a minute, so the import rate limit stays off.
+  // 0913 (S-3): this file starts more than ten imports in a minute, so the import rate limit is raised far above the file's volume (0 falls back to the shipped 10).
   // Store the 0 BEFORE the app starts: the limits service refreshes fire-and-forget on module init, and a
   // refresh that read the setting before it was stored replaced the process cache afterwards, restoring
   // the default 10 until the next 30-second refresh (the file then went 429 mid-test on fast runners).
-  // Stored first, every refresh (initial and 30-second) reads the 0; the awaited refresh below then
+  // Stored first, every refresh (initial and 30-second) reads the raised value; the awaited refresh below then
   // makes the cache deterministic before the first upload.
-  const storeUnlimited = () => q(db, 'INSERT INTO settings (key, value, description, updated_at) VALUES (\'ops.limits\', \'{"rate.import_per_minute": 0}\'::jsonb, \'test: imports unlimited\', now()) ON CONFLICT (key) DO UPDATE SET value = settings.value || EXCLUDED.value');
+  const storeUnlimited = () => q(db, 'INSERT INTO settings (key, value, description, updated_at) VALUES (\'ops.limits\', \'{"rate.import_per_minute": 600}\'::jsonb, \'test: imports unlimited\', now()) ON CONFLICT (key) DO UPDATE SET value = settings.value || EXCLUDED.value');
   await storeUnlimited();
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_HRAP as string });
   await storeUnlimited();
-  applyLimits({ 'rate.import_per_minute': 0 }, ['rate.import_per_minute']);
+  applyLimits({ 'rate.import_per_minute': 600 }, ['rate.import_per_minute']);
   await app.get((await import('../src/ops/ops-limits.service')).OpsLimitsService).refresh();
 });
 afterAll(async () => {

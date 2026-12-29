@@ -6,7 +6,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * build output (`dist`). Run `npm run mobile:build` (build + `cap sync`)
  * to copy the web assets into the native projects.
  *
- * Bundle id `app.sham.connect` identifies both apps. The two app files
+ * Bundle id `app.workspace.connect` identifies both apps. The two app files
  * (Android APK/AAB and the iOS unsigned IPA) are produced by the build
  * environment (Android SDK / Xcode) and distributed only as downloadable
  * files from the in-system App Marketplace.
@@ -23,7 +23,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // dispatch; unset (local/test builds) keeps the built-in identity. The
 // native name/colours are stamped after cap sync by mobile/apply_branding.py.
 const config: CapacitorConfig = {
-  appId: process.env.CONNECT_BUNDLE_ID || 'app.sham.connect',
+  appId: process.env.CONNECT_BUNDLE_ID || 'app.workspace.connect',
   appName: process.env.CONNECT_APP_NAME_EN || 'Connect Mobile',
   backgroundColor: process.env.CONNECT_BRANDING_BACKGROUND_COLOR || undefined,
   webDir: 'dist',

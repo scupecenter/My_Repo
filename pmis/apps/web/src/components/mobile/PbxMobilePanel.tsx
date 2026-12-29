@@ -11,7 +11,7 @@ import {
   type PbxCall, type PbxCdr, type PbxExtension, type PbxLanguage, type PbxPage,
   type PbxRecording, type PbxRefusal, type PbxReport, type PbxRequest,
   type PbxSettingState,
-} from '../../../connectmobile/src/pbx';
+} from '../../../../connectmobile/src/pbx';
 
 /**
  * Connect Mobile PBX / SIP telephony screen, rendered by the Capacitor
