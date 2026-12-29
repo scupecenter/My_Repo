@@ -511,7 +511,7 @@ BEGIN
     END IF;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    EXECUTE 'REVOKE ALL ON public.inbound_messages FROM pmis_app';
+    EXECUTE 'REVOKE ALL ON public.inbound_messages FROM sham_app, pmis_app';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     EXECUTE 'ALTER TABLE public.inbound_messages OWNER TO pmis_definer';
