@@ -294,12 +294,12 @@ BEGIN
                 AND NOT has_sequence_privilege(sh, c.oid, a.privilege_type) LOOP
       EXECUTE format('GRANT ALL ON SEQUENCE %s TO %I', r.o, sh); n := n + 1;
     END LOOP;
-    FOR r IN SELECT p.oid::regprocedure::text AS o
+    FOR r IN SELECT p.oid AS o
                FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a
               WHERE p.pronamespace = 'public'::regnamespace
                 AND a.grantee = ali::regrole AND a.privilege_type = 'EXECUTE'
                 AND NOT has_function_privilege(sh, p.oid, 'EXECUTE') LOOP
-      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO %I', r.o, sh); n := n + 1;
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s::regprocedure TO %I', r.o, sh); n := n + 1;
     END LOOP;
     FOR r IN SELECT c.oid::regclass::text AS o, t.attname AS col, a.privilege_type AS pt
                FROM pg_class c JOIN pg_attribute t ON t.attrelid = c.oid
