@@ -109142,13 +109142,15 @@ components:
     SalesProtectionSettings:
       type: object
       additionalProperties: false
-      required: [enabled, require_signed_license, enforce_seats, enforce_modules, enforce_expiry, warn_days, notify_on_reject, notify_on_gate, notify_on_import, notify_license_expiry, integrity_status, integrity_detail, integrity_checked_at]
+      required: [enabled, require_signed_license, enforce_seats, enforce_modules, enforce_expiry, enforce_installation_binding, require_installation_binding, warn_days, notify_on_reject, notify_on_gate, notify_on_import, notify_license_expiry, integrity_status, integrity_detail, integrity_checked_at]
       properties:
         enabled: { type: boolean }
         require_signed_license: { type: boolean }
         enforce_seats: { type: boolean }
         enforce_modules: { type: boolean }
         enforce_expiry: { type: boolean }
+        enforce_installation_binding: { type: boolean }
+        require_installation_binding: { type: boolean }
         warn_days: { type: integer, minimum: 0, maximum: 365 }
         notify_on_reject: { type: boolean }
         notify_on_gate: { type: boolean }
@@ -109208,9 +109210,10 @@ components:
     SalesProtectionStatus:
       type: object
       additionalProperties: false
-      required: [settings, installed_version, installed_at, update_trust, vendor_key_installed, vendor_key_fingerprint, license, integrity, events]
+      required: [settings, installation_fingerprint, installed_version, installed_at, update_trust, vendor_key_installed, vendor_key_fingerprint, license, integrity, events]
       properties:
         settings: { $ref: '#/components/schemas/SalesProtectionSettings' }
+        installation_fingerprint: { type: [string, 'null'] }
         installed_version: { type: [string, 'null'] }
         installed_at: { type: [string, 'null'] }
         update_trust: { $ref: '#/components/schemas/SalesUpdateTrustSettings' }

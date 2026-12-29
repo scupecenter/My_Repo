@@ -1,5 +1,5 @@
 {
-  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-29 on carrier #4067 (activation) unioned with main eec552edaf34: 796 served operations, 723 ui, 73 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-29 on carrier #4067 (activation) unioned with main eec552edaf34: 796 served operations, 724 ui, 72 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
       "fate": "ui"
@@ -699,8 +699,7 @@
       "fate": "ui"
     },
     "GET /settings/languages/{}": {
-      "fate": "api-only",
-      "reason": "embedded: one added language pack is read through the languages list payload; the Settings screen never calls the single-pack door separately."
+      "fate": "ui"
     },
     "GET /settings/library-archive": {
       "fate": "ui"

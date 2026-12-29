@@ -86137,6 +86137,8 @@ export interface components {
             enforce_seats: boolean;
             enforce_modules: boolean;
             enforce_expiry: boolean;
+            enforce_installation_binding: boolean;
+            require_installation_binding: boolean;
             warn_days: number;
             notify_on_reject: boolean;
             notify_on_gate: boolean;
@@ -86188,6 +86190,7 @@ export interface components {
         };
         SalesProtectionStatus: {
             settings: components["schemas"]["SalesProtectionSettings"];
+            installation_fingerprint: string | null;
             installed_version: string | null;
             installed_at: string | null;
             update_trust: components["schemas"]["SalesUpdateTrustSettings"];
