@@ -115,7 +115,7 @@ describe('ai48 automation persisted core', () => {
   it('has RLS enabled and forced on every ai48 table', async () => {
     const rows = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
-       WHERE relname IN ('ai48_settings','ai48_settings_history','ai48_records','ai48_events')`);
+       WHERE relname IN ('settings_scoped','settings_history','ai48_records','ai48_events')`);
     expect(rows.rows).toHaveLength(4);
     for (const r of rows.rows) {
       expect(r.relrowsecurity).toBe(true);
