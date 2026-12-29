@@ -127,6 +127,10 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.warehouse_stock_low_scan() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.warehouse_stock_low_scan() TO pmis_definer;
+REVOKE ALL ON FUNCTION public.automation_register_domain_emit() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.automation_register_domain_emit() TO pmis_definer;
+REVOKE ALL ON FUNCTION public.automation_warehouse_emit() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.automation_warehouse_emit() TO pmis_definer;
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
