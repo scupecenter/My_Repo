@@ -95,6 +95,7 @@ const schema = z.object({
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
   LOG_ANCHOR_DIR: z.string().optional(),
+  CREDENTIALS_DIRECTORY: z.string().optional(),
   // Infrastructure / trust-anchor values (9999999 env closure): operator-owned
   // paths and public keys that must never become admin-editable settings.
   // loadConfig is their one reader; app.factory installs them into
@@ -210,6 +211,8 @@ export interface AppConfig {
   askModelHostAllowlist?: string[];
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
+  /** systemd credentials directory (CREDENTIALS_DIRECTORY), for the systemd-credential KEK provider. */
+  credentialsDirectory?: string;
   /** Operator trust anchors / integrity paths (never admin settings). */
   trustAnchors?: TrustAnchors;
   /** Operator OCR language-data directory override. */
@@ -388,6 +391,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
+    credentialsDirectory: v.CREDENTIALS_DIRECTORY && v.CREDENTIALS_DIRECTORY.trim() !== '' ? v.CREDENTIALS_DIRECTORY.trim() : undefined,
     mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
     askModelHostAllowlist: hostList(v.ASK_MODEL_HOST_ALLOWLIST),
     trustAnchors: {

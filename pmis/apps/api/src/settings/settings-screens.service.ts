@@ -1,4 +1,5 @@
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { APP_CONFIG, type AppConfig } from '../config/config';
 import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -75,7 +76,7 @@ function parseSource(name: string, v: unknown, toggles: string[], current: Recor
 @Injectable()
 export class SettingsScreensService implements OnModuleInit {
   private readonly logger = new Logger(SettingsScreensService.name);
-  constructor(private readonly db: DbService, private readonly dbDoor: DbDoorService, private readonly stepUp: StepUpService, private readonly access: AccessService) {}
+  constructor(private readonly db: DbService, private readonly dbDoor: DbDoorService, private readonly stepUp: StepUpService, private readonly access: AccessService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   /** SET-05 (decision 806): security preflight at startup. Metadata only,
    * strictly redacted; a failure is logged loudly, never with material. */
@@ -104,8 +105,8 @@ export class SettingsScreensService implements OnModuleInit {
     const cfg = await this.kekConfig();
     const kekPath = cfg.provider === 'local-file' ? cfg.path
       : cfg.provider === 'docker-secret' ? `/run/secrets/${cfg.name}`
-      : cfg.provider === 'systemd-credential' && process.env.CREDENTIALS_DIRECTORY
-        ? `${process.env.CREDENTIALS_DIRECTORY}/${cfg.name}` : null;
+      : cfg.provider === 'systemd-credential' && this.config.credentialsDirectory
+        ? `${this.config.credentialsDirectory}/${cfg.name}` : null;
     return runSecurityPreflight({
       kekPath,
       loadKek: () => (kekPath ? readCurrentKek(kekPath) : null),
