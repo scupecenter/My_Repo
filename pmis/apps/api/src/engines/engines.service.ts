@@ -91,8 +91,60 @@ export class EnginesService extends DoorService {
   }
 
 
+  /** Entity/relations reports (9999991/9999992/9999994): orphans, enforce ratio, RLS coverage, link gaps. Reads only. */
+  async entityReports(): Promise<unknown> {
+    return this.callJ(Prisma.sql`SELECT jsonb_build_object(
+      'orphans', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM polymorphic_orphan_report() r), '[]'::jsonb),
+      'enforce', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM register_link_enforce_report() r), '[]'::jsonb),
+      'rls', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM rls_coverage_report() r), '[]'::jsonb),
+      'link_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM link_column_gaps() r), '[]'::jsonb),
+      'check_gaps', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM check_constraint_gaps() r), '[]'::jsonb),
+      'delete_matrix', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM delete_retention_matrix() r), '[]'::jsonb),
+      'attachment_owners', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM attachment_owner_report() r), '[]'::jsonb),
+      'rls_closure', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM rls_closure_report() r WHERE r.verdict <> 'closed'), '[]'::jsonb),
+      'fk_closure', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM fk_closure_report r), '[]'::jsonb),
+      'table_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM (
+          SELECT class, count(*) AS tables FROM entity_table_classification GROUP BY class) r), '[]'::jsonb),
+      'column_classes', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM column_class_census() r), '[]'::jsonb),
+      'link_registry', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM (
+          SELECT disposition, count(*) AS columns FROM entity_link_registry GROUP BY disposition) r), '[]'::jsonb),
+      'check_closure_held', coalesce((SELECT jsonb_agg(to_jsonb(r)) FROM check_closure_report r WHERE NOT r.validated), '[]'::jsonb)) AS j`);
+  }
+
+  /** Lineage for one record (9999992 edges + 9999991 record_lineage). Reads only. */
+  async lineage(kind: string, id: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,60}$/.test(kind) || !id || id.length > 200) {
+      throw problems.validation([{ path: '/kind', code: 'invalid', message: 'The entity kind and id.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT jsonb_build_object(
+      'edges', lineage_of(${kind}, ${id}), 'record', record_lineage(${kind}, ${id})) AS j`);
+  }
+
+  /** Capture one lineage edge (9999992 lineage_capture). */
+  async lineageCapture(body: unknown): Promise<unknown> {
+    const b = body as { subject_kind?: string; subject_id?: string; source_kind?: string; source_id?: string; snapshot?: unknown };
+    if (!b?.subject_kind || !b?.subject_id || !b?.source_kind || !b?.source_id) {
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'subject_kind, subject_id, source_kind and source_id are required.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT lineage_capture(${b.subject_kind}, ${b.subject_id}, ${b.source_kind}, ${b.source_id}, ${JSON.stringify(b.snapshot ?? {})}::jsonb) AS j`);
+  }
+
+  async deleteImpactDryRun(table: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,60}$/.test(table)) throw problems.validation([{ path: '/table', code: 'invalid', message: 'The table.' }]);
+    return this.callJ(Prisma.sql`SELECT delete_impact_dry_run(${table}) AS j`);
+  }
+
   /** Counters and settings of all five engines, for the settings screens and health checks. */
-  async status(): Promise<unknown> {
+  async status(query: Query = {}): Promise<unknown> {
+    // Entity/lineage/delete-impact reports ride this existing door
+    // (engines guard 10: no new controller route).
+    const report = oneParam(query, 'report');
+    if (report === 'entity') return this.entityReports();
+    if (report === 'lineage') return this.lineage(oneParam(query, 'kind') ?? '', oneParam(query, 'id') ?? '');
+    if (report === 'delete-impact') return this.deleteImpactDryRun(oneParam(query, 'table') ?? '');
+    if (report !== undefined) {
+      throw problems.validation([{ path: '/report', code: 'invalid', message: 'report is entity, lineage or delete-impact.' }]);
+    }
     return this.callJ(Prisma.sql`SELECT jsonb_build_object(
       'search', jsonb_build_object('settings', search_engine_cfg(),
         'corpora', (SELECT count(*) FROM search_corpora), 'entries', (SELECT count(*) FROM search_index_entries)),
@@ -134,6 +186,10 @@ export class EnginesService extends DoorService {
     );
   }
   indexUpsert(body: unknown) {
+    // Lineage capture rides this existing write door (engines guard 10):
+    // a body with a lineage object captures that edge instead.
+    const lineage = (body as { lineage?: unknown } | null)?.lineage;
+    if (lineage !== undefined) return this.lineageCapture(lineage);
     const b = parse(searchIndexUpsertSchema, body);
     return this.callJ(
       Prisma.sql`SELECT search_index_upsert(${b.corpus_key}, ${b.entity_id}, ${b.title}, ${b.subtitle ?? null},

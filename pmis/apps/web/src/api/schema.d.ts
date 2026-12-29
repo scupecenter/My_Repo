@@ -13103,7 +13103,12 @@ export interface paths {
     };
     "/engines/status": {
         parameters: {
-            query?: never;
+            query?: {
+                report?: "entity" | "lineage" | "delete-impact";
+                kind?: string;
+                id?: string;
+                table?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -108470,7 +108475,12 @@ export interface operations {
     };
     getEngineStatus: {
         parameters: {
-            query?: never;
+            query?: {
+                report?: "entity" | "lineage" | "delete-impact";
+                kind?: string;
+                id?: string;
+                table?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
