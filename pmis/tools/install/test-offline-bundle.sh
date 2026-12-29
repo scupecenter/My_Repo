@@ -50,8 +50,13 @@ if grep -nE '^apt-get (update|install)' "$inst" >/dev/null; then
   echo "FAIL: install-ubuntu.sh still calls apt-get directly (bypasses the bundle)"
   grep -nE '^apt-get (update|install)' "$inst"; exit 1
 fi
-for sub in install-clamav.sh install-file-backup.sh install-db-backup.sh; do
+for sub in install-clamav.sh; do
   grep -q 'OFFLINE_BUNDLE' "$here/$sub" || { echo "FAIL: $sub ignores OFFLINE_BUNDLE"; exit 1; }
 done
-echo "ok: installer and sub-installers are wired to the bundle, no direct apt-get left"
+# Backup has no sub-installer: it is prepared, activated and scheduled only in
+# Settings > Backup, and install-ubuntu.sh only places the dormant tools.
+for gone in install-file-backup.sh install-db-backup.sh; do
+  if [ -e "$here/$gone" ]; then echo "FAIL: $gone is back; backup is Settings-only, no sub-installer"; exit 1; fi
+done
+echo "ok: installer and sub-installers are wired to the bundle, no direct apt-get left, no backup sub-installer"
 echo "offline-bundle tests passed"
