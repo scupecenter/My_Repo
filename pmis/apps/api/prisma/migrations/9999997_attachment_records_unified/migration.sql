@@ -226,3 +226,20 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Data-reset classification (docs/ops/data-reset.md): the unified attachment store mirrors its owner tables (sync trigger); rows follow their owners, so a reset keeps the store and deleted owners remove their rows through the trigger.
+-- KEEP, added to the keep list of data_reset_plan() in place
+-- (tolerant idempotent patch, the 99999981 pattern). Without this the
+-- reset refuses: tables without a decision (legal-hold test, shard 3).
+DO $$ DECLARE def text; t text; BEGIN
+  BEGIN def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  EXCEPTION WHEN OTHERS THEN RETURN; END;
+  FOREACH t IN ARRAY ARRAY['attachment_records'] LOOP
+    IF position('''' || t || '''' IN def) = 0
+       AND position('''data_reset_marker''' IN def) > 0 THEN
+      def := replace(def, '''data_reset_marker''',
+                     '''data_reset_marker'', ''' || t || '''');
+    END IF;
+  END LOOP;
+  EXECUTE def;
+END $$;

@@ -17,7 +17,12 @@ describe('hourly SLA escalation', () => {
     expect(src).not.toContain('slaEscalations()');
     const mig = readFileSync(
       join(__dirname, '..', 'prisma', 'migrations', '9999993_escalation_retention_scheduler', 'migration.sql'), 'utf8');
-    expect(mig).toContain("['sla','sla_escalation_notify','sla_escalation']");
+    expect(mig).toContain("['sla','sla_escalation_notify','sla_escalation','sla_escalation_notify()']");
+    // Exact identity signatures: to_regprocedure('...()') never matches a
+    // defaulted-argument ladder, which silently skipped approval/due-date.
+    expect(mig).toContain("'approval_escalation_tick(timestamptz)'");
+    expect(mig).toContain("'due_date_escalation_scan(timestamptz)'");
+    expect(mig).toContain("to_regprocedure('public.' || ladders[i][4])");
     expect(mig).toContain('public.job_enabled($1)');
     // The API connects as sham_app since the 8853 rename: the door must be
     // executable by sham_app, not only by the pmis_app alias.

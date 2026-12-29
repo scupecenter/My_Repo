@@ -34,10 +34,14 @@ CREATE OR REPLACE FUNCTION public.escalation_engine_tick()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
 DECLARE
+  -- Column 4 is the exact identity signature: to_regprocedure matches
+  -- argument types exactly, so probing 'approval_escalation_tick()'
+  -- never matches approval_escalation_tick(timestamptz DEFAULT now())
+  -- and the ladder was silently skipped_no_function (API shard 1).
   ladders CONSTANT text[][] := ARRAY[
-    ['sla','sla_escalation_notify','sla_escalation'],
-    ['approval','approval_escalation_tick','approval_escalation'],
-    ['due_date','due_date_escalation_scan','task_due']];
+    ['sla','sla_escalation_notify','sla_escalation','sla_escalation_notify()'],
+    ['approval','approval_escalation_tick','approval_escalation','approval_escalation_tick(timestamptz)'],
+    ['due_date','due_date_escalation_scan','task_due','due_date_escalation_scan(timestamptz)']];
   i int; n int; result jsonb := '{}'::jsonb; bucket text; claim_id uuid;
   enabled boolean;
 BEGIN
@@ -62,7 +66,7 @@ BEGIN
       result := result || jsonb_build_object(ladders[i][1], 'skipped_disabled');
       CONTINUE;
     END IF;
-    IF to_regprocedure('public.' || ladders[i][2] || '()') IS NULL THEN
+    IF to_regprocedure('public.' || ladders[i][4]) IS NULL THEN
       result := result || jsonb_build_object(ladders[i][1], 'skipped_no_function');
       CONTINUE;
     END IF;
@@ -341,4 +345,21 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
     END IF;
   END LOOP;
+END $$;
+
+-- Data-reset classification (docs/ops/data-reset.md): the engine ledger, the retention policies and the scheduler state are configuration/log, kept like job_registry/job_runs.
+-- KEEP, added to the keep list of data_reset_plan() in place
+-- (tolerant idempotent patch, the 99999981 pattern). Without this the
+-- reset refuses: tables without a decision (legal-hold test, shard 3).
+DO $$ DECLARE def text; t text; BEGIN
+  BEGIN def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  EXCEPTION WHEN OTHERS THEN RETURN; END;
+  FOREACH t IN ARRAY ARRAY['escalation_events', 'retention_policies', 'job_schedule_state'] LOOP
+    IF position('''' || t || '''' IN def) = 0
+       AND position('''data_reset_marker''' IN def) > 0 THEN
+      def := replace(def, '''data_reset_marker''',
+                     '''data_reset_marker'', ''' || t || '''');
+    END IF;
+  END LOOP;
+  EXECUTE def;
 END $$;
