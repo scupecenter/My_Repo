@@ -49,7 +49,7 @@ export interface NativeCallsPlugin {
 
 const NativeCalls = registerPlugin<NativeCallsPlugin>('NativeCalls');
 
-export type NativeCallResult = { supported: true } | { supported: false; reason: string };
+type NativeCallResult = { supported: true } | { supported: false; reason: string };
 
 /** Injectable for unit/mock tests; production uses the Capacitor plugin. */
 let pluginOverride: NativeCallsPlugin | null = null;

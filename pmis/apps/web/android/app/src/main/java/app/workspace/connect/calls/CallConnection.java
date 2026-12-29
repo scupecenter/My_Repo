@@ -43,6 +43,15 @@ public class CallConnection extends Connection {
             : android.telecom.VideoProfile.STATE_AUDIO_ONLY);
     }
 
+    /** App-driven mute: mirror into the Telecom audio state and forward. */
+    public void setMuted(boolean muted) {
+        CallAudioState state = getCallAudioState();
+        if (state != null) {
+            setCallAudioState(new CallAudioState(muted, state.getRoute(), state.getSupportedRouteMask()));
+        }
+        // onCallAudioStateChanged forwards mute/unmute to the plugin.
+    }
+
     public String uuid() {
         return uuid;
     }
