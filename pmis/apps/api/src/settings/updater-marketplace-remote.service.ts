@@ -25,7 +25,7 @@ import { UPDATER_PACKAGE, updaterDeliveryStatus, updaterMobileSummary, updaterRe
 @Injectable()
 export class UpdaterMarketplaceRemoteService {
   constructor(private readonly door: DbDoorService, private readonly access: AccessService,
-    @Optional() @Inject(APP_CONFIG) private readonly config?: AppConfig) {}
+    @Optional() @Inject(APP_CONFIG) private readonly appConfig?: AppConfig) {}
 
   private async settings(key: string): Promise<Record<string, unknown>> {
     const rows = await this.door.queryRows<{ value: Record<string, unknown> }[]>(
@@ -47,7 +47,7 @@ export class UpdaterMarketplaceRemoteService {
   }
 
   private secretKey(): Buffer {
-    const key = this.config ? parseEncKey(this.config.totpEncKey) : null;
+    const key = this.appConfig ? parseEncKey(this.appConfig.totpEncKey) : null;
     if (!key) throw new ProblemException(500, "internal_error", { detail: "The secret key is not configured." });
     return key;
   }
@@ -225,7 +225,7 @@ export class UpdaterMarketplaceRemoteService {
     const feedRaw = await this.pinnedJson(this.feedUrlOrThrow(s), this.feedSecret(s)) as Record<string, unknown>;
     const parsed = parseUpdateFeed(feedRaw, String(s.host ?? ""));
     if (!parsed.ok || !parsed.feed) throw new ProblemException(422, "validation_failed", { detail: parsed.error ?? "bad feed" });
-    const pem = await readVendorKeyPem(this.door, this.config);
+    const pem = await readVendorKeyPem(this.door, this.appConfig);
     const signed = signedFeedVerdict(feedRaw, parsed.feed, pem ?? "");
     if (!signed.ok) {
       await this.recordDelivery("feed_apply_refused", 422, 1, signed.error ?? "unsigned feed");

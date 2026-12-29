@@ -73743,7 +73743,7 @@ paths:
     get:
       operationId: updaterRemoteConfig
       summary: Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
-      responses: { '200': { description: The updater feed config with its fingerprint } }
+      responses: { '200': { description: The updater feed config with its fingerprint }, '403': { $ref: '#/components/responses/Forbidden' } }
     put:
       operationId: saveUpdaterRemoteConfig
       summary: Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
@@ -73752,12 +73752,12 @@ paths:
         content:
           application/json:
             schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, tested_fingerprint: { type: string }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
-      responses: { '200': { description: The saved config }, '422': { description: Refused, including a failed enable probe } }
+      responses: { '200': { description: The saved config }, '422': { description: 'Refused, including a failed enable probe' } }
   /settings/updater/feed/test:
     post:
       operationId: updaterFeedTest
       summary: Test update feed (pinned host from Settings, fingerprint-bound)
-      responses: { '200': { description: Feed test result } }
+      responses: { '200': { description: Feed test result }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/feed/check:
     post:
       operationId: updaterFeedCheck
@@ -73767,7 +73767,7 @@ paths:
         content:
           application/json:
             schema: { type: object, additionalProperties: true }
-      responses: { '200': { description: Update verdict and feed } }
+      responses: { '200': { description: Update verdict and feed }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/feed/apply:
     post:
       operationId: updaterFeedApply
@@ -73777,12 +73777,12 @@ paths:
         content:
           application/json:
             schema: { type: object, required: [reason, fingerprint], properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, fingerprint: { type: string } }, additionalProperties: false }
-      responses: { '200': { description: Approved version and sha256 }, '422': { description: Refused, including an unsigned or tampered feed } }
+      responses: { '200': { description: Approved version and sha256 }, '422': { description: 'Refused, including an unsigned or tampered feed' } }
   /settings/updater/support-link:
     get:
       operationId: updaterSupportLink
       summary: The validated support-centre link from updater.feed
-      responses: { '200': { description: Enabled flag and usable https support link } }
+      responses: { '200': { description: Enabled flag and usable https support link }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/mobile-summary:
     get:
       operationId: getUpdaterMobileSummary
@@ -73869,30 +73869,30 @@ paths:
     get:
       operationId: marketplaceRemoteGet
       summary: Remote catalog config summary (secret presence and fingerprint only)
-      responses: { '200': { description: Remote catalog config } }
+      responses: { '200': { description: Remote catalog config }, '403': { $ref: '#/components/responses/Forbidden' } }
     put:
       operationId: marketplaceRemoteSave
       summary: Save remote catalog config; enabling probes the catalog in the same save
-      responses: { '200': { description: Saved config } }
+      responses: { '200': { description: Saved config }, '403': { $ref: '#/components/responses/Forbidden' } }
     delete:
       operationId: marketplaceRemoteDelete
       summary: Full delete of the remote catalog config row
-      responses: { '200': { description: Deleted } }
+      responses: { '200': { description: Deleted }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace/remote/test:
     post:
       operationId: marketplaceRemoteTest
       summary: Test the remote catalog without enabling it
-      responses: { '200': { description: Probe result } }
+      responses: { '200': { description: Probe result }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace/remote/browse:
     post:
       operationId: marketplaceRemoteBrowse
       summary: Browse the signed remote catalog, cursor-paged, with update flags
-      responses: { '200': { description: Catalog page } }
+      responses: { '200': { description: Catalog page }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace/remote/install:
     post:
       operationId: marketplaceRemoteInstall
       summary: Download, checksum-verify and install one remote catalog package
-      responses: { '200': { description: Installed package } }
+      responses: { '200': { description: Installed package }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/wipe:
     post:
       operationId: updaterWipe
@@ -73902,7 +73902,7 @@ paths:
         content:
           application/json:
             schema: { type: object, properties: { key: { type: string, enum: [updater.feed] }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
-      responses: { '200': { description: Wiped, back to OFF } }
+      responses: { '200': { description: 'Wiped, back to OFF' }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace:
     get:
       tags: [settings]

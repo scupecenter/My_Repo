@@ -180312,6 +180312,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     saveUpdaterRemoteConfig: {
@@ -180340,7 +180341,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Refused */
+            /** @description Refused, including a failed enable probe */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -180365,6 +180366,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     updaterFeedCheck: {
@@ -180389,6 +180391,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     updaterFeedApply: {
@@ -180414,7 +180417,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Refused */
+            /** @description Refused, including an unsigned or tampered feed */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -180439,6 +180442,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     getUpdaterMobileSummary: {
@@ -180546,6 +180550,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     marketplaceRemoteSave: {
@@ -180564,6 +180569,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     marketplaceRemoteDelete: {
@@ -180582,6 +180588,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     marketplaceRemoteTest: {
@@ -180600,6 +180607,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     marketplaceRemoteBrowse: {
@@ -180618,6 +180626,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     marketplaceRemoteInstall: {
@@ -180636,6 +180645,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     updaterWipe: {
@@ -180655,13 +180665,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Wiped */
+            /** @description Wiped, back to OFF */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     getMarketplace: {
