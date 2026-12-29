@@ -4,7 +4,7 @@ import { api } from "./client";
 /** Package 34: updater feed (OFF default). The remote catalog (package 41)
  * has exactly one door, /settings/marketplace/remote, used by the catalog
  * hooks below; there is no catalog secret and no second vendor key. */
-export interface UpdaterRemoteConfig {
+interface UpdaterRemoteConfig {
   updater_feed: { enabled: boolean; host: string; feed_url: string; support_centre_url: string;
     secret_configured: boolean; support_link: { usable: boolean; url: string | null }; fingerprint: string };
 }
@@ -34,7 +34,7 @@ export const useUpdaterFeedApply = () =>
     api.post("/settings/updater/feed/apply", { body }) });
 
 /** Package 41: the one signed remote catalog door in MarketplaceService. */
-export interface RemoteCatalogConfig {
+interface RemoteCatalogConfig {
   enabled: boolean; catalog_url: string; version: number; config_fingerprint: string;
 }
 export const useRemoteCatalogConfig = () =>
@@ -59,13 +59,13 @@ export const useRemoteCatalog = () =>
   useMutation({ mutationFn: (_v: void) => api.post("/settings/marketplace/remote/browse", { body: {} }) });
 
 /** Package 34 point 9: Updater/Support Mobile + Report Center (read-only, no secrets/URLs). */
-export interface UpdaterMobileSummary {
+interface UpdaterMobileSummary {
   surface: "mobile"; connector: "updater_support"; read_only: true;
   enabled: boolean; host_configured: boolean; feed_configured: boolean; support_centre_configured: boolean;
   cases_total: number; cases_open: number; cases_breached: number; cases_resolved: number;
   last_case_at: string | null;
 }
-export interface UpdaterReportCenter {
+interface UpdaterReportCenter {
   surface: "report_center"; connector: "updater_support"; read_only: true;
   enabled: boolean; host_configured: boolean; feed_configured: boolean; support_centre_configured: boolean;
   totals: { cases: number; open: number; breached: number; resolved: number };

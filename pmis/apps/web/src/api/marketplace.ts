@@ -3,9 +3,9 @@ import { api, type ApiError } from './client';
 import type { components } from './schema';
 
 /** FT-32 (contract 0.15.5072): the App Marketplace (سوق الإضافات) catalogue and the global external kill switch. */
-export type MarketplaceCatalogue = components['schemas']['MarketplaceCatalogue'];
+type MarketplaceCatalogue = components['schemas']['MarketplaceCatalogue'];
 export type MarketplaceCard = components['schemas']['MarketplaceCard'];
-export type ExternalSuspended = components['schemas']['ExternalSuspended'];
+type ExternalSuspended = components['schemas']['ExternalSuspended'];
 
 export const useMarketplace = (enabled = true) =>
   useQuery({ queryKey: ['marketplace'], enabled, retry: false, queryFn: () => api.get<MarketplaceCatalogue>('/settings/marketplace') });

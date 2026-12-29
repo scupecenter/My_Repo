@@ -420,6 +420,7 @@ historical exceptions so the gate can run on any tree.
 | 7225 | external_suspended | #3345 (renumbered from 7221, photo_stamp on main is keeper; sorts after 7224, before 7226) |
 | 99902 | external_suspended_registry_guard | #3345 (renumbered 2026-12-27 at union with main 6ee71fd69f71, 9990_site_health_weights_registry_guard on main is keeper; registry declaration for integrations.external_suspended seeded by 7225; 7225 replays before 9639 in lexical order; sorts after 9639, defines no function, so the 9997 policy sweep and 9998 definer patch stay final) |
 | 999762 | updater_marketplace_remote | #3345 (packages 34/41: updater.feed registry declaration, OFF by default; sorts after 9639 settings registry and 97031 updater door) |
+| 999506 | updater_audit_completion | #3345 (audit: updater delivery log/DLQ on the one automation_event_outbox, full updater.feed setting delete, FORCE RLS; sorts after 99902 and before 9995/9997/9998 sweeps so the policy and definer-door sweeps stay final) |
 
 | 9997 | rls_policy_roles | #4065 (Strix 2026-12-18: no RLS policy applies to PUBLIC; 9997 sorts after every migration open at triage time except 9998 definer doors and 9999 catalogue-only, neither of which creates a policy, so the ALTER POLICY sweep is final in lexicographic order and app_grants.sql re-runs it at every deploy) |
 | 12312 | assignment_project_scope | #1257 |
