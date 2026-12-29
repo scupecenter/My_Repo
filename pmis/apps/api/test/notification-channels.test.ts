@@ -66,7 +66,7 @@ const delivery = async (dest: string, nid?: string) =>
   (await db.query(`SELECT id, subject ->> 'legacy_status' AS status, attempts, last_error,
             available_at AS next_attempt_at, subject ->> 'event' AS event,
             subject ->> 'channel' AS channel, subject ->> 'recipient_id' AS recipient_id,
-            subject ->> 'provider_message_id' AS provider_message_id, created_at
+            subject ->> 'provider_message_id' AS provider_message_id, subject -> 'payload' AS payload, subject ->> 'held_since' AS held_since, created_at
        FROM automation_event_outbox WHERE subject ? 'outbound_delivery' AND subject ->> 'destination_id' = $1 ${nid ? "AND subject ->> 'notification_id' = $2" : ""} ORDER BY created_at DESC LIMIT 1`, nid ? [dest, nid] : [dest])).rows[0] as Record<string, any> | undefined;
 const archive = (id: string) => admin.call("post", `${B}/destinations/${id}/archive`, { reason: "test cleanup", archived: true });
 /**
@@ -238,7 +238,7 @@ describe("the queue", () => {
       const testRow = async () => (await db.query(`SELECT id, subject ->> 'legacy_status' AS status, attempts, last_error,
             available_at AS next_attempt_at, subject ->> 'event' AS event,
             subject ->> 'channel' AS channel, subject ->> 'recipient_id' AS recipient_id,
-            subject ->> 'provider_message_id' AS provider_message_id, created_at
+            subject ->> 'provider_message_id' AS provider_message_id, subject -> 'payload' AS payload, subject ->> 'held_since' AS held_since, created_at
        FROM automation_event_outbox WHERE subject ? 'outbound_delivery' AND subject ->> 'destination_id' = $1 AND subject ->> 'event' = 'test' ORDER BY created_at DESC LIMIT 1`, [dest])).rows[0] as Record<string, any> | undefined;
       await drainUntil(async () => (await testRow())?.status === "sent");
       expect(await testRow()).toMatchObject({ event: "test", status: "sent" });
@@ -265,7 +265,7 @@ describe("send to the recipient (contract 0.15.4039)", () => {
   const rows = async (nid: string) => (await db.query(`SELECT id, subject ->> 'legacy_status' AS status, attempts, last_error,
             available_at AS next_attempt_at, subject ->> 'event' AS event,
             subject ->> 'channel' AS channel, subject ->> 'recipient_id' AS recipient_id,
-            subject ->> 'provider_message_id' AS provider_message_id, created_at
+            subject ->> 'provider_message_id' AS provider_message_id, subject -> 'payload' AS payload, subject ->> 'held_since' AS held_since, created_at
        FROM automation_event_outbox WHERE subject ? 'outbound_delivery' AND subject ->> 'notification_id' = $1 AND subject ->> 'destination_id' IS NULL`, [nid])).rows as Record<string, any>[];
 
   it("is off by default; only whatsapp and sms have the switch; the switch is audited", async () => {

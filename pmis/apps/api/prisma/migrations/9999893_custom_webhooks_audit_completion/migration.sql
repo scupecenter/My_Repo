@@ -351,7 +351,7 @@ BEGIN
   IF NOT public.outbound_enabled_now() THEN RETURN; END IF;
   UPDATE public.automation_event_outbox o
      SET subject = o.subject || jsonb_build_object('held_since',
-           coalesce(o.subject -> 'held_since', to_jsonb(now()))),
+           coalesce(nullif(o.subject -> 'held_since', 'null'::jsonb), to_jsonb(now()))),
          updated_at = now()
    WHERE o.subject ? 'outbound_delivery' AND o.status = 'pending'
      AND o.subject ->> 'legacy_status' = 'queued'
