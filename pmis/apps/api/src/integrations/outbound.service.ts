@@ -185,7 +185,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const b = parse(outboundReasonSchema, raw);
     const t = (await this.db.tx.$queryRaw<{ j: { kind: string; target: string; events: string[]; registers?: string[]; secret_enc: string | null } }[]>(Prisma.sql`
       SELECT admin_outbound_destination_test_target(${did}::uuid) AS j`))[0]!.j;
-    let error: string | null = null;
+    let error: string | null;
     if (CUSTOM_KEY.test(t.kind)) {
       const ch = (await this.db.tx.$queryRaw<{ j: { definition: CustomChannelDefinition; secret_enc: string | null } }[]>(Prisma.sql`
         SELECT admin_custom_channel_test_target(${t.kind}::text) AS j`))[0]!.j;
