@@ -737,7 +737,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
    */
   private async tickArchiving(): Promise<void> {
     try {
-      const rows = await this.door.clientRows<{ j: { items: ArchiveRuntimePolicy[] } }[]>`SELECT system_archive_policies() AS j`;
+      const rows = await this.door.clientRows<{ j: { items: ArchiveRuntimePolicy[] } }>`SELECT system_archive_policies() AS j`;
       const now = new Date();
       for (const policy of rows[0]!.j.items) {
         if (!archiveDue(policy, now)) continue;
@@ -745,7 +745,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
         if (this.archiveAttempted.has(attempt)) continue;
         this.archiveAttempted.add(attempt);
         try {
-          const run = await this.door.clientRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
+          const run = await this.door.clientRows<{ j: Record<string, unknown> }>(Prisma.sql`
             SELECT system_archive_run(${policy.domain}::text) AS j`);
           const result = run[0]!.j;
           if (result.ok === false) {
@@ -761,7 +761,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async runtime(): Promise<RuntimeJson> {
-    const rows = await this.door.clientRows<{ j: RuntimeJson }[]>`SELECT backup_activation_runtime_json() AS j`;
+    const rows = await this.door.clientRows<{ j: RuntimeJson }>`SELECT backup_activation_runtime_json() AS j`;
     return rows[0]!.j;
   }
   private secretOf(cfg: RuntimeJson): string { return this.unseal(cfg.secret_enc); }

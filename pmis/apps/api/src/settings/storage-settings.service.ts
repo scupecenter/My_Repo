@@ -106,7 +106,7 @@ export class StorageSettingsService implements OnModuleInit, OnModuleDestroy {
   /** Load the runtime half (secret unsealed inside this process only) into the storage cache. */
   async refresh(): Promise<void> {
     try {
-      const rows = await this.door.clientRows<{ j: RuntimeJson }[]>`SELECT storage_s3_runtime_json() AS j`;
+      const rows = await this.door.clientRows<{ j: RuntimeJson }>`SELECT storage_s3_runtime_json() AS j`;
       const j = rows[0]?.j;
       if (!j?.enabled || !j.secret_enc) { applyStorageSettings(null); return; }
       const key = parseEncKey(this.config.totpEncKey);

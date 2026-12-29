@@ -187,12 +187,6 @@ export class DbDoorService extends DoorService {
     return this.db.tx.$queryRaw<T>(Array.isArray(sql) ? Prisma.sql(sql as TemplateStringsArray, ...values) : (sql as Prisma.Sql));
   }
 
-  /** Raw rows on the plain client, outside any request transaction (background refresh, scheduler reads and touches), no error mapping. */
-  async clientRows<T>(sql: Prisma.Sql): Promise<T>;
-  async clientRows<T>(strings: TemplateStringsArray, ...values: unknown[]): Promise<T>;
-  async clientRows<T>(sql: Prisma.Sql | TemplateStringsArray, ...values: unknown[]): Promise<T> {
-    return this.db.client.$queryRaw<T>(Array.isArray(sql) ? Prisma.sql(sql as TemplateStringsArray, ...values) : (sql as Prisma.Sql));
-  }
 
   /** Raw execute in the request transaction, no error mapping. */
   async execute(sql: Prisma.Sql): Promise<number>;
@@ -335,8 +329,10 @@ export class DbDoorService extends DoorService {
    * security) read through here instead of adding a raw-query file
    * outside the door (decision 520 area 4).
    */
-  async clientRows<T>(sql: Prisma.Sql): Promise<T[]> {
-    return this.db.client.$queryRaw<T[]>(sql);
+  async clientRows<T>(sql: Prisma.Sql): Promise<T[]>;
+  async clientRows<T>(strings: TemplateStringsArray, ...values: unknown[]): Promise<T[]>;
+  async clientRows<T>(sql: Prisma.Sql | TemplateStringsArray, ...values: unknown[]): Promise<T[]> {
+    return this.db.client.$queryRaw<T[]>(Array.isArray(sql) ? Prisma.sql(sql as TemplateStringsArray, ...values) : (sql as Prisma.Sql));
   }
 
   /**

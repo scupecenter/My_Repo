@@ -38,7 +38,7 @@ export class StorageProtectionSettingsService extends RefreshingSettingService {
 
   async refresh(): Promise<void> {
     try {
-      const rows = await this.door.clientRows<{ j: ProtectionJson }[]>`SELECT storage_protection_json() AS j`;
+      const rows = await this.door.clientRows<{ j: ProtectionJson }>`SELECT storage_protection_json() AS j`;
       if (rows[0]) applyStorageProtectionSettings(rows[0].j as unknown as Record<string, unknown>);
     } catch (e) {
       this.warnKeep(e, 'the storage protection setting');
