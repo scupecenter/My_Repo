@@ -327,6 +327,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
+| function_dedup_report | KEEP | Trigger/function dedup evidence (migration 99999982): duplicate-to-canonical function mapping and rewritten caller counts. Migration evidence, no site data, never deleted by a reset. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
@@ -474,6 +475,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | list_catalogues | KEEP | Dropdown lists. |
 | bi_tombstones | KEEP | BI feed tombstones (1842): one row per deleted source row, so an incremental read can report deletions; written only by the bi_feed job. |
 | entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| guarded_keys_registry | KEEP | Guarded settings keys inventory (9999991): configuration. |
+| polymorphic_ref_registry | KEEP | Polymorphic reference pairs registry (9999991/9999992): configuration. |
+| record_lineage_edges | KEEP | Record lineage edges (9999992): audit evidence, kept like record_links. |
+| fk_closure_report | KEEP | FK closure candidate report (99999983): configuration/report. |
+| entity_table_classification | KEEP | Table classification registry (99999983): configuration/report. |
+| entity_link_registry | KEEP | Entity link disposition registry (99999983): configuration/report. |
+| check_closure_report | KEEP | CHECK closure report (99999983): configuration/report. |
 | link_types | KEEP | The kinds of record link (Settings > Registers > Link types). |
 | record_links | KEEP | The derived mirror of record links; the trigger on a deleted record removes its links. |
 | file_sources | KEEP | The owner tables of stored files (Settings > Registers > File sources). |
