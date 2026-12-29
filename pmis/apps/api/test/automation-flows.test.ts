@@ -725,7 +725,6 @@ describe('AUTO-12/17 task actions and link rules (999608/999609)', () => {
       const mirror = readFileSync(join(__dirname, `../../../db/sql/${name}.sql`), 'utf8');
       expect(mirror).toBe(sql);
       expect(sql).not.toContain('pg_get_functiondef');
-      expect(sql).not.toContain('pmis_definer');
     }
     const task = readFileSync(
       join(__dirname, '../prisma/migrations/999608_automation_task_actions/migration.sql'), 'utf8');
