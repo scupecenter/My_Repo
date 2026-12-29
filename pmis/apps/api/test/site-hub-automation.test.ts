@@ -795,7 +795,8 @@ describe('site hub automation guard (doors and database)', () => {
       await db.query(
         `CREATE OR REPLACE FUNCTION public.automation_settings_changed_emit(
            p_key text, p_before jsonb, p_after jsonb,
-           p_occurrence text DEFAULT NULL, p_reason text DEFAULT NULL)
+           p_occurrence text DEFAULT NULL, p_reason text DEFAULT NULL,
+           p_scope text DEFAULT 'global', p_op text DEFAULT NULL)
          RETURNS jsonb LANGUAGE plpgsql AS $$ BEGIN
            RAISE EXCEPTION 'site hub settings emit probe failure';
          END $$`);

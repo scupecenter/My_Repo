@@ -72,25 +72,73 @@ CREATE OR REPLACE FUNCTION automation_settings_changed_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   row_key text; row_scope text; before_v jsonb; after_v jsonb;
+  occ text; subj jsonb; changed text[]; res jsonb; emit_err text;
 BEGIN
+  IF coalesce(current_setting('app.automation_emit', true), '') = '1' THEN RETURN NULL; END IF;
+  IF TG_OP = 'UPDATE' AND OLD.value IS NOT DISTINCT FROM NEW.value THEN RETURN NULL; END IF;
+  row_key := coalesce(NEW.key, OLD.key);
+  -- 12415 narrowing kept: a ui.features change confined to the Site Hub
+  -- sub-menu names/scopes/default_scopes (rename/reorder of the list) is
+  -- presentation only and emits no settings_changed event.
+  IF row_key = 'ui.features' AND TG_OP = 'UPDATE' AND OLD.value IS NOT NULL
+     AND (OLD.value #- '{sections,site_hub,names}'
+                    #- '{sections,site_hub,scopes}'
+                    #- '{sections,site_hub,default_scopes}')
+         IS NOT DISTINCT FROM
+         (NEW.value #- '{sections,site_hub,names}'
+                    #- '{sections,site_hub,scopes}'
+                    #- '{sections,site_hub,default_scopes}') THEN
+    RETURN NULL;
+  END IF;
+  -- REL-21/SET-17: `settings` has no scope column; NEW.scope raises
+  -- 'record "new" has no field "scope"' for every global save. Read it
+  -- through to_jsonb (absent key -> NULL -> 'global'); DELETE uses OLD.
+  row_scope := coalesce(to_jsonb(NEW) ->> 'scope', to_jsonb(OLD) ->> 'scope', 'global');
+  before_v := CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN OLD.value END;
+  after_v := CASE WHEN TG_OP IN ('INSERT', 'UPDATE') THEN NEW.value END;
+  occ := 'settings:' || row_key || ':' || row_scope || ':' || lower(TG_OP) || ':'
+    || floor(extract(epoch FROM clock_timestamp()) * 1000000)::bigint::text
+    || ':' || md5(coalesce(before_v::text, '') || '->' || coalesce(after_v::text, ''));
+  -- The same subject the emit door builds (changed field names, never
+  -- values), so a recorded retry dispatches exactly like the original.
+  IF jsonb_typeof(before_v) = 'object' AND jsonb_typeof(after_v) = 'object' THEN
+    SELECT coalesce(array_agg(k ORDER BY k), '{}') INTO changed FROM (
+      SELECT k FROM jsonb_object_keys(before_v) k WHERE (before_v -> k) IS DISTINCT FROM (after_v -> k)
+      UNION
+      SELECT k FROM jsonb_object_keys(after_v) k WHERE (before_v -> k) IS DISTINCT FROM (after_v -> k)) u;
+  ELSE
+    changed := ARRAY['value'];
+  END IF;
+  subj := jsonb_build_object('setting_key', row_key,
+    'changed_fields', to_jsonb(changed), 'scope', row_scope, 'op', lower(TG_OP),
+    'actor_id', public.app_actor(), 'target', row_key, 'occurrence_key', occ,
+    'label_en', 'Setting changed: ' || row_key,
+    'label_ar', 'تغيّر إعداد: ' || row_key, 'link', '/settings');
   BEGIN
-    IF coalesce(current_setting('app.automation_emit', true), '') = '1' THEN RETURN NULL; END IF;
-    IF TG_OP = 'UPDATE' AND OLD.value IS NOT DISTINCT FROM NEW.value THEN RETURN NULL; END IF;
-    row_key := coalesce(NEW.key, OLD.key);
-    -- REL-21/SET-17: `settings` has no scope column; NEW.scope raises
-    -- 'record "new" has no field "scope"' for every global save. Read it
-    -- through to_jsonb (absent key -> NULL -> 'global'); DELETE uses OLD.
-    row_scope := coalesce(to_jsonb(NEW) ->> 'scope', to_jsonb(OLD) ->> 'scope', 'global');
-    before_v := CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN OLD.value END;
-    after_v := CASE WHEN TG_OP IN ('INSERT', 'UPDATE') THEN NEW.value END;
-    PERFORM public.automation_settings_changed_emit(row_key, before_v, after_v,
-      'settings:' || row_key || ':' || row_scope || ':' || lower(TG_OP) || ':'
-        || floor(extract(epoch FROM clock_timestamp()) * 1000000)::bigint::text
-        || ':' || md5(coalesce(before_v::text, '') || '->' || coalesce(after_v::text, '')),
-      NULL, row_scope, lower(TG_OP));
+    res := public.automation_settings_changed_emit(row_key, before_v, after_v,
+      occ, NULL, row_scope, lower(TG_OP));
   EXCEPTION WHEN OTHERS THEN
-    RAISE WARNING 'automation settings_changed emit % failed: %', coalesce(NEW.key, OLD.key), SQLERRM;
+    -- 12415: an emit failure is never swallowed into a warning alone; it
+    -- is recorded as a pending outbox row under the settings occurrence
+    -- key for the one drain retry, and if even that record cannot be
+    -- written the error re-raises and the save rolls back with it. The
+    -- orchestration key itself never emits, so a failure there re-raises
+    -- rather than being recorded as an event.
+    IF row_key = 'automation.orchestration' THEN RAISE; END IF;
+    emit_err := SQLERRM;
+    PERFORM public.site_hub_record_emit_failure(
+      'settings', 'settings_changed', subj, occ, emit_err);
+    RAISE WARNING 'automation settings_changed emit % recorded for retry: %',
+      row_key, emit_err;
+    RETURN NULL;
   END;
+  IF jsonb_typeof(res -> 'errors') = 'array'
+     AND jsonb_array_length(res -> 'errors') > 0 THEN
+    PERFORM public.site_hub_record_emit_failure(
+      'settings', 'settings_changed', subj, occ, (res -> 'errors')::text);
+    RAISE WARNING 'automation settings_changed emit % consumer failure recorded for retry: %',
+      row_key, res -> 'errors';
+  END IF;
   RETURN NULL;
 END $$;
 
