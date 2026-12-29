@@ -14,8 +14,6 @@ export class PmoTailController {
   drain(@Auth() auth: AuthContext) { return this.svc.demandDrain(auth); }
   @Post('pmo/demands/:id/create-project') @HttpCode(200)
   createNow(@Auth() auth: AuthContext, @Param('id') id: string) { return this.svc.demandCreateNow(auth, id); }
-  @Post('pmo/demands/:id/accept') @HttpCode(200)
-  accept(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.svc.demandAccept(auth, id, body); }
   @Get('pmo/demands/dedupe-check')
   dedupe(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) { return this.svc.demandDedupe(auth, q); }
   @Get('pmo/demands/intake-capacity')

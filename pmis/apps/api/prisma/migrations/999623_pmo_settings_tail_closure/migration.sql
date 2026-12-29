@@ -178,3 +178,26 @@ DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') 
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_content_library TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.pmo_milestone_ledger_links TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_gate_presets TO sham_reset_owner'; END IF; END $$;
+
+-- Key matrix completeness: every declared key names its owner door.
+UPDATE public.settings_registry SET owner_door = 'admin_save_setting'
+WHERE key IN ('content.library','dashboard.evm','pmo.project_orchestration',
+              'register.fold','system.public_url','system.specialist_surfaces')
+  AND (owner_door IS NULL OR btrim(owner_door) = '');
+
+-- PUBLIC EXECUTE gate: definer doors are executable by the app/definer roles only.
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['activation_pack_apply(text,text,text)','activation_pack_preview(text)',
+    'activation_pack_undo(uuid,text)','pmo_content_library_json(text)',
+    'pmo_demand_funding_quorum(uuid)','pmo_milestone_post_ledger(uuid)',
+    'setting_activation_check(text)','settings_health_json()','wbs_templates_json()'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;

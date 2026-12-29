@@ -41,12 +41,6 @@ export class PmoTailService {
       Prisma.sql`SELECT pmo_demand_create_project(${id}::uuid, ${auth.user.id}::uuid, true) AS pid`);
     return { demand_id: id, project_id: r[0]?.pid ?? null, queued: !r[0]?.pid };
   }
-  async demandAccept(auth: AuthContext, rawId: string, raw: unknown) {
-    await this.access.requireAdmin('settings', 'edit');
-    const id = parse(uuidSchema, rawId);
-    const b = parse(z.object({ funding_amount: z.number().min(0), reason, version: z.number().int().min(1) }).strict(), raw);
-    return this.one(Prisma.sql`SELECT pmo_demand_accept(${id}::uuid, ${b.funding_amount}::numeric, ${b.reason}::text, ${b.version}::int) AS j`);
-  }
   async demandDedupe(auth: AuthContext, q: Record<string, unknown>) {
     void auth;
     const b = parse(z.object({ site_id: uuidSchema, title: z.string().trim().min(1).max(200) }).strict(),
