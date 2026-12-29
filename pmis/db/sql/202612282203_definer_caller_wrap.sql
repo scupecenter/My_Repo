@@ -2,11 +2,14 @@
 -- function whose body names no caller check (the L-I set, recomputed live)
 -- is wrapped: the original moves to <name>_arc19_core with EXECUTE revoked
 -- from PUBLIC and the app roles, and a same-signature wrapper performs the
--- signed-context caller check (definer_door_guard 'user': signed-in actor,
--- signed job, or migration session) before calling the core. Internal
--- definer chains keep working because the guard accepts the job/migration
--- context those chains already run under; a direct app-role call with no
--- actor is refused. Identity doors (auth_*/idm_*) are pre-login by design
+-- signed-context caller check (definer_door_guard 'signed': a context only
+-- the API process can sign, or the migration session) before calling the
+-- core. The 'signed' tier is the 9998 producer/pre-login door: these
+-- remaining writers include pre-login and internal-producer doors (sign-in
+-- block, trial enforcement) that run before any actor exists, so the
+-- 'user' tier refused every login (API shard 1: login 403). A bare
+-- app-role session still cannot call them; authorization stays in the
+-- API layer and the function body. Identity doors (auth_*/idm_*) are pre-login by design
 -- and are not wrapped. No stored body is read or rewritten: the wrapper is
 -- generated from pg_proc signature metadata only.
 -- Mirror: db/sql/202612282203_definer_caller_wrap.sql (byte-identical).
@@ -89,7 +92,7 @@ BEGIN
     EXECUTE format(
       'CREATE FUNCTION public.%I(%s) RETURNS %s LANGUAGE plpgsql SECURITY DEFINER '
       'SET search_path = pg_catalog, public, pg_temp AS $wrap$ BEGIN '
-      'PERFORM public.definer_door_guard(''user'', %L); %s END $wrap$',
+      'PERFORM public.definer_door_guard(''signed'', %L); %s END $wrap$',
       r.proname, args, ret, r.proname, body);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.identity_args);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
