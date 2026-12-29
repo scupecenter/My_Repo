@@ -64,7 +64,11 @@ BEGIN
       JOIN pg_class c ON c.relname = mapped.tbl AND c.relkind IN ('r', 'p')
       JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
      WHERE NOT has_table_privilege('sham_definer', c.oid, mapped.verb)
-       AND NOT has_any_column_privilege('sham_definer', c.oid, mapped.verb)
+       -- has_any_column_privilege accepts only SELECT/INSERT/UPDATE/REFERENCES;
+       -- DELETE is table-level only, so the CASE must skip it (CI shard1/3:
+       -- unrecognized privilege type "DELETE" on the union head).
+       AND CASE WHEN mapped.verb = 'DELETE' THEN true
+                ELSE NOT has_any_column_privilege('sham_definer', c.oid, mapped.verb) END
   LOOP
     EXECUTE format('GRANT %s ON public.%I TO sham_definer', r.verb, r.tbl);
   END LOOP;
