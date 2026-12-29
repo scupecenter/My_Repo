@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history); #2002 adds no settings table
-  distinctTriggers: 425, // main b8e90e5b measured 423 + 2 in #2002 (b_webhook_nonces_guarded, zz_outbound_delivery_redirect)
-  controllerRoutes: 3073, // main b8e90e5b measured 3067 + 6 outbound/custom-webhook doors in #2002; shrink-only from here
+  settingsTables: 9, // union of carrier and main a50341c8 (#3345) counts vs base eec552ed; exact union count, shrink-only from here
+  distinctTriggers: 425, // union of carrier and main a50341c8 (#3345) counts vs base eec552ed; exact union count, shrink-only from here
+  controllerRoutes: 3097, // union of carrier and main a50341c8 (#3345) counts vs base eec552ed; exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

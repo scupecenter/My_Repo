@@ -387,6 +387,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | connect_mobile_build_files | KEEP | Mobile activation completion (9985): registered build files are release records, audit evidence like marketplace_releases. |
 | connect_mobile_build_tokens | KEEP | Mobile activation completion (9985): one-time build tokens, hash only, are access evidence; kept like api_tokens. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
+| marketplace_package_links | KEEP | Installed-package links (999506): package/register/installer/release linkage is configuration and audit evidence like marketplace_releases. |
 | field_form_photos | KEEP | Photos of the check items of a filled field form (1507), one JPEG per item; kept in the keep list of data_reset_plan() by migration 1507. |
 | field_form_qc_points | KEEP | KCP/Smart QC control points of a filled field form (1510), one row per point with its result, decision and Snag/NCR links; kept in the keep list of data_reset_plan() by migration 1510. |
 | integration_links, integration_connectors | KEEP | ERP linkage (9569): the links and their policies are configuration. |
