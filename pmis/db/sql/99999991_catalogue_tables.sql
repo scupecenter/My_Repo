@@ -124,7 +124,7 @@ BEGIN
     DECLARE reset_roles text;
     BEGIN
       SELECT string_agg(quote_ident(rolname), ', ') INTO reset_roles
-        FROM pg_roles WHERE rolname IN ('sham_reset_owner', 'pmis_reset_owner');
+        FROM pg_roles WHERE rolname ~ '^(sham|pmis)_reset_owner$';
       IF reset_roles IS NOT NULL THEN
         EXECUTE format('DROP POLICY IF EXISTS cat_reset ON public.%I', t);
         EXECUTE format('CREATE POLICY cat_reset ON public.%I FOR SELECT TO %s USING (true)', t, reset_roles);
@@ -382,7 +382,7 @@ BEGIN
   DECLARE reset_roles text;
   BEGIN
     SELECT string_agg(quote_ident(rolname), ', ') INTO reset_roles
-      FROM pg_roles WHERE rolname IN ('sham_reset_owner', 'pmis_reset_owner');
+      FROM pg_roles WHERE rolname ~ '^(sham|pmis)_reset_owner$';
     IF reset_roles IS NOT NULL THEN
       EXECUTE 'DROP POLICY IF EXISTS cat_reset ON public.cat_table_grant';
       EXECUTE format('CREATE POLICY cat_reset ON public.cat_table_grant FOR SELECT TO %s USING (true)', reset_roles);
