@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 819,
+    "tables": 818,
     "staticForeignKeys": 1302,
-    "closureForeignKeys": 161,
+    "closureForeignKeys": 160,
     "static": {
-      "components": 177,
-      "largest": 622,
-      "singletons": 160
+      "components": 178,
+      "largest": 620,
+      "singletons": 161
     },
     "runtime": {
-      "components": 150,
-      "largest": 659,
-      "singletons": 139
+      "components": 151,
+      "largest": 657,
+      "singletons": 140
     }
   },
   "mergedByClosure": [
@@ -983,13 +983,6 @@
     },
     {
       "tables": [
-        "plc_governance_outbox"
-      ],
-      "disposition": "intentional-queue",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
         "plc_revocations"
       ],
       "disposition": "intentional-standalone-domain",
@@ -1366,6 +1359,20 @@
       ],
       "disposition": "intentional-settings",
       "reason": "seeded retention/legal-hold policy catalogue (9999993); read by table_name key through its door, no parent register"
+    },
+    {
+      "tables": [
+        "function_dedup_report"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "trigger/function dedup census report (99999982); describes the schema itself, door-written, no domain parent"
+    },
+    {
+      "tables": [
+        "mail_outbox_attachments"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "mail outbox attachment rows; mail_id references the mail outbox door, no typed *_id binds to a confirmed parent table in the static graph, retained with the mail domain"
     }
   ]
 }
