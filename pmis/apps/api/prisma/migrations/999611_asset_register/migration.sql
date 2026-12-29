@@ -319,8 +319,8 @@ DO $$ BEGIN
     ON CONFLICT (key) DO NOTHING;
   END IF;
   IF to_regclass('public.job_registry') IS NOT NULL THEN
-    INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
-    VALUES ('asset_decommission', 'Asset decommission candidates', 'مرشحو تقاعد الأصول', 'daily', false)
+    INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+      ('asset_decommission', 'Asset decommission candidates', 'مرشحو تقاعد الأصول', 'daily', false)
     ON CONFLICT (code) DO NOTHING;
   END IF;
 END $$;
@@ -1669,6 +1669,7 @@ BEGIN
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
                         AND tablename = t AND policyname = 'project_isolation') THEN
       EXECUTE format('CREATE POLICY project_isolation ON public.%I AS RESTRICTIVE FOR ALL '
+        || 'TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner '
         || 'USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() '
         || 'OR site_id IS NULL OR public.app_site_project_visible(site_id)) '
         || 'WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() '

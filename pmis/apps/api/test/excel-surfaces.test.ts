@@ -48,7 +48,7 @@ describe('excel surface registry (item 9)', () => {
   it('names the 18 source surfaces once, each with its four relations', () => {
     expect(EXCEL_SURFACES).toHaveLength(18);
     expect(new Set(EXCEL_SURFACES.map((s) => s.id)).size).toBe(18);
-    expect(new Set(EXCEL_SURFACES.map((s) => s.file)).size).toBe(18);
+    expect(new Set(EXCEL_SURFACES.map((s) => s.file)).size).toBe(16); // the 3 asset-register surfaces share assets.service.ts
     for (const surface of EXCEL_SURFACES) {
       expect(surface.settings.excelSecurity, surface.id).toBe(true);
       expect(surface.permission.module, surface.id).toBeTruthy();
@@ -220,6 +220,7 @@ describe('excel gateway relations (item 9)', () => {
     ].sort());
     // audit: the viaGateway surfaces present on this carrier write their produced row through the gateway
     expect(callers('auditExcelSurface').sort()).toEqual([
+      join('assets', 'assets.service.ts'),
       join('logs', 'logs.service.ts'),
       join('registers', 'structure-proposals.service.ts'),
     ].sort());
