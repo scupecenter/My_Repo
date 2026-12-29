@@ -1,4 +1,4 @@
-import { Controller, Get, Header, HttpCode, Post, Query, Req, Headers } from '@nestjs/common';
+import { Controller, Get, Header, HttpCode, Param, Post, Query, Req, Headers } from '@nestjs/common';
 import type { Request } from 'express';
 import { Public } from '../auth/decorators';
 import { problems } from '../common/problem';
@@ -11,7 +11,8 @@ export class GithubController {
 
   /**
    * The webhook (no session). GitHub signs every delivery with the repository's secret; unknown or inactive
-   * repositories answer 200 "ignored", a known repository with a bad signature answers 401.
+   * repositories answer 200 "ignored", and a known repository with a bad or missing signature answers the same
+   * 200 "ignored" (REP1-P-M4), so the endpoint never confirms whether a repository is configured.
    */
   @Public()
   @Post('webhook')
@@ -35,3 +36,21 @@ export class GithubController {
   }
 }
 
+/** GitLab/Bitbucket signed webhooks (package 52) on the same repository register as GitHub. */
+@Controller('integrations/repos')
+export class RepoProvidersController {
+  constructor(private readonly svc: GithubService) {}
+
+  @Public()
+  @Post(':provider/webhook')
+  @HttpCode(200)
+  webhook(
+    @Param('provider') provider: string,
+    @Req() req: Request & { rawBody?: Buffer },
+  ) {
+    const headers: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(req.headers)) headers[k] = Array.isArray(v) ? v[0] : v;
+    return this.svc.handleProviderWebhook(provider, headers, req.rawBody,
+      (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
+  }
+}

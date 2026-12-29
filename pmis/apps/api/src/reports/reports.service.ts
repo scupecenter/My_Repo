@@ -10,6 +10,7 @@ import { DbDoorService } from '../platform/db-door';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { RegistersService } from '../registers/registers.service';
 import { REPORT_GROUPS, REPORTS, reportByKey, sourceKindOf, type ReportBy, type ReportDef } from './report-catalogue';
+import { REPO_LINK_COLUMNS, repoLinkReportRow, type RepoLinkDbRow } from './repo-links-report.rules';
 import { groupRows, joinRuns, joinSchema, type ReportRun } from './report-join';
 import { assembleBoardPack, boardPackSections, boardPackSettings, type BoardPackSettings } from './board-pack.rules';
 import { assembleOfficialReport, officialTemplate, pmiReportingSettings, OFFICIAL_TEMPLATES, type BusinessCaseEthicsSource, type LiveSectionRun, type PmiReportingSettings } from './pmi-reporting.rules';
@@ -86,10 +87,17 @@ export class ReportsService {
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
+      // Repository links (packages 11/32/52) are System Admin data, the same
+      // gate as the repository settings screen: never offered to others.
+      if (r.source === 'repo_links'
+        && !(await this.access.isAdmin('admin.settings', 'view'))
+        && !(await this.access.isAdmin('admin.settings', 'edit'))) continue;
       const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
-      const regs = await this.access.regions(mod, 'view');
-      if (regs !== null && regs.length === 0) continue;
+      if (r.source !== 'repo_links') {
+        const regs = await this.access.regions(mod, 'view');
+        if (regs !== null && regs.length === 0) continue;
+      }
       const { register: _register, source: _source, ...pub } = r;
       void _register; void _source;
       items.push({ ...pub, definition_kind: 'ready', source_kind: sourceKindOf(r), definition_version: r.definition_version ?? 1 });
@@ -333,6 +341,16 @@ export class ReportsService {
    */
   private async authorizeRun(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>): Promise<number | null> {
     void auth;
+    if (def.source === 'repo_links') {
+      // Same admin gate as the repository settings screen, re-checked before
+      // any cached snapshot; the definer door re-checks in the database.
+      if (!(await this.access.isAdmin('admin.settings', 'view'))
+        && !(await this.access.isAdmin('admin.settings', 'edit'))) {
+        throw new ProblemException(403, 'action_forbidden', {
+          detail: 'Only a System Admin reads the repository links report.' });
+      }
+      return p.region_id ?? null;
+    }
     if (def.source === 'board_pack') {
       const cfg = await this.boardPackCfg();
       if (!cfg.enabled) throw new ProblemException(403, 'action_forbidden', {
@@ -494,6 +512,7 @@ export class ReportsService {
       if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
+      else if (def.source === 'repo_links') base = await this.repoLinksRun(def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -587,6 +606,27 @@ export class ReportsService {
       columns, rows, truncated, ...groupRows(columns, rows, by),
       layout: undefined as never, consistency: undefined as never,
     };
+  }
+
+  /**
+   * Repository links (packages 11/32/52): GitHub (incl. Release publishing),
+   * GitLab and Bitbucket links from the one link register, through the
+   * admin-gated definer door (the tables are FORCE RLS with no policy, and
+   * no secret material is ever returned). System Admin only, the same gate
+   * as the repository settings screen.
+   */
+  private async repoLinksRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    if (!(await this.access.isAdmin('admin.settings', 'view'))
+      && !(await this.access.isAdmin('admin.settings', 'edit'))) {
+      throw new ProblemException(403, 'action_forbidden', {
+        detail: 'Only a System Admin reads the repository links report.' });
+    }
+    const rows = await this.door.queryRows<{ r: RepoLinkDbRow[] }[]>(Prisma.sql`
+      SELECT repo_links_report(${p.region_id ?? null}::int, ${p.from ?? null}::date,
+        ${p.to ?? null}::date, ${MAX_ROWS + 1}::int) AS r`);
+    const items = rows[0]?.r ?? [];
+    return this.finish(def, p, by, REPO_LINK_COLUMNS,
+      items.slice(0, MAX_ROWS).map(repoLinkReportRow), items.length > MAX_ROWS);
   }
 
   /**

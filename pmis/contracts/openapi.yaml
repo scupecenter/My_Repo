@@ -256,7 +256,7 @@ info:
     - 0.15.2730 (2026-12-02): N-135 Knowledge Base, SOP wiki (migrations 2730, 2731, 2732, mirrors `db/sql/2730_kb_core.sql`, `2731_kb_setting.sql`, `2732_kb_nav_search.sql`). Additive. `GET` and `POST /knowledge-base/articles`, `GET` and `PUT /knowledge-base/articles/{id}`, `POST /knowledge-base/articles/{id}/status`, `GET /knowledge-base/articles/{id}/revisions`, `POST /knowledge-base/articles/{id}/files`, `DELETE /knowledge-base/articles/{id}/files/{file_id}`, and `GET` and `PUT /settings/knowledge-base` (the switch, default off). Every signed-in user reads a published page of their audience while the module is on; the writers are the System Admin and an all-regions delegate of `document_types` edit (the Library > Forms right), always with a reason, If-Match on a change, audited with before and after. An attachment is a link to a Document Library file, downloaded through the existing `GET /files/{id}/download`. `SearchType` gains `knowledge`. New tables, keys and functions are listed in the pull request body. Decisions by Instinct as tech lead.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
-    - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
+    - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository, and a known repository with a bad or missing signature, answer the same 200 `ignored` (no repository-existence oracle). `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (complete delete with links and events). Packages 11/32/52 completion (migrations 999985/999990): GitHub (incl. native Release publishing), GitLab and Bitbucket on the one repository register, OFF by default, sealed secrets, recorded Test Connection/ping gate by fingerprint, custom field mapping, conflict policy, sync direction, full-pagination pull applied locally, write-back comment, retry/DLQ dead letters, and the settings screen in Arabic and English. No role or grant change beyond the new tables.
 
     - 0.15.9124 (2026-12-07, GAP2-06): the approval quorum decides real task approvals (migration 9124, mirror `db/sql/9124_approval_quorum_hook.sql`, off by default). Additive. While the area is on, an active policy of area `workflow_task` passes the approve level at N approvals and returns the task at the reject count; the approve and reject calls answer `votes_missing` / `rejects_missing` and a `quorum` object until then. `GET /settings/advanced-ops` also returns `policies`. No route removed, no permission key, no grant.
     - 0.15.1420 (2026-12-01): approval limits per register, role, level and amount (FINAL-S5 part 3; migration 1420, mirror `db/sql/1420_approval_limits.sql`). Additive. New `GET/PUT /settings/approvals/limits` (setting `approvals.limits`, empty by default). Approving a record above the limit of the actor's role answers 409 `invalid_transition` with `reason: approval_limit_exceeded`, `limit` and `next_level`. A System Admin is not refused; the override is audited.
@@ -3759,7 +3759,7 @@ paths:
       tags: [reports]
       operationId: runReport
       summary: Run a ready report (0.15.10810)
-      description: 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics and the board pack intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named.
+      description: 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply; an enabled admin catalogue key runs exactly like a built-in. Unknown or disabled key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined. `definition_version` must be the real current definition version. PMO metrics and the board pack intersect `region_id` with the membership scope, and a cached snapshot is served only after current grants and regions are re-checked. The board pack run accepts `narratives` for its narrative slots and answers `board_pack` sections with missing required sections named. The repository links report (`repo_links`, packages 11/32/52) reads the one GitHub/GitLab/Bitbucket link register through an admin-gated door; System Admin only (403 `action_forbidden` otherwise, and not offered in the library), grouped by state, no secret material.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
       requestBody:
@@ -19197,10 +19197,16 @@ paths:
               type: object
               required: [full_name, webhook_secret, reason]
               properties:
+                provider: {type: string, enum: [github, gitlab, bitbucket]}
                 full_name: {type: string, minLength: 3, maxLength: 200}
                 webhook_secret: {type: string, minLength: 16, maxLength: 200}
-                active: {type: boolean}
+                api_token: {type: string, format: password, minLength: 8, maxLength: 500}
+                clear_api_token: {type: boolean}
+                active: {type: boolean, default: false}
                 region_id: {type: [integer, 'null'], minimum: 1}
+                field_mapping: {type: object, additionalProperties: {type: string}}
+                conflict_policy: {type: string, enum: [manual, external_wins, local_wins]}
+                sync_direction: {type: string, enum: [inbound, two_way, outbound]}
                 reason: {type: string, minLength: 3, maxLength: 500}
               additionalProperties: false
       responses:
@@ -19216,10 +19222,10 @@ paths:
     delete:
       tags: [settings]
       operationId: deleteGithubRepo
-      summary: Delete a GitHub repository (reason, audited; refused while PR links exist)
+      summary: Complete delete of a repository with its links and events (reason, audited)
       description: |
-        0.15.4263. FT-14. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown id. Refused 409 `conflict` while PR links
-        exist. `reason` 3 to 500 characters.
+        0.15.4263. FT-14. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown id. Complete delete:
+        the repository goes with its links and events (FK cascade), audited with their counts. `reason` 3 to 500 characters.
       x-db-path: github_repo_delete
       parameters:
       - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -19251,7 +19257,7 @@ paths:
       summary: The GitHub webhook (public, signed deliveries only)
       description: |
         0.15.4263. FT-14. Public, no session. GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive
-        repository answers 200 `ignored`, a known repository with a bad signature answers 401. PR and CI events are linked to tasks and register records
+        repository, and a known repository with a bad or missing signature, answer the same 200 `ignored` (no repository-existence oracle). PR and CI events are linked to tasks and register records
         by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body).
       parameters:
       - {name: X-GitHub-Event, in: header, required: false, schema: {type: string}}
@@ -19275,7 +19281,7 @@ paths:
       operationId: getGithubLinks
       summary: The PRs linked to a task or a register record
       description: |
-        0.15.4263. FT-14. `Cache-Control: no-store`. Use `?task_id=` or `?register=&record_id=`; 422 `validation_failed` `invalid` otherwise.
+        0.15.4263. FT-14. `Cache-Control: no-store`. Use `?task_id=` or `?register=&record_id=`; 422 `validation_failed` `invalid` otherwise. Each link carries `provider` (github/gitlab/bitbucket), `repo_full_name`, `external_kind`, `external_state` and `sync_status` (packages 11/32/52 surfaces: Web, Mobile, Report Center); no secret material is ever returned.
       parameters:
       - {name: task_id, in: query, required: false, schema: {type: string, format: uuid}}
       - {name: register, in: query, required: false, schema: {type: string}}
@@ -19288,6 +19294,161 @@ paths:
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/github/repos/{repo_id}/test:
+    post:
+      tags: [settings]
+      operationId: testRepoProvider
+      summary: Test Connection against the provider identity door, recorded for the exact fingerprint (packages 11/32/52)
+      x-db-path: repo_record_test
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties: {reason: {type: string, minLength: 3, maxLength: 500}}
+              additionalProperties: false
+      responses:
+        '200': {description: Test result; secrets never returned.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/github/repos/{repo_id}/comment:
+    post:
+      tags: [settings]
+      operationId: commentRepoProvider
+      summary: Write-back comment on the linked issue or pull request (dedupe by content hash)
+      x-db-path: repo_delivery_record
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [external_id, text, reason]
+              properties:
+                external_id: {type: string, minLength: 1, maxLength: 50}
+                text: {type: string, minLength: 1, maxLength: 5000}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200': {description: 'Comment outcome, delivery recorded.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /settings/integrations/github/repos/{repo_id}/release:
+    post:
+      tags: [settings]
+      operationId: publishGithubRelease
+      summary: Publish a native GitHub Release, idempotent by repository and tag (package 32)
+      x-db-path: repo_delivery_record
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tag, name, reason]
+              properties:
+                tag: {type: string, minLength: 1, maxLength: 100}
+                name: {type: string, minLength: 1, maxLength: 200}
+                notes: {type: string, maxLength: 20000}
+                prerelease: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200': {description: 'Release outcome, delivery recorded.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/github/repos/{repo_id}/sync:
+    post:
+      tags: [settings]
+      operationId: syncRepoProvider
+      summary: Pull every issue page (full pagination), apply the custom field mapping and land it locally with the conflict policy
+      x-db-path: repo_sync_apply
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties: {reason: {type: string, minLength: 3, maxLength: 500}}
+              additionalProperties: false
+      responses:
+        '200': {description: 'Pulled, applied, conflicts and skipped counts.'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /settings/integrations/github/repos/{repo_id}/dead-letters:
+    get:
+      tags: [settings]
+      operationId: getRepoDeadLetters
+      summary: Failed deliveries (DLQ) awaiting retry for one repository
+      x-db-path: repo_dead_letters
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Dead-letter deliveries with attempts.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/integrations/github/repos/{repo_id}/dead-letters/requeue:
+    post:
+      tags: [settings]
+      operationId: requeueRepoDeadLetter
+      summary: Requeue one dead-letter delivery and replay its stored payload (reason, audited)
+      x-db-path: repo_dead_letter_requeue
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [delivery_id, reason]
+              properties:
+                delivery_id: {type: string, minLength: 1, maxLength: 500}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200': {description: Requeued.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /integrations/repos/{provider}/webhook:
+    post:
+      tags: [integrations]
+      operationId: repoProviderWebhook
+      summary: The GitLab/Bitbucket webhook (public, signed deliveries only, package 52)
+      description: |
+        Public, no session. Unknown, inactive or badly signed deliveries answer the same 200 `ignored`
+        (no repository-existence oracle). Verified events land on the same link register as GitHub.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [gitlab, bitbucket]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Processed or ignored.}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/comment-threads:
     get:
       tags: [tasks]
@@ -75095,7 +75256,7 @@ components:
               group_by: {type: string, enum: [state, region, record_type, site_code]}
               default_view: {type: string, enum: [table, grouped, chart, cards]}
               definition_kind: {type: string, enum: [ready]}
-              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack]}
+              source_kind: {type: string, enum: [register, company_score, sites, pmo_metrics, board_pack, repo_links]}
               definition_version: {type: integer, minimum: 1}
     ReportAskPresence:
       type: object

@@ -1,0 +1,3 @@
+## REP1-P-M4: GitHub webhook no longer confirms whether a repository is configured
+
+A known repository with a bad or missing webhook signature answered 401 while an unknown or inactive repository answered 200 `ignored`, so anyone could probe which repositories are configured. Both now answer the same 200 `ignored`, logged server-side; nothing is recorded or dispatched. Stacks on #3102 (FT-14 GitHub inbound): the webhook code does not exist on `main` yet. No migration, no permission, RLS or grant change, no new text, no API contract change. Test: `github.test.ts` — the bad/missing-signature case now expects 200 `ignored` and asserts no link is stored.
