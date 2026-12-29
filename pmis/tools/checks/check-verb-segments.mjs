@@ -206,7 +206,6 @@ export const CANDIDATE_VERBS = new Set([
   'restart',
   'resume',
   'sanitize',
-  'seal',
   'seed',
   'shrink',
   'signoff',
