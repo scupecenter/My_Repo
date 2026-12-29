@@ -17558,15 +17558,22 @@ paths:
     get:
       operationId: getEngineSwitches
       summary: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state'
-      description: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default)'
+      description: 'Engine kill-switch, dry-run, background-tick and AI operator-lock state from the settings registry (all off by default). With dry_run=user-delete and user_id, or dry_run=retention with table and before, counts the delete/retention impact only and writes nothing.'
       tags: [engines]
+      parameters:
+        - {name: dry_run, in: query, required: false, schema: {type: string, enum: [user-delete, retention]}}
+        - {name: user_id, in: query, required: false, schema: {type: string}}
+        - {name: table, in: query, required: false, schema: {type: string}}
+        - {name: before, in: query, required: false, schema: {type: string}}
       responses:
         '200':
-          description: 'Engine switches state'
+          description: 'Engine switches state, or the dry-run impact counts when dry_run is given'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EngineSwitches'
+                oneOf:
+                  - $ref: '#/components/schemas/EngineSwitches'
+                  - {type: object, additionalProperties: true}
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
