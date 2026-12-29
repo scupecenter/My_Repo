@@ -88,7 +88,7 @@ describe('plc22 creation22 persisted core', () => {
   it('has RLS enabled and forced on every plc22 table', async () => {
     const rows = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
-       WHERE relname IN ('plc22_settings','plc22_settings_history','plc22_records','plc22_events')`);
+       WHERE relname IN ('settings_scoped','settings_history','plc22_records','plc22_events')`);
     expect(rows.rows).toHaveLength(4);
     for (const r of rows.rows) {
       expect(r.relrowsecurity).toBe(true);

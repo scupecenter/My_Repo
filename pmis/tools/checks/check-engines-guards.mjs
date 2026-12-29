@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 18, // measured live *settings* tables (created minus dropped, migration order); 9 after #4529 (9999996 drops 10 domain tables, adds settings_history), delete down in the union
-  distinctTriggers: 795, // recounted on #2002 over main 9eedca3a (793): +6 outbound/custom-webhook doors and +2 triggers (b_webhook_nonces_guarded, zz_outbound_delivery_redirect); was: 790 base + 3 in #4526 (zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg: the automation-expansion emitters through automation_emit_event); measured 793 by RLS heavy job 162026989145; delete down in the union with #4529 (-374 settings guard triggers)
-  controllerRoutes: 3071, // recounted on #2002 over main 9eedca3a (3065): +6 outbound/custom-webhook doors and +2 triggers (b_webhook_nonces_guarded, zz_outbound_delivery_redirect); was: measured 3061 on main 6da8fde545bb (#4527 baseline) + 4 in #4528 (items 334+335): GET /engines/switches, GET /engines/search/coverage, POST /engines/search/expand, POST /engines/platform/test-matrix/evaluate are the production readers of the orphan settings; shrink-only from here
+  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history); #2002 adds no settings table
+  distinctTriggers: 425, // main b8e90e5b measured 423 + 2 in #2002 (b_webhook_nonces_guarded, zz_outbound_delivery_redirect)
+  controllerRoutes: 3073, // main b8e90e5b measured 3067 + 6 outbound/custom-webhook doors in #2002; shrink-only from here
 };
 
 function walk(dir, exts, out = []) {
