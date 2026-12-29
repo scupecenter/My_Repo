@@ -6,7 +6,7 @@ import {
   useTestVoiceMeeting, useVoiceMeetingSettings, useWipeLanguage,
 } from '@/api/activation';
 import { api } from '@/api/client';
-import { applyLanguagePack, forgetLanguagePack, nextLanguageGeneration } from '@/i18n';
+import { applyLanguagePack, forgetLanguagePack, forgetMarketplacePackage, nextLanguageGeneration } from '@/i18n';
 import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -186,6 +186,7 @@ function LanguageSection() {
   const apply = async (code: string, dir: 'ltr' | 'rtl') => {
     const generation = nextLanguageGeneration();
     const data = await api.get<{ translations: Record<string, string> }>(`/settings/languages/${code}`);
+    forgetMarketplacePackage();
     await applyLanguagePack(code, dir, data.translations, generation);
     toast(t('activation.lang_applied'));
   };

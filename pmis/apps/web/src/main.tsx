@@ -6,7 +6,7 @@ import { App } from './App';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { api } from './api/client';
 import { ToastProvider } from './components/Toast';
-import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, forgetLanguagePack, savedLanguageCode, scheduleFullLocale } from './i18n';
+import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, forgetLanguagePack, forgetMarketplacePackage, savedLanguageCode, savedMarketplacePackage, scheduleFullLocale } from './i18n';
 import { applyAppearance, savedAppearance } from './lib/appearance';
 import { applyBrand, savedBrand } from './lib/brands';
 import { applyMotion, currentMotion } from './lib/motion';
@@ -15,6 +15,7 @@ import './styles/index.css';
 import './styles/motion.css';
 
 const savedPack = savedLanguageCode();
+const savedPackage = savedMarketplacePackage();
 if (savedPack) document.documentElement.lang = savedPack;
 else void applyLocale(currentLocale(), false); // core only: the full catalogue is scheduled after first paint
 applyTheme(currentTheme());
@@ -39,11 +40,17 @@ async function boot() {
   }
   if (savedPack) {
     try {
-      const pack = await api.get<{ dir: 'ltr' | 'rtl'; translations: Record<string, string> }>(`/settings/languages/${savedPack}`);
-      await applyLanguagePack(savedPack, pack.dir, pack.translations);
+      if (savedPackage) {
+        const pack = await api.get<{ code: string; dir: 'ltr' | 'rtl'; translations: Record<string, string> }>(
+          `/settings/marketplace/packages/${savedPackage}/translations`);
+        await applyLanguagePack(pack.code, pack.dir, pack.translations);
+      } else {
+        const pack = await api.get<{ dir: 'ltr' | 'rtl'; translations: Record<string, string> }>(`/settings/languages/${savedPack}`);
+        await applyLanguagePack(savedPack, pack.dir, pack.translations);
+      }
     } catch (e) {
-      // A wiped or disabled pack is forgotten; a transient or signed-out failure keeps workspace.locale for the next start.
-      if ((e as { status?: number }).status === 404) forgetLanguagePack(savedPack);
+      // A wiped or disabled pack/package is forgotten; a transient or signed-out failure keeps workspace.locale for the next start.
+      if ((e as { status?: number }).status === 404) { forgetMarketplacePackage(); forgetLanguagePack(savedPack); }
       else { document.documentElement.lang = currentLocale(); document.documentElement.dir = currentLocale() === 'ar' ? 'rtl' : 'ltr'; }
     }
   }

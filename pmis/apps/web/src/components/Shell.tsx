@@ -27,7 +27,7 @@ import { wipeFieldData } from '@/lib/fieldPwa';
 import { isAdmin } from '@/lib/perm';
 import { quickCreateItems, siteContext } from '@/lib/quickCreate';
 import { useRecordMemory } from '@/lib/recordMemory';
-import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, nextLanguageGeneration, savedLanguageCode } from '@/i18n';
+import { applyLanguagePack, applyLocale, applyTheme, currentLocale, currentTheme, forgetMarketplacePackage, nextLanguageGeneration, savedLanguageCode } from '@/i18n';
 import { useLanguages } from '@/api/activation';
 import { HYBRID } from '@/lib/hybrid';
 import { UnsavedGuardProvider } from '@/lib/unsavedGuard';
@@ -325,6 +325,7 @@ function ShellFrame() {
     const generation = nextLanguageGeneration();
     try {
       const data = await api.get<{ translations: Record<string, string> }>(`/settings/languages/${code}`);
+      forgetMarketplacePackage();
       await applyLanguagePack(code, pack.dir, data.translations, generation);
     } catch (e) {
       if ((e as { status?: number }).status === 404) void applyLocale(lang);

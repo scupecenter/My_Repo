@@ -7,6 +7,7 @@ import { useMobileRole } from '@/lib/useMobileRole';
 import { mobileRoleCandidates, type MobileRolePerson } from '@/lib/mobileRole';
 import type { BottomTab } from '@/components/BottomTabBar';
 import { ActivationMobilePanel } from '@/components/ActivationMobilePanel';
+import { UpdaterMobilePanel } from '@/components/UpdaterSurfacesPanel';
 
 /**
  * The four role-aware companion interfaces (Master decision 557, items
@@ -82,6 +83,7 @@ function CompanionChrome({ role, children }: { role: MobileRoleKey; children: Re
         )}
       </div>
       <ActivationMobilePanel />
+      <UpdaterMobilePanel />
       {children}
     </div>
   );

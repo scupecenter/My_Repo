@@ -80,7 +80,7 @@ export const BASELINES = {
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history)
   distinctTriggers: 423, // measured live triggers on the #4529 union with main 89b71f260e8c (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145)
-  controllerRoutes: 3070, // correction 2026-12-29: 3067 measured on main without in-flight carrier #4067 (opened before this guard); its 3 net new Activation doors measured on the union with main eec552edaf34 bring the count to 3070; shrink-only from here
+  controllerRoutes: 3094, // correction 2026-12-29: 3067 measured on main without the two in-flight carriers opened before this guard; #4067's 3 net new Activation doors and #3345's 24 Marketplace/Updater doors, each measured on its union with main eec552edaf34, bring the count to 3094 on the #4067 union with main a50341c8334f; shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

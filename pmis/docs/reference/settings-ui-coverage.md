@@ -110,6 +110,7 @@ Label undo: ticking or unticking a label in `LabelPicker` toasts what happened w
 
 - `ApprovalEngineSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
 - `ActivationSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
+- `UpdaterRemote.tsx` — registered without onSave (dirty-only; saves through its own test-then-save buttons).
 
 - `ClientErrorSettings.tsx` — registered without onSave (dirty-only; saves through its own dialog/button).
 
