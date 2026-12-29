@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
 import { decryptSecret, encryptSecret } from '../../common/totp';
+import { integrationEncKeys } from '../../config/enc-keys';
 import type { MasterKeys } from '../../config/file-crypto';
 
 /**
@@ -29,7 +30,7 @@ export interface Vault {
 
 const KEY_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
-export function makeVault(keys: MasterKeys, legacyKey?: Buffer | null): Vault {
+export function makeVault(keys: MasterKeys, legacyKey?: Buffer | Buffer[] | null): Vault {
   const active = keys.keys.get(keys.activeId);
   if (!active) throw new Error('The active integration secret key is not configured.');
   const aad = (connectionKey: string) => `intfw:${connectionKey}`;
@@ -46,7 +47,15 @@ export function makeVault(keys: MasterKeys, legacyKey?: Buffer | null): Vault {
     }
     if (envelope.startsWith('v1:') && legacyKey) {
       // Legacy ext secret: AAD was `ext:<kind>`; the connection key carries the kind.
-      return decryptSecret(legacyKey, `ext:${connectionKey}`, envelope).toString('utf8');
+      // Every read-only legacy key is tried (dedicated, derived, pre-fix TOTP),
+      // so a secret written under any of them stays readable through the one vault.
+      const candidates = Array.isArray(legacyKey) ? legacyKey : [legacyKey];
+      let lastError: unknown = null;
+      for (const candidate of candidates) {
+        try { return decryptSecret(candidate, `ext:${connectionKey}`, envelope).toString('utf8'); }
+        catch (e) { lastError = e; }
+      }
+      throw lastError instanceof Error ? lastError : new Error('unknown integration secret envelope');
     }
     throw new Error('unknown integration secret envelope');
   };
@@ -141,7 +150,7 @@ export interface KmsProvider extends Vault {
   exportRecoveryShares(passphrases: [string, string, string]): string[];
   recoverKek(input: { share: string; passphrase: string }[]): Buffer;
 }
-export function makeKmsProvider(keys: MasterKeys, legacyKey?: Buffer | null): KmsProvider {
+export function makeKmsProvider(keys: MasterKeys, legacyKey?: Buffer | Buffer[] | null): KmsProvider {
   const vault = makeVault(keys, legacyKey);
   const active = keys.keys.get(keys.activeId)!;
   return {
@@ -149,4 +158,36 @@ export function makeKmsProvider(keys: MasterKeys, legacyKey?: Buffer | null): Km
     exportRecoveryShares: (passphrases) => exportKekRecoveryShares(active, keys.activeId, passphrases),
     recoverKek: (input) => recoverKekFromShares(input),
   };
+}
+
+/**
+ * The one vault construction for the whole system: the FILE_ENC master ring
+ * seals every new secret, and the integration key family (dedicated
+ * INTEGRATION_ENC_KEY first, then the derived and pre-fix read-only keys)
+ * reads legacy v1 envelopes. No call site builds its own vault or passes the
+ * raw TOTP key as the legacy key.
+ */
+export function vaultForConfig(config: {
+  fileEnc: MasterKeys;
+  totpEncKey: string;
+  integrationEncKey?: string;
+}): Vault {
+  const legacy = integrationEncKeys(config.totpEncKey, config.integrationEncKey);
+  if (!legacy) throw new Error('vault: malformed encryption key configuration');
+  return makeVault(config.fileEnc, legacy);
+}
+
+/**
+ * The KMS provider for the whole system: the same one vault construction as
+ * vaultForConfig (FILE_ENC ring plus the integration legacy key family),
+ * with the ARC-12 encrypted Shamir 2-of-3 KEK recovery door on top.
+ */
+export function kmsProviderForConfig(config: {
+  fileEnc: MasterKeys;
+  totpEncKey: string;
+  integrationEncKey?: string;
+}): KmsProvider {
+  const legacy = integrationEncKeys(config.totpEncKey, config.integrationEncKey);
+  if (!legacy) throw new Error('vault: malformed encryption key configuration');
+  return makeKmsProvider(config.fileEnc, legacy);
 }
