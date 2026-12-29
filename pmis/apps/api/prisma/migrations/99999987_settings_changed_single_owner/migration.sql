@@ -77,9 +77,9 @@ BEGIN
   IF coalesce(current_setting('app.automation_emit', true), '') = '1' THEN RETURN NULL; END IF;
   IF TG_OP = 'UPDATE' AND OLD.value IS NOT DISTINCT FROM NEW.value THEN RETURN NULL; END IF;
   row_key := coalesce(NEW.key, OLD.key);
-  -- 12415 narrowing kept: a ui.features change confined to the Site Hub
-  -- sub-menu names/scopes/default_scopes (rename/reorder of the list) is
-  -- presentation only and emits no settings_changed event.
+  -- Rename/reorder of the Site Hub sub-menu list is presentation only
+  -- (12415/9994): a ui.features change confined to sections.site_hub
+  -- names/scopes/default_scopes emits no settings_changed event.
   IF row_key = 'ui.features' AND TG_OP = 'UPDATE' AND OLD.value IS NOT NULL
      AND (OLD.value #- '{sections,site_hub,names}'
                     #- '{sections,site_hub,scopes}'
@@ -99,8 +99,6 @@ BEGIN
   occ := 'settings:' || row_key || ':' || row_scope || ':' || lower(TG_OP) || ':'
     || floor(extract(epoch FROM clock_timestamp()) * 1000000)::bigint::text
     || ':' || md5(coalesce(before_v::text, '') || '->' || coalesce(after_v::text, ''));
-  -- The same subject the emit door builds (changed field names, never
-  -- values), so a recorded retry dispatches exactly like the original.
   IF jsonb_typeof(before_v) = 'object' AND jsonb_typeof(after_v) = 'object' THEN
     SELECT coalesce(array_agg(k ORDER BY k), '{}') INTO changed FROM (
       SELECT k FROM jsonb_object_keys(before_v) k WHERE (before_v -> k) IS DISTINCT FROM (after_v -> k)
@@ -118,12 +116,8 @@ BEGIN
     res := public.automation_settings_changed_emit(row_key, before_v, after_v,
       occ, NULL, row_scope, lower(TG_OP));
   EXCEPTION WHEN OTHERS THEN
-    -- 12415: an emit failure is never swallowed into a warning alone; it
-    -- is recorded as a pending outbox row under the settings occurrence
-    -- key for the one drain retry, and if even that record cannot be
-    -- written the error re-raises and the save rolls back with it. The
-    -- orchestration key itself never emits, so a failure there re-raises
-    -- rather than being recorded as an event.
+    -- The orchestration key itself never emits; a failure there is not
+    -- recordable as an event, so re-raise rather than swallow it.
     IF row_key = 'automation.orchestration' THEN RAISE; END IF;
     emit_err := SQLERRM;
     PERFORM public.site_hub_record_emit_failure(
