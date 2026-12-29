@@ -322,7 +322,7 @@ describe("inbound messaging 45 surface sync", () => {
     expect(map).toContain("`inbound_messages` (mapped_user_id)");
   });
   it("settings screen shows the webhook callback paths in both languages", () => {
-    const screen = read("../../web/src/pages/settings/InboundMessaging.tsx");
+    const screen = read("../../web/src/components/InboundMessaging.tsx");
     expect(screen).toContain("/notifications/inbound/whatsapp");
     expect(screen).toContain("/notifications/inbound/telegram");
     expect(screen).toContain("/notifications/inbound/sms");
