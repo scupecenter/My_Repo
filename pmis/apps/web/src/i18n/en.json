@@ -10073,6 +10073,7 @@
     "sites_count_other": "{{count}} sites"
   },
   "lists": {
+    "rename": "Rename",
     "colour": "Colour",
     "colour_hint": "Colour (#RRGGBB, optional)",
     "default": "Default",
