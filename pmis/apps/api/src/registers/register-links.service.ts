@@ -15,7 +15,8 @@ const linkBody = z.object({
   from_register: key, field: key, to_register: key,
   enforce: z.boolean().optional(), same_site: z.boolean().optional(), enabled: z.boolean().optional(),
   // 0.15.9580: the ERP columns of the catalogue (optional; a 0713 body stays valid).
-  link_type: z.enum(['one_many', 'many_one', 'parent_child']).nullable().optional(),
+  link_type: z.enum(['one_many', 'many_one', 'parent_child', 'references', 'belongs_to', 'issued_under', 'supplied_by', 'assigned_to', 'located_at', 'supersedes', 'corrects']).nullable().optional(),
+  target_kind: key.nullable().optional(),
   erp_entity: z.string().trim().min(1).max(120).nullable().optional(),
   erp_relation: z.string().trim().min(1).max(120).nullable().optional(),
   direction: z.enum(['in', 'out', 'both']).optional(),
