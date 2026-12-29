@@ -117,9 +117,9 @@ BEGIN
       r.pattern, r.owner_table, r.owner_table);
     GET DIAGNOSTICS n = ROW_COUNT;
     RAISE NOTICE 'attachment backfill % (%): % rows', r.pattern, r.owner_table, n;
-    EXECUTE format('DROP TRIGGER IF EXISTS attachment_record_sync ON public.%I', r.owner_table);
+    EXECUTE format('DROP TRIGGER IF EXISTS z_record_links_sync ON public.%I', r.owner_table);
     EXECUTE format(
-      'CREATE TRIGGER attachment_record_sync AFTER INSERT OR UPDATE OR DELETE '
+      'CREATE TRIGGER z_record_links_sync AFTER INSERT OR UPDATE OR DELETE '
       'ON public.%I FOR EACH ROW EXECUTE FUNCTION public.attachment_record_sync(%L)',
       r.owner_table, r.pattern);
     EXECUTE format(
