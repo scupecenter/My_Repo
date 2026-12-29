@@ -8,7 +8,7 @@ import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, type CalendarOAuthClient } from '../config/config';
-import { makeVault } from '../integrations/framework/secret-vault';
+import { vaultForConfig } from '../integrations/framework/secret-vault';
 import { integrationEncKeys } from '../integrations/external-integrations.service';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { DbDoorService } from '../platform/db-door';
@@ -112,7 +112,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     if (!keys) throw this.notConfigured(provider, 'the integration secret key is not configured');
     let envelope: Record<string, unknown>;
     try {
-      envelope = JSON.parse(makeVault(this.config.fileEnc, keys[0]!).decrypt('calendar', stored.secret_enc)) as Record<string, unknown>;
+      envelope = JSON.parse(vaultForConfig(this.config).decrypt('calendar', stored.secret_enc)) as Record<string, unknown>;
     } catch {
       throw this.notConfigured(provider, 'the stored client secret cannot be read');
     }

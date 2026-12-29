@@ -13,6 +13,10 @@
     "DELETE /settings/holidays/{}": {
       "fate": "ui"
     },
+    "DELETE /settings/integrations/external/calendar": {
+      "fate": "api-only",
+      "reason": "other-surface: dispatched from the Connect Mobile calendar surface builder (apps/connectmobile/src/calendar-sync.ts), which the web-caller scan does not count as a literal web route caller"
+    },
     "DELETE /settings/integrations/external/jira/connection": {
       "fate": "ui"
     },
@@ -581,6 +585,14 @@
     },
     "GET /settings/integrations/external": {
       "fate": "ui"
+    },
+    "GET /settings/integrations/external/calendar/freebusy": {
+      "fate": "api-only",
+      "reason": "other-surface: dispatched from the Connect Mobile calendar surface builder (apps/connectmobile/src/calendar-sync.ts), which the web-caller scan does not count as a literal web route caller"
+    },
+    "GET /settings/integrations/external/calendar/links": {
+      "fate": "api-only",
+      "reason": "other-surface: dispatched from the Connect Mobile calendar surface builder (apps/connectmobile/src/calendar-sync.ts), which the web-caller scan does not count as a literal web route caller"
     },
     "GET /settings/integrations/external/google-meet/imported": {
       "fate": "ui"
@@ -1370,6 +1382,21 @@
     },
     "POST /settings/integrations/connections/{}/webhook/renew": {
       "fate": "ui"
+    },
+    "POST /settings/integrations/external/calendar/links": {
+      "fate": "api-only",
+      "reason": "other-surface: dispatched from the Connect Mobile calendar surface builder (apps/connectmobile/src/calendar-sync.ts), which the web-caller scan does not count as a literal web route caller"
+    },
+    "POST /settings/integrations/external/calendar/links/{}/push": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/calendar/pull": {
+      "fate": "api-only",
+      "reason": "other-surface: dispatched from the Connect Mobile calendar surface builder (apps/connectmobile/src/calendar-sync.ts), which the web-caller scan does not count as a literal web route caller"
+    },
+    "POST /settings/integrations/external/calendar/test-connection": {
+      "fate": "api-only",
+      "reason": "other-surface: dispatched from the Connect Mobile calendar surface builder (apps/connectmobile/src/calendar-sync.ts), which the web-caller scan does not count as a literal web route caller"
     },
     "POST /settings/integrations/external/google-meet/meetings/{}/cancel": {
       "fate": "api-only",
