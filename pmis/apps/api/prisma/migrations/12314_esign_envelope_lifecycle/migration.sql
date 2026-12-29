@@ -1861,8 +1861,8 @@ END $$;
 DO $$
 BEGIN
   IF to_regclass('public.job_registry') IS NOT NULL THEN
-    INSERT INTO public.job_registry (code, label_en, label_ar, cadence)
-    VALUES ('esign_sweep', 'E-signature sweep (expiry, reminders, escalation, landing)',
+    INSERT INTO public.job_registry (code, label_en, label_ar, cadence) VALUES
+    ('esign_sweep', 'E-signature sweep (expiry, reminders, escalation, landing)',
             'مسح التوقيع الإلكتروني (مهلة، تذكير، تصعيد، هبوط)', 'hourly')
     ON CONFLICT (code) DO NOTHING;
   END IF;
@@ -1887,6 +1887,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY['esign_notify(esign_envelopes,text,text,text)',
       'esign_resolve_policy(text,text,text,text)', 'esign_resolve_adapter(text,text,text,text)',
       'esign_signer_json(esign_signers)', 'esign_envelope_json(esign_envelopes)',
+      'esign_trust_evidence(esign_envelopes,text,text,uuid,text)',
       'esign_create_internal(jsonb,text,uuid)', 'esign_create(jsonb,text)', 'esign_list(integer,integer)',
       'esign_get(uuid)', 'esign_mark_sent(uuid,text,text)',
       'esign_land_internal(esign_envelopes,jsonb)', 'esign_land(uuid,jsonb)',

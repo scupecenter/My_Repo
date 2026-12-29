@@ -145,6 +145,7 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   outbound_send: 'queue drain is continuous', inbound_retry: 'inbound retry queue drain is continuous, retry policy owns its backoff',
   document_text_index: 'queue drain is continuous',
   document_ocr: 'queue drain is continuous', import_batch_resume: 'resumes on its own tick',
+  esign_sweep: 'hourly e-sign sweep tick owns expiry, reminders, landing and delivery retries',
   export_schedules: 'scheduled exports own their runs', weather_refresh: 'external refresh tick',
   data_reset_cooloff: 'cool-off notice tick', ai_retention: 'runs inside the daily pass',
   pmo_ticks: 'runs inside the daily pass', ai_ask_memory: 'runs inside the daily pass',
