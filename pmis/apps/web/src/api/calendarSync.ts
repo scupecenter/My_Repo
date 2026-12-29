@@ -7,7 +7,7 @@ import {
 
 /** 0.15.4252 (FT-17): two-way calendar sync with Google and Outlook. A person connects their own calendar in Profile. An administrator turns it on and enters the provider app in the one Calendar catalog card (Settings, Integrations); no environment client exists. */
 export type CalProvider = 'google' | 'outlook';
-export interface CalendarConnection {
+interface CalendarConnection {
   id: string;
   provider: CalProvider;
   calendar_id: string;
@@ -17,9 +17,9 @@ export interface CalendarConnection {
   last_error: string | null;
   created_at: string;
 }
-export interface MyCalendarSync { items: CalendarConnection[]; enabled: boolean; providers: { provider: CalProvider; configured: boolean }[] }
+interface MyCalendarSync { items: CalendarConnection[]; enabled: boolean; providers: { provider: CalProvider; configured: boolean }[] }
 export interface ExternalEvent { id: string; title: string; starts_on: string; ends_on: string; provider: CalProvider }
-export interface CalendarSyncResult { pushed: number; pulled: number; conflicts: number; error: string | null }
+interface CalendarSyncResult { pushed: number; pulled: number; conflicts: number; error: string | null }
 
 const MINE = ['myCalendarSync'];
 
