@@ -1,4 +1,4 @@
-import { decryptSecret, encryptSecret, parseEncKey } from '../../common/totp';
+import { decryptSecret, encryptSecret } from '../../common/totp';
 import { integrationEncKeys } from '../../config/enc-keys';
 import type { MasterKeys } from '../../config/file-crypto';
 
