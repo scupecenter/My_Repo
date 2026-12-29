@@ -74523,6 +74523,52 @@ components:
         suspended: { type: boolean }
         version: { type: integer, description: 'The If-Match counter.' }
         can_edit: { type: boolean, description: 'The caller is a System Admin.' }
+    MarketplaceCard:
+      type: object
+      description: '0.15.5070 (FT-32 slice 1). One optional part of the system as a marketplace card, read live from its owner.'
+      required: [key, kind, name_en, name_ar, summary_en, summary_ar, state, gated, switchable, settings_link, can_edit, owner_right, audience_en, audience_ar, version, compat_en, compat_ar, last_change, actions, external, suspended, permissions_en, permissions_ar, data_policy_en, data_policy_ar, depends_on, approval_en, approval_ar, security_en, security_ar, rollback_en, rollback_ar, release_en, release_ar]
+      properties:
+        key: { type: string, description: 'Stable identity: module:<key>, register:<module_key>, ui:<section>, switch:<key>.' }
+        kind: { type: string, enum: [module, custom_register, ui_feature, module_switch, package] }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        summary_en: { type: [string, 'null'] }
+        summary_ar: { type: [string, 'null'] }
+        state: { type: string, enum: [on, off, restricted], description: 'on: live for everyone; restricted: live but grants limit who may use it; off: not live.' }
+        gated: { type: boolean, description: 'Grants, not a switch, decide who may use the part.' }
+        switchable: { type: boolean, description: 'The part has an owning switch; turning it stays with the owning screen.' }
+        settings_link: { type: [string, 'null'], description: 'The Settings screen that owns and configures the part.' }
+        can_edit: { type: boolean, description: 'The caller may change the owning setting.' }
+        owner_right: { type: [string, 'null'], enum: ['admin.settings:edit', 'fields:edit', system_admin, null], description: 'The right the owning route checks; null where there is nothing to change.' }
+        audience_en: { type: [string, 'null'] }
+        audience_ar: { type: [string, 'null'] }
+        version: { type: [integer, 'null'], description: 'The owning setting live version (its If-Match counter); null where the owner keeps none.' }
+        compat_en: { type: [string, 'null'] }
+        compat_ar: { type: [string, 'null'] }
+        last_change:
+          type: [object, 'null']
+          description: 'The last change through the owning route, from the audit log; null for built-in modules and parts never changed.'
+          required: [at, by, action]
+          properties:
+            at: { type: string }
+            by: { type: string }
+            action: { type: string, description: 'The audit action of the last change.' }
+        actions: { type: [array, 'null'], items: { type: string }, description: 'The grants a built-in module offers; null for the other kinds.' }
+        external: { type: boolean, description: 'Talks to an outside system; external and automatic options are OFF by default.' }
+        suspended: { type: boolean, description: 'The global external kill switch currently suspends this card owner gate.' }
+        permissions_en: { type: string }
+        permissions_ar: { type: string }
+        data_policy_en: { type: string }
+        data_policy_ar: { type: string }
+        depends_on: { type: array, items: { type: string }, description: 'Informational dependencies (card keys); enforcement stays with the owners.' }
+        approval_en: { type: string }
+        approval_ar: { type: string }
+        security_en: { type: string }
+        security_ar: { type: string }
+        rollback_en: { type: string }
+        rollback_ar: { type: string }
+        release_en: { type: string }
+        release_ar: { type: string }
     MarketplaceCatalogue:
       type: object
       description: '0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms.'
@@ -74538,6 +74584,31 @@ components:
             off: { type: integer }
             restricted: { type: integer, description: 'Live, but grants limit who may use it (0.15.5071).' }
         external_suspended: { $ref: '#/components/schemas/ExternalSuspended' }
+    MarketplacePackage:
+      type: object
+      description: '0.15.12423 (FT-32 install from file). An installed marketplace package record; the payload is returned on install and stripped from the list.'
+      required: [key, kind, name_en, name_ar, version, enabled, register_key, installed_at]
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [custom_register, language_pack] }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        version: { type: string }
+        enabled: { type: boolean }
+        register_key: { type: [string, 'null'] }
+        payload:
+          type: object
+          description: 'The package payload (custom register or language pack fields); present on install, stripped from the list.'
+          properties:
+            name_en: { type: string }
+            name_ar: { type: [string, 'null'] }
+            site_scoped: { type: boolean }
+            multiple_per_site: { type: boolean }
+            code: { type: string }
+            name: { type: string }
+            dir: { type: string, enum: [ltr, rtl] }
+            translations: { type: object, additionalProperties: { type: string } }
+        installed_at: { type: string, format: date-time }
     MarketplacePackageInstall:
       type: object
       description: '0.15.12423 (FT-32 install from file).'
