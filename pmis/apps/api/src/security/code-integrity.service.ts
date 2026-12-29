@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { SyslogService } from '../auth/syslog.service';
@@ -29,7 +30,6 @@ import {
 @Injectable()
 export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('CodeIntegrity');
-  private timer: NodeJS.Timeout | undefined;
   private lastRunAt = 0;
   private running = false;
 
@@ -52,13 +52,11 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     }
     // One-minute tick; the configured interval decides when a check is due, so an admin change
     // applies without a restart.
-    this.timer = setInterval(() => void this.tick(), 60_000);
-    this.timer.unref();
+    unifiedScheduler.register('code_integrity', 60_000, () => this.tick());
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('code_integrity');
   }
 
   private async tick(): Promise<void> {

@@ -44,7 +44,7 @@ describe('Sites list: prefs, chips, selection', () => {
     const u = userEvent.setup();
     const first = renderApp(<Sites />, { route: '/sites?layout=list' });
     await firstCode();
-    expect(screen.getByRole('columnheader', { name: /Scenario/ })).toBeInTheDocument();
+    expect(within(screen.getByTestId('sites-list-head')).getByText('Scenario')).toBeInTheDocument();
     await u.click(screen.getByTestId('cols-menu'));
     expect(screen.getByTestId('col-toggle-code')).toBeDisabled(); // identity column is pinned
     await u.click(screen.getByTestId('col-toggle-scenario'));
@@ -52,20 +52,20 @@ describe('Sites list: prefs, chips, selection', () => {
     await u.click(screen.getByTestId('sites-view')); // P4: density lives in the Layout panel (Display), not in the Columns menu
     expect(screen.queryByTestId('density-compact')).toBeNull();
     await u.click(await screen.findByTestId('display-density-compact'));
-    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
+    await waitFor(() => expect(within(screen.getByTestId('sites-list-head')).queryByText('Scenario')).toBeNull());
     expect(screen.getByTestId('sites-scroll').parentElement).toHaveAttribute('data-density', 'compact');
     first.unmount();
 
     renderApp(<Sites />, { route: '/sites?layout=list' }); // a fresh mount reads the stored prefs
     await screen.findByTestId('sites-list');
-    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Scenario/ })).toBeNull());
-    const heads = screen.getAllByRole('columnheader').map((h) => h.getAttribute('data-col')).filter(Boolean);
+    await waitFor(() => expect(within(screen.getByTestId('sites-list-head')).queryByText('Scenario')).toBeNull());
+    const heads = [...screen.getByTestId('sites-list-head').querySelectorAll('[data-col]')].map((h) => h.getAttribute('data-col'));
     const stored = JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('workspace.table.sites.'))!)!);
     expect(stored.order.indexOf('region')).toBeGreaterThan(stored.order.indexOf('scenario')); // region moved past the hidden scenario and survived the reload
     expect(heads.indexOf('region')).toBeGreaterThan(heads.indexOf('code'));
     await u.click(screen.getByTestId('cols-menu'));
     await u.click(screen.getByTestId('cols-reset'));
-    expect(await screen.findByRole('columnheader', { name: /Scenario/ })).toBeInTheDocument();
+    expect(await within(screen.getByTestId('sites-list-head')).findByText('Scenario')).toBeInTheDocument();
   }, 20000);
 
   it('column chooser: search narrows the list, None keeps the pinned column, All brings everything back, drag moves a column (TA-1)', async () => {
