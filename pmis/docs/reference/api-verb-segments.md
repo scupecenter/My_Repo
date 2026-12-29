@@ -77,8 +77,9 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |
 | `enable` | 1 | `POST /custom-registers/:key/enable` |
 | `disable` | 2 | `POST /me/two-factor/disable` |
-| `lock` | 5 | `DELETE /registers/:key/columns/:field/lock` |
-| `unlock` | 1 | `POST /daily-plans/:date/regions/:regionId/unlock` |
+| `lock` | 7 | `DELETE /registers/:key/columns/:field/lock`, `POST /trust/seal/lock` (trust seal lock, ARC-06 #4051) |
+| `unlock` | 2 | `POST /daily-plans/:date/regions/:regionId/unlock`, `POST /trust/seal/unlock` (trust seal unlock, ARC-06 #4051) |
+| `seal` | 4 | `POST /trust/seal/setup`, `POST /trust/seal/unlock`, `POST /trust/seal/lock`, `POST /trust/seal/rewrap` (trust seal lifecycle, ARC-06 #4051) |
 
 ## Assignment, sharing and misc actions
 
