@@ -74,14 +74,14 @@ BEGIN
         FROM bodies b,
              LATERAL regexp_matches(b.prosrc, '(?i)(?:public\.)?([a-z_][a-z0-9_]*)\s*\(', 'g') AS m
     )
-    SELECT p.oid::regprocedure AS sig
+    SELECT p.oid AS sig
       FROM calls c
       JOIN pg_proc p ON p.proname = c.fn
       JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
      WHERE p.prokind = 'f' AND p.proowner <> 'sham_definer'::regrole
        AND NOT has_function_privilege('sham_definer', p.oid, 'EXECUTE')
   LOOP
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', r.sig);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s::regprocedure TO sham_definer', r.sig);
   END LOOP;
   EXECUTE 'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_definer';
 END $$;
