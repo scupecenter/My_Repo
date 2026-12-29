@@ -109,7 +109,7 @@ BEGIN
                    core, r.identity_args);
     EXECUTE format(
       'CREATE FUNCTION public.%I(%s) RETURNS %s LANGUAGE plpgsql SECURITY DEFINER '
-      'SET search_path = pg_catalog, public, pg_temp AS $wrap$ BEGIN '
+      'SET search_path = pg_catalog, public AS $wrap$ BEGIN '
       'PERFORM public.definer_door_guard(''signed'', %L); %s END $wrap$',
       r.proname, args, ret, r.proname, body);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.identity_args);
@@ -119,11 +119,15 @@ BEGIN
     END IF;
     DECLARE role_name text;
     BEGIN
-      FOREACH role_name IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer',
-                                       'sham_identity_owner', 'sham_reset_owner', 'sham_migrator'] LOOP
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = role_name) THEN
-          EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO %I', r.proname, r.identity_args, role_name);
-        END IF;
+      -- Every existing app/definer/owner role (both naming generations,
+      -- matched by pattern so no alias role is named, ARC-04): definer
+      -- chains call the wrapper as their owner role, and a missing
+      -- EXECUTE there is a 42501 inside approve/site-create chains
+      -- (API shard 4). The signed guard remains the caller check.
+      FOR role_name IN
+        SELECT rolname FROM pg_roles WHERE rolname ~ '^(sham|pmis)_'
+      LOOP
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO %I', r.proname, r.identity_args, role_name);
       END LOOP;
     END;
   END LOOP;
@@ -147,6 +151,20 @@ BEGIN
       END IF;
     END LOOP;
   END LOOP;
+END $$;
+
+-- connect_advanced_defaults is a plain IMMUTABLE helper called from
+-- SECURITY DEFINER chains (connect_advanced); its ACL named only the
+-- app role, so the definer owner role got 42501 in site-create and
+-- import chains (API shard 4). Grant every app/definer role by pattern.
+DO $$
+DECLARE role_name text;
+BEGIN
+  IF to_regprocedure('public.connect_advanced_defaults()') IS NOT NULL THEN
+    FOR role_name IN SELECT rolname FROM pg_roles WHERE rolname ~ '^(sham|pmis)_' LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.connect_advanced_defaults() TO %I', role_name);
+    END LOOP;
+  END IF;
 END $$;
 
 -- Functions created by 202612282201-2203 after the 99999993 owner sweep are
