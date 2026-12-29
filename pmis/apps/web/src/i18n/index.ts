@@ -65,10 +65,35 @@ export function scheduleFullLocale(): void {
 
 /** Sets lang + dir on <html>; logical CSS does the rest. Resolves when the language is active. */
 export function applyLocale(l: Locale, full = true): Promise<void> {
+  localStorage.removeItem('workspace.marketplacePackage');
   localStorage.setItem('workspace.locale', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   return ensureLocale(l, full);
+}
+/** An added language pack (FT-32 marketplace package): applied now and saved in workspace.locale, so the next start loads the same pack again (main.tsx). */
+export async function applyLanguagePack(code: string, dir: 'ltr' | 'rtl', translations: Record<string, string>) {
+  i18n.addResourceBundle(code, 'translation', translations, true, true);
+  localStorage.setItem('workspace.locale', code);
+  document.documentElement.lang = code;
+  document.documentElement.dir = dir;
+  await i18n.changeLanguage(code);
+}
+/** The saved added-language code at start, or null for the built-in Arabic/English. */
+export const savedLanguageCode = (): string | null => {
+  const code = localStorage.getItem('workspace.locale') ?? '';
+  return code !== 'en' && code !== 'ar' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code) ? code : null;
+};
+/** The Marketplace language-package key behind the saved code, so boot reloads its translations. */
+export const savedMarketplacePackage = (): string | null => {
+  const key = localStorage.getItem('workspace.marketplacePackage') ?? '';
+  return /^[a-z][a-z0-9_-]{1,60}$/.test(key) ? key : null;
+};
+export function rememberMarketplacePackage(key: string) {
+  localStorage.setItem('workspace.marketplacePackage', key);
+}
+export function forgetMarketplacePackage() {
+  localStorage.removeItem('workspace.marketplacePackage');
 }
 /** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
 const FOLLOW_KEY = 'workspace.theme.system';
