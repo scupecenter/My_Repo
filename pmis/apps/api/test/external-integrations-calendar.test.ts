@@ -103,10 +103,13 @@ describe('calendar sync integration (9993)', () => {
       { entity_type: 'task', local_id: UNKNOWN_ID, reason })).status).toBe(404);
     expect((await api.call('post', '/settings/integrations/external/calendar/links',
       { entity_type: 'site', local_id: UNKNOWN_ID, reason })).status).toBe(404);
+    // Record a connection test in this test itself: sync-log rows are shared
+    // state other files in the shard may reset between tests.
+    await api.call('post', '/settings/integrations/external/calendar/test-connection', { reason });
     const list = await api.call('get', '/settings/integrations/external/calendar/links');
     expect(list.status).toBe(200);
     expect(list.body.items).toEqual([]);
-    // The before-activation test above recorded a connection_test sync-log row.
+    // The connection test above recorded a connection_test sync-log row.
     expect(list.body.events.length).toBeGreaterThan(0);
     expect(list.body.events[0].event_type).toBe('connection_test');
   });

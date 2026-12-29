@@ -338,7 +338,7 @@ describe('one calendar system: the catalog kind governs per-person connections',
       await expect(db.query('SELECT calendar_unified_setting()')).rejects.toThrow(/job only/);
       await db.query('ROLLBACK');
     }
-    const appRole = new Client({ connectionString: process.env.DATABASE_URL });
+    const appRole = new Client({ connectionString: process.env.TEST_DATABASE_URL });
     await appRole.connect();
     try {
       for (const sql of ['SELECT calendar_unified_setting()', 'SELECT calendar_due_connections()']) {

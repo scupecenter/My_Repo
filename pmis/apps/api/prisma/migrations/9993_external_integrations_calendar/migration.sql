@@ -533,8 +533,7 @@ END $$;
 
 -- Scheduled sync registration: seeded ON, so enabling Calendar is the only activation
 -- step; an admin can still switch the loop off in Settings > Logs > Scheduler (calendar_sync).
-INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active)
-VALUES ('calendar_sync', 'Calendar scheduled sync', 'مزامنة التقويم المجدولة', 'minutes', true)
+INSERT INTO public.job_registry (code, label_en, label_ar, cadence, is_active) VALUES ('calendar_sync', 'Calendar scheduled sync', 'مزامنة التقويم المجدولة', 'minutes', true)
 ON CONFLICT (code) DO UPDATE SET is_active = true, cadence = 'minutes',
   label_en = EXCLUDED.label_en, label_ar = EXCLUDED.label_ar;
 
