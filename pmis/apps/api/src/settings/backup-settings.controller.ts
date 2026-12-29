@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import type { Response } from "express";
 import { etagHeader } from "../common/etag";
+import { parseLimit } from "../common/cursor";
 import { BackupSettingsService } from "./backup-settings.service";
 import { BackupActivationService } from "./backup-activation.service";
 import { RestoreDrillGuard } from "./restore-drill.guard";
@@ -66,7 +67,7 @@ export class BackupSettingsController {
   @Get("activation/objects")
   listActivationObjects(@Query("limit") limit?: string, @Query("offset") offset?: string) {
     return this.activation.listObjects(
-      limit === undefined ? 100 : Number(limit),
+      limit === undefined ? 100 : parseLimit(limit, 1000),
       offset === undefined ? 0 : Number(offset));
   }
 
