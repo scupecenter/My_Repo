@@ -152,6 +152,28 @@ describe('create and edit (entry ownership, validation, If-Match)', () => {
   });
 });
 
+describe('audit columns (FT-22, migration 4262)', () => {
+  it('carries created_by/created_at/updated_at/updated_by, and the last editor becomes updated_by', async () => {
+    const t = await team(app, db, 'procurement', 'procurement', R);
+    const rec = await createRec(t, PROC);
+    const get = async (who: typeof t.entry) => (await who.api.call('get', recPath('procurement', rec.id))).body;
+    const created = await get(t.entry);
+    expect(created.created_by).toMatchObject({ id: t.entry.user.id });
+    expect(typeof created.created_at).toBe('string');
+    expect(typeof created.updated_at).toBe('string');
+    expect(created.updated_by).toMatchObject({ id: t.entry.user.id });   // never updated: the creator
+    // a second entry holder edits the draft: updated_by follows the editor, the creator does not change
+    const other = await actor(app, db, { grants: G('procurement', 'view', 'create', 'edit'), regions: [R], modules: null });
+    await regCell(db, 'procurement', R, 'entry', { user: [t.entry.user.id, other.user.id] });
+    const ok = await patch(other.api, 'procurement', rec.id, 1, { data: { remark: 'second' } });
+    expect(ok.status).toBe(200);
+    const edited = await get(t.entry);
+    expect(edited.updated_by).toMatchObject({ id: other.user.id });
+    expect(edited.created_by).toMatchObject({ id: t.entry.user.id });
+    await regCell(db, 'procurement', R, 'entry', { user: [t.entry.user.id] });
+  });
+});
+
 describe('submit validation (the register rules are blocking)', () => {
   it('lists every problem with its field, for each register', async () => {
     const t = await team(app, db, 'procurement', 'procurement', R);
