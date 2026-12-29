@@ -74,6 +74,8 @@ export interface DailyJobResult {
   engineDispatch?: string[];
   /** item 29: engines suppressed by tower settings this run (audited, never executed) */
   engineSuppressed?: string[];
+  /** AUTO-14 (12844): procurement drafts opened by the daily material_replenishment step */
+  materialDrafts?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -267,6 +269,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (visual > 0) result.aiVisualExpired = visual;
         const tombstoned = await this.semanticTombstones();
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
+        const material = await this.materialReplenishment();
+        if (material > 0) result.materialDrafts = material;
         const retention = await this.notificationsRetention();
         if (retention.archived > 0) result.notificationsArchived = retention.archived;
         if (retention.purged > 0) result.notificationsPurged = retention.purged;
@@ -338,6 +342,20 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       this.log.warn(`jira sync tick failed: ${message}`);
       return null;
     }
+  }
+
+  /** AUTO-14 (12844): daily shortage-to-PR (registry code material_replenishment). */
+  private async materialReplenishment(): Promise<number> {
+    if (!(await this.jobEnabled('material_replenishment'))) return 0;
+    const n = await this.runs.run('material_replenishment', async (tx) => {
+      const r = await tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT wh_shortage_to_pr() AS j`;
+      return Number(r[0]?.j?.drafts ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('material replenishment failed');
+      return 0;
+    }
+    return n;
   }
 
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
@@ -574,6 +592,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         return;
       }
       n = await this.runs.run('automation_event_bus', async (tx) => {
+        // Items 332+340: shortage scan enqueues warehouse.stock_low (once/item/day)
+        // into the one outbox, then the same pass drains it.
+        await tx.$queryRaw`SELECT warehouse_stock_low_scan() AS n`;
         const r = await tx.$queryRaw<{ j: { done?: number; dead?: number } }[]>`SELECT automation_outbox_drain() AS j`;
         return Number(r[0]?.j?.done ?? 0) + Number(r[0]?.j?.dead ?? 0);
       });
