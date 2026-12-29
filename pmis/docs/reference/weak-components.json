@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 814,
-    "staticForeignKeys": 1301,
-    "closureForeignKeys": 161,
+    "tables": 813,
+    "staticForeignKeys": 1306,
+    "closureForeignKeys": 160,
     "static": {
-      "components": 173,
-      "largest": 622,
-      "singletons": 157
+      "components": 172,
+      "largest": 621,
+      "singletons": 155
     },
     "runtime": {
-      "components": 146,
-      "largest": 659,
-      "singletons": 136
+      "components": 145,
+      "largest": 658,
+      "singletons": 134
     }
   },
   "mergedByClosure": [
@@ -324,6 +324,14 @@
     },
     {
       "tables": [
+        "attachment_owner_registry",
+        "attachment_records"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "attachment engine store (9999995/9999997): records link to the owner-pattern registry inside the component, source record is polymorphic text (source_id) guarded by the registry, no fixed FK to a domain parent"
+    },
+    {
+      "tables": [
         "client_import_rows",
         "client_import_runs"
       ],
@@ -419,20 +427,6 @@
         "ai_write_keys"
       ],
       "disposition": "intentional-standalone-domain",
-      "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
-    },
-    {
-      "tables": [
-        "ai48_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
-    },
-    {
-      "tables": [
-        "ai48_settings_history"
-      ],
-      "disposition": "intentional-log",
       "reason": "AI engine state/settings; standalone AI domain, references are polymorphic or text"
     },
     {
@@ -626,6 +620,20 @@
     },
     {
       "tables": [
+        "engine_family_merges"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "carrier #4537 engine family merge ledger; standalone record of merge decisions, references engines by code"
+    },
+    {
+      "tables": [
+        "engine_records"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "carrier #4537 engine record ledger; standalone, polymorphic engine reference"
+    },
+    {
+      "tables": [
         "entity_aliases"
       ],
       "disposition": "intentional-polymorphic",
@@ -668,6 +676,13 @@
     },
     {
       "tables": [
+        "escalation_events"
+      ],
+      "disposition": "intentional-log",
+      "reason": "append-only escalation tick ledger (9999993); door-written, ladder identity is by code, retained independently of domain rows"
+    },
+    {
+      "tables": [
         "external_party_type_map"
       ],
       "disposition": "intentional-standalone-domain",
@@ -686,6 +701,13 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+    },
+    {
+      "tables": [
+        "function_dedup_report"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "trigger/function dedup census report (99999982); describes the schema itself, door-written, no domain parent"
     },
     {
       "tables": [
@@ -714,6 +736,13 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+    },
+    {
+      "tables": [
+        "guarded_keys_registry"
+      ],
+      "disposition": "intentional-settings",
+      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
     },
     {
       "tables": [
@@ -836,6 +865,13 @@
     },
     {
       "tables": [
+        "job_schedule_state"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "unified job scheduler state (9999993); one row per job-gate registry code, identity is by code, no typed *_id to a confirmed parent"
+    },
+    {
+      "tables": [
         "label_catalogue"
       ],
       "disposition": "intentional-log",
@@ -889,6 +925,13 @@
       ],
       "disposition": "intentional-log",
       "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+    },
+    {
+      "tables": [
+        "mail_outbox_attachments"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "mail outbox attachment rows; mail_id references the mail outbox door, no typed *_id binds to a confirmed parent table in the static graph, retained with the mail domain"
     },
     {
       "tables": [
@@ -948,20 +991,6 @@
     },
     {
       "tables": [
-        "perf57_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "perf57_settings_history"
-      ],
-      "disposition": "intentional-log",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
         "permit_types"
       ],
       "disposition": "intentional-settings",
@@ -983,13 +1012,6 @@
     },
     {
       "tables": [
-        "plc_governance_outbox"
-      ],
-      "disposition": "intentional-queue",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
         "plc_revocations"
       ],
       "disposition": "intentional-standalone-domain",
@@ -1000,48 +1022,6 @@
         "plc_tolerance_requests"
       ],
       "disposition": "intentional-standalone-domain",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc15_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc15_settings_history"
-      ],
-      "disposition": "intentional-log",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc22_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc22_settings_history"
-      ],
-      "disposition": "intentional-log",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc28_settings"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
-    },
-    {
-      "tables": [
-        "plc28_settings_history"
-      ],
-      "disposition": "intentional-log",
       "reason": "PLC governance settings/state; standalone governance domain, actor references are text stamps"
     },
     {
@@ -1116,6 +1096,13 @@
     },
     {
       "tables": [
+        "rel_cascade_conversions"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "carrier #4537 relation cascade conversion ledger; standalone conversion record"
+    },
+    {
+      "tables": [
         "report_alert_hits"
       ],
       "disposition": "intentional-standalone-domain",
@@ -1155,6 +1142,13 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "report-centre catalogue/state; standalone reporting domain, owner/schedule references are polymorphic or unconfirmed"
+    },
+    {
+      "tables": [
+        "retention_policies"
+      ],
+      "disposition": "intentional-settings",
+      "reason": "seeded retention/legal-hold policy catalogue (9999993); read by table_name key through its door, no parent register"
     },
     {
       "tables": [
@@ -1207,10 +1201,10 @@
     },
     {
       "tables": [
-        "guarded_keys_registry"
+        "settings_history"
       ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+      "disposition": "intentional-log",
+      "reason": "unified domain settings history (99999981): append-only history of the five migrated domain settings pairs, read by domain/scope/key through its door, no parent register"
     },
     {
       "tables": [
