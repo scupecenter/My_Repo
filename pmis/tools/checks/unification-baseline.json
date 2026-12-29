@@ -1,5 +1,5 @@
 {
-  "note": "Measured on main edf04208416f 2026-12-23 for decision 520 (GEMINI-UNIFY-20261223-03/04/06/07/08/09/10). Shrink-only: a new entry fails check-unification-guards.mjs; when a unification removes an entry, delete its baseline row in the same pull request. Never add a row to make a run pass, except the in-flight carriers named below, recorded before this guard existed. Corrected 2026-12-23 on union with main c3ea38e0817e: plc_decisions (migration 12078) and pmo_change_decisions (migration 9692) predate this guard and were missed by the src/test-only measurement on edf04208416f; admin_set_loop_activation is the in-flight #4283 carrier merged to main after that measurement. No new table or door is admitted by these rows; the lists stay shrink-only from here. Corrected 2026-12-23 on union with main b78c5b4114fe: #4009 (S2-6, open before this guard) carries admin_set_settings_system and the RowWhereUsed/SettingImpact/SettingsSystem settings pages; recorded as in-flight carrier exceptions like #4283/#4067, lists stay shrink-only from here. Its raw SQL was routed through DbCallService in the same union. Corrected 2026-12-24 on union with main 7cbbb3ced98d: #3981 (C2-6, open before this guard) carries the RecentChanges settings page; recorded as in-flight carrier exception, lists stay shrink-only. Its raw SQL was routed through DbCallService in the same union. Corrected 2026-12-24 on union of #4058 (open 2026-12-17, before this guard) with main d50d95fb9783: its four SSO write doors and SsoSettings.tsx page predate the guard and were missed by the main-only measurement; recorded as in-flight carrier exceptions like #4009/#3981. No new door or page is admitted by these rows; the lists stay shrink-only from here. Corrected 2026-12-28 (#4529 union with main 2cbcc43baa7a): processEnvFiles is empty after the items 334/335 environment closure merged on main, with only the named processEnvInfraExceptions; settingsChangedEmitterFiles and makeVaultFiles record the measured pre-carrier state (#4522 removes the TS emitter, vaultForConfig replaces direct makeVault) shrink-only.",
+  "note": "Measured on main edf04208416f 2026-12-23 for decision 520 (GEMINI-UNIFY-20261223-03/04/06/07/08/09/10). Shrink-only: a new entry fails check-unification-guards.mjs; when a unification removes an entry, delete its baseline row in the same pull request. Never add a row to make a run pass, except the in-flight carriers named below, recorded before this guard existed. Corrected 2026-12-23 on union with main c3ea38e0817e: plc_decisions (migration 12078) and pmo_change_decisions (migration 9692) predate this guard and were missed by the src/test-only measurement on edf04208416f; admin_set_loop_activation is the in-flight #4283 carrier merged to main after that measurement. No new table or door is admitted by these rows; the lists stay shrink-only from here. Corrected 2026-12-23 on union with main b78c5b4114fe: #4009 (S2-6, open before this guard) carries admin_set_settings_system and the RowWhereUsed/SettingImpact/SettingsSystem settings pages; recorded as in-flight carrier exceptions like #4283/#4067, lists stay shrink-only from here. Its raw SQL was routed through DbCallService in the same union. Corrected 2026-12-24 on union with main 7cbbb3ced98d: #3981 (C2-6, open before this guard) carries the RecentChanges settings page; recorded as in-flight carrier exception, lists stay shrink-only. Its raw SQL was routed through DbCallService in the same union. Corrected 2026-12-24 on union of #4058 (open 2026-12-17, before this guard) with main d50d95fb9783: its four SSO write doors and SsoSettings.tsx page predate the guard and were missed by the main-only measurement; recorded as in-flight carrier exceptions like #4009/#3981. No new door or page is admitted by these rows; the lists stay shrink-only from here. Corrected 2026-12-28 (#4529 union with main 2cbcc43baa7a): processEnvFiles is empty after the items 334/335 environment closure merged on main, with only the named processEnvInfraExceptions; settingsChangedEmitterFiles and makeVaultFiles record the measured pre-carrier state (#4522 removes the TS emitter, vaultForConfig replaces direct makeVault) shrink-only. Corrected 2026-12-29 on union of #3898 (backup/storage settings, open 2026-12-11, before this guard) with main eec552edaf34: its storage_driver_change_requests table and BackupSettings/StorageDriverSettings/StorageProtectionSettings pages predate the guard and were missed by the main-only measurement; recorded as in-flight carrier exceptions like #4058/#4009/#3981. No new table or page is admitted by these rows; the lists stay shrink-only from here.",
   "inFlightCarriers": {
     "pmis/apps/web/src/components/DataTable.tsx": "#4369 E14 plain table, open before this guard",
     "Day0Blueprints.tsx": "#4372 Day-0 onboarding wizard settings page, open before this guard",
@@ -14,7 +14,11 @@
     "admin_set_m365_sso": "#4058 SSO/SCIM/SAML carrier, open 2026-12-17 before this guard (2026-12-23); recorded on union with main d50d95fb9783 like #4009/#3981 in-flight exceptions",
     "admin_set_saml_sp": "#4058 SSO/SCIM/SAML carrier, open 2026-12-17 before this guard (2026-12-23); recorded on union with main d50d95fb9783 like #4009/#3981 in-flight exceptions",
     "admin_set_sso_settings": "#4058 SSO/SCIM/SAML carrier, open 2026-12-17 before this guard (2026-12-23); recorded on union with main d50d95fb9783 like #4009/#3981 in-flight exceptions",
-    "SsoSettings.tsx": "#4058 SSO/SCIM/SAML carrier, open 2026-12-17 before this guard (2026-12-23); recorded on union with main d50d95fb9783 like #4009/#3981 in-flight exceptions"
+    "SsoSettings.tsx": "#4058 SSO/SCIM/SAML carrier, open 2026-12-17 before this guard (2026-12-23); recorded on union with main d50d95fb9783 like #4009/#3981 in-flight exceptions",
+    "storage_driver_change_requests": "#3898 backup/storage settings carrier, open 2026-12-11 before this guard (2026-12-23); recorded on union with main eec552edaf34 like #4058/#4009/#3981 in-flight exceptions",
+    "BackupSettings.tsx": "#3898 backup/storage settings carrier, open 2026-12-11 before this guard (2026-12-23); recorded on union with main eec552edaf34 like #4058/#4009/#3981 in-flight exceptions",
+    "StorageDriverSettings.tsx": "#3898 backup/storage settings carrier, open 2026-12-11 before this guard (2026-12-23); recorded on union with main eec552edaf34 like #4058/#4009/#3981 in-flight exceptions",
+    "StorageProtectionSettings.tsx": "#3898 backup/storage settings carrier, open 2026-12-11 before this guard (2026-12-23); recorded on union with main eec552edaf34 like #4058/#4009/#3981 in-flight exceptions"
   },
   "proposalDecisionTables": [
     "admin_inbound_proposals",
@@ -43,6 +47,7 @@
     "post_decisions",
     "report_data_change_proposals",
     "reprioritization_proposals",
+    "storage_driver_change_requests",
     "structure_proposals",
     "task_cover_decisions"
   ],
@@ -248,6 +253,7 @@
     "AttendanceSettings.tsx",
     "AutomationCentre.tsx",
     "AutomationFlows.tsx",
+    "BackupSettings.tsx",
     "BiFeed.tsx",
     "Calendar.tsx",
     "CapacitySettings.tsx",
@@ -463,6 +469,8 @@
     "StageGatesSettings.tsx",
     "StartChecklist.tsx",
     "StateKindColours.tsx",
+    "StorageDriverSettings.tsx",
+    "StorageProtectionSettings.tsx",
     "StreamColumns.tsx",
     "StructureByTemplate.tsx",
     "StructurePolicyCard.tsx",
