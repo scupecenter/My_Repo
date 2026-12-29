@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { promises as fs } from 'node:fs';
 import { z } from 'zod';
@@ -41,7 +42,7 @@ const reasonBody = z.object({ reason: z.string().max(2000) }).strict();
 const approveBody = z.object({ reason: z.string().max(2000), scope_hash: z.string().regex(/^[0-9a-f]{64}$/).optional() }).strict();
 const partsQuery = z.string().regex(/^[a-z_]{2,40}(,[a-z_]{2,40}){0,63}$/).optional();
 const runBody = z.object({ confirm_text: confirm }).strict();
-const settingsBody = z.object({ reason: z.string().max(2000), request_expiry_minutes: z.unknown(), backup_max_age_hours: z.unknown(), cooloff_minutes: z.unknown().optional() }).passthrough();
+const settingsBody = z.object({ reason: z.string().max(2000), request_expiry_minutes: z.number().int().min(1).max(10080), backup_max_age_hours: z.number().int().min(1).max(8760), cooloff_minutes: z.number().int().min(0).max(10080).optional() }).strict();
 
 /** How long the database part of a run may take (one transaction). */
 const RUN_TIMEOUT_MS = 60 * 60 * 1000;
@@ -58,7 +59,6 @@ const RUN_TIMEOUT_MS = 60 * 60 * 1000;
 export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('DataReset');
   /** One file move at a time in this process (a retry never runs beside the first move). */
-  private cooloffTimer: NodeJS.Timeout | null = null;
   private moving: Promise<void> = Promise.resolve();
   /** Background runs of this process (the tests wait for them). */
   readonly running = new Set<Promise<void>>();
@@ -114,13 +114,11 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.cooloffTimer = setInterval(() => { void gated(this.db, 'data_reset_cooloff', () => this.notifyCooloff(true)); }, 60 * 1000);
-    this.cooloffTimer.unref();
+    unifiedScheduler.register('data_reset_cooloff', 60 * 1000, () => gated(this.db, 'data_reset_cooloff', () => this.notifyCooloff(true)));
   }
 
   onModuleDestroy(): void {
-    if (this.cooloffTimer) clearInterval(this.cooloffTimer);
-    this.cooloffTimer = null;
+    unifiedScheduler.unregister('data_reset_cooloff');
   }
 
   async state(): Promise<Json> {

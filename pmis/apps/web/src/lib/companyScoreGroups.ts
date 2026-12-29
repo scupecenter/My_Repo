@@ -2,7 +2,7 @@
  * K6 (company score views): pure helpers for the ranking cards, the per-type tab and the dashboard block. The company type (CW contractor, TE vendor,
  * supplier, ...) comes from the contractor performance report by party id, so the score API is not changed.
  */
-export interface Scored { party_id: string; name: string; total: number | null }
+interface Scored { party_id: string; name: string; total: number | null }
 
 export const avgTotal = (items: Scored[]): number | null => {
   const v = items.map((i) => i.total).filter((x): x is number => x !== null);

@@ -6,8 +6,8 @@ import type { DailyPlanDay, DailyPlanRow } from '@/api/dailyPlan';
  * sites to the next day's plan with the existing add-site call, so the daily plan's own rights, locks and region rules decide (no new permission).
  */
 export type CellState = 'none' | 'planned' | 'below' | 'done';
-export interface WeekRow { site_id: string; site_code: string; site_name: string; region_id: number; cells: Record<string, CellState> }
-export interface CarryItem { site_id: string; site_code: string; region_id: number }
+interface WeekRow { site_id: string; site_code: string; site_name: string; region_id: number; cells: Record<string, CellState> }
+interface CarryItem { site_id: string; site_code: string; region_id: number }
 
 const day = (iso: string, n: number): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 

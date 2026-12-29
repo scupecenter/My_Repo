@@ -1,5 +1,5 @@
 /** DB-P12 (migration 1071): the one number format of the dashboard. Every figure goes through `fmtNum` / `fmtPct`; the choice is the ui.features section dash_number_format. */
-export interface DashFormat { grouping: boolean; arabicDigits: boolean; /** DB-P13: the text of a figure that is not available (never the same as 0); empty keeps the dash. */ na?: string }
+interface DashFormat { grouping: boolean; arabicDigits: boolean; /** DB-P13: the text of a figure that is not available (never the same as 0); empty keeps the dash. */ na?: string }
 let cfg: DashFormat = { grouping: true, arabicDigits: false };
 let nf = build(cfg);
 function build(c: DashFormat): Intl.NumberFormat {

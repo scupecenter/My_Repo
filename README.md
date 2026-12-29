@@ -13,9 +13,9 @@ Work moves through configured review and approval workflows. Documents are versi
 The hierarchy is: Steering Committee, then Portfolio, then optional Programs, then PMO, then Delivery (PMIS) and Operations & Maintenance (O&M).
 
 - **Steering Committee** — the highest level; separate and above the Portfolio, Programs, and PMO, and decides only above its delegation.
-- **Portfolio** — demand and funding decisions, prioritization and rebalancing, capacity, risks, benefits, executive reporting, and the central registers and specialist hubs. All registers live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
+- **Portfolio** — demand and funding decisions, prioritization and rebalancing, capacity, risks, benefits, and executive reporting. Each project is counted once, whether it sits directly under the Portfolio or in an optional Program.
 - **Programs (optional)** — an optional grouping below the Portfolio and above the PMO; a project may also sit directly under the Portfolio when no Program is used.
-- **PMO** — below the Portfolio and optional Programs and above Delivery; provides governance and oversight, including stage gates and portfolio, Program, and project control.
+- **PMO** — below the Portfolio and optional Programs and above Delivery; provides governance and oversight, including stage gates and portfolio, Program, and project control. The central registers and specialist hubs live in this layer as the single source of truth and appear inside each project filtered to that project's data and permissions.
 - **Delivery layer (PMIS)** — projects, plans and tasks, sites, workflow approvals, documents, quality, acceptance, and handover.
 - **Operations & Maintenance (O&M)** — ongoing operation and maintenance of delivered sites and assets, using the same registers and records.
 - **Shared services** — identity and row-level permissions, settings, workflow and automation engines, notifications, Report Center, Connect, mobile, AI and Ask, audit, licensing, and signed updates.
@@ -72,7 +72,7 @@ The system covers the full telecom asset lifecycle:
 - **Media gallery** in the Library with grid, list, by-site and by-date views, remembered per user.
 - **Report Center and Companies**: the Report Center with one A4 print layout, a report library, scheduled email and server PDF ([ADR 0016](pmis/docs/adr/0016-report-center.md)); one Companies page for contractors and their reports ([ADR 0017](pmis/docs/adr/0017-companies-page.md)).
 - **Auditability**: a full audit log of data and configuration changes.
-- **Field mode forms**: admin-defined offline forms with a signature, filled on site and sent once with the field queue (customer text `pmis/docs/customer/05-field-mode.md`).
+- **Field mode forms and visit checklists**: admin-defined offline forms with a signature and tick-list items with a photo per item, filled on site and sent once with the field queue (customer texts `pmis/docs/customer/05-field-mode.md` and `pmis/docs/customer/visit-checklists.md`).
 - **Offline register entry in Field mode**: an admin opens registers for offline entry in Settings > Screens > Field mode; the site team fills the simple fields on the Field screen, the entry is queued on the device and sent through the normal register endpoints; a change to a record someone else changed first needs attention and overwrites nothing. Plan `pmis/docs/plans/2026-11-29-field-registers.md`.
 - **Login card display settings**: admin control over what the sign-in card shows (render only, no change to authentication). Plan `pmis/docs/plans/2026-11-28-login-card.md`.
 - **Small display features** (per device, Settings > Screens > Interface): copy-link button in record drawers, with chart PNG download, last-updated note, due dates in words, totals row and private notes added by their own changes. Details in `pmis/docs/customer/display-extras.md`.
@@ -185,4 +185,3 @@ Row-level security on every table, least-privilege database roles, audited confi
 ## License
 
 Private and proprietary. All rights reserved. No license is granted to use, copy, modify, or distribute this software without written permission from the owner.
-- **Field mode forms and visit checklists**: admin-defined offline forms with a signature and tick-list items with a photo per item, filled on site and sent once with the field queue (customer texts `pmis/docs/customer/05-field-mode.md` and `pmis/docs/customer/visit-checklists.md`).

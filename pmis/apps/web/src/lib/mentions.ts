@@ -47,7 +47,7 @@ export function applyMention(value: string, caret: number, name: string): { valu
   return { value: next, caret: q.start + name.length + 2 };
 }
 
-export type BodySegment = { text: string; target?: MentionTarget };
+type BodySegment = { text: string; target?: MentionTarget };
 
 /**
  * Split a body into plain text and @-mention segments. A mention is "@Display Name" of a known

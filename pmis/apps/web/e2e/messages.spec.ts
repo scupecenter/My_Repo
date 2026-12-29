@@ -3,7 +3,7 @@ import { answerAnnouncements, login, type DemoAccount, signOutViaMenu } from './
 import { pickSelect } from './select';
 
 async function signIn(page: Page, locale: 'en' | 'ar', account: DemoAccount) {
-  await page.addInitScript((l) => { if (!localStorage.getItem('sham.locale')) localStorage.setItem('sham.locale', l); }, locale);
+  await page.addInitScript((l) => { if (!localStorage.getItem('workspace.locale')) localStorage.setItem('workspace.locale', l); }, locale);
   await login(page, account);
 }
 const signOut = (page: Page) => signOutViaMenu(page);

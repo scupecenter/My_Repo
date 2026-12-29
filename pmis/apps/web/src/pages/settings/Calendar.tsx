@@ -7,7 +7,7 @@ import { useCalendar, useCalendarConfirmation, useCalendarReminderDays, useCalen
 import type { Holiday } from '@/api/types';
 
 /** SET-PROP-10: the working calendar at a glance, read only. A holiday on a weekend day counts once, as a weekend day. */
-export interface MonthRow { month: number; days: number; weekend: number; holidays: number; working: number }
+interface MonthRow { month: number; days: number; weekend: number; holidays: number; working: number }
 
 /** Working days of a month: days, minus weekend days, minus holidays that fall on a working day (a holiday on a weekend counts once). */
 export function monthRows(year: number, weekend: number[], dates: string[]): MonthRow[] {

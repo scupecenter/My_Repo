@@ -2594,6 +2594,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/engine/defaults'],
   ['get', '/settings/engine/where-used'],
   ['get', '/settings/engine/search'],
+  ['get', '/settings/engine/keys'],
+  ['get', '/settings/engine/coverage'],
+  ['get', '/settings/engine/matrix'],
+  ['post', '/settings/engine/rollback'],
   ['put', '/settings/engine/value'],
   ['delete', '/settings/engine/value'],
   // Contract 0.15.10181 (migration 10181): the shipped defaults of the settings (Changed dots)
