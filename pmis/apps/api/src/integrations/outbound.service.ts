@@ -21,7 +21,7 @@ import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } fro
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "../common/pinned-https";
 
-import { outgoingTraceparent, withSpan } from "../observability/otel";
+import { outgoingTraceparent, withSpan } from "../common/otel-trace";
 const EVERY_MS = 30_000;
 
 /** HMAC-SHA256 over `<timestamp>.<body>`, hex. The receiver recomputes it with the shared secret. */

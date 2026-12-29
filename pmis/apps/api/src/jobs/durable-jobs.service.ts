@@ -9,7 +9,7 @@ import { DbCallService } from '../db/db-call.service';
 import type { Tx } from '../db/tx';
 import { applyContext, jobContext } from '../common/context';
 import { parse } from '../common/zod';
-import { currentTrace, outgoingTraceparent, parseTraceparent, withSpan, type TraceParent } from '../observability/otel';
+import { currentTrace, outgoingTraceparent, parseTraceparent, withSpan, type TraceParent } from '../common/otel-trace';
 
 /**
  * The one durable job engine (migrations 99981/99982): a PostgreSQL queue

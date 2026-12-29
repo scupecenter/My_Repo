@@ -7,7 +7,7 @@ import {
   safeExporterEndpoint, setOtelRuntime,
   withSpan,
   type SpanRecord,
-} from '../src/observability/otel';
+} from '../src/common/otel-trace';
 import { isAlwaysBlockedAddress, resolvePinnedUrl } from '../src/common/pinned-https';
 
 const enabled = (over: Record<string, unknown> = {}) => normalizeOtelSettings({

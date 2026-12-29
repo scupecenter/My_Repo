@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { OTEL_DEFAULTS, exporterFingerprint, normalizeOtelSettings, otlpLogsPayload, type SpanRecord } from '../src/observability/otel';
-import { encodeOtlpGrpcLogs, encodeOtlpGrpcMetrics, encodeOtlpGrpcTraces, grpcFrame, parseGrpcStatus } from '../src/observability/otlp-grpc';
+import { OTEL_DEFAULTS, exporterFingerprint, normalizeOtelSettings, otlpLogsPayload, type SpanRecord } from '../src/common/otel-trace';
+import { encodeOtlpGrpcLogs, encodeOtlpGrpcMetrics, encodeOtlpGrpcTraces, grpcFrame, parseGrpcStatus } from '../src/platform/otlp-grpc';
 
 const span: SpanRecord = {
   trace_id: 'a'.repeat(32), span_id: 'b'.repeat(16), parent_span_id: null,

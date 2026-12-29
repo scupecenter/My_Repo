@@ -7,7 +7,7 @@ import { privateDestinationReadiness, privateDestinationRows, privateDestination
 import { problems } from '../common/problem';
 import { makeVault } from '../common/secret-vault';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { DbService } from '../db/db.service';
+import { DbDoorService } from '../platform/db-door.service';
 import { SettingsEngineService } from '../platform/settings-engine.service';
 
 const KEY = 'security.private_destinations';
@@ -31,14 +31,14 @@ interface RowIn extends PrivateDestinationRow { mtls_key?: string; has_mtls_key?
 @Injectable()
 export class PrivateDestinationsService {
   constructor(
-    private readonly db: DbService,
+    private readonly dbDoor: DbDoorService,
     private readonly access: AccessService,
     private readonly settingsEngine: SettingsEngineService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   private async stored(): Promise<PrivateDestinationRow[]> {
-    const rows = await this.db.client.$queryRaw<{ value: unknown }[]>(
+    const rows = await this.dbDoor.clientRows<{ value: unknown }>(
       Prisma.sql`SELECT value FROM settings WHERE key = ${KEY}`)
       .catch(() => [] as { value: unknown }[]);
     return privateDestinationRows(rows[0]?.value);

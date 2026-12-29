@@ -126,8 +126,8 @@ import { ContractorsPortalSettingsController } from './contractors-portal.contro
 import { ObservabilityController } from './observability.controller';
 import { PrivateDestinationsController } from './private-destinations.controller';
 import { PrivateDestinationsService } from './private-destinations.service';
-import { ObservabilityService } from '../observability/observability.service';
-import { OtelInterceptor } from '../observability/otel.interceptor';
+import { ObservabilityService } from '../platform/observability.service';
+import { OtelInterceptor } from '../platform/otel.interceptor';
 /**
  * Every settings controller confined under settings/ and wired through
  * app.module, in registration order. Settings routes carry a literal

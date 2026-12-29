@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { ObservabilityService } from '../observability/observability.service';
+import { ObservabilityService } from '../platform/observability.service';
 
 /**
  * OpenTelemetry + SLOs (999698, item 79) on the existing Automation settings

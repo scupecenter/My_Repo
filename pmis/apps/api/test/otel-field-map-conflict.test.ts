@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFieldMap, dedupeSpans, normaliseFieldMap, normalizeOtelSettings, otlpTracePayload, OTEL_DEFAULTS, type SpanRecord } from '../src/observability/otel';
+import { applyFieldMap, dedupeSpans, normaliseFieldMap, normalizeOtelSettings, otlpTracePayload, OTEL_DEFAULTS, type SpanRecord } from '../src/common/otel-trace';
 import { connectorTemplate } from '../src/integrations/framework/connector-templates';
 
 const span = (status: SpanRecord['status']): SpanRecord => ({

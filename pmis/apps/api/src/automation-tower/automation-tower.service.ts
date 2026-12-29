@@ -15,7 +15,7 @@ import { JobRegistryService } from '../jobs/job-registry.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { JobsService } from '../jobs/jobs.service';
 import { classifyConnector, classifyJob, healthWord, type JobSubject } from './silent-failure';
-import { ObservabilityService } from '../observability/observability.service';
+import { ObservabilityService } from '../platform/observability.service';
 import { GatewayAutomationService } from '../contractors/gateway-automation.service';
 import { engineConflictPolicy, engineDispatchPlan, parseEngineConflictSettings } from '../jobs/event-coverage-registry';
 import {

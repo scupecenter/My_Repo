@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { otelEnabled, withSpan } from '../observability/otel';
+import { otelEnabled, withSpan } from './otel-trace';
 import { createHash } from 'node:crypto';
 
 /**

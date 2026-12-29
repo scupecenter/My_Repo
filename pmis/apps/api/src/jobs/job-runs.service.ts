@@ -5,7 +5,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { gated, type JobRegistryCode } from './job-gate';
-import { withSpan } from '../observability/otel';
+import { withSpan } from '../common/otel-trace';
 
 /** Fallback defaults only: the health settings (9373) govern cadences and are re-read before every cycle. */
 const ALERT_EVERY_MS = 5 * 60_000;
