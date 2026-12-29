@@ -1,5 +1,7 @@
 # API verb segments — inventory and classification
 
+Re-measured 2026-12-29 on carrier #3345 (FT-32 app marketplace) unioned with main eec552edaf34: the grown segment (`test` 8 -> 10 on `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test`) keeps the classification of its existing row below — the same job/operation verification actions on the marketplace resources — and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
+
 Re-measured 2026-12-28 on carrier #4528 (items 334+335, orphan settings wired) unioned with main 6da8fde545bb: the grown segments (`evaluate` 3 -> 4 on `POST /engines/platform/test-matrix/evaluate`, `search` 11 -> 13 on `GET /engines/search/coverage` and `POST /engines/search/expand`) keep the classification of their existing rows below — the same job/operation evaluation and search actions on the engines resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 
 Re-measured 2026-12-27 on carrier #4420 (e-sign envelope lifecycle, points 24/48) unioned with current main: the grown segments (`sweep` 1 -> 2, `POST /integrations/esign/sweep`; `verify` 4 -> 5, `GET /integrations/esign/envelopes/:id/verify`; `void` 3 -> 4, `POST /integrations/esign/envelopes/:id/void`; `sync` 9 -> 10, `POST /integrations/esign/sync`) keep the classification of their existing rows below — the same job/operation and workflow-transition actions on the e-sign envelope resource — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
@@ -45,7 +47,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
 | `sync` | 10 | `GET /settings/integrations/external/:kind/sync/links`, `POST /integrations/esign/sync` (paginated inbound pull, 999948) |
-| `test` | 8 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302) |
+| `test` | 10 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302), `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test` (FT-32 package-file and remote-catalogue verification, #3345) |
 | `evaluate` | 4 | `POST /approval-quorum/evaluate`, `POST /engines/platform/test-matrix/evaluate` (stored test-matrix decision, items 334+335) |
 | `generate` | 4 | `POST /library/forms/:id/generate`, `POST /admin/web-push/generate` (VAPID generation, item 23) |
 | `scan` | 1 | `POST /media/geo/scan` |

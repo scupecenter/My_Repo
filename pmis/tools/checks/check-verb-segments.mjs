@@ -124,7 +124,7 @@ export const BASELINE = {
   suggest: 4,
   sweep: 2,
   sync: 10,
-  test: 8,
+  test: 10,
   tick: 23,
   touch: 1,
   transfer: 3,
