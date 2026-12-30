@@ -95,7 +95,7 @@ export const METHODOLOGY_ROLES = ['product_owner', 'scrum_master', 'delivery_lea
 type MethodologyRole = typeof METHODOLOGY_ROLES[number];
 interface MethodologyRoleRow {
   id: string; user_id: string; display_name: string | null; employee_id: string | null;
-  role: string; is_primary: boolean; version: number;
+  role: MethodologyRole; is_primary: boolean; version: number;
 }
 interface PortfolioRollupRow {
   delivery_methodology: Methodology; projects: number; open_items: number;
