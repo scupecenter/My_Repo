@@ -115,7 +115,9 @@ const EXACT: Record<string, string> = {
   "Aging work item": "t_aging_work_item",
   "Sprint ending": "t_sprint_ending",
   "Ceremony output due": "t_ceremony_output_due",
-  "Handover batch due": "t_handover_batch_due"
+  "Handover batch due": "t_handover_batch_due",
+  "Hybrid tolerance exceeded: escalate to ": "t_hybrid_tolerance_exceeded",
+  "Service-class SLA breached": "t_service_class_sla_breached"
 };
 
 const PATTERNS: [RegExp, string][] = [

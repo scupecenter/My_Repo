@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { MethodologyLinkageService } from '../methodology-linkage/methodology-linkage.service';
 
 /** Methodology linkage/automation doors (202612302015): ceremonies over
@@ -91,9 +92,8 @@ export class MethodologyLinkageController {
     @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.report(projectId || undefined);
     if (format === 'csv') {
-      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition',
-        'attachment; filename="methodology-linkage-report.csv"');
+      downloadHeaders(res, { name: 'methodology-linkage-report.csv',
+        contentType: 'text/csv; charset=utf-8' });
       return this.svc.reportCsv(r);
     }
     return r;

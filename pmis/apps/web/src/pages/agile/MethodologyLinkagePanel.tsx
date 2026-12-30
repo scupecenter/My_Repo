@@ -41,7 +41,7 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
       report.data.by_methodology.find((r) => r.delivery_methodology === m) ?? zeroRow(m)),
     ...report.data.by_methodology.filter((r) =>
       !(REPORT_METHODOLOGIES as readonly string[]).includes(r.delivery_methodology)),
-  ] : [];
+  ] : REPORT_METHODOLOGIES.map(zeroRow);
   const busy = confirm.isPending || convert.isPending || handOver.isPending || accept.isPending;
   const err = confirm.error ?? convert.error ?? handOver.error ?? accept.error;
   return (

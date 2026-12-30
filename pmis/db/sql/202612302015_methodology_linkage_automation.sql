@@ -269,7 +269,7 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); eff jsonb; r public.methodology_ceremony_links%ROWTYPE;
   kind text := p_body ->> 'ceremony_kind';
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -330,7 +330,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.methodology_ceremony_outputs%ROWTYPE;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -375,7 +375,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.methodology_ceremony_outputs%ROWTYPE;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -416,7 +416,7 @@ DECLARE a uuid := public.app_actor(); r public.methodology_ceremony_outputs%ROWT
   link public.methodology_ceremony_links%ROWTYPE; new_id uuid; ref text;
   portfolio uuid; programme uuid; board uuid; gov jsonb; auth jsonb; site uuid; region int;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -556,7 +556,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.handover_batches%ROWTYPE; pending int;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -641,7 +641,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.custody_transfers%ROWTYPE;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -672,7 +672,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); r public.custody_transfers%ROWTYPE;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
@@ -716,7 +716,7 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE gov jsonb; eff jsonb;
 BEGIN
   IF public.app_actor() IS NULL
-     OR NOT public.app_project_visible(p_project_id, 'pmo', 'view') THEN
+     OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'view') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   gov := public.governance_effective_config(p_project_id);
@@ -1053,7 +1053,7 @@ BEGIN
     RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF p_project_id IS NOT NULL
-     AND NOT public.app_project_visible(p_project_id, 'pmo', 'view') THEN
+     AND NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'view') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT count(DISTINCT p.id) INTO total FROM public.projects p
@@ -1192,6 +1192,7 @@ END $$;
 -- door also serves the hourly job (signed job context, no actor).
 DO $$ DECLARE fn text; BEGIN
   FOREACH fn IN ARRAY ARRAY[
+    'public.methodology_linkage_config()',
     'public.methodology_linkage_settings_get()',
     'public.methodology_linkage_settings_save(jsonb,text,int)',
     'public.methodology_ceremony_link_save(uuid,jsonb,text)',
@@ -1210,6 +1211,31 @@ DO $$ DECLARE fn text; BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', fn);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Project isolation for the site-bound handover table (restrictive, 9432
+-- expression) and data-reset coverage for the linkage tables.
+DROP POLICY IF EXISTS project_isolation ON public.handover_batches;
+CREATE POLICY project_isolation ON public.handover_batches AS RESTRICTIVE
+  FOR ALL
+  USING (NOT (SELECT public.app_project_isolation_on())
+         OR public.app_is_seeding()
+         OR public.app_site_project_visible(site_id))
+  WITH CHECK (NOT (SELECT public.app_project_isolation_on())
+         OR public.app_is_seeding()
+         OR public.app_site_project_visible(site_id));
+DO $$
+DECLARE r text; t text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'pmis_reset_owner'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      FOREACH t IN ARRAY ARRAY['methodology_ceremony_links',
+                               'methodology_ceremony_outputs',
+                               'handover_batches', 'custody_transfers'] LOOP
+        EXECUTE format('GRANT SELECT, UPDATE, DELETE ON public.%I TO %I', t, r);
+      END LOOP;
     END IF;
   END LOOP;
 END $$;

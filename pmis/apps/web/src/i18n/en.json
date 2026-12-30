@@ -9780,7 +9780,9 @@
     "p_initiation_ai_draft": "Initiation AI draft {{x}}",
     "t_report_quality_alert": "Report quality alert",
     "t_approval_waiting": "Approval waiting",
-    "p_expiry_approaching": "Expiry approaching: {{x}}"
+    "p_expiry_approaching": "Expiry approaching: {{x}}",
+    "t_hybrid_tolerance_exceeded": "Hybrid tolerance exceeded: escalate to ",
+    "t_service_class_sla_breached": "Service-class SLA breached"
   },
   "indexTexts": {
     "title": "SPI and CPI wording",

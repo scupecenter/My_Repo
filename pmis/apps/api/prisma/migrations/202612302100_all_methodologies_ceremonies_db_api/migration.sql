@@ -114,7 +114,7 @@ DECLARE cfg jsonb; org public.governance_scope_policies%ROWTYPE; k text; v jsonb
 BEGIN
   cfg := public.methodology_default_config();
   FOR k, v IN SELECT substring(key FROM 13), value FROM public.settings
-               WHERE key LIKE 'methodology.%' LOOP
+               WHERE key LIKE 'methodology.%' AND key <> 'methodology.linkage' LOOP
     cfg := public.methodology_config_merge(cfg, jsonb_build_object(k, v));
   END LOOP;
   SELECT * INTO org FROM public.governance_scope_policies WHERE scope_type = 'org';
@@ -1353,4 +1353,15 @@ DO $$ DECLARE fn text; BEGIN
     EXECUTE 'GRANT SELECT, INSERT, UPDATE ON public.agile_work_items, '
       || 'public.agile_sprints TO sham_definer';
   END IF;
+END $$;
+
+-- Data-reset coverage for the AI decision table.
+DO $$
+DECLARE r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'pmis_reset_owner'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT SELECT, UPDATE, DELETE ON public.steering_methodology_ai_decisions TO %I', r);
+    END IF;
+  END LOOP;
 END $$;
