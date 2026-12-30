@@ -9739,7 +9739,8 @@
     "p_initiation_ai_draft": "مسودة التأسيس بالذكاء الاصطناعي {{x}}",
     "t_report_quality_alert": "تنبيه جودة تقرير",
     "t_approval_waiting": "اعتماد بانتظار القرار",
-    "p_expiry_approaching": "انتهاء يقترب: {{x}}"
+    "p_expiry_approaching": "انتهاء يقترب: {{x}}",
+    "t_procurement_approved_grid_power_order": "اعتُمدت المشتريات: اعتُمد الطلب المرتبط بسجل طاقة الشبكة"
   },
   "indexTexts": {
     "title": "صياغة SPI و CPI",

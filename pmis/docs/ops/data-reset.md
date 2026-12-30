@@ -1095,3 +1095,7 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
 | itsm_sync_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
 | connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| user_role_assignment_programs | KEEP | Carrier #4546 table: configuration/state, kept by a reset. |
+| om_metric_snapshots | DELETE | Carrier #4546 table: project data, deleted with the kpi part. |
+| gecol_pr_links | DELETE | Carrier #4546 table: project data, deleted with the gecol part. |
+| program_target_benefits | DELETE | Carrier #4546 table: project data, deleted with the sites part. |

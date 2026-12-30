@@ -36,6 +36,15 @@ export class P4cService {
     return this.registers.get(auth, 'hlc', id);
   }
 
+  /** PUT /registers/gecol/records/{id}/purchase-requests (If-Match): MRG-05 999650, the GECOL twin of the HLC panel. */
+  async setGecolPurchaseRequests(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
+    const version = parseIfMatch(ifMatch);
+    const body = parse(linksSchema, raw);
+    await this.registers.get(auth, 'gecol', id);
+    await this.registers.call<unknown>(auth, Prisma.sql`SELECT gecol_set_pr_links(${id}::uuid, ${version}::int, ${body.procurement_entity_ids}::uuid[]) AS r`);
+    return this.registers.get(auth, 'gecol', id);
+  }
+
   /** The dismantle options query: dismantle view, a site uuid and the part (cw or te). */
   private async dismantleQuery(q: Record<string, unknown>): Promise<{ site: string; part: string }> {
     await this.access.requireRegions('dismantle', 'view');

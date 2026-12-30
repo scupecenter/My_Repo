@@ -9739,7 +9739,8 @@
     "p_initiation_ai_draft": "Initiation AI draft {{x}}",
     "t_report_quality_alert": "Report quality alert",
     "t_approval_waiting": "Approval waiting",
-    "p_expiry_approaching": "Expiry approaching: {{x}}"
+    "p_expiry_approaching": "Expiry approaching: {{x}}",
+    "t_procurement_approved_grid_power_order": "Procurement approved: the linked order of the grid-power record is approved"
   },
   "indexTexts": {
     "title": "SPI and CPI wording",

@@ -20116,3 +20116,27 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2645
+  /settings/om-metrics:
+    get:
+      tags: [om-metrics]
+      operationId: getOmMetricsSettings
+      summary: O&M metrics settings (MRG-05, 999652)
+      x-db-path: om_metrics_json
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [om-metrics]
+      operationId: putOmMetricsSettings
+      summary: Save O&M metrics settings (System Admin, reason, step-up) (MRG-05, 999652)
+      x-step-up: true
+      x-db-path: admin_save_om_metrics
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

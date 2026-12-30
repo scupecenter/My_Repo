@@ -1,0 +1,34 @@
+# arc20-order: 2647
+  /om/metrics:
+    get:
+      tags: [om]
+      operationId: getOmMetrics
+      summary: Report (/om/metrics)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2648
+  /om/metrics/snapshots:
+    get:
+      tags: [om]
+      operationId: getOmMetricsSnapshots
+      summary: Snapshots (/om/metrics/snapshots)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [om]
+      operationId: postOmMetricsSnapshots
+      summary: Snapshot (/om/metrics/snapshots)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
