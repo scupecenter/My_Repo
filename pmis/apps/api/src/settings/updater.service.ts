@@ -9,6 +9,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { assertNotRollback, hostClaimSettings, reportTokenMatches, verifyManifest, verifyPackage, type UpdateManifest } from './updater-core';
+import { trustAnchors } from '../common/trust-anchors';
 
 const reason = z.string().trim().min(3).max(1000);
 const putBody = z.object({
@@ -104,7 +105,7 @@ export class UpdaterService {
     const pub = String((await this.setting('updater.signing_public_key')) ?? '');
     const current = String((await this.setting('updater.current_version')) ?? '');
     try {
-      const manifest = verifyManifest(manifestRaw as UpdateManifest, pub);
+      const manifest = verifyManifest(manifestRaw as UpdateManifest, pub, trustAnchors().trustBundle ?? null);
       assertNotRollback(manifest, current, override, 0, String((await this.setting('updater.channel')) ?? '') || null);
       return manifest;
     } catch (e) {

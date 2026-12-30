@@ -4,6 +4,8 @@ import { MasterKeys, parseMasterKeys } from './file-crypto';
 import { parseContextKey } from '../common/session-context';
 import { readEnvWithFallback } from '../common/infra-env';
 import type { TrustAnchors } from '../common/trust-anchors';
+import { readFileSync } from 'node:fs';
+import { assertTrustBundleForBoot, parseTrustBundle, type TrustBundle } from '../common/release-trust';
 import type { AiOperatorLock } from '../common/operator-lock';
 
 const schema = z.object({
@@ -111,6 +113,11 @@ const schema = z.object({
   INTEGRITY_PUBLIC_KEY_PATH: z.string().optional(),
   INTEGRITY_MANIFEST_PATH: z.string().optional(),
   UPDATE_DESCRIPTOR_PATH: z.string().optional(),
+  // ARC-21: public trust bundle path (trust-bundle.json, public keys only)
+  // and the explicit development/test REPLACE bypass flag. Production
+  // refuses an empty/REPLACE bundle and ignores the bypass flag.
+  TRUST_BUNDLE_PATH: z.string().optional(),
+  ALLOW_REPLACE_TRUST_DEV: z.enum(['true', 'false']).optional(),
   // Dedicated Excel template signing secret and verify-only rotation keys:
   // infrastructure secrets, never registry values.
   EXCEL_SIGNING_KEY: z.string().optional(),
@@ -366,6 +373,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       if (a && b && a === b) problems.push(`${purposeKeys[i]![0]} and ${purposeKeys[j]![0]} must be different keys (one purpose, one key)`);
     }
   }
+  // ARC-21 fail-closed boot gate (decision 806): production needs a public
+  // trust bundle with a currently active Ed25519 key; empty/REPLACE/revoked/
+  // expired refuses boot. Development/test bypass only with the explicit
+  // ALLOW_REPLACE_TRUST_DEV=true flag, which production ignores.
+  let trustBundle: TrustBundle | null = null;
+  if (v.TRUST_BUNDLE_PATH && v.TRUST_BUNDLE_PATH.trim() !== '') {
+    try { trustBundle = parseTrustBundle(JSON.parse(readFileSync(v.TRUST_BUNDLE_PATH.trim(), 'utf8'))); }
+    catch (e) { problems.push(`TRUST_BUNDLE_PATH is unreadable or invalid: ${(e as Error).message}`); }
+  }
+  if (problems.length === 0) {
+    try {
+      assertTrustBundleForBoot(trustBundle, { production: v.NODE_ENV === 'production', allowReplaceDev: v.NODE_ENV !== 'production' || v.ALLOW_REPLACE_TRUST_DEV === 'true' });
+    } catch (e) { problems.push((e as Error).message); }
+  }
   if (problems.length) throw new Error(`Invalid configuration:\n${problems.map((x) => `  ${x}`).join('\n')}`);
   const hostList = (raw: string | undefined): string[] =>
     (raw ?? '').split(',').map((s) => s.trim().toLowerCase().replace(/\.$/, '')).filter(Boolean);
@@ -403,6 +424,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       integrityManifestPath: v.INTEGRITY_MANIFEST_PATH,
       updateDescriptorPath: v.UPDATE_DESCRIPTOR_PATH,
       opensslBin: v.OPENSSL_BIN,
+      trustBundle,
+      allowReplaceTrustDev: v.ALLOW_REPLACE_TRUST_DEV === 'true',
     },
     ocrLangPath: v.OCR_LANG_PATH && v.OCR_LANG_PATH.trim() !== '' ? v.OCR_LANG_PATH.trim() : undefined,
     excelSigningKey: v.EXCEL_SIGNING_KEY && v.EXCEL_SIGNING_KEY.trim() !== '' ? v.EXCEL_SIGNING_KEY.trim() : undefined,
