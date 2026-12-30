@@ -133,6 +133,7 @@
     "template-engine",
     "templates",
     "time",
+    "trust",
     "users",
     "views",
     "voice",

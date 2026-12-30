@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseEncKey } from '../common/totp';
-import { MasterKeys, parseMasterKeys } from './file-crypto';
+import { parseMasterKeys, type MasterKeys } from './file-crypto';
 import { parseContextKey } from '../common/session-context';
 import { readEnvWithFallback } from '../common/infra-env';
 import type { TrustAnchors } from '../common/trust-anchors';
@@ -45,8 +45,11 @@ const schema = z.object({
   S3_SECRET_KEY: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
   STORAGE_DIR: z.string().optional(),
-  // Encryption at rest (migration 0048, ADR 0008 amendment): the active master key, its id, and the earlier keys kept while data keys are rewrapped.
-  FILE_ENC_KEY: z.string().min(1, 'FILE_ENC_KEY is required (openssl rand -hex 32)'),
+  // Encryption at rest (ARC-06): FILE_ENC_KEY is the base file master ring
+  // (installer-written, k1 by default) so stored files stay readable across
+  // restarts and in every process; the trust seal vault key joins it as
+  // vault1 on unlock and never replaces or removes the env keys.
+  FILE_ENC_KEY: z.string().optional(),
   FILE_ENC_KEY_ID: z.string().optional(),
   FILE_ENC_OLD_KEYS: z.string().optional(),
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
@@ -202,7 +205,7 @@ export interface AppConfig {
   mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
-  /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
+  /** Master keys of stored files: the FILE_ENC_KEY base ring, plus vault1 while the seal vault is unlocked. */
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
@@ -293,6 +296,10 @@ function storageFrom(v: z.infer<typeof schema>): StorageConfig {
 }
 
 function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
+  // ARC-06: keep parseMasterKeys(env) as the base ring; vault1 is added
+  // beside it on seal unlock. No FILE_ENC_KEY (vault-only install) keeps an
+  // empty ring until unlock, exactly as before.
+  if (!v.FILE_ENC_KEY || v.FILE_ENC_KEY.trim() === '') return { activeId: '', keys: new Map() };
   try {
     return parseMasterKeys({ FILE_ENC_KEY: v.FILE_ENC_KEY, FILE_ENC_KEY_ID: v.FILE_ENC_KEY_ID, FILE_ENC_OLD_KEYS: v.FILE_ENC_OLD_KEYS });
   } catch (e) {
