@@ -661,6 +661,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
 | governance_scope_policies | KEEP | Governance tailoring scope policies (configuration). |
+| agile_sprints | DELETE | Multi-methodology sprints (project delivery data). |
+| agile_releases | DELETE | Multi-methodology releases and handover links (project delivery data). |
+| agile_work_items | DELETE | Multi-methodology backlog/board work items (project delivery data). |
+| agile_work_item_events | DELETE | Immutable Agile work-item history (project delivery data). |
+| project_methodology_roles | DELETE | Per-project methodology role assignments (project delivery data). |
 | report_layouts | KEEP | Per-user report layouts (10101, user preferences). |
 | report_external_sources | KEEP | Report Center external data sources (10102): organisation configuration and sealed secret, kept like ext_integration_settings. |
 | portfolios | KEEP | FT-02 (migration 4253): named groupings of sites for leadership roll-up; owned by users, who are deactivated, never deleted. |

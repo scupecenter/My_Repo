@@ -47,6 +47,8 @@ import {
   JIRA_SYNC_PROVIDERS,
   GOVERNANCE_CONTROLLERS,
   GOVERNANCE_PROVIDERS,
+  METHODOLOGY_CONTROLLERS,
+  METHODOLOGY_PROVIDERS,
 } from './modules.generated';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
@@ -594,7 +596,7 @@ export function appModuleFor(config: AppConfig) {
 DashboardController, SiteHealthController, DashboardSharesController, PortfolioInsightController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, SupportAccessController, ...SUPPORT_UPDATER_CONTROLLERS, UiPublicController, UiAssetsController, DelayPeriodsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, ...CLIENT_SETUP_CONTROLLERS, LoginPageController, SettingsScreensController, CommitteePolicyController, ProjectLinksController, AlertRulesController, AutomationFlowsController, AutomationReliabilityController, RegisterRecordAutomationsController, EnginesCatalogueController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, ApiTokensController, AiWriteController, Design48PlcExternal9Controller,
 CapacityController,
 StartChecklistController,
-      ...APPROVAL_ENGINE_CONTROLLERS, ...GOVERNANCE_CONTROLLERS, WeeklyDraftController, 
+      ...APPROVAL_ENGINE_CONTROLLERS, ...GOVERNANCE_CONTROLLERS, ...METHODOLOGY_CONTROLLERS, WeeklyDraftController, 
 LinkTriggersController, AutomationTowerController, 
 GuestAccessController,
       LegalHoldController,
@@ -746,7 +748,7 @@ CapacityService,
 OpsLimitsService, 
 StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
-      JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, ...GOVERNANCE_PROVIDERS, LinkDeriveService,
+      JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, ...GOVERNANCE_PROVIDERS, ...METHODOLOGY_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, AutomationTowerService, 
 GuestAccessService, PmoAllocationService, HealthChecks,

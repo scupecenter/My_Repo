@@ -1,0 +1,10 @@
+# arc20-order: 2615
+  /methodology/portfolio-rollup:
+    get:
+      tags: [methodology]
+      summary: Unified portfolio rollup by methodology (PMO view)
+      description: Counts projects, open and done items, remaining points and handed-over releases per waterfall, scrum, kanban and hybrid.
+      operationId: getMethodologyPortfolioRollup
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}

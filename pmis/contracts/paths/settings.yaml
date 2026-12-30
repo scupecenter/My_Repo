@@ -19762,3 +19762,31 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
+# arc20-order: 2603
+  /settings/methodology:
+    get:
+      tags: [methodology]
+      summary: Methodology and Agile settings (settings view)
+      description: Returns the effective organization methodology configuration with its version for the Methodology and Agile settings screen.
+      operationId: getMethodologySettings
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+    put:
+      tags: [methodology]
+      summary: Save methodology and Agile settings (settings admin, reason, step-up, If-Match)
+      description: Saves default methodology, Scrum, Kanban WIP/swimlanes/service classes/SLA, Hybrid Fix/Flex, workflow scheme, required roles and opt-in local suggestions; syncs methodology.* keys and the org governance policy.
+      operationId: putMethodologySettings
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}

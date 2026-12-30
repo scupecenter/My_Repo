@@ -59,6 +59,7 @@ const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ 
 const PlcSurfaces15 = lazy(() => import('@/pages/PlcSurfaces15').then((m) => ({ default: m.PlcSurfaces15 })));
 const PmoPlcAutomation = lazy(() => import('@/pages/PmoPlcAutomation').then((m) => ({ default: m.PmoPlcAutomation })));
 const PlcCreation22 = lazy(() => import('@/pages/PlcCreation22').then((m) => ({ default: m.PlcCreation22 })));
+const ProjectAgilePage = lazy(() => import('@/pages/agile/ProjectAgilePage').then((m) => ({ default: m.ProjectAgilePage })));
 const PlcFoundation28 = lazy(() => import('@/pages/PlcFoundation28').then((m) => ({ default: m.PlcFoundation28 })));
 const AiDesign48Connect = lazy(() => import('@/pages/AiDesign48Connect').then((m) => ({ default: m.AiDesign48Connect })));
 const PortfolioDetail = lazy(() => import('@/pages/PortfolioDetail').then((m) => ({ default: m.PortfolioDetail })));
@@ -415,6 +416,7 @@ function staffRoutes(me: Me) {
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="reports/committee-policy" element={<CommitteePolicyReport />} />
         <Route path="projects/:id" element={<ProjectLinksPage />} />
+        <Route path="projects/:id/agile" element={<ProjectAgilePage />} />
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={spec('/reports/center', <AiDesign48Report22 />)} />
         <Route path="reports/settings-insights" element={<ReportSettingsInsightsPage />} />
