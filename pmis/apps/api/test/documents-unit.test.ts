@@ -194,15 +194,17 @@ describe('storage drivers', () => {
 
 describe('storage configuration', () => {
   const env = { NODE_ENV: 'test', DATABASE_URL: 'postgresql://x', LOG_HMAC_KEY: '0123456789abcdef0123', TOTP_ENC_KEY: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff', FILE_ENC_KEY: 'ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100', INTEGRATION_ENC_KEY: 'e'.repeat(64), SHAM_CONTEXT_KEY: 'd'.repeat(64) };
-  it('uses local disk unless S3 is fully configured', () => {
+  it('uses local disk; the environment never activates S3', () => {
     expect(loadConfig(env).storage).toMatchObject({ driver: 'local', localDir: './storage' });
     expect(loadConfig({ ...env, STORAGE_DIR: '/var/lib/sham/files' }).storage).toMatchObject({ driver: 'local', localDir: '/var/lib/sham/files' });
+    // S3-compatible storage is entered and activated only in Settings > Data >
+    // Storage; a fully set S3 environment changes nothing at start-up.
     const s3 = { S3_ENDPOINT: 'http://127.0.0.1:9000', S3_BUCKET: 'sham', S3_ACCESS_KEY: 'a', S3_SECRET_KEY: 'b', S3_REGION: 'eu-west-1' };
-    expect(loadConfig({ ...env, ...s3 }).storage).toMatchObject({ driver: 's3', s3: { endpoint: 'http://127.0.0.1:9000', bucket: 'sham', region: 'eu-west-1' } });
-    expect(storageFor(loadConfig({ ...env, ...s3 }).storage).driver).toBe('s3');
+    expect(loadConfig({ ...env, ...s3 }).storage).toEqual({ driver: 'local', localDir: './storage' });
+    expect(storageFor(loadConfig({ ...env, ...s3 }).storage).driver).toBe('local');
     expect(storageFor(loadConfig(env).storage).driver).toBe('local');
   });
-  it('refuses a half-set S3 configuration', () => {
-    expect(() => loadConfig({ ...env, S3_ENDPOINT: 'http://127.0.0.1:9000', S3_BUCKET: 'sham' })).toThrow(/S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY/);
+  it('refuses a storage directory inside a web root', () => {
+    expect(() => loadConfig({ ...env, STORAGE_DIR: '/var/www/html/files' })).toThrow(/inside a web root/);
   });
 });

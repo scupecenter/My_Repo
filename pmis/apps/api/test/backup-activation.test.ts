@@ -312,11 +312,16 @@ describe('atomic save/activate, recording and delete', () => {
     const events: string[] = [];
     let version = 1;
     const text = (q: { strings?: string[] }) => (q.strings ?? []).join('?');
+    // DbDoor accepts both Prisma.sql objects and tagged templates; the mock
+    // normalises both call shapes to the same sql text and value list.
+    const normalize = (q: unknown, rest: unknown[]): { sql: string; values: unknown[] } => (Array.isArray(q)
+      ? { sql: (q as string[]).join('?'), values: rest }
+      : { sql: text(q as { strings?: string[] }), values: (q as { values?: unknown[] }).values ?? [] });
     const door = {
-      queryRows: async (q: { strings?: string[]; values?: unknown[] }) => {
-        const sql = text(q);
+      queryRows: async (q: unknown, ...rest: unknown[]) => {
+        const { sql, values } = normalize(q, rest);
         if (sql.includes('backup_activation_save_all')) {
-          const body = JSON.parse(String(q.values?.[0])) as Record<string, unknown>;
+          const body = JSON.parse(String(values[0])) as Record<string, unknown>;
           events.push(`save:${String(body.enabled)}/${String(body.pitr_enabled)}/${String(body.files_enabled)}`);
           version += 1;
           return [{ j: { ...activationJson, version } }];
@@ -328,12 +333,12 @@ describe('atomic save/activate, recording and delete', () => {
         if (sql.includes('backup_activation_json')) return [{ j: { ...activationJson, version } }];
         throw new Error(`unexpected query: ${sql}`);
       },
-      clientRows: async (q: { strings?: string[]; values?: unknown[] }) => {
-        const sql = text(q);
+      clientRows: async (q: unknown, ...rest: unknown[]) => {
+        const { sql, values } = normalize(q, rest);
         if (sql.includes('backup_activation_runtime_json')) return [{ j: runtimeCfg }];
         if (sql.includes('backup_activation_touch')) {
-          const result = JSON.parse(String(q.values?.[1])) as Record<string, unknown>;
-          events.push(`touch:${String(q.values?.[0])}:disable_required=${String(result.disable_required ?? '')}`);
+          const result = JSON.parse(String(values[1])) as Record<string, unknown>;
+          events.push(`touch:${String(values[0])}:disable_required=${String(result.disable_required ?? '')}`);
           return [{ j: {} }];
         }
         throw new Error(`unexpected client query: ${sql}`);
