@@ -280,6 +280,8 @@ jobs:
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
           psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f pmis/db/sql/app_grants.sql >/dev/null || { echo "::error::app_grants.sql failed on the fresh database"; exit 1; }
+          # ARC-02: definer owners hold every table verb / callee EXECUTE their bodies use (0 missing).
+          DEFINER_GRANTS_DATABASE_URL="postgresql://postgres:${CI_PG_SUPERUSER_PASSWORD}@127.0.0.1:5432/mig_probe" node pmis/tools/checks/check-definer-table-grants.mjs
           # Snapshot the freshly migrated database as the test template, so
           # global-setup reuses it instead of replaying every migration a
           # second time in this job (TEST_TEMPLATE_PREBUILT below).
@@ -645,6 +647,13 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+          node tools/checks/check-definer-table-grants.mjs
+          node --test tools/checks/check-definer-table-grants.test.mjs
+          node --test tools/checks/codemod-alias-roles.test.mjs
+          node tools/checks/codemod-alias-roles.mjs --check apps/api/prisma/migrations/99999984_wave0_definer_grants_settings_mask/migration.sql
+          node tools/checks/check-no-direct-audit-writes.mjs
+          node tools/checks/check-settings-audit-secrets.mjs
+          node --test tools/checks/check-settings-audit-secrets.test.mjs
       # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
       # a cleanup that removes a dead export deletes its baseline row in the same PR.
       - name: Dead web exports (no new ones beyond the baseline)

@@ -19252,6 +19252,11 @@
     "complete_no": "Gaps",
     "completeness": "Registry completeness check",
     "screen_less": "Keys without a screen",
+    "credential_rotation": "Credentials to rotate",
+    "credential_rotation_none": "No audit row carries an unmasked credential.",
+    "credential_rotation_action": "Rotate these credentials; audit rows are append-only and are not rewritten.",
+    "credential_rotation_loading": "Checking credential rotation…",
+    "credential_rotation_record": "Record rotation",
     "none": "None — every key has a screen."
   },
   "reportLibrarySet": {
@@ -23506,6 +23511,10 @@
     "running": "Running…",
     "failed": "The template could not run. Check Ask/AI activation and permissions, then retry."
   },
+  "settingsHealthSet.preflight": "Security preflight (KEK / trust bundle)",
+  "settingsHealthSet.meta_name": "Name",
+  "settingsHealthSet.meta_status": "Status",
+  "settingsHealthSet.meta_last_rotation": "Last rotation",
   "updremote.title": "Updater, support centre and remote marketplace",
   "updremote.note": "Off by default. The host is fixed in Settings, every request is pinned, and the remote catalog is signature-verified.",
   "updremote.test": "Test feed",
