@@ -19486,3 +19486,38 @@
         '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2568
+  /settings/governance/tailoring:
+    get:
+      tags: [governance]
+      summary: Governance tailoring org policy (Project Board mode, CCB mode, fallback, tier rules; settings view)
+      description: Returns the organization governance tailoring policy with its version for the Governance tailoring settings screen.
+      operationId: getGovernanceTailoring
+      responses:
+        '200':
+          description: Org policy; ETag carries the quoted integer version
+          headers:
+            ETag: {description: Quoted integer version, schema: {type: string}}
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {description: Not signed in}
+        '403': {description: No settings view}
+    put:
+      tags: [governance]
+      summary: Save governance tailoring org policy (settings admin, reason, step-up, If-Match)
+      description: Saves the organization governance tailoring policy and syncs the legacy governance.project_board_* keys; requires a settings admin, a reason, step-up and a matching If-Match version.
+      operationId: putGovernanceTailoring
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Saved policy, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Not a settings admin}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
