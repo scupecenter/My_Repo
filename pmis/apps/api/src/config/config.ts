@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseEncKey } from '../common/totp';
-import { MasterKeys, parseMasterKeys } from './file-crypto';
+import { parseMasterKeys, type MasterKeys } from './file-crypto';
 import { parseContextKey } from '../common/session-context';
 import { readEnvWithFallback } from '../common/infra-env';
 import type { TrustAnchors } from '../common/trust-anchors';
@@ -48,8 +48,11 @@ const schema = z.object({
   S3_SECRET_KEY: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
   STORAGE_DIR: z.string().optional(),
-  // Encryption at rest (migration 0048, ADR 0008 amendment): the active master key, its id, and the earlier keys kept while data keys are rewrapped.
-  FILE_ENC_KEY: z.string().min(1, 'FILE_ENC_KEY is required (openssl rand -hex 32)'),
+  // Encryption at rest (ARC-06): FILE_ENC_KEY is the base file master ring
+  // (installer-written, k1 by default) so stored files stay readable across
+  // restarts and in every process; the trust seal vault key joins it as
+  // vault1 on unlock and never replaces or removes the env keys.
+  FILE_ENC_KEY: z.string().optional(),
   FILE_ENC_KEY_ID: z.string().optional(),
   FILE_ENC_OLD_KEYS: z.string().optional(),
   // Virus scan (owner answer Q134). MALWARE_SCAN=clamd scans every upload with clamd (CLAMD_SOCKET, or CLAMD_HOST and CLAMD_PORT).
@@ -100,6 +103,7 @@ const schema = z.object({
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
   LOG_ANCHOR_DIR: z.string().optional(),
+  CREDENTIALS_DIRECTORY: z.string().optional(),
   // Infrastructure / trust-anchor values (9999999 env closure): operator-owned
   // paths and public keys that must never become admin-editable settings.
   // loadConfig is their one reader; app.factory installs them into
@@ -195,7 +199,7 @@ export interface AppConfig {
   mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
-  /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
+  /** Master keys of stored files: the FILE_ENC_KEY base ring, plus vault1 while the seal vault is unlocked. */
   fileEnc: MasterKeys;
   /** The virus scan of uploads. */
   scan: ScanConfig;
@@ -211,6 +215,8 @@ export interface AppConfig {
   askModelHostAllowlist?: string[];
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
+  /** systemd credentials directory (CREDENTIALS_DIRECTORY), for the systemd-credential KEK provider. */
+  credentialsDirectory?: string;
   /** Operator trust anchors / integrity paths (never admin settings). */
   trustAnchors?: TrustAnchors;
   /** Operator OCR language-data directory override. */
@@ -284,6 +290,10 @@ function storageFrom(v: z.infer<typeof schema>): StorageConfig {
 }
 
 function fileEncFrom(v: z.infer<typeof schema>): MasterKeys {
+  // ARC-06: keep parseMasterKeys(env) as the base ring; vault1 is added
+  // beside it on seal unlock. No FILE_ENC_KEY (vault-only install) keeps an
+  // empty ring until unlock, exactly as before.
+  if (!v.FILE_ENC_KEY || v.FILE_ENC_KEY.trim() === '') return { activeId: '', keys: new Map() };
   try {
     return parseMasterKeys({ FILE_ENC_KEY: v.FILE_ENC_KEY, FILE_ENC_KEY_ID: v.FILE_ENC_KEY_ID, FILE_ENC_OLD_KEYS: v.FILE_ENC_OLD_KEYS });
   } catch (e) {
@@ -403,6 +413,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_PUBLIC_URL ?? '').trim() || (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/([^/])\/+$/, '$1') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
+    credentialsDirectory: v.CREDENTIALS_DIRECTORY && v.CREDENTIALS_DIRECTORY.trim() !== '' ? v.CREDENTIALS_DIRECTORY.trim() : undefined,
     mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
     askModelHostAllowlist: hostList(v.ASK_MODEL_HOST_ALLOWLIST),
     trustAnchors: {
