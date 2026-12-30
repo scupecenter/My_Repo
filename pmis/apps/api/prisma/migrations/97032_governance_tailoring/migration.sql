@@ -102,7 +102,7 @@ INSERT INTO public.settings (key, value, description, updated_at) VALUES
 ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
-  ('governance.tailoring', 'pmo', 'json', '{"enabled":true}'::jsonb, 'governance_policy_save', '/admin/settings/alerts/governance-tailoring',
+  ('governance.tailoring', 'pmo', 'object', '{"enabled":true}'::jsonb, 'governance_policy_save', '/admin/settings/alerts/governance-tailoring',
    'Governance tailoring (migration 97032): Project Board mode, CCB mode, fallback authority, tier rules and escalation per org/portfolio/program/project scope.',
    'settings registry governance tailoring (97032)', now(), ARRAY['global'], '{}'::jsonb,
    '{"control":"json","section":"pmo/governance","label_en":"Governance tailoring","label_ar":"تفصيل الحوكمة","order":107}'::jsonb,
