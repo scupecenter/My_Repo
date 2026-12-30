@@ -1300,4 +1300,11 @@ DO $$ DECLARE fn text; BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', fn);
     END IF;
   END LOOP;
+  FOREACH fn IN ARRAY ARRAY[
+    'public.agile_work_item_event_trg()',
+    'public.agile_work_item_event_after_trg()',
+    'public.agile_work_item_events_immutable_trg()',
+    'public.methodology_apply_initiation_trg()'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
+  END LOOP;
 END $$;
