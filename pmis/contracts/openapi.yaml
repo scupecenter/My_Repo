@@ -75687,6 +75687,216 @@ paths:
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
+  /settings/methodology-linkage:
+    get:
+      tags: [methodology]
+      summary: Methodology linkage and automation settings (settings view)
+      description: Returns WIP, aging, sprint, gate and handover notification thresholds with its version.
+      operationId: getMethodologyLinkageSettings
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+    put:
+      tags: [methodology]
+      summary: Save methodology linkage settings (settings admin, reason, step-up, If-Match)
+      description: Saves the linkage scan switches and thresholds; syncs the methodology.linkage registry key.
+      operationId: putMethodologyLinkageSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+  /projects/{id}/methodology/linkage:
+    get:
+      tags: [methodology]
+      summary: Project methodology linkage (PMO view)
+      description: Ceremonies linked to Connect meetings, outputs with absence cover, PAC/DLP/FAC handover batches, custody transfers, governance anchors and unified decisions.
+      operationId: getProjectMethodologyLinkage
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+  /projects/{id}/methodology/ceremonies:
+    post:
+      tags: [methodology]
+      summary: Link a Connect meeting as a methodology ceremony (PMO edit, reason, step-up)
+      description: Links sprint, Kanban, gate, steering, CCB, release handover or waterfall milestone ceremonies to a scheduled Connect meeting.
+      operationId: postProjectMethodologyCeremony
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+  /projects/{id}/methodology/ceremonies/{linkId}/outputs:
+    post:
+      tags: [methodology]
+      summary: Propose a ceremony output (PMO edit, reason, step-up)
+      description: Proposes a decision, risk, change request or action with owner and due date; it stays proposed until a human confirms it.
+      operationId: postProjectMethodologyCeremonyOutput
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+  /projects/{id}/methodology/outputs/{outputId}/confirm:
+    post:
+      tags: [methodology]
+      summary: Human-confirm a ceremony output (PMO edit, reason, step-up, If-Match)
+      description: Explicit human confirmation gate; AI suggestions can never confirm or convert outputs.
+      operationId: postProjectMethodologyOutputConfirm
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: outputId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+  /projects/{id}/methodology/outputs/{outputId}/convert:
+    post:
+      tags: [methodology]
+      summary: Convert a confirmed ceremony output (PMO edit, reason, step-up, If-Match)
+      description: Converts into a meeting decision, risks register entry, CCB change request or owner and due-date task through the one automation outbox.
+      operationId: postProjectMethodologyOutputConvert
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: outputId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+  /projects/{id}/methodology/handover-batches:
+    post:
+      tags: [methodology]
+      summary: Create a PAC, DLP or FAC handover batch (PMO edit, reason, step-up)
+      description: Creates a handover batch over an agile release or stage gate towards O&M.
+      operationId: postProjectMethodologyHandoverBatch
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+  /projects/{id}/methodology/handover-batches/{batchId}:
+    put:
+      tags: [methodology]
+      summary: Save a handover batch (PMO edit, reason, step-up, If-Match)
+      description: Handing over requires every custody transfer accepted and an O&M workflow reference; the linked release flips to handed_over.
+      operationId: putProjectMethodologyHandoverBatch
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+  /projects/{id}/methodology/handover-batches/{batchId}/custody:
+    post:
+      tags: [methodology]
+      summary: Create a custody transfer (PMO edit, reason, step-up)
+      description: Records an asset custody transfer inside a handover batch.
+      operationId: postProjectMethodologyCustody
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+  /projects/{id}/methodology/custody/{custodyId}/accept:
+    post:
+      tags: [methodology]
+      summary: Accept a custody transfer (PMO edit, reason, step-up, If-Match)
+      description: Only the receiving custodian or a settings admin accepts, with explicit human confirmation.
+      operationId: postProjectMethodologyCustodyAccept
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: custodyId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+  /methodology/linkage-report:
+    get:
+      tags: [methodology]
+      summary: Live methodology-aware linkage report (PMO view)
+      description: Aggregates for waterfall, scrum, kanban and hybrid with PMO, programme and portfolio rollup counting each project once; format=csv exports the by-methodology rows.
+      operationId: getMethodologyLinkageReport
+      parameters:
+        - {name: project_id, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: format, in: query, required: false, schema: {type: string, enum: [json, csv]}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+  /methodology/linkage-scan:
+    post:
+      tags: [methodology]
+      summary: Run the methodology linkage notification scan (settings admin, reason, step-up)
+      description: WIP, aging, sprint, gate-output and handover findings as deduped notices plus one outbox event each; also runs hourly.
+      operationId: postMethodologyLinkageScan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
 components:
   securitySchemes:
     cookieAuth:

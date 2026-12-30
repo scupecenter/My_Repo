@@ -443,6 +443,16 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const share = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT share_link_tick() AS r`)[0]?.r ?? {};
       const shareTotal = Object.values(share).reduce((x, y) => x + Number(y), 0);
       if (shareTotal > 0) counts = { ...counts, shareLinks: shareTotal };
+      // 202612302015: methodology linkage scan (WIP/aging/sprint/gate/handover)
+      // rides the same hourly step; deduped notices + one Outbox event each.
+      const linkageReady = (await tx.$queryRaw<{ ok: boolean }[]>`
+        SELECT to_regprocedure('public.methodology_linkage_scan(timestamptz)') IS NOT NULL AS ok`)[0]?.ok;
+      if (linkageReady) {
+        const linkage = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT methodology_linkage_scan() AS r`)[0]?.r ?? {};
+        const linkageTotal = ['wip', 'aging', 'sprint', 'gate', 'handover']
+          .reduce((x, k) => x + Number(linkage[k] ?? 0), 0);
+        if (linkageTotal > 0) counts = { ...counts, methodologyLinkage: linkageTotal };
+      }
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };

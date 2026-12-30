@@ -11,11 +11,12 @@ import { METHODOLOGY_ROLES, methodologyKeys, useAgileBoard, useMethodologyAbsenc
   useMethodologyAi, useMethodologyRollup, type AgileItem, type AgileRelease,
   type AgileSprint, type Methodology } from '@/api/methodology';
 import { PeoplePicker } from '@/components/PeoplePicker';
+import { MethodologyLinkagePanel } from './MethodologyLinkagePanel';
 import type { UserPickerItem } from '@/api/types';
 
 const COLUMNS = ['backlog', 'ready', 'in_progress', 'review', 'done'] as const;
 const TABS = ['backlog', 'sprints', 'board', 'releases', 'agile_metrics'] as const;
-const EXTRA_TABS = ['roles', 'switch', 'rollup', 'ai', 'absence'] as const;
+const EXTRA_TABS = ['roles', 'switch', 'rollup', 'ai', 'absence', 'linkage'] as const;
 const METHODS: Methodology[] = ['waterfall', 'scrum', 'kanban', 'hybrid'];
 
 /** Project Agile page (97033): Backlog / Sprints / Board / Releases /
@@ -429,6 +430,7 @@ export function ProjectAgilePage() {
               {absence.data.missing_required_roles.map((r) => t(`methodology.role_${r}`)).join(', ')}</p>)}
         </section>
       )}
+      {active === 'linkage' && <MethodologyLinkagePanel projectId={id} />}
       {action && (
         <FormDialog open onClose={() => setAction(null)} testid="agile-action-dialog"
           title={action.title} busy={act.isPending}

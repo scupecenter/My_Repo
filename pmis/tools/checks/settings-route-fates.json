@@ -525,6 +525,9 @@
     "GET /settings/methodology": {
       "fate": "ui"
     },
+    "GET /settings/methodology-linkage": {
+      "fate": "ui"
+    },
     "GET /settings/goals": {
       "fate": "ui"
     },
@@ -2189,6 +2192,9 @@
       "fate": "ui"
     },
     "PUT /settings/methodology": {
+      "fate": "ui"
+    },
+    "PUT /settings/methodology-linkage": {
       "fate": "ui"
     },
     "PUT /settings/health-checks": {
