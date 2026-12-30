@@ -4,11 +4,12 @@ import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ImportsSettingsService } from './imports-settings.service';
+import { StepUpService } from '../auth/step-up.service';
 
 /** Settings, Imports: the background threshold of batches (contract tag `settings`, 0.14.6, migration 0075). */
 @Controller('settings')
 export class ImportsSettingsController {
-  constructor(private readonly svc: ImportsSettingsService) {}
+  constructor(private readonly svc: ImportsSettingsService, private readonly stepUp: StepUpService) {}
 
   @Get('imports')
   async get(@Res({ passthrough: true }) res: Response) {
@@ -63,7 +64,8 @@ export class ImportsSettingsController {
   }
 
   @Put('imports/excel-security')
-  async putExcelSecurity(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+  async putExcelSecurity(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    await this.stepUp.require(auth); // ARC-17: excel security is a destructive-settings write
     const r = await this.svc.putExcelSecurity(ifMatch, body);
     res.setHeader('ETag', etagHeader(r.version));
     return r;
