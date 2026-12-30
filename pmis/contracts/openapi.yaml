@@ -74077,6 +74077,9 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestInput'}}}
       responses:
         '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/privacy/requests/{id}/transition:
     post:
       tags: [settings]

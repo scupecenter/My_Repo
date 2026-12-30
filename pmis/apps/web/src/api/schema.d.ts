@@ -181776,6 +181776,9 @@ export interface operations {
                     "application/json": components["schemas"]["TrustVcTestResult"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     postSettingsPrivacyRequestsIdTransition: {
