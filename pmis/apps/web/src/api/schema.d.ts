@@ -54807,6 +54807,358 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trust/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conditional trust slices status (System Admin screen; sealed secrets never returned)
+         * @description 0.15.12524. Key registry by purpose with key_version and rotation alerts, HSM/KMS/PKCS11 provider settings (off unless imposed), verifiable-credential and OAuth settings, and activation-secret presence flags only. No private key material, sealed secret, client secret or hash is returned.
+         */
+        get: operations["trustStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a trust key by purpose (System Admin) */
+        post: operations["trustRegisterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/keys/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate a trust key to a new key_version (System Admin, fail-closed probe first)
+         * @description Probes the new external key live before any change; on failure nothing changes and there is no local fallback while imposed. The previous active key becomes verify-only for the overlap; key_version increases monotonically per purpose.
+         */
+        post: operations["trustRotateKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/keys/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a trust key (System Admin) */
+        post: operations["trustRevokeKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an OAuth service client (System Admin) */
+        post: operations["trustCreateOAuthClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/clients/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke an OAuth service client (System Admin) */
+        post: operations["trustRevokeOAuthClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** OAuth client-credentials token */
+        post: operations["trustOAuthToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/oauth/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Live OAuth token-signing test (System Admin) */
+        post: operations["testTrustOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/devices/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a mobile device (System Admin) */
+        post: operations["trustRevokeDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/devices/wipe-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a revoked device wipe */
+        post: operations["trustDeviceWipeReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save trust activation settings (System Admin; test-before-activation gate)
+         * @description Activation is OFF by default in settings_registry (trust.key_provider imposed=false). Sealed secret fields are write-only, never returned; imposing a provider probes every external purpose first and refuses the whole save on failure.
+         */
+        post: operations["saveTrustSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/key-provider/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Live HSM/KMS/PKCS11 connection test (System Admin)
+         * @description Draft provider/key_id/endpoint/key_version/secret from the screen or the stored ones; testing never imposes the provider and never returns the secret.
+         */
+        post: operations["testTrustKeyProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/seal/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create the one screen-passphrase seal vault */
+        post: operations["trustSealSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/seal/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unlock the seal vault (key held in memory only) */
+        post: operations["trustSealUnlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/seal/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock the seal vault */
+        post: operations["trustSealLock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/seal/rewrap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry) */
+        post: operations["trustSealRewrap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/secrets/wipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Wipe a sealed trust secret and deactivate its slice (System Admin) */
+        post: operations["wipeTrustSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/vc/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a verifiable credential (System Admin) */
+        post: operations["issueTrustVc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/vc/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a verifiable credential */
+        post: operations["verifyTrustVc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/trust/vc/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Live verifiable-credential test (System Admin) */
+        post: operations["testTrustVc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/privacy/requests/{id}/transition": {
         parameters: {
             query?: never;
@@ -55287,6 +55639,252 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        TrustStatus: {
+            keys?: components["schemas"]["TrustKeyRecord"][];
+            rotation_alerts?: {
+                [key: string]: unknown;
+            }[];
+            key_rotation?: {
+                [key: string]: unknown;
+            };
+            /** @description imposed=false by default; by_purpose entries carry provider, key_id, endpoint and key_version only, never a secret. */
+            key_provider?: {
+                [key: string]: unknown;
+            };
+            verifiable_credential?: {
+                [key: string]: unknown;
+            };
+            oauth_service?: {
+                [key: string]: unknown;
+            };
+            /** @description Presence flags only; sealed values are never returned. */
+            activation_secrets?: {
+                [key: string]: boolean;
+            };
+        };
+        TrustKeyRecord: {
+            purpose: string;
+            kid: string;
+            key_version?: number;
+            /** @enum {string} */
+            status: "active" | "verify_only" | "revoked" | "compromised";
+            /** @enum {string} */
+            provider?: "local" | "hsm" | "kms" | "pkcs11";
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: date-time */
+            verify_until?: string | null;
+        };
+        TrustKeyRegisterInput: {
+            /** @enum {string} */
+            purpose: "report_seal" | "qr_label" | "excel_template" | "vendor_update" | "vendor_license" | "mobile_signing" | "file_encryption" | "context";
+            kid: string;
+            /**
+             * @default local
+             * @enum {string}
+             */
+            provider: "local" | "hsm" | "kms" | "pkcs11";
+            key_version?: number;
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        TrustKeyRotateInput: {
+            /** @enum {string} */
+            purpose: "report_seal" | "qr_label" | "excel_template" | "vendor_update" | "vendor_license" | "mobile_signing" | "file_encryption" | "context";
+            kid: string;
+            /** @enum {string} */
+            provider?: "local" | "hsm" | "kms" | "pkcs11";
+            key_id?: string;
+            endpoint?: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            reason: string;
+        };
+        TrustKeyRotated: components["schemas"]["TrustKeyRecord"] & {
+            rotated?: boolean;
+            retired_count?: number;
+            /** Format: date-time */
+            verify_until_previous?: string;
+        };
+        TrustKeyRevokeInput: {
+            purpose: string;
+            kid: string;
+            reason: string;
+            /** @default false */
+            compromised: boolean;
+            /** @default 0 */
+            verify_days: number;
+        };
+        TrustKeyRevoked: {
+            purpose: string;
+            kid: string;
+            /** @enum {string} */
+            status: "revoked" | "compromised";
+            /** Format: date-time */
+            verify_until?: string | null;
+        };
+        TrustOAuthClientInput: {
+            name: string;
+            scopes: string[];
+            quota_per_minute?: number;
+        };
+        /** @description The secret is shown once; only its hash is stored. */
+        TrustOAuthClientCreated: {
+            /** Format: uuid */
+            client_id: string;
+            client_secret: string;
+            scopes: string[];
+            note?: string;
+        };
+        TrustOAuthTokenInput: {
+            /** @enum {string} */
+            grant_type: "client_credentials";
+            /** Format: uuid */
+            client_id: string;
+            client_secret: string;
+            scope: string;
+        };
+        TrustOAuthClientRevokeInput: {
+            /** Format: uuid */
+            client_id: string;
+            reason: string;
+        };
+        TrustOAuthClientRevoked: {
+            /** Format: uuid */
+            client_id: string;
+            revoked: boolean;
+            reason?: string;
+        };
+        TrustOAuthToken: {
+            access_token: string;
+            token_type: string;
+            scope: string;
+            expires_in: number;
+            /** Format: uuid */
+            client_id: string;
+        };
+        TrustOAuthTestInput: {
+            token_ttl_seconds?: number;
+            default_quota_per_minute?: number;
+        };
+        TrustOAuthTestResult: {
+            ok?: boolean;
+            scope?: string;
+            token_ttl_seconds?: number;
+            default_quota_per_minute?: number;
+            enabled?: boolean;
+            /** Format: date-time */
+            tested_at?: string;
+        };
+        TrustDeviceRevokeInput: {
+            device_id: string;
+            /** Format: uuid */
+            user_id?: string;
+            reason: string;
+        };
+        TrustDeviceRevoked: {
+            device_id: string;
+            revoked: boolean;
+            wipe: string;
+        };
+        TrustDeviceWipeReportInput: {
+            device_id: string;
+            wiped_entries: number;
+            wiped_actions: number;
+        };
+        TrustDeviceWipeReported: {
+            device_id: string;
+            wipe_recorded: boolean;
+        };
+        /** @description One trust settings save; sealed secret values are write-only and never returned. */
+        TrustSettingsInput: {
+            reason: string;
+            key_rotation?: {
+                [key: string]: unknown;
+            };
+            key_provider?: {
+                [key: string]: unknown;
+            };
+            verifiable_credential?: {
+                [key: string]: unknown;
+            };
+            oauth_service?: {
+                [key: string]: unknown;
+            };
+            key_provider_secret?: string;
+            clear_key_provider_secret?: boolean;
+            vc_signing_key_pem?: string;
+            vc_generate_key?: boolean;
+            clear_vc_secret?: boolean;
+            excel_signing_key?: string;
+            excel_signing_old_keys?: string[];
+            vendor_public_key_pem?: string;
+            license_public_key_pem?: string;
+        };
+        /** @description Draft provider/key_id/endpoint/key_version/secret test before activation; omitted fields use stored ones. Testing never imposes the provider. */
+        TrustKeyProviderTestInput: {
+            /** @enum {string} */
+            purpose: "report_seal" | "qr_label" | "excel_template" | "vendor_update" | "vendor_license" | "mobile_signing" | "file_encryption" | "context";
+            /** @enum {string} */
+            provider?: "hsm" | "kms" | "pkcs11" | "aws_kms" | "azure_key_vault" | "gcp_kms" | "vault";
+            key_id?: string;
+            endpoint?: string;
+            key_version?: number;
+            key_provider_secret?: string;
+        };
+        TrustKeyProviderTestResult: {
+            purpose: string;
+            provider: string;
+            key_version?: number | null;
+            signature_bytes: number;
+            imposed?: boolean;
+            /** Format: date-time */
+            tested_at: string;
+        };
+        TrustSecretWipeInput: {
+            /** @enum {string} */
+            kind: "key_provider" | "verifiable_credential" | "oauth_service";
+            reason: string;
+        };
+        TrustSecretWiped: {
+            kind?: string;
+            wiped?: boolean;
+            deactivated?: boolean;
+            clients_deleted?: number;
+        };
+        TrustVcIssueInput: {
+            family: string;
+            ref: string;
+            code: string;
+        };
+        TrustVcIssued: {
+            credential?: {
+                [key: string]: unknown;
+            };
+            qr_payload?: string;
+        };
+        TrustVcVerifyInput: {
+            credential: {
+                [key: string]: unknown;
+            };
+        };
+        TrustVcVerdict: {
+            [key: string]: unknown;
+        };
+        TrustVcTestInput: {
+            issuer_did?: string;
+            vc_signing_key_pem?: string;
+        };
+        TrustVcTestResult: {
+            ok?: boolean;
+            integrity?: string;
+            issuer?: string;
+            activated?: boolean;
+            /** Format: date-time */
+            tested_at?: string;
+        };
         /** @description 0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only). */
         ExternalSuspended: {
             suspended: boolean;
@@ -181353,6 +181951,527 @@ export interface operations {
                 content?: never;
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    trustStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRegisterKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyRegisterInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRotateKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyRotateInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyRotated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRevokeKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyRevoked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustCreateOAuthClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthClientInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthClientCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRevokeOAuthClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthClientRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthClientRevoked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustOAuthToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthTokenInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustOAuthTestInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustOAuthTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustRevokeDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustDeviceRevokeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustDeviceRevoked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustDeviceWipeReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustDeviceWipeReportInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustDeviceWipeReported"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveTrustSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustKeyProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustKeyProviderTestInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustKeyProviderTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustSealSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vault created */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustSealUnlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unlocked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustSealLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Locked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustSealRewrap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Re-wrap results with KEK metadata only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    wipeTrustSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustSecretWipeInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustSecretWiped"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    issueTrustVc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustVcIssueInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustVcIssued"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifyTrustVc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustVcVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustVcVerdict"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testTrustVc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrustVcTestInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrustVcTestResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     postSettingsPrivacyRequestsIdTransition: {
