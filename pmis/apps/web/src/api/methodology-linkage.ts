@@ -85,8 +85,8 @@ export function useProjectLinkage(projectId: string, enabled: boolean) {
 }
 export function useLinkageReport(projectId: string, enabled: boolean) {
   return useQuery({ queryKey: linkageKeys.report(projectId), enabled,
-    queryFn: () => api.get<LinkageReport>(
-      `/methodology/linkage-report?project_id=${encodeURIComponent(projectId)}`) });
+    queryFn: () => api.get<LinkageReport>('/methodology/linkage-report',
+      { query: { project_id: projectId } }) });
 }
 
 function useLinkageMutation<TVars>(projectId: string,

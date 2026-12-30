@@ -69,3 +69,23 @@ BEGIN
       'ARRAY[''sites'']', 0, 'projects', 'Local AI suggestion decisions (project delivery data)');
   END IF;
 END $$;
+
+-- Delete-order place for the five tables above: they cascade from their
+-- project, so they join the cascaded list of data_reset_core (5067 pattern;
+-- reviewed exception in catalogue-patch-exceptions.txt, because the core
+-- still reads its ord/cascaded arrays from stored text, not cat_reset_table).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''methodology_ceremony_links''' IN def) = 0 THEN
+    IF position('''team_scope_checks'', ''comment_mentions'', ' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found';
+    END IF;
+    def := replace(def, '''team_scope_checks'', ''comment_mentions'', ',
+      '''team_scope_checks'', ''comment_mentions'', ''methodology_ceremony_links'', '
+      || '''methodology_ceremony_outputs'', ''handover_batches'', ''custody_transfers'', '
+      || '''steering_methodology_ai_decisions'', ');
+    EXECUTE def;
+  END IF;
+END $$;

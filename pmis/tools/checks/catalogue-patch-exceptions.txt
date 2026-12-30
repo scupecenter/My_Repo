@@ -7,3 +7,9 @@
 # roles were removed in carrier #4536 (ARC-04). Remove this exception when
 # data_reset_plan reads cat_reset_table.
 12930_settings_credential_rotation_record
+# 202612302101_all_methodologies_ceremonies_guard: data_reset_core still
+# reads its ord/cascaded arrays from stored text, so the five methodology
+# linkage tables need the idempotent cascaded-anchor patch (5067 pattern)
+# beside their cat_reset_table delete rows. Remove when the core reads
+# delete order from cat_reset_table.
+202612302101_all_methodologies_ceremonies_guard
