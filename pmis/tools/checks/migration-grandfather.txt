@@ -1,5 +1,5 @@
 # A legacy folder not listed here is new work sorting before the last main
-# ARC-05: legacy migration folders already on main (91674c94c353), one per line.
+# ARC-05: legacy migration folders already on main (01797658a3c7), one per line.
 # migration in byte order and is refused by check-migration-numbers.sh;
 # new work takes a YYYYMMDDHHMM_name timestamp (or the 12850-12859 tail
 # reservation). Never add a line here to admit a new legacy migration.
@@ -575,6 +575,7 @@
 12423_marketplace_packages
 1244_unsaved_guard_pages
 1251_alert_lookback_hours
+12524_trust_conditional
 12526_pmo_requests
 12527_pmo_plan_cycle
 12610_pmo_unification_risks_change
@@ -1111,6 +1112,7 @@
 999711_centralization_demix_field_acceptance
 99971_integration_value_maps_read
 99972_approval_escalation_wiring
+999731_arch46_excel_signed_default
 99973_pmo_settings_digest_doors
 99974_day0_sector_blueprints
 99975_report_export_pdf_activation
@@ -1121,11 +1123,13 @@
 99979_connector_activation_framework
 9997_rls_policy_roles
 999802_jira_erp_registry_guard
+99980_trust_settings_registry_guard
 99981_durable_job_queue
 99982_durable_job_circuit_settings
 99983_paste_cap_display
 999841_marketplace_release_compatible_reasons
 999842_marketplace_approver_apply
+999843_trust_seal_vault
 99984_loop_activation_guard
 99985_security_completion
 99986_teams_graph_complete
@@ -1158,8 +1162,10 @@
 99999981_settings_unification_central_guard
 99999982_trigger_function_dedup
 99999983_rls_fk_closure
+99999986_seal_vault_job_pause
 99999987_settings_changed_single_owner
 99999988_settings_labels_backfill
+99999989_trust_kek_provider
 9999998_workspace_external_name
 9999999_orphan_settings_wired
 999999_register_effects_outbox
