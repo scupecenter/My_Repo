@@ -88,7 +88,7 @@ describe('plc15 surfaces15 persisted core', () => {
   it('has RLS enabled and forced on every plc15 table', async () => {
     const rows = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
-       WHERE relname IN ('plc15_settings','plc15_settings_history','plc15_records','plc15_events')`);
+       WHERE relname IN ('settings_scoped','settings_history','plc15_records','plc15_events')`);
     expect(rows.rows).toHaveLength(4);
     for (const r of rows.rows) {
       expect(r.relrowsecurity).toBe(true);

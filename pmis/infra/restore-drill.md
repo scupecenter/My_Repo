@@ -27,7 +27,7 @@ Entry template:
 - Keys: the offline copy was read and worked (yes/no; never write the key):
 - Result: pass / fail. If fail, the incident reference and the owner informed (name and date):
 
-Entries (newest first): none yet. The first drill is due before go-live (RUNBOOK 8.8, checklist).
+Entries (newest first): the logical drill below; no server drill yet. The first server drill is due before go-live (RUNBOOK 8.8, checklist). Run and record a logical drill in one step with `infra/backup/restore-drill-record.sh <source-database>` (OPERATOR set); it appends the entry itself, pass or fail.
 
 The automated test on a throw-away cluster (`sudo bash pmis/infra/backup/test-db-backup.sh`) is not a drill: it proves the scripts, not the
 owner's repositories and keys. Record it separately if it is run on a server.
@@ -46,6 +46,8 @@ the production host: those drills are still due before go-live.
 - Dump 8.3 MB; dump under 1 s; restore 3 s (2 vCPU box)
 - Tables compared (row counts): 229; mismatches: 0
 - Result: pass
+
+No server drill has been run yet: that acceptance is physical (owner repositories, keys, RTO on the production host) and is not claimed by the logical drill or its record writer. The first server drill is due within one quarter of the first nightly backup, and before go-live.
 
 No server drill has been run yet. The first server drill is due within one quarter of the first nightly backup, and before go-live.
 

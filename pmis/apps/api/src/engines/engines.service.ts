@@ -6,6 +6,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { AccessService } from '../access/access.service';
+import { ATTACHMENT_OWNER_PATTERNS } from '../documents/attachment-engine';
 import {
   attachmentDownloadAuditSchema,
   attachmentProfileSaveSchema,
@@ -58,13 +59,37 @@ export class EnginesService extends DoorService {
 
 
   /** Kill Switch + Dry-Run + background-tick + AI operator lock state (9999999 registry keys, OFF by default). */
-  async switches(): Promise<unknown> {
+  async switches(query: Query = {}): Promise<unknown> {
+    // Delete/retention dry-runs ride this existing door (engines guard 10:
+    // no new controller route): ?dry_run=user-delete&user_id= or
+    // ?dry_run=retention&table=&before= counts only, writes nothing.
+    const dryRun = oneParam(query, 'dry_run');
+    if (dryRun === 'user-delete') return this.userDeleteDryRun(oneParam(query, 'user_id') ?? '');
+    if (dryRun === 'retention') return this.retentionDryRun(oneParam(query, 'table') ?? '', oneParam(query, 'before') ?? '');
+    if (dryRun !== undefined) {
+      throw problems.validation([{ path: '/dry_run', code: 'invalid', message: 'dry_run is user-delete or retention.' }]);
+    }
     return this.callJ(Prisma.sql`SELECT jsonb_build_object(
       'kill_switch', engines_kill_switch_on(),
       'dry_run', engines_dry_run_on(),
       'background_tick', calc_setting('engines.background_tick', '{}'::jsonb),
       'ai_operator_lock', calc_setting('ai.actions.operator_lock', '{}'::jsonb)) AS j`);
   }
+
+
+  /** Delete/retention dry-runs (9999993): counts only, writes nothing. */
+  async userDeleteDryRun(userId: string): Promise<unknown> {
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) throw problems.validation([{ path: '/userId', code: 'invalid', message: 'The user id.' }]);
+    return this.callJ(Prisma.sql`SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) AS j FROM user_delete_dry_run(${userId}::uuid) r`);
+  }
+
+  async retentionDryRun(table: string, before: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,60}$/.test(table) || Number.isNaN(Date.parse(before))) {
+      throw problems.validation([{ path: '/table', code: 'invalid', message: 'The table and before timestamp.' }]);
+    }
+    return this.callJ(Prisma.sql`SELECT retention_dry_run(${table}, ${before}::timestamptz) AS j`);
+  }
+
 
   /** Entity/relations reports (9999991/9999992/9999994): orphans, enforce ratio, RLS coverage, link gaps. Reads only. */
   async entityReports(): Promise<unknown> {
@@ -277,13 +302,22 @@ export class EnginesService extends DoorService {
       Prisma.sql`SELECT attachment_profile_save(${JSON.stringify(b.profile)}::jsonb, ${b.reason}) AS j`,
     );
   }
-  registerAttachment(body: unknown) {
+  async registerAttachment(body: unknown) {
     const b = parse(attachmentRegisterSchema, body);
-    return this.callJ(
+    const out = await this.callJ(
       Prisma.sql`SELECT attachment_register(${b.profile_key}, ${b.owner_type}, ${b.owner_id},
         ${b.region_id ?? null}, ${b.storage_key}, ${b.original_name}, ${b.mime_type},
         ${b.size_bytes}::bigint, ${b.sha256 ?? null}) AS j`,
     );
+    // Unified attachment engine store (9999997): when the profile is one
+    // of the 9 owner patterns, the same attachment lands on
+    // attachment_records with its lifecycle event on the one outbox.
+    if (ATTACHMENT_OWNER_PATTERNS.some((p) => p.pattern === b.profile_key)) {
+      await this.callJ(Prisma.sql`SELECT attachment_engine_register(${b.profile_key},
+        ${b.owner_id}, ${b.storage_key}, ${b.original_name}, ${b.mime_type},
+        ${b.size_bytes}::bigint, ${b.sha256 ?? null})::text AS j`);
+    }
+    return out;
   }
   listAttachments(q: Query) {
     const ownerType = oneParam(q, 'owner_type') ?? '';

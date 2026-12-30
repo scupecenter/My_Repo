@@ -1,7 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from 'pg';
 import * as argon2 from 'argon2';
+import { startFakeClamd } from './fake-clamd';
 
 /**
  * Test database setup (runs once before the suites):
@@ -93,7 +95,12 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
       .sort();
     for (const d of dirs) {
       try {
-        await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
+        const sql = readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8');
+        await db.query(sql);
+        // ARC-04: same per-migration alias repair as lib-migrate.sh, inside the migration step.
+        if (/pmis_(definer|identity_owner|reset_owner|migrator)/.test(sql)) {
+          await db.query(`DO $$ BEGIN IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF; END $$`);
+        }
       } catch (e) {
         throw new Error(`migration ${d} failed: ${(e as Error).message}`, { cause: e });
       }
@@ -206,6 +213,11 @@ async function setupInner(): Promise<() => Promise<void>> {
     );
   }
   const dbName = process.env.TEST_DB_NAME ?? 'sham_api_test';
+  // Uploads are fail-closed without a scanner (attachment-engine scan policy),
+  // so the suites run against a fake clamd speaking the real INSTREAM protocol.
+  const clamdDir = mkdtempSync(join(tmpdir(), 'sham-test-clamd-'));
+  const clamd = await startFakeClamd(join(clamdDir, 'clamd.sock'));
+  process.env.TEST_CLAMD_SOCKET = clamd.socketPath;
   templatePromise = undefined;
   bootstrapHash = undefined;
   cloneQueue = Promise.resolve();
@@ -522,6 +534,8 @@ process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
   process.env.TEST_SUPER_URL_DASHPERF = sixth.superUrl;
 
   return async () => {
+    await clamd.close();
+    rmSync(clamdDir, { recursive: true, force: true });
     if (process.env.TEST_KEEP_DB === '1') return;
     const a = new Client({ connectionString: adminUrl });
     await a.connect();

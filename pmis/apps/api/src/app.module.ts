@@ -275,6 +275,10 @@ import { KanbanService } from './kanban/kanban.service';
 import { ImportsSettingsService } from './settings/imports-settings.service';
 import { NavLayoutController } from './settings/nav-layout.controller';
 import { NavLayoutService } from './settings/nav-layout.service';
+import { MarketplaceController } from './settings/marketplace.controller';
+import { UpdaterMarketplaceRemoteController } from './settings/updater-marketplace-remote.controller'; // 999762 packages 34/41
+import { UpdaterMarketplaceRemoteService } from './settings/updater-marketplace-remote.service'; // 999762
+import { MarketplaceService } from './settings/marketplace.service';
 import { DeriveRulesController } from './settings/derive-rules.controller';
 import { DeriveRulesService } from './settings/derive-rules.service';
 import { ReadyNotifyController } from './settings/ready-notify.controller';
@@ -470,6 +474,8 @@ import { CompanyRecordsController } from './contractors/company-records.controll
 import { CompanyRecordsService } from './contractors/company-records.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
+import { TrustConditionalController } from './trust/trust-conditional.controller';
+import { TrustConditionalService } from './trust/trust-conditional.service';
 import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
@@ -525,6 +531,7 @@ import { SiteHealthService } from './dashboard/site-health.service';
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
+      TrustConditionalController, // trust conditional 4,6,7,20,21
       ...DESIGN48_AUTOMATION_CONTROLLERS, // ai-design48 automation wiring
       ...PERF_UI_CONTROLLERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectController, // ai-design48 connect wiring
@@ -603,6 +610,7 @@ GuestAccessController,
       // 0.15.1190 (own line)
       DashboardFlowController, ProgressCurveController, // 0.15.1190 (own line)
       // 0.15.431 (own line)
+      MarketplaceController, UpdaterMarketplaceRemoteController,
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
@@ -670,6 +678,7 @@ GuestAccessController,
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
     ],
     providers: [
+      TrustConditionalService, // trust conditional 4,6,7,20,21
       ...DESIGN48_AUTOMATION_PROVIDERS, // ai-design48 automation wiring
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring
@@ -739,6 +748,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ExternalIntegrationsService, SlackService, // 4296 (own line)
       M365FilesService, // 99966 sharepoint/onedrive (own line)
       IntegrationFrameworkService, // 9991 (own line)
+      MarketplaceService, UpdaterMarketplaceRemoteService,
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,

@@ -50,7 +50,16 @@ sham_apply_migrations() {
     # Each migration, its name record and its checksum commit together, or none of them does. Both go to whichever tracking schema exists after the
     # migration ran, so the inserts are built at run time instead of naming a fixed schema.
     sum=$(sham_sha "$d/migration.sql")
+    # ARC-04: a migration that still names a pmis_* alias role is repaired inside its own transaction,
+    # before the checksum insert, so a later migration calling through a sham_* definer never stops
+    # mid-upgrade. The sweep is a no-op until ren_sham_sweep() exists (9403) and runs only when the
+    # migration text names an alias role (ARC-04 cheap gate: names only).
+    sweep=""
+    if grep -Eq "pmis_(definer|identity_owner|reset_owner|migrator)|'pmis_'[[:space:]]*\|\|" "$d/migration.sql"; then
+      sweep="DO \$sweep\$ BEGIN IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF; END \$sweep\$;"
+    fi
     { echo "BEGIN;"; cat "$d/migration.sql"; echo
+      if [[ -n $sweep ]]; then echo "$sweep"; fi
       echo "DO \$rec\$ DECLARE s text; BEGIN SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END INTO s; EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', s, '$n'); EXECUTE format('INSERT INTO %s.sham_migration_checksums (name, sha256, source) VALUES (%L, %L, ''apply'') ON CONFLICT (name) DO NOTHING', s, '$n', '$sum'); END \$rec\$;"
       echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null
     APPLIED=$((APPLIED + 1))

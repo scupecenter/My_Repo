@@ -509,6 +509,16 @@ BEGIN
           -- the first BEGIN of the body (after AS $function$): exact, indented and same-line shapes all occur
           pos := position('AS $function$' IN newdef);
           IF pos = 0 THEN RAISE EXCEPTION '%: the body anchor was not found', f.proname; END IF;
+REVOKE ALL ON trust_keys, oauth_service_clients, mobile_device_revocations, trust_activation_secrets FROM sham_app, pmis_app;  -- 12524: conditional trust slices only through the trust service door; the column grants below are the whole app surface
+GRANT SELECT (purpose, kid, key_version, status, provider, created_at, expires_at, verify_until) ON trust_keys TO sham_app, pmis_app;  -- 12524: registry status list and register/revoke returning; revoke_reason and id stay unread
+GRANT INSERT (purpose, kid, key_version, provider, expires_at) ON trust_keys TO sham_app, pmis_app;  -- 12524: register a key by purpose
+GRANT UPDATE (provider, key_version, expires_at, status, revoked_at, revoke_reason, verify_until) ON trust_keys TO sham_app, pmis_app;  -- 12524: refresh on re-register and revoke; never delete
+GRANT SELECT (id) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: create returning only; secret_hash is write-only and read only by trust_oauth_client_verify (owner pmis_definer)
+GRANT INSERT (name, secret_hash, scopes, quota_per_minute, created_by) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: create a service client; no app delete
+GRANT UPDATE (revoked_at) ON oauth_service_clients TO sham_app, pmis_app;  -- 12524: revoke a service client (its delete door); no other column is writable
+GRANT SELECT (device_id) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: wipe-report returning only; reason and user stay unread
+GRANT INSERT (device_id, user_id, reason) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: revoke a device
+GRANT UPDATE (reason, revoked_at, wipe_reported_at, wiped_entries, wiped_actions) ON mobile_device_revocations TO sham_app, pmis_app;  -- 12524: refresh a revocation and record the wipe report
           pos := pos + position('BEGIN' IN substr(newdef, pos)) - 1;
           IF pos < position('AS $function$' IN newdef) THEN RAISE EXCEPTION '%: the BEGIN anchor was not found', f.proname; END IF;
           newdef := left(newdef, pos + 4) || door || substr(newdef, pos + 5);
