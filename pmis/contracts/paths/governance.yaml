@@ -1,0 +1,108 @@
+# arc20-order: 2657
+  /governance/scopes/{scopeType}/{scopeId}/policy:
+    get:
+      tags: [governance]
+      summary: Governance policy for one portfolio, program or project scope (settings view)
+      description: Returns the scope governance policy, or inherited true when the scope has no own policy.
+      operationId: getGovernanceScopePolicy
+      parameters:
+        - {name: scopeType, in: path, required: true, schema: {type: string, enum: [portfolio, program, project]}}
+        - {name: scopeId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Scope policy, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: No settings view}
+        '422': {description: Validation failed}
+    put:
+      tags: [governance]
+      summary: Save governance policy for one scope (settings admin, reason, step-up, If-Match)
+      description: Saves a portfolio, program or project governance policy override; open pending change requests are re-routed, sealed decisions are never touched.
+      operationId: putGovernanceScopePolicy
+      parameters:
+        - {name: scopeType, in: path, required: true, schema: {type: string, enum: [portfolio, program, project]}}
+        - {name: scopeId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Saved policy, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Not a settings admin}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+    delete:
+      tags: [governance]
+      summary: Reset one scope governance policy to inherited (settings admin, reason, step-up)
+      description: Deletes the scope policy row so the scope inherits again from program, portfolio or organization.
+      operationId: deleteGovernanceScopePolicy
+      parameters:
+        - {name: scopeType, in: path, required: true, schema: {type: string, enum: [portfolio, program, project]}}
+        - {name: scopeId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Inherited policy state, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Not a settings admin}
+        '422': {description: Validation failed}
+# arc20-order: 2658
+  /governance/simulate:
+    post:
+      tags: [governance]
+      summary: Simulate governance routing before saving (settings view)
+      description: Dry-run tier and decision owner for a budget and risk level; writes nothing.
+      operationId: postGovernanceSimulate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: Simulation result, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: No settings view}
+        '422': {description: Validation failed}
+# arc20-order: 2659
+  /governance/evaluate-authority:
+    post:
+      tags: [governance]
+      summary: Route one change request through resolve_change_authority (PMO view)
+      description: Routes the change request by the effective policy, calling the live cc_authority_eval for authority-matrix and minor changes.
+      operationId: postGovernanceEvaluateAuthority
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [change_id]
+              properties:
+                change_id: {type: string, format: uuid}
+      responses:
+        '200': {description: Routing result, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: No PMO view}
+        '422': {description: Validation failed}
+# arc20-order: 2660
+  /governance/decisions/unified:
+    get:
+      tags: [governance]
+      summary: Unified governance decisions inbox without duplication (PMO view)
+      description: Reads v_governance_decisions_unified filtered by origin kind and project; steering decisions are the sole source for mirrored tables.
+      operationId: getGovernanceDecisionsUnified
+      parameters:
+        - {name: origin_kind, in: query, schema: {type: string}}
+        - {name: project_id, in: query, schema: {type: string, format: uuid}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+      responses:
+        '200': {description: Decision rows, content: {application/json: {schema: {type: array, items: {type: object, additionalProperties: true}}}}}
+        '403': {description: No PMO view}
+        '422': {description: Validation failed}

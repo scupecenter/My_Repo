@@ -118,3 +118,16 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2661
+  /projects/{id}/governance/effective:
+    get:
+      tags: [governance]
+      summary: Effective governance config for one project with source map (PMO view)
+      description: Resolves Project over Program over Portfolio over Organization and names the source of every effective value.
+      operationId: getProjectGovernanceEffective
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Effective config, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: No PMO view}
+        '422': {description: Validation failed}
