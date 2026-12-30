@@ -21,10 +21,14 @@ ALTER TABLE public.settings_credential_rotations FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS settings_credential_rotations_admin ON public.settings_credential_rotations;
 -- Role list filtered to roles that exist (12340 pattern): on a fresh database
 -- 12930 replays before sham_migrator and kin are created (CI shard3 job
--- 162125031099: role "sham_migrator" does not exist).
+-- 162125031099: role "sham_migrator" does not exist), and naming the pmis_*
+-- alias roles is refused by ARC-04 in carrier #4536. Only the app roles are
+-- named here; 99999992_rls_closure_arc08 recreates this policy with the full
+-- sham role list once those roles exist in both fresh and upgrade paths, so
+-- migrate-both-ways ends identical.
 DO $$ DECLARE roles text; BEGIN
   SELECT string_agg(quote_ident(r), ', ') INTO roles
-    FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','sham_reset_owner','sham_definer','sham_identity_owner']) AS r
+    FROM unnest(ARRAY['sham_app','pmis_app']) AS r
     JOIN pg_roles ON rolname = r;
   IF roles IS NOT NULL THEN
     EXECUTE format('CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_rotations FOR ALL TO %s USING (public.app_actor_is_system_admin()) WITH CHECK (public.app_actor_is_system_admin())', roles);

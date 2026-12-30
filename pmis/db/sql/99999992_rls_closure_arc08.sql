@@ -143,3 +143,34 @@ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION public.rls_signed_in_read_classification() TO sham_app';
   END IF;
 END $$;
+
+-- ARC-08 union tail (carrier #4536, main 607a8e98): settings_credential_
+-- rotations (12930, merged on main via #4535) replays before the sham_*
+-- owner roles exist on a fresh database, so its admin policy names only the
+-- app roles there. By this migration 8853 has created/renamed the owner
+-- roles in both fresh and upgrade paths; recreate the policy with the full
+-- sham role list, restore the definer/reset table grants 12930 could only
+-- give conditionally, and declare the reset keep row in the catalogue.
+-- Deterministic end state for migrate-both-ways.
+DO $$ DECLARE roles text; BEGIN
+  IF to_regclass('public.settings_credential_rotations') IS NOT NULL THEN
+    SELECT string_agg(quote_ident(r), ', ') INTO roles
+      FROM unnest(ARRAY['sham_app','sham_definer','sham_migrator','sham_reset_owner','sham_identity_owner']) AS r
+      JOIN pg_roles ON rolname = r;
+    EXECUTE 'DROP POLICY IF EXISTS settings_credential_rotations_admin ON public.settings_credential_rotations';
+    IF roles IS NOT NULL THEN
+      EXECUTE format('CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_rotations FOR ALL TO %s USING (public.app_actor_is_system_admin()) WITH CHECK (public.app_actor_is_system_admin())', roles);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      GRANT SELECT, INSERT, UPDATE ON public.settings_credential_rotations TO sham_definer;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+      GRANT SELECT, UPDATE ON public.settings_credential_rotations TO sham_reset_owner;
+    END IF;
+    IF to_regclass('public.cat_reset_table') IS NOT NULL THEN
+      PERFORM public.cat_reset_table_upsert(
+        'settings_credential_rotations', 'keep', NULL, NULL, 0, NULL,
+        '12930: SET-05 rotation closure state over append-only audit rows; reset keeps it');
+    END IF;
+  END IF;
+END $$;
