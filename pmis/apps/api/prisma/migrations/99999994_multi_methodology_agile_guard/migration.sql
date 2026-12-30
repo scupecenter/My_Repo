@@ -124,7 +124,8 @@ BEGIN
   END IF;
   eff := public.methodology_effective_config(p_project_id);
   SELECT coalesce(jsonb_agg(jsonb_build_object(
-      'role', r.role, 'user_id', r.user_id, 'is_primary', r.is_primary,
+      'role', r.role, 'user_id', r.user_id, 'display_name', u.display_name,
+      'delegate_display_name', du.display_name, 'is_primary', r.is_primary,
       'absent', EXISTS (SELECT 1 FROM public.absences a
                          WHERE a.user_id = r.user_id
                            AND a.from_date <= current_date AND a.to_date >= current_date),
@@ -143,7 +144,15 @@ BEGIN
                               AND ad.delegate_user_id IS NOT NULL
                               AND a.from_date <= current_date AND a.to_date >= current_date))
     ORDER BY r.role, r.is_primary DESC), '[]'::jsonb)
-    INTO rows FROM public.project_methodology_roles r WHERE r.project_id = p_project_id;
+    INTO rows FROM public.project_methodology_roles r
+    LEFT JOIN public.users u ON u.id = r.user_id
+    LEFT JOIN public.users du ON du.id = (SELECT ad.delegate_user_id
+                             FROM public.absence_delegations ad
+                             JOIN public.absences a ON a.id = ad.absence_id
+                            WHERE ad.from_user_id = r.user_id AND ad.state = 'created'
+                              AND a.from_date <= current_date AND a.to_date >= current_date
+                            ORDER BY ad.created_at DESC LIMIT 1)
+   WHERE r.project_id = p_project_id;
   RETURN jsonb_build_object('project_id', p_project_id,
     'missing_required_roles', eff -> 'missing_required_roles', 'roles', rows);
 END $$;

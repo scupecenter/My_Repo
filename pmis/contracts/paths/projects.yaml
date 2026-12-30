@@ -296,7 +296,7 @@
     post:
       tags: [methodology]
       summary: Assign a methodology role (PMO edit, reason, step-up)
-      description: Assigns product owner, scrum master, agile coach, release manager, kanban flow manager or stakeholder by user selection.
+      description: Assigns product owner, scrum master, delivery lead, delivery member, release manager, agile coach, RTE, kanban flow manager or stakeholder by user selection.
       operationId: postProjectMethodologyRole
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}

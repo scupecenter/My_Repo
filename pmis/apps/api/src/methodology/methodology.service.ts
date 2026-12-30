@@ -53,8 +53,9 @@ const configBody = z.object({
     escalation_authority: z.enum(['steering_committee', 'pmo', 'sponsor']),
   }).strict(),
   workflow_scheme: z.enum(['waterfall_ms', 'scrum', 'kanban', 'hybrid_stage_gate']),
-  required_roles: z.array(z.enum(['product_owner', 'scrum_master', 'agile_coach',
-    'release_manager', 'kanban_flow_manager', 'stakeholder'])).max(6),
+  required_roles: z.array(z.enum(['product_owner', 'scrum_master', 'delivery_lead',
+    'delivery_member', 'release_manager', 'agile_coach', 'rte',
+    'kanban_flow_manager', 'stakeholder'])).max(9),
   ai: z.object({
     suggestions_enabled: z.boolean(),
     provider: z.literal('local'),
@@ -117,8 +118,8 @@ const releaseBody = z.object({
 }).strict();
 const roleBody = z.object({
   user_id: z.string().uuid().optional(),
-  role: z.enum(['product_owner', 'scrum_master', 'agile_coach',
-    'release_manager', 'kanban_flow_manager', 'stakeholder']).optional(),
+  role: z.enum(['product_owner', 'scrum_master', 'delivery_lead', 'delivery_member',
+    'release_manager', 'agile_coach', 'rte', 'kanban_flow_manager', 'stakeholder']).optional(),
   is_primary: z.boolean().optional(),
   reason,
 }).strict();

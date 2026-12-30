@@ -201,8 +201,9 @@ CREATE TABLE IF NOT EXISTS public.project_methodology_roles (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id uuid NOT NULL REFERENCES public.projects (id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
-  role text NOT NULL CHECK (role IN ('product_owner','scrum_master','agile_coach',
-    'release_manager','kanban_flow_manager','stakeholder')),
+  role text NOT NULL CHECK (role IN ('product_owner','scrum_master','delivery_lead',
+    'delivery_member','release_manager','agile_coach','rte',
+    'kanban_flow_manager','stakeholder')),
   is_primary boolean NOT NULL DEFAULT false,
   version integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_by uuid REFERENCES public.users (id) ON DELETE SET NULL,
@@ -541,8 +542,11 @@ BEGIN
   END IF;
   cfg := cfg || coalesce(p.agile_board_config, '{}'::jsonb);
   meth := p.delivery_methodology;
-  SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.role, r.is_primary DESC), '[]'::jsonb)
-    INTO roles FROM public.project_methodology_roles r WHERE r.project_id = p.id;
+  SELECT coalesce(jsonb_agg(to_jsonb(r) || jsonb_build_object(
+      'display_name', u.display_name, 'employee_id', u.employee_id)
+      ORDER BY r.role, r.is_primary DESC), '[]'::jsonb)
+    INTO roles FROM public.project_methodology_roles r
+    LEFT JOIN public.users u ON u.id = r.user_id WHERE r.project_id = p.id;
   SELECT coalesce(jsonb_agg(x), '[]'::jsonb) INTO missing
     FROM jsonb_array_elements_text(coalesce(cfg -> 'required_roles', '[]'::jsonb)) x
    WHERE meth IN ('scrum','hybrid')
@@ -979,7 +983,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.agile_board(p_project_id uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE eff jsonb; items jsonb; sprints jsonb; releases jsonb; metrics jsonb;
+DECLARE eff jsonb; items jsonb; sprints jsonb; releases jsonb; metrics jsonb; sites jsonb;
   violations jsonb; burndown jsonb; cfd jsonb; active_sprint uuid;
 BEGIN
   eff := public.methodology_effective_config(p_project_id);
@@ -992,6 +996,9 @@ BEGIN
   SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.target_date NULLS LAST, r.created_at),
            '[]'::jsonb)
     INTO releases FROM public.agile_releases r WHERE r.project_id = p_project_id;
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'site_code', s.site_code,
+      'name', s.name, 'name_ar', s.name_ar) ORDER BY s.site_code), '[]'::jsonb)
+    INTO sites FROM public.sites s WHERE s.project_id = p_project_id;
   SELECT id INTO active_sprint FROM public.agile_sprints
    WHERE project_id = p_project_id AND status = 'active'
    ORDER BY starts_on NULLS LAST, created_at LIMIT 1;
@@ -1049,7 +1056,7 @@ BEGIN
                     GROUP BY 1, 2) e;
   RETURN jsonb_build_object('effective', eff, 'items', items, 'sprints', sprints,
     'releases', releases, 'metrics', metrics, 'wip_violations', violations,
-    'burndown', burndown, 'burnup', burndown, 'cfd', cfd,
+    'burndown', burndown, 'burnup', burndown, 'cfd', cfd, 'sites', sites,
     'active_sprint_id', active_sprint);
 END $$;
 
