@@ -444,14 +444,14 @@ END $$;
 -- Methodology doors. Every write: signed-in actor, project visibility,
 -- reason required, If-Match version, audit row, automation outbox event.
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.methodology_settings_get()
+-- Internal read for the methodology doors: project-visible callers must not
+-- need the settings permission to read their effective config. Only the
+-- definer owner may execute it; the settings door below keeps its check.
+CREATE OR REPLACE FUNCTION public.methodology_settings_read()
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; org public.governance_scope_policies%ROWTYPE; k text; v jsonb;
 BEGIN
-  IF public.app_actor() IS NULL OR NOT (public.app_can('settings', 'view') OR public.app_can('settings', 'edit')) THEN
-    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   cfg := public.methodology_default_config();
   FOR k, v IN SELECT substring(key FROM 13), value FROM public.settings
                WHERE key LIKE 'methodology.%' LOOP
@@ -468,6 +468,34 @@ BEGIN
     cfg := cfg || jsonb_build_object('version', org.version);
   END IF;
   RETURN cfg;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.methodology_settings_get()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL OR NOT (public.app_can('settings', 'view') OR public.app_can('settings', 'edit')) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN public.methodology_settings_read();
+END $$;
+
+-- Recursive merge so a partial project/board config (e.g. only
+-- kanban.wip_limits.in_progress from initiation) never drops the org
+-- swimlanes, service classes, SLA hours or scrum requirements.
+CREATE OR REPLACE FUNCTION public.methodology_config_merge(base jsonb, overlay jsonb)
+RETURNS jsonb LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE k text; v jsonb; out jsonb := coalesce(base, '{}'::jsonb);
+BEGIN
+  IF overlay IS NULL OR jsonb_typeof(overlay) <> 'object' THEN RETURN out; END IF;
+  FOR k, v IN SELECT key, value FROM jsonb_each(overlay) LOOP
+    IF jsonb_typeof(v) = 'object' AND jsonb_typeof(out -> k) = 'object' THEN
+      out := out || jsonb_build_object(k, public.methodology_config_merge(out -> k, v));
+    ELSE
+      out := out || jsonb_build_object(k, v);
+    END IF;
+  END LOOP;
+  RETURN out;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.methodology_settings_save(
@@ -490,7 +518,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed',
       jsonb_build_object('detail', 'methodology settings out of range'));
   END IF;
-  before := public.methodology_settings_get();
+  before := public.methodology_settings_read();
   cfg := (public.methodology_default_config() - 'version') || (p_body - 'version' - 'reason');
   cfg := cfg || jsonb_build_object('workflow_scheme',
     CASE coalesce(cfg ->> 'default_methodology', 'waterfall')
@@ -534,18 +562,18 @@ DECLARE p public.projects%ROWTYPE; gov jsonb; cfg jsonb; roles jsonb;
   meth text; tabs jsonb; missing jsonb; handover jsonb;
 BEGIN
   IF public.app_actor() IS NULL
-     OR NOT public.app_project_visible(p_project_id, 'pmo', 'view') THEN
+     OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'view') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT * INTO p FROM public.projects WHERE id = p_project_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   gov := public.governance_effective_config(p_project_id);
-  cfg := public.methodology_settings_get();
+  cfg := public.methodology_settings_read();
   IF gov -> 'methodology_config' IS NOT NULL
      AND jsonb_typeof(gov -> 'methodology_config') = 'object' THEN
-    cfg := cfg || (gov -> 'methodology_config');
+    cfg := public.methodology_config_merge(cfg, gov -> 'methodology_config');
   END IF;
-  cfg := cfg || coalesce(p.agile_board_config, '{}'::jsonb);
+  cfg := public.methodology_config_merge(cfg, coalesce(p.agile_board_config, '{}'::jsonb));
   meth := p.delivery_methodology;
   SELECT coalesce(jsonb_agg(to_jsonb(r) || jsonb_build_object(
       'display_name', u.display_name, 'employee_id', u.employee_id)
@@ -610,7 +638,7 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); p public.projects%ROWTYPE; cfg jsonb;
   new_meth text; started boolean;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -624,7 +652,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed',
       jsonb_build_object('detail', 'unknown delivery_methodology'));
   END IF;
-  cfg := public.methodology_settings_get();
+  cfg := public.methodology_settings_read();
   started := p.status IN ('active','on_hold','complete')
     OR EXISTS (SELECT 1 FROM public.agile_work_items WHERE project_id = p.id)
     OR EXISTS (SELECT 1 FROM public.agile_sprints WHERE project_id = p.id);
@@ -657,7 +685,7 @@ DECLARE a uuid := public.app_actor(); cur public.agile_work_items%ROWTYPE;
   r public.agile_work_items%ROWTYPE; eff jsonb; lim int; cnt int; mode text;
   new_status text; new_column text;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -796,7 +824,7 @@ DECLARE a uuid := public.app_actor(); cur public.agile_sprints%ROWTYPE;
   r public.agile_sprints%ROWTYPE; committed numeric; completed numeric;
   rolled int; nxt uuid; eff jsonb;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -874,7 +902,7 @@ DECLARE a uuid := public.app_actor(); cur public.agile_releases%ROWTYPE;
   r public.agile_releases%ROWTYPE; eff jsonb; tol numeric; scope_pct numeric;
   meth text; gov_ref text;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -969,7 +997,7 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); cur public.project_methodology_roles%ROWTYPE;
   r public.project_methodology_roles%ROWTYPE;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -1016,7 +1044,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); cur public.project_methodology_roles%ROWTYPE;
 BEGIN
-  IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
@@ -1255,6 +1283,10 @@ BEGIN
   SELECT p.payload INTO payload FROM public.plc22_initiation_packages p
    WHERE p.code = NEW.code ORDER BY p.created_at DESC LIMIT 1;
   meth := payload #>> '{identity,deliveryMethodology}';
+  IF meth IS NULL THEN
+    SELECT default_methodology INTO meth FROM public.governance_scope_policies
+     WHERE scope_type = 'org';
+  END IF;
   IF meth IN ('waterfall','scrum','kanban','hybrid') THEN
     NEW.delivery_methodology := meth;
   END IF;
@@ -1309,6 +1341,24 @@ DO $$ DECLARE fn text; BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', fn);
     END IF;
   END LOOP;
+  FOREACH fn IN ARRAY ARRAY[
+    'public.methodology_settings_read()',
+    'public.methodology_config_merge(jsonb,jsonb)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', fn);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT EXECUTE ON FUNCTION
+      public.app_assignment_project_visible(uuid, text, "PermissionAction")
+      TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION
+      public.app_assignment_project_visible(uuid, text, "PermissionAction")
+      TO sham_app;
+  END IF;
   FOREACH fn IN ARRAY ARRAY[
     'public.agile_work_item_event_trg()',
     'public.agile_work_item_event_after_trg()',

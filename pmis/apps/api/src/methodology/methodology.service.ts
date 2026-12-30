@@ -153,7 +153,7 @@ export class MethodologyService {
 
   async effective(projectId: string) {
     this.uuid(projectId, '/id');
-    await this.access.requireProjectVisible(projectId, 'pmo', 'view');
+    await this.access.requireProjectVisible(projectId, 'dashboard', 'view');
     return this.door.rawDoorR<Versioned>(
       Prisma.sql`SELECT methodology_effective_config(${projectId}::uuid) AS r`);
   }
@@ -162,7 +162,7 @@ export class MethodologyService {
     const etag = parseIfMatch(ifMatch);
     const { reason: why, ...patch } = parse(projectBody, raw);
     this.uuid(projectId, '/id');
-    await this.access.requireProjectVisible(projectId, 'pmo', 'edit');
+    await this.access.requireProjectVisible(projectId, 'dashboard', 'edit');
     await this.stepUp.require(auth);
     return this.door.rawDoorR<Versioned>(
       Prisma.sql`SELECT methodology_project_save(${projectId}::uuid, ${JSON.stringify(patch)}::jsonb, ${why}::text, ${etag}::int) AS r`);
@@ -170,13 +170,13 @@ export class MethodologyService {
 
   async board(projectId: string) {
     this.uuid(projectId, '/id');
-    await this.access.requireProjectVisible(projectId, 'pmo', 'view');
+    await this.access.requireProjectVisible(projectId, 'dashboard', 'view');
     return this.door.rawDoorR<unknown>(Prisma.sql`SELECT agile_board(${projectId}::uuid) AS r`);
   }
 
   private async write<T>(auth: AuthContext, projectId: string, run: () => Promise<T>): Promise<T> {
     this.uuid(projectId, '/id');
-    await this.access.requireProjectVisible(projectId, 'pmo', 'edit');
+    await this.access.requireProjectVisible(projectId, 'dashboard', 'edit');
     await this.stepUp.require(auth);
     return run();
   }
@@ -238,21 +238,21 @@ export class MethodologyService {
   }
 
   async portfolioRollup() {
-    await this.access.requireRegions('pmo', 'view');
+    await this.access.requireRegions('dashboard', 'view');
     return this.door.rawDoorR<unknown>(Prisma.sql`SELECT methodology_portfolio_rollup() AS r`);
   }
 
   async aiSuggestions(projectId: string, raw: unknown) {
     const body = parse(z.object({ scope: z.enum(['project', 'sprint', 'board']).optional() }).strict(), raw ?? {});
     this.uuid(projectId, '/id');
-    await this.access.requireProjectVisible(projectId, 'pmo', 'view');
+    await this.access.requireProjectVisible(projectId, 'dashboard', 'view');
     return this.door.rawDoorR<unknown>(
       Prisma.sql`SELECT methodology_ai_suggestions(${projectId}::uuid, ${JSON.stringify(body)}::jsonb) AS r`);
   }
 
   async absenceCoverage(projectId: string) {
     this.uuid(projectId, '/id');
-    await this.access.requireProjectVisible(projectId, 'pmo', 'view');
+    await this.access.requireProjectVisible(projectId, 'dashboard', 'view');
     return this.door.rawDoorR<unknown>(
       Prisma.sql`SELECT methodology_absence_coverage(${projectId}::uuid) AS r`);
   }

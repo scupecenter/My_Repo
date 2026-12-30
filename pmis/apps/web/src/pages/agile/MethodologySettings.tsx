@@ -41,7 +41,7 @@ export function MethodologySettings() {
       </div>
       <label className="block max-w-sm text-sm">{t('methodology.default_methodology')}
         <Select className="input mt-1 w-full" data-testid="methodology-default" value={v.default_methodology}
-          onChange={(e) => set({ default_methodology: e.target.value as Methodology })}>
+          onChange={(e) => { const m = e.target.value as Methodology; set({ default_methodology: m, workflow_scheme: m === 'waterfall' ? 'waterfall_ms' : m === 'hybrid' ? 'hybrid_stage_gate' : m }); }}>
           {METHODS.map((m) => <option key={m} value={m}>{t(`methodology.${m}`)}</option>)}
         </Select></label>
       {check(t('methodology.hide_irrelevant_tabs'), 'methodology-hide-tabs', v.hide_irrelevant_tabs,
@@ -113,8 +113,7 @@ export function MethodologySettings() {
           <option value="sponsor">{t('methodology.authority_sponsor')}</option>
         </Select></label>
       <label className="block max-w-sm text-sm">{t('methodology.workflow_scheme')}
-        <Select className="input mt-1 w-full" data-testid="methodology-workflow-scheme" value={v.workflow_scheme}
-          onChange={(e) => set({ workflow_scheme: e.target.value })}>
+        <Select className="input mt-1 w-full" data-testid="methodology-workflow-scheme" value={v.workflow_scheme} disabled>
           <option value="waterfall_ms">{t('methodology.scheme_waterfall_ms')}</option>
           <option value="scrum">{t('methodology.scrum')}</option>
           <option value="kanban">{t('methodology.kanban')}</option>

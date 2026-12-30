@@ -119,7 +119,7 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE eff jsonb; rows jsonb;
 BEGIN
   IF public.app_actor() IS NULL
-     OR NOT public.app_project_visible(p_project_id, 'pmo', 'view') THEN
+     OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'view') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
   END IF;
   eff := public.methodology_effective_config(p_project_id);
