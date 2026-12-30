@@ -134,6 +134,8 @@
     "pmis/apps/api/prisma/migrations/4297_automation_flows/migration.sql",
     "pmis/apps/api/prisma/migrations/9672_pmo_automation_registry/migration.sql",
     "pmis/db/sql/4297_automation_flows.sql",
-    "pmis/db/sql/9672_pmo_automation_registry.sql"
+    "pmis/db/sql/9672_pmo_automation_registry.sql",
+    "pmis/db/sql/9999990_automation_actor_gate.sql",
+    "pmis/apps/api/prisma/migrations/9999990_automation_actor_gate/migration.sql"
   ]
 }

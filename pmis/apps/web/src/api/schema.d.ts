@@ -19872,6 +19872,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bi/odata/$metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData v4 CSDL metadata document of the BI feed (0.15.9894)
+         * @description 0.15.9894. The CSDL metadata document (namespace Workspace.Bi, synthetic Int32 key row_id) for the datasets the caller may read. Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Read-only; nothing here writes.
+         */
+        get: operations["getBiODataMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bi/odata/{set}": {
         parameters: {
             query?: never;
@@ -121541,6 +121561,29 @@ export interface operations {
                             url: string;
                         }[];
                     };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiODataMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSDL metadata document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
                 };
             };
             400: components["responses"]["BadRequest"];

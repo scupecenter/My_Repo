@@ -7,6 +7,9 @@ import type { TrustAnchors } from '../common/trust-anchors';
 import { readFileSync } from 'node:fs';
 import { assertTrustBundleForBoot, parseTrustBundle, type TrustBundle } from '../common/release-trust';
 import type { AiOperatorLock } from '../common/operator-lock';
+import type { ScanConfig } from '../common/scan-config';
+
+export type { ScanConfig } from '../common/scan-config';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
@@ -131,15 +134,6 @@ const schema = z.object({
   AI_ACTIONS_COST_CAP_PER_DAY: z.coerce.number().min(0).max(1_000_000_000).optional(),
   AI_ACTIONS_CIRCUIT_BREAKER: z.string().optional(),
 });
-
-export interface ScanConfig {
-  mode: 'off' | 'clamd';
-  socket?: string;
-  host: string;
-  port: number;
-  timeoutMs: number;
-  onFailure: 'fail_closed' | 'fail_open';
-}
 
 interface StorageConfig {
   driver: 's3' | 'local';
