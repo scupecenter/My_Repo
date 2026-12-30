@@ -44,7 +44,10 @@ import {
   CONTRACTORS_CONTROLLERS,
   CONTRACTORS_PROVIDERS,
   JIRA_SYNC_CONTROLLERS,
-  JIRA_SYNC_PROVIDERS,, GOVERNANCE_CONTROLLERS, GOVERNANCE_PROVIDERS } from './modules.generated';
+  JIRA_SYNC_PROVIDERS,
+  GOVERNANCE_CONTROLLERS,
+  GOVERNANCE_PROVIDERS,
+} from './modules.generated';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
 import { Design48DomainController } from './ai-design48/domain.controller';
