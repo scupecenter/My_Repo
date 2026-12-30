@@ -56599,6 +56599,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{id}/methodology/absence-coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Methodology role absence coverage (PMO view)
+         * @description Reports absent required-role holders and their live absence-delegation cover.
+         */
+        get: operations["getProjectMethodologyAbsenceCoverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{id}/methodology/ai-decisions": {
         parameters: {
             query?: never;
@@ -56651,26 +56671,6 @@ export interface paths {
          * @description One project split into stage_gate (WBS nodes and task instances of its sites) and agile (work items) tracks; a linked WBS node or task instance is excluded from the stage_gate track and counted once, weighted, in the agile track. Links are returned by item, by WBS node and by task instance (202612302100).
          */
         get: operations["getProjectMethodologyHybridRollup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/{id}/methodology/absence-coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Methodology role absence coverage (PMO view)
-         * @description Reports absent required-role holders and their live absence-delegation cover.
-         */
-        get: operations["getProjectMethodologyAbsenceCoverage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -186454,6 +186454,51 @@ export interface operations {
             };
         };
     };
+    getProjectMethodologyAbsenceCoverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     postProjectMethodologyAiDecision: {
         parameters: {
             query?: never;
@@ -186551,51 +186596,6 @@ export interface operations {
         };
     };
     getProjectMethodologyHybridRollup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation failed */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getProjectMethodologyAbsenceCoverage: {
         parameters: {
             query?: never;
             header?: never;

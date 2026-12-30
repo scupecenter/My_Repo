@@ -156,7 +156,7 @@
     get:
       tags: [methodology]
       summary: Agile board, sprints, releases and metrics for one project (PMO view)
-      description: Returns work items, sprints, releases, burndown, burnup, CFD, velocity, cycle and lead time, and WIP violations.
+      description: Returns work items, sprints, releases, burndown with ideal line, burnup, cumulative-flow bands, flow metrics, hybrid rollup, velocity, cycle and lead time, and WIP violations (202612302100).
       operationId: getProjectAgileBoard
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -170,7 +170,7 @@
     post:
       tags: [methodology]
       summary: Create an Agile work item (PMO edit, reason, step-up)
-      description: Creates a backlog or board item with optional sprint, release, parent, task and WBS links; Kanban WIP warn/block applies.
+      description: Creates a backlog or board item with optional sprint, release, parent, task and WBS links (same project only, one live item per link); Definition of Ready/Done, Kanban WIP on every configured column, class-of-service rules and sprint capacity apply (202612302100).
       operationId: postProjectAgileWorkItem
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -212,7 +212,7 @@
     post:
       tags: [methodology]
       summary: Create a sprint (PMO edit, reason, step-up)
-      description: Creates a planned or active sprint with goal, dates and capacity.
+      description: Creates a planned or active sprint with goal, dates and capacity; activating requires a Sprint Goal (Scrum/Hybrid) and no other active sprint (202612302100).
       operationId: postProjectAgileSprint
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -231,7 +231,7 @@
     put:
       tags: [methodology]
       summary: Save or close a sprint (PMO edit, reason, step-up, If-Match)
-      description: Closing snapshots velocity, rolls incomplete items over and drafts the retrospective.
+      description: Closing snapshots velocity, carries incomplete items over counted with origin sprint kept, and drafts the retrospective (202612302100).
       operationId: putProjectAgileSprint
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -366,3 +366,217 @@
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
+# arc20-order: 2618
+  /projects/{id}/methodology/ai-decisions:
+    post:
+      tags: [methodology]
+      summary: Record a Human-in-the-Loop decision on a local methodology suggestion (PMO edit, reason, step-up)
+      description: Persists accept/reject with the deciding actor and reason and writes the audit row; the suggestion itself never executes (can_execute stays false) (202612302100).
+      operationId: postProjectMethodologyAiDecision
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2619
+  /projects/{id}/agile/flow-metrics:
+    get:
+      tags: [methodology]
+      summary: Agile flow metrics for one project (PMO view)
+      description: Lead/cycle percentiles, throughput by day, WIP by column against limits, aging WIP against per-class SLA, class-of-service breakdown, velocity average/history, active sprint capacity and cumulative-flow bands reconstructed from the immutable event history (202612302100).
+      operationId: getProjectAgileFlowMetrics
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2620
+  /projects/{id}/methodology/hybrid-rollup:
+    get:
+      tags: [methodology]
+      summary: Hybrid two-track weighted auto-rollup for one project (PMO view)
+      description: One project split into stage_gate (WBS nodes and task instances of its sites) and agile (work items) tracks; a linked WBS node or task instance is excluded from the stage_gate track and counted once, weighted, in the agile track. Links are returned by item, by WBS node and by task instance (202612302100).
+      operationId: getProjectMethodologyHybridRollup
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2622
+  /projects/{id}/methodology/linkage:
+    get:
+      tags: [methodology]
+      summary: Project methodology linkage (PMO view)
+      description: Ceremonies linked to Connect meetings, outputs with absence cover, PAC/DLP/FAC handover batches, custody transfers, governance anchors and unified decisions.
+      operationId: getProjectMethodologyLinkage
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2623
+  /projects/{id}/methodology/ceremonies:
+    post:
+      tags: [methodology]
+      summary: Link a Connect meeting as a methodology ceremony (PMO edit, reason, step-up)
+      description: Links sprint, Kanban, gate, steering, CCB, release handover or waterfall milestone ceremonies to a scheduled Connect meeting.
+      operationId: postProjectMethodologyCeremony
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2624
+  /projects/{id}/methodology/ceremonies/{linkId}/outputs:
+    post:
+      tags: [methodology]
+      summary: Propose a ceremony output (PMO edit, reason, step-up)
+      description: Proposes a decision, risk, change request or action with owner and due date; it stays proposed until a human confirms it.
+      operationId: postProjectMethodologyCeremonyOutput
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2625
+  /projects/{id}/methodology/outputs/{outputId}/confirm:
+    post:
+      tags: [methodology]
+      summary: Human-confirm a ceremony output (PMO edit, reason, step-up, If-Match)
+      description: Explicit human confirmation gate; AI suggestions can never confirm or convert outputs.
+      operationId: postProjectMethodologyOutputConfirm
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: outputId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+# arc20-order: 2626
+  /projects/{id}/methodology/outputs/{outputId}/convert:
+    post:
+      tags: [methodology]
+      summary: Convert a confirmed ceremony output (PMO edit, reason, step-up, If-Match)
+      description: Converts into a meeting decision, risks register entry, CCB change request or owner and due-date task through the one automation outbox.
+      operationId: postProjectMethodologyOutputConvert
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: outputId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+# arc20-order: 2627
+  /projects/{id}/methodology/handover-batches:
+    post:
+      tags: [methodology]
+      summary: Create a PAC, DLP or FAC handover batch (PMO edit, reason, step-up)
+      description: Creates a handover batch over an agile release or stage gate towards O&M.
+      operationId: postProjectMethodologyHandoverBatch
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2628
+  /projects/{id}/methodology/handover-batches/{batchId}:
+    put:
+      tags: [methodology]
+      summary: Save a handover batch (PMO edit, reason, step-up, If-Match)
+      description: Handing over requires every custody transfer accepted and an O&M workflow reference; the linked release flips to handed_over.
+      operationId: putProjectMethodologyHandoverBatch
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+# arc20-order: 2629
+  /projects/{id}/methodology/handover-batches/{batchId}/custody:
+    post:
+      tags: [methodology]
+      summary: Create a custody transfer (PMO edit, reason, step-up)
+      description: Records an asset custody transfer inside a handover batch.
+      operationId: postProjectMethodologyCustody
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2630
+  /projects/{id}/methodology/custody/{custodyId}/accept:
+    post:
+      tags: [methodology]
+      summary: Accept a custody transfer (PMO edit, reason, step-up, If-Match)
+      description: Only the receiving custodian or a settings admin accepts, with explicit human confirmation.
+      operationId: postProjectMethodologyCustodyAccept
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: custodyId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}

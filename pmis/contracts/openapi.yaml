@@ -75648,6 +75648,19 @@ paths:
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
+  /projects/{id}/methodology/absence-coverage:
+    get:
+      tags: [methodology]
+      summary: Methodology role absence coverage (PMO view)
+      description: Reports absent required-role holders and their live absence-delegation cover.
+      operationId: getProjectMethodologyAbsenceCoverage
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
   /projects/{id}/methodology/ai-decisions:
     post:
       tags: [methodology]
@@ -75685,19 +75698,6 @@ paths:
       summary: Hybrid two-track weighted auto-rollup for one project (PMO view)
       description: One project split into stage_gate (WBS nodes and task instances of its sites) and agile (work items) tracks; a linked WBS node or task instance is excluded from the stage_gate track and counted once, weighted, in the agile track. Links are returned by item, by WBS node and by task instance (202612302100).
       operationId: getProjectMethodologyHybridRollup
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
-      responses:
-        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '403': {description: Forbidden}
-        '404': {description: Not found}
-        '422': {description: Validation failed}
-  /projects/{id}/methodology/absence-coverage:
-    get:
-      tags: [methodology]
-      summary: Methodology role absence coverage (PMO view)
-      description: Reports absent required-role holders and their live absence-delegation cover.
-      operationId: getProjectMethodologyAbsenceCoverage
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
