@@ -1,0 +1,270 @@
+# arc20-order: 2539
+  /trust/status:
+    get:
+      tags: [settings]
+      operationId: trustStatus
+      summary: Conditional trust slices status (System Admin screen; sealed secrets never returned)
+      description: 0.15.12524. Key registry by purpose with key_version and rotation alerts, HSM/KMS/PKCS11 provider settings (off unless imposed), verifiable-credential and OAuth settings, and activation-secret presence flags only. No private key material, sealed secret, client secret or hash is returned.
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustStatus'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2540
+  /trust/keys:
+    post:
+      tags: [settings]
+      operationId: trustRegisterKey
+      summary: Register a trust key by purpose (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2541
+  /trust/keys/rotate:
+    post:
+      tags: [settings]
+      operationId: trustRotateKey
+      summary: Rotate a trust key to a new key_version (System Admin, fail-closed probe first)
+      description: Probes the new external key live before any change; on failure nothing changes and there is no local fallback while imposed. The previous active key becomes verify-only for the overlap; key_version increases monotonically per purpose.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRotateInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRotated'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2542
+  /trust/keys/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeKey
+      summary: Revoke a trust key (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRevokeInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRevoked'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2543
+  /trust/oauth/clients:
+    post:
+      tags: [settings]
+      operationId: trustCreateOAuthClient
+      summary: Create an OAuth service client (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientCreated'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2544
+  /trust/oauth/clients/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeOAuthClient
+      summary: Revoke an OAuth service client (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientRevokeInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientRevoked'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2545
+  /trust/oauth/token:
+    post:
+      tags: [settings]
+      operationId: trustOAuthToken
+      summary: OAuth client-credentials token
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTokenInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthToken'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2546
+  /trust/oauth/test:
+    post:
+      tags: [settings]
+      operationId: testTrustOAuth
+      summary: Live OAuth token-signing test (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTestInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTestResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2547
+  /trust/devices/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeDevice
+      summary: Revoke a mobile device (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceRevokeInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceRevoked'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2548
+  /trust/devices/wipe-report:
+    post:
+      tags: [settings]
+      operationId: trustDeviceWipeReport
+      summary: Report a revoked device wipe
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceWipeReportInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceWipeReported'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2549
+  /trust/settings:
+    post:
+      tags: [settings]
+      operationId: saveTrustSettings
+      summary: Save trust activation settings (System Admin; test-before-activation gate)
+      description: Activation is OFF by default in settings_registry (trust.key_provider imposed=false). Sealed secret fields are write-only, never returned; imposing a provider probes every external purpose first and refuses the whole save on failure.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustSettingsInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustStatus'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2550
+  /trust/key-provider/test:
+    post:
+      tags: [settings]
+      operationId: testTrustKeyProvider
+      summary: Live HSM/KMS/PKCS11 connection test (System Admin)
+      description: Draft provider/key_id/endpoint/key_version/secret from the screen or the stored ones; testing never imposes the provider and never returns the secret.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyProviderTestInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyProviderTestResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2551
+  /trust/seal/setup:
+    post:
+      operationId: trustSealSetup
+      summary: Create the one screen-passphrase seal vault
+      responses:
+        '200': {description: Vault created}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2552
+  /trust/seal/unlock:
+    post:
+      operationId: trustSealUnlock
+      summary: Unlock the seal vault (key held in memory only)
+      responses:
+        '200': {description: Unlocked}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2553
+  /trust/seal/lock:
+    post:
+      operationId: trustSealLock
+      summary: Lock the seal vault
+      responses:
+        '200': {description: Locked}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2554
+  /trust/seal/rewrap:
+    post:
+      tags: [settings]
+      operationId: trustSealRewrap
+      summary: Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: 'Re-wrap results with KEK metadata only.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2555
+  /trust/secrets/wipe:
+    post:
+      tags: [settings]
+      operationId: wipeTrustSecret
+      summary: Wipe a sealed trust secret and deactivate its slice (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustSecretWipeInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustSecretWiped'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2556
+  /trust/vc/issue:
+    post:
+      tags: [settings]
+      operationId: issueTrustVc
+      summary: Issue a verifiable credential (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcIssueInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcIssued'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2557
+  /trust/vc/verify:
+    post:
+      tags: [settings]
+      operationId: verifyTrustVc
+      summary: Verify a verifiable credential
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcVerifyInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcVerdict'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2558
+  /trust/vc/test:
+    post:
+      tags: [settings]
+      operationId: testTrustVc
+      summary: Live verifiable-credential test (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

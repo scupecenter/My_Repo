@@ -1,6 +1,51 @@
-import { SETTINGS_CONTROLLERS, SUPPORT_UPDATER_CONTROLLERS, SUPPORT_UPDATER_PROVIDERS } from './settings/settings-controllers.providers';
-import { PERF_UI_CONTROLLERS, PERF_UI_PROVIDERS } from './perf/perf-ui.providers';
-import { CLIENT_SETUP_CONTROLLERS, CLIENT_SETUP_PROVIDERS } from './settings/client-setup.providers';
+// ARC-20 decision: area controller/provider bundles come from the generated
+// registry (tools/checks/gen-modules.mjs) into this one root module -- not
+// per-domain Nest modules, which would reorder the interleaved controller
+// spreads below (route precedence) and encapsulate cross-area DI. A new
+// area adds its own *.providers.ts file, regenerates, and records its
+// mounting position in tools/checks/check-module-mounting.mjs, which proves
+// every bundle is mounted exactly once in the recorded order.
+import {
+  SETTINGS_CONTROLLERS,
+  SUPPORT_UPDATER_CONTROLLERS,
+  SUPPORT_UPDATER_PROVIDERS,
+  PERF_UI_CONTROLLERS,
+  PERF_UI_PROVIDERS,
+  CLIENT_SETUP_CONTROLLERS,
+  CLIENT_SETUP_PROVIDERS,
+  AI_CONTROLLERS,
+  AI_PROVIDERS,
+  BI_CONTROLLERS,
+  BI_PROVIDERS,
+  PMO_REPORTS_CONTROLLERS,
+  PMO_REPORTS_PROVIDERS,
+  REPORTS_CONTROLLERS,
+  REPORTS_PROVIDERS,
+  PMO_BUNDLE_CONTROLLERS,
+  PMO_BUNDLE_PROVIDERS,
+  PMO_EXPORTS_CONTROLLERS,
+  PMO_EXPORTS_PROVIDERS,
+  PMO_FOUNDATION_CONTROLLERS,
+  PMO_FOUNDATION_PROVIDERS,
+  PMO_RISK_CONTROLLERS,
+  PMO_RISK_PROVIDERS,
+  APPROVAL_ENGINE_CONTROLLERS,
+  APPROVAL_ENGINE_PROVIDERS,
+  DESIGN48_AUTOMATION_CONTROLLERS,
+  DESIGN48_AUTOMATION_PROVIDERS,
+  ATTENDANCE_AREA_CONTROLLERS,
+  ATTENDANCE_AREA_PROVIDERS,
+  ERP_SYNC_CONTROLLERS,
+  ERP_SYNC_PROVIDERS,
+  GIS_AREA_CONTROLLERS,
+  GIS_AREA_PROVIDERS,
+  RELATIONS_CONTROLLERS,
+  RELATIONS_PROVIDERS,
+  CONTRACTORS_CONTROLLERS,
+  CONTRACTORS_PROVIDERS,
+  JIRA_SYNC_CONTROLLERS,
+  JIRA_SYNC_PROVIDERS,
+} from './modules.generated';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
 import { Design48DomainController } from './ai-design48/domain.controller';
@@ -13,16 +58,11 @@ import { Design48Ask29Controller } from './ai-design48/ask29.controller';
 import { Design48Ask29Service } from './ai-design48/ask29.service';
 import { Design48FoundationService } from './ai-design48/foundation.service';
 import { DashboardFlowController } from './dashboard/dashboard-flow.controller';
-import { AI_CONTROLLERS, AI_PROVIDERS } from './ai/ai-area.providers';
 import { MaskedFieldsService } from './auth/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
-import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
-import { PMO_REPORTS_CONTROLLERS, PMO_REPORTS_PROVIDERS } from './pmo-reports/pmo-reports.providers';
-import { REPORTS_CONTROLLERS, REPORTS_PROVIDERS } from './reports/reports.providers';
 import { SteeringCommitteeController } from './steering-committee/steering-committee.controller';
 import { SteeringCommitteeService } from './steering-committee/steering-committee.service';
-import { PMO_BUNDLE_CONTROLLERS, PMO_BUNDLE_PROVIDERS, PMO_EXPORTS_CONTROLLERS, PMO_EXPORTS_PROVIDERS, PMO_FOUNDATION_CONTROLLERS, PMO_FOUNDATION_PROVIDERS, PMO_RISK_CONTROLLERS, PMO_RISK_PROVIDERS } from './pmo/pmo-area.providers';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AccessService } from './access/access.service';
 import { KnowledgeBaseController } from './knowledge-base/knowledge-base.controller';
@@ -151,9 +191,7 @@ import { LibraryMenuController } from './library/library.controller';
 import { LibraryMenuService } from './library/library.service';
 import { DbService } from './db/db.service';
 import { DbCallService } from './db/db-call.service';
-import { APPROVAL_ENGINE_CONTROLLERS, APPROVAL_ENGINE_PROVIDERS, DESIGN48_AUTOMATION_CONTROLLERS, DESIGN48_AUTOMATION_PROVIDERS } from './approvals-engine/approval-engine.providers';
 import { EsignController, JiraWebhookController, ReleasesController, ScimController, SlackEventsController, SyncWebhookController, TeamsWebhookController, ZoomWebhookController, GoogleMeetWebhookController } from './integrations/external-integrations.controller';
-import { ATTENDANCE_AREA_CONTROLLERS, ATTENDANCE_AREA_PROVIDERS } from './attendance/attendance-area.providers';
 import { SnagsController } from './qc/snags.controller';
 import { WarehouseStockCardController } from './dashboard/warehouse-stock-card.controller';
 import { SnagsService } from './qc/snags.service';
@@ -201,8 +239,6 @@ import { SsoService } from './sso/sso.service'; // 9632 SSO (OIDC/SAML/SCIM)
 import { InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { ErpFeedController, ErpOpsController } from './integrations/erp.controller'; // 0.15.9569 (own line)
-import { ERP_SYNC_CONTROLLERS, ERP_SYNC_PROVIDERS } from './erp-sync/erp-sync.providers';
-import { JIRA_SYNC_CONTROLLERS, JIRA_SYNC_PROVIDERS } from './jira-sync/jira-sync.module-providers'; // 7230 Jira mirror doors (own line)
 import { ErpIntegrationService } from './integrations/erp.service'; // 0.15.9569 (own line)
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
 import { MarketplaceRequestsService } from './settings/marketplace-requests.service'; // 0.15.5073 (own line)
@@ -234,7 +270,6 @@ import { SettingsChangesService } from './settings/settings-changes.service';
 import { PmoSettingsDigestService } from './settings/pmo-settings-digest.service';
 import { SettingsSystemController } from './settings/settings-system.controller';
 import { SettingsSystemService } from './settings/settings-system.service';
-import { GIS_AREA_CONTROLLERS, GIS_AREA_PROVIDERS } from './gis/gis-area.providers';
 import { MapsGoogleController } from './maps/maps-google.controller';
 import { MapsGoogleService } from './maps/maps-google.service';
 import { MapsGoogleSettingsController } from './settings/maps-google-settings.controller';
@@ -372,7 +407,6 @@ import { CustomFieldsService } from './custom-fields/custom-fields.service';
 import { SiteMasterColumnsController } from './site-master/site-master-columns.controller';
 import { SiteMasterColumnsService } from './site-master/site-master-columns.service';
 import { SiteMasterService } from './site-master/site-master.service';
-import { RELATIONS_CONTROLLERS, RELATIONS_PROVIDERS } from './relations/relations.providers';
 import { EnginesCatalogueController } from './engines/engines-catalogue.controller';
 import { EnginesCatalogueService } from './engines/engines-catalogue.service';
 import { P4cController } from './registers/p4c.controller';
@@ -424,7 +458,6 @@ import { UsersController } from './users/users.controller';
 import { InvitationsController, PublicInvitationsController } from './invitations/invitations.controller';
 import { InvitationsService } from './invitations/invitations.service';
 import { InvitationAcceptPort } from './common/invitation-accept.port';
-import { CONTRACTORS_CONTROLLERS, CONTRACTORS_PROVIDERS } from './contractors/contractors.providers';
 import { UsersRepo } from './me/users.repo';
 import { ApprovalsService } from './workflow/approvals.service';
 import { MyDayService } from './workflow/my-day.service';

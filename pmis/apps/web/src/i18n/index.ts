@@ -22,15 +22,24 @@ void i18n.use(initReactI18next).init({
 });
 
 const loads = new Map<Locale, Promise<void>>();
+const areaLoaders = {
+  ar: import.meta.glob<Record<string, string | Record<string, unknown>>>('./ar/*.json', { import: 'default' }),
+  en: import.meta.glob<Record<string, string | Record<string, unknown>>>('./en/*.json', { import: 'default' }),
+};
+async function loadAreas(l: Locale): Promise<Record<string, string | Record<string, unknown>>> {
+  const parts = await Promise.all(Object.values(areaLoaders[l]).map((load) => load()));
+  return Object.assign({}, ...parts);
+}
 const fullLoaded = new Set<Locale>();
 function loadFull(l: Locale): Promise<void> {
   if (fullLoaded.has(l)) return Promise.resolve();
   let load = loads.get(l);
   if (!load) {
-    load = (l === 'ar'
-      ? import('./ar.json').then((m) => { i18n.addResourceBundle('ar', 'translation', withArabicPlurals(m.default), true, true); })
-      : import('./en.json').then((m) => { i18n.addResourceBundle('en', 'translation', m.default, true, true); })
-    ).then(() => {
+    // ARC-20: the catalogue ships as per-area files (i18n/<lang>/<area>.json,
+    // generated bundle ar.json/en.json is for tests); merge the areas here.
+    load = loadAreas(l).then((bundle) => {
+      i18n.addResourceBundle(l, 'translation', l === 'ar' ? withArabicPlurals(bundle as Record<string, string>) : bundle, true, true);
+    }).then(() => {
       fullLoaded.add(l);
       // The core painted already; announce the fuller bundle so mounted screens re-render with it.
       if ((i18n.language === 'ar' ? 'ar' : 'en') === l) i18n.emit('languageChanged', l);

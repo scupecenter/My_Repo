@@ -1,0 +1,260 @@
+# arc20-order: 940
+  /pmo-finance/cost-classes:
+    get:
+      tags: [templates]
+      operationId: listPmoCostClasses
+      summary: The CapEx/OpEx class of every budget line (0.15.9613)
+      description: 0.15.9613 (migration 9613). Every signed-in user may read it. A line with no row is unclassified.
+      responses:
+        '200':
+          description: The classes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCostClassList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [templates]
+      operationId: setPmoCostClass
+      summary: Set the CapEx/OpEx class of one budget line (reason, audited)
+      description: |
+        0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. `scope` is `site` or `party`, `ref` the site or contractor id, `cost_class` `capex` or `opex`. Audited as `pmo_budget_cost_class_set`. Changing the class never touches the budget itself.
+      x-db-path: pmo07_cost_class_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoCostClassInput'}
+      responses:
+        '200':
+          description: The saved class.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoCostClass'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 941
+  /pmo-finance/funding:
+    get:
+      tags: [templates]
+      operationId: listPmoFunding
+      summary: The external funding sources with their totals (0.15.9613)
+      description: 0.15.9613 (migration 9613). Every signed-in user may read it. Converted totals are null when a rate they need is missing (`rates_missing` says so).
+      responses:
+        '200':
+          description: The funding sources.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFundingList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [templates]
+      operationId: createPmoFunding
+      summary: Record an external funding source (reason, audited)
+      description: |
+        0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. A funder from `external_parties`, a site, a contract register entity id as `contract_ref`, a currency and a committed amount. Audited as `pmo_funding_source_created`.
+      x-db-path: pmo07_funding_create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoFundingInput'}
+      responses:
+        '200':
+          description: The created source.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFundingSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 942
+  /pmo-finance/funding/{id}:
+    put:
+      tags: [templates]
+      operationId: updatePmoFunding
+      summary: Close or reopen a funding source, or change its notes (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. A source is never removed — closing is the way it stops receiving money. Audited as `pmo_funding_source_updated`.
+      x-db-path: pmo07_funding_update
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoFundingUpdateInput'}
+      responses:
+        '200':
+          description: The source after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFundingSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 943
+  /pmo-finance/funding/{id}/disbursements:
+    post:
+      tags: [templates]
+      operationId: addPmoDisbursement
+      summary: Record money received against a funding source (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Only an active source takes money, and never dated in the future. Audited as `pmo_funding_disbursement_added`. Returns the source with its new totals.
+      x-db-path: pmo07_disbursement_add
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoDisbursementInput'}
+      responses:
+        '200':
+          description: The source with its new totals.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFundingSource'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 944
+  /pmo-finance/fx-rates:
+    get:
+      tags: [templates]
+      operationId: listPmoFxRates
+      summary: The FX rates, newest first (0.15.9613)
+      description: 0.15.9613 (migration 9613). Every signed-in user may read them. A superseded rate stays as history.
+      responses:
+        '200':
+          description: The rates.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFxRateList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [templates]
+      operationId: upsertPmoFxRate
+      summary: Add or replace the rate of one pair on one day (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Replacing a rate touches only that day's row. Audited as `pmo_fx_rate_upserted`.
+      x-db-path: pmo07_fx_rate_upsert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoFxRateInput'}
+      responses:
+        '200':
+          description: The saved rate.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoFxRate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 945
+  /pmo-finance/ledger:
+    get:
+      tags: [templates]
+      operationId: listPmoLedger
+      summary: The ledger entries with their derived match status (0.15.9613)
+      description: 0.15.9613 (migration 9613). Rows follow the caller's regions of the Invoices register; `available` is false (no entries) when the caller reads none. `status` filters to `matched`, `partial` or `unmatched`. A zero entry counts as matched.
+      parameters:
+      - {name: status, in: query, required: false, schema: {type: string, enum: [matched, partial, unmatched]}}
+      responses:
+        '200':
+          description: The ledger.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLedgerList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 946
+  /pmo-finance/ledger/entries:
+    post:
+      tags: [templates]
+      operationId: addPmoLedgerEntry
+      summary: Add a ledger entry (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. One entry per source and reference; the amount is signed and never zero. Audited as `pmo_ledger_entry_added`.
+      x-db-path: pmo07_ledger_entry_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLedgerEntryInput'}
+      responses:
+        '200':
+          description: The created entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLedgerEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 947
+  /pmo-finance/ledger/entries/{entryId}/matches:
+    post:
+      tags: [templates]
+      operationId: matchPmoLedgerEntry
+      summary: Match a ledger entry to an invoice (reason, audited)
+      description: |
+        0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. The matched amount is in the entry currency. The invoice must be current and not Cancelled; the matched amount follows the sign of the entry and the matched total never passes the entry amount; when matching is required the matched amount must equal the invoice amount converted to the entry currency within the tolerance, and a missing rate refuses the match (`missing_rate`). Audited as `pmo_ledger_match_created`. Returns the entry with its new status.
+      x-db-path: pmo07_ledger_match
+      parameters:
+      - {name: entryId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLedgerMatchInput'}
+      responses:
+        '200':
+          description: The entry with its new status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLedgerEntry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 948
+  /pmo-finance/ledger/matches/{matchId}/unmatch:
+    post:
+      tags: [templates]
+      operationId: unmatchPmoLedgerMatch
+      summary: Remove a ledger match (reason, audited)
+      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. Only the match row goes — the entry and the invoice stay exactly as they were. Audited as `pmo_ledger_match_removed`.
+      x-db-path: pmo07_ledger_unmatch
+      parameters:
+      - {name: matchId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoLedgerUnmatchInput'}
+      responses:
+        '200':
+          description: The removed match.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoLedgerUnmatchResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 949
+  /pmo-finance/ledger/reconciliation:
+    get:
+      tags: [templates]
+      operationId: getPmoLedgerReconciliation
+      summary: The ledger reconciliation as of a date (0.15.9613)
+      description: 0.15.9613 (migration 9613). Counts and amounts per currency, the totals, and the unmatched entries (at most 50). The caller needs a region of the Invoices register; `available` is false when the caller reads none. Read only.
+      parameters:
+      - {name: as_of, in: query, required: false, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The reconciliation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReconciliation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

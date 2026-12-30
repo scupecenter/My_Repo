@@ -24,7 +24,6 @@ import { Pmo14ReadinessController } from '../pmo14/pmo14-readiness.controller';
 import { Pmo14ReadinessService } from '../pmo14/pmo14-readiness.service';
 import { SalesReadinessController } from '../sales-readiness/sales-readiness.controller';
 import { SalesReadinessService } from '../sales-readiness/sales-readiness.service';
-import { DbDoorService } from '../platform/db-door';
 import { PmoRiskAppetiteController, PmoRiskController, PmoRiskResponseController } from '../pmo-risk/pmo-risk.controller';
 import { PmoRiskService } from '../pmo-risk/pmo-risk.service';
 import { PmoPredictiveController } from '../pmo-predictive/pmo-predictive.controller';
@@ -47,7 +46,7 @@ export const PMO_BUNDLE_CONTROLLERS = [
 ];
 export const PMO_BUNDLE_PROVIDERS = [
   PmoPathService, PlcSurfaces15Service, PlcCreation22Service, PlcFoundation28Service, Plc32Service,
-  PmoGovernanceService, RolloutPlanService, PmoBaselineService, DbDoorService, SalesReadinessService,
+  PmoGovernanceService, RolloutPlanService, PmoBaselineService, SalesReadinessService,
   PmoFeaturesService, Pmo14ReadinessService,
 ];
 export const PMO_EXPORTS_CONTROLLERS = [PmoExportsController];

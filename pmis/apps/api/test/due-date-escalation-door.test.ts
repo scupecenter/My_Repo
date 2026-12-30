@@ -32,7 +32,8 @@ describe('due date escalation door (9886)', () => {
     const r = await put({ overdue_days: [2, 5], quiet_start: 23 }, cur.body.version);
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ enabled: false, overdue_days: [2, 5], quiet_start: 23, version: cur.body.version + 1 });
-    const tick = await db.query(`SELECT position('due_date_escalation_scan' IN pg_get_functiondef('public.notif_policy_tick(timestamptz)'::regprocedure)) > 0 AS wired`);
+    // ARC-19 wrap: the tick body may live in notif_policy_tick_arc19_core.
+    const tick = await db.query(`SELECT position('due_date_escalation_scan' IN pg_get_functiondef(coalesce(to_regprocedure('public.notif_policy_tick_arc19_core(timestamptz)'), 'public.notif_policy_tick(timestamptz)'::regprocedure))) > 0 AS wired`);
     expect(tick.rows[0].wired).toBe(true);
     const scan = await db.query(`SELECT due_date_escalation_scan() AS n`);
     expect(scan.rows[0].n).toBe(0); // still off: the hourly scan writes nothing

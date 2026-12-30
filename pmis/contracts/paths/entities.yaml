@@ -1,0 +1,106 @@
+# arc20-order: 1275
+  /entities/{kind}/{id}/page:
+    get:
+      tags: [registers]
+      operationId: getEntityPage
+      summary: The page of any kind of record in the entity catalogue (0.15.1194)
+      description: |
+        0.15.1194 (LH-9). Read only. Needs the view right and region of the record's own module (404 otherwise). `link_groups` are the links of the link store grouped by the kind (and register) of the other end, only links whose two ends the caller can read and whose module and region the caller holds; `hidden` counts the ends left out. `related` is the same as `GET /entities/{kind}/{id}/related` and is empty for a kind that has none.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1276
+  /entities/{kind}/{id}/related:
+    get:
+      tags: [registers]
+      operationId: listEntityRelated
+      summary: The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
+      description: |
+        0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
+        group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
+        `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, groups]
+                properties:
+                  kind: { type: string }
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      required: [group, register_key, count, truncated, items]
+                      properties:
+                        group: { type: string, enum: [register, task, snag, document, warehouse_movement] }
+                        register_key: { type: [string, 'null'] }
+                        count: { type: integer }
+                        truncated: { type: boolean }
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, title, state, href]
+                            properties:
+                              id: { type: string }
+                              title: { type: string }
+                              state: { type: [string, 'null'] }
+                              href: { type: [string, 'null'] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1277
+  /entities/{kind}/{id}/impact:
+    get:
+      tags: [registers]
+      operationId: getEntityImpact
+      summary: Relationship and trigger impact before editing a record
+      description: |
+        Read only; nothing is stored and no second engine or table is used. Multi-level relationship paths (depth 1 to 5, cycle-safe, capped)
+        over the existing related readers, the link_triggers and automation_flows touching the involved registers, and an optional value
+        trace when field and value are given, from the source field through link triggers to automation flows. Permissions are inherited
+        from the related readers: a record the caller may not read never appears, with its paths.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: depth, in: query, schema: {type: integer, minimum: 1, maximum: 5, default: 3}}
+      - {name: field, in: query, schema: {type: string, pattern: '^[a-z][a-z0-9_]{0,40}$'}}
+      - {name: value, in: query, schema: {type: string, maxLength: 200}}
+      responses:
+        '200':
+          description: The impact view.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, id, depth, truncated, registers, paths, link_triggers, automation_flows, trace]
+                properties:
+                  kind: { type: string }
+                  id: { type: string, format: uuid }
+                  depth: { type: integer }
+                  truncated: { type: boolean }
+                  registers: { type: array, items: { type: string } }
+                  paths: { type: array, items: { type: object } }
+                  link_triggers: { type: array, items: { type: object } }
+                  automation_flows: { type: array, items: { type: object } }
+                  trace: { type: array, items: { type: object } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

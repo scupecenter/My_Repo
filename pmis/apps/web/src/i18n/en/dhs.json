@@ -1,0 +1,26 @@
+{
+  "dhs": {
+    "change_days": "Recent changes window (days)",
+    "change_days_note": "How far back the Data hub counts a change as recent.",
+    "title": "Data hub settings",
+    "widgets_title": "Landing page widgets",
+    "widgets_note": "Choose what the Data hub landing page shows. A hidden widget is only hidden; its page stays in the menu.",
+    "widget_quick_bar": "Quick template download bar",
+    "widget_batches": "Batches needing action",
+    "widget_template_changes": "Template changes",
+    "widget_recent": "Recent uploads and exports",
+    "widget_health": "Data health",
+    "widget_admin": "Admin section (System Admin only)",
+    "badge": "Show the count badge on Uploads & batches",
+    "views_title": "Default view of each page",
+    "views_note": "The first view people see. A person can pick another view on the page; it is kept on their device.",
+    "screen_templates": "Templates",
+    "screen_uploads": "Uploads & batches",
+    "screen_exports": "Exports",
+    "screen_master_import": "Master import & comparison",
+    "view_cards": "Cards",
+    "view_rows": "Rows",
+    "view_table": "Table",
+    "view_compact": "Compact list"
+  }
+}

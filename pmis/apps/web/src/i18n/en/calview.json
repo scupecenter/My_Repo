@@ -1,0 +1,16 @@
+{
+  "calview": {
+    "views": "View",
+    "view_month": "Month",
+    "view_week": "Week",
+    "view_day": "Day",
+    "view_agenda": "Agenda",
+    "agenda_empty": "Nothing dated in this month.",
+    "title": "Calendar",
+    "prev": "Previous month",
+    "next": "Next month",
+    "undated": "{{n}} with no date",
+    "field": "Date field",
+    "no_columns": "No date field is defined for this screen."
+  }
+}

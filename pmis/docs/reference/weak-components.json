@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 821,
+    "tables": 829,
     "staticForeignKeys": 1308,
     "closureForeignKeys": 160,
     "static": {
-      "components": 177,
+      "components": 185,
       "largest": 624,
-      "singletons": 160
+      "singletons": 168
     },
     "runtime": {
-      "components": 150,
+      "components": 158,
       "largest": 661,
-      "singletons": 139
+      "singletons": 147
     }
   },
   "mergedByClosure": [
@@ -1310,6 +1310,62 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "mail outbox attachment rows; mail_id references the mail outbox door, no typed *_id binds to a confirmed parent table in the static graph, retained with the mail domain"
+    },
+    {
+      "tables": [
+        "cat_enum_item"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+    },
+    {
+      "tables": [
+        "cat_ops_limit"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+    },
+    {
+      "tables": [
+        "cat_reset_table"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+    },
+    {
+      "tables": [
+        "cat_rls_classification"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+    },
+    {
+      "tables": [
+        "cat_setting_key"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+    },
+    {
+      "tables": [
+        "cat_table_grant"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+    },
+    {
+      "tables": [
+        "cat_ui_feature"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
+    },
+    {
+      "tables": [
+        "engine_step"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "ARC-03/ARC-20 conflict-prevention catalogue/engine registry (carrier #4536); keyed by code/name through its writing door, no typed parent register"
     },
     {
       "tables": [
