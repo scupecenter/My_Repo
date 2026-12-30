@@ -491,7 +491,7 @@ BEGIN
           CASE coalesce(p_body ->> 'default_methodology', 'waterfall')
             WHEN 'waterfall' THEN 'waterfall_ms'
             WHEN 'hybrid' THEN 'hybrid_stage_gate'
-            ELSE coalesce(p_body ->> 'default_methodology', 'waterfall') END THEN
+            ELSE coalesce(p_body ->> 'default_methodology', 'waterfall') END END THEN
     PERFORM public.wf_err('validation_failed',
       jsonb_build_object('detail', 'methodology settings out of range'));
   END IF;
