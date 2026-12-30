@@ -24,7 +24,7 @@ DROP POLICY IF EXISTS settings_credential_rotations_admin ON public.settings_cre
 -- 162125031099: role "sham_migrator" does not exist).
 DO $$ DECLARE roles text; BEGIN
   SELECT string_agg(quote_ident(r), ', ') INTO roles
-    FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','pmis_migrator','sham_reset_owner','pmis_reset_owner','sham_definer','pmis_definer','sham_identity_owner','pmis_identity_owner']) AS r
+    FROM unnest(ARRAY['sham_app','pmis_app','sham_migrator','sham_reset_owner','sham_definer','sham_identity_owner']) AS r
     JOIN pg_roles ON rolname = r;
   IF roles IS NOT NULL THEN
     EXECUTE format('CREATE POLICY settings_credential_rotations_admin ON public.settings_credential_rotations FOR ALL TO %s USING (public.app_actor_is_system_admin()) WITH CHECK (public.app_actor_is_system_admin())', roles);
@@ -115,11 +115,25 @@ BEGIN
   END IF;
 END $$;
 
+-- ARC-03 catalogue row (carrier #4536 union): when the cat_* catalogue
+-- exists, declare the keep decision as a row as well; on a fresh replay
+-- 12930 runs before 99999991 creates it, so this is guarded and the
+-- data_reset_plan keep-list entry above remains the operative declaration
+-- until data_reset_plan reads cat_reset_table.
+DO $$
+BEGIN
+  IF to_regclass('public.cat_reset_table') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert(
+      'settings_credential_rotations', 'keep', NULL, NULL, 0, NULL,
+      '12930: SET-05 rotation closure state over append-only audit rows; reset keeps it');
+  END IF;
+END $$;
+
 -- The reset role must hold SELECT and UPDATE on every KEEP table
 -- (data_reset_core coverage check; 10961 pattern), for whichever reset
 -- roles this install carries (12930 replays before the sham roles exist).
 DO $$ DECLARE r text; BEGIN
-  FOREACH r IN ARRAY ARRAY['pmis_reset_owner', 'sham_reset_owner'] LOOP
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT SELECT, UPDATE ON public.settings_credential_rotations TO %I', r);
     END IF;
