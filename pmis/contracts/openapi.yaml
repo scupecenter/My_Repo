@@ -27131,21 +27131,6 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-  /bi/odata/$metadata:
-    get:
-      tags: [reports]
-      operationId: getBiODataMetadata
-      summary: The OData v4 CSDL metadata document of the BI feed (0.15.9894)
-      description: 0.15.9894. The CSDL metadata document (namespace Workspace.Bi, synthetic Int32 key row_id) for the datasets the caller may read. Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Read-only; nothing here writes.
-      responses:
-        '200':
-          description: The CSDL metadata document.
-          content:
-            application/xml:
-              schema: {type: string}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /bi/odata/{set}:
     get:
       tags: [reports]
@@ -74643,6 +74628,21 @@ paths:
       summary: Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
       responses:
         '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata/$metadata:
+    get:
+      tags: [reports]
+      operationId: getBiODataMetadata
+      summary: The OData v4 CSDL metadata document of the BI feed (0.15.9894)
+      description: 0.15.9894. The CSDL metadata document (namespace Workspace.Bi, synthetic Int32 key row_id) for the datasets the caller may read. Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Read-only; nothing here writes.
+      responses:
+        '200':
+          description: The CSDL metadata document.
+          content:
+            application/xml:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 components:
