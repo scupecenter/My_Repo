@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PMO_COPILOT_TEMPLATES, copilotPrompt } from './pmoCommandCenter';
+import { PMO_COPILOT_TEMPLATES, assistantPrompt } from './pmoCommandCenter';
 
-describe('PMO Copilot templates', () => {
+describe('PMO Assistant templates', () => {
   it('ships exactly the four proposal-only templates', () => {
     expect(PMO_COPILOT_TEMPLATES.map((t) => t.key)).toEqual([
       'steering_meeting', 'gate_evidence', 'delay_causes', 'portfolio_change_impact',
@@ -10,9 +10,9 @@ describe('PMO Copilot templates', () => {
   });
   it('forbids writing, approving, executing and sending in both languages', () => {
     for (const template of PMO_COPILOT_TEMPLATES) {
-      expect(copilotPrompt(template, 'en', 'PRJ-1')).toContain('Writing, approving, executing and sending are forbidden');
-      expect(copilotPrompt(template, 'ar', 'PRJ-1')).toContain('ممنوع الكتابة والاعتماد والتنفيذ والإرسال');
-      expect(copilotPrompt(template, 'en', 'PRJ-1')).toContain('Focus: PRJ-1');
+      expect(assistantPrompt(template, 'en', 'PRJ-1')).toContain('Writing, approving, executing and sending are forbidden');
+      expect(assistantPrompt(template, 'ar', 'PRJ-1')).toContain('ممنوع الكتابة والاعتماد والتنفيذ والإرسال');
+      expect(assistantPrompt(template, 'en', 'PRJ-1')).toContain('Focus: PRJ-1');
     }
   });
 });
