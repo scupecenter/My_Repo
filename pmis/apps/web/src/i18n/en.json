@@ -18297,7 +18297,19 @@
     "alerts_open_zero": "No open alerts",
     "alerts_open_two": "{{count}} open alerts",
     "alerts_open_few": "{{count}} open alerts",
-    "alerts_open_many": "{{count}} open alerts"
+    "alerts_open_many": "{{count}} open alerts",
+    "rs_title": "Release signing",
+    "rs_note": "REPLACE is a temporary unsigned draft until the first production release, conditional on complete signing, offline-vault custody and tests. The private key never enters this system; only the public fingerprint and trust-bundle state are recorded.",
+    "rs_mode": "Mode",
+    "rs_unsigned_draft": "Unsigned draft (temporary REPLACE)",
+    "rs_signed": "Signed",
+    "rs_embedded": "Embedded public key",
+    "rs_bundle": "Trust bundle version",
+    "rs_key": "Active key id",
+    "rs_rotation": "Rotation days",
+    "rs_fingerprint": "Public key SHA-256 fingerprint",
+    "rs_saved": "Release signing saved",
+    "rs_confirm": "Save the public release-signing state? Signed mode is refused while the key is REPLACE or the bundle is empty."
   },
   "mfa_banner": {
     "title": "Two-factor is off for your administrator account.",

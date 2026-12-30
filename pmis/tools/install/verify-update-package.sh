@@ -85,6 +85,9 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PUBLIC_KEY="$SCRIPT_DIR/trusted-update-key.pub"
 TEST_PUBLIC_KEY=""
+TRUST_BUNDLE="$SCRIPT_DIR/trust-bundle.json"
+TEST_TRUST_BUNDLE=""
+INSTALLED_BUNDLE_VERSION="${SHAM_INSTALLED_TRUST_BUNDLE_VERSION:-0}"
 INSTALLED_VERSION="${SHAM_INSTALLED_VERSION:-}"
 PACKAGE_DIR="" MANIFEST="" SIGNATURE="" ARTIFACT="" VERIFIED_COMMIT_OUT=""
 
@@ -113,6 +116,8 @@ while [[ $# -gt 0 ]]; do
     --installed-version)   INSTALLED_VERSION="${2:-}"; shift 2 ;;
     --verified-commit-out) VERIFIED_COMMIT_OUT="${2:-}"; shift 2 ;;
     --test-public-key)     TEST_PUBLIC_KEY="${2:-}"; shift 2 ;;
+    --test-trust-bundle)   TEST_TRUST_BUNDLE="${2:-}"; shift 2 ;;
+    --installed-trust-bundle-version) INSTALLED_BUNDLE_VERSION="${2:-}"; shift 2 ;;
     --public-key|--require-signed)
       fail_usage "$1 is not accepted: the vendor key embedded at packaging beside this script is the only trust root and verification cannot be disabled. For tests use SHAM_VERIFY_TEST_MODE=1 with --test-public-key; test results never reach an install." ;;
     -h|--help)             usage; exit 0 ;;
@@ -121,6 +126,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 TEST_MODE=0
+if [[ -n "$TEST_TRUST_BUNDLE" ]]; then
+  [[ "${SHAM_VERIFY_TEST_MODE:-}" == "1" ]] \
+    || fail_usage "--test-trust-bundle requires the explicit SHAM_VERIFY_TEST_MODE=1; a test bundle can never be substituted on the install path."
+  TRUST_BUNDLE="$TEST_TRUST_BUNDLE"
+fi
 if [[ -n "$TEST_PUBLIC_KEY" ]]; then
   [[ "${SHAM_VERIFY_TEST_MODE:-}" == "1" ]] \
     || fail_usage "--test-public-key requires the explicit SHAM_VERIFY_TEST_MODE=1; a test key can never be substituted on the install path."
@@ -236,8 +246,9 @@ if ! python3 - "$SNAP_MANIFEST" > "$FIELDS_FILE" <<'PY'
 import json, sys
 
 KNOWN = ("package_ref", "from_version", "to_version",
-         "artifact_sha256", "signing_key_fingerprint", "commit")
-REQUIRED = tuple(k for k in KNOWN if k != "from_version")
+         "artifact_sha256", "signing_key_fingerprint", "commit",
+         "signing_key_id", "trust_bundle_version")
+REQUIRED = tuple(k for k in KNOWN if k not in ("from_version", "signing_key_id", "trust_bundle_version"))
 
 def no_duplicates(pairs):
     obj = {}
@@ -272,7 +283,7 @@ then
   exit 17
 fi
 mapfile -d '' -t FIELDS < "$FIELDS_FILE"
-[[ "${#FIELDS[@]}" -eq 6 ]] \
+[[ "${#FIELDS[@]}" -eq 8 ]] \
   || { echo "ERROR INVALID_MANIFEST: could not read the six manifest fields from $MANIFEST" >&2; exit 17; }
 PACKAGE_REF="${FIELDS[0]}"
 FROM_VERSION="${FIELDS[1]}"
@@ -280,6 +291,8 @@ TO_VERSION="${FIELDS[2]}"
 ARTIFACT_SHA256="${FIELDS[3]}"
 MANIFEST_FINGERPRINT="${FIELDS[4]}"
 PACKAGE_COMMIT="${FIELDS[5]}"
+SIGNING_KEY_ID="${FIELDS[6]}"
+MANIFEST_BUNDLE_VERSION="${FIELDS[7]:-0}"
 
 for pair in "package_ref:$PACKAGE_REF" "to_version:$TO_VERSION" \
             "artifact_sha256:$ARTIFACT_SHA256" "signing_key_fingerprint:$MANIFEST_FINGERPRINT" "commit:$PACKAGE_COMMIT"; do
@@ -320,6 +333,56 @@ if [[ "$MANIFEST_FINGERPRINT" != "$KEY_FINGERPRINT" ]]; then
   echo "Refusing update: the package does not come from the trusted vendor key." >&2
   exit 12
 fi
+
+# --- 4b. ARC-21 trust bundle: public registry, fail-closed, anti-rollback ---
+# trust-bundle.json next to this script is the only public registry on the
+# install path (key_id/public/status active|retired|revoked/not_before/
+# expires_at). Empty bundle, REPLACE, revoked/retired/expired/not-yet-valid
+# key and bundle rollback are refused. Test bundle only in explicit test mode.
+if ! snapshot "$TRUST_BUNDLE" "$SNAP_DIR/trust-bundle.json"; then
+  echo "ERROR EMPTY_BUNDLE: trust bundle not found: $TRUST_BUNDLE (fail-closed)" >&2; exit 16
+fi
+python3 - "$SNAP_DIR/trust-bundle.json" "$KEY_FINGERPRINT" "$SIGNING_KEY_ID" "$MANIFEST_BUNDLE_VERSION" "$INSTALLED_BUNDLE_VERSION" <<'PYEOF'
+import json, sys, datetime, hashlib, subprocess, tempfile, os
+bundle_path, fingerprint, key_id, manifest_bv, installed_bv = sys.argv[1:6]
+try:
+    bundle = json.load(open(bundle_path))
+    keys = bundle["keys"]; bv = int(bundle["bundle_version"])
+except Exception:
+    print("ERROR EMPTY_BUNDLE: trust-bundle.json is invalid (fail-closed)", file=sys.stderr); sys.exit(16)
+if not keys:
+    print("ERROR EMPTY_BUNDLE: trust bundle is empty; production refuses unsigned/unverifiable packages (fail-closed)", file=sys.stderr); sys.exit(16)
+if bv < int(installed_bv or 0):
+    print("ERROR BUNDLE_ROLLBACK: trust bundle older than installed bundle (anti-rollback)", file=sys.stderr); sys.exit(13)
+if int(manifest_bv or 0) > bv:
+    print("ERROR BUNDLE_TOO_OLD: package needs a newer trust bundle", file=sys.stderr); sys.exit(16)
+now = datetime.datetime.now(datetime.timezone.utc)
+def parse(d): return datetime.datetime.fromisoformat(d.replace("Z", "+00:00"))
+matched = None
+for k in keys:
+    pem = k.get("public_key_pem", "")
+    if "REPLACE" in pem: continue
+    with tempfile.NamedTemporaryFile("w", delete=False) as fh:
+        fh.write(pem); tmp = fh.name
+    try:
+        der = subprocess.run(["openssl", "pkey", "-pubin", "-in", tmp, "-outform", "DER"], capture_output=True).stdout
+    finally:
+        os.unlink(tmp)
+    if hashlib.sha256(der).hexdigest() == fingerprint and (not key_id or k.get("key_id") == key_id):
+        matched = k; break
+if matched is None:
+    print("ERROR WRONG_KEY: signing key is not an active trust-bundle entry (or REPLACE)", file=sys.stderr); sys.exit(12)
+if matched.get("status") == "revoked":
+    print("ERROR REVOKED_KEY: signing key is revoked", file=sys.stderr); sys.exit(12)
+if matched.get("status") != "active":
+    print("ERROR RETIRED_KEY: signing key is retired", file=sys.stderr); sys.exit(12)
+if now < parse(matched["not_before"]):
+    print("ERROR KEY_NOT_YET_VALID: signing key is not yet valid", file=sys.stderr); sys.exit(12)
+if now >= parse(matched["expires_at"]):
+    print("ERROR EXPIRED_KEY: signing key is expired", file=sys.stderr); sys.exit(12)
+PYEOF
+bundle_rc=$?
+[[ $bundle_rc -eq 0 ]] || exit $bundle_rc
 
 # --- 5. Ed25519 signature over the exact manifest snapshot bytes -------------
 if ! openssl pkeyutl -verify -pubin -inkey "$SNAP_KEY" -rawin \

@@ -73,13 +73,21 @@ bash "$SIGN" --private-key "$PRIV" \
   || { echo "FAIL: sign-update-package.sh"; exit 1; }
 
 # Test-mode verification against the throwaway key (never an install).
-verify() { env SHAM_VERIFY_TEST_MODE=1 bash "$VERIFY" --package "$1" --installed-version "$2" --test-public-key "$3"; }
+# ARC-21 trust bundle for the throwaway key (public registry only).
+python3 - "$PUB" "$TMP/trust-bundle.json" active 2099-01-01T00:00:00Z <<'PYEOF'
+import json, sys
+pem = open(sys.argv[1]).read()
+json.dump({"bundle_version": 1, "keys": [{"key_id": "vendor-test", "public_key_pem": pem,
+  "status": sys.argv[3], "not_before": "2020-01-01T00:00:00Z", "expires_at": sys.argv[4]}]}, open(sys.argv[2], "w"))
+PYEOF
+BUNDLE="$TMP/trust-bundle.json"
+verify() { env SHAM_VERIFY_TEST_MODE=1 bash "$VERIFY" --package "$1" --installed-version "$2" --test-public-key "$3" --test-trust-bundle "$BUNDLE"; }
 
 # --- happy path ---------------------------------------------------------------
 expect "valid signed package verifies in explicit test mode" 0 "OK VERIFIED (TEST MODE" \
   verify "$TMP/pkg" 1.3.0 "$PUB"
 expect "installed version via environment" 0 "OK VERIFIED (TEST MODE" \
-  env SHAM_VERIFY_TEST_MODE=1 SHAM_INSTALLED_VERSION=1.3.0 bash "$VERIFY" --package "$TMP/pkg" --test-public-key "$PUB"
+  env SHAM_VERIFY_TEST_MODE=1 SHAM_INSTALLED_VERSION=1.3.0 bash "$VERIFY" --package "$TMP/pkg" --test-public-key "$PUB" --test-trust-bundle "$BUNDLE"
 
 # --- unsigned -----------------------------------------------------------------
 cp -r "$TMP/pkg" "$TMP/pkg-unsigned"; rm "$TMP/pkg-unsigned/manifest.json.sig"
@@ -132,7 +140,7 @@ expect "placeholder + SHAM_REQUIRE_SIGNED_UPDATES=0 refused, not verified" 2 "ca
   env SHAM_REQUIRE_SIGNED_UPDATES=0 bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0
 expect "SHAM_REQUIRE_SIGNED_UPDATES=0 refused even for a valid package" 2 "cannot be disabled" \
   env SHAM_VERIFY_TEST_MODE=1 SHAM_REQUIRE_SIGNED_UPDATES=0 bash "$VERIFY" \
-    --package "$TMP/pkg" --installed-version 1.3.0 --test-public-key "$PUB"
+    --package "$TMP/pkg" --installed-version 1.3.0 --test-public-key "$PUB" --test-trust-bundle "$BUNDLE"
 expect "--require-signed flag refused" 2 "not accepted" \
   bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0 --require-signed 0
 
@@ -142,10 +150,10 @@ expect "SHAM_TRUSTED_UPDATE_KEY environment override refused" 2 "only trust root
 expect "--public-key flag refused" 2 "not accepted" \
   bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0 --public-key "$PUB"
 expect "--test-public-key without explicit test mode refused" 2 "SHAM_VERIFY_TEST_MODE=1" \
-  bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0 --test-public-key "$PUB"
+  bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0 --test-public-key "$PUB" --test-trust-bundle "$BUNDLE"
 expect "test mode cannot produce a verified commit for an install" 2 "refused in test mode" \
   env SHAM_VERIFY_TEST_MODE=1 bash "$VERIFY" --package "$TMP/pkg" \
-    --installed-version 1.3.0 --test-public-key "$PUB" \
+    --installed-version 1.3.0 --test-public-key "$PUB" --test-trust-bundle "$BUNDLE" \
     --verified-commit-out "$TMP/verified-commit"
 check "no verified-commit file was produced by the test verification" \
   test ! -e "$TMP/verified-commit"
@@ -153,7 +161,7 @@ check "no verified-commit file was produced by the test verification" \
 # --- unknown installed version: always refused ---------------------------------
 expect "unknown installed version refused" 19 "MISSING_INSTALLED_VERSION" \
   env -u SHAM_INSTALLED_VERSION SHAM_VERIFY_TEST_MODE=1 bash "$VERIFY" \
-    --package "$TMP/pkg" --test-public-key "$PUB"
+    --package "$TMP/pkg" --test-public-key "$PUB" --test-trust-bundle "$BUNDLE"
 
 # --- commit binding: a package without a valid commit is refused --------------
 expect "signing without a commit refused" 2 "commit" \
@@ -286,6 +294,27 @@ else
 fi
 check "private key unchanged after every refused overwrite/copy attempt" \
   bash -c "test \"\$(sha256sum '$PRIV' | awk '{print \$1}')\" = '$PRIV_HASH_BEFORE'"
+
+# --- ARC-21 bundle refusals: empty, revoked, expired, rollback ---------------
+printf '{"bundle_version":0,"keys":[]}' > "$TMP/empty-bundle.json"
+expect "empty trust bundle refused fail-closed" 16 "EMPTY_BUNDLE" \
+  env SHAM_VERIFY_TEST_MODE=1 bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0 --test-public-key "$PUB" --test-trust-bundle "$TMP/empty-bundle.json"
+python3 - "$PUB" "$TMP/revoked-bundle.json" revoked 2099-01-01T00:00:00Z <<'PYEOF'
+import json, sys
+json.dump({"bundle_version": 1, "keys": [{"key_id": "vendor-test", "public_key_pem": open(sys.argv[1]).read(),
+  "status": sys.argv[3], "not_before": "2020-01-01T00:00:00Z", "expires_at": sys.argv[4]}]}, open(sys.argv[2], "w"))
+PYEOF
+expect "revoked bundle key refused" 12 "REVOKED_KEY" \
+  env SHAM_VERIFY_TEST_MODE=1 bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0 --test-public-key "$PUB" --test-trust-bundle "$TMP/revoked-bundle.json"
+python3 - "$PUB" "$TMP/expired-bundle.json" active 2020-06-01T00:00:00Z <<'PYEOF'
+import json, sys
+json.dump({"bundle_version": 1, "keys": [{"key_id": "vendor-test", "public_key_pem": open(sys.argv[1]).read(),
+  "status": sys.argv[3], "not_before": "2020-01-01T00:00:00Z", "expires_at": sys.argv[4]}]}, open(sys.argv[2], "w"))
+PYEOF
+expect "expired bundle key refused" 12 "EXPIRED_KEY" \
+  env SHAM_VERIFY_TEST_MODE=1 bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0 --test-public-key "$PUB" --test-trust-bundle "$TMP/expired-bundle.json"
+expect "bundle rollback refused" 13 "BUNDLE_ROLLBACK" \
+  env SHAM_VERIFY_TEST_MODE=1 bash "$VERIFY" --package "$TMP/pkg" --installed-version 1.3.0 --test-public-key "$PUB" --test-trust-bundle "$BUNDLE" --installed-trust-bundle-version 2
 
 echo
 echo "test-verify-update-package: $PASS passed, $FAIL failed"

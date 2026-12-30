@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 811,
+    "tables": 817,
     "staticForeignKeys": 1307,
     "closureForeignKeys": 160,
     "static": {
-      "components": 169,
+      "components": 175,
       "largest": 622,
-      "singletons": 152
+      "singletons": 158
     },
     "runtime": {
-      "components": 142,
+      "components": 148,
       "largest": 659,
-      "singletons": 131
+      "singletons": 137
     }
   },
   "mergedByClosure": [
@@ -1310,6 +1310,48 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "mail outbox attachment rows; mail_id references the mail outbox door, no typed *_id binds to a confirmed parent table in the static graph, retained with the mail domain"
+    },
+    {
+      "tables": [
+        "data_subject_requests"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "privacy DSAR register (999646_arc_privacy_dsar); subject/approver are uuid stamps with subject_email text and no FK, so an access/erase/correct/restrict request survives erasure of the subject row itself"
+    },
+    {
+      "tables": [
+        "perf_budget_runs"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "performance budget evaluation ledger (999648_arc_perf_census); each run records ref/mode/bundle and LCP measurements, no domain parent register"
+    },
+    {
+      "tables": [
+        "personal_data_map"
+      ],
+      "disposition": "intentional-settings",
+      "reason": "seeded personal-data catalogue (999646_arc_privacy_dsar); keyed by (table_name,column_name) describing the schema itself, read by key through its door, no parent register"
+    },
+    {
+      "tables": [
+        "retention_runs"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "retention/archive run ledger (999644_arc_retention_partition); rule is referenced by rule_key text, records archive path/SHA and moved/held rows with an undo grace window, no typed *_id to a confirmed parent"
+    },
+    {
+      "tables": [
+        "siem_cursor"
+      ],
+      "disposition": "intentional-settings",
+      "reason": "SIEM export cursor state (999645_arc_siem_export); one seeded row per stream (audit/security/sign_in/admin) keyed by stream name, advances only after receiver acceptance, no parent register"
+    },
+    {
+      "tables": [
+        "worker_instances"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "process heartbeat registry (999642_arc_worker_queues_cache); keyed by (host,role,pid), rows expire by last_seen, describes running processes rather than domain records, no parent register"
     }
   ]
 }

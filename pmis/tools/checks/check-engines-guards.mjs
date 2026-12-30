@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history)
-  distinctTriggers: 423, // measured live triggers on the #4529 union with main 89b71f260e8c (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145)
-  controllerRoutes: 3094, // correction 2026-12-29: 3067 measured on main without the two in-flight carriers opened before this guard; #4067's 3 net new Activation doors and #3345's 24 Marketplace/Updater doors, each measured on its union with main eec552edaf34, bring the count to 3094 on the #4067 union with main a50341c8334f; shrink-only from here
+  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history); #4545 migrations 999642-999648 and #3345 marketplace migrations add no settings table, so the union with main a50341c8334f stays 9
+  distinctTriggers: 424, // measured live triggers on the #4529 union with main 89b71f260e8c (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145); +1 cache_invalidate_ from #4545 migration 999642 (its settings/roles/users NOTIFY triggers); #3345 adds no trigger, shrink-only from the union count
+  controllerRoutes: 3106, // 3067 measured on main eec552edaf34 + 24 Marketplace/Updater doors from #3345 + 12 architecture-ops doors from #4545 + 3 net new Activation doors from #4067, each measured on its union; shrink-only from here
 };
 
 function walk(dir, exts, out = []) {
