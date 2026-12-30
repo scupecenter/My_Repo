@@ -1365,3 +1365,31 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Explicit methodology on project creation wins: the initiation trigger
+-- (97033) must not overwrite a non-waterfall delivery_methodology given
+-- at insert with the org default when no initiation payload exists.
+CREATE OR REPLACE FUNCTION public.methodology_apply_initiation_trg()
+RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE payload jsonb; meth text;
+BEGIN
+  SELECT p.payload INTO payload FROM public.plc22_initiation_packages p
+   WHERE p.code = NEW.code ORDER BY p.created_at DESC LIMIT 1;
+  meth := payload #>> '{identity,deliveryMethodology}';
+  IF meth IS NULL AND coalesce(NEW.delivery_methodology, 'waterfall') = 'waterfall' THEN
+    SELECT default_methodology INTO meth FROM public.governance_scope_policies
+     WHERE scope_type = 'org';
+  END IF;
+  IF meth IN ('waterfall','scrum','kanban','hybrid') THEN
+    NEW.delivery_methodology := meth;
+  END IF;
+  IF payload #>> '{identity,handoverMode}'
+       IN ('standard','agile_release','hybrid_stage_gate') THEN
+    NEW.handover_mode := payload #>> '{identity,handoverMode}';
+  END IF;
+  IF jsonb_typeof(payload #> '{identity,agileBoardConfig}') = 'object' THEN
+    NEW.agile_board_config := payload #> '{identity,agileBoardConfig}';
+  END IF;
+  RETURN NEW;
+END $$;

@@ -83,6 +83,12 @@ describe('multi-methodology agile (97033)', () => {
   it('scrum sprint cycle: velocity snapshot, rollover and retro draft on close', async () => {
     await saveSettings({ allow_switch_after_start: true });
     await setMethodology('scrum');
+    for (const role of ['product_owner', 'scrum_master']) {
+      const assigned = await admin.api.call('post',
+        `/projects/${projectId}/methodology/roles`,
+        { user_id: adminId, role, is_primary: true, reason });
+      expect(assigned.status).toBe(201);
+    }
     const sprint = await admin.api.call('post', `/projects/${projectId}/agile/sprints`,
       { name: 'Sprint 1', status: 'active', goal: 'Ship the first increment', capacity_points: 20, reason });
     expect(sprint.status).toBe(201);
