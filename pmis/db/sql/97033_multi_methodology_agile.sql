@@ -28,6 +28,50 @@ ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS methodology_version integer
 CREATE INDEX IF NOT EXISTS projects_delivery_methodology
   ON public.projects (delivery_methodology, status);
 
+-- The governance carrier stamps (202612301320/321) apply after legacy
+-- migrations in lib-migrate order, so the one policy table is created here
+-- in its full governance shape when absent; the stamp then no-ops its
+-- CREATE TABLE and the methodology columns below survive. The extended
+-- governance doors are re-applied after the stamps by
+-- 202612301322_multi_methodology_governance_doors.
+CREATE TABLE IF NOT EXISTS public.governance_scope_policies (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  scope_type text NOT NULL CHECK (scope_type IN ('org','portfolio','program','project')),
+  scope_id uuid,
+  project_board_mode text CHECK (project_board_mode IS NULL OR project_board_mode IN ('off','optional','required_by_tier')),
+  ccb_mode text CHECK (ccb_mode IS NULL OR ccb_mode IN ('separate','project_board','authority_matrix_only')),
+  fallback_authority text CHECK (fallback_authority IS NULL OR fallback_authority IN ('steering_committee','pmo','sponsor')),
+  tier_rules jsonb CHECK (tier_rules IS NULL OR jsonb_typeof(tier_rules) = 'array'),
+  escalation_policy jsonb CHECK (escalation_policy IS NULL OR jsonb_typeof(escalation_policy) = 'object'),
+  auto_provision_board_on_tier boolean,
+  hide_disabled_modules_in_ui boolean,
+  allow_minor_changes_without_board boolean,
+  minor_change_max_amount numeric CHECK (minor_change_max_amount IS NULL OR minor_change_max_amount >= 0),
+  minor_change_max_days integer CHECK (minor_change_max_days IS NULL OR minor_change_max_days >= 0),
+  prevent_silent_approval boolean,
+  audit_reason_required boolean,
+  version integer NOT NULL DEFAULT 1 CHECK (version >= 1),
+  updated_by uuid REFERENCES public.users (id),
+  updated_reason text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((scope_type = 'org') = (scope_id IS NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS governance_scope_policies_scope
+  ON public.governance_scope_policies (scope_type, coalesce(scope_id, '00000000-0000-0000-0000-000000000000'::uuid));
+ALTER TABLE public.governance_scope_policies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.governance_scope_policies FORCE ROW LEVEL SECURITY;
+DO $$ DECLARE roles text; BEGIN
+  SELECT string_agg(rolname, ', ') INTO roles FROM pg_roles
+   WHERE rolname IN ('sham_definer');
+  IF roles IS NOT NULL THEN
+    EXECUTE 'DROP POLICY IF EXISTS governance_scope_policies_definer ON public.governance_scope_policies';
+    EXECUTE format('CREATE POLICY governance_scope_policies_definer ON public.governance_scope_policies FOR ALL TO %s USING (true) WITH CHECK (true)', roles);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.governance_scope_policies TO %s', roles);
+  END IF;
+END $$;
+REVOKE ALL ON public.governance_scope_policies FROM PUBLIC;
+
 -- Hierarchical methodology defaults on the one governance policy table.
 ALTER TABLE public.governance_scope_policies ADD COLUMN IF NOT EXISTS default_methodology text
   CHECK (default_methodology IS NULL
@@ -361,8 +405,10 @@ BEGIN
      minor_change_max_days = EXCLUDED.minor_change_max_days,
      prevent_silent_approval = EXCLUDED.prevent_silent_approval,
      audit_reason_required = EXCLUDED.audit_reason_required,
-     default_methodology = EXCLUDED.default_methodology,
-     methodology_config = EXCLUDED.methodology_config,
+     default_methodology = CASE WHEN p_policy ? 'default_methodology'
+       THEN EXCLUDED.default_methodology ELSE g.default_methodology END,
+     methodology_config = CASE WHEN p_policy ? 'methodology_config'
+       THEN EXCLUDED.methodology_config ELSE g.methodology_config END,
      version = g.version + 1, updated_by = a,
      updated_reason = btrim(p_reason), updated_at = now()
   RETURNING to_jsonb(g) INTO r;
