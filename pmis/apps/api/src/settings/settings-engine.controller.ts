@@ -34,6 +34,16 @@ export class SettingsEngineController {
     return this.svc.rollback(auth, body);
   }
 
+  @Get("settings/engine/keys")
+  async keys(@Auth() auth: AuthContext) {
+    return this.svc.keys(auth);
+  }
+
+  @Get("settings/engine/coverage")
+  async coverage(@Auth() auth: AuthContext) {
+    return this.svc.coverage(auth);
+  }
+
   @Get("settings/engine/search")
   async search(@Auth() auth: AuthContext, @Query() query: unknown) {
     return this.svc.search(auth, query);
