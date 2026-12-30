@@ -239,6 +239,12 @@ BEGIN
     LOOP
       EXECUTE format('ALTER FUNCTION %s OWNER TO sham_identity_owner', f.sig);
     END LOOP;
+    -- The arc19 core reads the external-channels door; its new owner needs
+    -- EXECUTE on it (ARC-02 definer owner grants gate, fresh-database CI).
+    IF to_regprocedure('public.connect_external_channels()') IS NOT NULL THEN
+      GRANT EXECUTE ON FUNCTION public.connect_external_channels()
+        TO sham_identity_owner;
+    END IF;
   END IF;
 END $$;
 
