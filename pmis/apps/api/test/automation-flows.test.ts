@@ -714,3 +714,36 @@ describe('automation-flows routes (4297)', () => {
     expect(audit[0]?.action).toBe('governance_automation_settings_update');
   });
 });
+
+describe('AUTO-12/17 task actions and link rules (999608/999609)', () => {
+  it('migration mirrors identical; doors, ledgers and OFF seed present', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    for (const name of ['999608_automation_task_actions', '999609_link_rules_open_draft', '999610_automation_task_legacy_chain_retire']) {
+      const sql = readFileSync(
+        join(__dirname, `../prisma/migrations/${name}/migration.sql`), 'utf8');
+      const mirror = readFileSync(join(__dirname, `../../../db/sql/${name}.sql`), 'utf8');
+      expect(mirror).toBe(sql);
+    }
+    const task = readFileSync(
+      join(__dirname, '../prisma/migrations/999608_automation_task_actions/migration.sql'), 'utf8');
+    expect(task).toContain('automation_flow_task_actions');
+    expect(task).toContain('admin_automation_flow_save_v2');
+    expect(task).toContain('multi_level_requires_human');
+    const link = readFileSync(
+      join(__dirname, '../prisma/migrations/999609_link_rules_open_draft/migration.sql'), 'utf8');
+    expect(link).toContain('link_rule_open_drafts');
+    expect(link).toContain('register_chain_rules_convert');
+    expect(link).toContain("'issues', 'risks'");
+    const svc = readFileSync(
+      join(__dirname, '../src/jobs/automation-flows.service.ts'), 'utf8');
+    expect(svc).toContain("'task_create', 'task_complete'");
+    expect(svc).toContain('automation_flow_task_actions_drain()');
+    const tail = readFileSync(
+      join(__dirname, '../prisma/migrations/999610_automation_task_legacy_chain_retire/migration.sql'), 'utf8');
+    expect(tail).toContain('999610 legacy delegate');
+    expect(tail).toContain('register_chain_rules_retire');
+    expect(tail).toContain('DROP TABLE public.register_chain_rules');
+    expect(svc).toContain('automation_task_bind()');
+  });
+});

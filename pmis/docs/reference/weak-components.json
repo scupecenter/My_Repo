@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 841,
+    "tables": 843,
     "staticForeignKeys": 1331,
-    "closureForeignKeys": 161,
+    "closureForeignKeys": 162,
     "static": {
-      "components": 191,
+      "components": 193,
       "largest": 630,
-      "singletons": 174
+      "singletons": 176
     },
     "runtime": {
-      "components": 164,
-      "largest": 667,
-      "singletons": 153
+      "components": 165,
+      "largest": 668,
+      "singletons": 154
     }
   },
   "mergedByClosure": [
@@ -309,6 +309,16 @@
       "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
       "linkedBy": [
         "system_log.user_id -> users"
+      ]
+    },
+    {
+      "tables": [
+        "automation_flow_task_runs"
+      ],
+      "disposition": "linked-by-closure",
+      "reason": "static island; migration 99999983 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+      "linkedBy": [
+        "automation_flow_task_runs.task_id -> task_instances"
       ]
     }
   ],
@@ -1464,6 +1474,13 @@
       ],
       "disposition": "intentional-log",
       "reason": "append-only automation flow skip ledger (999606); rule_id is a uuid stamp and target is text, retained independently of domain rows"
+    },
+    {
+      "tables": [
+        "automation_link_rules"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "automation link-rule store (999609); registers are named by register_key/target_register text through its door, no typed *_id to a confirmed parent"
     }
   ]
 }

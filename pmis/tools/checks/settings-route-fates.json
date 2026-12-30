@@ -1707,6 +1707,14 @@
     "POST /settings/integrations/slack/{}/verification": {
       "fate": "ui"
     },
+    "POST /settings/link-rules": {
+      "fate": "api-only",
+      "reason": "operational: link-rule save door (999609) driven through the automation settings doors; no production web caller yet, the LinkTriggers screen reads and saves triggers through the wired link-triggers doors."
+    },
+    "POST /settings/link-rules/convert-chain": {
+      "fate": "api-only",
+      "reason": "operational: one-shot register_chain_rules conversion into automation_link_rules (999609); run by an operator, no production web caller."
+    },
     "POST /settings/link-triggers": {
       "fate": "ui"
     },

@@ -70,14 +70,15 @@ interface PendingRow {
 
 @Injectable()
 export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> implements OnModuleInit {
-  /** 999606: bind the claim/outbox triggers + extended validator once the
-   * 4297 tables exist (fresh install: 999606 replayed before them). */
+  /** Bind on boot once every migration has landed (fresh install replays
+   * 999606/999607/999610 before the 4297 tables): 999606 claim/outbox
+   * triggers + extended validator, 999607 unwired-action drop, 999610
+   * legacy save door to save_v2 (task_create/task_complete). */
   async onModuleInit(): Promise<void> {
     try {
       await this.db.tx.$queryRaw`SELECT automation_core_bind() AS j`;
-      // 999607 (AUTO-21): drop the unwired 8105 action functions and the
-      // dead automation.actions setting after every migration has landed.
       await this.db.tx.$queryRaw`SELECT automation_tail_bind() AS j`;
+      await this.db.tx.$queryRaw`SELECT automation_task_bind() AS j`;
     } catch {
       // Migrations not applied yet in this boot; the next boot binds.
     }
@@ -92,7 +93,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
       schema: bodySchema,
       adminDetail: 'Only a System Admin manages the automation rules.',
       saveSql: (rule, r, id, version) => Prisma.sql`
-        SELECT admin_automation_flow_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`,
+        SELECT admin_automation_flow_save_v2(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`,
       validate: (b) => this.validateConditions(b as never),
     });
   }
@@ -147,7 +148,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
         states: ['submitted', 'in_review', 'approved', 'returned'],
         record_states: ['entry', 'in_review', 'in_approval', 'approved'],
         audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'entry_holders', 'explicit'],
-        action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
+        action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft', 'task_create', 'task_complete'],
         engine_sources: EVENT_COVERAGE_SOURCES,
         registers,
         date_fields,
@@ -363,6 +364,9 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
       total: targets.length,
       targets: shown.map((t) => ({ period_key: t.period_key, target: t.target, target_kind: t.target_kind, label: labels.get(t.target) ?? null })),
       actions: rule.actions,
+      // AUTO-12 dry run: task actions are listed, never executed here.
+      task_actions: rule.actions.filter(
+        (a) => a.type === 'task_create' || a.type === 'task_complete'),
     };
   }
 
@@ -552,6 +556,10 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
       }
       for (const t of targets) {
         total += Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_flow_fire(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS n`)[0]?.n ?? 0);
+        // AUTO-12 (999608): task_create/task_complete of the fired rule.
+        const taskRun = await tx.$queryRaw<{ j: { done?: number } }[]>(
+          Prisma.sql`SELECT automation_flow_task_actions(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS j`);
+        total += Number(taskRun[0]?.j?.done ?? 0);
       }
       if (targets.length > 0) {
         for (const a of first.actions) {
@@ -561,6 +569,9 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
         }
       }
     }
+    // AUTO-12 (999608): event-trigger fires execute their task actions here.
+    const taskDrain = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_flow_task_actions_drain() AS j`;
+    total += Number(taskDrain[0]?.j?.done ?? 0);
     return total;
   }
 
