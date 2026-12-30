@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getAutomationFlowLog, getAutomationFlowPreview, getGovernancePreview, useAutomationFlows, useCreateAutomationFlow, useReplayAutomationEvent, useSetGovernanceSettings, useSetOrchestrationSettings, useUpdateAutomationFlow } from '@/api/settings';
+import { convertLegacyRule, getAutomationAllRules, getAutomationChainPacks, getAutomationFlowLog, getAutomationFlowPreview, getAutomationRunLog, getGovernancePreview, previewAutomationChainPack, retryAutomationRun, setAutomationChainPackActive, testAutomationFlowWithRecord, useAutomationFlows, useCreateAutomationFlow, useReplayAutomationEvent, useSetGovernanceSettings, useSetOrchestrationSettings, useUpdateAutomationFlow } from '@/api/settings';
+import type { AutomationChainPack, AutomationCoreRun } from '@/api/settings';
 import type { AutomationFlowLog, AutomationFlowPreview, GovernancePreview, GovernanceSettings } from '@/api/settings';
 import type { AutomationFlow, AutomationFlowInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -58,10 +59,16 @@ interface Form {
   webhook: boolean;
   assign: boolean;
   assign_user_id: string;
+  assign_mode: string;
+  assign_value: string;
   transition: boolean;
   to_state: string;
   create: boolean;
   create_register_key: string;
+  create_record_type: string;
+  create_link_field: string;
+  create_mapping: { target: string; source: string }[];
+  condition_rows: { field: string; operator: string; value: string }[];
   fill: boolean;
   fill_field: string;
   fill_value: string;
@@ -74,13 +81,38 @@ const EMPTY: Form = {
   notify: true, audience: 'system_admin', module: '', group_id: '', role: '', n_title_en: '', n_title_ar: '', n_body_en: '', n_body_ar: '', n_link: '',
   linkProposal: false, link_trigger_id: '', pmDraft: false, schedule_id: '', enabled: false,
   event: 'gate_decided', source: 'pmo', every_hours: '24', field: '', setting_key: '', key_prefix: '',
-  escalate: false, email: false, webhook: false, assign: false, assign_user_id: '',
-  transition: false, to_state: 'review', create: false, create_register_key: '',
+  escalate: false, email: false, webhook: false, assign: false, assign_user_id: '', assign_mode: 'user_id', assign_value: '',
+  transition: false, to_state: 'review', create: false, create_register_key: '', create_record_type: '', create_link_field: '', create_mapping: [], condition_rows: [],
   fill: false, fill_field: '', fill_value: '', comment: false, comment_text: '',
 };
 
 const firstNotify = (r: AutomationFlow) => (r.actions as Record<string, unknown>[]).find((a) => a.type === 'notify') as Record<string, unknown> | undefined;
 const firstOf = (r: AutomationFlow, type: string) => (r.actions as Record<string, unknown>[]).find((a) => a.type === type) as Record<string, unknown> | undefined;
+
+const CONDITION_OPERATORS = ['is', 'is_not', 'eq', 'ne', 'in', 'not_in', 'contains', 'not_contains',
+  'empty', 'not_empty', 'lt', 'lte', 'gt', 'gte', 'between', 'before', 'after', 'in_last_days', 'in_next_days'];
+
+/** Builder rows of a flat AND conditions tree (nested trees stay in the JSON box). */
+const conditionRows = (conditions: unknown): { field: string; operator: string; value: string }[] => {
+  const c = conditions as { op?: string; items?: Record<string, unknown>[] } | null;
+  if (!c || !Array.isArray(c.items) || c.op !== 'and') return [];
+  if (c.items.some((i) => Array.isArray(i.items))) return [];
+  return c.items.map((i) => ({
+    field: String(i.field ?? ''), operator: String(i.operator ?? i.op ?? 'eq'),
+    value: Array.isArray(i.value) ? i.value.join(',') : String(i.value ?? ''),
+  }));
+};
+
+const rowsToConditions = (rows: { field: string; operator: string; value: string }[]) => {
+  const items = rows.filter((r) => r.field.trim() !== '').map((r) => ({
+    field: r.field.trim(), operator: r.operator,
+    ...(r.operator === 'empty' || r.operator === 'not_empty' ? {}
+      : r.operator === 'in' || r.operator === 'not_in' || r.operator === 'between'
+        ? { value: r.value.split(',').map((x) => x.trim()).filter(Boolean) }
+        : { value: r.value }),
+  }));
+  return items.length ? { op: 'and', items } : null;
+};
 
 const toForm = (r: AutomationFlow): Form => {
   const t = r.trigger as Record<string, unknown>;
@@ -114,8 +146,15 @@ const toForm = (r: AutomationFlow): Form => {
     setting_key: String(t.setting_key ?? ''), key_prefix: String(t.key_prefix ?? ''),
     escalate: esc !== undefined, email: em !== undefined, webhook: firstOf(r, 'webhook') !== undefined,
     assign: asg !== undefined, assign_user_id: String(asg?.user_id ?? ''),
+    assign_mode: asg?.role ? 'role' : asg?.group_id ? 'group_id' : asg?.group ? 'group'
+      : asg?.site_team ? 'site_team' : asg?.field ? 'field' : 'user_id',
+    assign_value: String(asg?.role ?? asg?.group_id ?? asg?.group ?? asg?.field ?? ''),
     transition: trn !== undefined, to_state: String(trn?.to_state ?? 'review'),
     create: crt !== undefined, create_register_key: String(crt?.register_key ?? ''),
+    create_record_type: String(crt?.record_type ?? ''), create_link_field: String(crt?.link_field ?? ''),
+    create_mapping: Object.entries((crt?.fields ?? {}) as Record<string, unknown>)
+      .map(([target, value]) => ({ target, source: typeof value === 'string' ? value : JSON.stringify(value) })),
+    condition_rows: conditionRows(r.conditions),
     fill: fil !== undefined, fill_field: String(fil?.field ?? ''), fill_value: fil?.value === undefined ? '' : String(fil.value),
     comment: cmt !== undefined, comment_text: String(cmt?.text ?? ''),
   };
@@ -127,7 +166,8 @@ const parseConditions = (s: string): Record<string, unknown> | null | undefined 
 };
 
 const toBody = (f: Form): AutomationFlowInput | null => {
-  const conditions = parseConditions(f.conditions);
+  const conditions = f.condition_rows.some((r) => r.field.trim() !== '')
+    ? rowsToConditions(f.condition_rows) : parseConditions(f.conditions);
   if (conditions === undefined) return null;
   const reg = f.register_key !== '' ? { register_key: f.register_key } : {};
   const trigger: Record<string, unknown> = f.kind === 'state_changed' ? { kind: f.kind, ...reg, to: f.to }
@@ -150,22 +190,41 @@ const toBody = (f: Form): AutomationFlowInput | null => {
   if (f.escalate) actions.push({ type: 'escalate', ...message });
   if (f.email) actions.push({ type: 'email', ...message });
   if (f.webhook) actions.push({ type: 'webhook' });
-  if (f.assign) actions.push({ type: 'assign', user_id: f.assign_user_id });
+  if (f.assign) actions.push(f.assign_mode === 'user_id' ? { type: 'assign', user_id: f.assign_user_id }
+    : f.assign_mode === 'site_team' ? { type: 'assign', site_team: true }
+    : { type: 'assign', [f.assign_mode]: f.assign_value.trim() });
   if (f.transition) actions.push({ type: 'transition', to_state: f.to_state });
-  if (f.create) actions.push({ type: 'create', register_key: f.create_register_key });
-  if (f.fill) actions.push({ type: 'fill', field: f.fill_field, value: f.fill_value });
+  if (f.create) {
+    const fields: Record<string, unknown> = {};
+    for (const row of f.create_mapping) {
+      if (row.target.trim() === '') continue;
+      const raw = row.source.trim();
+      fields[row.target.trim()] = raw.startsWith('{{') ? raw
+        : /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw)
+        : raw === 'true' ? true : raw === 'false' ? false
+        : raw.startsWith('{') || raw.startsWith('[') ? (() => { try { return JSON.parse(raw) as unknown; } catch { return raw; } })()
+        : raw;
+    }
+    actions.push({ type: 'create', register_key: f.create_register_key,
+      ...(Object.keys(fields).length ? { fields } : {}),
+      ...(f.create_record_type.trim() !== '' ? { record_type: f.create_record_type.trim() } : {}),
+      ...(f.create_link_field.trim() !== '' ? { link_field: f.create_link_field.trim() } : {}) });
+  }
+  if (f.fill) actions.push({ type: 'fill', field: f.fill_field, value: f.fill_value.startsWith('{{') ? f.fill_value : /^-?\d+(\.\d+)?$/.test(f.fill_value.trim()) ? Number(f.fill_value) : f.fill_value });
   if (f.comment) actions.push({ type: 'comment', text: f.comment_text.trim() });
   if (f.linkProposal) actions.push({ type: 'link_proposal', link_trigger_id: f.link_trigger_id });
   if (f.pmDraft) actions.push({ type: 'pm_draft', schedule_id: f.schedule_id });
   return {
     code: f.code.trim(), name_en: f.name_en.trim(), name_ar: f.name_ar.trim(),
-    trigger, conditions: f.register_key === '' ? null : conditions, actions, enabled: f.enabled,
+    trigger, conditions, actions, enabled: f.enabled,
   };
 };
 
 /** Preview (dry run) and log of one rule: read only, nothing is done. */
 function RuleProbe({ rule }: { rule: AutomationFlow }) {
   const { t, i18n } = useTranslation();
+  const [recordId, setRecordId] = useState('');
+  const [testOut, setTestOut] = useState<string | null>(null);
   const [preview, setPreview] = useState<AutomationFlowPreview | null>(null);
   const [log, setLog] = useState<AutomationFlowLog | null>(null);
   const [busy, setBusy] = useState(false);
@@ -179,16 +238,128 @@ function RuleProbe({ rule }: { rule: AutomationFlow }) {
       <div className="flex flex-wrap gap-2">
         <button className="btn" disabled={busy} title={t('automationFlows.preview_tip')} data-testid={`am-preview-${rule.code}`} onClick={() => void go('preview')}>{t('automationFlows.preview')}</button>
         <button className="btn" disabled={busy} title={t('automationFlows.log_tip')} data-testid={`am-log-${rule.code}`} onClick={() => void go('log')}>{t('automationFlows.log')}</button>
+        <input className="input w-64" data-testid={`am-test-record-${rule.code}`} placeholder={t('automationFlows.test_record', { defaultValue: 'Record id to test' })} value={recordId} onChange={(e) => setRecordId(e.target.value)} />
+        <button className="btn" disabled={busy || !/^[0-9a-f-]{36}$/i.test(recordId.trim())} data-testid={`am-test-${rule.code}`}
+          onClick={() => { setBusy(true); setErr(false); testAutomationFlowWithRecord(rule.id, recordId.trim())
+            .then((r) => setTestOut(`${r.matched ? '✓' : '✗'} ${JSON.stringify(r.actions_that_would_run)}`))
+            .catch(() => setErr(true)).finally(() => setBusy(false)); }}>
+          {t('automationFlows.test_with_record', { defaultValue: 'Test with record' })}</button>
       </div>
+      {testOut && <p className="text-xs" data-testid={`am-test-out-${rule.code}`}>{testOut}</p>}
       {err && <p className="text-xs text-danger" role="alert">{t('automationFlows.probe_failed')}</p>}
       {preview && <p className="text-xs" data-testid={`am-preview-out-${rule.code}`}>{t('automationFlows.preview_result', { count: preview.total })}{preview.targets.length > 0 ? ` ${preview.targets.map((x) => x.label ?? x.target).join(', ')}` : ''}</p>}
       {log && (
         <div className="text-xs" data-testid={`am-log-out-${rule.code}`}>
+          <p className="text-mute" data-testid={`am-skipped-${rule.code}`}>{t('automationFlows.skipped_conditions', { defaultValue: 'Skipped (conditions)' })}: {(log as unknown as { skipped_conditions?: number }).skipped_conditions ?? 0}</p>
           {log.fires.length === 0 ? <p className="text-mute">{t('automationFlows.log_empty')}</p> : (
             <ul className="list-disc ps-4">{log.fires.slice(0, 8).map((f) => (
               <li key={`${f.period_key}-${f.target}`}>{fmtDateTime(f.fired_at, i18n.language)} · {f.period_key} · {f.target}</li>
             ))}</ul>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+/** 999606 (AUTO-13/21): chain packs, unified run log with retry, all-rules counts, legacy converter. */
+function AutomationCore({ alertRules }: { alertRules: { id: string; code: string; kind: string; enabled: boolean }[] }) {
+  const { i18n } = useTranslation();
+  const ar = i18n.language === 'ar';
+  const toast = useToast();
+  const [packs, setPacks] = useState<AutomationChainPack[] | null>(null);
+  const [runs, setRuns] = useState<AutomationCoreRun[] | null>(null);
+  const [skipped, setSkipped] = useState(0);
+  const [counts, setCounts] = useState<string | null>(null);
+  const [out, setOut] = useState<string | null>(null);
+  const [err, setErr] = useState(false);
+  const [instance, setInstance] = useState('acme');
+  const [source, setSource] = useState('');
+  const [target, setTarget] = useState('');
+  const [linkField, setLinkField] = useState('');
+  const [reason, setReason] = useState('');
+  const params = (pack_id: string) => ({ pack_id, instance_code: instance.trim(),
+    source_register: source.trim() || null, target_register: target.trim() || null,
+    link_field: linkField.trim() || null, enabled_on_apply: false,
+    ...(reason.trim() ? { reason: reason.trim() } : {}) });
+  const load = () => {
+    setErr(false);
+    getAutomationChainPacks().then((r) => setPacks(r.packs)).catch(() => setErr(true));
+    getAutomationRunLog().then((r) => { setRuns(r.runs); setSkipped(r.skipped_conditions); }).catch(() => setErr(true));
+    getAutomationAllRules().then((r) => setCounts(
+      `${ar ? 'قواعد' : 'flows'} ${r.flows.length} · ${ar ? 'تنبيهات' : 'alert rules'} ${Array.isArray(r.alert_rules) ? r.alert_rules.length : 0} · ${ar ? 'روابط' : 'link triggers'} ${r.link_triggers.length} · ${ar ? 'وصفات' : 'recipes'} ${r.recipes.length}`))
+      .catch(() => setErr(true));
+  };
+  return (
+    <div className="card space-y-3 p-4" data-testid="am-core">
+      <h3 className="font-semibold">{ar ? 'حزم السلاسل وسجل التشغيل الموحد' : 'Chain packs and unified run log'}</h3>
+      <button className="btn" data-testid="am-core-load" onClick={load}>{ar ? 'تحميل' : 'Load'}</button>
+      {err && <p className="text-xs text-danger" role="alert">{ar ? 'تعذر التحميل.' : 'Could not load.'}</p>}
+      {counts && <p className="text-sm" data-testid="am-all-rules">{counts}</p>}
+      {packs && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <input className="input w-32" data-testid="am-pack-instance" value={instance} onChange={(e) => setInstance(e.target.value)} placeholder="instance" />
+            <input className="input w-40" data-testid="am-pack-source" value={source} onChange={(e) => setSource(e.target.value)} placeholder={ar ? 'سجل المصدر' : 'source register'} />
+            <input className="input w-40" data-testid="am-pack-target" value={target} onChange={(e) => setTarget(e.target.value)} placeholder={ar ? 'سجل الهدف' : 'target register'} />
+            <input className="input w-40" data-testid="am-pack-link" value={linkField} onChange={(e) => setLinkField(e.target.value)} placeholder={ar ? 'حقل الربط' : 'link field'} />
+            <input className="input w-48" data-testid="am-pack-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={ar ? 'السبب' : 'reason'} />
+          </div>
+          <ul className="grid gap-2 md:grid-cols-2">
+            {packs.map((pk) => (
+              <li key={pk.id} className="rounded-lg border border-line p-3 text-sm" data-testid={`am-pack-${pk.id}`}>
+                <p className="font-semibold">{ar ? pk.name_ar : pk.name_en}</p>
+                <p className="text-xs text-mute">{ar ? pk.description_ar : pk.description_en}</p>
+                <p className="text-xs">{pk.readiness?.ready ? (ar ? 'جاهزة' : 'Ready')
+                  : `${ar ? 'ناقص' : 'Missing'}: ${(pk.readiness?.missing ?? []).map((m) => `${m.kind}:${m.key}`).join(', ')}`}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button className="btn" data-testid={`am-pack-preview-${pk.id}`}
+                    onClick={() => previewAutomationChainPack(params(pk.id))
+                      .then((r) => setOut(JSON.stringify(r, null, 1))).catch(() => setErr(true))}>
+                    {ar ? 'معاينة' : 'Preview'}</button>
+                  <button className="btn" data-testid={`am-pack-activate-${pk.id}`} disabled={reason.trim().length < 3}
+                    onClick={() => setAutomationChainPackActive(params(pk.id), true)
+                      .then(() => { toast(ar ? 'فُعّلت الحزمة' : 'Pack activated'); load(); }).catch(() => setErr(true))}>
+                    {ar ? 'تفعيل' : 'Activate'}</button>
+                  <button className="btn" data-testid={`am-pack-deactivate-${pk.id}`} disabled={reason.trim().length < 3}
+                    onClick={() => setAutomationChainPackActive(params(pk.id), false)
+                      .then(() => { toast(ar ? 'عُطّلت الحزمة واستُعيد السابق' : 'Pack deactivated, previous restored'); load(); }).catch(() => setErr(true))}>
+                    {ar ? 'تعطيل' : 'Deactivate'}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {alertRules.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {alertRules.slice(0, 10).map((r) => (
+            <button key={r.id} className="btn" data-testid={`am-convert-${r.code}`}
+              onClick={() => convertLegacyRule('alert_rule', { ...r })
+                .then((body) => setOut(JSON.stringify(body, null, 1))).catch(() => setErr(true))}>
+              {ar ? 'تحويل' : 'Convert'} {r.code}</button>
+          ))}
+        </div>
+      )}
+      {out && <pre className="max-h-64 overflow-auto rounded bg-card2 p-2 text-xs" data-testid="am-core-out" dir="ltr">{out}</pre>}
+      {runs && (
+        <div data-testid="am-run-log">
+          <p className="text-sm">{ar ? 'تخطي بسبب الشروط' : 'Skipped (conditions)'}: {skipped}</p>
+          <ul className="space-y-1 text-xs">
+            {runs.slice(0, 20).map((r, i) => (
+              <li key={`${r.correlation_id ?? i}-${i}`} className="flex flex-wrap items-center gap-2">
+                <span className="font-mono">{r.kind}</span><span>{r.code ?? ''}</span>
+                <span>{r.status ?? ''}</span><span className="text-mute">{r.reason ?? r.detail ?? ''}</span>
+                {r.correlation_id && (r.kind === 'skip' || r.kind === 'outbox') && (
+                  <button className="btn" data-testid={`am-retry-${i}`} disabled={reason.trim().length < 3}
+                    onClick={() => retryAutomationRun(r.correlation_id!, reason.trim())
+                      .then(() => { toast(ar ? 'أُعيدت الجدولة' : 'Retry queued'); load(); }).catch(() => setErr(true))}>
+                    {ar ? 'إعادة' : 'Retry'}</button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>
@@ -397,7 +568,7 @@ export function AutomationFlows() {
     || (v.kind === 'record_idle' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 3650))
     || (!v.notify && !v.escalate && !v.email && !v.webhook && !v.assign && !v.transition && !v.create && !v.fill && !v.comment && !v.linkProposal && !v.pmDraft)
     || ((v.notify || v.escalate || v.email) && (v.n_title_en.trim() === '' || v.n_title_ar.trim() === '' || v.n_body_en.trim() === '' || v.n_body_ar.trim() === '' || (v.audience === 'module' && v.module === '') || (v.audience === 'group' && v.group_id === '') || (v.audience === 'role' && v.role === '')))
-    || (v.assign && v.assign_user_id === '') || (v.create && v.create_register_key === '')
+    || (v.assign && v.assign_mode === 'user_id' && v.assign_user_id === '') || (v.assign && ['role', 'group', 'group_id', 'field'].includes(v.assign_mode) && v.assign_value.trim() === '') || (v.create && v.create_register_key === '')
     || (v.fill && (v.fill_field === '' || v.fill_value === '')) || (v.comment && v.comment_text.trim() === '')
     || (v.linkProposal && v.link_trigger_id === '')
     || (v.pmDraft && v.schedule_id === '')
@@ -509,6 +680,8 @@ export function AutomationFlows() {
       </div>
 
       <Governance value={governance} />
+
+      <AutomationCore alertRules={alert_rules} />
 
       <div className="card space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
@@ -662,7 +835,28 @@ export function AutomationFlows() {
             <label className="block text-sm font-semibold">{t('automationFlows.every_hours')}
               <input type="number" min={1} max={720} className="input mt-1 w-28 font-normal" data-testid="am-every-hours" value={v.every_hours} onChange={(e) => setF({ ...v, every_hours: e.target.value })} /></label>
           )}
-          {['state_changed', 'date_reached', 'record_idle', 'record_event', 'version_created'].includes(v.kind) && v.register_key !== '' && (
+          <fieldset className="space-y-2 rounded border border-line p-3">
+            <legend className="text-sm font-semibold">{t('automationFlows.conditions', { defaultValue: 'Conditions' })}</legend>
+            {v.condition_rows.map((row, i) => (
+              <div key={i} className="flex flex-wrap gap-2">
+                <input className="input w-48 font-normal" data-testid={`am-cond-field-${i}`} dir="ltr"
+                  placeholder="severity / subject.severity" value={row.field}
+                  onChange={(e) => setF({ ...v, condition_rows: v.condition_rows.map((r, j) => j === i ? { ...r, field: e.target.value } : r) })} />
+                <Select className="input w-36 font-normal" data-testid={`am-cond-op-${i}`} value={row.operator}
+                  onChange={(e) => setF({ ...v, condition_rows: v.condition_rows.map((r, j) => j === i ? { ...r, operator: e.target.value } : r) })}>
+                  {CONDITION_OPERATORS.map((op) => <option key={op} value={op}>{op}</option>)}
+                </Select>
+                <input className="input w-48 font-normal" data-testid={`am-cond-value-${i}`} value={row.value}
+                  onChange={(e) => setF({ ...v, condition_rows: v.condition_rows.map((r, j) => j === i ? { ...r, value: e.target.value } : r) })} />
+                <button type="button" className="btn" data-testid={`am-cond-del-${i}`}
+                  onClick={() => setF({ ...v, condition_rows: v.condition_rows.filter((_, j) => j !== i) })}>×</button>
+              </div>
+            ))}
+            <button type="button" className="btn" data-testid="am-cond-add"
+              onClick={() => setF({ ...v, condition_rows: [...v.condition_rows, { field: '', operator: 'eq', value: '' }] })}>
+              {t('automationFlows.add_condition', { defaultValue: 'Add condition' })}</button>
+          </fieldset>
+          {(
             <label className="block text-sm font-semibold">{t('automationFlows.conditions')}
               <textarea className="input mt-1 font-mono text-xs font-normal" rows={3} data-testid="am-conditions" aria-invalid={condBad || undefined} aria-describedby={condBad ? 'am-conditions-error' : undefined} dir="ltr" placeholder='{"op":"and","items":[{"field":"state","op":"eq","value":"entry"}]}' value={v.conditions} onChange={(e) => setF({ ...v, conditions: e.target.value })} />
               <span className="block text-xs font-normal text-mute">{t('automationFlows.conditions_hint')}</span></label>
@@ -723,11 +917,37 @@ export function AutomationFlows() {
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="am-act-assign" checked={v.assign} onChange={(e) => setF({ ...v, assign: e.target.checked })} />{t('automationFlows.act_assign')}</label>
             {v.assign && (
-              <label className="block ps-6 text-sm font-semibold">{t('automationFlows.assign_user')}
-                <Select className="input mt-1 font-normal" data-testid="am-assign-user" value={v.assign_user_id} onChange={(e) => setF({ ...v, assign_user_id: e.target.value })}>
-                  <option value="">{t('registers.choose')}</option>
-                  {catalogue.users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </Select></label>
+              <div className="flex flex-wrap gap-3 ps-6">
+                <label className="text-sm font-semibold">{t('automationFlows.assign_mode', { defaultValue: 'Assign by' })}
+                  <Select className="input mt-1 font-normal" data-testid="am-assign-mode" value={v.assign_mode} onChange={(e) => setF({ ...v, assign_mode: e.target.value })}>
+                    <option value="user_id">user</option><option value="role">role</option>
+                    <option value="group_id">group</option><option value="site_team">site team</option>
+                    <option value="field">field:&lt;code&gt;</option>
+                  </Select></label>
+                {v.assign_mode === 'user_id' ? (
+                  <label className="text-sm font-semibold">{t('automationFlows.assign_user')}
+                    <Select className="input mt-1 font-normal" data-testid="am-assign-user" value={v.assign_user_id} onChange={(e) => setF({ ...v, assign_user_id: e.target.value })}>
+                      <option value="">{t('registers.choose')}</option>
+                      {catalogue.users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                    </Select></label>
+                ) : v.assign_mode === 'role' ? (
+                  <label className="text-sm font-semibold">{t('automationFlows.role')}
+                    <Select className="input mt-1 font-normal" data-testid="am-assign-role" value={v.assign_value} onChange={(e) => setF({ ...v, assign_value: e.target.value })}>
+                      <option value="">{t('registers.choose')}</option>
+                      {catalogue.roles.map((r) => <option key={r.code} value={r.code}>{r.name_en}</option>)}
+                    </Select></label>
+                ) : v.assign_mode === 'group_id' ? (
+                  <label className="text-sm font-semibold">{t('automationFlows.group')}
+                    <Select className="input mt-1 font-normal" data-testid="am-assign-group" value={v.assign_value} onChange={(e) => setF({ ...v, assign_value: e.target.value })}>
+                      <option value="">{t('registers.choose')}</option>
+                      {catalogue.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                    </Select></label>
+                ) : v.assign_mode === 'field' ? (
+                  <label className="text-sm font-semibold">field:&lt;code&gt;
+                    <input className="input mt-1 font-normal" data-testid="am-assign-field" dir="ltr" placeholder="field:owner_id"
+                      value={v.assign_value} onChange={(e) => setF({ ...v, assign_value: e.target.value })} /></label>
+                ) : null}
+              </div>
             )}
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="am-act-transition" checked={v.transition} onChange={(e) => setF({ ...v, transition: e.target.checked })} />{t('automationFlows.act_transition')}</label>
@@ -740,11 +960,40 @@ export function AutomationFlows() {
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="am-act-create" checked={v.create} onChange={(e) => setF({ ...v, create: e.target.checked })} />{t('automationFlows.act_create')}</label>
             {v.create && (
-              <label className="block ps-6 text-sm font-semibold">{t('automationFlows.register')}
-                <Select className="input mt-1 font-normal" data-testid="am-create-register" value={v.create_register_key} onChange={(e) => setF({ ...v, create_register_key: e.target.value })}>
-                  <option value="">{t('registers.choose')}</option>
-                  {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}
-                </Select></label>
+              <div className="space-y-2 ps-6">
+                <div className="flex flex-wrap gap-3">
+                  <label className="text-sm font-semibold">{t('automationFlows.register')}
+                    <Select className="input mt-1 font-normal" data-testid="am-create-register" value={v.create_register_key} onChange={(e) => setF({ ...v, create_register_key: e.target.value })}>
+                      <option value="">{t('registers.choose')}</option>
+                      {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}
+                    </Select></label>
+                  <label className="text-sm font-semibold">{t('automationFlows.record_type', { defaultValue: 'Record type' })}
+                    <input className="input mt-1 font-normal" data-testid="am-create-record-type" dir="ltr"
+                      value={v.create_record_type} onChange={(e) => setF({ ...v, create_record_type: e.target.value })} /></label>
+                  <label className="text-sm font-semibold">{t('automationFlows.link_field', { defaultValue: 'Link field to source' })}
+                    <Select className="input mt-1 font-normal" data-testid="am-create-link-field" value={v.create_link_field} onChange={(e) => setF({ ...v, create_link_field: e.target.value })}>
+                      <option value="">{t('registers.choose')}</option>
+                      {catalogue.fields.filter((x) => x.register_key === v.create_register_key).map((x) => <option key={x.code} value={x.code}>{ar && x.label_ar ? x.label_ar : x.label_en}</option>)}
+                    </Select></label>
+                </div>
+                {v.create_mapping.map((row, i) => (
+                  <div key={i} className="flex flex-wrap gap-2">
+                    <Select className="input w-48 font-normal" data-testid={`am-map-target-${i}`} value={row.target}
+                      onChange={(e) => setF({ ...v, create_mapping: v.create_mapping.map((r, j) => j === i ? { ...r, target: e.target.value } : r) })}>
+                      <option value="">{t('registers.choose')}</option>
+                      {catalogue.fields.filter((x) => x.register_key === v.create_register_key).map((x) => <option key={x.code} value={x.code}>{ar && x.label_ar ? x.label_ar : x.label_en}</option>)}
+                    </Select>
+                    <input className="input w-64 font-normal" data-testid={`am-map-source-${i}`} dir="ltr"
+                      placeholder="{{source.severity}} / {{today+7}} / literal" value={row.source}
+                      onChange={(e) => setF({ ...v, create_mapping: v.create_mapping.map((r, j) => j === i ? { ...r, source: e.target.value } : r) })} />
+                    <button type="button" className="btn" data-testid={`am-map-del-${i}`}
+                      onClick={() => setF({ ...v, create_mapping: v.create_mapping.filter((_, j) => j !== i) })}>×</button>
+                  </div>
+                ))}
+                <button type="button" className="btn" data-testid="am-map-add"
+                  onClick={() => setF({ ...v, create_mapping: [...v.create_mapping, { target: '', source: '' }] })}>
+                  {t('automationFlows.add_mapping', { defaultValue: 'Add field mapping' })}</button>
+              </div>
             )}
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="am-act-fill" checked={v.fill} onChange={(e) => setF({ ...v, fill: e.target.checked })} />{t('automationFlows.act_fill')}</label>

@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 838,
+    "tables": 841,
     "staticForeignKeys": 1331,
     "closureForeignKeys": 161,
     "static": {
-      "components": 188,
+      "components": 191,
       "largest": 630,
-      "singletons": 171
+      "singletons": 174
     },
     "runtime": {
-      "components": 161,
+      "components": 164,
       "largest": 667,
-      "singletons": 150
+      "singletons": 153
     }
   },
   "mergedByClosure": [
@@ -1443,6 +1443,27 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "carrier #4537 relation cascade conversion ledger; standalone conversion record"
+    },
+    {
+      "tables": [
+        "automation_chain_pack_state"
+      ],
+      "disposition": "intentional-settings",
+      "reason": "automation chain-pack activation state (999606); one row per pack_key with previous/flow_codes snapshots, keyed by pack code through its door, no parent register"
+    },
+    {
+      "tables": [
+        "automation_core_runs"
+      ],
+      "disposition": "intentional-log",
+      "reason": "append-only automation core run ledger (999606); rule_id is a uuid stamp and target is text, retained independently of domain rows"
+    },
+    {
+      "tables": [
+        "automation_flow_skips"
+      ],
+      "disposition": "intentional-log",
+      "reason": "append-only automation flow skip ledger (999606); rule_id is a uuid stamp and target is text, retained independently of domain rows"
     }
   ]
 }

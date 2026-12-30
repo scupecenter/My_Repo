@@ -75049,6 +75049,168 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/all-rules:
+    get:
+      tags: [settings]
+      operationId: getAutomationAllRules
+      summary: Every automation in one list (999606)
+      description: |
+        999606: System Admin. Flows, alert rules, link triggers and recipes (when present) in one read-only list; Automation flows stay the one engine. Writes nothing.
+      x-db-path: automation_all_rules_json
+      responses:
+        '200': {description: All rules., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/core/run-log:
+    get:
+      tags: [settings]
+      operationId: getAutomationRunLog
+      summary: Unified automation run log (999606)
+      description: |
+        999606: System Admin. One log over flow fires, core runs, condition/action skips and the event outbox, each with a correlation id, plus the skipped_conditions count. Writes nothing.
+      x-db-path: automation_run_log_json
+      responses:
+        '200': {description: The run log., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/core/run-log/retry:
+    post:
+      tags: [settings]
+      operationId: retryAutomationRun
+      summary: Retry one failed or skipped automation occurrence (999606)
+      description: |
+        999606: System Admin, a reason, audited in SQL. Releases the core claim and re-queues the outbox row under the same occurrence; the one drain re-fires it exactly once.
+      x-db-path: automation_run_retry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correlation_id, reason]
+              additionalProperties: false
+              properties:
+                correlation_id: {type: string, maxLength: 400}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The retry outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/convert:
+    post:
+      tags: [settings]
+      operationId: convertLegacyAutomationRule
+      summary: Convert a legacy alert rule or recipe to a flow body (999606)
+      description: |
+        999606: System Admin. Returns an ordinary disabled automation-flow body converted from the legacy row; the source is read-only and nothing is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, row]
+              additionalProperties: false
+              properties:
+                kind: {type: string, enum: [alert_rule, recipe]}
+                row: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The converted flow body., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/chain-packs:
+    get:
+      tags: [settings]
+      operationId: getAutomationChainPacks
+      summary: Six ready chain packs with readiness (999606)
+      description: |
+        999606: System Admin. The six end-to-end chain packs with required switches, registers, roles, jobs and links, each with live readiness (missing switches, inactive registers, roles without holders). Writes nothing.
+      x-db-path: automation_chain_pack_readiness
+      responses:
+        '200': {description: The chain packs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/core/chain-packs/preview:
+    post:
+      tags: [settings]
+      operationId: previewAutomationChainPack
+      summary: Preview a chain pack on live data (999606)
+      description: |
+        999606: System Admin. Readiness plus exactly the ordinary flows activation would create for the picked source/target registers and link field, including an undeclared-link finding. Writes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChainPackParams'}
+      responses:
+        '200': {description: The preview., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/chain-packs/activation:
+    post:
+      tags: [settings]
+      operationId: activateAutomationChainPack
+      summary: Activate a chain pack, reversibly (999606)
+      description: |
+        999606: System Admin, a reason, audited. Creates missing flows as ordinary rules, switches on the pack's required orchestration switches and enables the flows in one audited door; previous flow and switch values are stored for deactivation.
+      x-db-path: automation_chain_pack_set_active
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChainPackParams'}
+      responses:
+        '200': {description: The activation outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/chain-packs/deactivation:
+    post:
+      tags: [settings]
+      operationId: deactivateAutomationChainPack
+      summary: Deactivate a chain pack, restoring previous values (999606)
+      description: |
+        999606: System Admin, a reason, audited. Restores the exact flow enabled map and orchestration switch values stored at activation.
+      x-db-path: automation_chain_pack_set_active
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChainPackParams'}
+      responses:
+        '200': {description: The deactivation outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/{id}/test-with-record:
+    post:
+      tags: [settings]
+      operationId: testAutomationFlowWithRecord
+      summary: Test a rule against one record (999606)
+      description: |
+        999606: System Admin. Match or no match of the flow conditions (register fields and subject.* leaves) against one record, with the actions that would run. Writes nothing.
+      x-db-path: automation_test_with_record
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                record_id: {type: [string, 'null'], format: uuid}
+                subject: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The test outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:
@@ -88852,6 +89014,18 @@ components:
               target_kind: { type: string, enum: [record, region, schedule] }
               label: { type: [string, 'null'] }
         actions: { type: array, items: { type: object, additionalProperties: true } }
+    ChainPackParams:
+      type: object
+      required: [pack_id, instance_code]
+      additionalProperties: false
+      properties:
+        pack_id: {type: string, maxLength: 80}
+        instance_code: {type: string, pattern: '^[a-z0-9][a-z0-9-]{1,40}$'}
+        source_register: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{1,60}$'}
+        target_register: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{1,60}$'}
+        link_field: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{1,60}$'}
+        enabled_on_apply: {type: boolean, default: false}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     AutomationFlowLog:
       type: object
       required: [rule_id, fires]

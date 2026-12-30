@@ -142,6 +142,15 @@
     "GET /settings/automation-flows": {
       "fate": "ui"
     },
+    "GET /settings/automation-flows/core/all-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/chain-packs": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/run-log": {
+      "fate": "ui"
+    },
     "GET /settings/automation-flows/event-bus": {
       "fate": "api-only",
       "reason": "operational: automation event-bus state read for diagnosis; the AutomationFlows screen reads flows and replays dead letters through the wired doors."
@@ -1192,7 +1201,25 @@
     "POST /settings/automation-flows": {
       "fate": "ui"
     },
+    "POST /settings/automation-flows/core/chain-packs/activation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/chain-packs/deactivation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/chain-packs/preview": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/convert": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/run-log/retry": {
+      "fate": "ui"
+    },
     "POST /settings/automation-flows/event-bus/{}/replay": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/{}/test-with-record": {
       "fate": "ui"
     },
     "POST /settings/automation-reliability/conflict-policies": {
@@ -1727,12 +1754,6 @@
     "POST /settings/pmo-exports/pdf-test": {
       "fate": "ui"
     },
-    "POST /settings/register-links/mapping-apply": {
-      "fate": "ui"
-    },
-    "POST /settings/register-links/reenforce": {
-      "fate": "ui"
-    },
     "POST /settings/privacy/requests": {
       "fate": "api-only",
       "reason": "operational: personal-data (DSAR) request intake door with step-up for the System Admin / privacy officer; no Settings screen creates requests."
@@ -1740,6 +1761,12 @@
     "POST /settings/privacy/requests/{}/transition": {
       "fate": "api-only",
       "reason": "operational: personal-data (DSAR) request transition door with step-up for the System Admin / privacy officer; no Settings screen transitions requests."
+    },
+    "POST /settings/register-links/mapping-apply": {
+      "fate": "ui"
+    },
+    "POST /settings/register-links/reenforce": {
+      "fate": "ui"
     },
     "POST /settings/registry": {
       "fate": "api-only",

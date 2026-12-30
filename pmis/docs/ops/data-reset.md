@@ -753,6 +753,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | asset_meter_readings | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
 | om_pm_plans | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
 | asset_events | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| automation_chain_pack_state | KEEP | Carrier #4539 table: configuration/state, kept by a reset. |
+| automation_core_runs | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
+| automation_flow_skips | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
 | worker_instances | DELETE | Carrier #4545 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
