@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -17,8 +17,55 @@ type Row = { grp: string; register_key: string | null; record_type?: string | nu
  * table below, so a new connection is one entry.
  */
 @Injectable()
-export class EntityRelatedService {
+export class EntityRelatedService implements OnModuleInit {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
+
+  /** 999629 (REL-17/25): bind the QR asset CHECK/branch and steering union
+   * views once 999685 and the steering tables have landed (fresh install:
+   * 999629 replayed before them). */
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.db.tx.$queryRaw`SELECT rel_tail_bind() AS j`;
+    } catch {
+      // Migrations not applied yet in this boot; the next boot binds.
+    }
+  }
+
+  /** REL-25 (999629): live family-vs-union parity proof. */
+  async engineParity(): Promise<unknown> {
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT engine_family_parity() AS j`;
+    return rows[0]?.j;
+  }
+
+  /** REL-17 (999630): asset detail + linked register counts; absent O&M asset
+   * table answers present=false with the named blocker, never an error. */
+  async assetDetail(id: string): Promise<unknown> {
+    if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT asset_detail_json(${id}::uuid) AS j`;
+    return rows[0]?.j;
+  }
+
+  /** REL-20 (999630): delete-impact preview counts before any void/delete. */
+  async deleteImpact(table: string, id: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(table) || !uuidSchema.safeParse(id).success) {
+      throw problems.validation([{ path: '/table', code: 'invalid', message: 'table is a table name and id is a uuid.' }]);
+    }
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT rel_delete_impact_json(${table}::text, ${id}::uuid) AS j`;
+    return rows[0]?.j;
+  }
+
+  /** REL-25 (999630): one-family physical copy step with row-count proof. */
+  async engineMergeStep(raw: unknown): Promise<unknown> {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = (raw ?? {}) as { family?: unknown; reason?: unknown };
+    const family = typeof b.family === 'string' ? b.family : '';
+    const reason = typeof b.reason === 'string' ? b.reason : '';
+    if (!['ai48', 'perf57', 'plc15', 'plc22', 'plc28'].includes(family) || reason.trim().length < 3) {
+      throw problems.validation([{ path: '/family', code: 'invalid', message: 'family and reason are required.' }]);
+    }
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT engine_family_merge_step_json(${family}::text, ${reason}::text) AS j`;
+    return rows[0]?.j;
+  }
 
   async related(_auth: AuthContext, kind: string, id: string): Promise<{ kind: EntityKind; groups: RelatedGroup[] }> {
     if (!(ENTITY_KINDS as readonly string[]).includes(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);
@@ -95,6 +142,23 @@ export class EntityRelatedService {
    * (field+value) from source field through triggers to flows. Read only; no table, no second engine; permissions are inherited from
    * related()/record_related, so a record the caller may not read never appears, with its paths.
    */
+  /**
+   * REL-17 (999624): the typed link graph of one record of ANY entity kind in
+   * the catalogue (asset, warehouse_serial, om_ticket, pm_plan, contract,
+   * portfolio, programme, handover_batch, meeting included), read through
+   * entity_graph() over record_links. Row-level security of both link ends
+   * applies in the database; an unknown kind is a 422, a kind whose source
+   * table has not landed yet answers present=false with no edges.
+   */
+  async graph(_auth: AuthContext, kind: string, id: string): Promise<unknown> {
+    if (!/^[a-z][a-z0-9_]{1,40}$/.test(kind)) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);
+    if (!uuidSchema.safeParse(id).success) throw problems.validation([{ path: '/id', code: 'invalid', message: 'id is a uuid.' }]);
+    const rows = await this.db.tx.$queryRaw<{ j: { known: boolean } }[]>`SELECT entity_graph(${kind}::text, ${id}::uuid) AS j`;
+    const j = rows[0]?.j;
+    if (!j || j.known !== true) throw problems.validation([{ path: '/kind', code: 'invalid', message: 'Not a kind of record.' }]);
+    return j;
+  }
+
   async impact(auth: AuthContext, kind: string, id: string, q: Record<string, unknown>) {
     const depth = clampImpactDepth(q.depth);
     const field = typeof q.field === 'string' && /^[a-z][a-z0-9_]{0,40}$/.test(q.field) ? q.field : null;

@@ -19486,3 +19486,43 @@
         '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2567
+  /settings/register-links/mapping-queue:
+    get:
+      tags: [settings]
+      operationId: getSettingsRegisterLinksMappingQueue
+      summary: Mapping queue (/settings/register-links/mapping-queue)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2569
+  /settings/register-links/mapping-apply:
+    post:
+      tags: [settings]
+      operationId: postSettingsRegisterLinksMappingApply
+      summary: Mapping apply (/settings/register-links/mapping-apply)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2570
+  /settings/register-links/reenforce:
+    post:
+      tags: [settings]
+      operationId: postSettingsRegisterLinksReenforce
+      summary: Reenforce (/settings/register-links/reenforce)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+

@@ -74645,6 +74645,123 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /entities/{kind}/{id}/graph:
+    get:
+      tags: [registers]
+      operationId: getEntityGraph
+      summary: Typed link graph of one record of any entity kind
+      description: |
+        REL-17 (migration 999624). Read only. The anchor record and its typed
+        edges both directions over record_links, for every kind in the entity
+        catalogue (asset, warehouse_serial, om_ticket, pm_plan, contract,
+        portfolio, programme, handover_batch and meeting included).
+        Row-level security of both link ends applies; a kind whose source
+        table has not landed yet answers present=false with no edges.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The link graph.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, id, known, present, edges]
+                properties:
+                  kind: { type: string }
+                  id: { type: string, format: uuid }
+                  known: { type: boolean }
+                  present: { type: boolean }
+                  anchor: { type: ['object', 'null'] }
+                  edges: { type: array, items: { type: object } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/asset/{id}/detail:
+    get:
+      tags: [entities]
+      operationId: getEntitiesAssetIdDetail
+      summary: Asset detail (/entities/asset/{id}/detail)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/delete-impact:
+    get:
+      tags: [entities]
+      operationId: getEntitiesDeleteImpact
+      summary: Delete impact (/entities/delete-impact)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/engine/parity:
+    get:
+      tags: [entities]
+      operationId: getEntitiesEngineParity
+      summary: Engine parity (/entities/engine/parity)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-links/mapping-queue:
+    get:
+      tags: [settings]
+      operationId: getSettingsRegisterLinksMappingQueue
+      summary: Mapping queue (/settings/register-links/mapping-queue)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/engine/merge-step:
+    post:
+      tags: [entities]
+      operationId: postEntitiesEngineMergeStep
+      summary: Engine merge step (/entities/engine/merge-step)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-links/mapping-apply:
+    post:
+      tags: [settings]
+      operationId: postSettingsRegisterLinksMappingApply
+      summary: Mapping apply (/settings/register-links/mapping-apply)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-links/reenforce:
+    post:
+      tags: [settings]
+      operationId: postSettingsRegisterLinksReenforce
+      summary: Reenforce (/settings/register-links/reenforce)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:

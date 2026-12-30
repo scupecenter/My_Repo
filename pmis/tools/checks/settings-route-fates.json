@@ -1,5 +1,5 @@
 {
-  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-29 on carrier #3345 (FT-32 marketplace/updater) unioned with main eec552edaf34: 803 served operations, 727 ui, 76 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-30 on union of carrier #4537 with main 91674c94 (#4545): 818 served operations, 732 ui, 86 api-only, 0 unclassified. The contract carries 818 settings operations, equal to the served count.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
       "fate": "ui"
@@ -894,6 +894,9 @@
     "GET /settings/register-links/check": {
       "fate": "ui"
     },
+    "GET /settings/register-links/mapping-queue": {
+      "fate": "ui"
+    },
     "GET /settings/register-rules": {
       "fate": "ui"
     },
@@ -1722,6 +1725,12 @@
       "fate": "ui"
     },
     "POST /settings/pmo-exports/pdf-test": {
+      "fate": "ui"
+    },
+    "POST /settings/register-links/mapping-apply": {
+      "fate": "ui"
+    },
+    "POST /settings/register-links/reenforce": {
       "fate": "ui"
     },
     "POST /settings/privacy/requests": {
