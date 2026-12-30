@@ -51,6 +51,21 @@ No server drill has been run yet: that acceptance is physical (owner repositorie
 
 No server drill has been run yet. The first server drill is due within one quarter of the first nightly backup, and before go-live.
 
+## ARC-12 KEK recovery (decision 806)
+
+Every drill includes the KEK step: export the encrypted recovery copy once
+per key rotation with `node pmis/tools/backup/kek-recovery.mjs export
+--key-file <KEK.hex 0600> --key-id <id> --out-dir <dir>
+--passphrase-files p1,p2,p3` (Shamir 2-of-3, each share encrypted under its
+custodian passphrase, stored separately offline, never in the database).
+During the drill, two custodians supply shares and passphrase files:
+`KEK_RECOVERY_SHARES="s1.json,s2.json" KEK_RECOVERY_PASSPHRASE_FILES="p1,p2"
+sudo bash pmis/tools/install/restore-drill.sh` reconstructs the KEK,
+verifies its SHA-256 fingerprint, and checks a sealed-secret envelope in
+the restored scratch database. Record in the entry: shares used (indexes
+only), fingerprint verified (yes/no), sealed-secret proof result. Never
+record a share, passphrase or key in this file.
+
 ## Acceptance gate (engines batch 3/3)
 
 Go-live acceptance requires, in this file, one signed server drill entry
