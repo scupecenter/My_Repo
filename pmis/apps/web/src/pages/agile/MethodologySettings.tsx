@@ -21,7 +21,18 @@ export function MethodologySettings() {
   useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('methodology.title') });
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="methodology-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="methodology-settings-loading" />;
-  const v = draft ?? q.data;
+  const raw = draft ?? q.data;
+  const v: MethodologyConfig = { ...raw,
+    scrum: { require_sprint_goal: true, capacity_mode: 'warn', velocity_window: 3,
+      dor: { mode: 'block', require_estimate: true, require_assignee: false,
+        require_acceptance_criteria: true,
+        checklist: ['acceptance_criteria_defined', 'estimate_agreed'] },
+      dod: { mode: 'block', require_acceptance_criteria: true,
+        require_no_open_children: true,
+        checklist: ['acceptance_criteria_met', 'reviewed'] }, ...raw.scrum },
+    kanban: { expedite_wip_bypass: true, aging_wip_warn_hours: 72,
+      throughput_window_days: 30, ...raw.kanban },
+    hybrid: { agile_track_weight_percent: 50, auto_rollup: true, ...raw.hybrid } };
   const set = (patch: Partial<MethodologyConfig>) => setDraft({ ...v, ...patch });
   const num = (label: string, testid: string, value: number, onChange: (n: number) => void, min = 0, max = 10000) => (
     <label className="block max-w-xs text-sm">{label}
@@ -62,6 +73,58 @@ export function MethodologySettings() {
             <option value="story_points">{t('methodology.story_points')}</option>
             <option value="hours">{t('methodology.hours')}</option>
           </Select></label>
+        {check(t('methodology.require_sprint_goal'), 'methodology-require-goal',
+          v.scrum.require_sprint_goal ?? true,
+          (b) => set({ scrum: { ...v.scrum, require_sprint_goal: b } }))}
+        <label className="block max-w-sm text-sm">{t('methodology.capacity_mode')}
+          <Select className="input mt-1 w-full" data-testid="methodology-capacity-mode"
+            value={v.scrum.capacity_mode ?? 'warn'}
+            onChange={(e) => set({ scrum: { ...v.scrum,
+              capacity_mode: e.target.value as 'warn' | 'block' } })}>
+            <option value="warn">{t('methodology.wip_warn')}</option>
+            <option value="block">{t('methodology.wip_block')}</option>
+          </Select></label>
+        {num(t('methodology.velocity_window'), 'methodology-velocity-window',
+          v.scrum.velocity_window ?? 3,
+          (n) => set({ scrum: { ...v.scrum, velocity_window: n } }), 1, 24)}
+        {(['dor', 'dod'] as const).map((k) => {
+          const rule = v.scrum[k];
+          if (!rule) return null;
+          const patch = (p: Record<string, unknown>) =>
+            set({ scrum: { ...v.scrum, [k]: { ...rule, ...p } } });
+          return (
+            <fieldset key={k} className="space-y-2 rounded border border-line p-3">
+              <legend className="px-1 font-semibold">
+                {t(k === 'dor' ? 'methodology.definition_of_ready' : 'methodology.definition_of_done')}</legend>
+              <label className="block max-w-sm text-sm">{t('methodology.enforcement_mode')}
+                <Select className="input mt-1 w-full" data-testid={`methodology-${k}-mode`}
+                  value={rule.mode}
+                  onChange={(e) => patch({ mode: e.target.value })}>
+                  {['off', 'warn', 'block'].map((m) =>
+                    <option key={m} value={m}>{t(`methodology.mode_${m}`)}</option>)}
+                </Select></label>
+              {check(t('methodology.require_acceptance_criteria'),
+                `methodology-${k}-require-ac`, rule.require_acceptance_criteria,
+                (b) => patch({ require_acceptance_criteria: b }))}
+              {k === 'dor' && check(t('methodology.require_estimate'),
+                'methodology-dor-require-estimate',
+                (rule as { require_estimate?: boolean }).require_estimate ?? true,
+                (b) => patch({ require_estimate: b }))}
+              {k === 'dor' && check(t('methodology.require_assignee'),
+                'methodology-dor-require-assignee',
+                (rule as { require_assignee?: boolean }).require_assignee ?? false,
+                (b) => patch({ require_assignee: b }))}
+              {k === 'dod' && check(t('methodology.require_no_open_children'),
+                'methodology-dod-require-no-children',
+                (rule as { require_no_open_children?: boolean }).require_no_open_children ?? true,
+                (b) => patch({ require_no_open_children: b }))}
+              <label className="block max-w-md text-sm">{t('methodology.checklist_keys')}
+                <input className="input mt-1 w-full" data-testid={`methodology-${k}-checklist`}
+                  value={rule.checklist.join(', ')}
+                  onChange={(e) => patch({ checklist: e.target.value.split(',')
+                    .map((x) => x.trim()).filter(Boolean).slice(0, 30) })} /></label>
+            </fieldset>);
+        })}
       </fieldset>
       <fieldset className="space-y-2 rounded border border-line p-3">
         <legend className="px-1 font-semibold">{t('methodology.kanban')}</legend>
@@ -96,6 +159,15 @@ export function MethodologySettings() {
             `methodology-sla-${c}`, v.kanban.sla_hours[c],
             (n) => set({ kanban: { ...v.kanban, sla_hours: { ...v.kanban.sla_hours, [c]: n } } }), 1, 8760)}</span>
         ))}
+        {check(t('methodology.expedite_wip_bypass'), 'methodology-expedite-bypass',
+          v.kanban.expedite_wip_bypass ?? true,
+          (b) => set({ kanban: { ...v.kanban, expedite_wip_bypass: b } }))}
+        {num(t('methodology.aging_wip_warn_hours'), 'methodology-aging-warn-hours',
+          v.kanban.aging_wip_warn_hours ?? 72,
+          (n) => set({ kanban: { ...v.kanban, aging_wip_warn_hours: n } }), 1, 8760)}
+        {num(t('methodology.throughput_window_days'), 'methodology-throughput-window',
+          v.kanban.throughput_window_days ?? 30,
+          (n) => set({ kanban: { ...v.kanban, throughput_window_days: n } }), 1, 365)}
       </fieldset>
       <fieldset className="space-y-2 rounded border border-line p-3">
         <legend className="px-1 font-semibold">{t('methodology.hybrid')}</legend>
@@ -104,6 +176,12 @@ export function MethodologySettings() {
         {num(t('methodology.fix_flex_tolerance'), 'methodology-hybrid-tolerance',
           v.hybrid.fix_flex_tolerance_percent,
           (n) => set({ hybrid: { ...v.hybrid, fix_flex_tolerance_percent: n } }), 0, 100)}
+        {num(t('methodology.agile_track_weight'), 'methodology-agile-track-weight',
+          v.hybrid.agile_track_weight_percent ?? 50,
+          (n) => set({ hybrid: { ...v.hybrid, agile_track_weight_percent: n } }), 0, 100)}
+        {check(t('methodology.auto_rollup'), 'methodology-auto-rollup',
+          v.hybrid.auto_rollup ?? true,
+          (b) => set({ hybrid: { ...v.hybrid, auto_rollup: b } }))}
       </fieldset>
       <label className="block max-w-sm text-sm">{t('methodology.escalation_authority')}
         <Select className="input mt-1 w-full" data-testid="methodology-escalation-authority" value={v.hybrid.escalation_authority}
