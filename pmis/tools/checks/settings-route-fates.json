@@ -1,0 +1,2563 @@
+{
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-30 on union of carrier #4539 with main 91674c94 (#4545): 824 served operations, 738 ui, 86 api-only, 0 unclassified. The contract carries 824 settings operations, equal to the served count.",
+  "routes": {
+    "DELETE /settings/alert-rules/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/automation-reliability/conflict-policies/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/engine/value": {
+      "fate": "ui"
+    },
+    "DELETE /settings/holidays/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/integrations/external/jira/connection": {
+      "fate": "ui"
+    },
+    "DELETE /settings/integrations/external/jira/webhook-registrations/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/integrations/external/{}/files/items/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/integrations/external/{}/files/items/{}/permissions/{}": {
+      "fate": "api-only",
+      "reason": "other-surface: M365 file-item permission removal belongs to the document/files surface, not a Settings screen; the Settings screen manages the connection, items are worked where documents live."
+    },
+    "DELETE /settings/integrations/external/{}/files/links/{}": {
+      "fate": "api-only",
+      "reason": "other-surface: unlinking an M365 file belongs to the document/files surface; Settings manages the connection only."
+    },
+    "DELETE /settings/integrations/github/repos/{}": {
+      "fate": "api-only",
+      "reason": "operational: System Admin repository webhook allowlist door; no Settings screen edits repositories, the webhook intake is the consumer."
+    },
+    "DELETE /settings/integrations/inbound/keys/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/integrations/saml/idps/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/marketplace/packages/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/marketplace/remote": {
+      "fate": "ui"
+    },
+    "DELETE /settings/pmo-exports/pdf-engine": {
+      "fate": "ui"
+    },
+    "DELETE /settings/scoped": {
+      "fate": "ui"
+    },
+    "DELETE /settings/sso": {
+      "fate": "ui"
+    },
+    "GET /settings/access-explanation": {
+      "fate": "ui"
+    },
+    "GET /settings/access-review": {
+      "fate": "ui"
+    },
+    "GET /settings/advanced-ops": {
+      "fate": "ui"
+    },
+    "GET /settings/ai": {
+      "fate": "ui"
+    },
+    "GET /settings/ai/analytics": {
+      "fate": "api-only",
+      "reason": "operational: AI usage analytics read for the AI operations API; the AiSettings screen covers connection, semantic and visual settings."
+    },
+    "GET /settings/ai/calls": {
+      "fate": "ui"
+    },
+    "GET /settings/ai/eval/reviews": {
+      "fate": "api-only",
+      "reason": "operational: AI evaluation review queue read; evaluation review is an AI operations workflow, not a Settings screen."
+    },
+    "GET /settings/ai/feedback/candidates": {
+      "fate": "api-only",
+      "reason": "operational: AI feedback candidate read for the AI operations API, not a Settings screen."
+    },
+    "GET /settings/ai/knowledge": {
+      "fate": "api-only",
+      "reason": "operational: AI knowledge index state read for the AI operations API; the AiSettings screen edits the semantic settings, not the index."
+    },
+    "GET /settings/ai/platform": {
+      "fate": "ui"
+    },
+    "GET /settings/ai/registry81": {
+      "fate": "api-only",
+      "reason": "operational: AI registry-81 state read for diagnosis; no Settings screen renders it."
+    },
+    "GET /settings/ai/review-flags": {
+      "fate": "api-only",
+      "reason": "operational: AI review flag queue read; review is an AI operations workflow, not a Settings screen."
+    },
+    "GET /settings/ai/runs/{}/links": {
+      "fate": "api-only",
+      "reason": "operational: links of one AI run for diagnosis; no Settings screen renders run links."
+    },
+    "GET /settings/alert-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/alert-rules/link-orphans": {
+      "fate": "api-only",
+      "reason": "operational: orphan link diagnostic for alert rules; the register surface shows orphan badges from its own door."
+    },
+    "GET /settings/alert-rules/runs": {
+      "fate": "ui"
+    },
+    "GET /settings/alert-rules/{}/deviation-scope": {
+      "fate": "ui"
+    },
+    "GET /settings/alert-rules/{}/dry-run": {
+      "fate": "ui"
+    },
+    "GET /settings/alert-rules/{}/log": {
+      "fate": "ui"
+    },
+    "GET /settings/api-perf": {
+      "fate": "ui"
+    },
+    "GET /settings/api-tokens": {
+      "fate": "ui"
+    },
+    "GET /settings/approvals/limits": {
+      "fate": "ui"
+    },
+    "GET /settings/ask-features": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-blueprints": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-blueprints/settings": {
+      "fate": "api-only",
+      "reason": "embedded: the sector-blueprints screen reads settings embedded in GET /settings/automation-blueprints and writes through the wired PUT; this standalone read is the contract door."
+    },
+    "GET /settings/automation-flows": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/all-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/chain-packs": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/run-log": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/event-bus": {
+      "fate": "api-only",
+      "reason": "operational: automation event-bus state read for diagnosis; the AutomationFlows screen reads flows and replays dead letters through the wired doors."
+    },
+    "GET /settings/automation-flows/governance-preview": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/{}/log": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/{}/preview": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-reliability": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-reliability/rules/{}/activation-check": {
+      "fate": "api-only",
+      "reason": "operational: pre-activation check for one reliability rule, consumed by automation tooling; the reliability screen edits policies through the wired doors."
+    },
+    "GET /settings/automation-suite": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-suite/readiness": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-tower": {
+      "fate": "ui"
+    },
+    "GET /settings/bi-feed": {
+      "fate": "ui"
+    },
+    "GET /settings/bi-odata": {
+      "fate": "ui"
+    },
+    "GET /settings/board-pack": {
+      "fate": "ui"
+    },
+    "GET /settings/build-guard": {
+      "fate": "ui"
+    },
+    "GET /settings/calendar-confirmation": {
+      "fate": "ui"
+    },
+    "GET /settings/calendar/engine": {
+      "fate": "ui"
+    },
+    "GET /settings/calendar/reminder-days": {
+      "fate": "ui"
+    },
+    "GET /settings/calendars": {
+      "fate": "ui"
+    },
+    "GET /settings/capacity-plan": {
+      "fate": "ui"
+    },
+    "GET /settings/change-log": {
+      "fate": "ui"
+    },
+    "GET /settings/changes": {
+      "fate": "ui"
+    },
+    "GET /settings/channels-features": {
+      "fate": "ui"
+    },
+    "GET /settings/client-errors": {
+      "fate": "ui"
+    },
+    "GET /settings/client-errors/alerts": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/commercial-checklist": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/commercial-checklist/items": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/day0": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/day0/settings": {
+      "fate": "api-only",
+      "reason": "embedded: the Day-0 wizard reads settings embedded in GET /settings/client-setup/day0 and writes through the wired PUT; this standalone read is the contract door."
+    },
+    "GET /settings/client-setup/footer": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/migration-import": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/migration-import/entities": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/migration-import/runs": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/migration-import/runs/{}": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/migration-import/runs/{}/report.csv": {
+      "fate": "ui"
+    },
+    "GET /settings/client-setup/trial/status": {
+      "fate": "ui"
+    },
+    "GET /settings/comment-threads": {
+      "fate": "ui"
+    },
+    "GET /settings/committee-policy-links": {
+      "fate": "ui"
+    },
+    "GET /settings/company-document-types": {
+      "fate": "ui"
+    },
+    "GET /settings/company-onboarding-items": {
+      "fate": "ui"
+    },
+    "GET /settings/company-score": {
+      "fate": "ui"
+    },
+    "GET /settings/company-score/custom-factors": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-advanced": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-ask": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-channel-threads": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-drafts": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-external-channels": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-link-previews": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-mobile-build": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-mobile-features": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-mobile-push-keys": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-mobile-signing-key/state": {
+      "fate": "api-only",
+      "reason": "embedded: the Connect Mobile screen learns signing-key state from the wired generate/import/export answers; this standalone read is the contract door."
+    },
+    "GET /settings/connect-pins": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-policies": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-presence": {
+      "fate": "ui"
+    },
+    "GET /settings/connect-search": {
+      "fate": "ui"
+    },
+    "GET /settings/contractor-merge/log": {
+      "fate": "ui"
+    },
+    "GET /settings/contractor-merge/preview": {
+      "fate": "ui"
+    },
+    "GET /settings/contractor-performance": {
+      "fate": "ui"
+    },
+    "GET /settings/contractor-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/contractors-portal": {
+      "fate": "api-only",
+      "reason": "contract: portal switches document door for API consumers; the screen edits the contractors_portal registry key in Settings > Registry."
+    },
+    "GET /settings/contractors/portal": {
+      "fate": "api-only",
+      "reason": "superseded: settings-tree alias of GET /settings/contractors-portal, kept for contract consumers; the canonical door is /settings/contractors-portal."
+    },
+    "GET /settings/coverage": {
+      "fate": "ui"
+    },
+    "GET /settings/daily-plan": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard-finance-readers": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard-target-policy": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/curve-source": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/custom-widgets": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/flow": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/forecast-method": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/forecast-window": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/health-bands": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/milestone-weight-suggestion": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/portfolio": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/portfolio-exceptions": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/portfolio-insight": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/progress-rag": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/site-complexity-weighting": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/site-health-weights": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/snapshot-schedule": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard/tab-activities": {
+      "fate": "ui"
+    },
+    "GET /settings/data-quality": {
+      "fate": "ui"
+    },
+    "GET /settings/data-quality/anomaly": {
+      "fate": "ui"
+    },
+    "GET /settings/data-quality/trends": {
+      "fate": "ui"
+    },
+    "GET /settings/data-reset": {
+      "fate": "ui"
+    },
+    "GET /settings/data-reset/narrow-options": {
+      "fate": "ui"
+    },
+    "GET /settings/data-reset/plan": {
+      "fate": "ui"
+    },
+    "GET /settings/data-reset/requests/{}": {
+      "fate": "ui"
+    },
+    "GET /settings/data-reset/requests/{}/archive/download": {
+      "fate": "ui"
+    },
+    "GET /settings/defaults": {
+      "fate": "api-only",
+      "reason": "superseded: shipped-defaults read superseded by GET /settings/engine/defaults, which the web Changed dots consume; kept for contract consumers."
+    },
+    "GET /settings/derive-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/dlp": {
+      "fate": "ui"
+    },
+    "GET /settings/document-engine": {
+      "fate": "api-only",
+      "reason": "contract: document-engine switches document read for API consumers; the engine enforces them in-request and no Settings screen edits the document yet."
+    },
+    "GET /settings/document-marks": {
+      "fate": "ui"
+    },
+    "GET /settings/documents-qc": {
+      "fate": "ui"
+    },
+    "GET /settings/download-locks": {
+      "fate": "ui"
+    },
+    "GET /settings/due-date-escalation": {
+      "fate": "ui"
+    },
+    "GET /settings/duplicate-rows": {
+      "fate": "ui"
+    },
+    "GET /settings/durable-jobs": {
+      "fate": "ui"
+    },
+    "GET /settings/email-in-drafts": {
+      "fate": "ui"
+    },
+    "GET /settings/email-in-settings": {
+      "fate": "ui"
+    },
+    "GET /settings/engine/constants": {
+      "fate": "ui"
+    },
+    "GET /settings/engine/coverage": {
+      "fate": "ui"
+    },
+    "GET /settings/engine/defaults": {
+      "fate": "ui"
+    },
+    "GET /settings/engine/keys": {
+      "fate": "ui"
+    },
+    "GET /settings/engine/matrix": {
+      "fate": "ui"
+    },
+    "GET /settings/engine/search": {
+      "fate": "ui"
+    },
+    "GET /settings/engine/where-used": {
+      "fate": "ui"
+    },
+    "GET /settings/engines-hub/records": {
+      "fate": "api-only",
+      "reason": "operational: engines-hub record list for hub tooling; the Engines Hub screen reads the wired surface door and runs engines through the wired run door."
+    },
+    "GET /settings/engines-hub/settings": {
+      "fate": "api-only",
+      "reason": "embedded: the Engines Hub screen reads hub state through the wired GET /settings/engines-hub/surface; this standalone settings read is the contract door."
+    },
+    "GET /settings/engines-hub/settings/export": {
+      "fate": "api-only",
+      "reason": "contract: engines-hub settings export for API consumers; no Settings screen exports the document."
+    },
+    "GET /settings/engines-hub/surface": {
+      "fate": "ui"
+    },
+    "GET /settings/expiry-radar": {
+      "fate": "ui"
+    },
+    "GET /settings/external-gateway": {
+      "fate": "ui"
+    },
+    "GET /settings/field-forms": {
+      "fate": "ui"
+    },
+    "GET /settings/file-limits": {
+      "fate": "ui"
+    },
+    "GET /settings/finance-budgets": {
+      "fate": "ui"
+    },
+    "GET /settings/gecol-order-warnings": {
+      "fate": "ui"
+    },
+    "GET /settings/goals": {
+      "fate": "ui"
+    },
+    "GET /settings/group-values": {
+      "fate": "ui"
+    },
+    "GET /settings/guest-access": {
+      "fate": "ui"
+    },
+    "GET /settings/health-checks": {
+      "fate": "ui"
+    },
+    "GET /settings/historical-waiver": {
+      "fate": "ui"
+    },
+    "GET /settings/holidays": {
+      "fate": "ui"
+    },
+    "GET /settings/identity": {
+      "fate": "ui"
+    },
+    "GET /settings/idle-task-alert": {
+      "fate": "ui"
+    },
+    "GET /settings/imports": {
+      "fate": "ui"
+    },
+    "GET /settings/imports/excel-security": {
+      "fate": "ui"
+    },
+    "GET /settings/imports/match": {
+      "fate": "ui"
+    },
+    "GET /settings/imports/merge": {
+      "fate": "ui"
+    },
+    "GET /settings/imports/upload-policy": {
+      "fate": "ui"
+    },
+    "GET /settings/integration/connectors": {
+      "fate": "api-only",
+      "reason": "operational: ERP connector catalogue read for integration tooling; the Integration screen manages links and identities through the wired doors."
+    },
+    "GET /settings/integration/global": {
+      "fate": "ui"
+    },
+    "GET /settings/integration/identities": {
+      "fate": "ui"
+    },
+    "GET /settings/integration/links": {
+      "fate": "ui"
+    },
+    "GET /settings/integration/links/{}/value-maps": {
+      "fate": "ui"
+    },
+    "GET /settings/integration/subscriptions": {
+      "fate": "ui"
+    },
+    "GET /settings/integration/templates": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/connections": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/connections/subscriptions": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/connections/templates": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/connections/{}/events": {
+      "fate": "api-only",
+      "reason": "operational: connector connection event log for diagnosis; the IntegrationFramework screen manages connections through the wired action door."
+    },
+    "GET /settings/integrations/connections/{}/health": {
+      "fate": "api-only",
+      "reason": "operational: connector connection health probe for monitoring; the IntegrationFramework screen tests connections through the wired action door."
+    },
+    "GET /settings/integrations/external": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/google-meet/imported": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/google-meet/meetings/{}": {
+      "fate": "api-only",
+      "reason": "other-surface: one Google Meet meeting read belongs to the Connect/meetings surface, not Settings; Settings manages the connection."
+    },
+    "GET /settings/integrations/external/jira/import-template": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/jira/sync-runs": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/jira/webhook-registrations": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/slack/channels": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/slack/messages": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/teams/meetings/{}": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/teams/messages": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/zoom/meetings": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/{}/files/events": {
+      "fate": "api-only",
+      "reason": "operational: M365 files sync event log for diagnosis; the Settings screen shows connection status and items, not the raw event stream."
+    },
+    "GET /settings/integrations/external/{}/files/items": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/{}/files/items/{}": {
+      "fate": "api-only",
+      "reason": "other-surface: one M365 file item read for the document/files surface; Settings lists items through the wired collection door."
+    },
+    "GET /settings/integrations/external/{}/files/items/{}/download": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/{}/files/items/{}/permissions": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/{}/files/libraries": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/{}/files/links": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/{}/files/status": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/external/{}/sync/links": {
+      "fate": "api-only",
+      "reason": "operational: generic external sync link list for sync tooling; the Jira screen uses its wired provider doors."
+    },
+    "GET /settings/integrations/github/repos": {
+      "fate": "api-only",
+      "reason": "operational: System Admin repository webhook allowlist read; no Settings screen lists repositories, the webhook intake is the consumer."
+    },
+    "GET /settings/integrations/inbound": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/inbound/sources/{}/files": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/inbound/sources/{}/proposals": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/inbound/sources/{}/requests": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/outbound": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/outbound/channels": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/outbound/deliveries": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/saml": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/self-healing": {
+      "fate": "ui"
+    },
+    "GET /settings/integrations/slack": {
+      "fate": "ui"
+    },
+    "GET /settings/issue-task-map": {
+      "fate": "ui"
+    },
+    "GET /settings/job-registry": {
+      "fate": "ui"
+    },
+    "GET /settings/kanban-wip": {
+      "fate": "ui"
+    },
+    "GET /settings/knowledge-base": {
+      "fate": "ui"
+    },
+    "GET /settings/knowledge-governance": {
+      "fate": "ui"
+    },
+    "GET /settings/library-archive": {
+      "fate": "ui"
+    },
+    "GET /settings/link-fills": {
+      "fate": "ui"
+    },
+    "GET /settings/link-triggers": {
+      "fate": "ui"
+    },
+    "GET /settings/log-legal-hold": {
+      "fate": "ui"
+    },
+    "GET /settings/log-retention": {
+      "fate": "ui"
+    },
+    "GET /settings/login-page": {
+      "fate": "ui"
+    },
+    "GET /settings/login-page/background/{}": {
+      "fate": "ui"
+    },
+    "GET /settings/login-page/public": {
+      "fate": "ui"
+    },
+    "GET /settings/loop-activation": {
+      "fate": "ui"
+    },
+    "GET /settings/m365-sso": {
+      "fate": "ui"
+    },
+    "GET /settings/mail-bounce": {
+      "fate": "ui"
+    },
+    "GET /settings/mail-notification-kinds": {
+      "fate": "ui"
+    },
+    "GET /settings/mail-policy": {
+      "fate": "ui"
+    },
+    "GET /settings/map-google-key": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/approvals": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/external-suspended": {
+      "fate": "api-only",
+      "reason": "embedded: the kill-switch state is read from the marketplace catalogue payload (external_suspended); the Settings screen only writes it through the PUT door."
+    },
+    "GET /settings/marketplace/packages": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/packages/{}/translations": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/releases": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/remote": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/requests": {
+      "fate": "ui"
+    },
+    "GET /settings/masked-fields": {
+      "fate": "ui"
+    },
+    "GET /settings/meeting-carry-over": {
+      "fate": "ui"
+    },
+    "GET /settings/meetings-features": {
+      "fate": "ui"
+    },
+    "GET /settings/messaging-features": {
+      "fate": "ui"
+    },
+    "GET /settings/messaging-reactions": {
+      "fate": "ui"
+    },
+    "GET /settings/multi-project": {
+      "fate": "ui"
+    },
+    "GET /settings/nav-layout": {
+      "fate": "ui"
+    },
+    "GET /settings/new-device-code": {
+      "fate": "ui"
+    },
+    "GET /settings/notification-intelligence": {
+      "fate": "ui"
+    },
+    "GET /settings/notification-policy": {
+      "fate": "ui"
+    },
+    "GET /settings/notification-policy/catalogue": {
+      "fate": "ui"
+    },
+    "GET /settings/notifications-module": {
+      "fate": "ui"
+    },
+    "GET /settings/one-click-grant": {
+      "fate": "ui"
+    },
+    "GET /settings/ops-limits": {
+      "fate": "ui"
+    },
+    "GET /settings/partial-credit": {
+      "fate": "ui"
+    },
+    "GET /settings/party-type-map": {
+      "fate": "ui"
+    },
+    "GET /settings/passkeys": {
+      "fate": "ui"
+    },
+    "GET /settings/pm-schedules": {
+      "fate": "ui"
+    },
+    "GET /settings/pmi-communications": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-allocation": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-business-case": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-cycle": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-demand": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-exports": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-features": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-finance": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-governance": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-path": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-predictive": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-reprioritization": {
+      "fate": "api-only",
+      "reason": "embedded: the PMO allocation screen reads reprioritization state from GET /pmo/allocations/reprioritization and writes through the wired PUT; this standalone read is the contract door."
+    },
+    "GET /settings/pmo-type": {
+      "fate": "ui"
+    },
+    "GET /settings/pmo-workforce": {
+      "fate": "api-only",
+      "reason": "embedded: the PMO allocation screen reads workforce state from GET /pmo/workforce and writes through the wired PUT; this standalone read is the contract door."
+    },
+    "GET /settings/privacy/requests": {
+      "fate": "api-only",
+      "reason": "operational: personal-data (DSAR) request register door for the System Admin / privacy officer; no Settings screen lists requests, intake and handling run through this audited door."
+    },
+    "GET /settings/project-register-links": {
+      "fate": "ui"
+    },
+    "GET /settings/qr-labels": {
+      "fate": "ui"
+    },
+    "GET /settings/rag-thresholds": {
+      "fate": "ui"
+    },
+    "GET /settings/ready-notify": {
+      "fate": "ui"
+    },
+    "GET /settings/register-link-derive": {
+      "fate": "ui"
+    },
+    "GET /settings/register-links": {
+      "fate": "ui"
+    },
+    "GET /settings/register-links/check": {
+      "fate": "ui"
+    },
+    "GET /settings/register-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/register-state": {
+      "fate": "ui"
+    },
+    "GET /settings/registry": {
+      "fate": "ui"
+    },
+    "GET /settings/registry/completeness": {
+      "fate": "ui"
+    },
+    "GET /settings/release-signing": {
+      "fate": "ui"
+    },
+    "GET /settings/reports/where-used": {
+      "fate": "ui"
+    },
+    "GET /settings/resolved": {
+      "fate": "ui"
+    },
+    "GET /settings/rollout-plan": {
+      "fate": "ui"
+    },
+    "GET /settings/scenario-rules": {
+      "fate": "api-only",
+      "reason": "contract: scenario rules document read for API consumers; no Settings screen edits scenario rules yet."
+    },
+    "GET /settings/schedules": {
+      "fate": "ui"
+    },
+    "GET /settings/scope-flags": {
+      "fate": "ui"
+    },
+    "GET /settings/scoped": {
+      "fate": "ui"
+    },
+    "GET /settings/secrets": {
+      "fate": "ui"
+    },
+    "GET /settings/security-alerts": {
+      "fate": "ui"
+    },
+    "GET /settings/security-locks": {
+      "fate": "ui"
+    },
+    "GET /settings/security-pages-access": {
+      "fate": "ui"
+    },
+    "GET /settings/security-role-access": {
+      "fate": "ui"
+    },
+    "GET /settings/siem-export": {
+      "fate": "api-only",
+      "reason": "operational: SIEM export state door for System Admin security-operations integration; no Settings screen reads it, the export worker and its test door are the consumers."
+    },
+    "GET /settings/signin-block": {
+      "fate": "ui"
+    },
+    "GET /settings/signin-block/public": {
+      "fate": "ui"
+    },
+    "GET /settings/site-merge/log": {
+      "fate": "ui"
+    },
+    "GET /settings/site-merge/preview": {
+      "fate": "ui"
+    },
+    "GET /settings/sla-e2e-bounds": {
+      "fate": "ui"
+    },
+    "GET /settings/sla-master-columns": {
+      "fate": "api-only",
+      "reason": "contract: Master SLA sheet column map read for API consumers; the SLA screen edits rules, calendar and weights through the wired doors."
+    },
+    "GET /settings/sla-rule-sets": {
+      "fate": "ui"
+    },
+    "GET /settings/sla-rule-sets/{}": {
+      "fate": "ui"
+    },
+    "GET /settings/sla-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/sla-tasks": {
+      "fate": "ui"
+    },
+    "GET /settings/sso": {
+      "fate": "ui"
+    },
+    "GET /settings/sso/identity": {
+      "fate": "ui"
+    },
+    "GET /settings/sso/public": {
+      "fate": "ui"
+    },
+    "GET /settings/sso/users/{}/link": {
+      "fate": "ui"
+    },
+    "GET /settings/start-checklist": {
+      "fate": "ui"
+    },
+    "GET /settings/state-kind-colours": {
+      "fate": "ui"
+    },
+    "GET /settings/structural-freeze": {
+      "fate": "ui"
+    },
+    "GET /settings/structure-policy": {
+      "fate": "ui"
+    },
+    "GET /settings/support-access": {
+      "fate": "ui"
+    },
+    "GET /settings/support-centre": {
+      "fate": "ui"
+    },
+    "GET /settings/system": {
+      "fate": "ui"
+    },
+    "GET /settings/system-health/processes": {
+      "fate": "api-only",
+      "reason": "operational: System Admin process diagnostic door; the System health screen reads the public health, mail and job doors, not per-process detail."
+    },
+    "GET /settings/system-health/replication": {
+      "fate": "api-only",
+      "reason": "operational: System Admin replication/standby diagnostic door; no Settings screen reads replication detail, standby operations consume it."
+    },
+    "GET /settings/system-values/{}": {
+      "fate": "ui"
+    },
+    "GET /settings/table-display": {
+      "fate": "ui"
+    },
+    "GET /settings/task-definitions": {
+      "fate": "ui"
+    },
+    "GET /settings/task-source-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/team-scope-match": {
+      "fate": "ui"
+    },
+    "GET /settings/template-change-notice": {
+      "fate": "ui"
+    },
+    "GET /settings/training-mode": {
+      "fate": "ui"
+    },
+    "GET /settings/ui-features": {
+      "fate": "ui"
+    },
+    "GET /settings/ui-prefs": {
+      "fate": "ui"
+    },
+    "GET /settings/updater": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/config": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/mobile-summary": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/report-center": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/support-link": {
+      "fate": "api-only",
+      "reason": "embedded: the validated support link is rendered from the updater/config payload; no Settings screen calls this door separately."
+    },
+    "GET /settings/view-log": {
+      "fate": "ui"
+    },
+    "GET /settings/view-log-settings": {
+      "fate": "ui"
+    },
+    "GET /settings/warehouse-lots": {
+      "fate": "ui"
+    },
+    "GET /settings/warranty-default-months": {
+      "fate": "ui"
+    },
+    "GET /settings/weather": {
+      "fate": "ui"
+    },
+    "GET /settings/weight-sets": {
+      "fate": "ui"
+    },
+    "GET /settings/weight-sets/{}": {
+      "fate": "ui"
+    },
+    "GET /settings/where-used/{}": {
+      "fate": "ui"
+    },
+    "GET /settings/wiki-pages": {
+      "fate": "ui"
+    },
+    "PATCH /settings/client-setup/commercial-checklist/items/{}": {
+      "fate": "ui"
+    },
+    "PATCH /settings/entity-kinds/{}": {
+      "fate": "ui"
+    },
+    "PATCH /settings/file-sources/{}": {
+      "fate": "ui"
+    },
+    "PATCH /settings/holidays/{}": {
+      "fate": "ui"
+    },
+    "PATCH /settings/identity/logo": {
+      "fate": "ui"
+    },
+    "PATCH /settings/identity/logo/display": {
+      "fate": "ui"
+    },
+    "PATCH /settings/integrations/external/{}/files/items/{}": {
+      "fate": "api-only",
+      "reason": "other-surface: renaming/moving an M365 file item is document work, not a Settings screen."
+    },
+    "PATCH /settings/link-types/{}": {
+      "fate": "ui"
+    },
+    "PATCH /settings/login-page/background/{}": {
+      "fate": "ui"
+    },
+    "PATCH /settings/sla-rule-sets/{}": {
+      "fate": "ui"
+    },
+    "POST /settings/ai/automation/simulate": {
+      "fate": "api-only",
+      "reason": "operational: AI automation simulation (dry run) for the AI operations API, not a Settings screen."
+    },
+    "POST /settings/ai/eval": {
+      "fate": "api-only",
+      "reason": "operational: starts an AI evaluation run; an AI operations action, not a Settings screen."
+    },
+    "POST /settings/ai/eval/reviews/{}/decision": {
+      "fate": "api-only",
+      "reason": "operational: AI evaluation review decision; an AI operations workflow, not a Settings screen."
+    },
+    "POST /settings/ai/platform/simulate": {
+      "fate": "ui"
+    },
+    "POST /settings/ai/prompt-diff": {
+      "fate": "api-only",
+      "reason": "operational: AI prompt diff preview for the AI operations API, not a Settings screen."
+    },
+    "POST /settings/ai/review-flags/{}/resolve": {
+      "fate": "api-only",
+      "reason": "operational: AI review flag resolution; an AI operations workflow, not a Settings screen."
+    },
+    "POST /settings/ai/routing/simulate": {
+      "fate": "api-only",
+      "reason": "operational: AI routing simulation (dry run) for the AI operations API, not a Settings screen."
+    },
+    "POST /settings/ai/test": {
+      "fate": "ui"
+    },
+    "POST /settings/ai/write/confirm": {
+      "fate": "ui"
+    },
+    "POST /settings/ai/write/review": {
+      "fate": "ui"
+    },
+    "POST /settings/alert-rules": {
+      "fate": "ui"
+    },
+    "POST /settings/alert-rules/{}/test-alert": {
+      "fate": "ui"
+    },
+    "POST /settings/api-perf/alerts/{}/ack": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-blueprints/instances": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-blueprints/instances/{}/activation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-blueprints/instances/{}/deactivation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-blueprints/instances/{}/deletion": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-blueprints/previews": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/chain-packs/activation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/chain-packs/deactivation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/chain-packs/preview": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/convert": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/run-log/retry": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/event-bus/{}/replay": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/{}/test-with-record": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-reliability/conflict-policies": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-reliability/conflict-review/{}/decisions": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-reliability/conflicts": {
+      "fate": "api-only",
+      "reason": "operational: conflict evaluation door for automation tooling; the reliability screen decides conflicts through the wired decision door."
+    },
+    "POST /settings/automation-reliability/dry-runs": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-reliability/event-guard/checks": {
+      "fate": "api-only",
+      "reason": "operational: event-guard check door called by automation execution, never by a screen."
+    },
+    "POST /settings/automation-reliability/ownership-transfers": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-reliability/sagas": {
+      "fate": "api-only",
+      "reason": "operational: saga start door for automation execution, never by a screen."
+    },
+    "POST /settings/automation-reliability/sagas/{}/compensation-results": {
+      "fate": "api-only",
+      "reason": "operational: saga compensation result callback from automation execution, never by a screen."
+    },
+    "POST /settings/automation-reliability/sagas/{}/step-results": {
+      "fate": "api-only",
+      "reason": "operational: saga step result callback from automation execution, never by a screen."
+    },
+    "POST /settings/automation-reliability/service-identities": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-reliability/service-identities/{}/authorizations": {
+      "fate": "api-only",
+      "reason": "operational: service-identity authorization door for automation tooling; the reliability screen manages identities through the wired doors."
+    },
+    "POST /settings/automation-suite/activate-all": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-tower/jobs/retries": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-tower/jobs/toggle": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-tower/silent-scan": {
+      "fate": "ui"
+    },
+    "POST /settings/build-guard/verify-token": {
+      "fate": "ui"
+    },
+    "POST /settings/client-errors/alerts/{}/ack": {
+      "fate": "ui"
+    },
+    "POST /settings/client-setup/commercial-checklist/items": {
+      "fate": "ui"
+    },
+    "POST /settings/client-setup/commercial-checklist/reset": {
+      "fate": "ui"
+    },
+    "POST /settings/client-setup/day0/completion": {
+      "fate": "ui"
+    },
+    "POST /settings/client-setup/day0/steps": {
+      "fate": "ui"
+    },
+    "POST /settings/client-setup/migration-import/runs": {
+      "fate": "ui"
+    },
+    "POST /settings/client-setup/migration-import/runs/{}/apply": {
+      "fate": "ui"
+    },
+    "POST /settings/client-setup/migration-import/runs/{}/undo": {
+      "fate": "ui"
+    },
+    "POST /settings/connect-mobile-build/dispatch": {
+      "fate": "ui"
+    },
+    "POST /settings/connect-mobile-signing-key/delete": {
+      "fate": "ui"
+    },
+    "POST /settings/connect-mobile-signing-key/export": {
+      "fate": "ui"
+    },
+    "POST /settings/connect-mobile-signing-key/generate": {
+      "fate": "ui"
+    },
+    "POST /settings/connect-mobile-signing-key/import": {
+      "fate": "ui"
+    },
+    "POST /settings/connect-mobile-test": {
+      "fate": "ui"
+    },
+    "POST /settings/connect-mobile-test-send": {
+      "fate": "ui"
+    },
+    "POST /settings/contractor-merge": {
+      "fate": "ui"
+    },
+    "POST /settings/coverage/backend-doors": {
+      "fate": "ui"
+    },
+    "POST /settings/data-reset/requests": {
+      "fate": "ui"
+    },
+    "POST /settings/data-reset/requests/{}/approve": {
+      "fate": "ui"
+    },
+    "POST /settings/data-reset/requests/{}/archive": {
+      "fate": "ui"
+    },
+    "POST /settings/data-reset/requests/{}/cancel": {
+      "fate": "ui"
+    },
+    "POST /settings/data-reset/requests/{}/retry-files": {
+      "fate": "ui"
+    },
+    "POST /settings/data-reset/requests/{}/run": {
+      "fate": "ui"
+    },
+    "POST /settings/dlp/versions": {
+      "fate": "ui"
+    },
+    "POST /settings/durable-jobs/circuits/reset": {
+      "fate": "ui"
+    },
+    "POST /settings/durable-jobs/dead/{}/requeue": {
+      "fate": "ui"
+    },
+    "POST /settings/email-in-drafts/{}/review": {
+      "fate": "ui"
+    },
+    "POST /settings/engine/rollback": {
+      "fate": "ui"
+    },
+    "POST /settings/engines-hub/records": {
+      "fate": "api-only",
+      "reason": "operational: engines-hub record creation for hub tooling, not a Settings screen."
+    },
+    "POST /settings/engines-hub/records/{}/transition": {
+      "fate": "api-only",
+      "reason": "operational: engines-hub record transition for hub tooling, not a Settings screen."
+    },
+    "POST /settings/engines-hub/run": {
+      "fate": "ui"
+    },
+    "POST /settings/engines-hub/settings/rollback": {
+      "fate": "api-only",
+      "reason": "contract: engines-hub settings rollback for API consumers; the Engines Hub screen does not edit the document."
+    },
+    "POST /settings/engines-hub/tick": {
+      "fate": "api-only",
+      "reason": "operational: engines-hub scheduler tick, called by the scheduler, never by a screen."
+    },
+    "POST /settings/holidays": {
+      "fate": "ui"
+    },
+    "POST /settings/holidays/import": {
+      "fate": "ui"
+    },
+    "POST /settings/holidays/{}/confirm": {
+      "fate": "ui"
+    },
+    "POST /settings/imports/match/test": {
+      "fate": "ui"
+    },
+    "POST /settings/integration/connectors": {
+      "fate": "api-only",
+      "reason": "operational: ERP connector registration for integration tooling; no Settings screen registers connectors."
+    },
+    "POST /settings/integration/identities": {
+      "fate": "ui"
+    },
+    "POST /settings/integration/identities/{}/revoke": {
+      "fate": "ui"
+    },
+    "POST /settings/integration/links": {
+      "fate": "ui"
+    },
+    "POST /settings/integration/links/{}/archive": {
+      "fate": "ui"
+    },
+    "POST /settings/integration/subscriptions": {
+      "fate": "ui"
+    },
+    "POST /settings/integration/subscriptions/{}/archive": {
+      "fate": "ui"
+    },
+    "POST /settings/integration/templates": {
+      "fate": "ui"
+    },
+    "POST /settings/integration/templates/{}/archive": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/expiry-check": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/activation": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/apply-template": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/clear-secret": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/delete": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/disable": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/oauth/refresh": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/oauth/start": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/preview": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/rotate-secret": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/smoke": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/smoke-test": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/test": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/connections/{}/webhook/renew": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/google-meet/meetings/{}/cancel": {
+      "fate": "api-only",
+      "reason": "other-surface: cancelling a Google Meet meeting is Connect/meetings work, not a Settings screen."
+    },
+    "POST /settings/integrations/external/google-meet/meetings/{}/create": {
+      "fate": "api-only",
+      "reason": "other-surface: creating a Google Meet meeting is Connect/meetings work, not a Settings screen."
+    },
+    "POST /settings/integrations/external/google-meet/meetings/{}/update": {
+      "fate": "api-only",
+      "reason": "other-surface: updating a Google Meet meeting is Connect/meetings work, not a Settings screen."
+    },
+    "POST /settings/integrations/external/google-meet/oauth/start": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/google-meet/sync": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/google-meet/test-connection": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/jira/imports": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/jira/sync-runs": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/jira/test-connection": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/jira/webhook-registrations": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/slack/deliveries": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/slack/notify": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/slack/oauth/authorization": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/slack/test-connection": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/slack/test-message": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/teams/dispatch": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/teams/meetings/{}/cancel": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/teams/meetings/{}/create": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/teams/meetings/{}/sync": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/teams/meetings/{}/update": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/teams/notify": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/teams/subscriptions": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/teams/test-connection": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/zoom/meetings": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/zoom/meetings/{}/cancel": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/zoom/meetings/{}/invites": {
+      "fate": "api-only",
+      "reason": "other-surface: Zoom meeting invites are Connect/meetings work; Settings manages the Zoom connection and meeting actions through the wired action door."
+    },
+    "POST /settings/integrations/external/zoom/meetings/{}/sync-artifacts": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/zoom/meetings/{}/sync-attendance": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/zoom/oauth/start": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/zoom/queue/process": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/zoom/test": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/decisions/queue/process": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/decisions/{}/link-document": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/default-folders": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/folders": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/items/{}/copy": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/items/{}/invite": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/items/{}/share-link": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/links": {
+      "fate": "api-only",
+      "reason": "other-surface: linking an M365 file to a record is document work, not a Settings screen."
+    },
+    "POST /settings/integrations/external/{}/files/oauth/callback": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/oauth/start": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/roundtrip": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/synchronization": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/test": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/files/upload": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/external/{}/sync-runs": {
+      "fate": "api-only",
+      "reason": "operational: generic external sync run trigger for sync tooling; provider screens use their wired run doors."
+    },
+    "POST /settings/integrations/external/{}/sync/links": {
+      "fate": "api-only",
+      "reason": "operational: generic external sync link write for sync tooling; the Jira screen uses its wired provider doors."
+    },
+    "POST /settings/integrations/external/{}/sync/links/{}/push": {
+      "fate": "api-only",
+      "reason": "operational: generic external sync link push for sync tooling; the Jira screen uses its wired provider doors."
+    },
+    "POST /settings/integrations/github/repos": {
+      "fate": "api-only",
+      "reason": "operational: System Admin repository webhook allowlist write (rotates the webhook secret); no Settings screen edits repositories."
+    },
+    "POST /settings/integrations/inbound/files/{}/attach": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/files/{}/discard": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/keys/{}/revoke": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/proposals/{}/decide": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/requests/{}/retry": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/sources": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/sources/{}/archive": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/sources/{}/keys": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/sources/{}/mode": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/sources/{}/preview": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/inbound/sources/{}/test-send": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/outbound/channels/custom": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/outbound/deliveries/{}/requeue": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/outbound/destinations": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/outbound/destinations/{}/archive": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/outbound/destinations/{}/test": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/saml/idps/{}/test-connection": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/self-healing/circuit-resets": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/self-healing/dlq/replay": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/self-healing/runs": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/self-healing/suppressions": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/self-healing/suppressions/{}/release": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/slack": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/slack/{}/link-user": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/slack/{}/post": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/slack/{}/removal": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/slack/{}/revocation": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/slack/{}/rotation": {
+      "fate": "ui"
+    },
+    "POST /settings/integrations/slack/{}/verification": {
+      "fate": "ui"
+    },
+    "POST /settings/link-triggers": {
+      "fate": "ui"
+    },
+    "POST /settings/link-triggers/{}/preview": {
+      "fate": "ui"
+    },
+    "POST /settings/loop-activation/{}/tests": {
+      "fate": "ui"
+    },
+    "POST /settings/mail-bounce/suppressions": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/packages/install": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/packages/test": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/releases": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/remote/browse": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/remote/install": {
+      "fate": "api-only",
+      "reason": "operational: remote-catalog package install door with no Settings caller; packages are installed from file through the Marketplace screen."
+    },
+    "POST /settings/marketplace/remote/test": {
+      "fate": "api-only",
+      "reason": "operational: remote-catalog connection test door with no Settings caller; the screen probes the catalog through browse and the fingerprint-bound save."
+    },
+    "POST /settings/marketplace/requests": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/requests/{}/apply": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/requests/{}/withdraw": {
+      "fate": "ui"
+    },
+    "POST /settings/new-device-code/bypass": {
+      "fate": "ui"
+    },
+    "POST /settings/pmo-exports/pdf-test": {
+      "fate": "ui"
+    },
+    "POST /settings/privacy/requests": {
+      "fate": "api-only",
+      "reason": "operational: personal-data (DSAR) request intake door with step-up for the System Admin / privacy officer; no Settings screen creates requests."
+    },
+    "POST /settings/privacy/requests/{}/transition": {
+      "fate": "api-only",
+      "reason": "operational: personal-data (DSAR) request transition door with step-up for the System Admin / privacy officer; no Settings screen transitions requests."
+    },
+    "POST /settings/registry": {
+      "fate": "api-only",
+      "reason": "operational: registers one settings key in the catalogue, called by module installation tooling; the Registry screen edits declared keys, it does not register new ones."
+    },
+    "POST /settings/reports/header-preview": {
+      "fate": "ui"
+    },
+    "POST /settings/reports/impact-preview": {
+      "fate": "ui"
+    },
+    "POST /settings/rollout-plan/overrides": {
+      "fate": "api-only",
+      "reason": "contract: scoped rollout overrides write for API consumers; the RolloutPlanSettings screen edits the whole document through the wired PUT."
+    },
+    "POST /settings/schedules/run-now": {
+      "fate": "ui"
+    },
+    "POST /settings/secrets/{}/rotation": {
+      "fate": "ui"
+    },
+    "POST /settings/siem-export/test": {
+      "fate": "api-only",
+      "reason": "operational: SIEM export connectivity test door for System Admin security-operations integration; no Settings screen runs the test."
+    },
+    "POST /settings/site-merge": {
+      "fate": "ui"
+    },
+    "POST /settings/sla-rule-sets": {
+      "fate": "ui"
+    },
+    "POST /settings/sla-rule-sets/{}/preview": {
+      "fate": "ui"
+    },
+    "POST /settings/sla-rule-sets/{}/publish": {
+      "fate": "ui"
+    },
+    "POST /settings/sso/test-connection": {
+      "fate": "ui"
+    },
+    "POST /settings/structural-freeze/lift": {
+      "fate": "ui"
+    },
+    "POST /settings/system-health/governance-dispatch": {
+      "fate": "api-only",
+      "reason": "operational: governance dispatch maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen dispatches it."
+    },
+    "POST /settings/system-health/partition-maintain": {
+      "fate": "api-only",
+      "reason": "operational: partition maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen runs it."
+    },
+    "POST /settings/updater/approve": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/feed/apply": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/feed/check": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/feed/test": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/host-token": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/import": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/wipe": {
+      "fate": "ui"
+    },
+    "POST /settings/weight-sets": {
+      "fate": "ui"
+    },
+    "POST /settings/weight-sets/{}/preview": {
+      "fate": "ui"
+    },
+    "POST /settings/weight-sets/{}/publish": {
+      "fate": "ui"
+    },
+    "PUT /settings/advanced-ops": {
+      "fate": "ui"
+    },
+    "PUT /settings/ai": {
+      "fate": "ui"
+    },
+    "PUT /settings/ai/key": {
+      "fate": "ui"
+    },
+    "PUT /settings/ai/platform": {
+      "fate": "ui"
+    },
+    "PUT /settings/ai/semantic": {
+      "fate": "ui"
+    },
+    "PUT /settings/ai/visual": {
+      "fate": "ui"
+    },
+    "PUT /settings/ai/write": {
+      "fate": "ui"
+    },
+    "PUT /settings/ai/write/key": {
+      "fate": "ui"
+    },
+    "PUT /settings/alert-rules/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/alert-rules/{}/deviation-scope": {
+      "fate": "ui"
+    },
+    "PUT /settings/api-perf": {
+      "fate": "ui"
+    },
+    "PUT /settings/api-tokens": {
+      "fate": "ui"
+    },
+    "PUT /settings/approvals/limits": {
+      "fate": "ui"
+    },
+    "PUT /settings/ask-features": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-blueprints/settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-flows/governance-settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-flows/orchestration-settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-flows/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-reliability/conflict-policies/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-reliability/job-ownership": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-reliability/service-identities/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-reliability/settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-suite": {
+      "fate": "ui"
+    },
+    "PUT /settings/automation-tower/settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/bi-feed": {
+      "fate": "ui"
+    },
+    "PUT /settings/bi-odata": {
+      "fate": "ui"
+    },
+    "PUT /settings/board-pack": {
+      "fate": "ui"
+    },
+    "PUT /settings/build-guard": {
+      "fate": "ui"
+    },
+    "PUT /settings/calendar-confirmation": {
+      "fate": "ui"
+    },
+    "PUT /settings/calendar/engine": {
+      "fate": "ui"
+    },
+    "PUT /settings/calendar/reminder-days": {
+      "fate": "ui"
+    },
+    "PUT /settings/capacity-plan": {
+      "fate": "ui"
+    },
+    "PUT /settings/channels-features": {
+      "fate": "ui"
+    },
+    "PUT /settings/client-errors": {
+      "fate": "ui"
+    },
+    "PUT /settings/client-setup/branding": {
+      "fate": "ui"
+    },
+    "PUT /settings/client-setup/commercial-checklist": {
+      "fate": "ui"
+    },
+    "PUT /settings/client-setup/day0/settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/client-setup/footer": {
+      "fate": "ui"
+    },
+    "PUT /settings/client-setup/migration-import": {
+      "fate": "ui"
+    },
+    "PUT /settings/client-setup/trial": {
+      "fate": "ui"
+    },
+    "PUT /settings/comment-threads": {
+      "fate": "ui"
+    },
+    "PUT /settings/committee-policy-links": {
+      "fate": "ui"
+    },
+    "PUT /settings/company-document-types": {
+      "fate": "ui"
+    },
+    "PUT /settings/company-onboarding-items": {
+      "fate": "ui"
+    },
+    "PUT /settings/company-score": {
+      "fate": "ui"
+    },
+    "PUT /settings/company-score/custom-factors": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-advanced": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-ask": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-channel-threads": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-drafts": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-external-channels": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-link-previews": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-mobile-build": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-mobile-features": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-mobile-google-services": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-mobile-ios-signing": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-mobile-push-keys": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-pins": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-policies": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-presence": {
+      "fate": "ui"
+    },
+    "PUT /settings/connect-search": {
+      "fate": "ui"
+    },
+    "PUT /settings/contractor-performance": {
+      "fate": "ui"
+    },
+    "PUT /settings/contractor-rules": {
+      "fate": "ui"
+    },
+    "PUT /settings/contractors-portal": {
+      "fate": "api-only",
+      "reason": "contract: portal switches document write for API consumers; the screen edits the contractors_portal registry key in Settings > Registry."
+    },
+    "PUT /settings/daily-plan": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard-finance-readers": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard-target-policy": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/curve-source": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/custom-widgets": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/flow": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/forecast-method": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/forecast-window": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/health-bands": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/milestone-weight-suggestion": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/portfolio": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/portfolio-exceptions": {
+      "fate": "api-only",
+      "reason": "contract: portfolio exception thresholds write for API consumers; the dashboard reads them through the wired GET and no Settings screen edits them yet."
+    },
+    "PUT /settings/dashboard/portfolio-insight": {
+      "fate": "api-only",
+      "reason": "contract: portfolio insight settings write for API consumers; the dashboard reads them through the wired GET and no Settings screen edits them yet."
+    },
+    "PUT /settings/dashboard/progress-rag": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/site-complexity-weighting": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/site-health-weights": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/snapshot-schedule": {
+      "fate": "ui"
+    },
+    "PUT /settings/dashboard/tab-activities": {
+      "fate": "ui"
+    },
+    "PUT /settings/data-quality": {
+      "fate": "ui"
+    },
+    "PUT /settings/data-quality/anomaly": {
+      "fate": "ui"
+    },
+    "PUT /settings/data-quality/trends": {
+      "fate": "ui"
+    },
+    "PUT /settings/data-reset/settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/derive-rules": {
+      "fate": "ui"
+    },
+    "PUT /settings/document-engine": {
+      "fate": "api-only",
+      "reason": "contract: document-engine switches document write (step-up, If-Match) for API consumers; no Settings screen edits the document yet."
+    },
+    "PUT /settings/document-marks/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/documents-qc": {
+      "fate": "ui"
+    },
+    "PUT /settings/download-locks": {
+      "fate": "ui"
+    },
+    "PUT /settings/due-date-escalation": {
+      "fate": "ui"
+    },
+    "PUT /settings/duplicate-rows": {
+      "fate": "ui"
+    },
+    "PUT /settings/durable-jobs/settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/email-in-settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/engine/value": {
+      "fate": "ui"
+    },
+    "PUT /settings/engines-hub/settings": {
+      "fate": "api-only",
+      "reason": "contract: engines-hub settings document write for API consumers; the Engines Hub screen does not edit the document."
+    },
+    "PUT /settings/expiry-radar": {
+      "fate": "ui"
+    },
+    "PUT /settings/external-gateway": {
+      "fate": "ui"
+    },
+    "PUT /settings/field-forms": {
+      "fate": "ui"
+    },
+    "PUT /settings/file-limits": {
+      "fate": "ui"
+    },
+    "PUT /settings/finance-budgets": {
+      "fate": "ui"
+    },
+    "PUT /settings/gecol-order-warnings": {
+      "fate": "ui"
+    },
+    "PUT /settings/goals": {
+      "fate": "ui"
+    },
+    "PUT /settings/guest-access": {
+      "fate": "ui"
+    },
+    "PUT /settings/health-checks": {
+      "fate": "ui"
+    },
+    "PUT /settings/historical-waiver": {
+      "fate": "ui"
+    },
+    "PUT /settings/identity": {
+      "fate": "ui"
+    },
+    "PUT /settings/identity/logo": {
+      "fate": "ui"
+    },
+    "PUT /settings/identity/product-name": {
+      "fate": "ui"
+    },
+    "PUT /settings/idle-task-alert": {
+      "fate": "ui"
+    },
+    "PUT /settings/imports": {
+      "fate": "ui"
+    },
+    "PUT /settings/imports/excel-security": {
+      "fate": "ui"
+    },
+    "PUT /settings/imports/match": {
+      "fate": "ui"
+    },
+    "PUT /settings/imports/merge": {
+      "fate": "ui"
+    },
+    "PUT /settings/imports/upload-policy": {
+      "fate": "ui"
+    },
+    "PUT /settings/integration/global": {
+      "fate": "ui"
+    },
+    "PUT /settings/integration/inbound-sources/{}/link": {
+      "fate": "ui"
+    },
+    "PUT /settings/integration/links/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integration/links/{}/value-maps": {
+      "fate": "ui"
+    },
+    "PUT /settings/integration/subscriptions/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integration/templates/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/connections": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/external/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/inbound/keys/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/inbound/sources/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/inbound/sources/{}/framework": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/inbound/sources/{}/pull": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/inbound/sources/{}/retry-policy": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/outbound/channels/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/outbound/destinations/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/outbound/enabled": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/saml/idps/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/saml/sp": {
+      "fate": "api-only",
+      "reason": "contract: SAML service-provider settings write for API consumers; the SSO screen reads SP state embedded in GET /settings/integrations/saml and edits IdPs through the wired doors."
+    },
+    "PUT /settings/integrations/self-healing/settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/integrations/slack/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/issue-task-map/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/job-registry": {
+      "fate": "ui"
+    },
+    "PUT /settings/kanban-wip": {
+      "fate": "ui"
+    },
+    "PUT /settings/knowledge-base": {
+      "fate": "ui"
+    },
+    "PUT /settings/knowledge-governance": {
+      "fate": "ui"
+    },
+    "PUT /settings/library-archive": {
+      "fate": "ui"
+    },
+    "PUT /settings/link-fills": {
+      "fate": "ui"
+    },
+    "PUT /settings/link-triggers/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/log-legal-hold": {
+      "fate": "ui"
+    },
+    "PUT /settings/log-retention": {
+      "fate": "ui"
+    },
+    "PUT /settings/login-page": {
+      "fate": "ui"
+    },
+    "PUT /settings/login-page/background/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/loop-activation/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/m365-sso": {
+      "fate": "ui"
+    },
+    "PUT /settings/mail-bounce": {
+      "fate": "ui"
+    },
+    "PUT /settings/mail-notification-kinds": {
+      "fate": "ui"
+    },
+    "PUT /settings/mail-policy": {
+      "fate": "ui"
+    },
+    "PUT /settings/map-google-key": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/approvals": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/external-suspended": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/packages/{}/enabled": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/releases/{}/enabled": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/remote": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/requests/{}/decision": {
+      "fate": "ui"
+    },
+    "PUT /settings/masked-fields": {
+      "fate": "ui"
+    },
+    "PUT /settings/meeting-carry-over": {
+      "fate": "ui"
+    },
+    "PUT /settings/meetings-features": {
+      "fate": "ui"
+    },
+    "PUT /settings/messaging-features": {
+      "fate": "ui"
+    },
+    "PUT /settings/messaging-reactions": {
+      "fate": "ui"
+    },
+    "PUT /settings/multi-project": {
+      "fate": "ui"
+    },
+    "PUT /settings/nav-layout": {
+      "fate": "ui"
+    },
+    "PUT /settings/new-device-code": {
+      "fate": "ui"
+    },
+    "PUT /settings/notification-intelligence": {
+      "fate": "ui"
+    },
+    "PUT /settings/notification-policy": {
+      "fate": "ui"
+    },
+    "PUT /settings/notifications-module": {
+      "fate": "ui"
+    },
+    "PUT /settings/one-click-grant": {
+      "fate": "ui"
+    },
+    "PUT /settings/ops-limits": {
+      "fate": "ui"
+    },
+    "PUT /settings/partial-credit": {
+      "fate": "ui"
+    },
+    "PUT /settings/party-type-map": {
+      "fate": "ui"
+    },
+    "PUT /settings/passkeys": {
+      "fate": "ui"
+    },
+    "PUT /settings/pm-schedules": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmi-communications": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-allocation": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-business-case": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-cycle": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-demand": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-exports": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-features": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-finance": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-governance": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-path": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-predictive": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-reprioritization": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-type": {
+      "fate": "ui"
+    },
+    "PUT /settings/pmo-workforce": {
+      "fate": "ui"
+    },
+    "PUT /settings/project-register-links": {
+      "fate": "ui"
+    },
+    "PUT /settings/qr-labels": {
+      "fate": "ui"
+    },
+    "PUT /settings/rag-thresholds": {
+      "fate": "ui"
+    },
+    "PUT /settings/ready-notify": {
+      "fate": "ui"
+    },
+    "PUT /settings/register-link-derive": {
+      "fate": "ui"
+    },
+    "PUT /settings/register-links": {
+      "fate": "ui"
+    },
+    "PUT /settings/register-rules/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/register-state/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/registry/{}": {
+      "fate": "api-only",
+      "reason": "operational: changes one registered key attribution, called by module installation tooling; the Registry screen edits values through the engine door."
+    },
+    "PUT /settings/release-signing": {
+      "fate": "ui"
+    },
+    "PUT /settings/rollout-plan": {
+      "fate": "ui"
+    },
+    "PUT /settings/scenario-rules": {
+      "fate": "api-only",
+      "reason": "contract: scenario rules document write for API consumers; no Settings screen edits scenario rules yet."
+    },
+    "PUT /settings/schedules": {
+      "fate": "ui"
+    },
+    "PUT /settings/scope-flags": {
+      "fate": "ui"
+    },
+    "PUT /settings/scoped": {
+      "fate": "ui"
+    },
+    "PUT /settings/security-alerts": {
+      "fate": "ui"
+    },
+    "PUT /settings/security-locks": {
+      "fate": "ui"
+    },
+    "PUT /settings/security-role-access": {
+      "fate": "ui"
+    },
+    "PUT /settings/siem-export": {
+      "fate": "api-only",
+      "reason": "operational: SIEM export configuration door for System Admin security-operations integration; no Settings screen edits it, configuration is applied through this audited door."
+    },
+    "PUT /settings/signin-block": {
+      "fate": "ui"
+    },
+    "PUT /settings/sla-e2e-bounds": {
+      "fate": "ui"
+    },
+    "PUT /settings/sla-tasks/{}/no-sla": {
+      "fate": "ui"
+    },
+    "PUT /settings/sso": {
+      "fate": "ui"
+    },
+    "PUT /settings/sso/users/{}/link": {
+      "fate": "ui"
+    },
+    "PUT /settings/state-kind-colours": {
+      "fate": "ui"
+    },
+    "PUT /settings/structural-freeze": {
+      "fate": "ui"
+    },
+    "PUT /settings/structure-policy": {
+      "fate": "ui"
+    },
+    "PUT /settings/support-access": {
+      "fate": "ui"
+    },
+    "PUT /settings/support-centre": {
+      "fate": "ui"
+    },
+    "PUT /settings/system": {
+      "fate": "ui"
+    },
+    "PUT /settings/system-values/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/table-display": {
+      "fate": "ui"
+    },
+    "PUT /settings/task-source-rules": {
+      "fate": "ui"
+    },
+    "PUT /settings/team-scope-match": {
+      "fate": "ui"
+    },
+    "PUT /settings/template-change-notice": {
+      "fate": "ui"
+    },
+    "PUT /settings/training-mode": {
+      "fate": "ui"
+    },
+    "PUT /settings/ui-features": {
+      "fate": "ui"
+    },
+    "PUT /settings/ui-prefs": {
+      "fate": "ui"
+    },
+    "PUT /settings/updater": {
+      "fate": "ui"
+    },
+    "PUT /settings/updater/config": {
+      "fate": "ui"
+    },
+    "PUT /settings/view-log-settings": {
+      "fate": "ui"
+    },
+    "PUT /settings/warehouse-lots": {
+      "fate": "ui"
+    },
+    "PUT /settings/warranty-default-months": {
+      "fate": "ui"
+    },
+    "PUT /settings/weather": {
+      "fate": "ui"
+    },
+    "PUT /settings/weekend-days": {
+      "fate": "ui"
+    },
+    "PUT /settings/weight-sets/{}": {
+      "fate": "ui"
+    },
+    "PUT /settings/wiki-pages": {
+      "fate": "ui"
+    }
+  }
+}
