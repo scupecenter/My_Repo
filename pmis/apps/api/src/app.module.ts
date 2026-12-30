@@ -44,8 +44,7 @@ import {
   CONTRACTORS_CONTROLLERS,
   CONTRACTORS_PROVIDERS,
   JIRA_SYNC_CONTROLLERS,
-  JIRA_SYNC_PROVIDERS,
-} from './modules.generated';
+  JIRA_SYNC_PROVIDERS,, GOVERNANCE_CONTROLLERS, GOVERNANCE_PROVIDERS } from './modules.generated';
 import { Design48ConnectController } from './ai-design48/connect.controller';
 import { Design48ConnectService } from './ai-design48/connect.service';
 import { Design48DomainController } from './ai-design48/domain.controller';
@@ -152,7 +151,6 @@ import { SlaService } from './sla/sla.service';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { LogHmacService } from './auth/log-hmac.service';
-import { GOVERNANCE_CONTROLLERS, GOVERNANCE_PROVIDERS } from './modules.generated';
 import { PasswordService } from './auth/password.service';
 import { CspReportController } from './security/csp-report.controller';
 import { ClientErrorsController } from './logs/client-errors.controller';
