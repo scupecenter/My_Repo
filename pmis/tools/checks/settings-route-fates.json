@@ -866,6 +866,10 @@
       "fate": "api-only",
       "reason": "embedded: the PMO allocation screen reads workforce state from GET /pmo/workforce and writes through the wired PUT; this standalone read is the contract door."
     },
+    "GET /settings/privacy/requests": {
+      "fate": "api-only",
+      "reason": "operational: personal-data (DSAR) request register door for the System Admin / privacy officer; no Settings screen lists requests, intake and handling run through this audited door."
+    },
     "GET /settings/project-register-links": {
       "fate": "ui"
     },
@@ -897,6 +901,9 @@
       "fate": "ui"
     },
     "GET /settings/registry/completeness": {
+      "fate": "ui"
+    },
+    "GET /settings/release-signing": {
       "fate": "ui"
     },
     "GET /settings/reports/where-used": {
@@ -935,6 +942,10 @@
     },
     "GET /settings/security-role-access": {
       "fate": "ui"
+    },
+    "GET /settings/siem-export": {
+      "fate": "api-only",
+      "reason": "operational: SIEM export state door for System Admin security-operations integration; no Settings screen reads it, the export worker and its test door are the consumers."
     },
     "GET /settings/signin-block": {
       "fate": "ui"
@@ -999,6 +1010,14 @@
     },
     "GET /settings/system": {
       "fate": "ui"
+    },
+    "GET /settings/system-health/processes": {
+      "fate": "api-only",
+      "reason": "operational: System Admin process diagnostic door; the System health screen reads the public health, mail and job doors, not per-process detail."
+    },
+    "GET /settings/system-health/replication": {
+      "fate": "api-only",
+      "reason": "operational: System Admin replication/standby diagnostic door; no Settings screen reads replication detail, standby operations consume it."
     },
     "GET /settings/system-values/{}": {
       "fate": "ui"
@@ -1706,6 +1725,14 @@
     "POST /settings/pmo-exports/pdf-test": {
       "fate": "ui"
     },
+    "POST /settings/privacy/requests": {
+      "fate": "api-only",
+      "reason": "operational: personal-data (DSAR) request intake door with step-up for the System Admin / privacy officer; no Settings screen creates requests."
+    },
+    "POST /settings/privacy/requests/{}/transition": {
+      "fate": "api-only",
+      "reason": "operational: personal-data (DSAR) request transition door with step-up for the System Admin / privacy officer; no Settings screen transitions requests."
+    },
     "POST /settings/registry": {
       "fate": "api-only",
       "reason": "operational: registers one settings key in the catalogue, called by module installation tooling; the Registry screen edits declared keys, it does not register new ones."
@@ -1726,6 +1753,10 @@
     "POST /settings/secrets/{}/rotation": {
       "fate": "ui"
     },
+    "POST /settings/siem-export/test": {
+      "fate": "api-only",
+      "reason": "operational: SIEM export connectivity test door for System Admin security-operations integration; no Settings screen runs the test."
+    },
     "POST /settings/site-merge": {
       "fate": "ui"
     },
@@ -1743,6 +1774,14 @@
     },
     "POST /settings/structural-freeze/lift": {
       "fate": "ui"
+    },
+    "POST /settings/system-health/governance-dispatch": {
+      "fate": "api-only",
+      "reason": "operational: governance dispatch maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen dispatches it."
+    },
+    "POST /settings/system-health/partition-maintain": {
+      "fate": "api-only",
+      "reason": "operational: partition maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen runs it."
     },
     "POST /settings/updater/approve": {
       "fate": "ui"
@@ -2387,6 +2426,9 @@
       "fate": "api-only",
       "reason": "operational: changes one registered key attribution, called by module installation tooling; the Registry screen edits values through the engine door."
     },
+    "PUT /settings/release-signing": {
+      "fate": "ui"
+    },
     "PUT /settings/rollout-plan": {
       "fate": "ui"
     },
@@ -2411,6 +2453,10 @@
     },
     "PUT /settings/security-role-access": {
       "fate": "ui"
+    },
+    "PUT /settings/siem-export": {
+      "fate": "api-only",
+      "reason": "operational: SIEM export configuration door for System Admin security-operations integration; no Settings screen edits it, configuration is applied through this audited door."
     },
     "PUT /settings/signin-block": {
       "fate": "ui"
