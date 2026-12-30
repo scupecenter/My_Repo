@@ -11,8 +11,8 @@ import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 
 /**
- * Governance tailoring unification (migrations 97032 + 99999990, Gemini
- * locked specification): one hierarchical policy
+ * Governance tailoring unification (migrations 97032 + 99999990, locked
+ * specification): one hierarchical policy
  * (org | portfolio | program | project, Project > Program > Portfolio >
  * Org) over governance_scope_policies. Project Board stays
  * steering_committees scope_kind='project' (99950); CCB stays

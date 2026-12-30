@@ -1,5 +1,5 @@
 -- 97032_governance_tailoring: governance tailoring unification
--- (feat/governance-tailoring-unification, Gemini locked specification).
+-- (feat/governance-tailoring-unification, locked specification).
 -- One hierarchical policy table governance_scope_policies
 -- (org | portfolio | program | project) with strict inheritance
 -- Project > Program > Portfolio > Org, real enforcement of the three
