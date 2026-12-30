@@ -29,6 +29,7 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
     protected readonly config: AppConfig,
     private readonly intervalMs: number,
     code?: string,
+    private readonly alwaysRun = false,
   ) {
     this.log = new Logger(loggerName);
     this.code = code ?? loggerName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -37,8 +38,12 @@ export abstract class TickingJobService implements OnApplicationBootstrap, OnMod
   protected abstract tick(): unknown;
 
   onApplicationBootstrap(): void {
-    if (!this.config.jobsEnabled) return;
-    unifiedScheduler.register(this.code, this.intervalMs, () => this.runClaimed());
+    if (!this.config.jobsEnabled && !this.alwaysRun) return;
+    // alwaysRun loops are per-instance (heartbeat/cache poll): they ride
+    // the one wheel but tick directly, never through the job_claim lease
+    // that would let one replica suppress another instance's heartbeat.
+    unifiedScheduler.register(this.code, this.intervalMs, () =>
+      this.alwaysRun ? this.tick() : this.runClaimed());
   }
 
   /** Claim the job_schedule_state lease (9999993) so replicated workers

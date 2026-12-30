@@ -33518,6 +33518,96 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/system-health/processes:
+    get:
+      tags: [settings]
+      operationId: getSystemHealthProcesses
+      summary: Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+      x-db-path: worker_instances_json
+      responses:
+        '200': {description: The system-health census., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/system-health/replication:
+    get:
+      tags: [settings]
+      operationId: getSystemHealthReplication
+      summary: Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+      x-db-path: replication_status_json
+      responses:
+        '200': {description: Replication status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/release-signing:
+    get:
+      tags: [settings]
+      operationId: getReleaseSigning
+      summary: Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+      x-db-path: admin_save_setting
+      responses:
+        '200': {description: Release-signing settings and verdict., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReleaseSigning
+      summary: Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/siem-export:
+    get:
+      tags: [settings]
+      operationId: getSiemExport
+      summary: SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+      x-db-path: siem_cursor_json
+      responses:
+        '200': {description: SIEM state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSiemExport
+      summary: Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/privacy/requests:
+    get:
+      tags: [settings]
+      operationId: listPrivacyRequests
+      summary: Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+      x-db-path: dsr_list_json
+      responses:
+        '200': {description: Requests and map., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createPrivacyRequest
+      summary: Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+      x-step-up: true
+      x-db-path: dsr_create
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
   /settings/updater:
     get:
       tags: [settings]
@@ -74014,6 +74104,63 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /settings/privacy/requests/{id}/transition:
+    post:
+      tags: [settings]
+      operationId: postSettingsPrivacyRequestsIdTransition
+      summary: Dsr transition (/settings/privacy/requests/{id}/transition)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/siem-export/test:
+    post:
+      tags: [settings]
+      operationId: postSettingsSiemExportTest
+      summary: Siem test (/settings/siem-export/test)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/system-health/governance-dispatch:
+    post:
+      tags: [settings]
+      operationId: postSettingsSystemHealthGovernanceDispatch
+      summary: Governance dispatch (/settings/system-health/governance-dispatch)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/system-health/partition-maintain:
+    post:
+      tags: [settings]
+      operationId: postSettingsSystemHealthPartitionMaintain
+      summary: Partition maintain (/settings/system-health/partition-maintain)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/updater/config:
     get:
       operationId: updaterRemoteConfig

@@ -54,6 +54,7 @@ const env = (over: Record<string, string> = {}): NodeJS.ProcessEnv => ({
   SHAM_CONTEXT_KEY: 'bb'.repeat(32),
   FILE_ENC_KEY: 'cc'.repeat(32),
   INTEGRATION_ENC_KEY: 'dd'.repeat(32),
+  TRUST_BUNDLE_PATH: join(__dirname, 'fixtures-trust-bundle.json'),
   ...over,
 });
 
