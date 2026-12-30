@@ -204,6 +204,11 @@
     "t_approval_reminder": "تذكير بالاعتماد",
     "t_approval_escalated": "تم تصعيد الاعتماد",
     "t_task_idle": "مهمة بلا نشاط",
+    "t_wip_limit_exceeded": "تجاوز حد العمل الجاري",
+    "t_aging_work_item": "عنصر عمل يتقادم",
+    "t_sprint_ending": "السبرنت ينتهي",
+    "t_ceremony_output_due": "مخرج اجتماع مستحق",
+    "t_handover_batch_due": "دفعة تسليم مستحقة",
     "t_due_date": "موعد استحقاق",
     "t_overdue": "متأخر",
     "t_overdue_escalation": "تصعيد التأخر",
@@ -212,6 +217,7 @@
     "p_escalation_notice": "تصعيد: {{x}}",
     "p_quiet_summary": "أثناء غيابك: {{x}} محجوز",
     "p_marketplace": "المتجر: {{x}}",
+    "p_hybrid_tolerance_exceeded": "تجاوز تسامح الهجين: صعّد إلى {{x}}",
     "p_sla_escalation": "تصعيد اتفاقية مستوى الخدمة: {{x}}",
     "p_reminder": "تذكير: {{x}}",
     "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}",
@@ -224,6 +230,8 @@
     "p_initiation_ai_draft": "مسودة التأسيس بالذكاء الاصطناعي {{x}}",
     "t_report_quality_alert": "تنبيه جودة تقرير",
     "t_approval_waiting": "اعتماد بانتظار القرار",
-    "p_expiry_approaching": "انتهاء يقترب: {{x}}"
+    "p_expiry_approaching": "انتهاء يقترب: {{x}}",
+    "t_hybrid_tolerance_exceeded": "تجاوز تسامح الهجين: صعّد إلى ",
+    "t_service_class_sla_breached": "تجاوز اتفاقية مستوى خدمة فئة الخدمة"
   }
 }

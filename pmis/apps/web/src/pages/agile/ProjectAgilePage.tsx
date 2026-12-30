@@ -11,11 +11,23 @@ import { METHODOLOGY_ROLES, methodologyKeys, useAgileBoard, useMethodologyAbsenc
   useMethodologyAi, useMethodologyRollup, type AgileItem, type AgileRelease,
   type AgileSprint, type Methodology } from '@/api/methodology';
 import { PeoplePicker } from '@/components/PeoplePicker';
+import { agingDays, ageHours, CeremoniesPanel, DefinitionsPanel, HybridPanel, ItemChecks,
+  KanbanFlowPanel, WaterfallPanel } from './MethodologyPanels';
+import type { AgileBoardConfig } from '@/api/methodology';
 import type { UserPickerItem } from '@/api/types';
 
 const COLUMNS = ['backlog', 'ready', 'in_progress', 'review', 'done'] as const;
 const TABS = ['backlog', 'sprints', 'board', 'releases', 'agile_metrics'] as const;
-const EXTRA_TABS = ['roles', 'switch', 'rollup', 'ai', 'absence'] as const;
+const EXTRA_TABS = ['ceremonies', 'definitions', 'hybrid', 'waterfall',
+  'roles', 'switch', 'rollup', 'ai', 'absence'] as const;
+/** Extra tabs per methodology; hidden when irrelevant and the
+ * hide_irrelevant_tabs setting is on (every key changes behaviour). */
+const EXTRA_BY_METHOD: Record<Methodology, readonly string[]> = {
+  waterfall: ['waterfall', 'roles', 'switch', 'rollup', 'ai'],
+  scrum: ['ceremonies', 'definitions', 'roles', 'switch', 'rollup', 'ai', 'absence'],
+  kanban: ['roles', 'switch', 'rollup', 'ai'],
+  hybrid: [...EXTRA_TABS],
+};
 const METHODS: Methodology[] = ['waterfall', 'scrum', 'kanban', 'hybrid'];
 
 /** Project Agile page (97033): Backlog / Sprints / Board / Releases /
@@ -29,18 +41,28 @@ export function ProjectAgilePage() {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const q = useAgileBoard(id);
-  const [pending, setPending] = useState<{ item: AgileItem; column: string } | null>(null);
+  const [pending, setPending] = useState<{ item: AgileItem; column: string; rank?: number } | null>(null);
   const [newTitle, setNewTitle] = useState('');
+  const [laneFilter, setLaneFilter] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const invalidate = () => void qc.invalidateQueries({ queryKey: methodologyKeys.board(id) });
-  const move = useMutation<AgileItem, ApiError, { item: AgileItem; column: string; reason: string }>({
-    mutationFn: ({ item, column, reason }) => api.put(`/projects/${id}/agile/work-items/${item.id}`,
-      { version: item.version, body: { status: column, board_column: column, reason } }),
+  const move = useMutation<AgileItem, ApiError, { item: AgileItem; column: string; rank?: number; reason: string }>({
+    mutationFn: ({ item, column, rank, reason }) => api.put(`/projects/${id}/agile/work-items/${item.id}`,
+      { version: item.version, body: { status: column, board_column: column,
+        ...(rank !== undefined ? { rank } : {}), reason } }),
     onSettled: invalidate,
   });
+  const [itemForm, setItemForm] = useState({ kind: 'story', priority: 'medium',
+    points: '', service_class: 'standard', swimlane: '', sprint_id: '',
+    acceptance_criteria: '' });
   const create = useMutation<AgileItem, ApiError, { title: string; reason: string }>({
     mutationFn: ({ title, reason }) => api.post(`/projects/${id}/agile/work-items`,
-      { body: { title, kind: 'story', status: 'backlog', reason } }),
+      { body: { title, kind: itemForm.kind, status: 'backlog', priority: itemForm.priority,
+        story_points: itemForm.points === '' ? null : Number(itemForm.points),
+        service_class: itemForm.service_class,
+        swimlane: itemForm.swimlane || null,
+        acceptance_criteria: itemForm.acceptance_criteria.trim() || null,
+        sprint_id: itemForm.sprint_id || null, reason } }),
     onSettled: invalidate,
   });
   const [action, setAction] = useState<{ title: string; run: (reason: string) => Promise<unknown> } | null>(null);
@@ -66,21 +88,56 @@ export function ProjectAgilePage() {
   const board = q.data;
   const eff = board.effective;
   const visible = TABS.filter((tab) => eff.visible_tabs.includes(tab));
+  const extraVisible = eff.config.hide_irrelevant_tabs
+    ? EXTRA_TABS.filter((tab) => EXTRA_BY_METHOD[eff.delivery_methodology].includes(tab))
+    : [...EXTRA_TABS];
+  const saveConfig = (patch: AgileBoardConfig) => (reason: string) =>
+    api.put(`/projects/${id}/methodology`, { version: eff.version, body: {
+      agile_board_config: { ...(eff.agile_board_config ?? {}), ...patch }, reason } });
+  const unitLabel = eff.config.scrum.estimation_unit === 'hours'
+    ? t('methodology.hours') : t('methodology.points');
   const requested = params.get('tab') ?? '';
   const active = visible.includes(requested as typeof TABS[number])
-    || EXTRA_TABS.includes(requested as typeof EXTRA_TABS[number])
+    || extraVisible.includes(requested as typeof EXTRA_TABS[number])
     ? requested : (visible[0] ?? 'roles');
-  const byColumn = (col: string) => board.items.filter((i) => i.board_column === col && i.status !== 'cancelled');
+  const byColumn = (col: string) => board.items.filter((i) => i.board_column === col
+    && i.status !== 'cancelled' && (laneFilter === '' || i.swimlane === laneFilter));
   const card = (item: AgileItem) => (
     <article key={item.id} draggable data-testid={`agile-card-${item.id}`}
       className="space-y-1 rounded border border-line bg-surface p-2 text-sm"
-      onDragStart={(e) => e.dataTransfer.setData('text/agile-item', item.id)}>
+      onDragStart={(e) => e.dataTransfer.setData('text/agile-item', item.id)}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.stopPropagation();
+        const dragged = board.items.find((i) => i.id === e.dataTransfer.getData('text/agile-item'));
+        if (!dragged || dragged.id === item.id) return;
+        const siblings = byColumn(item.board_column).filter((i) => i.id !== dragged.id);
+        const idx = siblings.findIndex((i) => i.id === item.id);
+        const prev = idx > 0 ? siblings[idx - 1] : undefined;
+        const rank = prev ? (prev.rank + item.rank) / 2 : item.rank - 1;
+        setPending({ item: dragged, column: item.board_column, rank });
+      }}>
       <p className="font-medium">{item.title}</p>
       <p className="text-xs text-mute">
         {t(`methodology.kind_${item.kind}`)} · {item.priority}
-        {item.story_points !== null ? ` · ${item.story_points} ${t('methodology.points')}` : ''}
+        {item.story_points !== null ? ` · ${item.story_points} ${unitLabel}` : ''}
         {item.due_at ? ` · ${t('methodology.due')}: ${item.due_at.slice(0, 10)}` : ''}
       </p>
+      <p className="text-xs text-mute" data-testid={`agile-card-meta-${item.id}`}>
+        {t(`methodology.service_${item.service_class}`)}
+        {item.swimlane ? ` · ${item.swimlane}` : ''}
+        {item.status !== 'done' && item.status !== 'cancelled'
+          ? ` · ${agingDays(item)} ${t('methodology.days')}` : ''}
+        {item.status !== 'done' && item.status !== 'cancelled'
+          && ageHours(item) > (eff.config.kanban.sla_hours[
+            item.service_class as keyof typeof eff.config.kanban.sla_hours] ?? Infinity)
+          ? ` · ${t('methodology.sla_breach')}` : ''}
+      </p>
+      {(eff.delivery_methodology === 'scrum' || eff.delivery_methodology === 'hybrid') && (
+        <ItemChecks board={board} item={item} ask={ask}
+          save={(it, patch) => (reason) => api.put(
+            `/projects/${id}/agile/work-items/${it.id}`,
+            { version: it.version, body: { ...patch, reason } })} />)}
       <label className="block text-xs">{t('methodology.move_to')}
         <Select className="input mt-1 w-full" data-testid={`agile-move-${item.id}`} value={item.board_column}
           onChange={(e) => setPending({ item, column: e.target.value })}>
@@ -116,7 +173,7 @@ export function ProjectAgilePage() {
             className={tab === active ? 'btn btn-accent' : 'btn'}
             onClick={() => setParams({ tab })}>{t(`methodology.tab_${tab}`)}</button>
         ))}
-        {EXTRA_TABS.map((tab) => (
+        {extraVisible.map((tab) => (
           <button key={tab} type="button" data-testid={`agile-tab-${tab}`}
             className={tab === active ? 'btn btn-accent' : 'btn'}
             onClick={() => setParams({ tab })}>{t(`methodology.tab_${tab}`)}</button>
@@ -127,6 +184,46 @@ export function ProjectAgilePage() {
           <div className="flex flex-wrap gap-2">
             <input className="input" data-testid="agile-new-title" value={newTitle}
               placeholder={t('methodology.new_item')} onChange={(e) => setNewTitle(e.target.value)} />
+            <Select className="input" data-testid="agile-new-kind" value={itemForm.kind}
+              aria-label={t('methodology.kind')}
+              onChange={(e) => setItemForm({ ...itemForm, kind: e.target.value })}>
+              {['epic', 'feature', 'story', 'task', 'bug', 'spike'].map((k) =>
+                <option key={k} value={k}>{t(`methodology.kind_${k}`)}</option>)}
+            </Select>
+            <Select className="input" data-testid="agile-new-priority" value={itemForm.priority}
+              aria-label={t('methodology.priority')}
+              onChange={(e) => setItemForm({ ...itemForm, priority: e.target.value })}>
+              {['critical', 'high', 'medium', 'low'].map((k) =>
+                <option key={k} value={k}>{t(`methodology.priority_${k}`)}</option>)}
+            </Select>
+            <input type="number" min={0} className="input" data-testid="agile-new-points"
+              aria-label={unitLabel} placeholder={unitLabel} value={itemForm.points}
+              onChange={(e) => setItemForm({ ...itemForm, points: e.target.value })} />
+            <Select className="input" data-testid="agile-new-service-class" value={itemForm.service_class}
+              aria-label={t('methodology.service_classes')}
+              onChange={(e) => setItemForm({ ...itemForm, service_class: e.target.value })}>
+              {eff.config.kanban.service_classes.map((c) =>
+                <option key={c} value={c}>{t(`methodology.service_${c}`)}</option>)}
+            </Select>
+            <Select className="input" data-testid="agile-new-swimlane" value={itemForm.swimlane}
+              aria-label={t('methodology.swimlanes')}
+              onChange={(e) => setItemForm({ ...itemForm, swimlane: e.target.value })}>
+              <option value="">{t('methodology.no_swimlane')}</option>
+              {eff.config.kanban.swimlanes.map((lane) =>
+                <option key={lane} value={lane}>{lane}</option>)}
+            </Select>
+            <Select className="input" data-testid="agile-new-sprint" value={itemForm.sprint_id}
+              aria-label={t('methodology.tab_sprints')}
+              onChange={(e) => setItemForm({ ...itemForm, sprint_id: e.target.value })}>
+              <option value="">{t('methodology.no_sprint')}</option>
+              {board.sprints.filter((sp) => sp.status !== 'closed' && sp.status !== 'cancelled')
+                .map((sp) => <option key={sp.id} value={sp.id}>{sp.name}</option>)}
+            </Select>
+            <input className="input" data-testid="agile-new-ac"
+              aria-label={t('methodology.acceptance_criteria')}
+              placeholder={t('methodology.acceptance_criteria')}
+              value={itemForm.acceptance_criteria}
+              onChange={(e) => setItemForm({ ...itemForm, acceptance_criteria: e.target.value })} />
             <button type="button" className="btn btn-accent" data-testid="agile-create-item"
               disabled={!newTitle.trim()} onClick={() => setCreateOpen(true)}>{t('methodology.add_item')}</button>
           </div>
@@ -138,18 +235,35 @@ export function ProjectAgilePage() {
         </section>
       )}
       {active === 'board' && (
-        <section data-testid="agile-panel-board" className="grid gap-3 md:grid-cols-5">
+        <section data-testid="agile-panel-board" className="space-y-3">
+          <label className="block max-w-sm text-sm">{t('methodology.swimlanes')}
+            <Select className="input mt-1 w-full" data-testid="agile-lane-filter" value={laneFilter}
+              onChange={(e) => setLaneFilter(e.target.value)}>
+              <option value="">{t('methodology.all_swimlanes')}</option>
+              {eff.config.kanban.swimlanes.map((lane) =>
+                <option key={lane} value={lane}>{lane}</option>)}
+            </Select></label>
+          <div className="grid gap-3 md:grid-cols-5">
           {COLUMNS.map((col) => (
             <div key={col} data-testid={`agile-column-${col}`} className="space-y-2 rounded border border-line p-2"
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 const item = board.items.find((i) => i.id === e.dataTransfer.getData('text/agile-item'));
-                if (item && item.board_column !== col) setPending({ item, column: col });
+                if (!item) return;
+                const siblings = byColumn(col).filter((i) => i.id !== item.id);
+                const rank = siblings.length > 0
+                  ? Math.max(...siblings.map((i) => i.rank)) + 1 : 1;
+                if (item.board_column !== col || item.rank !== rank) {
+                  setPending({ item, column: col, rank });
+                }
               }}>
-              <h2 className="font-semibold text-sm">{t(`methodology.column_${col}`)} ({byColumn(col).length})</h2>
+              <h2 className="font-semibold text-sm">{t(`methodology.column_${col}`)} ({byColumn(col).length}
+                {col !== 'done' && eff.config.kanban.wip_limits[col as 'backlog'] > 0
+                  ? `/${eff.config.kanban.wip_limits[col as 'backlog']}` : ''})</h2>
               {byColumn(col).map(card)}
             </div>
           ))}
+          </div>
         </section>
       )}
       {active === 'sprints' && (
@@ -168,13 +282,24 @@ export function ProjectAgilePage() {
               {['planned', 'active'].map((s) => <option key={s} value={s}>{t(`methodology.sprint_${s}`)}</option>)}
             </Select></label>
             <label>{t('methodology.starts_on')}<input type="date" className="input mt-1 w-full" data-testid="agile-sprint-starts"
-              value={sprintForm.starts_on} onChange={(e) => setSprintForm({ ...sprintForm, starts_on: e.target.value })} /></label>
+              value={sprintForm.starts_on} onChange={(e) => {
+                const start = e.target.value;
+                const end = start ? new Date(Date.parse(start)
+                  + (eff.config.scrum.sprint_length_days - 1) * 86_400_000)
+                  .toISOString().slice(0, 10) : sprintForm.ends_on;
+                setSprintForm({ ...sprintForm, starts_on: start, ends_on: end }); }} /></label>
             <label>{t('methodology.ends_on')}<input type="date" className="input mt-1 w-full" data-testid="agile-sprint-ends"
               value={sprintForm.ends_on} onChange={(e) => setSprintForm({ ...sprintForm, ends_on: e.target.value })} /></label>
             <label>{t('methodology.capacity_points')}<input type="number" min={0} className="input mt-1 w-full" data-testid="agile-sprint-capacity"
               value={sprintForm.capacity_points}
               onChange={(e) => setSprintForm({ ...sprintForm, capacity_points: Number(e.target.value) })} /></label>
-            <button type="submit" className="btn btn-accent" data-testid="agile-sprint-create">{t('methodology.create_sprint')}</button>
+            <button type="submit" className="btn btn-accent" data-testid="agile-sprint-create"
+              disabled={sprintForm.status === 'active'
+                && eff.config.scrum.require_sprint_goal !== false && !sprintForm.goal.trim()}>
+              {t('methodology.create_sprint')}</button>
+            {sprintForm.status === 'active' && !sprintForm.goal.trim() && (
+              <p role="alert" data-testid="agile-sprint-goal-required">
+                {t('methodology.sprint_goal_required')}</p>)}
           </form>
           {board.sprints.map((s: AgileSprint) => {
             const cf = closeForm[s.id] ?? { next: '', retro_notes: '' };
@@ -183,7 +308,9 @@ export function ProjectAgilePage() {
             <article key={s.id} className="card space-y-2 p-3" data-testid={`agile-sprint-${s.id}`}>
               <p className="font-semibold">{s.name} · {t(`methodology.sprint_${s.status}`)}</p>
               <p>{s.goal ?? ''}</p>
-              <p>{t('methodology.committed')}: {s.committed_points} · {t('methodology.completed')}: {s.completed_points}
+              <p data-testid={`agile-sprint-capacity-line-${s.id}`}>{t('methodology.capacity_points')}: {s.capacity_points} · {t('methodology.committed')}: {s.committed_points} · {t('methodology.completed')}: {s.completed_points}
+                {s.capacity_points > 0 && s.committed_points > s.capacity_points
+                  ? ` · ${t('methodology.over_capacity')}` : ''}
                 {s.velocity_points !== null ? ` · ${t('methodology.velocity_snapshot')}: ${s.velocity_points}` : ''}</p>
               {retro.notes && <p data-testid={`agile-sprint-retro-${s.id}`}>{t('methodology.retro_notes')}: {retro.notes}</p>}
               {retro.draft_from && <p>{t('methodology.rollover')}: {retro.draft_from.rolled_over_items ?? 0}</p>}
@@ -202,6 +329,9 @@ export function ProjectAgilePage() {
                   <div className="flex items-end gap-2">
                     {s.status === 'planned' && (
                       <button type="button" className="btn" data-testid={`agile-sprint-activate-${s.id}`}
+                        disabled={eff.config.scrum.require_sprint_goal !== false && !s.goal}
+                        title={eff.config.scrum.require_sprint_goal !== false && !s.goal
+                          ? t('methodology.sprint_goal_required') : undefined}
                         onClick={() => ask(t('methodology.sprint_active'), (reason) =>
                           api.put(`/projects/${id}/agile/sprints/${s.id}`,
                             { version: s.version, body: { status: 'active', reason } }))}>
@@ -236,7 +366,8 @@ export function ProjectAgilePage() {
               value={releaseForm.target_date} onChange={(e) => setReleaseForm({ ...releaseForm, target_date: e.target.value })} /></label>
             <label>{t('methodology.handover_mode')}<Select className="input mt-1 w-full" data-testid="agile-release-handover-mode"
               value={releaseForm.handover_mode} onChange={(e) => setReleaseForm({ ...releaseForm, handover_mode: e.target.value })}>
-              {['standard', 'agile_release', 'hybrid_stage_gate'].map((m) =>
+              {['standard', 'agile_release',
+                ...(eff.config.hybrid.stage_gates_enabled ? ['hybrid_stage_gate'] : [])].map((m) =>
                 <option key={m} value={m}>{t(`methodology.handover_${m}`)}</option>)}
             </Select></label>
             <label>{t('methodology.site')}<Select className="input mt-1 w-full" data-testid="agile-release-site"
@@ -292,9 +423,17 @@ export function ProjectAgilePage() {
           </ul>
           <h2 className="font-semibold">{t('methodology.burndown')}</h2>
           <ul data-testid="agile-burndown">
-            {board.burndown.slice(-7).map((d) => (
-              <li key={d.day}><span dir="ltr">{d.day}</span>: {d.remaining_points} {t('methodology.remaining_points')}</li>
-            ))}
+            {board.burndown.slice(-14).map((d) => {
+              const max = Math.max(1, ...board.burndown.map((x) => x.remaining_points));
+              return (
+              <li key={d.day} className="flex items-center gap-2">
+                <span dir="ltr">{d.day}</span>
+                <span className="inline-block h-3 rounded bg-accent" aria-hidden
+                  style={{ width: `${Math.round((d.remaining_points / max) * 160)}px` }} />
+                <span>{d.remaining_points} {t('methodology.remaining_points')}
+                  {d.ideal_remaining_points !== undefined
+                    ? ` · ${t('methodology.ideal')}: ${Math.round(d.ideal_remaining_points)}` : ''}</span>
+              </li>); })}
           </ul>
           <h2 className="font-semibold">{t('methodology.velocity')}</h2>
           <ul>
@@ -302,8 +441,23 @@ export function ProjectAgilePage() {
               <li key={v.sprint_id}>{v.name}: {v.velocity_points ?? '—'}</li>
             ))}
           </ul>
+          {(() => {
+            const done = board.metrics.velocity_history
+              .map((v) => v.velocity_points).filter((v): v is number => v !== null);
+            if (done.length === 0) return null;
+            const avg = done.reduce((a, b) => a + b, 0) / done.length;
+            return <p data-testid="agile-velocity-forecast">
+              {t('methodology.velocity_average')}: {avg.toFixed(1)}
+              {avg > 0 ? ` · ${t('methodology.sprints_remaining')}: ${Math.ceil(board.metrics.remaining_points / avg)}` : ''}
+            </p>;
+          })()}
+          <KanbanFlowPanel board={board} />
         </section>
       )}
+      {active === 'ceremonies' && <CeremoniesPanel board={board} ask={ask} saveConfig={saveConfig} />}
+      {active === 'definitions' && <DefinitionsPanel board={board} ask={ask} saveConfig={saveConfig} />}
+      {active === 'hybrid' && <HybridPanel board={board} />}
+      {active === 'waterfall' && <WaterfallPanel board={board} />}
       {active === 'roles' && (
         <section data-testid="agile-panel-roles" className="space-y-3 text-sm">
           <div className="card grid gap-2 p-3 md:grid-cols-3">
@@ -401,10 +555,18 @@ export function ProjectAgilePage() {
                   ? <p data-testid={`agile-ai-decision-${i}`}>{t(`methodology.ai_${decision}`)}</p>
                   : <div className="flex gap-2">
                       <button type="button" className="btn btn-accent" data-testid={`agile-ai-accept-${i}`}
-                        onClick={() => setAiDecisions({ ...aiDecisions, [key]: 'accepted' })}>
+                        onClick={() => ask(t('methodology.ai_accept'), (reason) =>
+                          api.post(`/projects/${id}/methodology/ai-decisions`, { body: {
+                            suggestion_key: key, kind: s.kind, decision: 'accepted',
+                            suggestion: s, reason } })
+                            .then(() => setAiDecisions({ ...aiDecisions, [key]: 'accepted' })))}>
                         {t('methodology.ai_accept')}</button>
                       <button type="button" className="btn" data-testid={`agile-ai-reject-${i}`}
-                        onClick={() => setAiDecisions({ ...aiDecisions, [key]: 'rejected' })}>
+                        onClick={() => ask(t('methodology.ai_reject'), (reason) =>
+                          api.post(`/projects/${id}/methodology/ai-decisions`, { body: {
+                            suggestion_key: key, kind: s.kind, decision: 'rejected',
+                            suggestion: s, reason } })
+                            .then(() => setAiDecisions({ ...aiDecisions, [key]: 'rejected' })))}>
                         {t('methodology.ai_reject')}</button>
                     </div>}
               </article>); })}

@@ -156,13 +156,15 @@ describe('Project Agile methodology gaps', () => {
       suggestions: [
         { kind: 'missing_role', role: 'scrum_master', en: 'Assign Scrum Master', ar: 'عيّن Scrum Master' },
         { kind: 'wip_exceeded', column: 'review', en: 'WIP exceeded', ar: 'تجاوز WIP' }] })));
+    server.use(http.post(`${API_BASE}/projects/${PID}/methodology/ai-decisions`,
+      () => HttpResponse.json({ decision: 'accepted', can_execute: false }, { status: 201 })));
     const u = userEvent.setup(); render('ai');
     await u.click(await screen.findByTestId('agile-ai-load'));
     expect(await screen.findByTestId('agile-ai-suggestion-0')).toHaveTextContent('Assign Scrum Master');
-    await u.click(screen.getByTestId('agile-ai-accept-0'));
-    expect(screen.getByTestId('agile-ai-decision-0')).toBeInTheDocument();
-    await u.click(screen.getByTestId('agile-ai-reject-1'));
-    expect(screen.getByTestId('agile-ai-decision-1')).toBeInTheDocument();
+    await u.click(screen.getByTestId('agile-ai-accept-0')); await reason(u);
+    expect(await screen.findByTestId('agile-ai-decision-0')).toBeInTheDocument();
+    await u.click(screen.getByTestId('agile-ai-reject-1')); await reason(u);
+    expect(await screen.findByTestId('agile-ai-decision-1')).toBeInTheDocument();
   });
 
   it('shows absence delegation cover for Product Owner and Scrum Master in Arabic', async () => {

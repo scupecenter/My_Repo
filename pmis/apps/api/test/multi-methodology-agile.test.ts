@@ -83,12 +83,20 @@ describe('multi-methodology agile (97033)', () => {
   it('scrum sprint cycle: velocity snapshot, rollover and retro draft on close', async () => {
     await saveSettings({ allow_switch_after_start: true });
     await setMethodology('scrum');
+    for (const role of ['product_owner', 'scrum_master']) {
+      const assigned = await admin.api.call('post',
+        `/projects/${projectId}/methodology/roles`,
+        { user_id: adminId, role, is_primary: true, reason });
+      expect(assigned.status).toBe(201);
+    }
     const sprint = await admin.api.call('post', `/projects/${projectId}/agile/sprints`,
-      { name: 'Sprint 1', status: 'active', capacity_points: 20, reason });
+      { name: 'Sprint 1', status: 'active', goal: 'Ship the first increment', capacity_points: 20, reason });
     expect(sprint.status).toBe(201);
     const done = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
       { title: 'Done story', kind: 'story', status: 'done', board_column: 'done',
-        story_points: 5, sprint_id: sprint.body.id, reason });
+        story_points: 5, sprint_id: sprint.body.id,
+        acceptance_criteria: 'Given/when/then passes',
+        dod_checked: ['acceptance_criteria_met', 'reviewed'], reason });
     expect(done.status).toBe(201);
     const open = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
       { title: 'Open story', kind: 'story', status: 'in_progress', board_column: 'in_progress',
@@ -106,6 +114,9 @@ describe('multi-methodology agile (97033)', () => {
     const rolled = board.body.items.find((i: { id: string }) => i.id === open.body.id);
     expect(rolled.sprint_id).toBeNull();
     expect(rolled.status).toBe('ready');
+    expect(rolled.carryover_count).toBe(1);
+    expect(rolled.origin_sprint_id).toBe(sprint.body.id);
+    expect(closed.body.carryover_count).toBe(1);
   });
 
   it('kanban hard WIP block needs an override reason', async () => {
@@ -177,14 +188,70 @@ describe('multi-methodology agile (97033)', () => {
     expect(on.body.human_in_the_loop).toBe(true);
     const cur2 = await settings();
     await saveSettings({ ai: { ...(cur2.ai as object), suggestions_enabled: false } });
+    // HITL decision persists with actor + reason; never executes.
+    const decision = await admin.api.call('post',
+      `/projects/${projectId}/methodology/ai-decisions`,
+      { suggestion_key: 'wip:ready', kind: 'wip', decision: 'accepted',
+        suggestion: { kind: 'wip' }, reason });
+    expect(decision.status).toBe(201);
+    expect(decision.body.decision).toBe('accepted');
+    expect(decision.body.can_execute).toBe(false);
+    expect(decision.body.human_in_the_loop).toBe(true);
+    const stored = await db.query(
+      'SELECT decision, decided_by FROM steering_methodology_ai_decisions WHERE project_id = $1',
+      [projectId]);
+    expect(stored.rows).toHaveLength(1);
+    expect(stored.rows[0].decision).toBe('accepted');
+    expect(stored.rows[0].decided_by).toBeTruthy();
+  });
+
+  it('202612302100: Sprint Goal, DoR/DoD, classes, flow metrics and hybrid rollup', async () => {
+    await setMethodology('scrum');
+    const noGoal = await admin.api.call('post', `/projects/${projectId}/agile/sprints`,
+      { name: 'Goal-less', status: 'active', reason });
+    expect(noGoal.status).toBe(422);
+    const dorBlocked = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
+      { title: 'Not ready', status: 'ready', story_points: 2, reason });
+    expect(dorBlocked.status).toBe(422);
+    const ready = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
+      { title: 'Ready story', status: 'ready', story_points: 2,
+        acceptance_criteria: 'AC defined',
+        dor_checked: ['acceptance_criteria_defined', 'estimate_agreed'], reason });
+    expect(ready.status).toBe(201);
+    const dodBlocked = await admin.api.call('put',
+      `/projects/${projectId}/agile/work-items/${ready.body.id}`,
+      { status: 'done', reason }, { 'If-Match': `"${ready.body.version}"` });
+    expect(dodBlocked.status).toBe(422);
+    const fixedDate = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
+      { title: 'Fixed date', service_class: 'fixed_date', due_at: null, reason });
+    expect(fixedDate.status).toBe(422);
+    const flow = await admin.api.call('get', `/projects/${projectId}/agile/flow-metrics`);
+    expect(flow.status).toBe(200);
+    expect(flow.body.throughput.window_days).toBeGreaterThan(0);
+    expect(Array.isArray(flow.body.cfd)).toBe(true);
+    expect(Array.isArray(flow.body.aging_wip)).toBe(true);
+    expect(Array.isArray(flow.body.service_classes)).toBe(true);
+    expect(flow.body.velocity.avg_velocity_points).not.toBeNull();
+    const hybrid = await admin.api.call('get',
+      `/projects/${projectId}/methodology/hybrid-rollup`);
+    expect(hybrid.status).toBe(200);
+    expect(hybrid.body.agile_track.items).toBeGreaterThan(0);
+    expect(hybrid.body.stage_gate_track).toBeTruthy();
+    expect(Array.isArray(hybrid.body.links_by_wbs_node)).toBe(true);
+    expect(Array.isArray(hybrid.body.links_by_task_instance)).toBe(true);
+    const board = await admin.api.call('get', `/projects/${projectId}/agile/board`);
+    expect(board.body.flow_metrics).toBeTruthy();
+    expect(board.body.hybrid_rollup).toBeTruthy();
+    expect(board.body.burnup).not.toEqual(board.body.burndown);
   });
 
   it('FORCE RLS on every agile table; events immutable', async () => {
     const rls = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
         WHERE relname IN ('agile_sprints','agile_releases','agile_work_items',
-          'agile_work_item_events','project_methodology_roles') ORDER BY relname`);
-    expect(rls.rows).toHaveLength(5);
+          'agile_work_item_events','project_methodology_roles',
+          'steering_methodology_ai_decisions') ORDER BY relname`);
+    expect(rls.rows).toHaveLength(6);
     for (const row of rls.rows) {
       expect(row.relrowsecurity).toBe(true);
       expect(row.relforcerowsecurity).toBe(true);

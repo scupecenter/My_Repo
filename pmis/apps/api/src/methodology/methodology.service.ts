@@ -10,7 +10,7 @@ import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
 
 /**
- * Multi-methodology delivery (97033 + 99999994): Waterfall keeps
+ * Multi-methodology delivery (97033 + 202612302100): Waterfall keeps
  * MS1-MS10/G2-G10 untouched; Scrum/Kanban run in clean agile_* tables;
  * Hybrid keeps stage gates (Fix) over flexible scope (Flex). Defaults
  * resolve Project > Program > Portfolio > Org through
@@ -29,6 +29,22 @@ const configBody = z.object({
     require_product_owner: z.boolean(),
     require_scrum_master: z.boolean(),
     estimation_unit: z.enum(['story_points', 'hours']),
+    require_sprint_goal: z.boolean().optional(),
+    capacity_mode: z.enum(['warn', 'block']).optional(),
+    velocity_window: z.number().int().min(1).max(24).optional(),
+    dor: z.object({
+      mode: z.enum(['off', 'warn', 'block']),
+      require_estimate: z.boolean(),
+      require_assignee: z.boolean(),
+      require_acceptance_criteria: z.boolean(),
+      checklist: z.array(z.string().trim().min(1).max(80)).max(30),
+    }).strict().optional(),
+    dod: z.object({
+      mode: z.enum(['off', 'warn', 'block']),
+      require_acceptance_criteria: z.boolean(),
+      require_no_open_children: z.boolean(),
+      checklist: z.array(z.string().trim().min(1).max(80)).max(30),
+    }).strict().optional(),
   }).strict(),
   kanban: z.object({
     wip_limits: z.object({
@@ -46,11 +62,16 @@ const configBody = z.object({
       fixed_date: z.number().int().min(1).max(8760),
       intangible: z.number().int().min(1).max(8760),
     }).strict(),
+    expedite_wip_bypass: z.boolean().optional(),
+    aging_wip_warn_hours: z.number().int().min(1).max(8760).optional(),
+    throughput_window_days: z.number().int().min(1).max(365).optional(),
   }).strict(),
   hybrid: z.object({
     stage_gates_enabled: z.boolean(),
     fix_flex_tolerance_percent: z.number().min(0).max(100),
     escalation_authority: z.enum(['steering_committee', 'pmo', 'sponsor']),
+    agile_track_weight_percent: z.number().min(0).max(100).optional(),
+    auto_rollup: z.boolean().optional(),
   }).strict(),
   workflow_scheme: z.enum(['waterfall_ms', 'scrum', 'kanban', 'hybrid_stage_gate']),
   required_roles: z.array(z.enum(['product_owner', 'scrum_master', 'delivery_lead',
@@ -90,6 +111,11 @@ const workItemBody = z.object({
   wip_override_reason: z.string().trim().max(1000).nullable().optional(),
   rank: z.number().optional(),
   due_at: z.string().datetime().nullable().optional(),
+  acceptance_criteria: z.string().max(10000).nullable().optional(),
+  dor_checked: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
+  dod_checked: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
+  delivery_track: z.enum(['stage_gate', 'agile']).optional(),
+  rollup_weight: z.number().min(0).max(1000).optional(),
   reason,
 }).strict();
 const sprintBody = z.object({
@@ -248,6 +274,32 @@ export class MethodologyService {
     await this.access.requireProjectVisible(projectId, 'dashboard', 'view');
     return this.door.rawDoorR<unknown>(
       Prisma.sql`SELECT methodology_ai_suggestions(${projectId}::uuid, ${JSON.stringify(body)}::jsonb) AS r`);
+  }
+
+  async aiDecision(auth: AuthContext, projectId: string, raw: unknown) {
+    const { reason: why, ...patch } = parse(z.object({
+      suggestion_key: z.string().trim().min(1).max(300),
+      kind: z.string().trim().min(1).max(80),
+      decision: z.enum(['accepted', 'rejected']),
+      suggestion: z.record(z.string(), z.unknown()).optional(),
+      reason,
+    }).strict(), raw);
+    return this.write(auth, projectId, () => this.door.rawDoorR<unknown>(
+      Prisma.sql`SELECT methodology_ai_decision_save(${projectId}::uuid, ${JSON.stringify(patch)}::jsonb, ${why}::text) AS r`));
+  }
+
+  async flowMetrics(projectId: string) {
+    this.uuid(projectId, '/id');
+    await this.access.requireProjectVisible(projectId, 'dashboard', 'view');
+    return this.door.rawDoorR<unknown>(
+      Prisma.sql`SELECT agile_flow_metrics(${projectId}::uuid) AS r`);
+  }
+
+  async hybridRollup(projectId: string) {
+    this.uuid(projectId, '/id');
+    await this.access.requireProjectVisible(projectId, 'dashboard', 'view');
+    return this.door.rawDoorR<unknown>(
+      Prisma.sql`SELECT methodology_hybrid_rollup(${projectId}::uuid) AS r`);
   }
 
   async absenceCoverage(projectId: string) {

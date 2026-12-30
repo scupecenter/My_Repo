@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const BASELINE = {
-  accept: 2,
+  accept: 3,
   ack: 3,
   acknowledge: 1,
   activate: 1,
@@ -40,8 +40,8 @@ export const BASELINE = {
   commit: 1,
   compare: 4,
   complete: 2,
-  confirm: 5,
-  convert: 1,
+  confirm: 6,
+  convert: 2,
   copy: 2,
   deactivate: 4,
   decide: 15,

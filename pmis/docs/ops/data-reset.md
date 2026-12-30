@@ -666,6 +666,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | agile_work_items | DELETE | Multi-methodology backlog/board work items (project delivery data). |
 | agile_work_item_events | DELETE | Immutable Agile work-item history (project delivery data). |
 | project_methodology_roles | DELETE | Per-project methodology role assignments (project delivery data). |
+| methodology_ceremony_links | DELETE | Ceremony links to Connect meetings (project delivery data). |
+| methodology_ceremony_outputs | DELETE | Ceremony outputs and conversions (project delivery data). |
+| handover_batches | DELETE | PAC/DLP/FAC handover batches (project delivery data). |
+| custody_transfers | DELETE | Custody transfers of handover batches (project delivery data). |
+| steering_methodology_ai_decisions | DELETE | Local AI suggestion decisions (project delivery data). |
 | report_layouts | KEEP | Per-user report layouts (10101, user preferences). |
 | report_external_sources | KEEP | Report Center external data sources (10102): organisation configuration and sealed secret, kept like ext_integration_settings. |
 | portfolios | KEEP | FT-02 (migration 4253): named groupings of sites for leadership roll-up; owned by users, who are deactivated, never deleted. |

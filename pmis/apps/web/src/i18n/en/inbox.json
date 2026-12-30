@@ -204,6 +204,11 @@
     "t_approval_reminder": "Approval reminder",
     "t_approval_escalated": "Approval escalated",
     "t_task_idle": "Task idle",
+    "t_wip_limit_exceeded": "WIP limit exceeded",
+    "t_aging_work_item": "Aging work item",
+    "t_sprint_ending": "Sprint ending",
+    "t_ceremony_output_due": "Ceremony output due",
+    "t_handover_batch_due": "Handover batch due",
     "t_due_date": "Due date",
     "t_overdue": "Overdue",
     "t_overdue_escalation": "Overdue escalation",
@@ -212,6 +217,7 @@
     "p_escalation_notice": "Escalated: {{x}}",
     "p_quiet_summary": "While you were away: {{x}}",
     "p_marketplace": "Marketplace: {{x}}",
+    "p_hybrid_tolerance_exceeded": "Hybrid tolerance exceeded: escalate to {{x}}",
     "p_sla_escalation": "SLA escalation: {{x}}",
     "p_reminder": "Reminder: {{x}}",
     "p_photos_below_min": "Photos below the minimum at {{x}}",
@@ -224,6 +230,8 @@
     "p_initiation_ai_draft": "Initiation AI draft {{x}}",
     "t_report_quality_alert": "Report quality alert",
     "t_approval_waiting": "Approval waiting",
-    "p_expiry_approaching": "Expiry approaching: {{x}}"
+    "p_expiry_approaching": "Expiry approaching: {{x}}",
+    "t_hybrid_tolerance_exceeded": "Hybrid tolerance exceeded: escalate to ",
+    "t_service_class_sla_breached": "Service-class SLA breached"
   }
 }

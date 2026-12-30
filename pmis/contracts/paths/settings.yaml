@@ -19775,7 +19775,7 @@
     put:
       tags: [methodology]
       summary: Save methodology and Agile settings (settings admin, reason, step-up, If-Match)
-      description: Saves default methodology, Scrum, Kanban WIP/swimlanes/service classes/SLA, Hybrid Fix/Flex, workflow scheme, required roles and opt-in local suggestions; syncs methodology.* keys and the org governance policy.
+      description: Saves default methodology, Scrum (Sprint Goal, capacity, Definition of Ready/Done checklists), Kanban WIP/swimlanes/service classes/SLA/aging/throughput, Hybrid Fix/Flex and track weight, workflow scheme, required roles and opt-in local suggestions; syncs methodology.* keys and the org governance policy (202612302100).
       operationId: putMethodologySettings
       parameters:
         - {name: If-Match, in: header, required: true, schema: {type: string}}
@@ -19790,3 +19790,28 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
+# arc20-order: 2621
+  /settings/methodology-linkage:
+    get:
+      tags: [methodology]
+      summary: Methodology linkage and automation settings (settings view)
+      description: Returns WIP, aging, sprint, gate and handover notification thresholds with its version.
+      operationId: getMethodologyLinkageSettings
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+    put:
+      tags: [methodology]
+      summary: Save methodology linkage settings (settings admin, reason, step-up, If-Match)
+      description: Saves the linkage scan switches and thresholds; syncs the methodology.linkage registry key.
+      operationId: putMethodologyLinkageSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}

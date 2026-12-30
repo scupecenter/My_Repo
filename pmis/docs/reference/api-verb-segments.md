@@ -1,5 +1,6 @@
 # API verb segments — inventory and classification
 
+Re-measured 2026-12-30 on carrier #4557 (all-methodologies ceremonies/linkage): the grown segments (`accept` 2 -> 3 on `POST /projects/:id/methodology/custody/:custodyId/accept`, `confirm` 5 -> 6 on `POST /projects/:id/methodology/outputs/:outputId/confirm`, `convert` 1 -> 2 on `POST /projects/:id/methodology/outputs/:outputId/convert`) keep the classification of their existing rows below — workflow-transition actions on the ceremony-output and custody resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-30 on carrier #4538 unioned with main 01797658a3: the grown segment `transition` 29 -> 30 (carrier asset-register transition plus main privacy-request transition) keeps the classification of its existing rows below, and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
 Re-measured 2026-12-28 on carrier #4538 unioned with main 2cbcc43baa7a: the grown segments `complete` 1 -> 2, `decide` 14 -> 15, `export` 31 -> 32, `import` 12 -> 13, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 
@@ -29,8 +30,8 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `revoke` | 16 | `POST /dashboard/share-links/:id/revoke`, `POST /qr-labels/:id/revoke` (QR label revocation, item 178), `POST /external-gateway/invitations/:id/revoke` (external invitation revocation, #4412) |
 | `cancel` | 6 | `POST /meetings/:id/cancel` |
 | `claim` | 6 | `DELETE /daily-plans/:date/regions/:regionId/claim` |
-| `confirm` | 5 | `POST /auth/local/2fa/enrol/confirm` |
-| `accept` | 1 | `POST /messages/external/accept` |
+| `confirm` | 6 | `POST /auth/local/2fa/enrol/confirm`, `POST /projects/:id/methodology/outputs/:outputId/confirm` (human confirmation of a ceremony output before conversion, #4557) |
+| `accept` | 3 | `POST /messages/external/accept`, `POST /projects/:id/methodology/custody/:custodyId/accept` (custody receiver acceptance before handover to O&M, #4557) |
 | `complete` | 1 | `POST /contract-lifecycle/:id/renewal/complete` |
 | `close` | 1 | `POST /incident-investigations/close` |
 | `open` | 2 | `GET /field-trips/open` |
