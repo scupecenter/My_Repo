@@ -216,19 +216,13 @@ SELECT 'governance_tailoring_guard_applied', 'setting', 'governance.tailoring',
        'Governance tailoring guard (migration 202612301321).'
 WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'governance_tailoring_guard_applied');
 
--- Data reset classification (0152 pattern): scope policies are
--- configuration, KEEP; anchored exactly-once patch, never redefined.
+-- Data reset classification (ARC-03 catalogue row): scope policies are
+-- configuration, keep.
 DO $$
-DECLARE def text; a text;
 BEGIN
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''governance_scope_policies''' IN def) = 0 THEN
-    a := '''saved_views'',';
-    IF (length(def) - length(replace(def, a, ''))) / length(a) <> 1 THEN
-      RAISE EXCEPTION 'data_reset_plan: the saved_views keep anchor was not found exactly once';
-    END IF;
-    def := replace(def, a, '''saved_views'', ''governance_scope_policies'',');
-    EXECUTE def;
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('governance_scope_policies', 'keep', NULL, NULL, 0, NULL,
+      'Governance tailoring scope policies (configuration)');
   END IF;
 END $$;
 
