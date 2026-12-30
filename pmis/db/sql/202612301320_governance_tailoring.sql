@@ -53,7 +53,7 @@ ALTER TABLE public.governance_scope_policies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.governance_scope_policies FORCE ROW LEVEL SECURITY;
 DO $$ DECLARE roles text; BEGIN
   SELECT string_agg(rolname, ', ') INTO roles FROM pg_roles
-   WHERE rolname IN ('sham_definer','pmis_definer');
+   WHERE rolname IN ('sham_definer','sham_definer');
   IF roles IS NOT NULL THEN
     EXECUTE 'DROP POLICY IF EXISTS governance_scope_policies_definer ON public.governance_scope_policies';
     EXECUTE format('CREATE POLICY governance_scope_policies_definer ON public.governance_scope_policies FOR ALL TO %s USING (true) WITH CHECK (true)', roles);
@@ -377,8 +377,8 @@ DO $$ DECLARE f text; BEGIN
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
     END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
   END LOOP;
@@ -386,12 +386,12 @@ DO $$ DECLARE f text; BEGIN
     GRANT EXECUTE ON FUNCTION public.governance_effective_config(uuid),
       public.resolve_change_authority(uuid), public.governance_policy_get(text,uuid),
       public.governance_policy_save(text,uuid,jsonb,text,int),
-      public.governance_policy_reset(text,uuid,text) TO sham_app, pmis_app;
-  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      public.governance_policy_reset(text,uuid,text) TO sham_app, sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION public.governance_effective_config(uuid),
       public.resolve_change_authority(uuid), public.governance_policy_get(text,uuid),
       public.governance_policy_save(text,uuid,jsonb,text,int),
-      public.governance_policy_reset(text,uuid,text) TO pmis_app;
+      public.governance_policy_reset(text,uuid,text) TO sham_app;
   END IF;
 END $$;
 
