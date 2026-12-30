@@ -26511,6 +26511,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/credential-rotation-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings audit rows still carrying an unmasked credential (SET-05)
+         * @description Needs `admin.settings` view, checked in the database door
+         *     `settings_credential_rotation_status`. Lists audit id, time and
+         *     setting key only (never a value) for rows written before the
+         *     masking repair, plus the keys an admin must rotate in their own
+         *     doors. Audit rows are never rewritten.
+         */
+        get: operations["getCredentialRotationHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/credential-rotation/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that a listed credential was rotated (SET-05)
+         * @description Needs `admin.settings` edit and a step-up, checked in the
+         *     database door `settings_credential_rotation_record`. Records the
+         *     rotation of one setting key after the admin rotated it in its
+         *     own door, so the health list closes; audit rows are never
+         *     touched. Answers the refreshed health list.
+         */
+        post: operations["recordCredentialRotation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle) */
+        get: operations["settingsSecurityPreflight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dlp": {
         parameters: {
             query?: never;
@@ -133570,6 +133635,106 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCredentialRotationHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Affected audit rows and the keys to rotate. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        affected_rows: {
+                            audit_id: number;
+                            /** Format: date-time */
+                            at: string;
+                            action: string;
+                            key: string;
+                        }[];
+                        affected_count: number;
+                        keys_to_rotate: string[];
+                        action: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordCredentialRotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The setting key whose credential was rotated. */
+                    key: string;
+                    /** @description Optional rotation note. */
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The refreshed health list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        affected_rows: {
+                            audit_id: number;
+                            /** Format: date-time */
+                            at: string;
+                            action: string;
+                            key: string;
+                        }[];
+                        affected_count: number;
+                        keys_to_rotate: string[];
+                        action: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    settingsSecurityPreflight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preflight report, metadata only, strictly redacted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getDlpSettings: {

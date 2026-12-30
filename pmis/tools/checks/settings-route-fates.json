@@ -334,6 +334,9 @@
     "GET /settings/coverage": {
       "fate": "ui"
     },
+    "GET /settings/credential-rotation-health": {
+      "fate": "ui"
+    },
     "GET /settings/daily-plan": {
       "fate": "ui"
     },
@@ -946,6 +949,9 @@
     "GET /settings/security-role-access": {
       "fate": "ui"
     },
+    "GET /settings/security/preflight": {
+      "fate": "ui"
+    },
     "GET /settings/siem-export": {
       "fate": "api-only",
       "reason": "operational: SIEM export state door for System Admin security-operations integration; no Settings screen reads it, the export worker and its test door are the consumers."
@@ -1292,6 +1298,9 @@
       "fate": "ui"
     },
     "POST /settings/coverage/backend-doors": {
+      "fate": "ui"
+    },
+    "POST /settings/credential-rotation/record": {
       "fate": "ui"
     },
     "POST /settings/data-reset/requests": {
