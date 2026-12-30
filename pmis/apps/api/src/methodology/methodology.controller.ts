@@ -84,6 +84,12 @@ export class MethodologyController {
     return this.svc.aiSuggestions(id, body);
   }
 
+  @Get('projects/:id/agile/flow-metrics')
+  flowMetrics(@Param('id') id: string) { return this.svc.flowMetrics(id); }
+
+  @Get('projects/:id/methodology/hybrid-rollup')
+  hybridRollup(@Param('id') id: string) { return this.svc.hybridRollup(id); }
+
   @Get('projects/:id/methodology/absence-coverage')
   absenceCoverage(@Param('id') id: string) { return this.svc.absenceCoverage(id); }
 }

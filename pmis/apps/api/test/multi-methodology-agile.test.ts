@@ -84,11 +84,13 @@ describe('multi-methodology agile (97033)', () => {
     await saveSettings({ allow_switch_after_start: true });
     await setMethodology('scrum');
     const sprint = await admin.api.call('post', `/projects/${projectId}/agile/sprints`,
-      { name: 'Sprint 1', status: 'active', capacity_points: 20, reason });
+      { name: 'Sprint 1', status: 'active', goal: 'Ship the first increment', capacity_points: 20, reason });
     expect(sprint.status).toBe(201);
     const done = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
       { title: 'Done story', kind: 'story', status: 'done', board_column: 'done',
-        story_points: 5, sprint_id: sprint.body.id, reason });
+        story_points: 5, sprint_id: sprint.body.id,
+        acceptance_criteria: 'Given/when/then passes',
+        dod_checked: ['acceptance_criteria_met', 'reviewed'], reason });
     expect(done.status).toBe(201);
     const open = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
       { title: 'Open story', kind: 'story', status: 'in_progress', board_column: 'in_progress',
@@ -106,6 +108,9 @@ describe('multi-methodology agile (97033)', () => {
     const rolled = board.body.items.find((i: { id: string }) => i.id === open.body.id);
     expect(rolled.sprint_id).toBeNull();
     expect(rolled.status).toBe('ready');
+    expect(rolled.carryover_count).toBe(1);
+    expect(rolled.origin_sprint_id).toBe(sprint.body.id);
+    expect(closed.body.carryover_count).toBe(1);
   });
 
   it('kanban hard WIP block needs an override reason', async () => {
@@ -177,6 +182,46 @@ describe('multi-methodology agile (97033)', () => {
     expect(on.body.human_in_the_loop).toBe(true);
     const cur2 = await settings();
     await saveSettings({ ai: { ...(cur2.ai as object), suggestions_enabled: false } });
+  });
+
+  it('97034: Sprint Goal, DoR/DoD, classes, flow metrics and hybrid rollup', async () => {
+    await setMethodology('scrum');
+    const noGoal = await admin.api.call('post', `/projects/${projectId}/agile/sprints`,
+      { name: 'Goal-less', status: 'active', reason });
+    expect(noGoal.status).toBe(422);
+    const dorBlocked = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
+      { title: 'Not ready', status: 'ready', story_points: 2, reason });
+    expect(dorBlocked.status).toBe(422);
+    const ready = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
+      { title: 'Ready story', status: 'ready', story_points: 2,
+        acceptance_criteria: 'AC defined',
+        dor_checked: ['acceptance_criteria_defined', 'estimate_agreed'], reason });
+    expect(ready.status).toBe(201);
+    const dodBlocked = await admin.api.call('put',
+      `/projects/${projectId}/agile/work-items/${ready.body.id}`,
+      { status: 'done', reason }, { 'If-Match': `"${ready.body.version}"` });
+    expect(dodBlocked.status).toBe(422);
+    const fixedDate = await admin.api.call('post', `/projects/${projectId}/agile/work-items`,
+      { title: 'Fixed date', service_class: 'fixed_date', due_at: null, reason });
+    expect(fixedDate.status).toBe(422);
+    const flow = await admin.api.call('get', `/projects/${projectId}/agile/flow-metrics`);
+    expect(flow.status).toBe(200);
+    expect(flow.body.throughput.window_days).toBeGreaterThan(0);
+    expect(Array.isArray(flow.body.cfd)).toBe(true);
+    expect(Array.isArray(flow.body.aging_wip)).toBe(true);
+    expect(Array.isArray(flow.body.service_classes)).toBe(true);
+    expect(flow.body.velocity.avg_velocity_points).not.toBeNull();
+    const hybrid = await admin.api.call('get',
+      `/projects/${projectId}/methodology/hybrid-rollup`);
+    expect(hybrid.status).toBe(200);
+    expect(hybrid.body.agile_track.items).toBeGreaterThan(0);
+    expect(hybrid.body.stage_gate_track).toBeTruthy();
+    expect(Array.isArray(hybrid.body.links_by_wbs_node)).toBe(true);
+    expect(Array.isArray(hybrid.body.links_by_task_instance)).toBe(true);
+    const board = await admin.api.call('get', `/projects/${projectId}/agile/board`);
+    expect(board.body.flow_metrics).toBeTruthy();
+    expect(board.body.hybrid_rollup).toBeTruthy();
+    expect(board.body.burnup).not.toEqual(board.body.burndown);
   });
 
   it('FORCE RLS on every agile table; events immutable', async () => {
