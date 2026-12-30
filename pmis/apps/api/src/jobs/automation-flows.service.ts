@@ -13,7 +13,7 @@ import { EVENT_COVERAGE_SOURCES, resolveEngineConflicts } from './event-coverage
 import { QUEUE_CHANNELS, QUEUE_OUTCOMES, backoffSeconds, classifyOutcome, dedupeKey, normalizeEventName, type QueueChannel, type QueueOutcome } from '../engines/queue';
 import type { AuthContext } from '../auth/auth.types';
 import { conditionErrors, convertLegacyRule } from './automation-core.rules';
-import { CHAIN_PACKS, buildChainPackFlows, chainPackById } from '../settings/day0-blueprints.catalogue';
+import { CHAIN_PACKS, buildChainPackFlows, chainPackById } from '../common/day0-blueprints.catalogue';
 import {
   analyzeWorkflowRuns,
   safeReplayPlan,

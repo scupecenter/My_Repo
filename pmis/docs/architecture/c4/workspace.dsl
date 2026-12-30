@@ -16,35 +16,35 @@ workspace "Telecom PMO over PMIS" "Enterprise Project Management (EPM) platform 
         weather = softwareSystem "Weather Service" "apps/api/src/weather" "External"
 
         product = softwareSystem "Telecom PMO over PMIS" "One Enterprise Project Management (EPM) product: PMO governance over PMIS project/site execution; settings-driven; no mandatory programme layer" {
-            web = container "Web App" "955 page files, 233 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
-                webPages = component "Pages" "src/pages (955 files)" "React"
-                webApi = component "API Clients" "src/api (228 files) + generated schema.d.ts from OpenAPI" "TypeScript"
+            web = container "Web App" "970 page files, 239 API client files, EN/AR RTL; Capacitor shell for Android/iOS" "React, TypeScript, Vite, Capacitor" {
+                webPages = component "Pages" "src/pages (970 files)" "React"
+                webApi = component "API Clients" "src/api (239 files) + generated schema.d.ts from OpenAPI" "TypeScript"
                 webMocks = component "Mocks" "src/mocks (85 files) - dev/test only, must not ship as behaviour" "MSW"
             }
-            connectMobile = container "Connect Mobile Library" "32 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
+            connectMobile = container "Connect Mobile Library" "36 files: offline, sync, push, attendance, marketplace, ai-mobile; no PMO" "TypeScript" {
                 cmSync = component "Offline Sync" "src/sync.ts, offline.ts, offline-store.ts" "TypeScript"
                 cmPush = component "Push" "src/push.ts" "TypeScript"
                 cmMarket = component "Marketplace Client" "src/marketplace.ts - app file from own App Marketplace" "TypeScript"
             }
-            api = container "API" "382 controllers, 369 services, 139 module folders, 1 app.module.ts (521 imports)" "NestJS, TypeScript" {
-                identity = component "Identity & Access" "auth, sso, users, roles, permissions, matrix, security, security-completion, delegations, approvals (auth 26, security 17, sso 5 files)" "NestJS"
-                pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, steering-committee (3), portfolios, portfolio-insight, board-pack" "NestJS"
-                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (29), contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
+            api = container "API" "392 controllers, 378 services, 144 module folders, 1 app.module.ts (515 imports)" "NestJS, TypeScript" {
+                identity = component "Identity & Access" "auth, sso, users, roles, permissions, matrix, security, security-completion, delegations, approvals, trust (auth 26, security 17, sso 5 files)" "NestJS"
+                pmo = component "PMO Layer" "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, steering-committee, governance, methodology, methodology-linkage (3), portfolios, portfolio-insight, board-pack" "NestJS"
+                pmisExec = component "PMIS Execution" "sites, site-master, workflow (17), registers (29), assets, contractors, warehouse, gis, maps, qc, sla, schedules, templates, master-import (15)" "NestJS"
                 engines = component "Engines" "engines (10) + engines-hub (3) + excel (4: one internal Excel engine/gateway/surfaces) + imports (7) + template-engine (2) + approvals-engine (4) + automation-ops (1); intended: 1 unified engine per concern" "NestJS"
-                settings = component "Settings Engine" "settings (223 files); settings controllers confined inside settings/ (0 outside)" "NestJS"
+                settings = component "Settings Engine" "settings (248 files); settings controllers confined inside settings/ (0 outside)" "NestJS"
                 notifications = component "Central Notifications" "notifications (16): notification-center.service is the 1 writer; channel-registry; escalation; dedupe" "NestJS"
                 reports = component "Report Center" "reports (37) + pmo-reports (6) + bi (11) + dashboard (71) + exports (17) + insights (4)" "NestJS"
                 aiAsk = component "AI / Ask" "ai (31) + ask (10) + connect-ask (3) + ai-design48 (46) + ai-governance52 (3) + ai-qal22 (3)" "NestJS"
                 documents = component "Documents & Media" "document-lifecycle, documents (27), library, media, file-limits" "NestJS"
                 integrations = component "Integrations" "integrations (31) + erp-sync (4): ERP, GitHub, SharePoint/OneDrive files, inbound/outbound, channels" "NestJS"
                 jobs = component "Jobs & Automation" "jobs (12): in-process timers, hourly policy tick; no Redis/BullMQ on main" "NestJS"
-                dbAccess = component "DB Access" "db (10): DbService ratchet baseline 305 files (measured 305 on 2026-12-25 after sites/what-if.service.ts moved to DbDoorService, baseline never raised), $queryRaw ratchet baseline 245 files, DbCallService gateway in 5 files" "Prisma, pg"
+                dbAccess = component "DB Access" "db (10): DbService ratchet baseline 304 files (measured 304 on 2026-12-31 after ai-qal22 and ai-governance52 surface services moved to DbDoorService, baseline never raised), $queryRaw ratchet baseline 243 files, DbCallService gateway in 5 files" "Prisma, pg"
                 connectApi = component "Connect Mobile API" "connect-mobile (5), push (2), connect-advanced (2), connect-ask (3)" "NestJS"
             }
             worker = container "Worker" "Same API binary, PROCESS_ROLE=worker, no HTTP port (src/main.ts)" "NestJS"
-            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 246 Prisma models, 35 enums; 1135 migrations + 1135 numbered db/sql mirrors" "PostgreSQL 16" "Database"
+            db = container "Database" "PostgreSQL 16, RLS, definer functions, audit; 246 Prisma models, 35 enums; 1198 migrations + 1198 numbered db/sql mirrors" "PostgreSQL 16" "Database"
             objectStore = container "Object Storage" "Documents/photos; MinIO template in infra, @aws-sdk/client-s3 in api deps" "S3 / MinIO" "Database"
-            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 2527 paths, 3130 operations, 6.05 MB" "OpenAPI 3.10"
+            contract = container "OpenAPI Contract" "pmis/contracts/openapi.yaml: 2633 paths, 3249 operations, 6.15 MB" "OpenAPI 3.10"
             contractsPkg = container "Shared Contracts Package" "pmis/packages/contracts: 18 files, src/index.ts 11 KB" "TypeScript"
         }
 

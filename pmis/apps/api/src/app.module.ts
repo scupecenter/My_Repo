@@ -15,6 +15,12 @@ import {
   CLIENT_SETUP_PROVIDERS,
   AI_CONTROLLERS,
   AI_PROVIDERS,
+  DESIGN48_SURFACE_CONTROLLERS,
+  DESIGN48_SURFACE_PROVIDERS,
+  AI_QAL22_CONTROLLERS,
+  AI_QAL22_PROVIDERS,
+  AI_GOVERNANCE52_CONTROLLERS,
+  AI_GOVERNANCE52_PROVIDERS,
   BI_CONTROLLERS,
   BI_PROVIDERS,
   PMO_REPORTS_CONTROLLERS,
@@ -48,6 +54,7 @@ import {
   GOVERNANCE_CONTROLLERS,
   GOVERNANCE_PROVIDERS,
   METHODOLOGY_CONTROLLERS,
+  METHODOLOGY_LINKAGE_PROVIDERS,
   METHODOLOGY_PROVIDERS,
 } from './modules.generated';
 import { Design48ConnectController } from './ai-design48/connect.controller';
@@ -577,7 +584,7 @@ export function appModuleFor(config: AppConfig) {
       Design48FoundationController, // ai-design48 foundation wiring
       Design48DomainController, // ai-design48 domain wiring
       ...BI_CONTROLLERS,
-      ...AI_CONTROLLERS, ...SETTINGS_CONTROLLERS, // 1661/1843/9586 (own line)
+      ...AI_CONTROLLERS, ...DESIGN48_SURFACE_CONTROLLERS, ...AI_QAL22_CONTROLLERS, ...AI_GOVERNANCE52_CONTROLLERS, ...SETTINGS_CONTROLLERS, // 1661/1843/9586 (own line)
       ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       ...PMO_REPORTS_CONTROLLERS, // 0.15.9649 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
@@ -723,7 +730,7 @@ GuestAccessController,
       ...PERF_UI_PROVIDERS, // perf ui + ai-design48 mobile wiring (perf-ui.providers)
       Design48ConnectService, // ai-design48 connect wiring
       Design48DomainService, // ai-design48 domain wiring
-      ...AI_PROVIDERS, MaskedFieldsService, // 1661/1843/9586 (own line)
+      ...AI_PROVIDERS, ...DESIGN48_SURFACE_PROVIDERS, ...AI_QAL22_PROVIDERS, ...AI_GOVERNANCE52_PROVIDERS, MaskedFieldsService, // 1661/1843/9586 (own line)
       Design48FoundationService, // ai-design48 foundation wiring
       ...BI_PROVIDERS,
       ...PMO_REPORTS_PROVIDERS, // 0.15.9649 (own line)
@@ -748,7 +755,7 @@ CapacityService,
 OpsLimitsService, 
 StartChecklistService,
       ...PMO_RISK_PROVIDERS, // PMO risk + predictive (pmo-area.providers)
-      JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, ...GOVERNANCE_PROVIDERS, ...METHODOLOGY_PROVIDERS, LinkDeriveService,
+      JobRegistryService, LinkFillsService, ...APPROVAL_ENGINE_PROVIDERS, ...GOVERNANCE_PROVIDERS, ...METHODOLOGY_PROVIDERS, ...METHODOLOGY_LINKAGE_PROVIDERS, LinkDeriveService,
       WeeklyDraftService, 
 LinkTriggersService, AutomationTowerService, 
 GuestAccessService, PmoAllocationService, HealthChecks,

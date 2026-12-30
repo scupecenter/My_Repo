@@ -5,7 +5,7 @@ import {
   canonicalRegisterOccurrence, conditionErrors, conditionsMatch,
   convertLegacyRule, resolveTemplate,
 } from '../src/jobs/automation-core.rules';
-import { CHAIN_PACKS, buildChainPackFlows } from '../src/settings/day0-blueprints.catalogue';
+import { CHAIN_PACKS, buildChainPackFlows } from '../src/common/day0-blueprints.catalogue';
 
 /** Batch 1C path A (999606): AUTO-01/03/06/07/13/20/21/22 pure rules + SQL shape. */
 describe('automation core conditions (AUTO-01/22)', () => {

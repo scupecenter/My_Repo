@@ -12,7 +12,7 @@ import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
-import { attachmentPattern, retentionDue, scanRefusal } from './attachment-engine';
+import { attachmentPattern, retentionDue, scanRefusal } from '../engines/attachment-engine';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
 /**

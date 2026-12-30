@@ -82,7 +82,7 @@ const GF_EXP = new Uint8Array(512); const GF_LOG = new Uint8Array(256);
 const gfMul = (a: number, b: number): number => (a === 0 || b === 0 ? 0 : GF_EXP[GF_LOG[a]! + GF_LOG[b]!]!);
 const gfDiv = (a: number, b: number): number => { if (b === 0) throw new Error('shamir: division by zero'); return a === 0 ? 0 : GF_EXP[(GF_LOG[a]! - GF_LOG[b]! + 255) % 255]!; };
 
-export interface KekRecoveryShare {
+interface KekRecoveryShare {
   version: 1; kind: 'kek-recovery-share'; key_id: string;
   threshold: 2; shares: 3; index: number; fingerprint: string;
   salt: string; ciphertext: string;

@@ -7,7 +7,7 @@
 export const ASSET_STATUSES = [
   'planned', 'stored', 'in_service', 'under_maintenance', 'warranty_claim', 'retired', 'disposed',
 ] as const;
-export type AssetStatus = (typeof ASSET_STATUSES)[number];
+type AssetStatus = (typeof ASSET_STATUSES)[number];
 
 /** The asset state machine; the SQL door asset_transition_allowed mirrors it. */
 const TRANSITIONS: Record<AssetStatus, readonly AssetStatus[]> = {
@@ -25,9 +25,6 @@ export function assetTransitionAllowed(from: string, to: string): boolean {
   return allowed !== undefined && allowed.includes(to as AssetStatus);
 }
 
-export function assetNextStatuses(from: string): readonly AssetStatus[] {
-  return TRANSITIONS[from as AssetStatus] ?? [];
-}
 
 /** Straight-line book value, floored at salvage; null when cost or life is unknown. */
 export function assetBookValue(input: {

@@ -10,8 +10,8 @@ import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto
  * not-yet-valid key, a forged signature or a rollback (older package or
  * older bundle) is refused. REPLACE may be bypassed only in development/
  * test with an explicit flag; production never bypasses it. */
-export type TrustKeyStatus = 'active' | 'retired' | 'revoked';
-export interface TrustBundleKey {
+type TrustKeyStatus = 'active' | 'retired' | 'revoked';
+interface TrustBundleKey {
   key_id: string;
   public_key_pem: string;
   status: TrustKeyStatus;

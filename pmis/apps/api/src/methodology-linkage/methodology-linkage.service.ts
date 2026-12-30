@@ -5,9 +5,9 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
+import { MethodologyDoor, methodologyReason, type Versioned } from '../methodology/methodology-door';
 
 /**
  * Methodology linkage/automation (202612302015): Connect ceremonies for all
@@ -19,7 +19,7 @@ import { DbDoorService } from '../platform/db-door';
  * versioned; the SQL doors repeat every check for direct callers. AI stays
  * local and read-only (can_execute=false, Human-in-the-Loop).
  */
-const reason = z.string().trim().min(3).max(1000);
+const reason = methodologyReason;
 const ceremonyBody = z.object({
   meeting_id: z.string().uuid(),
   ceremony_kind: z.enum(['sprint_planning', 'daily_standup', 'sprint_review',
@@ -82,25 +82,14 @@ const linkageSettingsBody = z.object({
   reason,
 }).strict();
 
-export interface Versioned { version: number; [key: string]: unknown }
+export type { Versioned };
 
 @Injectable()
-export class MethodologyLinkageService {
-  constructor(private readonly door: DbDoorService, private readonly access: AccessService,
-    private readonly stepUp: StepUpService) {}
+export class MethodologyLinkageService extends MethodologyDoor {
+  protected readonly writeScope = 'pmo';
 
-  private uuid(value: string, path: string): string {
-    if (!z.string().uuid().safeParse(value).success) {
-      throw problems.validation([{ path, code: 'invalid', message: `${path} is a uuid.` }]);
-    }
-    return value;
-  }
-
-  private async write<T>(auth: AuthContext, projectId: string, run: () => Promise<T>): Promise<T> {
-    this.uuid(projectId, '/id');
-    await this.access.requireProjectVisible(projectId, 'pmo', 'edit');
-    await this.stepUp.require(auth);
-    return run();
+  constructor(door: DbDoorService, access: AccessService, stepUp: StepUpService) {
+    super(door, access, stepUp);
   }
 
   async settings(): Promise<Versioned> {
