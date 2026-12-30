@@ -1,0 +1,63 @@
+# arc20-order: 1901
+  /approval-quorum/policies:
+    post:
+      tags: [approvals]
+      operationId: saveApprovalQuorumPolicy
+      summary: Save an N-of-M approval quorum policy (GAP2-06)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1902
+  /approval-quorum/evaluate:
+    post:
+      tags: [approvals]
+      operationId: evaluateApprovalQuorum
+      summary: Evaluate approval quorum state (GAP2-06)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1903
+  /approval-quorum/votes:
+    post:
+      tags: [approvals]
+      operationId: castApprovalQuorumVote
+      summary: Cast an append-only approval quorum vote (GAP2-06)
+      description: GAP2-06..09 (migration 9120). Area off by default in setting `advanced_ops`; spec `docs/spec/advanced-ops-gap2-06-09.md`. Door checks existing modules or named voter eligibility; no new permission key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

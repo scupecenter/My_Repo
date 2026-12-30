@@ -1,0 +1,46 @@
+# arc20-order: 1140
+  /updater/claim:
+    post:
+      tags: [settings]
+      operationId: claimUpdaterSettings
+      summary: Host updater claims screen settings + approved version (host-token proof, no session) (0.15.97031)
+      description: The `x-updater-token` header is compared by SHA-256 hash in constant time. Returns mode/feed/window/signing key/channel/approved version from the screen settings; the token hash itself is never returned. A wrong or rotated token is 403.
+      x-db-path: updater_state
+      parameters:
+      - name: x-updater-token
+        in: header
+        required: true
+        schema: { type: string }
+      responses:
+        '200':
+          description: The claimed host settings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterHostClaim'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1141
+  /updater/report:
+    post:
+      tags: [settings]
+      operationId: reportUpdaterRun
+      summary: Host updater reports a run (report-token hash proof, no session) (0.15.97031)
+      description: The `x-updater-token` header is compared by SHA-256 hash in constant time; the token itself is never stored. Records the run and emits the updater.* event to the Outbox.
+      x-db-path: updater_record
+      parameters:
+      - name: x-updater-token
+        in: header
+        required: true
+        schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdaterReportInput'}
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UpdaterRun'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

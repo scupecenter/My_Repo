@@ -1,0 +1,104 @@
+# arc20-order: 1482
+  /projects:
+    get:
+      tags: [projects]
+      operationId: listProjects
+      summary: Projects the caller belongs to, for the post-login picker and the switcher
+      description: Projects the caller belongs to, for the post-login picker and the switcher
+      responses:
+        '200':
+          description: Permission-filtered project directory with the full Multi Project settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDirectory'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1483
+  /projects/default:
+    put:
+      tags: [projects]
+      operationId: setDefaultProject
+      summary: Make a project the caller belongs to their default
+      description: Make a project the caller belongs to their default
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        '200':
+          description: Updated project directory
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDirectory'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2466
+  /projects/{projectId}/register-links:
+    get:
+      tags: [projects]
+      operationId: getProjectRegisterLinks
+      summary: Register records linked to one project (0.15.10602)
+      description: 'Multi-project layer: links bind one current register record entity to the project identity (projects.id; the code is display only). Only registers the caller may view are listed, and only for a project member or System Admin, so a link never widens visibility.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [projects]
+      operationId: postProjectRegisterLink
+      summary: Link one current register record to the project (0.15.10602)
+      description: 'Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_add; a duplicate, a non-current or unknown record, an unknown project, and a record whose site belongs to another project are refused. Adding notifies the System Admins when notify_on_link is on. The answer is the refreshed link list.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [register_key, record_id, reason]
+              properties: {register_key: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}, record_id: {type: string, format: uuid}, note: {type: string, maxLength: 500}, reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2467
+  /projects/{projectId}/register-links/{linkId}:
+    delete:
+      tags: [projects]
+      operationId: deleteProjectRegisterLink
+      summary: Unlink one record from the project (0.15.10602)
+      description: 'Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_remove. The link must belong to the project in the path; a link of another project answers 404. The answer is the refreshed link list.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

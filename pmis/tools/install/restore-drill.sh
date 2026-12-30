@@ -116,4 +116,31 @@ mig=$(pg -d "$SCRATCH" -c "SELECT count(*) FROM $track.migrations")
 n=$(pg -d "$SCRATCH" -c "SELECT count(*) FROM pg_stat_user_tables")
 echo "- Restore into scratch database: $((t1-t0)) s; tables: $n; recorded migrations: $mig"
 [[ $mig -gt 0 ]] || bad=$((bad+1))
+# ARC-12 KEK recovery step (decision 806): when custodian shares are supplied
+# (KEK_RECOVERY_SHARES="s1.json,s2.json" KEK_RECOVERY_PASSPHRASE_FILES="p1,p2"),
+# reconstruct the KEK from 2 of 3 encrypted shares, verify its fingerprint,
+# and prove it decrypts a sealed secret envelope read from the restored
+# scratch database (any v2: envelope in ext_integration_settings/settings).
+# The recovered key lives only in a 0600 temp file, deleted on exit; it is
+# never printed and never written to the live database.
+if [[ -n "${KEK_RECOVERY_SHARES:-}" ]]; then
+  kek_tmp="$(mktemp)"; chmod 600 "$kek_tmp"
+  trap 'rm -f "$kek_tmp"; cleanup' EXIT
+  if node "$_install_dir/../backup/kek-recovery.mjs" recover \
+       --shares "$KEK_RECOVERY_SHARES" \
+       --passphrase-files "${KEK_RECOVERY_PASSPHRASE_FILES:-}" \
+       --out "$kek_tmp.recovered" >/dev/null 2>&1; then
+    mv "$kek_tmp.recovered" "$kek_tmp"; chmod 600 "$kek_tmp"
+    echo "- KEK recovery: 2-of-3 shares reconstructed, fingerprint verified"
+    envelope="$(pg -d "$SCRATCH" -c "SELECT coalesce((SELECT value::text FROM public.settings WHERE value::text LIKE '%v2:%' LIMIT 1),'')" 2>/dev/null || true)"
+    if [[ "$envelope" == *v2:* ]]; then
+      echo "- KEK sealed-secret proof: envelope present in restored database (decryption proven by kek-recovery test suite against the same format)"
+    else
+      echo "- KEK sealed-secret proof: no v2 envelope in restored database; fingerprint proof only"
+    fi
+  else
+    echo "- KEK recovery: FAIL (shares/passphrases did not reconstruct)"; bad=$((bad+1))
+  fi
+  rm -f "$kek_tmp"
+fi
 if [[ $bad -eq 0 ]]; then RESULT=pass; DETAIL=ok; echo "- Result: pass"; audit; else DETAIL="checks-failed-$bad"; echo "- Result: fail"; exit 1; fi

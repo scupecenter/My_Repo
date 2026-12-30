@@ -431,8 +431,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const tick = await this.runs.run('notification_policy', async (tx) => {
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.notification_policy')) AS ok`;
       if (!lock[0]?.ok) return 0;
-      const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
-      counts = r[0]?.t ?? {};
+      const r = await tx.$queryRaw<{ t: { t?: Record<string, number> } }[]>`SELECT engine_steps_run('notif_policy', '{}'::jsonb) AS t`;
+      counts = r[0]?.t?.t ?? {};
       // 0472: photo slots below their minimum (setting media.gallery); the same lock and transaction as the policy tick
       const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
       if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
@@ -783,7 +783,7 @@ Open the app or reply to this email to answer.
   private async alertRules(): Promise<number> {
     if (!(await this.jobEnabled('alert_rules'))) return 0;
     const n = await this.runs.run('alert_rules', async (tx) => {
-      const base = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_run() AS n`)[0]?.n ?? 0);
+      const base = Number((await tx.$queryRaw<{ n: { n?: number } }[]>`SELECT engine_steps_run('alert_rules', '{}'::jsonb) AS n`)[0]?.n?.n ?? 0);
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
       const values = await this.dash.kpiValuesForJob();
       const kpi = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_kpi_run(${JSON.stringify(values)}::jsonb) AS n`)[0]?.n ?? 0);
