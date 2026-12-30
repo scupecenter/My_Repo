@@ -44,7 +44,7 @@ beforeAll(async () => {
   portfolioId = (await db.query(
     "INSERT INTO pmo_portfolios (code, name_en) VALUES ($1, 'Governance test portfolio') RETURNING id",
     [`GOVP${suffix}`.toUpperCase()])).rows[0].id;
-  await db.query('INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2)',
+  await db.query('INSERT INTO pmo_portfolio_projects (portfolio_id, project_id) VALUES ($1, $2) ON CONFLICT (project_id) DO UPDATE SET portfolio_id = EXCLUDED.portfolio_id',
     [portfolioId, projectId]);
   boardId = (await db.query(
     "INSERT INTO pmo_change_control_boards (portfolio_id, code, name_en) VALUES ($1, $2, 'Governance CCB') RETURNING id",

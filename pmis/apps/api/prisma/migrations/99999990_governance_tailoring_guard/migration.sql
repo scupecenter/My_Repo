@@ -215,3 +215,29 @@ SELECT 'governance_tailoring_guard_applied', 'setting', 'governance.tailoring',
        jsonb_build_object('migration', 99999990, 'view', 'v_governance_decisions_unified'),
        'Governance tailoring guard (migration 99999990).'
 WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action = 'governance_tailoring_guard_applied');
+
+-- Data reset classification (0152 pattern): scope policies are
+-- configuration, KEEP; anchored exactly-once patch, never redefined.
+DO $$
+DECLARE def text; a text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''governance_scope_policies''' IN def) = 0 THEN
+    a := '''saved_views'',';
+    IF (length(def) - length(replace(def, a, ''))) / length(a) <> 1 THEN
+      RAISE EXCEPTION 'data_reset_plan: the saved_views keep anchor was not found exactly once';
+    END IF;
+    def := replace(def, a, '''saved_views'', ''governance_scope_policies'',');
+    EXECUTE def;
+  END IF;
+END $$;
+
+DO $$
+DECLARE r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'pmis_reset_owner'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT SELECT, UPDATE ON public.governance_scope_policies TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
