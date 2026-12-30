@@ -19,7 +19,7 @@ BEGIN
   IF public.due_date_quiet_now(p_now, pol) THEN RETURN 0; END IF;
   esc_after := coalesce(nullif(pol ->> 'escalate_after_days', '')::integer, 3);
   PERFORM set_config('app.region_ids', '*', true);
-  CREATE TEMP TABLE IF NOT EXISTS _overdue_src (src text, ref uuid, region_id integer, who uuid, label text, due date, link text, module_key text) ON COMMIT DROP;
+  CREATE TEMPORARY TABLE IF NOT EXISTS _overdue_src (src text, ref uuid, region_id integer, who uuid, label text, due date, link text, module_key text) ON COMMIT DROP;
   DELETE FROM _overdue_src;
   INSERT INTO _overdue_src SELECT 'snag', s.id, s.region_id, coalesce(s.ball_in_court_user_id, s.raised_by),
     coalesce(s.title, left(s.description, 60)), s.target_date, '/sites/' || s.site_id::text, 'sites'
