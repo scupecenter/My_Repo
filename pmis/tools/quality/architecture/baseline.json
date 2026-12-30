@@ -16,7 +16,8 @@
     "pmis/apps/api/src/reports/report-template.ts": "pmis/packages/contracts/src/shared/report-template.ts",
     "pmis/apps/api/src/common/system-identifier.ts": "pmis/packages/contracts/src/shared/system-identifier.ts",
     "pmis/apps/api/src/automation-suite/automation-suite.types.ts": "pmis/packages/contracts/src/shared/automation-suite.types.ts",
-    "pmis/apps/api/src/qr/qr-labels.rules.ts": "pmis/packages/contracts/src/shared/qr-labels.rules.ts"
+    "pmis/apps/api/src/qr/qr-labels.rules.ts": "pmis/packages/contracts/src/shared/qr-labels.rules.ts",
+    "pmis/apps/api/src/document-lifecycle/document-engine.shared.ts": "pmis/packages/contracts/src/shared/document-engine.shared.ts"
   },
   "rawSqlOutsideDbEngines": [
     "pmis/apps/api/src/access/access.service.ts",
@@ -279,7 +280,7 @@
   ],
   "moduleCycleCeilings": {
     "maxSccCount": 1,
-    "maxSccSize": 38,
-    "note": "Recorded 2026-12-21 (item 12) on exact head ee6f322d: SCCs 2, largest 41 measured by CI architecture gate. Shrunk 2026-12-24 on main 77cf89368f06: the four incoming edges to settings/ were removed (settings-engine door and system-identifier moved to platform/ and common/, gis/perf provider shims unwired from settings), so settings leaves the cycle and the largest SCC measures 38 with 2 SCCs. Shrink-only; never raise for new code. Shrunk 2026-12-28 on main 2cbcc43baa7a: the common+config cycle (ScanConfig type now owned by common/scan-config, config imports it) and the connect-mobile+security-completion cycle (push-crypto sealing helper moved to common/, both sides import it from there) are broken, so 1 SCC of 38 remains; ceilings shrink-only, never raise."
+    "maxSccSize": 36,
+    "note": "Recorded 2026-12-21 (item 12) on exact head ee6f322d: SCCs 2, largest 41 measured by CI architecture gate. Shrunk 2026-12-24 on main 77cf89368f06: the four incoming edges to settings/ were removed (settings-engine door and system-identifier moved to platform/ and common/, gis/perf provider shims unwired from settings), so settings leaves the cycle and the largest SCC measures 38 with 2 SCCs. Shrink-only; never raise for new code. Shrunk 2026-12-28 on main 2cbcc43baa7a: the common+config cycle (ScanConfig type now owned by common/scan-config, config imports it) and the connect-mobile+security-completion cycle (push-crypto sealing helper moved to common/, both sides import it from there) are broken, so 1 SCC of 38 remains; ceilings shrink-only, never raise. Shrunk 2026-12-31 in the main-stabilization carrier: settings leaves the cycle again (governance/methodology settings doors register with the settings bundle; the day0 blueprint catalogue moved to common/), ai-design48/ai-qal22/ai-governance52 register from their own folders instead of ai/, and the pure what-if rules (EVM, predictive, HITL policy, reallocation) moved to common/, so 1 SCC of 36 remains; ceilings shrink-only, never raise."
   }
 }

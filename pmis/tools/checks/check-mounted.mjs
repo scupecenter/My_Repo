@@ -149,7 +149,16 @@ export function registeredClasses(apiSrc) {
     const defText = defFile === file ? fileText : read(defFile);
     const decl = new RegExp(`(?:export\\s+)?const\\s+${id}\\b[^=]*=\\s*\\[`);
     const m = defText.match(decl);
-    if (!m) continue;
+    if (!m) {
+      // A re-export barrel (modules.generated.ts imports each area bundle
+      // and re-exports it): the array is defined one hop further, in the
+      // module the barrel itself imports the name from. Follow that hop
+      // instead of reporting every bundled class as unmounted.
+      if (defFile !== file && importMap(defFile, defText).has(id)) {
+        queue.push([id, defFile, defText]);
+      }
+      continue;
+    }
     for (const el of arrayIdents(defText.slice(m.index), '=')) {
       if (el !== id) queue.push([el, defFile, defText]);
     }

@@ -13,7 +13,7 @@
  *  2. Scheduler: no new setInterval outside the Unified Job Scheduler
  *     wheel and the measured legacy files (34 calls / 27 files).
  *     New loops register on unifiedScheduler with a job-gate code.
- *  3. Contracts single source: the 15 shared modules live once in
+ *  3. Contracts single source: the 16 shared modules live once in
  *     packages/contracts; api copies are generated at install/build time
  *     and gitignored (sync-contracts-shared.mjs). A missing canonical
  *     module, a drifted generated copy, or a generated copy that stops
@@ -64,6 +64,7 @@ export const BASELINES = {
     ['pmis/apps/api/src/automation-suite/automation-suite.types.ts', 'pmis/packages/contracts/src/shared/automation-suite.types.ts'],
     ['pmis/apps/api/src/common/system-identifier.ts', 'pmis/packages/contracts/src/shared/system-identifier.ts'],
     ['pmis/apps/api/src/contract-lifecycle/contract-lifecycle.types.ts', 'pmis/packages/contracts/src/shared/contract-lifecycle.types.ts'],
+    ['pmis/apps/api/src/document-lifecycle/document-engine.shared.ts', 'pmis/packages/contracts/src/shared/document-engine.shared.ts'],
     ['pmis/apps/api/src/engines/graph.ts', 'pmis/packages/contracts/src/shared/graph.ts'],
     ['pmis/apps/api/src/exports/report-calendar.types.ts', 'pmis/packages/contracts/src/shared/report-calendar.types.ts'],
     ['pmis/apps/api/src/meetings/meetings.types.ts', 'pmis/packages/contracts/src/shared/meetings.types.ts'],

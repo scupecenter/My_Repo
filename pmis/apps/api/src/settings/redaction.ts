@@ -7,7 +7,7 @@
  * last rotation) is not secret-shaped and passes through untouched, so
  * the health screen can show exactly that and nothing more.
  */
-export const REDACTED = '[redacted]';
+const REDACTED = '[redacted]';
 
 const SECRET_KEY = /(secret|password|passphrase|token|credential|private|pem|api[_-]?key|access[_-]?key|signing[_-]?key|kek|dek|wrapped|salt|hash|authorization|cookie)/i;
 const SAFE_KEY = /^(kek_version|key_id|key_version|name|status|provider|kind|last_rotation|rotated_at|affected_count|keys_to_rotate|present|mode_ok|versions|detail|fingerprint)$/;
@@ -21,7 +21,7 @@ const SECRET_VALUE = [
   /\b[0-9a-fA-F]{64}\b/g,
 ];
 
-export function redactString(value: string): string {
+function redactString(value: string): string {
   let out = value;
   for (const pattern of SECRET_VALUE) out = out.replace(pattern, REDACTED);
   return out;

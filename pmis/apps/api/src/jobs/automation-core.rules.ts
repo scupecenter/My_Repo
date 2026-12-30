@@ -6,16 +6,13 @@
  * No imports: this module is unit-tested directly.
  */
 
-export const SUPPORTED_OPERATORS = [
+const SUPPORTED_OPERATORS = [
   'is', 'is_not', 'eq', 'ne', 'in', 'not_in', 'contains', 'not_contains',
   'empty', 'not_empty', 'lt', 'lte', 'gt', 'gte', 'between',
   'before', 'after', 'in_last_days', 'in_next_days',
 ] as const;
-export type SupportedOperator = (typeof SUPPORTED_OPERATORS)[number];
 
 export interface ConditionError { path: string; code: string; message: string }
-export interface ConditionLeaf { field: string; operator: string; value?: unknown }
-export type ConditionNode = ConditionLeaf | { op: 'and' | 'or'; items: ConditionNode[] };
 
 const FIELD_RE = /^(subject\.[a-z][a-z0-9_]{0,60}|[fc]:[a-z][a-z0-9_]{0,60}|[a-z][a-z0-9_]{0,60})$/;
 
@@ -23,7 +20,7 @@ const isGroup = (x: unknown): x is { op: string; items: unknown[] } =>
   !!x && typeof x === 'object' && Array.isArray((x as { items?: unknown }).items);
 
 /** Operator of a leaf: the saved-view grammar uses `operator`, the legacy flow grammar uses `op`. */
-export const leafOperator = (leaf: Record<string, unknown>): string =>
+const leafOperator = (leaf: Record<string, unknown>): string =>
   String(leaf.operator ?? leaf.op ?? '');
 
 /** Every unsupported operator / malformed leaf in a conditions tree (empty = saveable). */

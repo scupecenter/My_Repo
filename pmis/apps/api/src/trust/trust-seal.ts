@@ -56,7 +56,7 @@ function gcmOpen(key: Buffer, aad: Buffer, envelope: string): Buffer | null {
   } catch { return null; }
 }
 
-export function sealFingerprint(sealKey: Buffer): string {
+function sealFingerprint(sealKey: Buffer): string {
   return createHash('sha256').update('trust-seal|').update(sealKey).digest('hex').slice(0, 32);
 }
 

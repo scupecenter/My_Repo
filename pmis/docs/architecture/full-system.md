@@ -75,7 +75,7 @@ flowchart TB
     nexternal_monitoring["External monitoring heartbeat from settings<br/>open #2734"]
     nidentity_rls["Identity RLS without permissive read policies<br/>open #2948"]
     noffline_install["Offline install package, explicit-failure rollback<br/>merged"]
-    nbackup_restore["Backup on by default, restore drill, time consistency<br/>open #841"]
+    nbackup_restore["Backup on by default, restore drill, time consistency<br/>merged"]
     nmerge_gates["Exact-head merge gates, generated hot files, migration reservation<br/>merged"]
     ncode_quality_gates["Behaviour tests, coverage, dead-code and giant-file gates<br/>open #3744"]
     ndependencies["Unified packages, lockfiles and Dependabot coverage<br/>open #849"]
@@ -134,9 +134,9 @@ flowchart TB
 | Platform and data | External monitoring heartbeat from settings | open | #2734 |
 | Platform and data | Identity RLS without permissive read policies | open | #2948 |
 | Platform and data | Offline install package, explicit-failure rollback | merged | #4030 |
-| Platform and data | Backup on by default, restore drill, time consistency | open | #841 |
+| Platform and data | Backup on by default, restore drill, time consistency | merged | #841 |
 | Platform and data | Exact-head merge gates, generated hot files, migration reservation | merged | #3980 |
 | Platform and data | Behaviour tests, coverage, dead-code and giant-file gates | open | #3744 |
 | Platform and data | Unified packages, lockfiles and Dependabot coverage | open | #849 |
 
-Components: 53 (33 merged, 20 open).
+Components: 53 (34 merged, 19 open).

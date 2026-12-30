@@ -14,18 +14,19 @@ import { PeoplePicker } from '@/components/PeoplePicker';
 import { agingDays, ageHours, CeremoniesPanel, DefinitionsPanel, HybridPanel, ItemChecks,
   KanbanFlowPanel, WaterfallPanel } from './MethodologyPanels';
 import type { AgileBoardConfig } from '@/api/methodology';
+import { MethodologyLinkagePanel } from './MethodologyLinkagePanel';
 import type { UserPickerItem } from '@/api/types';
 
 const COLUMNS = ['backlog', 'ready', 'in_progress', 'review', 'done'] as const;
 const TABS = ['backlog', 'sprints', 'board', 'releases', 'agile_metrics'] as const;
-const EXTRA_TABS = ['ceremonies', 'definitions', 'hybrid', 'waterfall',
+const EXTRA_TABS = ['ceremonies', 'definitions', 'hybrid', 'waterfall', 'linkage',
   'roles', 'switch', 'rollup', 'ai', 'absence'] as const;
 /** Extra tabs per methodology; hidden when irrelevant and the
  * hide_irrelevant_tabs setting is on (every key changes behaviour). */
 const EXTRA_BY_METHOD: Record<Methodology, readonly string[]> = {
-  waterfall: ['waterfall', 'roles', 'switch', 'rollup', 'ai'],
-  scrum: ['ceremonies', 'definitions', 'roles', 'switch', 'rollup', 'ai', 'absence'],
-  kanban: ['roles', 'switch', 'rollup', 'ai'],
+  waterfall: ['waterfall', 'linkage', 'roles', 'switch', 'rollup', 'ai'],
+  scrum: ['ceremonies', 'definitions', 'linkage', 'roles', 'switch', 'rollup', 'ai', 'absence'],
+  kanban: ['linkage', 'roles', 'switch', 'rollup', 'ai'],
   hybrid: [...EXTRA_TABS],
 };
 const METHODS: Methodology[] = ['waterfall', 'scrum', 'kanban', 'hybrid'];
@@ -458,6 +459,7 @@ export function ProjectAgilePage() {
       {active === 'definitions' && <DefinitionsPanel board={board} ask={ask} saveConfig={saveConfig} />}
       {active === 'hybrid' && <HybridPanel board={board} />}
       {active === 'waterfall' && <WaterfallPanel board={board} />}
+      {active === 'linkage' && <MethodologyLinkagePanel projectId={id} />}
       {active === 'roles' && (
         <section data-testid="agile-panel-roles" className="space-y-3 text-sm">
           <div className="card grid gap-2 p-3 md:grid-cols-3">
