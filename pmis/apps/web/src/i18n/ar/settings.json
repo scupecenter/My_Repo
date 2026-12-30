@@ -146,6 +146,7 @@
     "section_pmo_allocation": "التخصيص",
     "section_pmo_reports": "التقارير",
     "section_pmo_advanced": "التقريب والمقاييس",
+    "section_pmo_methodology-agile": "المنهجية والأجايل",
     "tab_connect": "كونكت",
     "index_connect": "كونكت: الدردشة والقنوات والاجتماعات والمكالمات. ملفا تطبيق الجوال قابلان للتنزيل من سوق الإضافات؛ وتنضم بقية الأقسام مع وحداتها.",
     "section_connect_mobile": "موبايل",
@@ -386,9 +387,9 @@
     "section_integration_identities": "الهويات",
     "section_integration_ownership": "الملكية",
     "section_integration_mapping": "التعيين",
-    "section_screens_marketplace": "سوق الإضافات",
-    "section_pmo_methodology-agile": "المنهجية والأجايل"
+    "section_screens_marketplace": "سوق الإضافات"
   },
   "settings.section_pmo_cycle": "دورة PMO",
+  "settings.section_pmo_methodology-agile": "المنهجية والأجايل",
   "settings.section_security_trust": "الثقة والتوقيع"
 }

@@ -146,6 +146,7 @@
     "section_pmo_allocation": "Allocation",
     "section_pmo_reports": "Reports",
     "section_pmo_advanced": "Rounding and metrics",
+    "section_pmo_methodology-agile": "Methodology and Agile",
     "tab_connect": "Connect",
     "index_connect": "Connect: chat, channels, meetings and calls. The mobile app files are downloadable from the App Marketplace; the other sections join with their modules.",
     "section_connect_mobile": "Mobile",
@@ -386,9 +387,9 @@
     "section_integration_identities": "Identities",
     "section_integration_ownership": "Ownership",
     "section_integration_mapping": "Mapping",
-    "section_screens_marketplace": "App Marketplace",
-    "section_pmo_methodology-agile": "Methodology and Agile"
+    "section_screens_marketplace": "App Marketplace"
   },
   "settings.section_pmo_cycle": "PMO cycle",
+  "settings.section_pmo_methodology-agile": "Methodology and Agile",
   "settings.section_security_trust": "Trust and signing"
 }
