@@ -192,7 +192,7 @@ describe('multi-methodology agile (97033)', () => {
     expect(decision.body.can_execute).toBe(false);
     expect(decision.body.human_in_the_loop).toBe(true);
     const stored = await db.query(
-      'SELECT decision, decided_by FROM methodology_ai_decisions WHERE project_id = $1',
+      'SELECT decision, decided_by FROM steering_methodology_ai_decisions WHERE project_id = $1',
       [projectId]);
     expect(stored.rows).toHaveLength(1);
     expect(stored.rows[0].decision).toBe('accepted');
@@ -244,7 +244,7 @@ describe('multi-methodology agile (97033)', () => {
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
         WHERE relname IN ('agile_sprints','agile_releases','agile_work_items',
           'agile_work_item_events','project_methodology_roles',
-          'methodology_ai_decisions') ORDER BY relname`);
+          'steering_methodology_ai_decisions') ORDER BY relname`);
     expect(rls.rows).toHaveLength(6);
     for (const row of rls.rows) {
       expect(row.relrowsecurity).toBe(true);
