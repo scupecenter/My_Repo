@@ -1,4 +1,4 @@
-# arc20-order: 2586
+# arc20-order: 2615
   /methodology/portfolio-rollup:
     get:
       tags: [methodology]

@@ -19762,7 +19762,7 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
-# arc20-order: 2574
+# arc20-order: 2603
   /settings/methodology:
     get:
       tags: [methodology]

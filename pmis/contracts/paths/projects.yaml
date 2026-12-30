@@ -115,7 +115,7 @@
         '200': {description: Effective config, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: No PMO view}
         '422': {description: Validation failed}
-# arc20-order: 2575
+# arc20-order: 2604
   /projects/{id}/methodology/effective:
     get:
       tags: [methodology]
@@ -129,7 +129,7 @@
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
-# arc20-order: 2576
+# arc20-order: 2605
   /projects/{id}/methodology:
     put:
       tags: [methodology]
@@ -151,7 +151,7 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
-# arc20-order: 2577
+# arc20-order: 2606
   /projects/{id}/agile/board:
     get:
       tags: [methodology]
@@ -165,7 +165,7 @@
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
-# arc20-order: 2578
+# arc20-order: 2607
   /projects/{id}/agile/work-items:
     post:
       tags: [methodology]
@@ -184,7 +184,7 @@
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
-# arc20-order: 2579
+# arc20-order: 2608
   /projects/{id}/agile/work-items/{itemId}:
     put:
       tags: [methodology]
@@ -207,7 +207,7 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
-# arc20-order: 2580
+# arc20-order: 2609
   /projects/{id}/agile/sprints:
     post:
       tags: [methodology]
@@ -226,7 +226,7 @@
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
-# arc20-order: 2581
+# arc20-order: 2610
   /projects/{id}/agile/sprints/{sprintId}:
     put:
       tags: [methodology]
@@ -249,7 +249,7 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
-# arc20-order: 2582
+# arc20-order: 2611
   /projects/{id}/agile/releases:
     post:
       tags: [methodology]
@@ -268,7 +268,7 @@
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
-# arc20-order: 2583
+# arc20-order: 2612
   /projects/{id}/agile/releases/{releaseId}:
     put:
       tags: [methodology]
@@ -291,7 +291,7 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
-# arc20-order: 2584
+# arc20-order: 2613
   /projects/{id}/methodology/roles:
     post:
       tags: [methodology]
@@ -310,7 +310,7 @@
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
-# arc20-order: 2585
+# arc20-order: 2614
   /projects/{id}/methodology/roles/{roleId}:
     delete:
       tags: [methodology]
@@ -333,7 +333,7 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
-# arc20-order: 2587
+# arc20-order: 2616
   /projects/{id}/methodology/ai-suggestions:
     post:
       tags: [methodology]
@@ -352,7 +352,7 @@
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
-# arc20-order: 2588
+# arc20-order: 2617
   /projects/{id}/methodology/absence-coverage:
     get:
       tags: [methodology]

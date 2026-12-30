@@ -1253,5 +1253,8 @@ DO $$ DECLARE fn text; BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', fn);
     END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', fn);
+    END IF;
   END LOOP;
 END $$;
