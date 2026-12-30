@@ -6,7 +6,7 @@
     "closureForeignKeys": 160,
     "static": {
       "components": 177,
-      "largest": 626,
+      "largest": 625,
       "singletons": 160
     },
     "runtime": {
