@@ -119,6 +119,8 @@ import { FileSourcesSettingsController } from './file-sources-settings.controlle
 import { PmoFinanceSettingsController } from './pmo-finance-settings.controller';
 import { M365SsoController, SamlAdminController, SsoSettingsController } from './sso-settings.controller';
 import { UpdaterController } from './updater.controller';
+import { ArchitectureOpsController } from './architecture-ops.controller';
+import { ArchitectureOpsService } from './architecture-ops.service';
 import { SupportCentreController } from './support-centre.controller';
 import { UpdaterService } from './updater.service';
 import { SupportCentreService } from './support-centre.service';
@@ -169,5 +171,5 @@ export const SETTINGS_CONTROLLERS = [
  * exact positions their direct registrations held, so the app.module
  * import ceiling holds without changing route or provider order.
  */
-export const SUPPORT_UPDATER_CONTROLLERS = [UpdaterController, SupportCentreController];
-export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService];
+export const SUPPORT_UPDATER_CONTROLLERS = [UpdaterController, SupportCentreController, ArchitectureOpsController];
+export const SUPPORT_UPDATER_PROVIDERS = [UpdaterService, SupportCentreService, ArchitectureOpsService];

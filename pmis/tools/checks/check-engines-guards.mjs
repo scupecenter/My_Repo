@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history)
-  distinctTriggers: 424, // 423 on main a50341c8 + 1 in #3884 (its own carrier triggers, measured on the union); shrink-only from here // measured live triggers on the #4529 union with main 89b71f260e8c (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145)
-  controllerRoutes: 3105, // 3091 on main a50341c8 + 14 in #3884 (its own carrier doors, measured on the union); shrink-only from here // correction 2026-12-29: 3067 measured on main without in-flight carrier #3345 (opened 2026-12-06, before this guard); its 24 Marketplace/Updater doors measured on the union with main eec552edaf34 bring the count to 3091; shrink-only from here
+  settingsTables: 9, // measured live *settings* tables; #4545 migrations 999642-999648 and carrier #3884 add no settings table, union with main 91674c94 stays 9
+  distinctTriggers: 425, // 424 on main 91674c94 (423 on a50341c8 +1 cache_invalidate_ from #4545) + 1 in #3884 (its own carrier triggers, measured on the union); shrink-only from here
+  controllerRoutes: 3117, // 3103 on main 91674c94 (3091 on a50341c8 +12 architecture-ops doors from #4545) + 14 in #3884 (its own carrier doors, measured on the union); shrink-only from here
 };
 
 function walk(dir, exts, out = []) {
