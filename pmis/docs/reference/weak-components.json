@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 815,
+    "tables": 821,
     "staticForeignKeys": 1309,
     "closureForeignKeys": 160,
     "static": {
-      "components": 172,
+      "components": 178,
       "largest": 623,
-      "singletons": 155
+      "singletons": 161
     },
     "runtime": {
-      "components": 145,
+      "components": 151,
       "largest": 660,
-      "singletons": 134
+      "singletons": 140
     }
   },
   "mergedByClosure": [
@@ -324,6 +324,14 @@
     },
     {
       "tables": [
+        "attachment_owner_registry",
+        "attachment_records"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "attachment engine store (9999995/9999997): records link to the owner-pattern registry inside the component, source record is polymorphic text (source_id) guarded by the registry, no fixed FK to a domain parent"
+    },
+    {
+      "tables": [
         "client_import_rows",
         "client_import_runs"
       ],
@@ -444,6 +452,20 @@
     },
     {
       "tables": [
+        "archive_records"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "archiving journal (#3898, migration 12430); records are keyed by domain and period through the archiving door, no typed *_id to a parent register"
+    },
+    {
+      "tables": [
+        "archive_retention_policies"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "archiving/retention policy per domain (#3898, migration 12430); domain-keyed settings table, no parent register"
+    },
+    {
+      "tables": [
         "as_built_type_sources"
       ],
       "disposition": "intentional-standalone-domain",
@@ -497,6 +519,13 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+    },
+    {
+      "tables": [
+        "backup_connector_objects"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "backup connector object catalogue (#3898, migration 999950); objects are keyed by destination and external provider id, no parent register"
     },
     {
       "tables": [
@@ -567,6 +596,13 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+    },
+    {
+      "tables": [
+        "data_subject_requests"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "privacy DSAR register (999646_arc_privacy_dsar); subject/approver are uuid stamps with subject_email text and no FK, so an access/erase/correct/restrict request survives erasure of the subject row itself"
     },
     {
       "tables": [
@@ -654,6 +690,13 @@
     },
     {
       "tables": [
+        "escalation_events"
+      ],
+      "disposition": "intentional-log",
+      "reason": "append-only escalation tick ledger (9999993); door-written, ladder identity is by code, retained independently of domain rows"
+    },
+    {
+      "tables": [
         "external_party_type_map"
       ],
       "disposition": "intentional-standalone-domain",
@@ -672,6 +715,13 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "entity-registry/closure bookkeeping created by migrations 9999991/9999992/9999999; describes the schema itself, no domain parent"
+    },
+    {
+      "tables": [
+        "function_dedup_report"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "trigger/function dedup census report (99999982); describes the schema itself, door-written, no domain parent"
     },
     {
       "tables": [
@@ -700,6 +750,13 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "standalone domain table; no typed *_id column binds to a confirmed parent under the 9999999 closure rules, and any remaining *_id is registered in entity_link_registry with its disposition"
+    },
+    {
+      "tables": [
+        "guarded_keys_registry"
+      ],
+      "disposition": "intentional-settings",
+      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
     },
     {
       "tables": [
@@ -822,6 +879,13 @@
     },
     {
       "tables": [
+        "job_schedule_state"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "unified job scheduler state (9999993); one row per job-gate registry code, identity is by code, no typed *_id to a confirmed parent"
+    },
+    {
+      "tables": [
         "label_catalogue"
       ],
       "disposition": "intentional-log",
@@ -875,6 +939,13 @@
       ],
       "disposition": "intentional-log",
       "reason": "append-only log/history; door-written, subject references are polymorphic or text, retained independently of domain rows"
+    },
+    {
+      "tables": [
+        "mail_outbox_attachments"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "mail outbox attachment rows; mail_id references the mail outbox door, no typed *_id binds to a confirmed parent table in the static graph, retained with the mail domain"
     },
     {
       "tables": [
@@ -934,10 +1005,24 @@
     },
     {
       "tables": [
+        "perf_budget_runs"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "performance budget evaluation ledger (999648_arc_perf_census); each run records ref/mode/bundle and LCP measurements, no domain parent register"
+    },
+    {
+      "tables": [
         "permit_types"
       ],
       "disposition": "intentional-settings",
       "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+    },
+    {
+      "tables": [
+        "personal_data_map"
+      ],
+      "disposition": "intentional-settings",
+      "reason": "seeded personal-data catalogue (999646_arc_privacy_dsar); keyed by (table_name,column_name) describing the schema itself, read by key through its door, no parent register"
     },
     {
       "tables": [
@@ -1081,6 +1166,20 @@
     },
     {
       "tables": [
+        "retention_policies"
+      ],
+      "disposition": "intentional-settings",
+      "reason": "seeded retention/legal-hold policy catalogue (9999993); read by table_name key through its door, no parent register"
+    },
+    {
+      "tables": [
+        "retention_runs"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "retention/archive run ledger (999644_arc_retention_partition); rule is referenced by rule_key text, records archive path/SHA and moved/held rows with an undo grace window, no typed *_id to a confirmed parent"
+    },
+    {
+      "tables": [
         "scenario_rule_state"
       ],
       "disposition": "intentional-standalone-domain",
@@ -1130,13 +1229,6 @@
     },
     {
       "tables": [
-        "guarded_keys_registry"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded settings/catalogue; read by key through its door, no parent register"
-    },
-    {
-      "tables": [
         "settings_history"
       ],
       "disposition": "intentional-log",
@@ -1148,6 +1240,13 @@
       ],
       "disposition": "intentional-settings",
       "reason": "seeded settings/catalogue; read by key through its door, no parent register"
+    },
+    {
+      "tables": [
+        "siem_cursor"
+      ],
+      "disposition": "intentional-settings",
+      "reason": "SIEM export cursor state (999645_arc_siem_export); one seeded row per stream (audit/security/sign_in/admin) keyed by stream name, advances only after receiver acceptance, no parent register"
     },
     {
       "tables": [
@@ -1242,6 +1341,13 @@
     },
     {
       "tables": [
+        "worker_instances"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "process heartbeat registry (999642_arc_worker_queues_cache); keyed by (host,role,pid), rows expire by last_seen, describes running processes rather than domain records, no parent register"
+    },
+    {
+      "tables": [
         "workflow_version_archive"
       ],
       "disposition": "intentional-log",
@@ -1267,70 +1373,6 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "external integration state/events for a third-party service; external identifiers are text, no internal parent"
-    },
-    {
-      "tables": [
-        "attachment_owner_registry",
-        "attachment_records"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "attachment engine store (9999995/9999997): records link to the owner-pattern registry inside the component, source record is polymorphic text (source_id) guarded by the registry, no fixed FK to a domain parent"
-    },
-    {
-      "tables": [
-        "escalation_events"
-      ],
-      "disposition": "intentional-log",
-      "reason": "append-only escalation tick ledger (9999993); door-written, ladder identity is by code, retained independently of domain rows"
-    },
-    {
-      "tables": [
-        "job_schedule_state"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "unified job scheduler state (9999993); one row per job-gate registry code, identity is by code, no typed *_id to a confirmed parent"
-    },
-    {
-      "tables": [
-        "retention_policies"
-      ],
-      "disposition": "intentional-settings",
-      "reason": "seeded retention/legal-hold policy catalogue (9999993); read by table_name key through its door, no parent register"
-    },
-    {
-      "tables": [
-        "function_dedup_report"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "trigger/function dedup census report (99999982); describes the schema itself, door-written, no domain parent"
-    },
-    {
-      "tables": [
-        "mail_outbox_attachments"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "mail outbox attachment rows; mail_id references the mail outbox door, no typed *_id binds to a confirmed parent table in the static graph, retained with the mail domain"
-    },
-    {
-      "tables": [
-        "archive_records"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "archiving journal (#3898, migration 12430); records are keyed by domain and period through the archiving door, no typed *_id to a parent register"
-    },
-    {
-      "tables": [
-        "archive_retention_policies"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "archiving/retention policy per domain (#3898, migration 12430); domain-keyed settings table, no parent register"
-    },
-    {
-      "tables": [
-        "backup_connector_objects"
-      ],
-      "disposition": "intentional-standalone-domain",
-      "reason": "backup connector object catalogue (#3898, migration 999950); objects are keyed by destination and external provider id, no parent register"
     }
   ]
 }

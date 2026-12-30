@@ -25,6 +25,10 @@ export interface TrustAnchors {
   updateDescriptorPath?: string;
   /** Absolute openssl binary override for Android signing-key generation. */
   opensslBin?: string;
+  /** ARC-21 public trust bundle (parsed trust-bundle.json); public keys only. */
+  trustBundle?: import('./release-trust').TrustBundle | null;
+  /** Explicit development/test REPLACE bypass flag; ignored in production. */
+  allowReplaceTrustDev?: boolean;
 }
 
 let anchors: TrustAnchors = {};
@@ -40,6 +44,8 @@ export function configureTrustAnchors(config: TrustAnchors): void {
     integrityManifestPath: clean(config.integrityManifestPath),
     updateDescriptorPath: clean(config.updateDescriptorPath),
     opensslBin: clean(config.opensslBin),
+    trustBundle: config.trustBundle ?? null,
+    allowReplaceTrustDev: config.allowReplaceTrustDev === true,
   };
 }
 

@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history)
-  distinctTriggers: 424, // 423 measured live triggers on the #4529 union with main 89b71f260e8c + 1 pre-guard #3898 backup_connector_objects_outbox_emit (carrier open 2026-12-11, recorded on union with main eec552edaf34)
-  controllerRoutes: 3118, // 3067 measured on main 2cbcc43baa7a/#4529 + 24 pre-guard #3345 Marketplace/Updater doors (main a50341c8) + 27 pre-guard #3898 backup/storage settings routes (carrier open 2026-12-11); shrink-only from here
+  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history); #4545 migrations 999642-999648 and #3345 marketplace migrations add no settings table, so the union with main a50341c8334f stays 9
+  distinctTriggers: 425, // 423 measured live triggers on the #4529 union with main 89b71f260e8c + 1 pre-guard #3898 backup_connector_objects_outbox_emit + 1 cache_invalidate_ from #4545 migration 999642 (its settings/roles/users NOTIFY triggers), recorded on the #3898 union with main 1ede6b116179; shrink-only from the union count
+  controllerRoutes: 3130, // 3091 measured on main a50341c8334f (3067 + 24 #3345 Marketplace/Updater doors) + 27 pre-guard #3898 backup/storage settings routes + 12 #4545 architecture-ops doors (incl. ARC-21 GET/PUT /settings/release-signing), recorded on the #3898 union with main 1ede6b116179; shrink-only from the union count
 };
 
 function walk(dir, exts, out = []) {

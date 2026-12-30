@@ -20,7 +20,7 @@ ok() { echo "ok   $1"; }; bad() { echo "FAIL $1" >&2; exit 1; }
   [[ $SYSTEM_CONF_DIR == /etc/sham && $SYSTEM_STATE_DIR == /var/lib/sham && $SYSTEM_BACKUP_DIR == /var/backups/sham ]] || bad "state folders"
   [[ $SYSTEM_LIB_DIR == /usr/local/lib/sham && $SYSTEM_OPT_DIR == /opt/sham && $SYSTEM_WEB_DIR == /var/www/sham && $SYSTEM_TLS_DIR == /etc/ssl/sham ]] || bad "install folders"
   [[ $SYSTEM_ENV_FILE == /etc/sham/sham.env && $SYSTEM_SITE_FILE == /etc/nginx/sites-available/sham ]] || bad "settings file and site"
-  [[ $SYSTEM_PGBACKREST_DIR == /etc/pgbackrest && $SYSTEM_API_UNIT == sham-api && $SYSTEM_MINIO_UNIT == sham-minio ]] || bad "units"
+  [[ $SYSTEM_PGBACKREST_DIR == /etc/pgbackrest && $SYSTEM_UNIT_DIR == /etc/systemd/system && $SYSTEM_API_UNIT == sham-api && $SYSTEM_MINIO_UNIT == sham-minio && $SYSTEM_FILES_BACKUP_UNIT == sham-files-backup && $SYSTEM_DB_JOB_PREFIX == sham-db ]] || bad "units"
   [[ $SYSTEM_DB_NAME_DEFAULT == sham && $SYSTEM_STANZA_DEFAULT == sham && $SYSTEM_LICENSE_PREFIX == SHAM ]] || bad "new-install defaults"
   [[ $SYSTEM_DESCRIPTION == 'PMO/PMIS' ]] || bad "visible description"
   system_write_identifier_env "$O/system-identifier.env"
