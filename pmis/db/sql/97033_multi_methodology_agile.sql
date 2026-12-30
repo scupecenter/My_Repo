@@ -486,7 +486,12 @@ BEGIN
      OR coalesce(p_body #>> '{kanban,wip_mode}', 'warn') NOT IN ('warn','block')
      OR coalesce((p_body #>> '{scrum,sprint_length_days}')::int, 14) NOT BETWEEN 1 AND 60
      OR coalesce((p_body #>> '{hybrid,fix_flex_tolerance_percent}')::numeric, 10)
-          NOT BETWEEN 0 AND 100 THEN
+          NOT BETWEEN 0 AND 100
+     OR coalesce(p_body ->> 'workflow_scheme', 'waterfall_ms') <>
+          CASE coalesce(p_body ->> 'default_methodology', 'waterfall')
+            WHEN 'waterfall' THEN 'waterfall_ms'
+            WHEN 'hybrid' THEN 'hybrid_stage_gate'
+            ELSE coalesce(p_body ->> 'default_methodology', 'waterfall') END THEN
     PERFORM public.wf_err('validation_failed',
       jsonb_build_object('detail', 'methodology settings out of range'));
   END IF;
@@ -548,10 +553,15 @@ BEGIN
     INTO roles FROM public.project_methodology_roles r
     LEFT JOIN public.users u ON u.id = r.user_id WHERE r.project_id = p.id;
   SELECT coalesce(jsonb_agg(x), '[]'::jsonb) INTO missing
-    FROM jsonb_array_elements_text(coalesce(cfg -> 'required_roles', '[]'::jsonb)) x
+    FROM (SELECT DISTINCT x FROM (
+      SELECT jsonb_array_elements_text(coalesce(cfg -> 'required_roles', '[]'::jsonb)) x
+      UNION ALL SELECT 'product_owner'
+        WHERE coalesce((cfg #>> '{scrum,require_product_owner}')::boolean, true)
+      UNION ALL SELECT 'scrum_master'
+        WHERE coalesce((cfg #>> '{scrum,require_scrum_master}')::boolean, true)) u) req
    WHERE meth IN ('scrum','hybrid')
      AND NOT EXISTS (SELECT 1 FROM public.project_methodology_roles r
-                      WHERE r.project_id = p.id AND r.role = x);
+                      WHERE r.project_id = p.id AND r.role = req.x);
   tabs := CASE meth
     WHEN 'waterfall' THEN '["stages","wbs","tasks"]'::jsonb
     WHEN 'scrum' THEN '["backlog","sprints","board","releases","agile_metrics"]'::jsonb
@@ -657,6 +667,29 @@ BEGIN
   -- Kanban WIP: warn or block per effective config; a hard block is lifted
   -- only by an explicit override reason recorded on the item.
   eff := public.methodology_effective_config(p_project_id);
+  IF nullif(p_patch ->> 'swimlane', '') IS NOT NULL
+     AND NOT (eff #> '{config,kanban,swimlanes}' @> jsonb_build_array(p_patch ->> 'swimlane')) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object(
+      'detail', 'swimlane is not in the configured kanban swimlanes'));
+  END IF;
+  IF NOT (eff #> '{config,kanban,service_classes}'
+          @> jsonb_build_array(coalesce(nullif(p_patch ->> 'service_class', ''),
+                                         cur.service_class, 'standard'))) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object(
+      'detail', 'service_class is not in the configured kanban service classes'));
+  END IF;
+  IF coalesce(eff #>> '{config,scrum,estimation_unit}', 'story_points') = 'hours'
+     AND (p_patch ->> 'story_points') IS NOT NULL
+     AND coalesce((p_patch ->> 'estimate_hours')::numeric, cur.estimate_hours) IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object(
+      'detail', 'estimation_unit is hours; estimate_hours is required'));
+  END IF;
+  IF coalesce(eff #>> '{config,scrum,estimation_unit}', 'story_points') = 'story_points'
+     AND (p_patch ->> 'estimate_hours') IS NOT NULL
+     AND coalesce((p_patch ->> 'story_points')::numeric, cur.story_points) IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object(
+      'detail', 'estimation_unit is story_points; story_points is required'));
+  END IF;
   lim := coalesce((eff #>> ARRAY['config','kanban','wip_limits', new_column])::int, 0);
   mode := coalesce(eff #>> '{config,kanban,wip_mode}', 'warn');
   IF lim > 0 AND new_column IN ('ready','in_progress','review')
@@ -701,7 +734,10 @@ BEGIN
       coalesce(nullif(p_patch ->> 'service_class', ''), 'standard'),
       nullif(p_patch ->> 'wip_override_reason', ''),
       coalesce((p_patch ->> 'rank')::numeric, 0),
-      nullif(p_patch ->> 'due_at', '')::timestamptz, a)
+      coalesce(nullif(p_patch ->> 'due_at', '')::timestamptz,
+        now() + make_interval(hours => coalesce(
+          (eff #>> ARRAY['config','kanban','sla_hours',
+             coalesce(nullif(p_patch ->> 'service_class', ''), 'standard')])::int, 168))), a)
     RETURNING * INTO r;
   ELSE
     UPDATE public.agile_work_items SET
@@ -749,7 +785,7 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); cur public.agile_sprints%ROWTYPE;
   r public.agile_sprints%ROWTYPE; committed numeric; completed numeric;
-  rolled int; nxt uuid;
+  rolled int; nxt uuid; eff jsonb;
 BEGIN
   IF a IS NULL OR NOT public.app_project_visible(p_project_id, 'pmo', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
@@ -769,7 +805,10 @@ BEGIN
     VALUES (p_project_id, btrim(p_patch ->> 'name'), p_patch ->> 'goal',
       coalesce(nullif(p_patch ->> 'status', ''), 'planned'),
       nullif(p_patch ->> 'starts_on', '')::date,
-      nullif(p_patch ->> 'ends_on', '')::date,
+      coalesce(nullif(p_patch ->> 'ends_on', '')::date,
+        nullif(p_patch ->> 'starts_on', '')::date
+          + (coalesce((public.methodology_effective_config(p_project_id)
+               #>> '{config,scrum,sprint_length_days}')::int, 14) - 1)),
       coalesce((p_patch ->> 'capacity_points')::numeric, 0), a)
     RETURNING * INTO r;
   ELSE
@@ -847,12 +886,16 @@ BEGIN
                       cur.governance_decision_ref);
   -- Hybrid Fix/Flex: scope change beyond tolerance needs a governance
   -- Stage Gate / CCB decision reference before the release can be ready.
-  IF meth = 'hybrid' AND coalesce(nullif(p_patch ->> 'status', ''), cur.status, 'planned')
+  IF meth = 'hybrid'
+     AND coalesce((eff #>> '{config,hybrid,stage_gates_enabled}')::boolean, true)
+     AND coalesce(nullif(p_patch ->> 'status', ''), cur.status, 'planned')
        IN ('ready','released','handed_over')
      AND scope_pct > tol AND gov_ref IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object(
       'detail', 'hybrid Fix/Flex tolerance exceeded; governance decision required',
-      'scope_change_percent', scope_pct, 'tolerance_percent', tol));
+      'scope_change_percent', scope_pct, 'tolerance_percent', tol,
+      'escalation_authority',
+        coalesce(eff #>> '{config,hybrid,escalation_authority}', 'steering_committee')));
   END IF;
   IF coalesce(nullif(p_patch ->> 'status', ''), cur.status, 'planned') = 'handed_over'
      AND coalesce(nullif(p_patch ->> 'handover_record_ref', ''), cur.handover_record_ref) IS NULL
