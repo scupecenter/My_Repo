@@ -77,5 +77,8 @@
     "effect": "^3.22.1",
     "deepmerge-ts": "^8.0.2",
     "mysql2": "^3.25.0"
+  },
+  "optionalDependencies": {
+    "pkcs11js": "2.1.7"
   }
 }

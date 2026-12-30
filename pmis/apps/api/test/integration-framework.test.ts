@@ -760,7 +760,7 @@ describe('integration framework doors (9991, database)', () => {
     const akey = `${KEY}-act`;
     const templates = await api.call('get', '/settings/integrations/connections/templates');
     expect(templates.status).toBe(200);
-    expect(templates.body.items).toHaveLength(23); // 20 + OSS/NMS, SNMP/Syslog, Kafka/MQTT (O&M packages 999760)
+    expect(templates.body.items).toHaveLength(24); // + kms_hsm template (package 39)
     expect(templates.body.activation_templates).toHaveLength(14);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {

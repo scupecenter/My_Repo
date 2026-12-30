@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 834,
-    "staticForeignKeys": 1331,
+    "tables": 838,
+    "staticForeignKeys": 1334,
     "closureForeignKeys": 186,
     "static": {
-      "components": 181,
-      "largest": 628,
-      "singletons": 162
+      "components": 182,
+      "largest": 631,
+      "singletons": 163
     },
     "runtime": {
-      "components": 148,
-      "largest": 676,
-      "singletons": 137
+      "components": 149,
+      "largest": 679,
+      "singletons": 138
     }
   },
   "mergedByClosure": [
@@ -1430,6 +1430,13 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "process heartbeat registry (999642_arc_worker_queues_cache); keyed by (host,role,pid), rows expire by last_seen, describes running processes rather than domain records, no parent register"
+    },
+    {
+      "tables": [
+        "trust_keys"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "ARC-21 release trust bundle registry (carrier #4051); keyed by key_id, vendor public keys only, no typed parent register"
     }
   ]
 }
