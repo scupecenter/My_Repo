@@ -61,10 +61,12 @@ describe('Methodology linkage panel', () => {
     expect(await screen.findByTestId('linkage-ceremony-c1')).toBeTruthy();
     expect(screen.getByTestId('linkage-governance').textContent).toContain('can_execute=false');
     expect(screen.getByTestId('linkage-batch-h1').textContent).toContain('PAC');
+    // the report is its own query: wait for it instead of assuming it
+    // landed together with the linkage payload
     for (const m of ['waterfall', 'scrum', 'kanban', 'hybrid']) {
-      expect(screen.getByTestId(`linkage-report-${m}`)).toBeTruthy();
+      expect(await screen.findByTestId(`linkage-report-${m}`)).toBeTruthy();
     }
-    expect(screen.getByTestId('linkage-export-csv').getAttribute('href'))
+    expect((await screen.findByTestId('linkage-export-csv')).getAttribute('href'))
       .toContain('format=csv');
     const u = userEvent.setup();
     await u.click(screen.getByTestId('linkage-confirm-o1'));

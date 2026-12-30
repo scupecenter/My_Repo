@@ -2,10 +2,19 @@ import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { Table } from '@/components/Table';
 import {
   useAcceptCustody, useConfirmOutput, useConvertOutput, useHandOverBatch,
-  useLinkageReport, useProjectLinkage,
+  useLinkageReport, useProjectLinkage, type LinkageReportRow,
 } from '@/api/methodology-linkage';
+
+/** The four delivery methodologies the report always shows, in order. */
+const REPORT_METHODOLOGIES = ['waterfall', 'scrum', 'kanban', 'hybrid'] as const;
+const zeroRow = (m: string): LinkageReportRow => ({
+  delivery_methodology: m, projects: 0, open_items: 0, done_items: 0,
+  blocked_items: 0, active_sprints: 0, handed_over_releases: 0, ceremonies: 0,
+  outputs_proposed: 0, outputs_converted: 0, handover_open: 0, handover_done: 0,
+});
 
 /** Linkage/automation panel (202612302015): ceremonies linked to Connect
  * meetings, proposed outputs confirmed by a human then converted, PAC/DLP/
@@ -25,6 +34,14 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
   }
   if (!q.data) return <QueryFallback queries={[q]} testid="linkage-loading" />;
   const d = q.data;
+  // All four methodologies render even when the report has no row for one
+  // yet (zero counts); any extra methodology the server returns follows.
+  const reportRows: LinkageReportRow[] = report.data ? [
+    ...REPORT_METHODOLOGIES.map((m) =>
+      report.data.by_methodology.find((r) => r.delivery_methodology === m) ?? zeroRow(m)),
+    ...report.data.by_methodology.filter((r) =>
+      !(REPORT_METHODOLOGIES as readonly string[]).includes(r.delivery_methodology)),
+  ] : [];
   const busy = confirm.isPending || convert.isPending || handOver.isPending || accept.isPending;
   const err = confirm.error ?? convert.error ?? handOver.error ?? accept.error;
   return (
@@ -112,21 +129,24 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
 
       <div className="space-y-2">
         <h2 className="font-semibold">{t('methodology.linkage_report')}</h2>
+        {!report.data && <QueryFallback queries={[report]} testid="linkage-report-loading" />}
         {report.data && (
           <>
             <p data-testid="linkage-report-totals">
               {t('methodology.linkage_total_projects')}: {report.data.total_projects} ·{' '}
               {t('methodology.linkage_double_counted')}: {report.data.double_counted}
             </p>
-            <table className="w-full text-start" data-testid="linkage-report-table">
+            <Table caption={t('methodology.linkage_report')}
+              className="w-full text-start" data-testid="linkage-report-table">
               <thead><tr>
-                <th>{t('methodology.title')}</th><th>{t('methodology.linkage_projects')}</th>
-                <th>{t('methodology.linkage_open_items')}</th>
-                <th>{t('methodology.linkage_outputs')}</th>
-                <th>{t('methodology.linkage_handover')}</th>
+                <th scope="col">{t('methodology.title')}</th>
+                <th scope="col">{t('methodology.linkage_projects')}</th>
+                <th scope="col">{t('methodology.linkage_open_items')}</th>
+                <th scope="col">{t('methodology.linkage_outputs')}</th>
+                <th scope="col">{t('methodology.linkage_handover')}</th>
               </tr></thead>
               <tbody>
-                {report.data.by_methodology.map((r) => (
+                {reportRows.map((r) => (
                   <tr key={r.delivery_methodology} data-testid={`linkage-report-${r.delivery_methodology}`}>
                     <td>{t(`methodology.${r.delivery_methodology}`)}</td>
                     <td>{r.projects}</td><td>{r.open_items}</td>
@@ -135,7 +155,7 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
             <a className="btn" data-testid="linkage-export-csv"
               href={`${API_BASE}/methodology/linkage-report?project_id=${encodeURIComponent(projectId)}&format=csv`}>
               {t('methodology.linkage_export_csv')}

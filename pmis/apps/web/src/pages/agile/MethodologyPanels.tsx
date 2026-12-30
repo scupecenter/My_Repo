@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { CEREMONIES, type AgileBoard, type AgileBoardConfig, type AgileItem,
   type Ceremony, type CeremonyState } from '@/api/methodology';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 type Ask = (title: string, run: (reason: string) => Promise<unknown>) => void;
 type SaveConfig = (patch: AgileBoardConfig) => (reason: string) => Promise<unknown>;
@@ -80,6 +81,11 @@ export function CeremoniesPanel({ board, ask, saveConfig }: {
   const saved = board.effective.agile_board_config?.ceremonies ?? {};
   const [draft, setDraft] = useState<Partial<Record<Ceremony, CeremonyState>>>({});
   const state = (c: Ceremony): CeremonyState => draft[c] ?? saved[c] ?? DEFAULT_CEREMONY[c];
+  // Decision 11: ceremony edits are a local draft until Save (which asks for
+  // a reason), so leaving with unsaved changes goes through the shared guard.
+  useUnsavedGuard({ scope: 'pages', label: t('methodology.title'),
+    dirty: CEREMONIES.some((c) => draft[c] !== undefined
+      && JSON.stringify(draft[c]) !== JSON.stringify(saved[c] ?? DEFAULT_CEREMONY[c])) });
   const active = board.sprints.find((s) => s.id === board.active_sprint_id);
   const lastClosed = [...board.sprints].reverse().find((s) => s.status === 'closed');
   return (
@@ -151,6 +157,9 @@ export function DefinitionsPanel({ board, ask, saveConfig }: {
   const { t } = useTranslation();
   const cfg = board.effective.agile_board_config ?? {};
   const [draft, setDraft] = useState<{ dod?: string; dor?: string }>({});
+  useUnsavedGuard({ scope: 'pages', label: t('methodology.title'),
+    dirty: (draft.dor !== undefined && draft.dor !== (cfg.definition_of_ready ?? []).join('\n'))
+      || (draft.dod !== undefined && draft.dod !== (cfg.definition_of_done ?? []).join('\n')) });
   const unit = board.effective.config.scrum.estimation_unit;
   const unestimated = board.items.filter((i) => open(i) && i.status === 'backlog'
     && (unit === 'hours' ? i.estimate_hours === null : i.story_points === null));
@@ -413,6 +422,11 @@ export function ItemChecks({ board, item, ask, save }: {
   const [ac, setAc] = useState(item.acceptance_criteria ?? '');
   const [dor, setDor] = useState<string[]>(item.dor_checked ?? []);
   const [dod, setDod] = useState<string[]>(item.dod_checked ?? []);
+  const sameSet = (a: string[], b: string[]) =>
+    [...a].sort().join('\n') === [...b].sort().join('\n');
+  useUnsavedGuard({ scope: 'pages', label: t('methodology.acceptance_criteria'),
+    dirty: ac !== (item.acceptance_criteria ?? '')
+      || !sameSet(dor, item.dor_checked ?? []) || !sameSet(dod, item.dod_checked ?? []) });
   const toggle = (list: string[], set: (v: string[]) => void, key: string, on: boolean) =>
     set(on ? [...list, key] : list.filter((x) => x !== key));
   const checks = (label: string, list: string[], checked: string[],
