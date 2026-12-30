@@ -1,17 +1,17 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 834,
-    "staticForeignKeys": 1313,
-    "closureForeignKeys": 160,
+    "tables": 838,
+    "staticForeignKeys": 1331,
+    "closureForeignKeys": 161,
     "static": {
       "components": 188,
-      "largest": 626,
+      "largest": 630,
       "singletons": 171
     },
     "runtime": {
       "components": 161,
-      "largest": 663,
+      "largest": 667,
       "singletons": 150
     }
   },
