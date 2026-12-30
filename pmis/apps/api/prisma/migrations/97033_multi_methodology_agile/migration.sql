@@ -561,7 +561,7 @@ BEGIN
     req := array_append(req, 'scrum_master');
   END IF;
   SELECT coalesce(jsonb_agg(DISTINCT x), '[]'::jsonb) INTO missing
-    FROM unnest(req) AS x
+    FROM unnest(req) AS t(x)
    WHERE meth IN ('scrum','hybrid')
      AND NOT EXISTS (SELECT 1 FROM public.project_methodology_roles r
                       WHERE r.project_id = p.id AND r.role = x);
