@@ -127,17 +127,17 @@ REVOKE ALL ON FUNCTION public.rel_polymorphic_guard() FROM PUBLIC;
 DO $$
 DECLARE p record; installed int := 0;
 BEGIN
-  FOR p IN SELECT * FROM public.polymorphic_ref_registry ORDER BY child_table LOOP
+  FOR p IN SELECT * FROM public.polymorphic_ref_registry ORDER BY child_table, type_column, id_column LOOP
     CONTINUE WHEN to_regclass('public.' || p.child_table) IS NULL;
     CONTINUE WHEN EXISTS (
       SELECT 1 FROM pg_trigger tr
        WHERE tr.tgrelid = ('public.' || p.child_table)::regclass
          AND NOT tr.tgisinternal
-         AND tr.tgfoid IN (SELECT oid FROM pg_proc
-                            WHERE proname IN ('entity_ref_guard','rel_polymorphic_guard')));
-    EXECUTE format('CREATE TRIGGER rel_polymorphic_guard_trg BEFORE INSERT OR UPDATE '
+         AND tr.tgname = 'rel_polymorphic_guard_trg_' || p.type_column);
+    EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE '
                    'ON public.%I FOR EACH ROW EXECUTE FUNCTION '
                    'public.rel_polymorphic_guard(%L, %L)',
+                   'rel_polymorphic_guard_trg_' || p.type_column,
                    p.child_table, p.type_column, p.id_column);
     installed := installed + 1;
   END LOOP;
