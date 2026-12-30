@@ -411,7 +411,7 @@ Tables with no foreign key in or out: 159 of 822, classified:
 - log/history (27): `audit_log_archive`, `connect_dlp_events`, `connector_health_events`, `data_quality_snapshots`, `document_record_snapshots`, `escalation_events`, `gate_passed_events`, `google_meet_imported_events`, `installation_audit_exports`, `installation_audit_seals`, `label_catalogue`, `log_chain_heads`, `m365_file_events`, `mail_bounce_events`, `nav_item_catalogue`, `outbound_feedback_events`, `plc_governance_events`, `protection_events`, `rate_limit_events`, `report_catalogue_entries`, `report_lineage_snapshots`, `security_log`, `security_log_chain`, `settings_history`, `system_log`, `workflow_version_archive`, `zoom_events`
 - polymorphic/link (5): `entity_aliases`, `entity_column_locks`, `entity_locks`, `register_header_aliases`, `steering_origin_links`
 - queue/outbox (4): `automation_event_outbox`, `document_export_jobs`, `durable_jobs`, `integration_outbox`
-- settings/catalogue (11): `automation_event_coverage_registry`, `entity_link_registry`, `guarded_keys_registry`, `job_registry`, `notification_transport_settings`, `permit_types`, `polymorphic_ref_registry`, `retention_policies`, `settings`, `settings_credential_rotations`, `settings_registry`, `support_sla_policies`
+- settings/catalogue (12): `automation_event_coverage_registry`, `entity_link_registry`, `guarded_keys_registry`, `job_registry`, `notification_transport_settings`, `permit_types`, `polymorphic_ref_registry`, `retention_policies`, `settings`, `settings_credential_rotations`, `settings_registry`, `support_sla_policies`
 <!-- generated:fk-appendix:end -->
 
 ```sql
