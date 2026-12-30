@@ -164,6 +164,8 @@ describe('announcement pop-up', () => {
     expect(send).toBeEnabled();
     await u.click(send);
     await waitFor(() => expect(screen.queryByTestId('ann-popup')).toBeNull());
+    // The settled-empty marker proves the pending read answered with nothing blocking.
+    expect(screen.getByTestId('ann-popup-none')).toBeInTheDocument();
     // recorded for the sender
     await signIn('pm');
     const rows = await api.get<{ items: { user: { employee_id: string }; decision: string; note: string }[] }>(`/announcements/${A1}/responses`, { query: { decision: 'disagree' } });
