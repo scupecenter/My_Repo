@@ -1,0 +1,25 @@
+{
+  "top": {
+    "whats_new": "What's new",
+    "whats_new_unseen": "New notes",
+    "guide": "Short guide",
+    "search": "Search or jump to…",
+    "language": "Switch language",
+    "theme": "Switch theme",
+    "notifications": "Notifications",
+    "mark_all_read": "Mark all as read",
+    "no_notifications": "No notifications",
+    "sign_out": "Sign out",
+    "account": "Account menu",
+    "change_password": "Change password",
+    "no_password": "You sign in with your company account. The password is managed there.",
+    "open_inbox": "Open the inbox",
+    "my_profile": "My profile",
+    "quick_create": "Quick create",
+    "qc_site": "New site",
+    "qc_status": "Status update",
+    "qc_message": "New message",
+    "qc_absence": "Absence or cover",
+    "appearance": "Appearance"
+  }
+}

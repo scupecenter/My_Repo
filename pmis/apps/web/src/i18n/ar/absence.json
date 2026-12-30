@@ -1,0 +1,27 @@
+{
+  "absence": {
+    "title": "الغياب والتغطية",
+    "subtitle": "لا شيء ينتقل تلقائيًا. القائد يقرر لكل مهمة.",
+    "record": "تسجيل غياب",
+    "kind": "النوع",
+    "kind_annual": "إجازة سنوية",
+    "kind_sick": "إجازة مرضية",
+    "kind_emergency": "طارئ",
+    "kind_other": "أخرى",
+    "person": "الشخص",
+    "person_hint": "اتركه فارغًا لتسجيل غيابك.",
+    "from": "من",
+    "to": "إلى",
+    "note": "ملاحظة",
+    "save": "تسجيل الغياب",
+    "saved": "تم تسجيل الغياب.",
+    "list": "حالات الغياب",
+    "none": "لا غياب مسجل.",
+    "open_tasks": "{{count}} مهام مفتوحة",
+    "delegation_created": "الاعتمادات بتغطية {{name}}",
+    "delegation_cancelled": "أُلغي تفويض الاعتمادات",
+    "delegation_expired": "انتهى تفويض الاعتمادات",
+    "delegation_no_delegate": "لا مفوَّض اعتمادات مضبوط",
+    "delegation_disabled": "تفويض الاعتمادات متوقف"
+  }
+}

@@ -6,7 +6,7 @@ import { parse } from '../../common/zod';
 import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbDoorService } from '../../platform/db-door';
 import { applyContext, jobContext } from '../../common/context';
-import { vaultForConfig, Vault } from './secret-vault';
+import { kmsProviderForConfig, type KmsProvider } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
@@ -248,8 +248,11 @@ export class IntegrationFrameworkService {
     private readonly stepUp: StepUpService,
   ) {}
 
-  private vault(): Vault {
-    return vaultForConfig(this.config);
+  private vault(): KmsProvider {
+    // ARC-12: the KMS provider is the one vault door (envelope encryption
+    // plus encrypted Shamir 2-of-3 KEK recovery export/restore), built on
+    // the one vault construction (FILE_ENC ring + legacy key family).
+    return kmsProviderForConfig(this.config);
   }
 
   private async door(sql: Prisma.Sql): Promise<Json> {
