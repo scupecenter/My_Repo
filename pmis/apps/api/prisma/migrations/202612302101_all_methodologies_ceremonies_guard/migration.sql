@@ -50,3 +50,22 @@ DO $$ DECLARE fn text; BEGIN
       || 'public.sites TO sham_definer';
   END IF;
 END $$;
+
+-- Data reset classification (ARC-03 catalogue rows): methodology linkage
+-- and AI decision tables are project delivery data, deleted with the sites
+-- part; every row cascades from its project.
+DO $$
+BEGIN
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('methodology_ceremony_links', 'delete', 'sites',
+      'ARRAY[''sites'']', 0, 'projects', 'Ceremony links to Connect meetings (project delivery data)');
+    PERFORM public.cat_reset_table_upsert('methodology_ceremony_outputs', 'delete', 'sites',
+      'ARRAY[''sites'']', 0, 'projects', 'Ceremony outputs and conversions (project delivery data)');
+    PERFORM public.cat_reset_table_upsert('handover_batches', 'delete', 'sites',
+      'ARRAY[''sites'']', 0, 'projects', 'PAC/DLP/FAC handover batches (project delivery data)');
+    PERFORM public.cat_reset_table_upsert('custody_transfers', 'delete', 'sites',
+      'ARRAY[''sites'']', 0, 'projects', 'Custody transfers of handover batches (project delivery data)');
+    PERFORM public.cat_reset_table_upsert('steering_methodology_ai_decisions', 'delete', 'sites',
+      'ARRAY[''sites'']', 0, 'projects', 'Local AI suggestion decisions (project delivery data)');
+  END IF;
+END $$;

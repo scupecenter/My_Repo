@@ -240,7 +240,7 @@ describe('methodology linkage automation (202612302015)', () => {
     const csv = await admin.api.call('get',
       `/methodology/linkage-report?project_id=${projects.hybrid}&format=csv`);
     expect(csv.status).toBe(200);
-    expect(String(csv.body)).toContain('delivery_methodology');
+    expect(csv.text).toContain('delivery_methodology');
   });
 
   it('FORCE RLS on every linkage table', async () => {

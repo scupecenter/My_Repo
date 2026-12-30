@@ -50,7 +50,7 @@ describe('Methodology linkage panel', () => {
     const calls: unknown[] = [];
     server.use(
       http.get(`${API_BASE}/projects/${PID}/methodology/linkage`, () => HttpResponse.json(linkage)),
-      http.get(`${API_BASE}/methodology/linkage-report`, () => HttpResponse.json(report)),
+      http.get(`${API_BASE}/methodology/linkage-report?project_id=${PID}`, () => HttpResponse.json(report)),
       http.post(`${API_BASE}/projects/${PID}/methodology/outputs/o1/confirm`,
         async ({ request }) => {
           calls.push(await request.json());

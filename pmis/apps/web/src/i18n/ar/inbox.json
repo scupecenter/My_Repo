@@ -217,6 +217,7 @@
     "p_escalation_notice": "تصعيد: {{x}}",
     "p_quiet_summary": "أثناء غيابك: {{x}} محجوز",
     "p_marketplace": "المتجر: {{x}}",
+    "p_hybrid_tolerance_exceeded": "تجاوز تسامح الهجين: صعّد إلى {{x}}",
     "p_sla_escalation": "تصعيد اتفاقية مستوى الخدمة: {{x}}",
     "p_reminder": "تذكير: {{x}}",
     "p_photos_below_min": "صور أقل من الحد الأدنى في {{x}}",

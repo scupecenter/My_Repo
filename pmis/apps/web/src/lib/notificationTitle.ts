@@ -116,7 +116,6 @@ const EXACT: Record<string, string> = {
   "Sprint ending": "t_sprint_ending",
   "Ceremony output due": "t_ceremony_output_due",
   "Handover batch due": "t_handover_batch_due",
-  "Hybrid tolerance exceeded: escalate to ": "t_hybrid_tolerance_exceeded",
   "Service-class SLA breached": "t_service_class_sla_breached"
 };
 
@@ -147,6 +146,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Expiry approaching: (.+)$/, 'p_expiry_approaching'],
   [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
   [/^An email address was suppressed \((.+)\)$/, 'p_email_address_suppressed'],
+  [/^Hybrid tolerance exceeded: escalate to (.+)$/, 'p_hybrid_tolerance_exceeded'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {
