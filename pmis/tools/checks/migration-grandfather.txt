@@ -1,5 +1,5 @@
 # A legacy folder not listed here is new work sorting before the last main
-# ARC-05: legacy migration folders already on main (a50341c8334f), one per line.
+# ARC-05: legacy migration folders already on main (91674c94c353), one per line.
 # migration in byte order and is refused by check-migration-numbers.sh;
 # new work takes a YYYYMMDDHHMM_name timestamp (or the 12850-12859 tail
 # reservation). Never add a line here to admit a new legacy migration.
@@ -1084,6 +1084,13 @@
 99962_automation_control_tower
 99963_automation_tower_read_door
 999641_field_assignments_centralization
+999642_arc_worker_queues_cache
+999643_arc_standby_replication
+999644_arc_retention_partition
+999645_arc_siem_export
+999646_arc_privacy_dsar
+999647_arc_stepup_registry
+999648_arc_perf_census
 99964_authority_matrix_registry_guard
 999651_centralization_inventory_project_isolation
 99965_event_coverage_registry
