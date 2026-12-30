@@ -8,6 +8,8 @@ User=@@SERVICE_USER@@
 Group=@@SERVICE_USER@@
 WorkingDirectory=@@API_ROOT@@
 EnvironmentFile=@@CONF_DIR@@/@@SYSTEM_ENV_FILE_NAME@@
+Environment=PROCESS_ROLE=api
+MemoryMax=2G
 ExecStart=/usr/bin/node @@API_ROOT@@/dist/main.js
 Restart=on-failure
 RestartSec=5
