@@ -193,6 +193,10 @@ DECLARE
   amount numeric; days numeric; minor boolean; authority text;
   acting boolean := false; fb text; board uuid; sla int;
 BEGIN
+  -- grant-gate: routing door called by the API door and by policy save re-routing; writes only the routing stamp on the named change request
+  IF public.app_actor() IS NULL AND session_user NOT IN ('sham_definer') THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO c FROM public.pmo_change_requests WHERE id = p_change_request_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF c.status IN ('approved','rejected','withdrawn','implemented') THEN

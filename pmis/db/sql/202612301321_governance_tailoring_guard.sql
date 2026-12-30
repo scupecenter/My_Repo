@@ -124,6 +124,7 @@ CREATE OR REPLACE FUNCTION public.governance_project_tier_sync() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb;
 BEGIN
+  -- grant-gate: trigger function on projects; no direct caller, writes only a draft board for the triggering project
   cfg := public.governance_effective_config(NEW.id);
   IF cfg ->> 'project_board_mode' = 'required_by_tier'
      AND coalesce((cfg #>> '{tier,requires_project_board}')::boolean, false)
