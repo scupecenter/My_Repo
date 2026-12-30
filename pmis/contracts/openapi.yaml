@@ -75387,7 +75387,7 @@ paths:
         '200': {description: Effective config, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: No PMO view}
         '422': {description: Validation failed}
-||||||| basecomponents:
+components:
   securitySchemes:
     cookieAuth:
       type: apiKey
