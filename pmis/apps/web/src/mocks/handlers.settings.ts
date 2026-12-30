@@ -6029,6 +6029,33 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
     const s = SR() as ReturnType<typeof SR> & { trustSettings?: Record<string, unknown>; trustVersion?: number };
     s.trustSettings = b.settings ?? {}; s.trustVersion = (s.trustVersion ?? 1) + 1;
     return HttpResponse.json({ settings: s.trustSettings, version: s.trustVersion }); }),
+  // Trust / KMS-HSM (migration 12524): mock doors mirror the controller; secrets are never echoed.
+  http.get(`${B}/trust/status`, () => { const g = guard(); if (g) return g;
+    return HttpResponse.json({ keys: [], rotation_alerts: [],
+      key_rotation: { alert_days: [90, 30, 7], overlap_days: 30, freeze_new_on_expiry: true },
+      key_provider: { imposed: false, by_purpose: {} },
+      verifiable_credential: { external_consumer_enabled: false, issuer_did: '', status_path: '/trust/vc/verify' },
+      oauth_service: { enabled: false, token_ttl_seconds: 3600, default_quota_per_minute: 60 },
+      activation_secrets: { key_provider: false, verifiable_credential: false, excel_signing: false, vendor_keys: false, seal_vault: false },
+      seal_vault: { configured: false, unlocked: false, fingerprint: null, file_key_source: 'none' } }); }),
+  http.post(`${B}/trust/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/key-provider/test`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true, detail: 'mock' }); }),
+  http.post(`${B}/trust/keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/keys/rotate`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/keys/revoke`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/oauth/clients`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/oauth/clients/revoke`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/oauth/test`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true, detail: 'mock' }); }),
+  http.post(`${B}/trust/oauth/token`, () => problem(422, 'oauth_disabled', 'OAuth service is disabled')),
+  http.post(`${B}/trust/seal/setup`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ configured: true, unlocked: true, fingerprint: 'mock' }); }),
+  http.post(`${B}/trust/seal/unlock`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ configured: true, unlocked: true, fingerprint: 'mock' }); }),
+  http.post(`${B}/trust/seal/lock`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ configured: true, unlocked: false }); }),
+  http.post(`${B}/trust/secrets/wipe`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/vc/issue`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/vc/verify`, () => HttpResponse.json({ valid: false, reason: 'mock' })),
+  http.post(`${B}/trust/vc/test`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true, detail: 'mock' }); }),
+  http.post(`${B}/trust/devices/revoke`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ ok: true }); }),
+  http.post(`${B}/trust/devices/wipe-report`, () => HttpResponse.json({ ok: true })),
 
   http.get(`${B}/sales-readiness/protection`, () => { const g = guard(); if (g) return g;
     const s = SR() as ReturnType<typeof SR> & { protSettings?: Record<string, unknown>; protEvents?: Record<string, unknown>[]; protLicense?: Record<string, unknown> };
