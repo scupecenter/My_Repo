@@ -1544,7 +1544,7 @@
     },
     {
       "tables": [
-        "audit_anchor_settings"
+        "audit_anchor_config"
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "audit anchor configuration singleton through the settings door; no typed *_id to a confirmed parent"

@@ -1091,7 +1091,7 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
 | om_agent_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | om_connector_sources | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | calendar_links | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
-| audit_anchor_settings | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| audit_anchor_config | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | itsm_sync_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
 | connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |

@@ -33,7 +33,7 @@ $$;
 DO $$
 DECLARE def text; t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['itsm_sync_state','audit_anchor_settings','calendar_links','om_connector_sources','om_agent_state','om_bridge_subscriptions','ai_eval_schedule'] LOOP
+  FOREACH t IN ARRAY ARRAY['itsm_sync_state','audit_anchor_config','calendar_links','om_connector_sources','om_agent_state','om_bridge_subscriptions','ai_eval_schedule'] LOOP
     def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
     IF position('''' || t || '''' IN def) = 0 THEN
       IF position('''automation_flows''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flows anchor was not found'; END IF;
@@ -53,7 +53,7 @@ END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.connector_acceptance_runs TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.itsm_sync_state TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.itsm_webhook_nonces TO sham_reset_owner'; END IF; END $$;
-DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.audit_anchor_settings TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.audit_anchor_config TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.calendar_links TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.om_connector_sources TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.om_agent_state TO sham_reset_owner'; END IF; END $$;

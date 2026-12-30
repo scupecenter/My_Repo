@@ -56125,6 +56125,18 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /vendor-sla/rules:
+    get:
+      tags: [settings]
+      operationId: listVendorSlaRules
+      summary: List contractor/vendor SLA rules (PMO tail read door)
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [settings]
       operationId: saveVendorSlaRule

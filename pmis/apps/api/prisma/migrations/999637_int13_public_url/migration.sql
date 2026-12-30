@@ -1,13 +1,13 @@
 -- 999637 INT-13: system.public_url in Settings (env fallback in API), audit-anchor sealed settings.
-CREATE TABLE IF NOT EXISTS public.audit_anchor_settings (
+CREATE TABLE IF NOT EXISTS public.audit_anchor_config (
   id integer PRIMARY KEY CHECK (id=1), url text, secret_enc text,
   last_test_status text, last_test_at timestamptz, updated_at timestamptz NOT NULL DEFAULT now());
-ALTER TABLE public.audit_anchor_settings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.audit_anchor_settings FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_anchor_config ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_anchor_config FORCE ROW LEVEL SECURITY;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer')
-     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='audit_anchor_settings' AND policyname='audit_anchor_definer') THEN
-    CREATE POLICY audit_anchor_definer ON public.audit_anchor_settings TO sham_definer USING (true) WITH CHECK (true);
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='audit_anchor_config' AND policyname='audit_anchor_definer') THEN
+    CREATE POLICY audit_anchor_definer ON public.audit_anchor_config TO sham_definer USING (true) WITH CHECK (true);
   END IF;
 END $$;
 CREATE OR REPLACE FUNCTION public.system_public_url_json() RETURNS jsonb
@@ -23,7 +23,7 @@ BEGIN
       jsonb_build_object('provider','itsm','url', v || '/api/v1/settings/integrations/connections/itsm/servicenow/webhook')) END,
     'anchor', (SELECT jsonb_build_object('configured', url IS NOT NULL,
       'last_test_status', last_test_status, 'last_test_at', last_test_at)
-      FROM public.audit_anchor_settings WHERE id=1));
+      FROM public.audit_anchor_config WHERE id=1));
 END $$;
 DROP FUNCTION IF EXISTS public.admin_set_public_url(text, text);
 -- INT-13: declared once in the registry; writes go through admin_save_setting.
