@@ -330,3 +330,21 @@ VALUES ('backup_connector_complete_applied', 'workflow', NULL,
         jsonb_build_object('migration', 999950, 'package', 28,
           'note', 'Backup/Restore/Drive central catalogue, mirror mapping/conflict, proof, complete delete, one outbox.'),
         'Package 28: backup connector completion (migration 999950).');
+
+-- Data reset coverage (0152): backup_connector_objects is the mirror inventory
+-- of the external backup destination (object identity, size, checksum and sync
+-- or conflict state), an organisation record like the m365 sync state, so KEEP:
+-- a project reset never deletes the backup inventory, and disconnecting the
+-- connector deletes it only through backup_connection_delete(). The reset role
+-- already holds SELECT, UPDATE above. data_reset_plan() is patched in place
+-- (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''backup_connector_objects''' IN def) = 0 THEN
+    IF position('''data_reset_marker''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: data_reset_marker anchor was not found'; END IF;
+    def := replace(def, '''data_reset_marker''', '''data_reset_marker'', ''backup_connector_objects''');
+    EXECUTE def;
+  END IF;
+END $$;

@@ -104,7 +104,7 @@ describe('archiving and retention policies (12430)', () => {
     expect(svc).toContain('system_archive_run');
     expect(svc).toContain('schedule_enabled');
     expect(screen).toContain('arc_schedule');
-    expect(contract).toContain('version: 0.15.999997');
+    expect(contract).toContain('version: 0.15.9999999');
     expect(contract).toContain('schedule_enabled');
     expect(contract).toContain('schedule_hour');
   });

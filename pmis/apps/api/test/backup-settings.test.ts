@@ -177,7 +177,7 @@ describe('backup settings (GET /settings/backup)', () => {
     // known_hosts is written; the purge action removes keys and secrets.
     expect(helper).toContain('sftp_host_fingerprints');
     expect(helper).toContain('its own host key fingerprint is required');
-    expect(helper.indexOf('verified = [ln for ln in scanned')).toBeLessThan(helper.indexOf('self.write_file(known'));
+    expect(helper.indexOf('verified = [ln for ln in scanned')).toBeLessThan(helper.indexOf('"/var/lib/postgresql/.ssh/known_hosts",'));
     expect(helper).toContain('def purge(self, req)');
     expect(activation).toContain('pitr_sftp_host_fingerprints');
     expect(activation).toContain('backup_activation_save_all');

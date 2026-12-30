@@ -79,6 +79,8 @@ describe('storage switch object migration', () => {
 describe('storage configuration', () => {
   it('the server environment carries no S3 activation: S3 values there are ignored', () => {
     const cfg = loadConfig({
+      NODE_ENV: 'test',
+      INTEGRATION_ENC_KEY: 'd'.repeat(64),
       DATABASE_URL: 'postgresql://app:secret@127.0.0.1:5432/app',
       LOG_HMAC_KEY: 'test-only-hmac-key-0123456789abcdef',
       TOTP_ENC_KEY: 'a'.repeat(64),
