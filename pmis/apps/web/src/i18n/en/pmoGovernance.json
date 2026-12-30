@@ -37,6 +37,7 @@
     "alignment": "Alignment",
     "reprioritization": "Dynamic reprioritization",
     "approve": "Approve",
-    "reject": "Reject"
+    "reject": "Reject",
+    "enforce_on_air": "Block On-Air until readiness is complete"
   }
 }

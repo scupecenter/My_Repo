@@ -37,6 +37,7 @@
     "alignment": "المواءمة",
     "reprioritization": "إعادة ترتيب الأولويات الديناميكية",
     "approve": "اعتماد",
-    "reject": "رفض"
+    "reject": "رفض",
+    "enforce_on_air": "حظر On-Air حتى اكتمال الجاهزية"
   }
 }

@@ -9,6 +9,7 @@ import { useSteeringCommittee } from '@/api/steeringCommittee';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryFallback } from '@/components/States';
 import { PMO_COPILOT_TEMPLATES, assistantPrompt, type AssistantTemplate } from '@/lib/pmoCommandCenter';
+import { usePmoCoreList } from '@/api/pmoCore';
 
 function Metric({ label, value, source, action, testid }: {
   label: string; value: string | number; source: string; action: string; testid: string;
@@ -38,6 +39,7 @@ export function PmoCommandCenter() {
   const insightSettings = usePmoInsightSettings(portfolioSettings.data?.enabled === true);
   const insightOn = portfolioSettings.data?.enabled === true && insightSettings.data?.settings.enabled === true;
   const insight = usePmoInsight(insightOn);
+  const pendingExec = usePmoCoreList('/pmo/gate-executions?state=pending_manual');
   const predictiveSettings = usePredictiveSettings();
   const predictiveOn = predictiveSettings.data?.settings?.enabled === true;
   const predictive = usePredictive(predictiveOn);
@@ -144,6 +146,10 @@ export function PmoCommandCenter() {
             )}
           </article>
         )}
+      </section>
+      <section className="card space-y-2 p-4" data-testid="pmo-command-pending-executions">
+        <h2 className="font-bold">{t('pmoCore.pending_executions')}: {(pendingExec.data ?? []).length}</h2>
+        <Link className="btn" to="/pmo/gates">{t('pmoCore.open_gates')}</Link>
       </section>
     </main>
   );

@@ -137,6 +137,8 @@
     "incidents": "Incidents & Security",
     "mail": "Mail",
     "knowledge_base": "Knowledge Base",
-    "integration": "Integration"
+    "integration": "Integration",
+    "pmo_control": "PMO Control",
+    "pmo_strategies": "PMO Strategies"
   }
 }

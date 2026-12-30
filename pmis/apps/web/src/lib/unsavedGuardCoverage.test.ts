@@ -6,6 +6,12 @@ import { describe, expect, it } from 'vitest';
 // (lib/unsavedGuard or useReportDirty in a drawer), or be listed here with the reason it needs none. A new screen with an unsaved draft fails this test until it
 // is wired or listed, so the guard cannot silently miss a screen.
 const EXCLUDED: Record<string, string> = {
+  'pages/PmoControl.tsx': 'per-family create/edit values saved explicitly through the board door; nothing typed is long-lived',
+  'pages/PmoStrategies.tsx': 'strategy draft saved explicitly through its door; nothing typed is long-lived',
+  'components/PlcRiskPanel.tsx': 'risk panel draft saved explicitly through its door; nothing typed is long-lived',
+  'components/PmoPortfolioManager.tsx': 'portfolio draft saved explicitly through its door; nothing typed is long-lived',
+  'components/PmoQualificationWaivers.tsx': 'waiver draft saved explicitly through its door; nothing typed is long-lived',
+  'components/ProjectOrchestrationSettings.tsx': 'settings values saved explicitly per key with its own button; nothing typed is long-lived',
   'pages/Assignments.tsx': 'row selector for the edit-projects FormDialog, which guards its own typed input',
   'pages/CommitteePolicyReport.tsx': 'row selector for a FormDialog; the review draft lives inside the dialog, which guards its own typed input',
   'pages/ProjectLinks.tsx': 'row selector for FormDialogs (add, remove); the form drafts live inside the dialogs, which are guarded',

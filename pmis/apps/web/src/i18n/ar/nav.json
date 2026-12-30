@@ -137,6 +137,8 @@
     "incidents": "الحوادث والأمن",
     "mail": "البريد",
     "knowledge_base": "قاعدة المعرفة",
-    "integration": "التكامل"
+    "integration": "التكامل",
+    "pmo_control": "تحكم PMO",
+    "pmo_strategies": "استراتيجيات PMO"
   }
 }

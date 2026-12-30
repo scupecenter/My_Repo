@@ -165,6 +165,8 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   field_assignment_lifecycle: 'runs inside the daily pass',
   asset_decommission: 'runs inside the daily pass, seeded OFF until assets.decommission is enabled',
   material_replenishment: 'daily shortage-to-PR tick owns its drafts, setting-gated',
+  plc_governance: 'hourly PLC governance tick owns its escalations',
+  pmo_control_tower: 'hourly PMO control tower scan tick owns its runs',
 };
 
 /** Retryable = registered in job_registry AND backed by a real runner. */

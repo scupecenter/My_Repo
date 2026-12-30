@@ -79,8 +79,8 @@ export const BASELINES = {
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 11, // integration batch 2 union #4541 on main 9245a1f3; exact measured count, shrink-only from here
-  distinctTriggers: 432, // integration batch 2 union #4541 on main 9245a1f3; exact measured count, shrink-only from here
-  controllerRoutes: 3216, // integration batch 2 union #4542; exact measured count, shrink-only from here
+  distinctTriggers: 435, // integration batch 2 union #4543; exact measured count, shrink-only from here
+  controllerRoutes: 3219, // integration batch 2 union #4543; exact measured count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {
