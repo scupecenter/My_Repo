@@ -184,7 +184,7 @@ describe('multi-methodology agile (97033)', () => {
     await saveSettings({ ai: { ...(cur2.ai as object), suggestions_enabled: false } });
   });
 
-  it('97034: Sprint Goal, DoR/DoD, classes, flow metrics and hybrid rollup', async () => {
+  it('202612302100: Sprint Goal, DoR/DoD, classes, flow metrics and hybrid rollup', async () => {
     await setMethodology('scrum');
     const noGoal = await admin.api.call('post', `/projects/${projectId}/agile/sprints`,
       { name: 'Goal-less', status: 'active', reason });

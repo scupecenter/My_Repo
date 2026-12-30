@@ -1,0 +1,52 @@
+-- 202612302101_all_methodologies_ceremonies_guard: late bindings for 202612302100.
+-- Re-asserts the methodology.* registry declarations (owner door, screen,
+-- consumers) after later sweeps, the least-privilege EXECUTE grants of the
+-- 202612302100 doors, and the definer read grants the hybrid rollup joins on.
+-- Additive, SAFE TO REPEAT.
+-- Mirror: apps/api/prisma/migrations/202612302101_all_methodologies_ceremonies_guard/migration.sql
+-- (kept byte-identical).
+
+SELECT set_config('app.region_ids', '*', true);
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source,
+   updated_at, scopes, validation, editor, audit_policy, consumers)
+SELECT 'methodology.' || k, 'pmo',
+       CASE jsonb_typeof(v) WHEN 'boolean' THEN 'bool'
+            WHEN 'number' THEN 'int' WHEN 'array' THEN 'array'
+            WHEN 'object' THEN 'object' ELSE 'text' END,
+       v, 'methodology_settings_save', '/admin/settings/pmo/methodology-agile',
+       'Multi-methodology (97033/202612302100): ' || k
+         || '. Hierarchical value resolves Project > Program > Portfolio > Org '
+         || 'through governance_scope_policies.methodology_config; Scrum DoR/DoD, '
+         || 'Sprint Goal/capacity, Kanban WIP/classes/flow and Hybrid rollup '
+         || 'knobs are consumed by the agile doors and flow metrics (202612302100).',
+       'settings registry all-methodologies guard (202612302101)', now(), ARRAY['global'],
+       '{}'::jsonb,
+       jsonb_build_object('control', 'json', 'section', 'pmo/methodology-agile',
+         'label_en', 'Methodology: ' || k, 'label_ar', 'المنهجية: ' || k, 'order', 108),
+       '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+       '[{"surface":"web","route":"/admin/settings/pmo/methodology-agile","en":"Methodology and Agile settings","ar":"إعدادات المنهجية والأجايل"},{"surface":"api","route":"settings/methodology","en":"Methodology settings door","ar":"باب إعدادات المنهجية"}]'::jsonb
+  FROM jsonb_each(public.methodology_default_config()) AS e(k, v)
+ WHERE k <> 'version'
+ON CONFLICT (key) DO NOTHING;
+
+DO $$ DECLARE fn text; BEGIN
+  REVOKE ALL ON FUNCTION public.methodology_settings_read() FROM PUBLIC;
+  FOREACH fn IN ARRAY ARRAY[
+    'public.methodology_settings_save(jsonb,text,int)',
+    'public.agile_work_item_save(uuid,uuid,jsonb,text,int)',
+    'public.agile_sprint_save(uuid,uuid,jsonb,text,int)',
+    'public.agile_flow_metrics(uuid)',
+    'public.methodology_hybrid_rollup(uuid)',
+    'public.agile_board(uuid)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', fn);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    EXECUTE 'GRANT SELECT ON public.pmo_wbs_nodes, public.task_instances, '
+      || 'public.sites TO sham_definer';
+  END IF;
+END $$;

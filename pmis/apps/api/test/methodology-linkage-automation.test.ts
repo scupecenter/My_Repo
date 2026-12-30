@@ -19,7 +19,7 @@ let admin: Actor;
 let adminId: string;
 let receiverId: string;
 const reason = 'Methodology linkage acceptance test';
-const projects: Record<string, string> = {};
+const projects = {} as Record<'waterfall' | 'scrum' | 'kanban' | 'hybrid', string>;
 const due = new Date(Date.now() + 2 * 86400_000).toISOString();
 
 async function meeting(title: string): Promise<string> {
@@ -77,7 +77,7 @@ beforeAll(async () => {
     `INSERT INTO users (email, display_name, status, updated_at)
      VALUES ($1, 'Custody receiver', 'active', now()) RETURNING id`,
     [`custody.${suffix.toLowerCase()}@example.test`])).rows[0].id;
-  for (const m of ['waterfall', 'scrum', 'kanban', 'hybrid']) {
+  for (const m of ['waterfall', 'scrum', 'kanban', 'hybrid'] as const) {
     const id = (await db.query(
       `INSERT INTO projects (code, name_en, delivery_methodology)
        VALUES ($1, $2, $3) RETURNING id`,

@@ -75399,7 +75399,7 @@ paths:
     put:
       tags: [methodology]
       summary: Save methodology and Agile settings (settings admin, reason, step-up, If-Match)
-      description: Saves default methodology, Scrum (Sprint Goal, capacity, Definition of Ready/Done checklists), Kanban WIP/swimlanes/service classes/SLA/aging/throughput, Hybrid Fix/Flex and track weight, workflow scheme, required roles and opt-in local suggestions; syncs methodology.* keys and the org governance policy (97034).
+      description: Saves default methodology, Scrum (Sprint Goal, capacity, Definition of Ready/Done checklists), Kanban WIP/swimlanes/service classes/SLA/aging/throughput, Hybrid Fix/Flex and track weight, workflow scheme, required roles and opt-in local suggestions; syncs methodology.* keys and the org governance policy (202612302100).
       operationId: putMethodologySettings
       parameters:
         - {name: If-Match, in: header, required: true, schema: {type: string}}
@@ -75452,7 +75452,7 @@ paths:
     get:
       tags: [methodology]
       summary: Agile board, sprints, releases and metrics for one project (PMO view)
-      description: Returns work items, sprints, releases, burndown with ideal line, burnup, cumulative-flow bands, flow metrics, hybrid rollup, velocity, cycle and lead time, and WIP violations (97034).
+      description: Returns work items, sprints, releases, burndown with ideal line, burnup, cumulative-flow bands, flow metrics, hybrid rollup, velocity, cycle and lead time, and WIP violations (202612302100).
       operationId: getProjectAgileBoard
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -75465,7 +75465,7 @@ paths:
     post:
       tags: [methodology]
       summary: Create an Agile work item (PMO edit, reason, step-up)
-      description: Creates a backlog or board item with optional sprint, release, parent, task and WBS links (same project only, one live item per link); Definition of Ready/Done, Kanban WIP on every configured column, class-of-service rules and sprint capacity apply (97034).
+      description: Creates a backlog or board item with optional sprint, release, parent, task and WBS links (same project only, one live item per link); Definition of Ready/Done, Kanban WIP on every configured column, class-of-service rules and sprint capacity apply (202612302100).
       operationId: postProjectAgileWorkItem
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -75505,7 +75505,7 @@ paths:
     post:
       tags: [methodology]
       summary: Create a sprint (PMO edit, reason, step-up)
-      description: Creates a planned or active sprint with goal, dates and capacity; activating requires a Sprint Goal (Scrum/Hybrid) and no other active sprint (97034).
+      description: Creates a planned or active sprint with goal, dates and capacity; activating requires a Sprint Goal (Scrum/Hybrid) and no other active sprint (202612302100).
       operationId: postProjectAgileSprint
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -75523,7 +75523,7 @@ paths:
     put:
       tags: [methodology]
       summary: Save or close a sprint (PMO edit, reason, step-up, If-Match)
-      description: Closing snapshots velocity, carries incomplete items over counted with origin sprint kept, and drafts the retrospective (97034).
+      description: Closing snapshots velocity, carries incomplete items over counted with origin sprint kept, and drafts the retrospective (202612302100).
       operationId: putProjectAgileSprint
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -75652,7 +75652,7 @@ paths:
     get:
       tags: [methodology]
       summary: Agile flow metrics for one project (PMO view)
-      description: Lead/cycle percentiles, throughput by day, WIP by column against limits, aging WIP against per-class SLA, class-of-service breakdown, velocity average/history, active sprint capacity and cumulative-flow bands reconstructed from the immutable event history (97034).
+      description: Lead/cycle percentiles, throughput by day, WIP by column against limits, aging WIP against per-class SLA, class-of-service breakdown, velocity average/history, active sprint capacity and cumulative-flow bands reconstructed from the immutable event history (202612302100).
       operationId: getProjectAgileFlowMetrics
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -75665,7 +75665,7 @@ paths:
     get:
       tags: [methodology]
       summary: Hybrid two-track weighted auto-rollup for one project (PMO view)
-      description: One project split into stage_gate (WBS nodes and task instances of its sites) and agile (work items) tracks; a linked WBS node or task instance is excluded from the stage_gate track and counted once, weighted, in the agile track. Links are returned by item, by WBS node and by task instance (97034).
+      description: One project split into stage_gate (WBS nodes and task instances of its sites) and agile (work items) tracks; a linked WBS node or task instance is excluded from the stage_gate track and counted once, weighted, in the agile track. Links are returned by item, by WBS node and by task instance (202612302100).
       operationId: getProjectMethodologyHybridRollup
       parameters:
         - {name: id, in: path, required: true, schema: {type: string, format: uuid}}

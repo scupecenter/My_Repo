@@ -233,7 +233,7 @@ CREATE INDEX IF NOT EXISTS custody_transfers_batch
 
 DO $$ DECLARE t text; roles text; BEGIN
   SELECT string_agg(rolname, ', ') INTO roles FROM pg_roles
-   WHERE rolname IN ('sham_definer','pmis_definer');
+   WHERE rolname = 'sham_definer';
   FOREACH t IN ARRAY ARRAY['methodology_ceremony_links','methodology_ceremony_outputs',
                            'handover_batches','custody_transfers'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
