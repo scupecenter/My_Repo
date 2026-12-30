@@ -367,23 +367,21 @@ export function ProjectAgilePage() {
           {rollup.isError && <p role="alert" className="card p-3">{errText(rollup.error, t)}</p>}
           {!rollup.data && !rollup.isError && <QueryFallback queries={[rollup]} testid="agile-rollup-loading" />}
           {rollup.data && (
-            <table className="w-full text-start" data-testid="agile-rollup-table">
-              <thead><tr>
-                <th>{t('methodology.methodology')}</th><th>{t('methodology.projects')}</th>
-                <th>{t('methodology.open_items')}</th><th>{t('methodology.done_items')}</th>
-                <th>{t('methodology.remaining_points')}</th><th>{t('methodology.handed_over_releases')}</th>
-              </tr></thead>
-              <tbody>
-                {METHODS.map((m) => {
-                  const row = rollup.data.by_methodology.find((x) => x.delivery_methodology === m);
-                  return (
-                    <tr key={m} data-testid={`agile-rollup-${m}`}>
-                      <td>{t(`methodology.${m}`)}</td><td>{row?.projects ?? 0}</td>
-                      <td>{row?.open_items ?? 0}</td><td>{row?.done_items ?? 0}</td>
-                      <td>{row?.remaining_points ?? 0}</td><td>{row?.handed_over_releases ?? 0}</td>
-                    </tr>); })}
-              </tbody>
-            </table>)}
+            <div data-testid="agile-rollup-table" role="table" aria-label={t('methodology.tab_rollup')}>
+              <div role="row" className="grid grid-cols-6 gap-2 font-semibold">
+                <span>{t('methodology.methodology')}</span><span>{t('methodology.projects')}</span>
+                <span>{t('methodology.open_items')}</span><span>{t('methodology.done_items')}</span>
+                <span>{t('methodology.remaining_points')}</span><span>{t('methodology.handed_over_releases')}</span>
+              </div>
+              {METHODS.map((m) => {
+                const row = rollup.data.by_methodology.find((x) => x.delivery_methodology === m);
+                return (
+                  <div role="row" key={m} data-testid={`agile-rollup-${m}`} className="grid grid-cols-6 gap-2">
+                    <span>{t(`methodology.${m}`)}</span><span>{row?.projects ?? 0}</span>
+                    <span>{row?.open_items ?? 0}</span><span>{row?.done_items ?? 0}</span>
+                    <span>{row?.remaining_points ?? 0}</span><span>{row?.handed_over_releases ?? 0}</span>
+                  </div>); })}
+            </div>)}
         </section>
       )}
       {active === 'ai' && (
@@ -427,7 +425,7 @@ export function ProjectAgilePage() {
                   {r.delegate_display_name ? ` · ${t('methodology.delegate')}: ${r.delegate_display_name}` : ''}</p>
               </article>))}
           {absence.data && absence.data.missing_required_roles.length > 0 && (
-            <p role="alert" className="card p-3">{t('methodology.missing_roles')}:{' '}
+            <p role="alert" id="agile-absence-missing-roles" className="card p-3">{t('methodology.missing_roles')}:{' '}
               {absence.data.missing_required_roles.map((r) => t(`methodology.role_${r}`)).join(', ')}</p>)}
         </section>
       )}

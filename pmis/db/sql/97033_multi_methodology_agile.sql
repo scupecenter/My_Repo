@@ -1308,3 +1308,18 @@ DO $$ DECLARE fn text; BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
   END LOOP;
 END $$;
+
+-- Data reset coverage: agile project data tables are reset with the project;
+-- the reset roles hold the rights data_reset_core checks before any reset.
+DO $$
+DECLARE r text; t text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'pmis_reset_owner'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      FOREACH t IN ARRAY ARRAY['agile_sprints','agile_releases','agile_work_items',
+                               'agile_work_item_events','project_methodology_roles'] LOOP
+        EXECUTE format('GRANT SELECT, UPDATE, DELETE ON public.%I TO %I', t, r);
+      END LOOP;
+    END IF;
+  END LOOP;
+END $$;
