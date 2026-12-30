@@ -531,7 +531,7 @@ CREATE OR REPLACE FUNCTION public.methodology_effective_config(p_project_id uuid
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE p public.projects%ROWTYPE; gov jsonb; cfg jsonb; roles jsonb;
-  meth text; tabs jsonb; missing jsonb; handover jsonb; req text[];
+  meth text; tabs jsonb; missing jsonb; handover jsonb;
 BEGIN
   IF public.app_actor() IS NULL
      OR NOT public.app_project_visible(p_project_id, 'pmo', 'view') THEN
@@ -552,19 +552,25 @@ BEGIN
       ORDER BY r.role, r.is_primary DESC), '[]'::jsonb)
     INTO roles FROM public.project_methodology_roles r
     LEFT JOIN public.users u ON u.id = r.user_id WHERE r.project_id = p.id;
-  req := ARRAY(SELECT jsonb_array_elements_text(
-    coalesce(cfg -> 'required_roles', '[]'::jsonb)));
-  IF coalesce((cfg #>> '{scrum,require_product_owner}')::boolean, true) THEN
-    req := array_append(req, 'product_owner');
-  END IF;
-  IF coalesce((cfg #>> '{scrum,require_scrum_master}')::boolean, true) THEN
-    req := array_append(req, 'scrum_master');
-  END IF;
-  SELECT coalesce(jsonb_agg(DISTINCT x), '[]'::jsonb) INTO missing
-    FROM unnest(req) AS t(x)
+  SELECT coalesce(jsonb_agg(x), '[]'::jsonb) INTO missing
+    FROM jsonb_array_elements_text(coalesce(cfg -> 'required_roles', '[]'::jsonb)) x
    WHERE meth IN ('scrum','hybrid')
      AND NOT EXISTS (SELECT 1 FROM public.project_methodology_roles r
                       WHERE r.project_id = p.id AND r.role = x);
+  IF meth IN ('scrum','hybrid')
+     AND coalesce((cfg #>> '{scrum,require_product_owner}')::boolean, true)
+     AND NOT (missing @> '"product_owner"'::jsonb)
+     AND NOT EXISTS (SELECT 1 FROM public.project_methodology_roles r
+                      WHERE r.project_id = p.id AND r.role = 'product_owner') THEN
+    missing := missing || '"product_owner"'::jsonb;
+  END IF;
+  IF meth IN ('scrum','hybrid')
+     AND coalesce((cfg #>> '{scrum,require_scrum_master}')::boolean, true)
+     AND NOT (missing @> '"scrum_master"'::jsonb)
+     AND NOT EXISTS (SELECT 1 FROM public.project_methodology_roles r
+                      WHERE r.project_id = p.id AND r.role = 'scrum_master') THEN
+    missing := missing || '"scrum_master"'::jsonb;
+  END IF;
   tabs := CASE meth
     WHEN 'waterfall' THEN '["stages","wbs","tasks"]'::jsonb
     WHEN 'scrum' THEN '["backlog","sprints","board","releases","agile_metrics"]'::jsonb
