@@ -483,19 +483,19 @@ END $$;
 -- Recursive merge so a partial project/board config (e.g. only
 -- kanban.wip_limits.in_progress from initiation) never drops the org
 -- swimlanes, service classes, SLA hours or scrum requirements.
-CREATE OR REPLACE FUNCTION public.methodology_config_merge(base jsonb, overlay jsonb)
+CREATE OR REPLACE FUNCTION public.methodology_config_merge(base_cfg jsonb, overlay_cfg jsonb)
 RETURNS jsonb LANGUAGE plpgsql IMMUTABLE AS $$
-DECLARE k text; v jsonb; out jsonb := coalesce(base, '{}'::jsonb);
+DECLARE k text; v jsonb; merged jsonb := coalesce(base_cfg, '{}'::jsonb);
 BEGIN
-  IF overlay IS NULL OR jsonb_typeof(overlay) <> 'object' THEN RETURN out; END IF;
-  FOR k, v IN SELECT key, value FROM jsonb_each(overlay) LOOP
-    IF jsonb_typeof(v) = 'object' AND jsonb_typeof(out -> k) = 'object' THEN
-      out := out || jsonb_build_object(k, public.methodology_config_merge(out -> k, v));
+  IF overlay_cfg IS NULL OR jsonb_typeof(overlay_cfg) <> 'object' THEN RETURN merged; END IF;
+  FOR k, v IN SELECT key, value FROM jsonb_each(overlay_cfg) LOOP
+    IF jsonb_typeof(v) = 'object' AND jsonb_typeof(merged -> k) = 'object' THEN
+      merged := merged || jsonb_build_object(k, public.methodology_config_merge(merged -> k, v));
     ELSE
-      out := out || jsonb_build_object(k, v);
+      merged := merged || jsonb_build_object(k, v);
     END IF;
   END LOOP;
-  RETURN out;
+  RETURN merged;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.methodology_settings_save(
