@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history); #4545 migrations 999642-999648 and #3345 marketplace migrations add no settings table, so the union with main a50341c8334f stays 9
-  distinctTriggers: 424, // measured live triggers on the #4529 union with main 89b71f260e8c (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145); +1 cache_invalidate_ from #4545 migration 999642 (its settings/roles/users NOTIFY triggers); #3345 adds no trigger, shrink-only from the union count
-  controllerRoutes: 3103, // 3067 measured on main eec552edaf34 + 12 measured on carrier #4545 (its architecture-ops controller doors incl. ARC-21 GET/PUT /settings/release-signing, listed in contracts/openapi.yaml) + 24 Marketplace/Updater doors from merged #3345 measured on its union with main eec552edaf34; shrink-only from the union count
+  settingsTables: 9, // union of carrier #4051 and main 91674c94 (#4545 merged); exact union count, shrink-only from here
+  distinctTriggers: 424, // union of carrier #4051 and main 91674c94 (#4545 merged); exact union count, shrink-only from here
+  controllerRoutes: 3123, // union of carrier #4051 and main 91674c94 (#4545 merged); exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

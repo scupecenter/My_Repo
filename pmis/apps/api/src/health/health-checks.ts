@@ -7,12 +7,15 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { loadPdfEngineConfig } from '../db/pdf-engine-config';
 import { pdfHealthWord, type PdfHealthWord } from '../pdf/pdf.service';
+import { sealVaultProcessState } from '../trust/trust-seal';
 
 export type StorageWord = 'ok' | 'failing';
 /** ok: the database carries the level of the code. behind: it carries an older one. unmanaged: no level was recorded (a development or test database). */
 export type MigrationsWord = 'ok' | 'behind' | 'unmanaged';
 /** ok/missing/disabled from the central pmo_exports activation; unknown when that setting cannot be read. */
 export type PdfWord = PdfHealthWord | 'unknown';
+/** ARC-06: ok = vault open or not configured; locked = configured but this process cannot open it. */
+export type SealWord = 'ok' | 'locked';
 
 /** Fallback only: the admin setting storage_timeout_ms (9373) governs; this is its default. */
 const S3_TIMEOUT_MS = 3000;
@@ -89,6 +92,13 @@ export class HealthChecks {
        ORDER BY (s LIKE 'workspace.migration_level=%') DESC,
                 (s LIKE 'sham.migration_level=%') DESC LIMIT 1`);
     return migrationsWord(rows[0]?.v ?? null, shippedMigrationLevel());
+  }
+
+  /** ARC-06 health word: a locked seal vault is visible on GET /health, one
+   * word only, never a fingerprint, mode detail or error text. */
+  seal(): SealWord {
+    const st = sealVaultProcessState();
+    return st.configured && !st.unlocked ? 'locked' : 'ok';
   }
 
   async pdf(): Promise<PdfWord> {
