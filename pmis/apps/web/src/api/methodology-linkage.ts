@@ -56,7 +56,28 @@ interface LinkageReport {
 const linkageKeys = {
   project: (id: string) => ['methodology-linkage', id] as const,
   report: (id: string) => ['methodology-linkage-report', id] as const,
+  settings: ['methodology-linkage-settings'] as const,
 };
+
+export interface LinkageSettings {
+  enabled: boolean; aging_hours: number; sprint_warn_days: number;
+  gate_warn_days: number; notify_wip: boolean; notify_aging: boolean;
+  notify_sprint: boolean; notify_gate: boolean; notify_handover: boolean;
+  version: number;
+}
+export function useLinkageSettings() {
+  return useQuery({ queryKey: linkageKeys.settings,
+    queryFn: () => api.get<LinkageSettings>('/settings/methodology-linkage') });
+}
+export function useSaveLinkageSettings() {
+  const qc = useQueryClient();
+  return useMutation<LinkageSettings, ApiError,
+    { version: number; reason: string; body: Omit<LinkageSettings, 'version'> }>({
+    mutationFn: ({ version, reason, body }) => api.put<LinkageSettings>(
+      '/settings/methodology-linkage', { version, body: { ...body, reason } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: linkageKeys.settings }); },
+  });
+}
 
 export function useProjectLinkage(projectId: string, enabled: boolean) {
   return useQuery({ queryKey: linkageKeys.project(projectId), enabled,

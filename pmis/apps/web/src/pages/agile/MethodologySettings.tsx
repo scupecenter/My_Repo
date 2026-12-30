@@ -6,6 +6,7 @@ import { useToast } from '@/components/Toast';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { Select } from '@/components/ui/Select';
 import { METHODOLOGY_ROLES, useMethodologySettings, useSaveMethodologySettings, type Methodology, type MethodologyConfig } from '@/api/methodology';
+import { useLinkageSettings, useSaveLinkageSettings, type LinkageSettings } from '@/api/methodology-linkage';
 
 const METHODS: Methodology[] = ['waterfall', 'scrum', 'kanban', 'hybrid'];
 
@@ -16,6 +17,10 @@ export function MethodologySettings() {
   const toast = useToast();
   const q = useMethodologySettings();
   const save = useSaveMethodologySettings();
+  const lq = useLinkageSettings();
+  const lsave = useSaveLinkageSettings();
+  const [ldraft, setLdraft] = useState<Omit<LinkageSettings, 'version'> | null>(null);
+  const [lopen, setLopen] = useState(false);
   const [draft, setDraft] = useState<MethodologyConfig | null>(null);
   const [open, setOpen] = useState(false);
   useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('methodology.title') });
@@ -209,6 +214,41 @@ export function MethodologySettings() {
       {check(t('methodology.ai_suggestions'), 'methodology-ai-enabled', v.ai.suggestions_enabled,
         (b) => set({ ai: { ...v.ai, suggestions_enabled: b } }))}
       <p className="text-sm text-mute" data-testid="methodology-ai-provider">{t('methodology.ai_provider')}: {t('methodology.ai_local')} · {t('methodology.human_in_the_loop')} · can_execute=false. {t('methodology.ai_note')}</p>
+      {lq.data && (() => { const lv = ldraft ?? lq.data;
+        const lset = (patch: Partial<Omit<LinkageSettings, 'version'>>) =>
+          setLdraft({ ...lv, ...patch });
+        return (
+      <fieldset className="space-y-2 rounded border border-line p-3" data-testid="methodology-linkage-settings">
+        <legend className="px-1 font-semibold">{t('methodology.linkage_settings')}</legend>
+        {check(t('methodology.linkage_enabled'), 'methodology-linkage-enabled', lv.enabled,
+          (b) => lset({ enabled: b }))}
+        {num(t('methodology.linkage_aging_hours'), 'methodology-linkage-aging-hours',
+          lv.aging_hours, (n) => lset({ aging_hours: n }), 1, 8760)}
+        {num(t('methodology.linkage_sprint_warn_days'), 'methodology-linkage-sprint-warn',
+          lv.sprint_warn_days, (n) => lset({ sprint_warn_days: n }), 0, 60)}
+        {num(t('methodology.linkage_gate_warn_days'), 'methodology-linkage-gate-warn',
+          lv.gate_warn_days, (n) => lset({ gate_warn_days: n }), 0, 60)}
+        {check(t('methodology.linkage_notify_wip'), 'methodology-linkage-notify-wip', lv.notify_wip,
+          (b) => lset({ notify_wip: b }))}
+        {check(t('methodology.linkage_notify_aging'), 'methodology-linkage-notify-aging', lv.notify_aging,
+          (b) => lset({ notify_aging: b }))}
+        {check(t('methodology.linkage_notify_sprint'), 'methodology-linkage-notify-sprint', lv.notify_sprint,
+          (b) => lset({ notify_sprint: b }))}
+        {check(t('methodology.linkage_notify_gate'), 'methodology-linkage-notify-gate', lv.notify_gate,
+          (b) => lset({ notify_gate: b }))}
+        {check(t('methodology.linkage_notify_handover'), 'methodology-linkage-notify-handover', lv.notify_handover,
+          (b) => lset({ notify_handover: b }))}
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-accent" data-testid="methodology-linkage-save" disabled={!ldraft} onClick={() => setLopen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="methodology-linkage-discard" disabled={!ldraft} onClick={() => setLdraft(null)}>{t('common.cancel')}</button>
+        </div>
+        {lopen && (
+          <FormDialog open onClose={() => setLopen(false)} testid="methodology-linkage-dialog" title={t('methodology.linkage_settings')} busy={lsave.isPending}
+            error={lsave.isError ? errText(lsave.error, t) : null}
+            onSubmit={(reason) => lsave.mutate({ version: lq.data.version, reason, body: lv },
+              { onSuccess: () => { toast(t('settings.audited')); setLopen(false); setLdraft(null); } })} />
+        )}
+      </fieldset>); })()}
       <div className="flex gap-2">
         <button type="button" className="btn btn-accent" data-testid="methodology-settings-save" disabled={!draft} onClick={() => setOpen(true)}>{t('common.save')}</button>
         <button type="button" className="btn" data-testid="methodology-settings-discard" disabled={!draft} onClick={() => setDraft(null)}>{t('common.cancel')}</button>
