@@ -486,17 +486,17 @@ BEGIN
      OR coalesce(p_body #>> '{kanban,wip_mode}', 'warn') NOT IN ('warn','block')
      OR coalesce((p_body #>> '{scrum,sprint_length_days}')::int, 14) NOT BETWEEN 1 AND 60
      OR coalesce((p_body #>> '{hybrid,fix_flex_tolerance_percent}')::numeric, 10)
-          NOT BETWEEN 0 AND 100
-     OR coalesce(p_body ->> 'workflow_scheme', 'waterfall_ms') <>
-          (CASE coalesce(p_body ->> 'default_methodology', 'waterfall')
-            WHEN 'waterfall' THEN 'waterfall_ms'
-            WHEN 'hybrid' THEN 'hybrid_stage_gate'
-            ELSE coalesce(p_body ->> 'default_methodology', 'waterfall') END) THEN
+          NOT BETWEEN 0 AND 100 THEN
     PERFORM public.wf_err('validation_failed',
       jsonb_build_object('detail', 'methodology settings out of range'));
   END IF;
   before := public.methodology_settings_get();
   cfg := (public.methodology_default_config() - 'version') || (p_body - 'version' - 'reason');
+  cfg := cfg || jsonb_build_object('workflow_scheme',
+    CASE coalesce(cfg ->> 'default_methodology', 'waterfall')
+      WHEN 'waterfall' THEN 'waterfall_ms'
+      WHEN 'hybrid' THEN 'hybrid_stage_gate'
+      ELSE coalesce(cfg ->> 'default_methodology', 'waterfall') END);
   SELECT * INTO org FROM public.governance_scope_policies
    WHERE scope_type = 'org' FOR UPDATE;
   IF org.id IS NOT NULL AND p_version IS NOT NULL AND p_version <> org.version THEN
@@ -531,7 +531,7 @@ CREATE OR REPLACE FUNCTION public.methodology_effective_config(p_project_id uuid
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE p public.projects%ROWTYPE; gov jsonb; cfg jsonb; roles jsonb;
-  meth text; tabs jsonb; missing jsonb; handover jsonb;
+  meth text; tabs jsonb; missing jsonb; handover jsonb; req text[];
 BEGIN
   IF public.app_actor() IS NULL
      OR NOT public.app_project_visible(p_project_id, 'pmo', 'view') THEN
@@ -552,16 +552,19 @@ BEGIN
       ORDER BY r.role, r.is_primary DESC), '[]'::jsonb)
     INTO roles FROM public.project_methodology_roles r
     LEFT JOIN public.users u ON u.id = r.user_id WHERE r.project_id = p.id;
-  SELECT coalesce(jsonb_agg(x), '[]'::jsonb) INTO missing
-    FROM (SELECT DISTINCT x FROM (
-      SELECT jsonb_array_elements_text(coalesce(cfg -> 'required_roles', '[]'::jsonb)) x
-      UNION ALL SELECT 'product_owner'
-        WHERE coalesce((cfg #>> '{scrum,require_product_owner}')::boolean, true)
-      UNION ALL SELECT 'scrum_master'
-        WHERE coalesce((cfg #>> '{scrum,require_scrum_master}')::boolean, true)) u) req
+  req := ARRAY(SELECT jsonb_array_elements_text(
+    coalesce(cfg -> 'required_roles', '[]'::jsonb)));
+  IF coalesce((cfg #>> '{scrum,require_product_owner}')::boolean, true) THEN
+    req := array_append(req, 'product_owner');
+  END IF;
+  IF coalesce((cfg #>> '{scrum,require_scrum_master}')::boolean, true) THEN
+    req := array_append(req, 'scrum_master');
+  END IF;
+  SELECT coalesce(jsonb_agg(DISTINCT x), '[]'::jsonb) INTO missing
+    FROM unnest(req) AS x
    WHERE meth IN ('scrum','hybrid')
      AND NOT EXISTS (SELECT 1 FROM public.project_methodology_roles r
-                      WHERE r.project_id = p.id AND r.role = req.x);
+                      WHERE r.project_id = p.id AND r.role = x);
   tabs := CASE meth
     WHEN 'waterfall' THEN '["stages","wbs","tasks"]'::jsonb
     WHEN 'scrum' THEN '["backlog","sprints","board","releases","agile_metrics"]'::jsonb
