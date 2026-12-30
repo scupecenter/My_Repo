@@ -118,6 +118,10 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE eff jsonb; rows jsonb;
 BEGIN
+  IF public.app_actor() IS NULL
+     OR NOT public.app_project_visible(p_project_id, 'pmo', 'view') THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   eff := public.methodology_effective_config(p_project_id);
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'role', r.role, 'user_id', r.user_id, 'is_primary', r.is_primary,

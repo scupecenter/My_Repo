@@ -198,6 +198,7 @@ END $$;
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.methodology_default_config()
 RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
+  -- grant-gate: immutable constant defaults, no data access.
   SELECT jsonb_build_object(
     'default_methodology', 'waterfall',
     'hide_irrelevant_tabs', true,
@@ -401,6 +402,9 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb; org public.governance_scope_policies%ROWTYPE; k text; v jsonb;
 BEGIN
+  IF public.app_actor() IS NULL OR NOT (public.app_can('settings', 'view') OR public.app_can('settings', 'edit')) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   cfg := public.methodology_default_config();
   FOR k, v IN SELECT substring(key FROM 13), value FROM public.settings
                WHERE key LIKE 'methodology.%' LOOP
@@ -477,6 +481,10 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE p public.projects%ROWTYPE; gov jsonb; cfg jsonb; roles jsonb;
   meth text; tabs jsonb; missing jsonb; handover jsonb;
 BEGIN
+  IF public.app_actor() IS NULL
+     OR NOT public.app_project_visible(p_project_id, 'pmo', 'view') THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO p FROM public.projects WHERE id = p_project_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   gov := public.governance_effective_config(p_project_id);
@@ -1079,6 +1087,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.agile_work_item_event_trg()
 RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
+-- grant-gate: trigger function, invoked only by its table trigger, never a direct caller surface.
 BEGIN
   IF TG_OP = 'INSERT' THEN
     NEW.started_at := CASE WHEN NEW.status IN ('in_progress','review')
@@ -1102,6 +1111,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.agile_work_item_event_after_trg()
 RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
+-- grant-gate: trigger function, invoked only by its table trigger, never a direct caller surface.
 BEGIN
   INSERT INTO public.agile_work_item_events
     (project_id, work_item_id, event_type, from_status, to_status,
@@ -1123,6 +1133,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.agile_work_item_events_immutable_trg()
 RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
+-- grant-gate: trigger function, invoked only by its table trigger, never a direct caller surface.
 BEGIN
   RAISE EXCEPTION 'agile work item events are immutable'
     USING ERRCODE = 'insufficient_privilege';
