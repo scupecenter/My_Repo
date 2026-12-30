@@ -154,9 +154,9 @@ INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source,
    updated_at, scopes, validation, editor, audit_policy, consumers)
 SELECT 'methodology.' || k, 'pmo',
-       CASE jsonb_typeof(v) WHEN 'boolean' THEN 'boolean'
-            WHEN 'number' THEN 'number' WHEN 'array' THEN 'array'
-            WHEN 'object' THEN 'object' ELSE 'string' END,
+       CASE jsonb_typeof(v) WHEN 'boolean' THEN 'bool'
+            WHEN 'number' THEN 'int' WHEN 'array' THEN 'array'
+            WHEN 'object' THEN 'object' ELSE 'text' END,
        v, 'methodology_settings_save', '/admin/settings/pmo/methodology-agile',
        'Multi-methodology (97033): ' || k
          || '. Hierarchical value resolves Project > Program > Portfolio > Org '
