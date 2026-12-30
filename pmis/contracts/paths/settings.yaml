@@ -20055,3 +20055,64 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2641
+  /settings/integrations/connections/public-url:
+    get:
+      tags: [settings]
+      operationId: getSettingsIntegrationsConnectionsPublicUrl
+      summary: Public url (/settings/integrations/connections/public-url)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: putSettingsIntegrationsConnectionsPublicUrl
+      summary: Set public url (/settings/integrations/connections/public-url)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2642
+  /settings/integrations/connections/itsm/{key}/webhook:
+    post:
+      tags: [settings]
+      operationId: postSettingsIntegrationsConnectionsItsmKeyWebhook
+      summary: Itsm webhook (/settings/integrations/connections/itsm/{key}/webhook)
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2643
+  /settings/integrations/connections/{key}/acceptance:
+    post:
+      tags: [settings]
+      operationId: postSettingsIntegrationsConnectionsKeyAcceptance
+      summary: Acceptance (/settings/integrations/connections/{key}/acceptance)
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -611,6 +611,10 @@
     "GET /settings/integrations/connections": {
       "fate": "ui"
     },
+    "GET /settings/integrations/connections/public-url": {
+      "fate": "api-only",
+      "reason": "operational: public base URL read for connector webhook setup by operators; no production web caller yet."
+    },
     "GET /settings/integrations/connections/subscriptions": {
       "fate": "ui"
     },
@@ -1494,6 +1498,14 @@
     "POST /settings/integrations/connections/expiry-check": {
       "fate": "ui"
     },
+    "POST /settings/integrations/connections/itsm/{}/webhook": {
+      "fate": "api-only",
+      "reason": "other-surface: ITSM provider webhook receiver, called by the external system with its own signature, never by the web UI."
+    },
+    "POST /settings/integrations/connections/{}/acceptance": {
+      "fate": "api-only",
+      "reason": "operational: connector acceptance run trigger for operators/installer verification; no production web caller yet."
+    },
     "POST /settings/integrations/connections/{}/activation": {
       "fate": "ui"
     },
@@ -2316,6 +2328,10 @@
     },
     "PUT /settings/integrations/connections": {
       "fate": "ui"
+    },
+    "PUT /settings/integrations/connections/public-url": {
+      "fate": "api-only",
+      "reason": "operational: public base URL write for connector webhook setup by operators; no production web caller yet."
     },
     "PUT /settings/integrations/external/{}": {
       "fate": "ui"

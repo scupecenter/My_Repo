@@ -167,6 +167,15 @@ export const NON_RETRYABLE_REASONS: Record<string, string> = {
   material_replenishment: 'daily shortage-to-PR tick owns its drafts, setting-gated',
   plc_governance: 'hourly PLC governance tick owns its escalations',
   pmo_control_tower: 'hourly PMO control tower scan tick owns its runs',
+  teams_dispatch: 'connector dispatch queue drain is continuous, activation screen owns it',
+  slack_dispatch: 'connector dispatch queue drain is continuous, activation screen owns it',
+  mobile_push: 'push queue drain is continuous',
+  inbound_pull: 'inbound pull tick, seeded OFF, activation screen owns it',
+  om_connector: 'O&M connector ingest tick, seeded OFF, activation screen owns it',
+  connector_retry: 'connector retry queue drain is continuous, retry policy owns its backoff, seeded OFF',
+  itsm_sync: 'ServiceNow/Zendesk sync tick, seeded OFF, activation screen owns it',
+  mailbox_sync: 'mailbox sync tick, seeded OFF, activation screen owns it',
+  ai_eval_scheduled: 'weekly AI evaluation schedule, seeded OFF, activation screen owns it',
 };
 
 /** Retryable = registered in job_registry AND backed by a real runner. */

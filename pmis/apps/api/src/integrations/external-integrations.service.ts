@@ -857,6 +857,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.setting(kind);
   }
 
+  /** INT-14: the one owner Jira connection (sealed Settings secret) for the issue mirror. */
+  async jiraOwnerConnection(): Promise<{ enabled: boolean; baseUrl: string | null; email: string | null; token: string | null; projectKey: string | null }> {
+    const s = await this.setting('jira', true);
+    let token: string | null = null;
+    if (s.secret) { try { token = (JSON.parse(s.secret) as Json).api_token as string ?? null; } catch { token = s.secret; } }
+    return { enabled: s.enabled, baseUrl: typeof s.config.base_url === 'string' ? s.config.base_url : null,
+      email: typeof s.config.auth_email === 'string' ? s.config.auth_email : null, token,
+      projectKey: typeof s.config.project_key === 'string' ? s.config.project_key : null };
+  }
+
   integrationDoor(sql: Prisma.Sql): Promise<Json> {
     return this.door(sql);
   }

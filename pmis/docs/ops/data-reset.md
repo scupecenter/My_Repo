@@ -1086,3 +1086,12 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
 | activation_packs | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
 | activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
 | pmo_milestone_ledger_links | DELETE | Carrier #4542 table: project data, deleted with the sites part. |
+| ai_eval_schedule | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| om_bridge_subscriptions | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| om_agent_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| om_connector_sources | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| calendar_links | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| audit_anchor_settings | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| itsm_sync_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |

@@ -103,6 +103,27 @@ services:
       timeout: 5s
       retries: 3
 
+  collector:
+    # INT-10/REL-22: SNMP/syslog collector (same image, worker role, single replica).
+    # Idle until a source is enabled in O&M > Connectors; host 514/162 map to 1514/1162.
+    image: sham-api:local
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    environment:
+      <<: *api-env
+      PROCESS_ROLE: worker
+      OM_COLLECTOR_SYSLOG_PORT: "1514"
+      OM_COLLECTOR_SNMP_PORT: "1162"
+    ports:
+      - "514:1514/udp"
+      - "514:1514/tcp"
+      - "162:1162/udp"
+    volumes:
+      - storage:/var/lib/sham/storage
+    deploy:
+      replicas: 1
+
   clamav:
     # Virus scan for uploads, on by default and fail_closed (Strix 2026-12-18), the same
     # posture as the Ubuntu installer. Exact patch tag; Dependabot (docker ecosystem)

@@ -8,6 +8,7 @@ import { DbCallService } from "../db/db-call.service";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "./jira-sync.providers";
 import { jiraRunSchema } from "./jira-sync.schema";
+import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -36,6 +37,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly ext: ExternalIntegrationsService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -64,12 +66,13 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.jiraConfig();
+    const owner = await this.ext.jiraOwnerConnection().catch(() => ({ enabled: false, baseUrl: null, email: null, token: null, projectKey: null }));
     const r = await this.db.rows<{ j: unknown }>(Prisma.sql`SELECT jira_sync_info_json() AS j`);
     return {
       ...cfg,
-      connected: Boolean(this.config.jira?.baseUrl && this.config.jira?.email && this.config.jira?.token && this.config.jira?.projectKey),
-      base_url: this.config.jira?.baseUrl ?? null,
-      project_key: this.config.jira?.projectKey ?? null,
+      connected: Boolean(owner.baseUrl && owner.token && owner.projectKey),
+      base_url: owner.baseUrl,
+      project_key: owner.projectKey,
       mirror: r[0]!.j,
     };
   }
@@ -103,8 +106,8 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
 
   /** One fetch of the configured project. Returns the issues, or null when Jira did not answer as expected. Never throws. */
   async fetchIssues(): Promise<JiraIssue[] | null> {
-    const j = this.config.jira;
-    if (!j?.baseUrl || !j.email || !j.token || !j.projectKey) return null;
+    const j = await this.ext.jiraOwnerConnection().catch(() => null);
+    if (!j?.baseUrl || !j.token || !j.projectKey) return null;
     const cfg = await this.jiraConfig().catch(() => null);
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);
     if (!url) return null;
@@ -112,7 +115,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
       const res = await fetch(url, {
         redirect: "manual",
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { accept: "application/json", authorization: jiraAuthHeader(j.email, j.token), "user-agent": USER_AGENT },
+        headers: { accept: "application/json", authorization: jiraAuthHeader(j.email ?? '', j.token), "user-agent": USER_AGENT },
       });
       if (res.status !== 200) return null;
       return parseJiraSearch(await res.json(), j.projectKey);
