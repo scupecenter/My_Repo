@@ -1,5 +1,5 @@
 {
-  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-29 on carrier #3345 (FT-32 marketplace/updater) unioned with main eec552edaf34: 803 served operations, 727 ui, 76 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-30 on union of carrier #4537 with main 91674c94 (#4545): 818 served operations, 732 ui, 86 api-only, 0 unclassified. The contract carries 818 settings operations, equal to the served count.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
       "fate": "ui"
@@ -140,6 +140,15 @@
       "reason": "embedded: the sector-blueprints screen reads settings embedded in GET /settings/automation-blueprints and writes through the wired PUT; this standalone read is the contract door."
     },
     "GET /settings/automation-flows": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/all-rules": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/chain-packs": {
+      "fate": "ui"
+    },
+    "GET /settings/automation-flows/core/run-log": {
       "fate": "ui"
     },
     "GET /settings/automation-flows/event-bus": {
@@ -894,6 +903,9 @@
     "GET /settings/register-links/check": {
       "fate": "ui"
     },
+    "GET /settings/register-links/mapping-queue": {
+      "fate": "ui"
+    },
     "GET /settings/register-rules": {
       "fate": "ui"
     },
@@ -1189,7 +1201,25 @@
     "POST /settings/automation-flows": {
       "fate": "ui"
     },
+    "POST /settings/automation-flows/core/chain-packs/activation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/chain-packs/deactivation": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/chain-packs/preview": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/convert": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/core/run-log/retry": {
+      "fate": "ui"
+    },
     "POST /settings/automation-flows/event-bus/{}/replay": {
+      "fate": "ui"
+    },
+    "POST /settings/automation-flows/{}/test-with-record": {
       "fate": "ui"
     },
     "POST /settings/automation-reliability/conflict-policies": {
@@ -1677,6 +1707,14 @@
     "POST /settings/integrations/slack/{}/verification": {
       "fate": "ui"
     },
+    "POST /settings/link-rules": {
+      "fate": "api-only",
+      "reason": "operational: link-rule save door (999609) driven through the automation settings doors; no production web caller yet, the LinkTriggers screen reads and saves triggers through the wired link-triggers doors."
+    },
+    "POST /settings/link-rules/convert-chain": {
+      "fate": "api-only",
+      "reason": "operational: one-shot register_chain_rules conversion into automation_link_rules (999609); run by an operator, no production web caller."
+    },
     "POST /settings/link-triggers": {
       "fate": "ui"
     },
@@ -1731,6 +1769,12 @@
     "POST /settings/privacy/requests/{}/transition": {
       "fate": "api-only",
       "reason": "operational: personal-data (DSAR) request transition door with step-up for the System Admin / privacy officer; no Settings screen transitions requests."
+    },
+    "POST /settings/register-links/mapping-apply": {
+      "fate": "ui"
+    },
+    "POST /settings/register-links/reenforce": {
+      "fate": "ui"
     },
     "POST /settings/registry": {
       "fate": "api-only",
