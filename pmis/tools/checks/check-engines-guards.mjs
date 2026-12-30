@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 9, // union of carrier and main 91674c94 (#4545) counts vs base a50341c8; exact union count, shrink-only from here
-  distinctTriggers: 426, // union of carrier and main 91674c94 (#4545) counts vs base a50341c8; exact union count, shrink-only from here
-  controllerRoutes: 3109, // union of carrier and main 91674c94 (#4545) counts vs base a50341c8; exact union count, shrink-only from here
+  settingsTables: 9, // union of carrier and main 01797658 (#4051) counts vs base 1ede6b11; exact union count, shrink-only from here
+  distinctTriggers: 426, // union of carrier and main 01797658 (#4051) counts vs base 1ede6b11; exact union count, shrink-only from here
+  controllerRoutes: 3129, // union of carrier and main 01797658 (#4051) counts vs base 1ede6b11; exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {
