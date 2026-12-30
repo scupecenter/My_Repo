@@ -1025,7 +1025,7 @@ END $$;
 -- the deciding actor and reason and written to the one audit log; the
 -- suggestion itself never executes (can_execute stays false).
 -- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.methodology_ai_decisions (
+CREATE TABLE IF NOT EXISTS public.steering_methodology_ai_decisions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id uuid NOT NULL REFERENCES public.projects (id) ON DELETE CASCADE,
   suggestion_key text NOT NULL CHECK (char_length(btrim(suggestion_key)) BETWEEN 1 AND 300),
@@ -1036,19 +1036,19 @@ CREATE TABLE IF NOT EXISTS public.methodology_ai_decisions (
   decided_by uuid REFERENCES public.users (id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS methodology_ai_decisions_project
-  ON public.methodology_ai_decisions (project_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS steering_methodology_ai_decisions_project
+  ON public.steering_methodology_ai_decisions (project_id, created_at DESC);
 DO $$ DECLARE roles text; BEGIN
   SELECT string_agg(rolname, ', ') INTO roles FROM pg_roles WHERE rolname = 'sham_definer';
-  EXECUTE 'ALTER TABLE public.methodology_ai_decisions ENABLE ROW LEVEL SECURITY';
-  EXECUTE 'ALTER TABLE public.methodology_ai_decisions FORCE ROW LEVEL SECURITY';
-  EXECUTE 'REVOKE ALL ON public.methodology_ai_decisions FROM PUBLIC';
+  EXECUTE 'ALTER TABLE public.steering_methodology_ai_decisions ENABLE ROW LEVEL SECURITY';
+  EXECUTE 'ALTER TABLE public.steering_methodology_ai_decisions FORCE ROW LEVEL SECURITY';
+  EXECUTE 'REVOKE ALL ON public.steering_methodology_ai_decisions FROM PUBLIC';
   IF roles IS NOT NULL THEN
-    EXECUTE format('DROP POLICY IF EXISTS %I ON public.methodology_ai_decisions',
-                   'methodology_ai_decisions_definer');
-    EXECUTE format('CREATE POLICY %I ON public.methodology_ai_decisions FOR ALL TO %s USING (true) WITH CHECK (true)',
-                   'methodology_ai_decisions_definer', roles);
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.methodology_ai_decisions TO %s', roles);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.steering_methodology_ai_decisions',
+                   'steering_methodology_ai_decisions_definer');
+    EXECUTE format('CREATE POLICY %I ON public.steering_methodology_ai_decisions FOR ALL TO %s USING (true) WITH CHECK (true)',
+                   'steering_methodology_ai_decisions_definer', roles);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.steering_methodology_ai_decisions TO %s', roles);
   END IF;
 END $$;
 
@@ -1056,7 +1056,7 @@ CREATE OR REPLACE FUNCTION public.methodology_ai_decision_save(
   p_project_id uuid, p_body jsonb, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); r public.methodology_ai_decisions%ROWTYPE;
+DECLARE a uuid := public.app_actor(); r public.steering_methodology_ai_decisions%ROWTYPE;
 BEGIN
   IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
     RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
@@ -1068,7 +1068,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object(
       'detail', 'suggestion_key, kind and decision (accepted|rejected) are required'));
   END IF;
-  INSERT INTO public.methodology_ai_decisions
+  INSERT INTO public.steering_methodology_ai_decisions
     (project_id, suggestion_key, kind, decision, suggestion, reason, decided_by)
   VALUES (p_project_id, btrim(p_body ->> 'suggestion_key'), btrim(p_body ->> 'kind'),
     p_body ->> 'decision',
