@@ -74532,6 +74532,104 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/credential-rotation-health:
+    get:
+      tags: [settings]
+      operationId: getCredentialRotationHealth
+      summary: Settings audit rows still carrying an unmasked credential (SET-05)
+      description: |
+        Needs `admin.settings` view, checked in the database door
+        `settings_credential_rotation_status`. Lists audit id, time and
+        setting key only (never a value) for rows written before the
+        masking repair, plus the keys an admin must rotate in their own
+        doors. Audit rows are never rewritten.
+      x-db-path: settings_credential_rotation_status
+      responses:
+        '200':
+          description: Affected audit rows and the keys to rotate.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [affected_rows, affected_count, keys_to_rotate, action]
+                properties:
+                  affected_rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [audit_id, at, action, key]
+                      properties:
+                        audit_id: {type: integer}
+                        at: {type: string, format: date-time}
+                        action: {type: string}
+                        key: {type: string}
+                  affected_count: {type: integer}
+                  keys_to_rotate:
+                    type: array
+                    items: {type: string}
+                  action: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/credential-rotation/record:
+    post:
+      tags: [settings]
+      operationId: recordCredentialRotation
+      summary: Record that a listed credential was rotated (SET-05)
+      description: |
+        Needs `admin.settings` edit and a step-up, checked in the
+        database door `settings_credential_rotation_record`. Records the
+        rotation of one setting key after the admin rotated it in its
+        own door, so the health list closes; audit rows are never
+        touched. Answers the refreshed health list.
+      x-step-up: true
+      x-db-path: settings_credential_rotation_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key]
+              properties:
+                key: {type: string, description: 'The setting key whose credential was rotated.'}
+                note: {type: string, description: 'Optional rotation note.'}
+      responses:
+        '200':
+          description: The refreshed health list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [affected_rows, affected_count, keys_to_rotate, action]
+                properties:
+                  affected_rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [audit_id, at, action, key]
+                      properties:
+                        audit_id: {type: integer}
+                        at: {type: string, format: date-time}
+                        action: {type: string}
+                        key: {type: string}
+                  affected_count: {type: integer}
+                  keys_to_rotate:
+                    type: array
+                    items: {type: string}
+                  action: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/security/preflight:
+    get:
+      tags: [settings]
+      operationId: settingsSecurityPreflight
+      summary: Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
+      responses:
+        '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:

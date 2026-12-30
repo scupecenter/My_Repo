@@ -136,7 +136,7 @@ export class ReportSettingsInsightsService {
       throw problems.validation([{ path: '/proposed', code: 'invalid', message: `The proposed value is not a valid value for ${b.key}.` }]);
     }
     await this.door.execute(
-      Prisma.sql`INSERT INTO public.audit_log (action, entity_type, entity_id, actor_id, after) VALUES ('report_setting_impact_preview'::text, 'setting'::text, ${b.key}::text, ${auth.user.id}::uuid, ${JSON.stringify({ key: b.key, current, proposed: b.proposed, requires_confirmation: graded.requires_confirmation, impacts: graded.impacts.length })}::jsonb)`,
+      Prisma.sql`SELECT log_audit_write('report_setting_impact_preview', 'setting', ${b.key}::text, NULL, ${JSON.stringify({ key: b.key, current, proposed: b.proposed, requires_confirmation: graded.requires_confirmation, impacts: graded.impacts.length })}::jsonb, NULL)`,
     );
     return {
       key: b.key,
