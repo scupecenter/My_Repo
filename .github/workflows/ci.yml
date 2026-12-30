@@ -280,6 +280,8 @@ jobs:
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
           psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f pmis/db/sql/app_grants.sql >/dev/null || { echo "::error::app_grants.sql failed on the fresh database"; exit 1; }
+          # ARC-02: definer owners hold every table verb / callee EXECUTE their bodies use (0 missing).
+          DEFINER_GRANTS_DATABASE_URL="postgresql://postgres:${CI_PG_SUPERUSER_PASSWORD}@127.0.0.1:5432/mig_probe" node pmis/tools/checks/check-definer-table-grants.mjs
           # Snapshot the freshly migrated database as the test template, so
           # global-setup reuses it instead of replaying every migration a
           # second time in this job (TEST_TEMPLATE_PREBUILT below).
@@ -645,6 +647,13 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+          node tools/checks/check-definer-table-grants.mjs
+          node --test tools/checks/check-definer-table-grants.test.mjs
+          node --test tools/checks/codemod-alias-roles.test.mjs
+          node tools/checks/codemod-alias-roles.mjs --check apps/api/prisma/migrations/99999984_wave0_definer_grants_settings_mask/migration.sql
+          node tools/checks/check-no-direct-audit-writes.mjs
+          node tools/checks/check-settings-audit-secrets.mjs
+          node --test tools/checks/check-settings-audit-secrets.test.mjs
       # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
       # a cleanup that removes a dead export deletes its baseline row in the same PR.
       - name: Dead web exports (no new ones beyond the baseline)
@@ -676,6 +685,14 @@ jobs:
           node --test pmis/tools/checks/check-settings-controllers.test.mjs
           node pmis/tools/checks/check-settings-consumers.mjs
           node --test pmis/tools/checks/check-settings-consumers.test.mjs
+      # Every served /settings operation has a declared fate: wired in
+      # Settings (a production web caller is computed from the code) or
+      # documented api-only with a reason. A new settings route with no
+      # decided fate fails here; no new required check is added.
+      - name: Settings route fates (wired or documented api-only)
+        run: |
+          node pmis/tools/checks/check-settings-route-fates.mjs
+          node --test pmis/tools/checks/check-settings-route-fates.test.mjs
       # Every icon-only button carries an accessible name (ui/IconButton
       # forces aria-label by type; this covers the raw <button> majority).
       - name: Icon-only buttons (accessible name on every one)
@@ -757,7 +774,7 @@ jobs:
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/migrate-layout.sh tools/install/test-migrate-layout.sh tools/install/offline-bundle.sh tools/install/test-offline-bundle.sh
+        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-restore-drill.sh infra/backup/db-restore-test.sh infra/backup/files-restore-test.sh infra/backup/test-files-restore-test.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/migrate-layout.sh tools/install/test-migrate-layout.sh tools/install/offline-bundle.sh tools/install/test-offline-bundle.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
@@ -781,7 +798,7 @@ jobs:
 
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/offline-bundle.sh tools/install/test-offline-bundle.sh
+        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-restore-drill.sh infra/backup/db-restore-test.sh infra/backup/files-restore-test.sh infra/backup/test-files-restore-test.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh tools/install/lib-system-identifier.sh tools/install/test-system-identifier.sh tools/install/offline-bundle.sh tools/install/test-offline-bundle.sh
 
       - name: Neutral names in live docs
         working-directory: pmis
@@ -803,6 +820,12 @@ jobs:
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
         run: bash infra/backup/test-files-backup.sh
+      - name: Restore drill refusal, circuit and dead-letter tests
+        working-directory: pmis
+        run: bash tools/install/test-restore-drill.sh
+      - name: Files restore test (fake restic)
+        working-directory: pmis
+        run: bash infra/backup/test-files-restore-test.sh
 
       - name: TLS option 4 helpers (fake Let's Encrypt tree)
         working-directory: pmis

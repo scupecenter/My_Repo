@@ -8,6 +8,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { ProblemException } from "../common/problem";
 import {
   integrityManifestStatus,
+  loadLicensePublicKey,
   loadVendorPublicKey,
   publicKeyFingerprint,
   SignedLicenseError,
@@ -480,7 +481,7 @@ export class SalesReadinessService {
     try {
       verified = verifySignedLicense(
         b.document,
-        loadVendorPublicKey(),
+        loadLicensePublicKey(),
         trust.settings?.trusted_key_fingerprint ?? "",
       );
     } catch (e) {

@@ -327,6 +327,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
+| function_dedup_report | KEEP | Trigger/function dedup evidence (migration 99999982): duplicate-to-canonical function mapping and rewritten caller counts. Migration evidence, no site data, never deleted by a reset. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
@@ -349,6 +350,10 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | staff_registry_visibility_fields | KEEP | Staff registry per-field defaults (0142). |
 | staff_registry_visibility_entries | KEEP | Staff registry allow/deny entries (0142). |
 | sham_context_keys | KEEP | Session-context signing keys. |
+| trust_keys | KEEP | Key registry by purpose (migration 12524): purpose, key id, status, provider and rotation dates, never private material. Access configuration and evidence. |
+| trust_activation_secrets | KEEP | Sealed trust activation secrets (migration 12524): AES-GCM sealed HSM/KMS credential and VC signing key, definer doors only, wipe deletes the row. Access configuration. |
+| oauth_service_clients | KEEP | OAuth client-credentials service clients (migration 12524): name, secret hash, scopes, quota and revocation. Access control and evidence, like `api_tokens`; the hash is verified definer-only. |
+| mobile_device_revocations | KEEP | Revoked mobile devices and their sealed-queue wipe reports (migration 12524). Identity evidence. |
 
 ### Optional parts (KEEP unless chosen)
 
@@ -374,6 +379,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| data_subject_requests | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
+| personal_data_map | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
+| siem_cursor | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
 | report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
 | report_certifications | Certified reports and their terms (migration 10321); kept. |
 | report_certification_log | Certification history (migration 10321); kept. |
@@ -386,6 +394,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | connect_mobile_build_files | KEEP | Mobile activation completion (9985): registered build files are release records, audit evidence like marketplace_releases. |
 | connect_mobile_build_tokens | KEEP | Mobile activation completion (9985): one-time build tokens, hash only, are access evidence; kept like api_tokens. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
+| marketplace_package_links | KEEP | Installed-package links (999506): package/register/installer/release linkage is configuration and audit evidence like marketplace_releases. |
 | field_form_photos | KEEP | Photos of the check items of a filled field form (1507), one JPEG per item; kept in the keep list of data_reset_plan() by migration 1507. |
 | field_form_qc_points | KEEP | KCP/Smart QC control points of a filled field form (1510), one row per point with its result, decision and Snag/NCR links; kept in the keep list of data_reset_plan() by migration 1510. |
 | integration_links, integration_connectors | KEEP | ERP linkage (9569): the links and their policies are configuration. |
@@ -473,6 +482,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | list_catalogues | KEEP | Dropdown lists. |
 | bi_tombstones | KEEP | BI feed tombstones (1842): one row per deleted source row, so an incremental read can report deletions; written only by the bi_feed job. |
 | entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| guarded_keys_registry | KEEP | Guarded settings keys inventory (9999991): configuration. |
+| polymorphic_ref_registry | KEEP | Polymorphic reference pairs registry (9999991/9999992): configuration. |
+| record_lineage_edges | KEEP | Record lineage edges (9999992): audit evidence, kept like record_links. |
+| fk_closure_report | KEEP | FK closure candidate report (99999983): configuration/report. |
+| entity_table_classification | KEEP | Table classification registry (99999983): configuration/report. |
+| entity_link_registry | KEEP | Entity link disposition registry (99999983): configuration/report. |
+| check_closure_report | KEEP | CHECK closure report (99999983): configuration/report. |
 | link_types | KEEP | The kinds of record link (Settings > Registers > Link types). |
 | record_links | KEEP | The derived mirror of record links; the trigger on a deleted record removes its links. |
 | file_sources | KEEP | The owner tables of stored files (Settings > Registers > File sources). |
@@ -563,6 +579,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| settings_credential_rotations | KEEP | SET-05 credential rotation closure state (migration 12930): which settings keys were rotated and when, over the append-only audit rows; configuration, kept by a reset. |
 | pmo_financial_periods | KEEP | The financial periods (close freezes, never deletes). |
 | pmo_person_rates | KEEP | One hourly rate per person. |
 | search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
@@ -572,6 +589,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | contract_schema_versions | KEEP | Contract schema versions (engine package H): configuration history. |
 | label_catalogue | KEEP | Label catalogue (engine package H): configuration. |
 | attachment_profiles | KEEP | Attachment profiles (engine package H): configuration. |
+| attachment_owner_registry | KEEP | Attachment owner registry (9999995): the 9 owner patterns, storage prefix and retention per pattern; configuration, kept like attachment_profiles. |
+| attachment_records | KEEP | Unified attachment store (9999997): mirrors the owner tables through the sync trigger, so rows follow their owners; a reset keeps the store and deleted owners remove their rows through the trigger. |
+| escalation_events | KEEP | Escalation engine ledger (9999993): one row per ladder tick with outcome and dedupe key; log, archived/purged by its retention class, kept like job_runs. |
+| retention_policies | KEEP | Retention policies (9999993): per-table retention class and days; configuration. |
+| job_schedule_state | KEEP | Unified scheduler state (9999993): lease, next run and outcome per job code; kept like job_registry. |
 | settings_registry | KEEP | The central settings catalogue (group, kind, default, owner door, screen), migration 9639: configuration, kept by a reset. |
 | projects | KEEP | Projects (2640): reference data, the same kind as regions; written by the migration role and the seed path only; kept in the keep list of data_reset_plan(). |
 | project_members | KEEP | Project membership (7226): which user belongs to which project; kept with projects. |
@@ -659,6 +681,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | settings_transfer_log | LOG | Carrier #4541 table: append-only operational log, kept by a reset. |
+| perf_budget_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
+| retention_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
@@ -719,6 +743,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Reason |
 |---|---|
+| worker_instances | DELETE | Carrier #4545 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
 | task_instances | Site tasks. |

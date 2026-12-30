@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -64,19 +65,17 @@ const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.part
 @Injectable()
 export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('ExportSchedules');
-  private timer: NodeJS.Timeout | undefined;
   private inflight: Promise<number> | null = null;
 
   constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'export_schedules', () => this.runUnattended()), UNATTENDED_EVERY_MS);
-    this.timer.unref();
+    unifiedScheduler.register('export_schedules', UNATTENDED_EVERY_MS, () => gated(this.db, 'export_schedules', () => this.runUnattended()));
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    unifiedScheduler.unregister('export_schedules');
   }
 
   /** GET /exports/unattended: the system switch (0659). Read by every signed-in user (the schedule dialog shows it); changed by a System Admin. */
