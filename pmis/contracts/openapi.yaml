@@ -17645,22 +17645,15 @@ paths:
     get:
       operationId: getEngineStatus
       summary: 'Counters and settings of the five engines'
-      description: 'Counters and settings of the five engines. With report=entity, the entity registry and RLS/FK/check closure reports; report=lineage with kind and id, the recorded lineage edges; report=delete-impact with table, the dry-run delete impact (nothing deleted).'
+      description: 'Counters and settings of the five engines'
       tags: [engines]
-      parameters:
-        - {name: report, in: query, required: false, schema: {type: string, enum: [entity, lineage, delete-impact]}}
-        - {name: kind, in: query, required: false, schema: {type: string}}
-        - {name: id, in: query, required: false, schema: {type: string}}
-        - {name: table, in: query, required: false, schema: {type: string}}
       responses:
         '200':
-          description: 'Counters and settings of the five engines, or the requested report'
+          description: 'Counters and settings of the five engines'
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/EngineStatus'
-                  - {type: object, additionalProperties: true}
+                $ref: '#/components/schemas/EngineStatus'
         '403':
           $ref: '#/components/responses/Forbidden'
         '422':
@@ -17738,7 +17731,7 @@ paths:
     post:
       operationId: indexSearchEntry
       summary: 'Upsert one index entry through the search door'
-      description: 'Upsert one index entry through the search door. A body with a lineage object captures that lineage edge instead.'
+      description: 'Upsert one index entry through the search door'
       tags: [engines]
       requestBody:
         required: true
@@ -33244,96 +33237,6 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-  /settings/system-health/processes:
-    get:
-      tags: [settings]
-      operationId: getSystemHealthProcesses
-      summary: Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
-      x-db-path: worker_instances_json
-      responses:
-        '200': {description: The system-health census., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/system-health/replication:
-    get:
-      tags: [settings]
-      operationId: getSystemHealthReplication
-      summary: Standby replication lag and slots (System Admin only) (ARC-11, 999643)
-      x-db-path: replication_status_json
-      responses:
-        '200': {description: Replication status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/release-signing:
-    get:
-      tags: [settings]
-      operationId: getReleaseSigning
-      summary: Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
-      x-db-path: admin_save_setting
-      responses:
-        '200': {description: Release-signing settings and verdict., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [settings]
-      operationId: setReleaseSigning
-      summary: Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
-      x-step-up: true
-      x-db-path: admin_save_setting
-      requestBody:
-        required: true
-        content: {application/json: {schema: {type: object, additionalProperties: true}}}
-      responses:
-        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/siem-export:
-    get:
-      tags: [settings]
-      operationId: getSiemExport
-      summary: SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
-      x-db-path: siem_cursor_json
-      responses:
-        '200': {description: SIEM state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    put:
-      tags: [settings]
-      operationId: setSiemExport
-      summary: Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
-      x-step-up: true
-      x-db-path: admin_save_setting
-      requestBody:
-        required: true
-        content: {application/json: {schema: {type: object, additionalProperties: true}}}
-      responses:
-        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/privacy/requests:
-    get:
-      tags: [settings]
-      operationId: listPrivacyRequests
-      summary: Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
-      x-db-path: dsr_list_json
-      responses:
-        '200': {description: Requests and map., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-    post:
-      tags: [settings]
-      operationId: createPrivacyRequest
-      summary: Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
-      x-step-up: true
-      x-db-path: dsr_create
-      requestBody:
-        required: true
-        content: {application/json: {schema: {type: object, additionalProperties: true}}}
-      responses:
-        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-
   /settings/updater:
     get:
       tags: [settings]
@@ -35903,104 +35806,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/credential-rotation-health:
-    get:
-      tags: [settings]
-      operationId: getCredentialRotationHealth
-      summary: Settings audit rows still carrying an unmasked credential (SET-05)
-      description: |
-        Needs `admin.settings` view, checked in the database door
-        `settings_credential_rotation_status`. Lists audit id, time and
-        setting key only (never a value) for rows written before the
-        masking repair, plus the keys an admin must rotate in their own
-        doors. Audit rows are never rewritten.
-      x-db-path: settings_credential_rotation_status
-      responses:
-        '200':
-          description: Affected audit rows and the keys to rotate.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [affected_rows, affected_count, keys_to_rotate, action]
-                properties:
-                  affected_rows:
-                    type: array
-                    items:
-                      type: object
-                      required: [audit_id, at, action, key]
-                      properties:
-                        audit_id: {type: integer}
-                        at: {type: string, format: date-time}
-                        action: {type: string}
-                        key: {type: string}
-                  affected_count: {type: integer}
-                  keys_to_rotate:
-                    type: array
-                    items: {type: string}
-                  action: {type: string}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/credential-rotation/record:
-    post:
-      tags: [settings]
-      operationId: recordCredentialRotation
-      summary: Record that a listed credential was rotated (SET-05)
-      description: |
-        Needs `admin.settings` edit and a step-up, checked in the
-        database door `settings_credential_rotation_record`. Records the
-        rotation of one setting key after the admin rotated it in its
-        own door, so the health list closes; audit rows are never
-        touched. Answers the refreshed health list.
-      x-step-up: true
-      x-db-path: settings_credential_rotation_record
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [key]
-              properties:
-                key: {type: string, description: 'The setting key whose credential was rotated.'}
-                note: {type: string, description: 'Optional rotation note.'}
-      responses:
-        '200':
-          description: The refreshed health list.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [affected_rows, affected_count, keys_to_rotate, action]
-                properties:
-                  affected_rows:
-                    type: array
-                    items:
-                      type: object
-                      required: [audit_id, at, action, key]
-                      properties:
-                        audit_id: {type: integer}
-                        at: {type: string, format: date-time}
-                        action: {type: string}
-                        key: {type: string}
-                  affected_count: {type: integer}
-                  keys_to_rotate:
-                    type: array
-                    items: {type: string}
-                  action: {type: string}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/security/preflight:
-    get:
-      tags: [settings]
-      operationId: settingsSecurityPreflight
-      summary: Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
-      responses:
-        '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/dlp:
     get:
       tags: [settings]
@@ -45852,28 +45657,6 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/engine/keys:
-    get:
-      tags: [settings]
-      operationId: listSettingsEngineKeys
-      summary: Every registered settings key with labels, screen, owner and guard state (9999996)
-      description: |
-        Generated from settings_registry: key, group, kind, guarded, label_en, label_ar, section, screen, owner_door, scopes, sensitive. Needs `admin.settings` view. Read only.
-      responses:
-        '200': {description: The registered keys., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /settings/engine/coverage:
-    get:
-      tags: [settings]
-      operationId: getSettingsEngineCoverage
-      summary: Settings registry coverage counts and central-guard state (9999996)
-      description: |
-        Total, labelled, screened, guarded and owned registry keys, the central-guard trigger count on settings (one), unified domain rows and settings history rows. Needs `admin.settings` view. Read only.
-      responses:
-        '200': {description: The coverage counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/engine/search:
     get:
       tags: [settings]
@@ -74078,313 +73861,28 @@ paths:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
 
-  /trust/status:
+  /settings/engine/keys:
     get:
       tags: [settings]
-      operationId: trustStatus
-      summary: Conditional trust slices status (System Admin screen; sealed secrets never returned)
-      description: 0.15.12524. Key registry by purpose with key_version and rotation alerts, HSM/KMS/PKCS11 provider settings (off unless imposed), verifiable-credential and OAuth settings, and activation-secret presence flags only. No private key material, sealed secret, client secret or hash is returned.
+      operationId: listSettingsEngineKeys
+      summary: Every registered settings key with labels, screen, owner and guard state (9999996)
+      description: |
+        Generated from settings_registry: key, group, kind, guarded, label_en, label_ar, section, screen, owner_door, scopes, sensitive. Needs `admin.settings` view. Read only.
       responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustStatus'}}}}
+        '200': {description: The registered keys., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/keys:
-    post:
+  /settings/engine/coverage:
+    get:
       tags: [settings]
-      operationId: trustRegisterKey
-      summary: Register a trust key by purpose (System Admin)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}}}
+      operationId: getSettingsEngineCoverage
+      summary: Settings registry coverage counts and central-guard state (9999996)
+      description: |
+        Total, labelled, screened, guarded and owned registry keys, the central-guard trigger count on settings (one), unified domain rows and settings history rows. Needs `admin.settings` view. Read only.
       responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRecord'}}}}
+        '200': {description: The coverage counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/keys/rotate:
-    post:
-      tags: [settings]
-      operationId: trustRotateKey
-      summary: Rotate a trust key to a new key_version (System Admin, fail-closed probe first)
-      description: Probes the new external key live before any change; on failure nothing changes and there is no local fallback while imposed. The previous active key becomes verify-only for the overlap; key_version increases monotonically per purpose.
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRotateInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRotated'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/keys/revoke:
-    post:
-      tags: [settings]
-      operationId: trustRevokeKey
-      summary: Revoke a trust key (System Admin)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRevokeInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRevoked'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/oauth/clients:
-    post:
-      tags: [settings]
-      operationId: trustCreateOAuthClient
-      summary: Create an OAuth service client (System Admin)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientCreated'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/oauth/clients/revoke:
-    post:
-      tags: [settings]
-      operationId: trustRevokeOAuthClient
-      summary: Revoke an OAuth service client (System Admin)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientRevokeInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientRevoked'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/oauth/token:
-    post:
-      tags: [settings]
-      operationId: trustOAuthToken
-      summary: OAuth client-credentials token
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTokenInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthToken'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/oauth/test:
-    post:
-      tags: [settings]
-      operationId: testTrustOAuth
-      summary: Live OAuth token-signing test (System Admin)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTestInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTestResult'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/devices/revoke:
-    post:
-      tags: [settings]
-      operationId: trustRevokeDevice
-      summary: Revoke a mobile device (System Admin)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceRevokeInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceRevoked'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/devices/wipe-report:
-    post:
-      tags: [settings]
-      operationId: trustDeviceWipeReport
-      summary: Report a revoked device wipe
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceWipeReportInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceWipeReported'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/settings:
-    post:
-      tags: [settings]
-      operationId: saveTrustSettings
-      summary: Save trust activation settings (System Admin; test-before-activation gate)
-      description: Activation is OFF by default in settings_registry (trust.key_provider imposed=false). Sealed secret fields are write-only, never returned; imposing a provider probes every external purpose first and refuses the whole save on failure.
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustSettingsInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustStatus'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/key-provider/test:
-    post:
-      tags: [settings]
-      operationId: testTrustKeyProvider
-      summary: Live HSM/KMS/PKCS11 connection test (System Admin)
-      description: Draft provider/key_id/endpoint/key_version/secret from the screen or the stored ones; testing never imposes the provider and never returns the secret.
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyProviderTestInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyProviderTestResult'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/seal/setup:
-    post:
-      operationId: trustSealSetup
-      summary: Create the one screen-passphrase seal vault
-      responses:
-        '200': {description: Vault created}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/seal/unlock:
-    post:
-      operationId: trustSealUnlock
-      summary: Unlock the seal vault (key held in memory only)
-      responses:
-        '200': {description: Unlocked}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/seal/lock:
-    post:
-      operationId: trustSealLock
-      summary: Lock the seal vault
-      responses:
-        '200': {description: Locked}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/seal/rewrap:
-    post:
-      tags: [settings]
-      operationId: trustSealRewrap
-      summary: Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
-      responses:
-        '200': {description: 'Re-wrap results with KEK metadata only.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-  /trust/secrets/wipe:
-    post:
-      tags: [settings]
-      operationId: wipeTrustSecret
-      summary: Wipe a sealed trust secret and deactivate its slice (System Admin)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustSecretWipeInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustSecretWiped'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/vc/issue:
-    post:
-      tags: [settings]
-      operationId: issueTrustVc
-      summary: Issue a verifiable credential (System Admin)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcIssueInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcIssued'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/vc/verify:
-    post:
-      tags: [settings]
-      operationId: verifyTrustVc
-      summary: Verify a verifiable credential
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcVerifyInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcVerdict'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /trust/vc/test:
-    post:
-      tags: [settings]
-      operationId: testTrustVc
-      summary: Live verifiable-credential test (System Admin)
-      requestBody:
-        required: true
-        content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestInput'}}}
-      responses:
-        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestResult'}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/privacy/requests/{id}/transition:
-    post:
-      tags: [settings]
-      operationId: postSettingsPrivacyRequestsIdTransition
-      summary: Dsr transition (/settings/privacy/requests/{id}/transition)
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: {type: string}
-      requestBody:
-        required: false
-        content: {application/json: {schema: {type: object, additionalProperties: true}}}
-      responses:
-        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/siem-export/test:
-    post:
-      tags: [settings]
-      operationId: postSettingsSiemExportTest
-      summary: Siem test (/settings/siem-export/test)
-      requestBody:
-        required: false
-        content: {application/json: {schema: {type: object, additionalProperties: true}}}
-      responses:
-        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/system-health/governance-dispatch:
-    post:
-      tags: [settings]
-      operationId: postSettingsSystemHealthGovernanceDispatch
-      summary: Governance dispatch (/settings/system-health/governance-dispatch)
-      requestBody:
-        required: false
-        content: {application/json: {schema: {type: object, additionalProperties: true}}}
-      responses:
-        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/system-health/partition-maintain:
-    post:
-      tags: [settings]
-      operationId: postSettingsSystemHealthPartitionMaintain
-      summary: Partition maintain (/settings/system-health/partition-maintain)
-      requestBody:
-        required: false
-        content: {application/json: {schema: {type: object, additionalProperties: true}}}
-      responses:
-        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/updater/config:
     get:
       operationId: updaterRemoteConfig
@@ -74788,7 +74286,500 @@ paths:
               schema: {$ref: '#/components/schemas/MarketplacePackageTranslations'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-
+  /settings/system-health/processes:
+    get:
+      tags: [settings]
+      operationId: getSystemHealthProcesses
+      summary: Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+      x-db-path: worker_instances_json
+      responses:
+        '200': {description: The system-health census., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/system-health/replication:
+    get:
+      tags: [settings]
+      operationId: getSystemHealthReplication
+      summary: Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+      x-db-path: replication_status_json
+      responses:
+        '200': {description: Replication status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/release-signing:
+    get:
+      tags: [settings]
+      operationId: getReleaseSigning
+      summary: Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+      x-db-path: admin_save_setting
+      responses:
+        '200': {description: Release-signing settings and verdict., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReleaseSigning
+      summary: Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/siem-export:
+    get:
+      tags: [settings]
+      operationId: getSiemExport
+      summary: SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+      x-db-path: siem_cursor_json
+      responses:
+        '200': {description: SIEM state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSiemExport
+      summary: Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/privacy/requests:
+    get:
+      tags: [settings]
+      operationId: listPrivacyRequests
+      summary: Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+      x-db-path: dsr_list_json
+      responses:
+        '200': {description: Requests and map., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createPrivacyRequest
+      summary: Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+      x-step-up: true
+      x-db-path: dsr_create
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/privacy/requests/{id}/transition:
+    post:
+      tags: [settings]
+      operationId: postSettingsPrivacyRequestsIdTransition
+      summary: Dsr transition (/settings/privacy/requests/{id}/transition)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/siem-export/test:
+    post:
+      tags: [settings]
+      operationId: postSettingsSiemExportTest
+      summary: Siem test (/settings/siem-export/test)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/system-health/governance-dispatch:
+    post:
+      tags: [settings]
+      operationId: postSettingsSystemHealthGovernanceDispatch
+      summary: Governance dispatch (/settings/system-health/governance-dispatch)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/system-health/partition-maintain:
+    post:
+      tags: [settings]
+      operationId: postSettingsSystemHealthPartitionMaintain
+      summary: Partition maintain (/settings/system-health/partition-maintain)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/status:
+    get:
+      tags: [settings]
+      operationId: trustStatus
+      summary: Conditional trust slices status (System Admin screen; sealed secrets never returned)
+      description: 0.15.12524. Key registry by purpose with key_version and rotation alerts, HSM/KMS/PKCS11 provider settings (off unless imposed), verifiable-credential and OAuth settings, and activation-secret presence flags only. No private key material, sealed secret, client secret or hash is returned.
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustStatus'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/keys:
+    post:
+      tags: [settings]
+      operationId: trustRegisterKey
+      summary: Register a trust key by purpose (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRecord'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/keys/rotate:
+    post:
+      tags: [settings]
+      operationId: trustRotateKey
+      summary: Rotate a trust key to a new key_version (System Admin, fail-closed probe first)
+      description: Probes the new external key live before any change; on failure nothing changes and there is no local fallback while imposed. The previous active key becomes verify-only for the overlap; key_version increases monotonically per purpose.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRotateInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRotated'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/keys/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeKey
+      summary: Revoke a trust key (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRevokeInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRevoked'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/clients:
+    post:
+      tags: [settings]
+      operationId: trustCreateOAuthClient
+      summary: Create an OAuth service client (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientCreated'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/clients/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeOAuthClient
+      summary: Revoke an OAuth service client (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientRevokeInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientRevoked'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/token:
+    post:
+      tags: [settings]
+      operationId: trustOAuthToken
+      summary: OAuth client-credentials token
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTokenInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthToken'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/oauth/test:
+    post:
+      tags: [settings]
+      operationId: testTrustOAuth
+      summary: Live OAuth token-signing test (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTestInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTestResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/devices/revoke:
+    post:
+      tags: [settings]
+      operationId: trustRevokeDevice
+      summary: Revoke a mobile device (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceRevokeInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceRevoked'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/devices/wipe-report:
+    post:
+      tags: [settings]
+      operationId: trustDeviceWipeReport
+      summary: Report a revoked device wipe
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceWipeReportInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceWipeReported'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/settings:
+    post:
+      tags: [settings]
+      operationId: saveTrustSettings
+      summary: Save trust activation settings (System Admin; test-before-activation gate)
+      description: Activation is OFF by default in settings_registry (trust.key_provider imposed=false). Sealed secret fields are write-only, never returned; imposing a provider probes every external purpose first and refuses the whole save on failure.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustSettingsInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustStatus'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/key-provider/test:
+    post:
+      tags: [settings]
+      operationId: testTrustKeyProvider
+      summary: Live HSM/KMS/PKCS11 connection test (System Admin)
+      description: Draft provider/key_id/endpoint/key_version/secret from the screen or the stored ones; testing never imposes the provider and never returns the secret.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyProviderTestInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyProviderTestResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/seal/setup:
+    post:
+      operationId: trustSealSetup
+      summary: Create the one screen-passphrase seal vault
+      responses:
+        '200': {description: Vault created}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/seal/unlock:
+    post:
+      operationId: trustSealUnlock
+      summary: Unlock the seal vault (key held in memory only)
+      responses:
+        '200': {description: Unlocked}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/seal/lock:
+    post:
+      operationId: trustSealLock
+      summary: Lock the seal vault
+      responses:
+        '200': {description: Locked}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/seal/rewrap:
+    post:
+      tags: [settings]
+      operationId: trustSealRewrap
+      summary: Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], additionalProperties: false, properties: {reason: {type: string, minLength: 3, maxLength: 500}}}
+      responses:
+        '200': {description: 'Re-wrap results with KEK metadata only.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /trust/secrets/wipe:
+    post:
+      tags: [settings]
+      operationId: wipeTrustSecret
+      summary: Wipe a sealed trust secret and deactivate its slice (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustSecretWipeInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustSecretWiped'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/vc/issue:
+    post:
+      tags: [settings]
+      operationId: issueTrustVc
+      summary: Issue a verifiable credential (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcIssueInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcIssued'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/vc/verify:
+    post:
+      tags: [settings]
+      operationId: verifyTrustVc
+      summary: Verify a verifiable credential
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcVerifyInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcVerdict'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /trust/vc/test:
+    post:
+      tags: [settings]
+      operationId: testTrustVc
+      summary: Live verifiable-credential test (System Admin)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestInput'}}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestResult'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/credential-rotation-health:
+    get:
+      tags: [settings]
+      operationId: getCredentialRotationHealth
+      summary: Settings audit rows still carrying an unmasked credential (SET-05)
+      description: |
+        Needs `admin.settings` view, checked in the database door
+        `settings_credential_rotation_status`. Lists audit id, time and
+        setting key only (never a value) for rows written before the
+        masking repair, plus the keys an admin must rotate in their own
+        doors. Audit rows are never rewritten.
+      x-db-path: settings_credential_rotation_status
+      responses:
+        '200':
+          description: Affected audit rows and the keys to rotate.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [affected_rows, affected_count, keys_to_rotate, action]
+                properties:
+                  affected_rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [audit_id, at, action, key]
+                      properties:
+                        audit_id: {type: integer}
+                        at: {type: string, format: date-time}
+                        action: {type: string}
+                        key: {type: string}
+                  affected_count: {type: integer}
+                  keys_to_rotate:
+                    type: array
+                    items: {type: string}
+                  action: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/credential-rotation/record:
+    post:
+      tags: [settings]
+      operationId: recordCredentialRotation
+      summary: Record that a listed credential was rotated (SET-05)
+      description: |
+        Needs `admin.settings` edit and a step-up, checked in the
+        database door `settings_credential_rotation_record`. Records the
+        rotation of one setting key after the admin rotated it in its
+        own door, so the health list closes; audit rows are never
+        touched. Answers the refreshed health list.
+      x-step-up: true
+      x-db-path: settings_credential_rotation_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key]
+              properties:
+                key: {type: string, description: 'The setting key whose credential was rotated.'}
+                note: {type: string, description: 'Optional rotation note.'}
+      responses:
+        '200':
+          description: The refreshed health list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [affected_rows, affected_count, keys_to_rotate, action]
+                properties:
+                  affected_rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [audit_id, at, action, key]
+                      properties:
+                        audit_id: {type: integer}
+                        at: {type: string, format: date-time}
+                        action: {type: string}
+                        key: {type: string}
+                  affected_count: {type: integer}
+                  keys_to_rotate:
+                    type: array
+                    items: {type: string}
+                  action: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/security/preflight:
+    get:
+      tags: [settings]
+      operationId: settingsSecurityPreflight
+      summary: Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
+      responses:
+        '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:
