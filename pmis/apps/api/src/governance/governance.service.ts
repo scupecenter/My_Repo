@@ -5,7 +5,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
-import { problems } from '../common/problem';
+import { ProblemException, problems } from '../common/problem';
 import { oneParam, type Query } from '../common/query';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
@@ -96,6 +96,13 @@ export class GovernanceService {
     await this.access.requireAdmin('settings', 'edit');
     const s = this.scope(scopeType, scopeId);
     await this.stepUp.require(auth);
+    if (etag !== null) {
+      const cur = await this.door.rawDoorR<GovernancePolicy>(
+        Prisma.sql`SELECT governance_policy_get(${s.type}::text, ${s.id}::uuid) AS r`);
+      if (cur.version !== etag) {
+        throw new ProblemException(412, 'precondition_failed', { detail: 'The governance policy changed since you read it. Reload and try again.' });
+      }
+    }
     return this.door.rawDoorR<GovernancePolicy>(
       Prisma.sql`SELECT governance_policy_save(${s.type}::text, ${s.id}::uuid, ${JSON.stringify(policy)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }

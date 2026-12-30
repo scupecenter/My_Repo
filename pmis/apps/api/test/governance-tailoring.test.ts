@@ -122,10 +122,11 @@ describe('governance tailoring (97032)', () => {
     const eff = await admin.api.call('get', `/projects/${projectId}/governance/effective`);
     expect(eff.body.project_board_mode).toBe('required_by_tier');
     expect(eff.body.source_map.project_board_mode).toBe('project');
-    const actorRow = await db.query('SELECT id FROM users LIMIT 1');
-    await db.query("SELECT set_config('app.actor_id', $1, false)", [actorRow.rows[0].id]);
-    await db.query("UPDATE pmo_change_requests SET status = 'approved', impact_jsonb = '[]'::jsonb WHERE id = $1", [changeId]);
-    const sealed = await admin.api.call('post', '/governance/evaluate-authority', { change_id: changeId });
+    const sealedId = (await db.query(
+      `INSERT INTO pmo_change_requests (code, board_id, portfolio_id, project_id, title, kind, description, status, impact_jsonb)
+       VALUES ($1, $2, $3, $4, 'Governance sealed change', 'cost', 'Sealed historical decision', 'approved', '[]'::jsonb) RETURNING id`,
+      [`GOVSEAL${projectId.slice(0, 6)}`.toUpperCase(), boardId, portfolioId, projectId])).rows[0].id;
+    const sealed = await admin.api.call('post', '/governance/evaluate-authority', { change_id: sealedId });
     expect(sealed.body.sealed).toBe(true);
     const decisions = await admin.api.call('get', `/governance/decisions/unified?project_id=${projectId}`);
     expect(decisions.status).toBe(200);
