@@ -303,6 +303,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | google_meet_meeting_links | KEEP | Google Meet link per Connect meeting (migration 99989): status, Google event id, Meet code and join link, error. Organisation record, never deleted by a reset. |
 | google_meet_connection_tests | KEEP | Recorded Google Meet connection tests (migration 99989): ok flag and detail. Evidence, never deleted by a reset. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| ext_integration_kinds | KEEP | External integration kind catalogue (migration 99999980): the governed kind list ext_integration_settings references. Organisation configuration, kept like ext_integration_settings. |
 | intfw_connections | KEEP | Generic integration connections (migration 9991): provider config and vault-encrypted secrets. Organisation configuration, off by default, like `ext_integration_settings`. |
 | intfw_events | LOG | Integration framework event journal (migration 9991): connection test, rotation and enable/disable outcomes. |
 | intfw_oauth_states | DELETE | Single-use OAuth state rows (migration 9991): transient, hashed, short-lived; wiped with a reset. |
