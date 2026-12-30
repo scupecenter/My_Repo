@@ -6,7 +6,6 @@ import { applyContext, jobContext } from '../common/context';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
-import { gated } from '../jobs/job-gate';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount,
   type FcmServiceAccount, type MobilePushData,
