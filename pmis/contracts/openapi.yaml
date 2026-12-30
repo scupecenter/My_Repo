@@ -74795,6 +74795,280 @@ paths:
         '200': {description: Effective config, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: No PMO view}
         '422': {description: Validation failed}
+  /settings/methodology:
+    get:
+      tags: [methodology]
+      summary: Methodology and Agile settings (settings view)
+      description: Returns the effective organization methodology configuration with its version for the Methodology and Agile settings screen.
+      operationId: getMethodologySettings
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+    put:
+      tags: [methodology]
+      summary: Save methodology and Agile settings (settings admin, reason, step-up, If-Match)
+      description: Saves default methodology, Scrum, Kanban WIP/swimlanes/service classes/SLA, Hybrid Fix/Flex, workflow scheme, required roles and opt-in local suggestions; syncs methodology.* keys and the org governance policy.
+      operationId: putMethodologySettings
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+  /projects/{id}/methodology/effective:
+    get:
+      tags: [methodology]
+      summary: Effective methodology config for one project (PMO view)
+      description: Resolves delivery methodology, inherited default and source, board config, handover mode, roles, missing required roles and visible tabs.
+      operationId: getProjectMethodologyEffective
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+  /projects/{id}/methodology:
+    put:
+      tags: [methodology]
+      summary: Save project delivery methodology (PMO edit, reason, step-up, If-Match)
+      description: Sets waterfall, scrum, kanban or hybrid plus board config and handover mode; switching after start follows settings.
+      operationId: putProjectMethodology
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+  /projects/{id}/agile/board:
+    get:
+      tags: [methodology]
+      summary: Agile board, sprints, releases and metrics for one project (PMO view)
+      description: Returns work items, sprints, releases, burndown, burnup, CFD, velocity, cycle and lead time, and WIP violations.
+      operationId: getProjectAgileBoard
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+  /projects/{id}/agile/work-items:
+    post:
+      tags: [methodology]
+      summary: Create an Agile work item (PMO edit, reason, step-up)
+      description: Creates a backlog or board item with optional sprint, release, parent, task and WBS links; Kanban WIP warn/block applies.
+      operationId: postProjectAgileWorkItem
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+  /projects/{id}/agile/work-items/{itemId}:
+    put:
+      tags: [methodology]
+      summary: Save an Agile work item incl. drag-drop move (PMO edit, reason, step-up, If-Match)
+      description: Updates status, board column, rank, sprint, assignee, points and due date; every change appends an immutable event.
+      operationId: putProjectAgileWorkItem
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+  /projects/{id}/agile/sprints:
+    post:
+      tags: [methodology]
+      summary: Create a sprint (PMO edit, reason, step-up)
+      description: Creates a planned or active sprint with goal, dates and capacity.
+      operationId: postProjectAgileSprint
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+  /projects/{id}/agile/sprints/{sprintId}:
+    put:
+      tags: [methodology]
+      summary: Save or close a sprint (PMO edit, reason, step-up, If-Match)
+      description: Closing snapshots velocity, rolls incomplete items over and drafts the retrospective.
+      operationId: putProjectAgileSprint
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: sprintId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+  /projects/{id}/agile/releases:
+    post:
+      tags: [methodology]
+      summary: Create a release (PMO edit, reason, step-up)
+      description: Creates a release linked to handover record, site and O&M workflow references.
+      operationId: postProjectAgileRelease
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+  /projects/{id}/agile/releases/{releaseId}:
+    put:
+      tags: [methodology]
+      summary: Save or transition a release (PMO edit, reason, step-up, If-Match)
+      description: Ready, released and handed_over transitions enforce Hybrid Fix/Flex tolerance and a real handover/O&M link.
+      operationId: putProjectAgileRelease
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: releaseId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+  /projects/{id}/methodology/roles:
+    post:
+      tags: [methodology]
+      summary: Assign a methodology role (PMO edit, reason, step-up)
+      description: Assigns product owner, scrum master, agile coach, release manager, kanban flow manager or stakeholder by user selection.
+      operationId: postProjectMethodologyRole
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+  /projects/{id}/methodology/roles/{roleId}:
+    delete:
+      tags: [methodology]
+      summary: Remove a methodology role (PMO edit, reason, step-up, If-Match)
+      description: Removes one methodology role assignment with a recorded reason.
+      operationId: deleteProjectMethodologyRole
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: roleId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+  /methodology/portfolio-rollup:
+    get:
+      tags: [methodology]
+      summary: Unified portfolio rollup by methodology (PMO view)
+      description: Counts projects, open and done items, remaining points and handed-over releases per waterfall, scrum, kanban and hybrid.
+      operationId: getMethodologyPortfolioRollup
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+  /projects/{id}/methodology/ai-suggestions:
+    post:
+      tags: [methodology]
+      summary: Local Human-in-the-Loop methodology suggestions (PMO view)
+      description: Opt-in deterministic local suggestions only; can_execute is always false and nothing changes state.
+      operationId: postProjectMethodologyAiSuggestions
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+  /projects/{id}/methodology/absence-coverage:
+    get:
+      tags: [methodology]
+      summary: Methodology role absence coverage (PMO view)
+      description: Reports absent required-role holders and their live absence-delegation cover.
+      operationId: getProjectMethodologyAbsenceCoverage
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
 components:
   securitySchemes:
     cookieAuth:

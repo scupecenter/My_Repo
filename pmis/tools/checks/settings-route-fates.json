@@ -513,6 +513,9 @@
     "GET /settings/governance/tailoring": {
       "fate": "ui"
     },
+    "GET /settings/methodology": {
+      "fate": "ui"
+    },
     "GET /settings/goals": {
       "fate": "ui"
     },
@@ -2139,6 +2142,9 @@
       "fate": "ui"
     },
     "PUT /settings/governance/tailoring": {
+      "fate": "ui"
+    },
+    "PUT /settings/methodology": {
       "fate": "ui"
     },
     "PUT /settings/health-checks": {

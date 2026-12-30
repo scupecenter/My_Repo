@@ -98,6 +98,7 @@ export function ProjectInitiationPanel() {
     mandateSource: '', problem: '', options: '', benefits: '', costs: '', risks: '',
     assumptions: '', purpose: '', scopeIn: '', scopeOut: '', deliverables: '',
     evidenceRef: '', traceRefs: '', pmoMode: 'controlling',
+    deliveryMethodology: 'waterfall', handoverMode: 'standard',
   });
   useUnsavedGuard({ scope: 'pages', dirty: Object.values(form).some((v) => v.trim() !== '' && !['delivery', 'large', 'high', 'controlling'].includes(v)), label: 'Project initiation' });
   const [assignments, setAssignments] = useState<AssignmentDraft[]>([
@@ -165,7 +166,9 @@ export function ProjectInitiationPanel() {
   } : undefined;
   const payload = useMemo(() => ({
     identity: { code: form.code, nameEn: form.nameEn, nameAr: form.nameAr, type: form.type,
-      size: form.size, risk: form.risk, externalDelivery: assignments.some((a) => a.roleCode === 'contractor') },
+      size: form.size, risk: form.risk, deliveryMethodology: form.deliveryMethodology,
+      handoverMode: form.handoverMode,
+      externalDelivery: assignments.some((a) => a.roleCode === 'contractor') },
     mandate: { source: form.mandateSource, appointedExecutiveId: primarySponsor,
       projectTolerances: { costPct: 10, scheduleDays: 30, benefitShortfallPct: 10 } },
     businessCase: { problem: form.problem, options: form.options.split(',').filter(Boolean),
@@ -283,6 +286,21 @@ export function ProjectInitiationPanel() {
             <Select className="input mt-1 block w-full" data-testid="init-pmo-mode" value={form.pmoMode}
               onChange={(e) => setForm({ ...form, pmoMode: e.target.value })}>
               {['supportive', 'controlling', 'directive', 'strategic'].map((x) => <option key={x}>{x}</option>)}
+            </Select></label>
+          <label className="block text-sm">{L('Delivery methodology', 'منهجية التسليم')}
+            <Select className="input mt-1 block w-full" data-testid="init-methodology" value={form.deliveryMethodology}
+              onChange={(e) => setForm({ ...form, deliveryMethodology: e.target.value })}>
+              <option value="waterfall">{L('Waterfall (MS1-MS10)', 'الشلال (MS1-MS10)')}</option>
+              <option value="scrum">{L('Scrum', 'سكرم')}</option>
+              <option value="kanban">{L('Kanban', 'كانبان')}</option>
+              <option value="hybrid">{L('Hybrid (stage gates + Agile)', 'الهجين (بوابات مراحل + أجايل)')}</option>
+            </Select></label>
+          <label className="block text-sm">{L('Handover mode', 'وضع التسليم')}
+            <Select className="input mt-1 block w-full" data-testid="init-handover-mode" value={form.handoverMode}
+              onChange={(e) => setForm({ ...form, handoverMode: e.target.value })}>
+              <option value="standard">{L('Standard', 'قياسي')}</option>
+              <option value="agile_release">{L('Agile release', 'إصدار أجايل')}</option>
+              <option value="hybrid_stage_gate">{L('Hybrid stage gate', 'بوابة مرحلة هجينة')}</option>
             </Select></label>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">

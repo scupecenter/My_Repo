@@ -49,6 +49,8 @@ const policyBody = z.object({
   minor_change_max_days: z.number().int().nonnegative().nullable().optional(),
   prevent_silent_approval: z.boolean().nullable().optional(),
   audit_reason_required: z.boolean().nullable().optional(),
+  default_methodology: z.enum(['waterfall', 'scrum', 'kanban', 'hybrid']).nullable().optional(),
+  methodology_config: z.record(z.string(), z.unknown()).nullable().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 const simulateBody = z.object({

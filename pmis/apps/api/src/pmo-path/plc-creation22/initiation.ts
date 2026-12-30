@@ -544,6 +544,20 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
   for (const [field, label] of [['code', 'project code'], ['nameEn', 'English name'], ['type', 'project type'], ['size', 'project size'], ['risk', 'project risk']] as const) {
     if (!str(identity[field])) add('identity_missing', 'identity', field, 'project_manager', `Missing ${label}.`, `ينقص ${label}.`);
   }
+  // Multi-methodology (97033): the creation selection persists to
+  // projects.delivery_methodology on approval; absent means waterfall.
+  if (identity.deliveryMethodology !== undefined
+    && !['waterfall', 'scrum', 'kanban', 'hybrid'].includes(str(identity.deliveryMethodology))) {
+    add('methodology_invalid', 'identity', 'deliveryMethodology', 'project_manager',
+      'Delivery methodology must be waterfall, scrum, kanban or hybrid.',
+      'منهجية التسليم يجب أن تكون waterfall أو scrum أو kanban أو hybrid.');
+  }
+  if (identity.handoverMode !== undefined
+    && !['standard', 'agile_release', 'hybrid_stage_gate'].includes(str(identity.handoverMode))) {
+    add('handover_mode_invalid', 'identity', 'handoverMode', 'project_manager',
+      'Handover mode must be standard, agile_release or hybrid_stage_gate.',
+      'وضع التسليم يجب أن يكون standard أو agile_release أو hybrid_stage_gate.');
+  }
   const byRole = (code: string) => assignments.filter((a) => str(a.roleCode) === code && str(a.userId));
   const primarySponsors = assignments.filter((a) => ['executive_sponsor'].includes(str(a.roleCode)) && bool(a.isPrimary) && str(a.userId));
   const sponsors = assignments.filter((a) => ['executive_sponsor', 'sponsor'].includes(str(a.roleCode)) && str(a.userId));

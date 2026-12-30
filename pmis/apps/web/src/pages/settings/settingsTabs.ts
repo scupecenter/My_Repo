@@ -32,7 +32,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Integration (spec erp-linkage, PR-B): the configuration of every ERP link; all sections System Admin or a delegate of admin.integrations
   { key: 'integration', sections: [{ key: 'global', adminOnly: true }, { key: 'links', adminOnly: true }, { key: 'templates', adminOnly: true }, { key: 'identities', adminOnly: true }, { key: 'ownership', adminOnly: true }, { key: 'mapping', adminOnly: true }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
-  { key: 'pmo', sections: [{ key: 'overview' }, { key: 'export' }, { key: 'allocation' }, { key: 'reports' }, { key: 'advanced' }, { key: 'cycle', adminOnly: true }] },
+  { key: 'pmo', sections: [{ key: 'overview' }, { key: 'export' }, { key: 'allocation' }, { key: 'reports' }, { key: 'advanced' }, { key: 'cycle', adminOnly: true }, { key: 'methodology-agile', adminOnly: true }] },
     // AI foundation (1661): one tab, one page; the page itself blocks anyone without the `ai` edit right (aiset.blocked).
   { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
   { key: 'access', sections: [] },
