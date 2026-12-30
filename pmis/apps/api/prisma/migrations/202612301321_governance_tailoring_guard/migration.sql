@@ -49,8 +49,8 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     GRANT SELECT ON public.v_governance_decisions_unified TO sham_definer;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    GRANT SELECT ON public.v_governance_decisions_unified TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT ON public.v_governance_decisions_unified TO sham_definer;
   END IF;
 END $$;
 
@@ -196,17 +196,17 @@ DO $$ DECLARE f text; BEGIN
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
     END IF;
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
     END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION public.governance_decisions_unified(text,uuid,int),
-      public.steering_project_board_link(text,uuid,uuid,text) TO sham_app, pmis_app;
-  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      public.steering_project_board_link(text,uuid,uuid,text) TO sham_app, sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION public.governance_decisions_unified(text,uuid,int),
-      public.steering_project_board_link(text,uuid,uuid,text) TO pmis_app;
+      public.steering_project_board_link(text,uuid,uuid,text) TO sham_app;
   END IF;
 END $$;
 
@@ -235,7 +235,7 @@ END $$;
 DO $$
 DECLARE r text;
 BEGIN
-  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'pmis_reset_owner'] LOOP
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'sham_reset_owner'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT SELECT, UPDATE ON public.governance_scope_policies TO %I', r);
     END IF;
