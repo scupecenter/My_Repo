@@ -66,7 +66,7 @@ export interface AgileRelease {
   site_id: string | null; om_workflow_ref: string | null;
   governance_decision_ref: string | null; scope_change_percent: number; version: number;
 }
-export interface MethodologyEffective {
+interface MethodologyEffective {
   project_id: string; code: string; delivery_methodology: Methodology;
   inherited_default_methodology: Methodology; methodology_source: string;
   handover_mode: string; version: number; config: MethodologyConfig;
@@ -155,7 +155,7 @@ export function useMethodologyAi(projectId: string) {
   });
 }
 
-export interface FlowMetrics {
+interface FlowMetrics {
   window_days: number;
   lead_cycle: { done_items: number; avg_lead_hours: number | null;
     median_lead_hours: number | null; p85_lead_hours: number | null;
@@ -175,7 +175,7 @@ export interface FlowMetrics {
     capacity_points: number; committed_points: number; done_points: number;
     utilization_percent: number | null; over_capacity: boolean } | null;
 }
-export interface HybridRollup {
+interface HybridRollup {
   auto_rollup: boolean; agile_track_weight_percent: number;
   combined_progress_percent: number | null;
   agile_track: { total_weight: number; done_weight: number;
@@ -185,12 +185,4 @@ export interface HybridRollup {
     linked_excluded_from_track: number };
   links: { work_item_id: string; title: string; status: string;
     wbs_code: string | null; task_state: string | null }[];
-}
-export function useFlowMetrics(projectId: string, enabled: boolean) {
-  return useQuery({ queryKey: ['agile-flow-metrics', projectId], enabled,
-    queryFn: () => api.get<FlowMetrics>(`/projects/${projectId}/agile/flow-metrics`) });
-}
-export function useHybridRollup(projectId: string, enabled: boolean) {
-  return useQuery({ queryKey: ['methodology-hybrid-rollup', projectId], enabled,
-    queryFn: () => api.get<HybridRollup>(`/projects/${projectId}/methodology/hybrid-rollup`) });
 }

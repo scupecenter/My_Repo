@@ -4,13 +4,13 @@ import { api, type ApiError } from './client';
 /** Methodology linkage/automation (202612302015) client: ceremonies over
  * Connect meetings, human-confirmed outputs, PAC/DLP/FAC handover batches
  * with custody transfers, and the live methodology-aware report. */
-export interface CeremonyLink {
+interface CeremonyLink {
   id: string; project_id: string; meeting_id: string; ceremony_kind: string;
   methodology: string; sprint_id: string | null; release_id: string | null;
   gate_code: string | null; status: string; version: number;
   meeting_title: string; starts_at: string; ends_at: string; meeting_status: string;
 }
-export interface CeremonyOutput {
+interface CeremonyOutput {
   id: string; ceremony_link_id: string; project_id: string; output_kind: string;
   title: string; body: string; owner_id: string; due_at: string;
   status: 'proposed' | 'confirmed' | 'converted' | 'rejected';
@@ -18,18 +18,18 @@ export interface CeremonyOutput {
   converted_id: string | null; converted_ref: string | null;
   owner_absent: boolean; delegate_user_id: string | null; version: number;
 }
-export interface HandoverBatch {
+interface HandoverBatch {
   id: string; project_id: string; release_id: string | null; site_id: string | null;
   batch_code: string; acceptance_stage: 'pac' | 'dlp' | 'fac'; status: string;
   owner_id: string; due_at: string; om_workflow_ref: string | null;
   governance_decision_ref: string | null; handed_over_at: string | null;
   custody_total: number; custody_accepted: number; version: number;
 }
-export interface CustodyTransfer {
+interface CustodyTransfer {
   id: string; handover_batch_id: string; from_user_id: string; to_user_id: string;
   asset_ref: string; status: string; accepted_by: string | null; version: number;
 }
-export interface ProjectLinkage {
+interface ProjectLinkage {
   project_id: string; delivery_methodology: string;
   config: Record<string, unknown>;
   governance: { ccb_mode: string | null; project_board_id: string | null;
@@ -46,14 +46,14 @@ export interface LinkageReportRow {
   handed_over_releases: number; ceremonies: number; outputs_proposed: number;
   outputs_converted: number; handover_open: number; handover_done: number;
 }
-export interface LinkageReport {
+interface LinkageReport {
   generated_at: string; total_projects: number; counted_projects: number;
   double_counted: number; by_methodology: LinkageReportRow[];
   unassigned_projects: number;
   ai: { provider: 'local'; can_execute: false; human_in_the_loop: true; air_gapped_safe: true };
 }
 
-export const linkageKeys = {
+const linkageKeys = {
   project: (id: string) => ['methodology-linkage', id] as const,
   report: (id: string) => ['methodology-linkage-report', id] as const,
 };
