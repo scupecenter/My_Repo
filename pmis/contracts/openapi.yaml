@@ -75377,6 +75377,416 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /launch-scenarios:
+    get:
+      tags: [launch-scenarios]
+      operationId: getLaunchScenarios
+      summary: Launch (/launch-scenarios)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [launch-scenarios]
+      operationId: postLaunchScenarios
+      summary: Launch save (/launch-scenarios)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /launch-scenarios/compare:
+    get:
+      tags: [launch-scenarios]
+      operationId: getLaunchScenariosCompare
+      summary: Launch compare (/launch-scenarios/compare)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /launch-scenarios/wave-readiness:
+    get:
+      tags: [launch-scenarios]
+      operationId: getLaunchScenariosWaveReadiness
+      summary: Wave (/launch-scenarios/wave-readiness)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /me/day/pmo:
+    get:
+      tags: [me]
+      operationId: getMeDayPmo
+      summary: My day (/me/day/pmo)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/payment-milestones:
+    get:
+      tags: [pmo-finance]
+      operationId: getPmoFinancePaymentMilestones
+      summary: Milestones (/pmo-finance/payment-milestones)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-register-templates/content:
+    get:
+      tags: [pmo-register-templates]
+      operationId: getPmoRegisterTemplatesContent
+      summary: Content (/pmo-register-templates/content)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [pmo-register-templates]
+      operationId: postPmoRegisterTemplatesContent
+      summary: Content save (/pmo-register-templates/content)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/templates:
+    get:
+      tags: [pmo-wbs]
+      operationId: getPmoWbsTemplates
+      summary: Templates (/pmo-wbs/templates)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/demands/intake-capacity:
+    get:
+      tags: [pmo]
+      operationId: getPmoDemandsIntakeCapacity
+      summary: Capacity (/pmo/demands/intake-capacity)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/demands/project-queue:
+    get:
+      tags: [pmo]
+      operationId: getPmoDemandsProjectQueue
+      summary: Queue (/pmo/demands/project-queue)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/stage-gates/presets:
+    get:
+      tags: [pmo]
+      operationId: getPmoStageGatesPresets
+      summary: Presets (/pmo/stage-gates/presets)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /projects/{id}/orchestration-readiness:
+    get:
+      tags: [projects]
+      operationId: getProjectsIdOrchestrationReadiness
+      summary: Readiness (/projects/{id}/orchestration-readiness)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/activation-check/{key}:
+    get:
+      tags: [settings]
+      operationId: getSettingsActivationCheckKey
+      summary: Check (/settings/activation-check/{key})
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/activation-packs:
+    get:
+      tags: [settings]
+      operationId: getSettingsActivationPacks
+      summary: Packs (/settings/activation-packs)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/activation-packs/{code}/preview:
+    get:
+      tags: [settings]
+      operationId: getSettingsActivationPacksCodePreview
+      summary: Preview (/settings/activation-packs/{code}/preview)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/dashboard-evm:
+    get:
+      tags: [settings]
+      operationId: getSettingsDashboardEvm
+      summary: Evm (/settings/dashboard-evm)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/dashboard-evm/{site}:
+    get:
+      tags: [settings]
+      operationId: getSettingsDashboardEvmSite
+      summary: Evm site (/settings/dashboard-evm/{site})
+      parameters:
+        - name: site
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/health-states:
+    get:
+      tags: [settings]
+      operationId: getSettingsHealthStates
+      summary: Health (/settings/health-states)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/label-gaps:
+    get:
+      tags: [settings]
+      operationId: getSettingsLabelGaps
+      summary: Label gaps (/settings/label-gaps)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-fold:
+    get:
+      tags: [settings]
+      operationId: getSettingsRegisterFold
+      summary: Fold (/settings/register-fold)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/specialist-surfaces:
+    get:
+      tags: [settings]
+      operationId: getSettingsSpecialistSurfaces
+      summary: Specialist (/settings/specialist-surfaces)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/system-values/engines:
+    get:
+      tags: [settings]
+      operationId: getSettingsSystemValuesEngines
+      summary: Engines (/settings/system-values/engines)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /launch-scenarios/{code}/approve:
+    post:
+      tags: [launch-scenarios]
+      operationId: postLaunchScenariosCodeApprove
+      summary: Launch approve (/launch-scenarios/{code}/approve)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /launch-scenarios/{code}/promote:
+    post:
+      tags: [launch-scenarios]
+      operationId: postLaunchScenariosCodePromote
+      summary: Launch promote (/launch-scenarios/{code}/promote)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-finance/payment-milestones/{nodeId}/{action}:
+    post:
+      tags: [pmo-finance]
+      operationId: postPmoFinancePaymentMilestonesNodeidAction
+      summary: Milestone (/pmo-finance/payment-milestones/{nodeId}/{action})
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema: {type: string}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/{site}/apply-template:
+    post:
+      tags: [pmo-wbs]
+      operationId: postPmoWbsSiteApplyTemplate
+      summary: Apply template (/pmo-wbs/{site}/apply-template)
+      parameters:
+        - name: site
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/demands/{id}/create-project:
+    post:
+      tags: [pmo]
+      operationId: postPmoDemandsIdCreateProject
+      summary: Create now (/pmo/demands/{id}/create-project)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/activation-packs/runs/{id}/undo:
+    post:
+      tags: [settings]
+      operationId: postSettingsActivationPacksRunsIdUndo
+      summary: Undo (/settings/activation-packs/runs/{id}/undo)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/activation-packs/{code}/apply:
+    post:
+      tags: [settings]
+      operationId: postSettingsActivationPacksCodeApply
+      summary: Apply (/settings/activation-packs/{code}/apply)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/health-states/run:
+    post:
+      tags: [settings]
+      operationId: postSettingsHealthStatesRun
+      summary: Health run (/settings/health-states/run)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/system-values/signing-key:
+    post:
+      tags: [settings]
+      operationId: postSettingsSystemValuesSigningKey
+      summary: Signing key (/settings/system-values/signing-key)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:

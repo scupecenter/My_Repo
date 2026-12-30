@@ -508,7 +508,8 @@
       "pmo-features",
       "pmo-governance",
       "pmo-integration",
-      "pmo14"
+      "pmo14",
+      "pmo-tail"
     ],
     "risk": [
       "pmo-predictive",

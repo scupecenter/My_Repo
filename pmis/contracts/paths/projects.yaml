@@ -102,3 +102,19 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2618
+  /projects/{id}/orchestration-readiness:
+    get:
+      tags: [projects]
+      operationId: getProjectsIdOrchestrationReadiness
+      summary: Readiness (/projects/{id}/orchestration-readiness)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

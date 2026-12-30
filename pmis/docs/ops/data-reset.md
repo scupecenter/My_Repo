@@ -1078,3 +1078,11 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
   initiation settings in `plc22.creation` are KEEP.
 - pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.
 | settings_transfer_log | LOG | Carrier #4541 table: append-only operational log, kept by a reset. |
+| pmo_gate_presets | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| pmo_content_library | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| wbs_template_nodes | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| wbs_templates | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| activation_pack_items | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| activation_packs | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
+| pmo_milestone_ledger_links | DELETE | Carrier #4542 table: project data, deleted with the sites part. |

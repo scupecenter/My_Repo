@@ -98,7 +98,6 @@ const schema = z.object({
   // targets, comma-separated. Operator-owned on purpose: an admin-editable
   // setting would let a settings writer widen the SSRF boundary.
   MAIL_HOST_ALLOWLIST: z.string().optional(),
-  ASK_MODEL_HOST_ALLOWLIST: z.string().optional(),
   APP_BASE_URL: z.string().optional(),
   APP_URL: z.string().optional(),
   // The chain heads of the nightly integrity check are appended here (Q171): keep it outside the database and copy it off the server.
@@ -211,8 +210,6 @@ export interface AppConfig {
   appBaseUrl?: string;
   /** Exact private/on-prem mail hosts the operator allowlisted (MAIL_HOST_ALLOWLIST). */
   mailHostAllowlist?: string[];
-  /** Exact private/on-prem Ask model hosts the operator allowlisted (ASK_MODEL_HOST_ALLOWLIST). */
-  askModelHostAllowlist?: string[];
   /** Directory of the external anchor files of the integrity check. */
   anchorDir?: string;
   /** systemd credentials directory (CREDENTIALS_DIRECTORY), for the systemd-credential KEK provider. */
@@ -415,7 +412,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
     credentialsDirectory: v.CREDENTIALS_DIRECTORY && v.CREDENTIALS_DIRECTORY.trim() !== '' ? v.CREDENTIALS_DIRECTORY.trim() : undefined,
     mailHostAllowlist: hostList(v.MAIL_HOST_ALLOWLIST),
-    askModelHostAllowlist: hostList(v.ASK_MODEL_HOST_ALLOWLIST),
     trustAnchors: {
       vendorPublicKeyPem: v.VENDOR_PUBLIC_KEY_PEM,
       vendorPublicKeyPath: v.VENDOR_PUBLIC_KEY_PATH,
@@ -440,3 +436,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+
+/** SET-18: the environment list is generated from the schema above, so System
+ *  health can never drift from what the server actually reads. Bootstrap-only
+ *  values stay in the environment; operating values live in Settings. */
+export const ENV_SCHEMA_KEYS: string[] = Object.keys(schema.shape).sort();
+export const BOOTSTRAP_ENV_KEYS = [
+  'DATABASE_URL', 'PMIS_CONTEXT_KEY', 'FILE_ENC_KEY', 'STORAGE_PATH', 'PROCESS_ROLE',
+] as const;
+/** system.public_url (Settings) wins; the server value is the fallback. */
+export function resolvePublicUrl(settingsValue: unknown, config: AppConfig): string | undefined {
+  const fromSettings = typeof settingsValue === 'string' ? settingsValue.trim().replace(/\/+$/, '') : '';
+  return fromSettings || config.appBaseUrl;
+}

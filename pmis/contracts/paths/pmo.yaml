@@ -9245,3 +9245,55 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+# arc20-order: 2615
+  /pmo/demands/intake-capacity:
+    get:
+      tags: [pmo]
+      operationId: getPmoDemandsIntakeCapacity
+      summary: Capacity (/pmo/demands/intake-capacity)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2616
+  /pmo/demands/project-queue:
+    get:
+      tags: [pmo]
+      operationId: getPmoDemandsProjectQueue
+      summary: Queue (/pmo/demands/project-queue)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2617
+  /pmo/stage-gates/presets:
+    get:
+      tags: [pmo]
+      operationId: getPmoStageGatesPresets
+      summary: Presets (/pmo/stage-gates/presets)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2633
+  /pmo/demands/{id}/create-project:
+    post:
+      tags: [pmo]
+      operationId: postPmoDemandsIdCreateProject
+      summary: Create now (/pmo/demands/{id}/create-project)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

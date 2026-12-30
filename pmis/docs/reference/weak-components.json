@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 844,
-    "staticForeignKeys": 1331,
+    "tables": 852,
+    "staticForeignKeys": 1334,
     "closureForeignKeys": 163,
     "static": {
-      "components": 194,
+      "components": 199,
       "largest": 630,
-      "singletons": 177
+      "singletons": 180
     },
     "runtime": {
-      "components": 165,
+      "components": 170,
       "largest": 669,
-      "singletons": 154
+      "singletons": 157
     }
   },
   "mergedByClosure": [
@@ -1491,6 +1491,44 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "automation link-rule store (999609); registers are named by register_key/target_register text through its door, no typed *_id to a confirmed parent"
+    },
+    {
+      "tables": [
+        "pmo_gate_presets"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "stage-gate preset catalogue keyed by code through the pmo-tail door; configuration table with no typed *_id to a confirmed parent"
+    },
+    {
+      "tables": [
+        "pmo_milestone_ledger_links"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "payment-milestone to ledger reference links keyed by node_id/ledger_ref codes through the pmo-tail door; no typed FK to a confirmed parent"
+    },
+    {
+      "tables": [
+        "activation_pack_items",
+        "activation_pack_runs",
+        "activation_packs"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "activation-pack catalogue, items and run log keyed by pack code through the settings activation centre door; internally linked trio, no typed FK to a confirmed parent"
+    },
+    {
+      "tables": [
+        "wbs_template_nodes",
+        "wbs_templates"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "WBS template library keyed by template code through the pmo-wbs door; internally linked pair, no typed FK to a confirmed parent"
+    },
+    {
+      "tables": [
+        "pmo_content_library"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "register-template content library keyed by code through the pmo-register-templates door; no typed *_id to a confirmed parent"
     }
   ]
 }

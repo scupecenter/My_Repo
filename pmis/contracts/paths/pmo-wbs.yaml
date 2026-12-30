@@ -482,3 +482,33 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2614
+  /pmo-wbs/templates:
+    get:
+      tags: [pmo-wbs]
+      operationId: getPmoWbsTemplates
+      summary: Templates (/pmo-wbs/templates)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2632
+  /pmo-wbs/{site}/apply-template:
+    post:
+      tags: [pmo-wbs]
+      operationId: postPmoWbsSiteApplyTemplate
+      summary: Apply template (/pmo-wbs/{site}/apply-template)
+      parameters:
+        - name: site
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

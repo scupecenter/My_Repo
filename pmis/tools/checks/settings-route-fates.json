@@ -61,6 +61,16 @@
     "GET /settings/access-review": {
       "fate": "ui"
     },
+    "GET /settings/activation-check/{}": {
+      "fate": "api-only",
+      "reason": "operational: per-key activation probe for operators/installer checks; the Activation centre screen uses the packs list/preview doors, no production web caller for the single-key probe."
+    },
+    "GET /settings/activation-packs": {
+      "fate": "ui"
+    },
+    "GET /settings/activation-packs/{}/preview": {
+      "fate": "ui"
+    },
     "GET /settings/advanced-ops": {
       "fate": "ui"
     },
@@ -352,6 +362,13 @@
     "GET /settings/dashboard": {
       "fate": "ui"
     },
+    "GET /settings/dashboard-evm": {
+      "fate": "ui"
+    },
+    "GET /settings/dashboard-evm/{}": {
+      "fate": "api-only",
+      "reason": "operational: per-site dashboard EVM probe; the dashboard screen uses the aggregate /settings/dashboard-evm door, no production web caller for the per-site variant."
+    },
     "GET /settings/dashboard-finance-readers": {
       "fate": "ui"
     },
@@ -539,6 +556,9 @@
     "GET /settings/health-checks": {
       "fate": "ui"
     },
+    "GET /settings/health-states": {
+      "fate": "ui"
+    },
     "GET /settings/historical-waiver": {
       "fate": "ui"
     },
@@ -716,6 +736,9 @@
       "fate": "ui"
     },
     "GET /settings/knowledge-governance": {
+      "fate": "ui"
+    },
+    "GET /settings/label-gaps": {
       "fate": "ui"
     },
     "GET /settings/library-archive": {
@@ -906,6 +929,9 @@
     "GET /settings/ready-notify": {
       "fate": "ui"
     },
+    "GET /settings/register-fold": {
+      "fate": "ui"
+    },
     "GET /settings/register-link-derive": {
       "fate": "ui"
     },
@@ -1012,6 +1038,9 @@
     "GET /settings/sla-tasks": {
       "fate": "ui"
     },
+    "GET /settings/specialist-surfaces": {
+      "fate": "ui"
+    },
     "GET /settings/sso": {
       "fate": "ui"
     },
@@ -1052,6 +1081,9 @@
     "GET /settings/system-health/replication": {
       "fate": "api-only",
       "reason": "operational: System Admin replication/standby diagnostic door; no Settings screen reads replication detail, standby operations consume it."
+    },
+    "GET /settings/system-values/engines": {
+      "fate": "ui"
     },
     "GET /settings/system-values/{}": {
       "fate": "ui"
@@ -1156,6 +1188,12 @@
       "fate": "ui"
     },
     "PATCH /settings/sla-rule-sets/{}": {
+      "fate": "ui"
+    },
+    "POST /settings/activation-packs/runs/{}/undo": {
+      "fate": "ui"
+    },
+    "POST /settings/activation-packs/{}/apply": {
       "fate": "ui"
     },
     "POST /settings/ai/automation/simulate": {
@@ -1409,6 +1447,9 @@
     "POST /settings/engines-hub/tick": {
       "fate": "api-only",
       "reason": "operational: engines-hub scheduler tick, called by the scheduler, never by a screen."
+    },
+    "POST /settings/health-states/run": {
+      "fate": "ui"
     },
     "POST /settings/holidays": {
       "fate": "ui"
@@ -1853,6 +1894,9 @@
     "POST /settings/system-health/partition-maintain": {
       "fate": "api-only",
       "reason": "operational: partition maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen runs it."
+    },
+    "POST /settings/system-values/signing-key": {
+      "fate": "ui"
     },
     "POST /settings/transfer/import": {
       "fate": "api-only",
