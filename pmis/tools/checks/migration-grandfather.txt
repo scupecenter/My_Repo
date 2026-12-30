@@ -1,5 +1,5 @@
 # A legacy folder not listed here is new work sorting before the last main
-# ARC-05: legacy migration folders already on main (607a8e98f9c9), one per line.
+# ARC-05: legacy migration folders already on main (80887a5ce6a2), one per line.
 # migration in byte order and is refused by check-migration-numbers.sh;
 # new work takes a YYYYMMDDHHMM_name timestamp (or the 12850-12859 tail
 # reservation). Never add a line here to admit a new legacy migration.
@@ -1081,9 +1081,22 @@
 99958_automation_reliability_ops01_05
 99959_external_integrations_slack
 9995_deviation_alerts
+999606_automation_core
+999607_automation_create_door_unwired_drop
+999608_automation_task_actions
+999609_link_rules_open_draft
 99960_settings_key_matrix
+999610_automation_task_legacy_chain_retire
+999611_asset_register
 99961_document_engine_registry_guard
+999624_rel17_entity_kinds_link_types
+999625_rel18_register_links_typed_enforced
+999626_rel19_fk_polymorphic_closure
+999627_rel20_evidence_restrict_void
+999628_rel25_engine_unification_views
+999629_rel_tail_qr_mapping_parity
 99962_automation_control_tower
+999630_rel_tail_closure
 99963_automation_tower_read_door
 999641_field_assignments_centralization
 999642_arc_worker_queues_cache
@@ -1160,6 +1173,7 @@
 9999995_attachments_engine
 9999996_automation_activation
 9999997_attachment_records_unified
+99999980_ext_integration_kinds
 99999981_settings_unification_central_guard
 99999982_trigger_function_dedup
 99999983_rls_fk_closure
