@@ -28,7 +28,7 @@ import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/c
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
-const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
@@ -63,6 +63,13 @@ export interface ExtSyncTickResult {
 const SYNC_TICK_MS = 60_000;
 /** At most this many due links per system per pass; the next minute's pass picks up the rest. */
 const SYNC_TICK_MAX_LINKS = 50;
+
+/**
+ * INT-01: `jira` is the stored kind (ext_integration_kinds, migration 9999996).
+ * `tracker` was a short-lived rename in the superseded 9612; it is accepted as an
+ * input alias only and normalized to `jira` before anything is stored or sent.
+ */
+export const LEGACY_EXT_KIND_ALIASES = { tracker: 'jira' } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -781,8 +788,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   private kind(raw: string): ExtKind {
-    if (!(EXT_KINDS as readonly string[]).includes(raw)) throw problems.notFound();
-    return raw as ExtKind;
+    const resolved = (LEGACY_EXT_KIND_ALIASES as Record<string, string>)[raw] ?? raw;
+    if (!(EXT_KINDS as readonly string[]).includes(resolved)) throw problems.notFound();
+    return resolved as ExtKind;
+  }
+
+  /**
+   * The secret envelope's AAD is `ext:<kind>`. A jira secret written while the superseded
+   * 9612 rename was live used AAD `ext:tracker`; read `ext:jira` first, then that legacy AAD.
+   */
+  private decryptSettingSecret(kind: ExtKind, envelope: string): string {
+    try {
+      return decryptSecret(this.encKey(), `ext:${kind}`, envelope).toString('utf8');
+    } catch {
+      if (kind === 'jira') {
+        return decryptSecret(this.encKey(), 'ext:tracker', envelope).toString('utf8');
+      }
+      throw new Error('unreadable');
+    }
   }
 
   /**
@@ -903,7 +926,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let parsed: unknown;
     try { parsed = JSON.parse(incoming); } catch { parsed = null; }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
+      // Legacy plain Jira token (pre-envelope door) becomes the envelope
+      // api_token, mirroring the stored-legacy handling below.
+      if (kind === 'jira' && incoming.trim()) parsed = { api_token: incoming.trim() };
+      else throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
     }
     const bad = Object.entries(parsed as Json).filter(([k, v]) => !keys.includes(k) || typeof v !== 'string' || v.length > 2000);
     if (bad.length) {
@@ -1399,8 +1425,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   // ---- Two-way sync (FT-34 ERP, FT-42 tracker) ----
   private syncKind(raw: string): 'erp' | 'jira' {
-    if (raw !== 'erp' && raw !== 'jira') throw problems.notFound();
-    return raw;
+    const resolved = (LEGACY_EXT_KIND_ALIASES as Record<string, string>)[raw] ?? raw;
+    if (resolved !== 'erp' && resolved !== 'jira') throw problems.notFound();
+    return resolved;
   }
 
   // ---- Jira mapping (migration 9625): the stored issue_type_map / status_map. An empty map

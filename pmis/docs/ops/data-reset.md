@@ -303,6 +303,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | google_meet_meeting_links | KEEP | Google Meet link per Connect meeting (migration 99989): status, Google event id, Meet code and join link, error. Organisation record, never deleted by a reset. |
 | google_meet_connection_tests | KEEP | Recorded Google Meet connection tests (migration 99989): ok flag and detail. Evidence, never deleted by a reset. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| ext_integration_kinds | KEEP | External integration kind catalogue (migration 99999980): the governed kind list ext_integration_settings references. Organisation configuration, kept like ext_integration_settings. |
 | intfw_connections | KEEP | Generic integration connections (migration 9991): provider config and vault-encrypted secrets. Organisation configuration, off by default, like `ext_integration_settings`. |
 | intfw_events | LOG | Integration framework event journal (migration 9991): connection test, rotation and enable/disable outcomes. |
 | intfw_oauth_states | DELETE | Single-use OAuth state rows (migration 9991): transient, hashed, short-lived; wiped with a reset. |
@@ -379,6 +380,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| entity_link_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| polymorphic_ref_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| register_field_targets | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
 | data_subject_requests | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
 | personal_data_map | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
 | siem_cursor | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
@@ -686,6 +690,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
+| rel_cascade_conversions | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
 | perf_budget_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
 | retention_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
@@ -748,6 +754,16 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Reason |
 |---|---|
+| engine_records | DELETE | Carrier #4537 table: project data, deleted with the sites part. |
+| asset_disposal_requests | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| asset_meter_readings | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| om_pm_plans | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| asset_events | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| automation_chain_pack_state | KEEP | Carrier #4539 table: configuration/state, kept by a reset. |
+| automation_core_runs | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
+| automation_flow_skips | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
+| automation_link_rules | KEEP | Carrier #4540 table: configuration/state, kept by a reset. |
+| automation_flow_task_runs | LOG | Carrier #4540 table: append-only operational log, kept by a reset. |
 | worker_instances | DELETE | Carrier #4545 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |

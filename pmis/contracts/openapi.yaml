@@ -74645,6 +74645,598 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /entities/{kind}/{id}/graph:
+    get:
+      tags: [registers]
+      operationId: getEntityGraph
+      summary: Typed link graph of one record of any entity kind
+      description: |
+        REL-17 (migration 999624). Read only. The anchor record and its typed
+        edges both directions over record_links, for every kind in the entity
+        catalogue (asset, warehouse_serial, om_ticket, pm_plan, contract,
+        portfolio, programme, handover_batch and meeting included).
+        Row-level security of both link ends applies; a kind whose source
+        table has not landed yet answers present=false with no edges.
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The link graph.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, id, known, present, edges]
+                properties:
+                  kind: { type: string }
+                  id: { type: string, format: uuid }
+                  known: { type: boolean }
+                  present: { type: boolean }
+                  anchor: { type: ['object', 'null'] }
+                  edges: { type: array, items: { type: object } }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/asset/{id}/detail:
+    get:
+      tags: [entities]
+      operationId: getEntitiesAssetIdDetail
+      summary: Asset detail (/entities/asset/{id}/detail)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/delete-impact:
+    get:
+      tags: [entities]
+      operationId: getEntitiesDeleteImpact
+      summary: Delete impact (/entities/delete-impact)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/engine/parity:
+    get:
+      tags: [entities]
+      operationId: getEntitiesEngineParity
+      summary: Engine parity (/entities/engine/parity)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-links/mapping-queue:
+    get:
+      tags: [settings]
+      operationId: getSettingsRegisterLinksMappingQueue
+      summary: Mapping queue (/settings/register-links/mapping-queue)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /entities/engine/merge-step:
+    post:
+      tags: [entities]
+      operationId: postEntitiesEngineMergeStep
+      summary: Engine merge step (/entities/engine/merge-step)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-links/mapping-apply:
+    post:
+      tags: [settings]
+      operationId: postSettingsRegisterLinksMappingApply
+      summary: Mapping apply (/settings/register-links/mapping-apply)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/register-links/reenforce:
+    post:
+      tags: [settings]
+      operationId: postSettingsRegisterLinksReenforce
+      summary: Reenforce (/settings/register-links/reenforce)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/settings:
+    get:
+      tags: [assets]
+      operationId: getAssetsSettings
+      summary: The four asset settings switches (999611)
+      description: |
+        REL-14/15/16/24. Needs the `assets` view grant. Returns assets.register, assets.auto_create, assets.pm and assets.decommission (all off by default) with their etag versions.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [assets]
+      operationId: setAssetsSettings
+      summary: Save one asset settings switch (reason, audited) (999611)
+      description: |
+        Needs `admin.settings` edit and a reason. Only the known keys per switch are accepted (422 otherwise); version must match the etag (412). One audit row.
+      x-db-path: admin_set_assets_settings
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets:
+    get:
+      tags: [assets]
+      operationId: listAssets
+      summary: List assets (999611)
+      description: |
+        REL-14. Region/project-scoped asset list with status counts, warranty and maintenance flags. Query: status, asset_class, site_id, project_id, search, limit, offset. 404 while the register is off.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [assets]
+      operationId: createAsset
+      summary: Create an asset (999611)
+      description: |
+        REL-14. Needs assets create and a reason. The asset row is created on asset_lifecycle with the full cost/warranty/life fields; audited and recorded in asset_events.
+      x-db-path: asset_save
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/tree:
+    get:
+      tags: [assets]
+      operationId: assetTree
+      summary: The asset parent tree (999611)
+      description: |
+        REL-14. Visible assets with depth, parents before children.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/reconcile:
+    get:
+      tags: [assets]
+      operationId: assetReconcile
+      summary: Serial reconciliation report (999611)
+      description: |
+        REL-15. Serials on site without an asset and assets whose serial left their site.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/template:
+    get:
+      tags: [assets]
+      operationId: assetTemplate
+      summary: Asset Excel import template (999611)
+      description: |
+        REL-14. Identity-stamped template workbook; needs assets download_documents.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/export:
+    get:
+      tags: [assets]
+      operationId: assetExport
+      summary: Export the visible assets to Excel (999611)
+      description: |
+        REL-14. Needs assets export; audited through the Excel gateway.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/import:
+    post:
+      tags: [assets]
+      operationId: assetImport
+      summary: Import assets from the template (999611)
+      description: |
+        REL-14. Multipart file plus reason. Needs assets import and create/edit. Identity row verified; per-row errors returned, valid rows created or patched by code.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/pm-plans:
+    get:
+      tags: [assets]
+      operationId: listAssetPmPlans
+      summary: List PM templates and plans (999611)
+      description: |
+        REL-16. Optional asset_id filter. 404 while assets.pm is off.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [assets]
+      operationId: saveAssetPmPlan
+      summary: Create or edit a PM template or plan (999611)
+      description: |
+        REL-16. Calendar or meter trigger; a template carries asset_class, a plan carries asset_id and may move site/due date.
+      x-db-path: asset_pm_plan_save
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/pm-plans/{id}/complete:
+    post:
+      tags: [assets]
+      operationId: completeAssetPmPlan
+      summary: Complete a PM plan (999611)
+      description: |
+        REL-16. Sets the asset last maintenance date and condition, returns it to service, and moves next_due_at by the completion/fixed rule.
+      x-db-path: asset_pm_complete
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/disposal-requests:
+    get:
+      tags: [assets]
+      operationId: listAssetDisposals
+      summary: Disposal requests and candidates (999611)
+      description: |
+        REL-24. Open requests plus assets matching the decommission rules. 404 while assets.decommission is off.
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [assets]
+      operationId: proposeAssetDisposal
+      summary: Propose disposal of an asset (999611)
+      description: |
+        REL-24. Creates the request and, when committee and presenter are configured, the steering submission.
+      x-db-path: asset_disposal_propose
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/disposal-requests/{id}/decide:
+    post:
+      tags: [assets]
+      operationId: decideAssetDisposal
+      summary: Approve, reject or close a disposal (999611)
+      description: |
+        REL-24. Approve creates the dismantle record and warehouse return and retires the asset; close marks it disposed with method/certificate/proceeds and releases PM plans and permits.
+      x-db-path: asset_disposal_decide
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/{id}:
+    get:
+      tags: [assets]
+      operationId: getAsset
+      summary: One asset with children, PM, readings, disposal and work orders (999611)
+      description: |
+        REL-14. 404 outside the caller scope.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    patch:
+      tags: [assets]
+      operationId: patchAsset
+      summary: Patch an asset (999611)
+      description: |
+        REL-14. Present non-null fields win; absent or null fields keep their values, so patching the title preserves warranty_end. Version-checked.
+      x-db-path: asset_save
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/{id}/transition:
+    post:
+      tags: [assets]
+      operationId: transitionAsset
+      summary: Move an asset to another status (999611)
+      description: |
+        REL-14/16. Illegal transitions answer 422. Entering in_service commissions PM plans from the class templates.
+      x-db-path: asset_transition
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/{id}/history:
+    get:
+      tags: [assets]
+      operationId: assetHistory
+      summary: Asset event history (999611)
+      description: |
+        REL-14. Created/patched/transition/PM/disposal events with actor and reason.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /assets/{id}/meter-readings:
+    post:
+      tags: [assets]
+      operationId: recordAssetMeterReading
+      summary: Record a meter reading (999611)
+      description: |
+        REL-16. A reading at or past the threshold makes the meter PM plan due.
+      x-db-path: asset_meter_reading
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/all-rules:
+    get:
+      tags: [settings]
+      operationId: getAutomationAllRules
+      summary: Every automation in one list (999606)
+      description: |
+        999606: System Admin. Flows, alert rules, link triggers and recipes (when present) in one read-only list; Automation flows stay the one engine. Writes nothing.
+      x-db-path: automation_all_rules_json
+      responses:
+        '200': {description: All rules., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/core/run-log:
+    get:
+      tags: [settings]
+      operationId: getAutomationRunLog
+      summary: Unified automation run log (999606)
+      description: |
+        999606: System Admin. One log over flow fires, core runs, condition/action skips and the event outbox, each with a correlation id, plus the skipped_conditions count. Writes nothing.
+      x-db-path: automation_run_log_json
+      responses:
+        '200': {description: The run log., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/core/run-log/retry:
+    post:
+      tags: [settings]
+      operationId: retryAutomationRun
+      summary: Retry one failed or skipped automation occurrence (999606)
+      description: |
+        999606: System Admin, a reason, audited in SQL. Releases the core claim and re-queues the outbox row under the same occurrence; the one drain re-fires it exactly once.
+      x-db-path: automation_run_retry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correlation_id, reason]
+              additionalProperties: false
+              properties:
+                correlation_id: {type: string, maxLength: 400}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: The retry outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/convert:
+    post:
+      tags: [settings]
+      operationId: convertLegacyAutomationRule
+      summary: Convert a legacy alert rule or recipe to a flow body (999606)
+      description: |
+        999606: System Admin. Returns an ordinary disabled automation-flow body converted from the legacy row; the source is read-only and nothing is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, row]
+              additionalProperties: false
+              properties:
+                kind: {type: string, enum: [alert_rule, recipe]}
+                row: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The converted flow body., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/chain-packs:
+    get:
+      tags: [settings]
+      operationId: getAutomationChainPacks
+      summary: Six ready chain packs with readiness (999606)
+      description: |
+        999606: System Admin. The six end-to-end chain packs with required switches, registers, roles, jobs and links, each with live readiness (missing switches, inactive registers, roles without holders). Writes nothing.
+      x-db-path: automation_chain_pack_readiness
+      responses:
+        '200': {description: The chain packs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/automation-flows/core/chain-packs/preview:
+    post:
+      tags: [settings]
+      operationId: previewAutomationChainPack
+      summary: Preview a chain pack on live data (999606)
+      description: |
+        999606: System Admin. Readiness plus exactly the ordinary flows activation would create for the picked source/target registers and link field, including an undeclared-link finding. Writes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChainPackParams'}
+      responses:
+        '200': {description: The preview., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/chain-packs/activation:
+    post:
+      tags: [settings]
+      operationId: activateAutomationChainPack
+      summary: Activate a chain pack, reversibly (999606)
+      description: |
+        999606: System Admin, a reason, audited. Creates missing flows as ordinary rules, switches on the pack's required orchestration switches and enables the flows in one audited door; previous flow and switch values are stored for deactivation.
+      x-db-path: automation_chain_pack_set_active
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChainPackParams'}
+      responses:
+        '200': {description: The activation outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/core/chain-packs/deactivation:
+    post:
+      tags: [settings]
+      operationId: deactivateAutomationChainPack
+      summary: Deactivate a chain pack, restoring previous values (999606)
+      description: |
+        999606: System Admin, a reason, audited. Restores the exact flow enabled map and orchestration switch values stored at activation.
+      x-db-path: automation_chain_pack_set_active
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChainPackParams'}
+      responses:
+        '200': {description: The deactivation outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/{id}/test-with-record:
+    post:
+      tags: [settings]
+      operationId: testAutomationFlowWithRecord
+      summary: Test a rule against one record (999606)
+      description: |
+        999606: System Admin. Match or no match of the flow conditions (register fields and subject.* leaves) against one record, with the actions that would run. Writes nothing.
+      x-db-path: automation_test_with_record
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                record_id: {type: [string, 'null'], format: uuid}
+                subject: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: The test outcome., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/link-rules:
+    post:
+      tags: [settings]
+      operationId: postSettingsLinkRules
+      summary: Save rule (/settings/link-rules)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/link-rules/convert-chain:
+    post:
+      tags: [settings]
+      operationId: postSettingsLinkRulesConvertChain
+      summary: Convert chain (/settings/link-rules/convert-chain)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/governance/tailoring:
     get:
       tags: [governance]
@@ -88872,6 +89464,18 @@ components:
               target_kind: { type: string, enum: [record, region, schedule] }
               label: { type: [string, 'null'] }
         actions: { type: array, items: { type: object, additionalProperties: true } }
+    ChainPackParams:
+      type: object
+      required: [pack_id, instance_code]
+      additionalProperties: false
+      properties:
+        pack_id: {type: string, maxLength: 80}
+        instance_code: {type: string, pattern: '^[a-z0-9][a-z0-9-]{1,40}$'}
+        source_register: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{1,60}$'}
+        target_register: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{1,60}$'}
+        link_field: {type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{1,60}$'}
+        enabled_on_apply: {type: boolean, default: false}
+        reason: {type: string, minLength: 3, maxLength: 1000}
     AutomationFlowLog:
       type: object
       required: [rule_id, fires]

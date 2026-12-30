@@ -1,5 +1,8 @@
 # API verb segments — inventory and classification
 
+Re-measured 2026-12-30 on carrier #4538 unioned with main 01797658a3: the grown segment `transition` 29 -> 30 (carrier asset-register transition plus main privacy-request transition) keeps the classification of its existing rows below, and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
+Re-measured 2026-12-28 on carrier #4538 unioned with main 2cbcc43baa7a: the grown segments `complete` 1 -> 2, `decide` 14 -> 15, `export` 31 -> 32, `import` 12 -> 13, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+
 Re-measured 2026-12-29 on carrier #4545 unioned with main a50341c8334f (#3345 merged): the grown segment `test` 8 -> 11 (`POST /settings/siem-export/test` on #4545 plus `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test` on #3345) and `transition` 28 -> 29 (`POST /settings/privacy/requests/{id}/transition` on #4545) keep the classification of their existing rows below, and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-28 on carrier #4545 unioned with main 2cbcc43baa7a: the grown segments `test` 8 -> 9, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-29 on carrier #3345 (FT-32 app marketplace) unioned with main eec552edaf34: the grown segment (`test` 8 -> 10 on `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test`) keeps the classification of its existing row below — the same job/operation verification actions on the marketplace resources — and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
@@ -52,6 +55,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
 | `dispatch` | 3 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job) |
+| `reconcile` | 1 | `GET /assets/reconcile` (jobs/operations action on this carrier resource, classified 2026-12-28) |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |
 | `purge` | 2 | `POST /admin/voice-notes/purge` |

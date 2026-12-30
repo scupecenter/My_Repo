@@ -27,7 +27,7 @@ async function orgPolicy() {
 function policyOnly(cur: Record<string, unknown>) {
   const policy: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(cur)) {
-    if (!['scope_type', 'scope_id', 'inherited', 'version'].includes(k)) policy[k] = v;
+    if (['project_board_mode','ccb_mode','fallback_authority','tier_rules','escalation_policy','auto_provision_board_on_tier','hide_disabled_modules_in_ui','allow_minor_changes_without_board','minor_change_max_amount','minor_change_max_days','prevent_silent_approval','audit_reason_required'].includes(k)) policy[k] = v;
   }
   return policy;
 }
@@ -122,8 +122,11 @@ describe('governance tailoring (97032)', () => {
     const eff = await admin.api.call('get', `/projects/${projectId}/governance/effective`);
     expect(eff.body.project_board_mode).toBe('required_by_tier');
     expect(eff.body.source_map.project_board_mode).toBe('project');
-    await db.query("UPDATE pmo_change_requests SET status = 'approved', impact_jsonb = '[]'::jsonb WHERE id = $1", [changeId]);
-    const sealed = await admin.api.call('post', '/governance/evaluate-authority', { change_id: changeId });
+    const sealedId = (await db.query(
+      `INSERT INTO pmo_change_requests (code, board_id, portfolio_id, project_id, title, kind, description, status, impact_jsonb)
+       VALUES ($1, $2, $3, $4, 'Governance sealed change', 'cost', 'Sealed historical decision', 'approved', '[]'::jsonb) RETURNING id`,
+      [`GOVSEAL${projectId.slice(0, 6)}`.toUpperCase(), boardId, portfolioId, projectId])).rows[0].id;
+    const sealed = await admin.api.call('post', '/governance/evaluate-authority', { change_id: sealedId });
     expect(sealed.body.sealed).toBe(true);
     const decisions = await admin.api.call('get', `/governance/decisions/unified?project_id=${projectId}`);
     expect(decisions.status).toBe(200);

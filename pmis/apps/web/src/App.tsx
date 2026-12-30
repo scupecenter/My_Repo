@@ -126,6 +126,8 @@ const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ de
 const PmoDashboardsPage = lazy(() => import('@/pages/PmoDashboards').then((m) => ({ default: m.PmoDashboardsPage })));
 const IntegrationRoutes = lazy(() => import('./pages/integration/IntegrationLayout').then((m) => ({ default: m.IntegrationRoutes })));
 const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
+const Assets = lazy(() => import('@/pages/Assets').then((m) => ({ default: m.Assets })));
+const AssetDetail = lazy(() => import('@/pages/AssetDetail').then((m) => ({ default: m.AssetDetail })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
 const DocumentEnginePage = lazy(() => import('@/pages/DocumentEngine').then((m) => ({ default: m.DocumentEnginePage }))); // 12703
@@ -424,6 +426,8 @@ function staffRoutes(me: Me) {
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="integration/*" element={<IntegrationRoutes />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
+        <Route path="assets" element={<Assets />} />
+        <Route path="assets/:id" element={<AssetDetail />} />
         <Route path="knowledge-base" element={<KnowledgeBase />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />
