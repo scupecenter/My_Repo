@@ -176,7 +176,7 @@ DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT EXECUTE ON FUNCTION public.methodology_absence_coverage(uuid) TO sham_app;
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    GRANT SELECT ON public.agile_work_items, public.projects TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT ON public.agile_work_items, public.projects TO sham_definer;
   END IF;
 END $$;
