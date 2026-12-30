@@ -42,10 +42,6 @@ export interface ConnectorTemplate {
   smoke_checks: string[];
   /** Central catalogue placement (Settings -> Integrations & Connectors tab). */
   tab?: number;
-  label_ar?: string;
-  label_en?: string;
-  /** Every catalogue entry starts OFF; activation is an admin act. */
-  default_enabled?: false;
 }
 
 const T = (t: ConnectorTemplate): ConnectorTemplate => t;
