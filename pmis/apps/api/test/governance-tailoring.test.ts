@@ -27,7 +27,7 @@ async function orgPolicy() {
 function policyOnly(cur: Record<string, unknown>) {
   const policy: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(cur)) {
-    if (!['scope_type', 'scope_id', 'inherited', 'version'].includes(k)) policy[k] = v;
+    if (['project_board_mode','ccb_mode','fallback_authority','tier_rules','escalation_policy','auto_provision_board_on_tier','hide_disabled_modules_in_ui','allow_minor_changes_without_board','minor_change_max_amount','minor_change_max_days','prevent_silent_approval','audit_reason_required'].includes(k)) policy[k] = v;
   }
   return policy;
 }
@@ -122,6 +122,8 @@ describe('governance tailoring (97032)', () => {
     const eff = await admin.api.call('get', `/projects/${projectId}/governance/effective`);
     expect(eff.body.project_board_mode).toBe('required_by_tier');
     expect(eff.body.source_map.project_board_mode).toBe('project');
+    const actorRow = await db.query('SELECT id FROM users LIMIT 1');
+    await db.query("SELECT set_config('app.actor_id', $1, false)", [actorRow.rows[0].id]);
     await db.query("UPDATE pmo_change_requests SET status = 'approved', impact_jsonb = '[]'::jsonb WHERE id = $1", [changeId]);
     const sealed = await admin.api.call('post', '/governance/evaluate-authority', { change_id: changeId });
     expect(sealed.body.sealed).toBe(true);
