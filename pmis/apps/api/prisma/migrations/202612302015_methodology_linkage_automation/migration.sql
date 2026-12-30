@@ -122,7 +122,7 @@ BEGIN
   IF p_body ? 'notify_handover' THEN clean := jsonb_set(clean, '{notify_handover}', to_jsonb(coalesce((p_body ->> 'notify_handover')::boolean, true))); END IF;
   UPDATE public.settings SET value = clean, updated_by = public.app_actor(),
     updated_at = clock_timestamp() WHERE key = 'methodology.linkage';
-  PERFORM public.automation_emit_event('methodology', 'methodology.linkage_settings_updated',
+  PERFORM public.automation_emit_event('methodology', 'linkage_settings_updated',
     jsonb_build_object('actor', public.app_actor()::text, 'config', clean),
     'methodology.linkage_settings:' || public.settings_etag('methodology.linkage')::text);
   RETURN public.methodology_linkage_settings_get();
@@ -231,6 +231,17 @@ CREATE TABLE IF NOT EXISTS public.custody_transfers (
 CREATE INDEX IF NOT EXISTS custody_transfers_batch
   ON public.custody_transfers (handover_batch_id, status);
 
+-- ARC-08: explicit ENABLE + FORCE in the creating migration (the dynamic
+-- loop below only adds the definer policy and grants).
+ALTER TABLE public.methodology_ceremony_links ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.methodology_ceremony_links FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.methodology_ceremony_outputs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.methodology_ceremony_outputs FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.handover_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.handover_batches FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.custody_transfers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.custody_transfers FORCE ROW LEVEL SECURITY;
+
 DO $$ DECLARE t text; roles text; BEGIN
   SELECT string_agg(rolname, ', ') INTO roles FROM pg_roles
    WHERE rolname = 'sham_definer';
@@ -305,7 +316,7 @@ BEGIN
     version = public.methodology_ceremony_links.version + 1,
     updated_at = clock_timestamp()
   RETURNING * INTO r;
-  PERFORM public.automation_emit_event('methodology', 'methodology.ceremony_linked',
+  PERFORM public.automation_emit_event('methodology', 'ceremony_linked',
     jsonb_build_object('actor', a::text, 'project_id', p_project_id,
       'ceremony_link_id', r.id, 'meeting_id', r.meeting_id,
       'ceremony_kind', r.ceremony_kind, 'methodology', r.methodology),
@@ -348,7 +359,7 @@ BEGIN
     (p_body ->> 'owner_id')::uuid, (p_body ->> 'due_at')::timestamptz,
     coalesce(p_body -> 'payload', '{}'::jsonb), a)
   RETURNING * INTO r;
-  PERFORM public.automation_emit_event('methodology', 'methodology.ceremony_output_proposed',
+  PERFORM public.automation_emit_event('methodology', 'ceremony_output_proposed',
     jsonb_build_object('actor', a::text, 'project_id', p_project_id,
       'output_id', r.id, 'output_kind', r.output_kind, 'owner_id', r.owner_id,
       'due_at', r.due_at),
@@ -390,7 +401,7 @@ BEGIN
      SET status = 'confirmed', confirmed_by = a, confirmed_at = clock_timestamp(),
          version = version + 1, updated_at = clock_timestamp()
    WHERE id = r.id RETURNING * INTO r;
-  PERFORM public.automation_emit_event('methodology', 'methodology.ceremony_output_confirmed',
+  PERFORM public.automation_emit_event('methodology', 'ceremony_output_confirmed',
     jsonb_build_object('actor', a::text, 'project_id', p_project_id,
       'output_id', r.id, 'output_kind', r.output_kind, 'owner_id', r.owner_id),
     'methodology.ceremony_output_confirmed:' || r.id::text || ':' || r.version::text);
@@ -527,7 +538,7 @@ BEGIN
      WHERE id = r.id RETURNING * INTO r;
   END IF;
 
-  PERFORM public.automation_emit_event('methodology', 'methodology.ceremony_output_converted',
+  PERFORM public.automation_emit_event('methodology', 'ceremony_output_converted',
     jsonb_build_object('actor', a::text, 'project_id', p_project_id,
       'output_id', r.id, 'output_kind', r.output_kind,
       'converted_kind', r.converted_kind, 'converted_id', r.converted_id,
@@ -615,7 +626,7 @@ BEGIN
        WHERE id = r.release_id AND project_id = p_project_id;
     END IF;
   END IF;
-  PERFORM public.automation_emit_event('methodology', 'methodology.handover_batch_' || r.status,
+  PERFORM public.automation_emit_event('methodology', 'handover_batch_' || r.status,
     jsonb_build_object('actor', a::text, 'project_id', p_project_id,
       'handover_batch_id', r.id, 'batch_code', r.batch_code,
       'acceptance_stage', r.acceptance_stage, 'release_id', r.release_id,
@@ -646,7 +657,7 @@ BEGIN
   VALUES (p_batch_id, p_project_id, (p_body ->> 'from_user_id')::uuid,
     (p_body ->> 'to_user_id')::uuid, btrim(p_body ->> 'asset_ref'), a)
   RETURNING * INTO r;
-  PERFORM public.automation_emit_event('methodology', 'methodology.custody_transfer_created',
+  PERFORM public.automation_emit_event('methodology', 'custody_transfer_created',
     jsonb_build_object('actor', a::text, 'project_id', p_project_id,
       'custody_transfer_id', r.id, 'handover_batch_id', r.handover_batch_id,
       'from_user_id', r.from_user_id, 'to_user_id', r.to_user_id,
@@ -687,7 +698,7 @@ BEGIN
     accepted_at = clock_timestamp(), version = version + 1,
     updated_at = clock_timestamp()
    WHERE id = r.id RETURNING * INTO r;
-  PERFORM public.automation_emit_event('methodology', 'methodology.custody_transfer_accepted',
+  PERFORM public.automation_emit_event('methodology', 'custody_transfer_accepted',
     jsonb_build_object('actor', a::text, 'project_id', p_project_id,
       'custody_transfer_id', r.id, 'handover_batch_id', r.handover_batch_id,
       'asset_ref', r.asset_ref),
@@ -766,7 +777,7 @@ CREATE OR REPLACE FUNCTION public.methodology_linkage_scan(p_now timestamptz DEF
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.methodology_linkage_config();
-  counts jsonb := '{"wip":0,"aging":0,"sprint":0,"gate":0,"handover":0}'::jsonb;
+  counts jsonb := '{"wip":0,"aging":0,"sprint":0,"gate":0,"handover":0,"hybrid":0,"sla":0}'::jsonb;
   f record; n int; day text := to_char(p_now, 'YYYY-MM-DD');
 BEGIN
   IF public.app_actor() IS NOT NULL AND NOT public.app_can('settings', 'edit')
@@ -812,7 +823,7 @@ BEGIN
         GET DIAGNOSTICS n = ROW_COUNT;
         counts := jsonb_set(counts, '{wip}', to_jsonb((counts ->> 'wip')::int + n));
       END IF;
-      PERFORM public.automation_emit_event('methodology', 'methodology.wip_exceeded',
+      PERFORM public.automation_emit_event('methodology', 'wip_exceeded',
         jsonb_build_object('project_id', f.project_id, 'column', f.col,
           'wip_limit', f.lim, 'wip_count', f.cnt),
         'methodology.wip_exceeded:' || f.project_id::text || ':' || f.col || ':' || day);
@@ -844,7 +855,7 @@ BEGIN
         GET DIAGNOSTICS n = ROW_COUNT;
         counts := jsonb_set(counts, '{aging}', to_jsonb((counts ->> 'aging')::int + n));
       END IF;
-      PERFORM public.automation_emit_event('methodology', 'methodology.item_aging',
+      PERFORM public.automation_emit_event('methodology', 'item_aging',
         jsonb_build_object('project_id', f.project_id, 'work_item_id', f.id,
           'status', f.status, 'age_hours', round(f.age_hours)),
         'methodology.item_aging:' || f.id::text || ':' || day);
@@ -876,7 +887,7 @@ BEGIN
         GET DIAGNOSTICS n = ROW_COUNT;
         counts := jsonb_set(counts, '{sprint}', to_jsonb((counts ->> 'sprint')::int + n));
       END IF;
-      PERFORM public.automation_emit_event('methodology', 'methodology.sprint_ending',
+      PERFORM public.automation_emit_event('methodology', 'sprint_ending',
         jsonb_build_object('project_id', f.project_id, 'sprint_id', f.id,
           'ends_on', f.ends_on),
         'methodology.sprint_ending:' || f.id::text || ':' || day);
@@ -907,7 +918,7 @@ BEGIN
             AND nt.link = '/projects/' || f.project_id::text || '/agile#output-' || f.id::text || '-' || day);
       GET DIAGNOSTICS n = ROW_COUNT;
       counts := jsonb_set(counts, '{gate}', to_jsonb((counts ->> 'gate')::int + n));
-      PERFORM public.automation_emit_event('methodology', 'methodology.gate_output_due',
+      PERFORM public.automation_emit_event('methodology', 'gate_output_due',
         jsonb_build_object('project_id', f.project_id, 'output_id', f.id,
           'output_kind', f.output_kind, 'ceremony_kind', f.ceremony_kind,
           'gate_code', f.gate_code, 'owner_id', f.owner_id, 'due_at', f.due_at),
@@ -936,11 +947,93 @@ BEGIN
             AND nt.link = '/projects/' || f.project_id::text || '/agile#handover-' || f.id::text || '-' || day);
       GET DIAGNOSTICS n = ROW_COUNT;
       counts := jsonb_set(counts, '{handover}', to_jsonb((counts ->> 'handover')::int + n));
-      PERFORM public.automation_emit_event('methodology', 'methodology.handover_due',
+      PERFORM public.automation_emit_event('methodology', 'handover_due',
         jsonb_build_object('project_id', f.project_id, 'handover_batch_id', f.id,
           'acceptance_stage', f.acceptance_stage, 'owner_id', f.owner_id,
           'due_at', f.due_at),
         'methodology.handover_due:' || f.id::text || ':' || day);
+    END LOOP;
+  END IF;
+
+  -- Hybrid Fix/Flex: a release past tolerance without a governance
+  -- decision reference escalates to the configured authority: deduped
+  -- notice to the accountable primary roles naming that authority, plus
+  -- one Outbox event per release per day. Ready+ stays blocked in
+  -- agile_release_save until the decision reference exists.
+  FOR f IN
+    SELECT r.id, r.project_id, r.name, r.scope_change_percent, p.code, p.region_id,
+           coalesce((public.methodology_effective_config(p.id)
+             #>> '{config,hybrid,fix_flex_tolerance_percent}')::numeric, 10) AS tol,
+           coalesce(public.methodology_effective_config(p.id)
+             #>> '{config,hybrid,escalation_authority}', 'steering_committee') AS authority,
+           (SELECT ro.user_id FROM public.project_methodology_roles ro
+             WHERE ro.project_id = p.id AND ro.is_primary
+               AND ro.role IN ('delivery_lead','product_owner','scrum_master')
+             ORDER BY ro.created_at LIMIT 1) AS who
+      FROM public.agile_releases r JOIN public.projects p ON p.id = r.project_id
+     WHERE p.delivery_methodology = 'hybrid'
+       AND r.status IN ('planned','ready')
+       AND r.governance_decision_ref IS NULL
+       AND r.scope_change_percent > coalesce(
+             (public.methodology_effective_config(p.id)
+               #>> '{config,hybrid,fix_flex_tolerance_percent}')::numeric, 10)
+  LOOP
+    IF f.who IS NOT NULL THEN
+      INSERT INTO public.notifications (user_id, channel, kind, title, body, link, region_id, module_key)
+      SELECT f.who, 'in_app'::public."NotifyChannel", 'methodology_hybrid_escalation',
+        'Hybrid tolerance exceeded: escalate to ' || f.authority,
+        f.code || ': release "' || f.name || '" scope change ' || f.scope_change_percent::text
+          || '% exceeds tolerance ' || f.tol::text || '%; a ' || f.authority
+          || ' governance decision reference is required before it can be ready.',
+        '/projects/' || f.project_id::text || '/agile#hybrid-' || f.id::text || '-' || day,
+        f.region_id, 'pmo'
+       WHERE NOT EXISTS (SELECT 1 FROM public.notifications nt
+          WHERE nt.user_id = f.who AND nt.kind = 'methodology_hybrid_escalation'
+            AND nt.link = '/projects/' || f.project_id::text || '/agile#hybrid-' || f.id::text || '-' || day);
+      GET DIAGNOSTICS n = ROW_COUNT;
+      counts := jsonb_set(counts, '{hybrid}', to_jsonb((counts ->> 'hybrid')::int + n));
+    END IF;
+    PERFORM public.automation_emit_event('methodology', 'hybrid_tolerance_exceeded',
+      jsonb_build_object('project_id', f.project_id, 'release_id', f.id,
+        'scope_change_percent', f.scope_change_percent, 'tolerance_percent', f.tol,
+        'escalation_authority', f.authority),
+      'methodology.hybrid_tolerance_exceeded:' || f.id::text || ':' || day);
+  END LOOP;
+
+  -- Per-class SLA breach (continuous): open in-flight items older than
+  -- their service-class sla_hours, deduped notice + Outbox event per day.
+  IF coalesce((cfg ->> 'notify_aging')::boolean, true) THEN
+    FOR f IN
+      SELECT i.id, i.project_id, i.title, i.service_class, p.code, p.region_id,
+             coalesce(i.assignee_id, i.reporter_id, i.created_by) AS who,
+             extract(epoch FROM p_now - coalesce(i.started_at, i.created_at)) / 3600 AS age_hours,
+             coalesce((public.methodology_effective_config(p.id)
+               #>> ARRAY['config','kanban','sla_hours', i.service_class])::int, 168) AS sla_hours
+        FROM public.agile_work_items i JOIN public.projects p ON p.id = i.project_id
+       WHERE i.status IN ('in_progress','review','blocked')
+         AND extract(epoch FROM p_now - coalesce(i.started_at, i.created_at)) / 3600
+             > coalesce((public.methodology_effective_config(p.id)
+                 #>> ARRAY['config','kanban','sla_hours', i.service_class])::int, 168)
+    LOOP
+      IF f.who IS NOT NULL THEN
+        INSERT INTO public.notifications (user_id, channel, kind, title, body, link, region_id, module_key)
+        SELECT f.who, 'in_app'::public."NotifyChannel", 'methodology_sla_breached',
+          'Service-class SLA breached',
+          f.code || ': "' || left(f.title, 80) || '" (' || f.service_class || ') age '
+            || round(f.age_hours)::text || 'h exceeds SLA ' || f.sla_hours::text || 'h.',
+          '/projects/' || f.project_id::text || '/agile#sla-' || f.id::text || '-' || day,
+          f.region_id, 'pmo'
+         WHERE NOT EXISTS (SELECT 1 FROM public.notifications nt
+            WHERE nt.user_id = f.who AND nt.kind = 'methodology_sla_breached'
+              AND nt.link = '/projects/' || f.project_id::text || '/agile#sla-' || f.id::text || '-' || day);
+        GET DIAGNOSTICS n = ROW_COUNT;
+        counts := jsonb_set(counts, '{sla}', to_jsonb((counts ->> 'sla')::int + n));
+      END IF;
+      PERFORM public.automation_emit_event('methodology', 'sla_breached',
+        jsonb_build_object('project_id', f.project_id, 'work_item_id', f.id,
+          'service_class', f.service_class, 'age_hours', round(f.age_hours),
+          'sla_hours', f.sla_hours),
+        'methodology.sla_breached:' || f.id::text || ':' || day);
     END LOOP;
   END IF;
 
@@ -1055,7 +1148,29 @@ BEGIN
            GROUP BY pf.id, pf.code) x), '[]'::jsonb),
     'programmes', coalesce((SELECT jsonb_agg(row ORDER BY row ->> 'code')
       FROM (SELECT jsonb_build_object('programme_id', pg.id, 'code', pg.code,
-          'projects', count(DISTINCT pp.project_id)) AS row
+          'projects', count(DISTINCT pp.project_id),
+          'by_methodology', coalesce((SELECT jsonb_object_agg(dm, n) FROM (
+              SELECT p2.delivery_methodology AS dm, count(DISTINCT p2.id) AS n
+                FROM public.pmo_programme_projects pp2
+                JOIN public.projects p2 ON p2.id = pp2.project_id
+               WHERE pp2.programme_id = pg.id
+                 AND (p_project_id IS NULL OR p2.id = p_project_id)
+               GROUP BY p2.delivery_methodology) y), '{}'::jsonb),
+          'open_items', (SELECT count(*) FROM public.agile_work_items i
+              JOIN public.pmo_programme_projects pp3 ON pp3.project_id = i.project_id
+             WHERE pp3.programme_id = pg.id
+               AND (p_project_id IS NULL OR i.project_id = p_project_id)
+               AND i.status NOT IN ('done','cancelled')),
+          'blocked_items', (SELECT count(*) FROM public.agile_work_items i
+              JOIN public.pmo_programme_projects pp3 ON pp3.project_id = i.project_id
+             WHERE pp3.programme_id = pg.id
+               AND (p_project_id IS NULL OR i.project_id = p_project_id)
+               AND i.status = 'blocked'),
+          'active_sprints', (SELECT count(*) FROM public.agile_sprints sp
+              JOIN public.pmo_programme_projects pp3 ON pp3.project_id = sp.project_id
+             WHERE pp3.programme_id = pg.id
+               AND (p_project_id IS NULL OR sp.project_id = p_project_id)
+               AND sp.status = 'active')) AS row
             FROM public.pmo_programmes pg
             LEFT JOIN public.pmo_programme_projects pp
               ON pp.programme_id = pg.id

@@ -41,14 +41,15 @@ export function ProjectAgilePage() {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const q = useAgileBoard(id);
-  const [pending, setPending] = useState<{ item: AgileItem; column: string } | null>(null);
+  const [pending, setPending] = useState<{ item: AgileItem; column: string; rank?: number } | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [laneFilter, setLaneFilter] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const invalidate = () => void qc.invalidateQueries({ queryKey: methodologyKeys.board(id) });
-  const move = useMutation<AgileItem, ApiError, { item: AgileItem; column: string; reason: string }>({
-    mutationFn: ({ item, column, reason }) => api.put(`/projects/${id}/agile/work-items/${item.id}`,
-      { version: item.version, body: { status: column, board_column: column, reason } }),
+  const move = useMutation<AgileItem, ApiError, { item: AgileItem; column: string; rank?: number; reason: string }>({
+    mutationFn: ({ item, column, rank, reason }) => api.put(`/projects/${id}/agile/work-items/${item.id}`,
+      { version: item.version, body: { status: column, board_column: column,
+        ...(rank !== undefined ? { rank } : {}), reason } }),
     onSettled: invalidate,
   });
   const [itemForm, setItemForm] = useState({ kind: 'story', priority: 'medium',
@@ -104,7 +105,18 @@ export function ProjectAgilePage() {
   const card = (item: AgileItem) => (
     <article key={item.id} draggable data-testid={`agile-card-${item.id}`}
       className="space-y-1 rounded border border-line bg-surface p-2 text-sm"
-      onDragStart={(e) => e.dataTransfer.setData('text/agile-item', item.id)}>
+      onDragStart={(e) => e.dataTransfer.setData('text/agile-item', item.id)}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.stopPropagation();
+        const dragged = board.items.find((i) => i.id === e.dataTransfer.getData('text/agile-item'));
+        if (!dragged || dragged.id === item.id) return;
+        const siblings = byColumn(item.board_column).filter((i) => i.id !== dragged.id);
+        const idx = siblings.findIndex((i) => i.id === item.id);
+        const prev = idx > 0 ? siblings[idx - 1] : undefined;
+        const rank = prev ? (prev.rank + item.rank) / 2 : item.rank - 1;
+        setPending({ item: dragged, column: item.board_column, rank });
+      }}>
       <p className="font-medium">{item.title}</p>
       <p className="text-xs text-mute">
         {t(`methodology.kind_${item.kind}`)} · {item.priority}
@@ -237,7 +249,13 @@ export function ProjectAgilePage() {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 const item = board.items.find((i) => i.id === e.dataTransfer.getData('text/agile-item'));
-                if (item && item.board_column !== col) setPending({ item, column: col });
+                if (!item) return;
+                const siblings = byColumn(col).filter((i) => i.id !== item.id);
+                const rank = siblings.length > 0
+                  ? Math.max(...siblings.map((i) => i.rank)) + 1 : 1;
+                if (item.board_column !== col || item.rank !== rank) {
+                  setPending({ item, column: col, rank });
+                }
               }}>
               <h2 className="font-semibold text-sm">{t(`methodology.column_${col}`)} ({byColumn(col).length}
                 {col !== 'done' && eff.config.kanban.wip_limits[col as 'backlog'] > 0
@@ -537,10 +555,18 @@ export function ProjectAgilePage() {
                   ? <p data-testid={`agile-ai-decision-${i}`}>{t(`methodology.ai_${decision}`)}</p>
                   : <div className="flex gap-2">
                       <button type="button" className="btn btn-accent" data-testid={`agile-ai-accept-${i}`}
-                        onClick={() => setAiDecisions({ ...aiDecisions, [key]: 'accepted' })}>
+                        onClick={() => ask(t('methodology.ai_accept'), (reason) =>
+                          api.post(`/projects/${id}/methodology/ai-decisions`, { body: {
+                            suggestion_key: key, kind: s.kind, decision: 'accepted',
+                            suggestion: s, reason } })
+                            .then(() => setAiDecisions({ ...aiDecisions, [key]: 'accepted' })))}>
                         {t('methodology.ai_accept')}</button>
                       <button type="button" className="btn" data-testid={`agile-ai-reject-${i}`}
-                        onClick={() => setAiDecisions({ ...aiDecisions, [key]: 'rejected' })}>
+                        onClick={() => ask(t('methodology.ai_reject'), (reason) =>
+                          api.post(`/projects/${id}/methodology/ai-decisions`, { body: {
+                            suggestion_key: key, kind: s.kind, decision: 'rejected',
+                            suggestion: s, reason } })
+                            .then(() => setAiDecisions({ ...aiDecisions, [key]: 'rejected' })))}>
                         {t('methodology.ai_reject')}</button>
                     </div>}
               </article>); })}

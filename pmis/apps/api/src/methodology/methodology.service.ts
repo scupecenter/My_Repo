@@ -276,6 +276,18 @@ export class MethodologyService {
       Prisma.sql`SELECT methodology_ai_suggestions(${projectId}::uuid, ${JSON.stringify(body)}::jsonb) AS r`);
   }
 
+  async aiDecision(auth: AuthContext, projectId: string, raw: unknown) {
+    const { reason: why, ...patch } = parse(z.object({
+      suggestion_key: z.string().trim().min(1).max(300),
+      kind: z.string().trim().min(1).max(80),
+      decision: z.enum(['accepted', 'rejected']),
+      suggestion: z.record(z.string(), z.unknown()).optional(),
+      reason,
+    }).strict(), raw);
+    return this.write(auth, projectId, () => this.door.rawDoorR<unknown>(
+      Prisma.sql`SELECT methodology_ai_decision_save(${projectId}::uuid, ${JSON.stringify(patch)}::jsonb, ${why}::text) AS r`));
+  }
+
   async flowMetrics(projectId: string) {
     this.uuid(projectId, '/id');
     await this.access.requireProjectVisible(projectId, 'dashboard', 'view');

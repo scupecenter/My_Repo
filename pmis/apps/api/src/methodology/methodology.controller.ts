@@ -84,6 +84,11 @@ export class MethodologyController {
     return this.svc.aiSuggestions(id, body);
   }
 
+  @Post('projects/:id/methodology/ai-decisions')
+  aiDecision(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.aiDecision(auth, id, body);
+  }
+
   @Get('projects/:id/agile/flow-metrics')
   flowMetrics(@Param('id') id: string) { return this.svc.flowMetrics(id); }
 

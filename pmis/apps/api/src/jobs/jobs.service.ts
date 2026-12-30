@@ -449,7 +449,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         SELECT to_regprocedure('public.methodology_linkage_scan(timestamptz)') IS NOT NULL AS ok`)[0]?.ok;
       if (linkageReady) {
         const linkage = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT methodology_linkage_scan() AS r`)[0]?.r ?? {};
-        const linkageTotal = ['wip', 'aging', 'sprint', 'gate', 'handover']
+        const linkageTotal = ['wip', 'aging', 'sprint', 'gate', 'handover', 'hybrid', 'sla']
           .reduce((x, k) => x + Number(linkage[k] ?? 0), 0);
         if (linkageTotal > 0) counts = { ...counts, methodologyLinkage: linkageTotal };
       }

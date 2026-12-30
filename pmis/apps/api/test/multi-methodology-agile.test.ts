@@ -182,6 +182,21 @@ describe('multi-methodology agile (97033)', () => {
     expect(on.body.human_in_the_loop).toBe(true);
     const cur2 = await settings();
     await saveSettings({ ai: { ...(cur2.ai as object), suggestions_enabled: false } });
+    // HITL decision persists with actor + reason; never executes.
+    const decision = await admin.api.call('post',
+      `/projects/${projectId}/methodology/ai-decisions`,
+      { suggestion_key: 'wip:ready', kind: 'wip', decision: 'accepted',
+        suggestion: { kind: 'wip' }, reason });
+    expect(decision.status).toBe(201);
+    expect(decision.body.decision).toBe('accepted');
+    expect(decision.body.can_execute).toBe(false);
+    expect(decision.body.human_in_the_loop).toBe(true);
+    const stored = await db.query(
+      'SELECT decision, decided_by FROM methodology_ai_decisions WHERE project_id = $1',
+      [projectId]);
+    expect(stored.rows).toHaveLength(1);
+    expect(stored.rows[0].decision).toBe('accepted');
+    expect(stored.rows[0].decided_by).toBeTruthy();
   });
 
   it('202612302100: Sprint Goal, DoR/DoD, classes, flow metrics and hybrid rollup', async () => {
@@ -228,8 +243,9 @@ describe('multi-methodology agile (97033)', () => {
     const rls = await db.query(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
         WHERE relname IN ('agile_sprints','agile_releases','agile_work_items',
-          'agile_work_item_events','project_methodology_roles') ORDER BY relname`);
-    expect(rls.rows).toHaveLength(5);
+          'agile_work_item_events','project_methodology_roles',
+          'methodology_ai_decisions') ORDER BY relname`);
+    expect(rls.rows).toHaveLength(6);
     for (const row of rls.rows) {
       expect(row.relrowsecurity).toBe(true);
       expect(row.relforcerowsecurity).toBe(true);

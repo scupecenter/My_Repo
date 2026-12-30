@@ -75648,6 +75648,24 @@ paths:
         '403': {description: Forbidden}
         '404': {description: Not found}
         '422': {description: Validation failed}
+  /projects/{id}/methodology/ai-decisions:
+    post:
+      tags: [methodology]
+      summary: Record a Human-in-the-Loop decision on a local methodology suggestion (PMO edit, reason, step-up)
+      description: Persists accept/reject with the deciding actor and reason and writes the audit row; the suggestion itself never executes (can_execute stays false) (202612302100).
+      operationId: postProjectMethodologyAiDecision
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
   /projects/{id}/agile/flow-metrics:
     get:
       tags: [methodology]

@@ -196,7 +196,7 @@ BEGIN
   RETURNING * INTO org;
   PERFORM public.log_audit_write('methodology_settings_save', 'settings',
     'methodology', before, cfg, btrim(p_reason));
-  PERFORM public.automation_emit_event('methodology', 'methodology.settings_updated',
+  PERFORM public.automation_emit_event('methodology', 'settings_updated',
     jsonb_build_object('version', org.version),
     'methodology.settings_updated:' || org.version::text);
   RETURN cfg || jsonb_build_object('version', org.version);
@@ -352,7 +352,7 @@ BEGIN
     END IF;
     IF jsonb_array_length(missing) > 0
        AND coalesce(rule ->> 'mode', 'block') = 'warn' THEN
-      PERFORM public.automation_emit_event('methodology', 'methodology.dor_unmet',
+      PERFORM public.automation_emit_event('methodology', 'dor_unmet',
         jsonb_build_object('project_id', p_project_id, 'work_item_id', p_item_id,
           'dor_missing', missing),
         'methodology.dor_unmet:' || p_project_id::text || ':'
@@ -387,7 +387,7 @@ BEGIN
     END IF;
     IF jsonb_array_length(missing) > 0
        AND coalesce(rule ->> 'mode', 'block') = 'warn' THEN
-      PERFORM public.automation_emit_event('methodology', 'methodology.dod_unmet',
+      PERFORM public.automation_emit_event('methodology', 'dod_unmet',
         jsonb_build_object('project_id', p_project_id, 'work_item_id', p_item_id,
           'dod_missing', missing),
         'methodology.dod_unmet:' || p_project_id::text || ':'
@@ -416,7 +416,7 @@ BEGIN
         'wip_limit', lim, 'wip_count', cnt));
     END IF;
     IF cnt >= lim THEN
-      PERFORM public.automation_emit_event('methodology', 'methodology.wip_exceeded',
+      PERFORM public.automation_emit_event('methodology', 'wip_exceeded',
         jsonb_build_object('project_id', p_project_id, 'column', new_column,
           'wip_limit', lim, 'wip_count', cnt, 'service_class', svc,
           'wip_mode', mode),
@@ -444,7 +444,7 @@ BEGIN
       END IF;
       IF committed > cap AND cap_mode = 'warn' THEN
         PERFORM public.automation_emit_event('methodology',
-          'methodology.sprint_capacity_exceeded',
+          'sprint_capacity_exceeded',
           jsonb_build_object('project_id', p_project_id, 'sprint_id', new_sprint,
             'capacity_points', cap, 'committed_points', committed),
           'methodology.sprint_capacity_exceeded:' || new_sprint::text
@@ -553,6 +553,12 @@ BEGIN
       PERFORM public.wf_err('validation_failed', jsonb_build_object(
         'detail', 'sprint goal is required to activate a sprint'));
     END IF;
+    IF (eff ->> 'delivery_methodology') IN ('scrum','hybrid')
+       AND jsonb_array_length(coalesce(eff -> 'missing_required_roles', '[]'::jsonb)) > 0 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object(
+        'detail', 'required methodology roles are missing; assign them before activating a sprint',
+        'missing_required_roles', eff -> 'missing_required_roles'));
+    END IF;
     IF EXISTS (SELECT 1 FROM public.agile_sprints s
                 WHERE s.project_id = p_project_id AND s.status = 'active'
                   AND s.id IS DISTINCT FROM p_sprint_id) THEN
@@ -573,7 +579,7 @@ BEGIN
       IF committed > cap
          AND coalesce(eff #>> '{config,scrum,capacity_mode}', 'warn') = 'warn' THEN
         PERFORM public.automation_emit_event('methodology',
-          'methodology.sprint_capacity_exceeded',
+          'sprint_capacity_exceeded',
           jsonb_build_object('project_id', p_project_id, 'sprint_id', p_sprint_id,
             'capacity_points', cap, 'committed_points', committed),
           'methodology.sprint_capacity_exceeded:' || p_sprint_id::text
@@ -636,7 +642,7 @@ BEGIN
         ELSE retro END,
       updated_at = now()
      WHERE id = r.id RETURNING * INTO r;
-    PERFORM public.automation_emit_event('methodology', 'methodology.sprint_closed',
+    PERFORM public.automation_emit_event('methodology', 'sprint_closed',
       jsonb_build_object('project_id', p_project_id, 'sprint_id', r.id,
         'committed_points', committed, 'completed_points', completed,
         'velocity_points', completed, 'rolled_over_items', rolled,
@@ -1013,6 +1019,313 @@ BEGIN
     'sites', sites, 'active_sprint_id', active_sprint);
 END $$;
 
+
+-- ---------------------------------------------------------------------------
+-- Local AI suggestion decisions (HITL): accept/reject is persisted with
+-- the deciding actor and reason and written to the one audit log; the
+-- suggestion itself never executes (can_execute stays false).
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.methodology_ai_decisions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  project_id uuid NOT NULL REFERENCES public.projects (id) ON DELETE CASCADE,
+  suggestion_key text NOT NULL CHECK (char_length(btrim(suggestion_key)) BETWEEN 1 AND 300),
+  kind text NOT NULL CHECK (char_length(btrim(kind)) BETWEEN 1 AND 80),
+  decision text NOT NULL CHECK (decision IN ('accepted','rejected')),
+  suggestion jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(suggestion) = 'object'),
+  reason text NOT NULL CHECK (char_length(btrim(reason)) >= 3),
+  decided_by uuid REFERENCES public.users (id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS methodology_ai_decisions_project
+  ON public.methodology_ai_decisions (project_id, created_at DESC);
+DO $$ DECLARE roles text; BEGIN
+  SELECT string_agg(rolname, ', ') INTO roles FROM pg_roles WHERE rolname = 'sham_definer';
+  EXECUTE 'ALTER TABLE public.methodology_ai_decisions ENABLE ROW LEVEL SECURITY';
+  EXECUTE 'ALTER TABLE public.methodology_ai_decisions FORCE ROW LEVEL SECURITY';
+  EXECUTE 'REVOKE ALL ON public.methodology_ai_decisions FROM PUBLIC';
+  IF roles IS NOT NULL THEN
+    EXECUTE format('DROP POLICY IF EXISTS %I ON public.methodology_ai_decisions',
+                   'methodology_ai_decisions_definer');
+    EXECUTE format('CREATE POLICY %I ON public.methodology_ai_decisions FOR ALL TO %s USING (true) WITH CHECK (true)',
+                   'methodology_ai_decisions_definer', roles);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.methodology_ai_decisions TO %s', roles);
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.methodology_ai_decision_save(
+  p_project_id uuid, p_body jsonb, p_reason text)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); r public.methodology_ai_decisions%ROWTYPE;
+BEGIN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF coalesce(p_body ->> 'decision', '') NOT IN ('accepted','rejected')
+     OR nullif(btrim(coalesce(p_body ->> 'suggestion_key', '')), '') IS NULL
+     OR nullif(btrim(coalesce(p_body ->> 'kind', '')), '') IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object(
+      'detail', 'suggestion_key, kind and decision (accepted|rejected) are required'));
+  END IF;
+  INSERT INTO public.methodology_ai_decisions
+    (project_id, suggestion_key, kind, decision, suggestion, reason, decided_by)
+  VALUES (p_project_id, btrim(p_body ->> 'suggestion_key'), btrim(p_body ->> 'kind'),
+    p_body ->> 'decision',
+    CASE WHEN jsonb_typeof(p_body -> 'suggestion') = 'object'
+         THEN p_body -> 'suggestion' ELSE '{}'::jsonb END,
+    btrim(p_reason), a)
+  RETURNING * INTO r;
+  PERFORM public.log_audit_write('methodology_ai_decision_save',
+    'methodology_ai_decision', r.id::text, '{}'::jsonb, to_jsonb(r), btrim(p_reason));
+  PERFORM public.automation_emit_event('methodology', 'ai_suggestion_' || r.decision,
+    jsonb_build_object('project_id', p_project_id, 'decision_id', r.id,
+      'suggestion_key', r.suggestion_key, 'kind', r.kind, 'decision', r.decision,
+      'can_execute', false),
+    'methodology.ai_suggestion:' || r.id::text);
+  RETURN to_jsonb(r) || jsonb_build_object('can_execute', false,
+    'human_in_the_loop', true);
+END $$;
+
+
+-- ---------------------------------------------------------------------------
+-- Outbox intake names: automation_emit_event accepts only
+-- ^[a-z][a-z0-9_]{1,60}$ for source and event, so the dotted event names
+-- merged in 97033 (governance.policy_updated, methodology.project_updated,
+-- methodology.release_*) were rejected at intake and the write rolled back.
+-- Redefine those three doors verbatim with underscore event names
+-- (policy_updated, project_updated, release_<status>); dedupe keys keep
+-- their canonical dotted form. The intake regex is not relaxed.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.governance_policy_save(
+  p_scope_type text, p_scope_id uuid, p_policy jsonb, p_reason text, p_version int)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); cur public.governance_scope_policies%ROWTYPE; r jsonb; ch uuid;
+BEGIN
+  IF a IS NULL OR NOT public.app_can('settings', 'edit') THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_scope_type NOT IN ('org','portfolio','program','project') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'unknown scope_type'));
+  END IF;
+  SELECT * INTO cur FROM public.governance_scope_policies
+   WHERE scope_type = p_scope_type AND scope_id IS NOT DISTINCT FROM p_scope_id FOR UPDATE;
+  IF FOUND AND p_version IS NOT NULL AND p_version <> cur.version THEN
+    RAISE EXCEPTION 'stale version' USING ERRCODE = 'serialization_failure';
+  END IF;
+  INSERT INTO public.governance_scope_policies AS g
+    (scope_type, scope_id, project_board_mode, ccb_mode, fallback_authority,
+     tier_rules, escalation_policy, auto_provision_board_on_tier,
+     hide_disabled_modules_in_ui, allow_minor_changes_without_board,
+     minor_change_max_amount, minor_change_max_days, prevent_silent_approval,
+     audit_reason_required, default_methodology, methodology_config,
+     updated_by, updated_reason)
+  VALUES (p_scope_type, p_scope_id,
+     p_policy ->> 'project_board_mode', p_policy ->> 'ccb_mode',
+     p_policy ->> 'fallback_authority', p_policy -> 'tier_rules',
+     p_policy -> 'escalation_policy',
+     (p_policy ->> 'auto_provision_board_on_tier')::boolean,
+     (p_policy ->> 'hide_disabled_modules_in_ui')::boolean,
+     (p_policy ->> 'allow_minor_changes_without_board')::boolean,
+     (p_policy ->> 'minor_change_max_amount')::numeric,
+     (p_policy ->> 'minor_change_max_days')::int,
+     (p_policy ->> 'prevent_silent_approval')::boolean,
+     (p_policy ->> 'audit_reason_required')::boolean,
+     nullif(p_policy ->> 'default_methodology', ''),
+     CASE WHEN p_policy ? 'methodology_config' THEN p_policy -> 'methodology_config' END,
+     a, btrim(p_reason))
+  ON CONFLICT (scope_type, coalesce(scope_id, '00000000-0000-0000-0000-000000000000'::uuid))
+  DO UPDATE SET
+     project_board_mode = EXCLUDED.project_board_mode,
+     ccb_mode = EXCLUDED.ccb_mode,
+     fallback_authority = EXCLUDED.fallback_authority,
+     tier_rules = EXCLUDED.tier_rules,
+     escalation_policy = EXCLUDED.escalation_policy,
+     auto_provision_board_on_tier = EXCLUDED.auto_provision_board_on_tier,
+     hide_disabled_modules_in_ui = EXCLUDED.hide_disabled_modules_in_ui,
+     allow_minor_changes_without_board = EXCLUDED.allow_minor_changes_without_board,
+     minor_change_max_amount = EXCLUDED.minor_change_max_amount,
+     minor_change_max_days = EXCLUDED.minor_change_max_days,
+     prevent_silent_approval = EXCLUDED.prevent_silent_approval,
+     audit_reason_required = EXCLUDED.audit_reason_required,
+     default_methodology = CASE WHEN p_policy ? 'default_methodology'
+       THEN EXCLUDED.default_methodology ELSE g.default_methodology END,
+     methodology_config = CASE WHEN p_policy ? 'methodology_config'
+       THEN EXCLUDED.methodology_config ELSE g.methodology_config END,
+     version = g.version + 1, updated_by = a,
+     updated_reason = btrim(p_reason), updated_at = now()
+  RETURNING to_jsonb(g) INTO r;
+  IF p_scope_type = 'org' THEN
+    UPDATE public.settings SET value = to_jsonb(coalesce(r ->> 'project_board_mode', 'off') <> 'off'),
+           updated_at = now() WHERE key = 'governance.project_board_enabled';
+    UPDATE public.settings SET value = to_jsonb(coalesce(r ->> 'project_board_mode', 'off') = 'required_by_tier'),
+           updated_at = now() WHERE key = 'governance.project_board_required_for_high_value';
+    UPDATE public.settings SET value = coalesce(r #> '{escalation_policy,policy}', '"parent_steering"'::jsonb),
+           updated_at = now() WHERE key = 'governance.project_board_default_escalation_policy';
+  END IF;
+  PERFORM public.log_audit_write('governance_policy_save', 'governance_scope_policy',
+    coalesce(p_scope_id::text, 'org'), coalesce(to_jsonb(cur), '{}'::jsonb), r, btrim(p_reason));
+  PERFORM public.automation_emit_event('governance', 'policy_updated',
+    jsonb_build_object('scope_type', p_scope_type, 'scope_id', p_scope_id,
+                       'version', (r ->> 'version')::int),
+    'governance.policy_updated:' || p_scope_type || ':' || coalesce(p_scope_id::text, 'org')
+      || ':' || (r ->> 'version'));
+  FOR ch IN SELECT id FROM public.pmo_change_requests
+             WHERE status IN ('submitted','under_review')
+               AND (p_scope_type = 'org'
+                    OR (p_scope_type = 'project' AND project_id = p_scope_id)
+                    OR (p_scope_type = 'program' AND programme_id = p_scope_id)
+                    OR (p_scope_type = 'portfolio' AND portfolio_id = p_scope_id))
+  LOOP
+    PERFORM public.resolve_change_authority(ch);
+  END LOOP;
+  RETURN r || jsonb_build_object('inherited', false);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.methodology_project_save(
+  p_project_id uuid, p_patch jsonb, p_reason text, p_version int)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); p public.projects%ROWTYPE; cfg jsonb;
+  new_meth text; started boolean;
+BEGIN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO p FROM public.projects WHERE id = p_project_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_version IS NOT NULL AND p_version <> p.methodology_version THEN
+    RAISE EXCEPTION 'stale version' USING ERRCODE = 'serialization_failure';
+  END IF;
+  new_meth := coalesce(nullif(p_patch ->> 'delivery_methodology', ''), p.delivery_methodology);
+  IF new_meth NOT IN ('waterfall','scrum','kanban','hybrid') THEN
+    PERFORM public.wf_err('validation_failed',
+      jsonb_build_object('detail', 'unknown delivery_methodology'));
+  END IF;
+  cfg := public.methodology_settings_read();
+  started := p.status IN ('active','on_hold','complete')
+    OR EXISTS (SELECT 1 FROM public.agile_work_items WHERE project_id = p.id)
+    OR EXISTS (SELECT 1 FROM public.agile_sprints WHERE project_id = p.id);
+  IF new_meth <> p.delivery_methodology AND started
+     AND NOT coalesce((cfg ->> 'allow_switch_after_start')::boolean, false) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object(
+      'detail', 'methodology switch after start is disabled in settings'));
+  END IF;
+  UPDATE public.projects SET
+    delivery_methodology = new_meth,
+    agile_board_config = CASE WHEN p_patch ? 'agile_board_config'
+      THEN p_patch -> 'agile_board_config' ELSE agile_board_config END,
+    handover_mode = coalesce(nullif(p_patch ->> 'handover_mode', ''), handover_mode),
+    methodology_version = methodology_version + 1, updated_at = now()
+   WHERE id = p.id RETURNING * INTO p;
+  PERFORM public.log_audit_write('methodology_project_save', 'project', p.id::text,
+    jsonb_build_object('delivery_methodology', new_meth), to_jsonb(p), btrim(p_reason));
+  PERFORM public.automation_emit_event('methodology', 'project_updated',
+    jsonb_build_object('project_id', p.id, 'delivery_methodology', p.delivery_methodology,
+      'version', p.methodology_version),
+    'methodology.project_updated:' || p.id::text || ':' || p.methodology_version::text);
+  RETURN public.methodology_effective_config(p.id);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.agile_release_save(
+  p_project_id uuid, p_release_id uuid, p_patch jsonb, p_reason text, p_version int)
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); cur public.agile_releases%ROWTYPE;
+  r public.agile_releases%ROWTYPE; eff jsonb; tol numeric; scope_pct numeric;
+  meth text; gov_ref text;
+BEGIN
+  IF a IS NULL OR NOT public.app_assignment_project_visible(p_project_id, 'dashboard', 'edit') THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_release_id IS NOT NULL THEN
+    SELECT * INTO cur FROM public.agile_releases
+     WHERE id = p_release_id AND project_id = p_project_id FOR UPDATE;
+    IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+    IF p_version IS NOT NULL AND p_version <> cur.version THEN
+      RAISE EXCEPTION 'stale version' USING ERRCODE = 'serialization_failure';
+    END IF;
+  END IF;
+  eff := public.methodology_effective_config(p_project_id);
+  meth := eff ->> 'delivery_methodology';
+  tol := coalesce((eff #>> '{config,hybrid,fix_flex_tolerance_percent}')::numeric, 10);
+  scope_pct := coalesce((p_patch ->> 'scope_change_percent')::numeric,
+                        cur.scope_change_percent, 0);
+  gov_ref := coalesce(nullif(p_patch ->> 'governance_decision_ref', ''),
+                      cur.governance_decision_ref);
+  -- Hybrid Fix/Flex: scope change beyond tolerance needs a governance
+  -- Stage Gate / CCB decision reference before the release can be ready.
+  IF meth = 'hybrid'
+     AND coalesce((eff #>> '{config,hybrid,stage_gates_enabled}')::boolean, true)
+     AND coalesce(nullif(p_patch ->> 'status', ''), cur.status, 'planned')
+       IN ('ready','released','handed_over')
+     AND scope_pct > tol AND gov_ref IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object(
+      'detail', 'hybrid Fix/Flex tolerance exceeded; governance decision required',
+      'scope_change_percent', scope_pct, 'tolerance_percent', tol,
+      'escalation_authority',
+        coalesce(eff #>> '{config,hybrid,escalation_authority}', 'steering_committee')));
+  END IF;
+  IF coalesce(nullif(p_patch ->> 'status', ''), cur.status, 'planned') = 'handed_over'
+     AND coalesce(nullif(p_patch ->> 'handover_record_ref', ''), cur.handover_record_ref) IS NULL
+     AND coalesce(nullif(p_patch ->> 'site_id', '')::uuid, cur.site_id) IS NULL
+     AND coalesce(nullif(p_patch ->> 'om_workflow_ref', ''), cur.om_workflow_ref) IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object(
+      'detail', 'handed_over requires a handover record, site, or O&M workflow link'));
+  END IF;
+  IF cur.id IS NULL THEN
+    INSERT INTO public.agile_releases
+      (project_id, name, version_label, status, target_date, handover_mode,
+       handover_record_ref, site_id, om_workflow_ref, governance_decision_ref,
+       scope_change_percent, created_by)
+    VALUES (p_project_id, btrim(p_patch ->> 'name'), p_patch ->> 'version_label',
+      coalesce(nullif(p_patch ->> 'status', ''), 'planned'),
+      nullif(p_patch ->> 'target_date', '')::date,
+      coalesce(nullif(p_patch ->> 'handover_mode', ''), 'agile_release'),
+      nullif(p_patch ->> 'handover_record_ref', ''),
+      nullif(p_patch ->> 'site_id', '')::uuid,
+      nullif(p_patch ->> 'om_workflow_ref', ''), gov_ref, scope_pct, a)
+    RETURNING * INTO r;
+  ELSE
+    UPDATE public.agile_releases SET
+      name = coalesce(nullif(btrim(coalesce(p_patch ->> 'name', '')), ''), name),
+      version_label = CASE WHEN p_patch ? 'version_label'
+        THEN p_patch ->> 'version_label' ELSE version_label END,
+      status = coalesce(nullif(p_patch ->> 'status', ''), status),
+      target_date = CASE WHEN p_patch ? 'target_date'
+        THEN nullif(p_patch ->> 'target_date', '')::date ELSE target_date END,
+      handover_mode = coalesce(nullif(p_patch ->> 'handover_mode', ''), handover_mode),
+      handover_record_ref = CASE WHEN p_patch ? 'handover_record_ref'
+        THEN nullif(p_patch ->> 'handover_record_ref', '') ELSE handover_record_ref END,
+      site_id = CASE WHEN p_patch ? 'site_id'
+        THEN nullif(p_patch ->> 'site_id', '')::uuid ELSE site_id END,
+      om_workflow_ref = CASE WHEN p_patch ? 'om_workflow_ref'
+        THEN nullif(p_patch ->> 'om_workflow_ref', '') ELSE om_workflow_ref END,
+      governance_decision_ref = gov_ref,
+      scope_change_percent = scope_pct,
+      released_at = CASE WHEN coalesce(nullif(p_patch ->> 'status', ''), status) = 'released'
+        THEN coalesce(released_at, now()) ELSE released_at END,
+      handed_over_at = CASE WHEN coalesce(nullif(p_patch ->> 'status', ''), status) = 'handed_over'
+        THEN coalesce(handed_over_at, now()) ELSE handed_over_at END,
+      version = version + 1, updated_at = now()
+     WHERE id = cur.id RETURNING * INTO r;
+  END IF;
+  IF r.status IS DISTINCT FROM cur.status THEN
+    PERFORM public.automation_emit_event('methodology', 'release_' || r.status,
+      jsonb_build_object('project_id', p_project_id, 'release_id', r.id,
+        'status', r.status, 'handover_record_ref', r.handover_record_ref,
+        'site_id', r.site_id, 'om_workflow_ref', r.om_workflow_ref),
+      'methodology.release:' || r.id::text || ':' || r.status || ':' || r.version::text);
+  END IF;
+  PERFORM public.log_audit_write('agile_release_save', 'agile_release', r.id::text,
+    coalesce(to_jsonb(cur), '{}'::jsonb), to_jsonb(r), btrim(p_reason));
+  RETURN to_jsonb(r);
+END $$;
+
 -- Least-privilege EXECUTE: application role only, never PUBLIC. The
 -- definer role reads only the three link targets the hybrid rollup joins.
 DO $$ DECLARE fn text; BEGIN
@@ -1024,7 +1337,11 @@ DO $$ DECLARE fn text; BEGIN
     'public.agile_sprint_save(uuid,uuid,jsonb,text,int)',
     'public.agile_flow_metrics(uuid)',
     'public.methodology_hybrid_rollup(uuid)',
-    'public.agile_board(uuid)'] LOOP
+    'public.agile_board(uuid)',
+    'public.methodology_ai_decision_save(uuid,jsonb,text)',
+    'public.governance_policy_save(text,uuid,jsonb,text,int)',
+    'public.methodology_project_save(uuid,jsonb,text,int)',
+    'public.agile_release_save(uuid,uuid,jsonb,text,int)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', fn);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', fn);
