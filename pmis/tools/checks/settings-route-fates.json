@@ -519,6 +519,9 @@
     "GET /settings/gecol-order-warnings": {
       "fate": "ui"
     },
+    "GET /settings/governance/tailoring": {
+      "fate": "ui"
+    },
     "GET /settings/goals": {
       "fate": "ui"
     },
@@ -2177,6 +2180,9 @@
       "fate": "ui"
     },
     "PUT /settings/guest-access": {
+      "fate": "ui"
+    },
+    "PUT /settings/governance/tailoring": {
       "fate": "ui"
     },
     "PUT /settings/health-checks": {
