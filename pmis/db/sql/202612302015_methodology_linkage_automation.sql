@@ -1219,7 +1219,7 @@ END $$;
 -- expression) and data-reset coverage for the linkage tables.
 DROP POLICY IF EXISTS project_isolation ON public.handover_batches;
 CREATE POLICY project_isolation ON public.handover_batches AS RESTRICTIVE
-  FOR ALL
+  FOR ALL TO sham_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner
   USING (NOT (SELECT public.app_project_isolation_on())
          OR public.app_is_seeding()
          OR public.app_site_project_visible(site_id))
@@ -1229,7 +1229,7 @@ CREATE POLICY project_isolation ON public.handover_batches AS RESTRICTIVE
 DO $$
 DECLARE r text; t text;
 BEGIN
-  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'pmis_reset_owner'] LOOP
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       FOREACH t IN ARRAY ARRAY['methodology_ceremony_links',
                                'methodology_ceremony_outputs',

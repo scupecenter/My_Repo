@@ -1359,7 +1359,7 @@ END $$;
 DO $$
 DECLARE r text;
 BEGIN
-  FOREACH r IN ARRAY ARRAY['sham_reset_owner', 'pmis_reset_owner'] LOOP
+  FOREACH r IN ARRAY ARRAY['sham_reset_owner'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT SELECT, UPDATE, DELETE ON public.steering_methodology_ai_decisions TO %I', r);
     END IF;
