@@ -252,7 +252,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     @Inject(APP_CONFIG) config: AppConfig,
     private readonly stepUp: StepUpService,
     db: DbService,
-  ) { super(db, 'ItsmSync', config, 60_000); }
+  ) { super(db, doorSvc, 'ItsmSync', config, 60_000); }
 
   /** INT-06: scheduled ServiceNow/Zendesk sync (job itsm_sync, seeded OFF until enabled). */
   protected tick(): void {

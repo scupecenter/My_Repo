@@ -393,6 +393,7 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.reg_validate_pre_4178(uuid) TO %I', f);
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.reg_validate_gecol(uuid) TO %I', f);
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.gecol_pr_gate(uuid,jsonb,uuid) TO %I', f);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.gecol_exec_field(jsonb) TO %I', f);
     END IF;
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')

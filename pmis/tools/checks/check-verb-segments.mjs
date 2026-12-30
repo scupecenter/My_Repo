@@ -193,7 +193,6 @@ export const CANDIDATE_VERBS = new Set([
   'onboard',
   'optimize',
   'orchestrate',
-  'promote',
   'provision',
   'quarantine',
   'rebuild',
