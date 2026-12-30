@@ -208,6 +208,7 @@ import { SettingsBundle } from './SettingsBundle';
 import { SettingsSystem } from './SettingsSystem';
 import { RowWhereUsed } from './RowWhereUsed';
 import { ApprovalEngineSettings } from './ApprovalEngineSettings';
+import { GovernanceTailoringSettings } from '../governance/GovernanceTailoringSettings';
 import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
 import { ClientSetupChecklist } from './ClientSetupChecklist';
 import { Day0Wizard, SectorBlueprints } from './Day0Blueprints';
@@ -715,6 +716,7 @@ export function SettingsRoutes() {
           <Route path="triggers" element={<LinkTriggers />} />
           <Route path="push" element={<WebPushSettings />} />
           <Route path="approval-engine" element={<ApprovalEngineSettings />} />
+          <Route path="governance-tailoring" element={<GovernanceTailoringSettings />} />
         </Route>
         <Route path="workflow" element={<TabFrame tab="workflow" />}>
           <Route index element={<Navigate to="editor" replace />} />
