@@ -6,6 +6,7 @@ import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
+import { DbDoorService } from "../platform/db-door";
 import { TickingJobService } from "../platform/ticking-job.service";
 import { applyContext, jobContext } from "../common/context";
 import { JobRunsService } from "../jobs/job-runs.service";
@@ -47,11 +48,12 @@ export class WeatherService extends TickingJobService {
 
   constructor(
     db: DbService,
+    dbDoor: DbDoorService,
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
-    super(db, "weather", config, EVERY_MS);
+    super(db, dbDoor, "weather", config, EVERY_MS);
   }
 
   protected tick(): void {

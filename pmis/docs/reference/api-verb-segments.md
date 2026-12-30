@@ -1,6 +1,11 @@
 # API verb segments — inventory and classification
 
+Re-measured 2026-12-30 on carrier #4538 unioned with main 01797658a3: the grown segment `transition` 29 -> 30 (carrier asset-register transition plus main privacy-request transition) keeps the classification of its existing rows below, and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
 Re-measured 2026-12-28 on carrier #4538 unioned with main 2cbcc43baa7a: the grown segments `complete` 1 -> 2, `decide` 14 -> 15, `export` 31 -> 32, `import` 12 -> 13, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+
+Re-measured 2026-12-29 on carrier #4545 unioned with main a50341c8334f (#3345 merged): the grown segment `test` 8 -> 11 (`POST /settings/siem-export/test` on #4545 plus `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test` on #3345) and `transition` 28 -> 29 (`POST /settings/privacy/requests/{id}/transition` on #4545) keep the classification of their existing rows below, and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+Re-measured 2026-12-28 on carrier #4545 unioned with main 2cbcc43baa7a: the grown segments `test` 8 -> 9, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+Re-measured 2026-12-29 on carrier #3345 (FT-32 app marketplace) unioned with main eec552edaf34: the grown segment (`test` 8 -> 10 on `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test`) keeps the classification of its existing row below — the same job/operation verification actions on the marketplace resources — and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
 
 Re-measured 2026-12-28 on carrier #4528 (items 334+335, orphan settings wired) unioned with main 6da8fde545bb: the grown segments (`evaluate` 3 -> 4 on `POST /engines/platform/test-matrix/evaluate`, `search` 11 -> 13 on `GET /engines/search/coverage` and `POST /engines/search/expand`) keep the classification of their existing rows below — the same job/operation evaluation and search actions on the engines resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-25 on carrier #4413 (contractors/vendors portal workspace 12730) unioned with #4412 head 0b9439b624aa: the grown segments (`decide` 13 -> 14 on `POST /portal/admin/date-proposals/:id/decide`, `download` 18 -> 19 on `GET /portal/documents/download/:token`) keep the classification of their existing rows below — the same workflow-transition decision and file-transfer actions on the portal resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
@@ -44,7 +49,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `run` | 26 | `POST /ai/design48/ask29/run` |
 | `sync` | 9 | `GET /settings/integrations/external/:kind/sync/links` |
-| `test` | 8 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302) |
+| `test` | 10 | `POST /admin/mail/test`, `POST /admin/web-push/test` (items 23-24), `POST /settings/integrations/external/{kind}/files/test` (SharePoint/OneDrive round-trip, #4302), `POST /settings/marketplace/packages/test` and `POST /settings/marketplace/remote/test` (FT-32 package-file and remote-catalogue verification, #3345) |
 | `evaluate` | 4 | `POST /approval-quorum/evaluate`, `POST /engines/platform/test-matrix/evaluate` (stored test-matrix decision, items 334+335) |
 | `generate` | 4 | `POST /library/forms/:id/generate`, `POST /admin/web-push/generate` (VAPID generation, item 23) |
 | `scan` | 1 | `POST /media/geo/scan` |
@@ -75,13 +80,14 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 |---|---|---|
 | `login` | 1 | `POST /auth/local/login` |
 | `logout` | 1 | `POST /auth/logout` |
-| `verify` | 4 | `POST /me/email-change/verify` |
+| `verify` | 5 | `POST /me/email-change/verify`, `POST /trust/vc/verify` |
 | `activate` | 1 | `POST /pmo/plc-creation/initiation/packages/:id/activate` |
 | `deactivate` | 4 | `POST /saved-views/:id/deactivate` |
 | `enable` | 1 | `POST /custom-registers/:key/enable` |
 | `disable` | 2 | `POST /me/two-factor/disable` |
-| `lock` | 5 | `DELETE /registers/:key/columns/:field/lock` |
-| `unlock` | 1 | `POST /daily-plans/:date/regions/:regionId/unlock` |
+| `lock` | 7 | `DELETE /registers/:key/columns/:field/lock`, `POST /trust/seal/lock` (trust seal lock, ARC-06 #4051) |
+| `unlock` | 2 | `POST /daily-plans/:date/regions/:regionId/unlock`, `POST /trust/seal/unlock` (trust seal unlock, ARC-06 #4051) |
+| `seal` | 4 | `POST /trust/seal/setup`, `POST /trust/seal/unlock`, `POST /trust/seal/lock`, `POST /trust/seal/rewrap` (trust seal lifecycle, ARC-06 #4051) |
 
 ## Assignment, sharing and misc actions
 
@@ -198,3 +204,15 @@ access by token alone) and `revoke` 14 -> 15
 it atomically retires the active opaque token and issues its replacement,
 with no CRUD resource to rename it to. The gate baseline was raised to the
 measured counts in the same change, as the gate prescribes.
+
+## Trust conditional additions (12524, #4051)
+
+Trust conditional slices (items 4, 6, 7, 16, 17, 20, 21; carrier open
+2026-12-17) reuse classified workflow-transition segments on their own
+resource: `rotate` 1 -> 2 (`POST /trust/keys/rotate`, key rotation by
+purpose) and `verify` 4 -> 5 (`POST /trust/vc/verify`, verifiable
+credential verification). The new segment `wipe` 1
+(`POST /trust/secrets/wipe`) is classified here as a workflow transition:
+it wipes a sealed trust secret and deactivates its slice, with no CRUD
+resource to rename it to. The gate baseline was raised to the measured
+counts in the same change, as the gate prescribes.

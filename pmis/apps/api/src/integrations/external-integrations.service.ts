@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -653,15 +654,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   private readonly log = new Logger('ExternalIntegrations');
-  private teamsTimer: NodeJS.Timeout | undefined;
-  private maintenanceTimer: NodeJS.Timeout | undefined;
   private teamsDispatchInflight = false;
-  private syncTimer: NodeJS.Timeout | undefined;
   private syncBusy: Promise<{ systems: ExtSyncTickResult[] }> | null = null;
-  private zoomTimer: NodeJS.Timeout | undefined;
   private zoomBusy: Promise<unknown> | null = null;
 
-  private slackTimer: NodeJS.Timeout | undefined;
   private slackDispatchInflight = false;
 
   private zoomTokenCache: { token: string; expiresAt: number; key: string; scope?: string } | null = null;
@@ -688,39 +684,25 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    */
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.zoomTimer = setInterval(() => {
-      void gated(this.db, 'zoom_sync', () => this.zoomQueueTick())
-        .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`));
-    }, 60_000);
-    this.zoomTimer.unref();
+    unifiedScheduler.register('zoom_sync', 60_000, () =>
+      gated(this.db, 'zoom_sync', () => this.zoomQueueTick())
+        .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`)));
     // 99986 scheduler: queued Teams events and automatic meetings drain every minute once the
     // admin has activated the kind; no button press is part of activation. Off in tests.
-    this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
-    this.teamsTimer.unref();
-    this.slackTimer = setInterval(() => void this.slackDispatchSystem(), 60_000);
-    this.slackTimer.unref();
-    this.syncTimer = setInterval(() => void gated(this.db, 'ext_sync', () => this.runSyncTickPass()), SYNC_TICK_MS);
-    this.syncTimer.unref();
+    unifiedScheduler.register('teams_dispatch', 60_000, () => this.teamsDispatchSystem());
+    unifiedScheduler.register('slack_dispatch', 60_000, () => this.slackDispatchSystem());
+    unifiedScheduler.register('ext_sync', SYNC_TICK_MS, () => gated(this.db, 'ext_sync', () => this.runSyncTickPass()));
     // 99979 connector maintenance (job_registry connector_maintenance, hourly):
     // webhook subscription renewal, credential expiry alerts, Connect retention.
-    this.maintenanceTimer = setInterval(() => {
-      void gated(this.db, 'connector_maintenance', () => this.connectorMaintenance())
-        .catch((e: unknown) => this.log.warn(`connector_maintenance failed: ${e instanceof Error ? e.message : 'error'}`));
-    }, 3_600_000);
-    this.maintenanceTimer.unref();
+    unifiedScheduler.register('connector_maintenance', 3_600_000, () =>
+      gated(this.db, 'connector_maintenance', () => this.connectorMaintenance())
+        .catch((e: unknown) => this.log.warn(`connector_maintenance failed: ${e instanceof Error ? e.message : 'error'}`)));
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.zoomTimer) clearInterval(this.zoomTimer);
-    this.zoomTimer = undefined;
-    if (this.teamsTimer) clearInterval(this.teamsTimer);
-    this.teamsTimer = undefined;
-    if (this.slackTimer) clearInterval(this.slackTimer);
-    this.slackTimer = undefined;
-    if (this.syncTimer) clearInterval(this.syncTimer);
-    this.syncTimer = undefined;
-    if (this.maintenanceTimer) clearInterval(this.maintenanceTimer);
-    this.maintenanceTimer = undefined;
+    for (const code of ['zoom_sync', 'teams_dispatch', 'slack_dispatch', 'ext_sync', 'connector_maintenance']) {
+      unifiedScheduler.unregister(code);
+    }
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
     if (this.syncBusy) await this.syncBusy.catch(() => undefined);
   }

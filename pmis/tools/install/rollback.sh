@@ -76,7 +76,7 @@ if (( WITH_DB )); then
 fi
 
 echo "==> Stopping the API"
-$SYSTEMCTL stop $SYSTEM_API_UNIT
+$SYSTEMCTL stop $SYSTEM_API_UNIT ${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker} || $SYSTEMCTL stop $SYSTEM_API_UNIT
 if (( WITH_DB )); then
   KEEP_NAME="${DB_NAME}_before_rollback_$(date -u +%Y%m%d%H%M%S)"
   echo "==> Restoring $DB_NAME from $DUMP (the current database is kept as $KEEP_NAME)"
@@ -87,15 +87,15 @@ if (( WITH_DB )); then
     echo "The restore failed. Putting the current database back." >&2
     psql_pg -c "DROP DATABASE IF EXISTS \"$DB_NAME\"" || true
     psql_pg -c "ALTER DATABASE \"$KEEP_NAME\" RENAME TO \"$DB_NAME\""
-    $SYSTEMCTL start $SYSTEM_API_UNIT || true
+    $SYSTEMCTL start $SYSTEM_API_UNIT ${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker} || true
     exit 1
   fi
 fi
 echo "==> Swapping back to the previous release"
 swap "$API_ROOT"
 if [[ -d $WEB_ROOT.old ]]; then swap "$WEB_ROOT"; fi
-echo "==> Starting the API"
-$SYSTEMCTL start $SYSTEM_API_UNIT
+echo "==> Starting the API and worker"
+$SYSTEMCTL start $SYSTEM_API_UNIT ${SYSTEM_WORKER_UNIT:-${SYSTEM_API_UNIT%-api}-worker}
 if ! $SYSTEMCTL reload nginx 2>/dev/null; then
   if [[ ${NGINX_REQUIRED:-0} == 1 ]]; then echo "ERROR: nginx reload failed after the rollback." >&2; exit 1; fi
   echo "WARNING: nginx reload failed after the rollback (NGINX_REQUIRED=1 makes this a failure)." >&2
