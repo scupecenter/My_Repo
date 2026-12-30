@@ -1,4 +1,5 @@
 import { createHash, createPublicKey, timingSafeEqual, verify as cryptoVerify } from 'node:crypto';
+import { publicKeyFingerprint, type TrustBundle } from '../common/release-trust';
 
 /**
  * On-Prem Pull Updater verification core (items 118-123, migration 9703).
@@ -35,7 +36,21 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-export function verifyManifest(manifest: UpdateManifest, publicKeyPem: string): UpdateManifest {
+export function verifyManifest(manifest: UpdateManifest, publicKeyPem: string, bundle?: TrustBundle | null): UpdateManifest {
+  // ARC-21 decision 806: when a public trust bundle is installed, the
+  // signing key must be its currently active, unexpired, unrevoked entry;
+  // a retired/revoked/expired key refuses even a well-formed signature.
+  if (bundle) {
+    if (bundle.keys.length === 0) throw new Error('trust bundle is empty: refused (fail-closed)');
+    const fp = publicKeyFingerprint(publicKeyPem);
+    const entry = bundle.keys.find((k) => !k.public_key_pem.includes('REPLACE') && publicKeyFingerprint(k.public_key_pem) === fp);
+    if (!entry) throw new Error('signing key is not in the trust bundle: refused');
+    if (entry.status !== 'active') throw new Error(`signing key ${entry.key_id} is ${entry.status}: refused`);
+    const now = Date.now();
+    if (now < Date.parse(entry.not_before) || now >= Date.parse(entry.expires_at)) {
+      throw new Error(`signing key ${entry.key_id} is outside its validity window: refused`);
+    }
+  }
   if (!manifest || typeof manifest !== 'object') throw new Error('manifest is not an object');
   if (!/^\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$/.test(String(manifest.version ?? ''))) throw new Error('manifest version is not a dotted version');
   if (!/^[0-9a-f]{64}$/.test(String(manifest.package_sha256 ?? ''))) throw new Error('manifest package_sha256 is not a SHA-256 hex digest');
