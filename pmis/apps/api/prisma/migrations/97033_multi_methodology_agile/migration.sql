@@ -488,10 +488,10 @@ BEGIN
      OR coalesce((p_body #>> '{hybrid,fix_flex_tolerance_percent}')::numeric, 10)
           NOT BETWEEN 0 AND 100
      OR coalesce(p_body ->> 'workflow_scheme', 'waterfall_ms') <>
-          CASE coalesce(p_body ->> 'default_methodology', 'waterfall')
+          (CASE coalesce(p_body ->> 'default_methodology', 'waterfall')
             WHEN 'waterfall' THEN 'waterfall_ms'
             WHEN 'hybrid' THEN 'hybrid_stage_gate'
-            ELSE coalesce(p_body ->> 'default_methodology', 'waterfall') END END THEN
+            ELSE coalesce(p_body ->> 'default_methodology', 'waterfall') END) THEN
     PERFORM public.wf_err('validation_failed',
       jsonb_build_object('detail', 'methodology settings out of range'));
   END IF;
