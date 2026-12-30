@@ -19330,6 +19330,11 @@
     "complete_no": "فجوات",
     "completeness": "فحص اكتمال السجل",
     "screen_less": "مفاتيح بلا شاشة",
+    "credential_rotation": "بيانات اعتماد يجب تدويرها",
+    "credential_rotation_none": "لا صف تدقيق يحمل بيان اعتماد غير مقنّع.",
+    "credential_rotation_action": "دوّر بيانات الاعتماد هذه؛ صفوف التدقيق للإضافة فقط ولا تُعاد كتابتها.",
+    "credential_rotation_loading": "جارٍ فحص تدوير بيانات الاعتماد…",
+    "credential_rotation_record": "سجّل التدوير",
     "none": "لا شيء — كل مفتاح له شاشة."
   },
   "reportLibrarySet": {
@@ -23584,6 +23589,10 @@
     "running": "جارٍ التشغيل…",
     "failed": "تعذر تشغيل القالب. تحقق من تفعيل Ask/AI والصلاحيات ثم أعد المحاولة."
   },
+  "settingsHealthSet.preflight": "فحص الأمان المسبق (KEK / حزمة الثقة)",
+  "settingsHealthSet.meta_name": "الاسم",
+  "settingsHealthSet.meta_status": "الحالة",
+  "settingsHealthSet.meta_last_rotation": "آخر تدوير",
   "updremote.title": "المحدّث ومركز الدعم والسوق عن بعد",
   "updremote.note": "متوقف افتراضيًا. المضيف مثبت في الإعدادات، وكل طلب مثبت، والكتالوج عن بعد موقّع ومتحقق.",
   "updremote.test": "اختبار الموجز",

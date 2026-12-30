@@ -1,18 +1,18 @@
 {
   "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
   "summary": {
-    "tables": 827,
+    "tables": 828,
     "staticForeignKeys": 1318,
     "closureForeignKeys": 162,
     "static": {
-      "components": 178,
+      "components": 179,
       "largest": 629,
-      "singletons": 161
+      "singletons": 162
     },
     "runtime": {
-      "components": 151,
+      "components": 152,
       "largest": 666,
-      "singletons": 140
+      "singletons": 141
     }
   },
   "mergedByClosure": [
@@ -1373,6 +1373,13 @@
       ],
       "disposition": "intentional-standalone-domain",
       "reason": "ARC-21 release trust bundle registry (carrier #4051); keyed by key_id, vendor public keys only, no typed parent register"
+    },
+    {
+      "tables": [
+        "settings_credential_rotations"
+      ],
+      "disposition": "intentional-standalone-domain",
+      "reason": "SET-05 credential rotation closure state (migration 12930); keyed by settings key text over append-only audit rows, no typed parent register"
     }
   ]
 }
