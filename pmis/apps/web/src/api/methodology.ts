@@ -39,7 +39,7 @@ export interface AgileRelease {
   site_id: string | null; om_workflow_ref: string | null;
   governance_decision_ref: string | null; scope_change_percent: number; version: number;
 }
-export interface MethodologyEffective {
+interface MethodologyEffective {
   project_id: string; code: string; delivery_methodology: Methodology;
   inherited_default_methodology: Methodology; methodology_source: string;
   handover_mode: string; version: number; config: MethodologyConfig;
@@ -47,7 +47,7 @@ export interface MethodologyEffective {
   missing_required_roles: string[]; visible_tabs: string[];
   handover: { mode: string; open_releases: number; handed_over_releases: number; latest_status: string | null };
 }
-export interface AgileBoard {
+interface AgileBoard {
   effective: MethodologyEffective; items: AgileItem[]; sprints: AgileSprint[];
   releases: AgileRelease[];
   metrics: { total_items: number; done_items: number; blocked_items: number; total_points: number;
@@ -92,24 +92,24 @@ export function useMethodologyRollup(enabled = true) {
 export const METHODOLOGY_ROLES = ['product_owner', 'scrum_master', 'delivery_lead',
   'delivery_member', 'release_manager', 'agile_coach', 'rte',
   'kanban_flow_manager', 'stakeholder'] as const;
-export type MethodologyRole = typeof METHODOLOGY_ROLES[number];
-export interface MethodologyRoleRow {
+type MethodologyRole = typeof METHODOLOGY_ROLES[number];
+interface MethodologyRoleRow {
   id: string; user_id: string; display_name: string | null; employee_id: string | null;
   role: string; is_primary: boolean; version: number;
 }
-export interface PortfolioRollupRow {
+interface PortfolioRollupRow {
   delivery_methodology: Methodology; projects: number; open_items: number;
   done_items: number; remaining_points: number; handed_over_releases: number;
 }
-export interface AiSuggestion {
+interface AiSuggestion {
   kind: string; en: string; ar: string; role?: string; column?: string;
   title?: string; name?: string; work_item_id?: string; release_id?: string;
 }
-export interface AiSuggestions {
+interface AiSuggestions {
   enabled: boolean; can_execute: false; human_in_the_loop: true;
   provider: 'local'; suggestions: AiSuggestion[]; note?: string;
 }
-export interface AbsenceCoverage {
+interface AbsenceCoverage {
   project_id: string; missing_required_roles: string[];
   roles: { role: string; user_id: string; display_name: string | null;
     delegate_display_name: string | null; is_primary: boolean;
