@@ -91,10 +91,10 @@ export class GovernanceService {
   }
 
   async savePolicy(auth: AuthContext, scopeType: string, scopeId: string | undefined, ifMatch: string | undefined, raw: unknown): Promise<GovernancePolicy> {
+    const etag = parseIfMatch(ifMatch);
     const { reason, ...policy } = parse(policyBody, raw);
     await this.access.requireAdmin('settings', 'edit');
     const s = this.scope(scopeType, scopeId);
-    const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     return this.door.rawDoorR<GovernancePolicy>(
       Prisma.sql`SELECT governance_policy_save(${s.type}::text, ${s.id}::uuid, ${JSON.stringify(policy)}::jsonb, ${reason}::text, ${etag}::int) AS r`);

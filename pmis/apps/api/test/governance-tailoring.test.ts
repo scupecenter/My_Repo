@@ -24,10 +24,14 @@ async function orgPolicy() {
   expect(r.status).toBe(200);
   return r.body as { version: number; [k: string]: unknown };
 }
+function policyOnly(cur: Record<string, unknown>) {
+  const { scope_type: _st, scope_id: _si, inherited: _inh, version: _v, ...policy } = cur;
+  return policy;
+}
 async function saveOrg(patch: Record<string, unknown>) {
   const cur = await orgPolicy();
   const r = await admin.api.call('put', '/settings/governance/tailoring',
-    { ...cur, ...patch, reason: 'Governance tailoring acceptance test' },
+    { ...policyOnly(cur), ...patch, reason: 'Governance tailoring acceptance test' },
     { 'If-Match': `"${cur.version}"` });
   expect(r.status).toBe(200);
   return r.body;
@@ -115,7 +119,7 @@ describe('governance tailoring (97032)', () => {
     const eff = await admin.api.call('get', `/projects/${projectId}/governance/effective`);
     expect(eff.body.project_board_mode).toBe('required_by_tier');
     expect(eff.body.source_map.project_board_mode).toBe('project');
-    await db.query("UPDATE pmo_change_requests SET status = 'approved' WHERE id = $1", [changeId]);
+    await db.query("UPDATE pmo_change_requests SET status = 'approved', impact_jsonb = '[]'::jsonb WHERE id = $1", [changeId]);
     const sealed = await admin.api.call('post', '/governance/evaluate-authority', { change_id: changeId });
     expect(sealed.body.sealed).toBe(true);
     const decisions = await admin.api.call('get', `/governance/decisions/unified?project_id=${projectId}`);
@@ -134,11 +138,11 @@ describe('governance tailoring (97032)', () => {
     expect(sim.body.decision_owner).toBeTruthy();
     const cur = await orgPolicy();
     expect((await admin.api.call('put', '/settings/governance/tailoring',
-      { ...cur, reason: 'Missing tag acceptance' })).status).toBe(428);
+      { ...policyOnly(cur), reason: 'Missing tag acceptance' })).status).toBe(428);
     expect((await admin.api.call('put', '/settings/governance/tailoring',
-      { ...cur }, { 'If-Match': `"${cur.version}"` })).status).toBe(422);
+      { ...policyOnly(cur) }, { 'If-Match': `"${cur.version}"` })).status).toBe(422);
     expect((await admin.api.call('put', '/settings/governance/tailoring',
-      { ...cur, reason: 'Stale tag acceptance' }, { 'If-Match': `"${cur.version + 9}"` })).status).toBe(412);
+      { ...policyOnly(cur), reason: 'Stale tag acceptance' }, { 'If-Match': `"${cur.version + 9}"` })).status).toBe(412);
   });
 
   it('8. FORCE RLS on the policy table and the unified view stay closed to PUBLIC', async () => {
