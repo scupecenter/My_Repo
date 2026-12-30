@@ -80,7 +80,7 @@ export const BASELINES = {
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 10, // union of methodology carrier and main 3d35d755 counts; exact union count, shrink-only from here
   distinctTriggers: 437, // main 433 + 4 multi-methodology triggers (97033: work-item event before/after, immutable events, initiation apply); exact union count, shrink-only from here
-  controllerRoutes: 3191, // main 3175 + 16 multi-methodology routes (methodology/agile/settings doors); exact union count, shrink-only from here
+  controllerRoutes: 3207, // 3191 + 16 all-methodologies ceremonies/linkage routes (ceremonies, outputs, handover, custody, linkage settings/report/scan, flow-metrics, hybrid-rollup, ai-decisions); exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {
