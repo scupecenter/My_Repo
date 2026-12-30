@@ -579,6 +579,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| settings_credential_rotations | KEEP | SET-05 credential rotation closure state (migration 12930): which settings keys were rotated and when, over the append-only audit rows; configuration, kept by a reset. |
 | pmo_financial_periods | KEEP | The financial periods (close freezes, never deletes). |
 | pmo_person_rates | KEEP | One hourly rate per person. |
 | search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
