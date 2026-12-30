@@ -24664,6 +24664,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/system-health/processes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642) */
+        get: operations["getSystemHealthProcesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-health/replication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Standby replication lag and slots (System Admin only) (ARC-11, 999643) */
+        get: operations["getSystemHealthReplication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/release-signing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648) */
+        get: operations["getReleaseSigning"];
+        /** Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648) */
+        put: operations["setReleaseSigning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/siem-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SIEM export configuration and cursor (System Admin only) (ARC-15, 999645) */
+        get: operations["getSiemExport"];
+        /** Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645) */
+        put: operations["setSiemExport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/privacy/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646) */
+        get: operations["listPrivacyRequests"];
+        put?: never;
+        /** Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646) */
+        post: operations["createPrivacyRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/updater": {
         parameters: {
             query?: never;
@@ -54504,10 +54592,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/privacy/requests": {
-        get: operations["listPrivacyRequests"];
+    "/settings/privacy/requests/{id}/transition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put?: never;
-        post: operations["createPrivacyRequest"];
+        /** Dsr transition (/settings/privacy/requests/{id}/transition) */
+        post: operations["postSettingsPrivacyRequestsIdTransition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/siem-export/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Siem test (/settings/siem-export/test) */
+        post: operations["postSettingsSiemExportTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-health/governance-dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Governance dispatch (/settings/system-health/governance-dispatch) */
+        post: operations["postSettingsSystemHealthGovernanceDispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system-health/partition-maintain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Partition maintain (/settings/system-health/partition-maintain) */
+        post: operations["postSettingsSystemHealthPartitionMaintain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/updater/config": {
         parameters: {
             query?: never;
@@ -54543,10 +54695,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/release-signing": {
-        get: operations["getReleaseSigning"];
-        put: operations["setReleaseSigning"];
-        post?: never;
     "/settings/updater/feed/check": {
         parameters: {
             query?: never;
@@ -54564,9 +54712,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/siem-export": {
-        get: operations["getSiemExport"];
-        put: operations["setSiemExport"];
     "/settings/updater/feed/apply": {
         parameters: {
             query?: never;
@@ -54601,8 +54746,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/system-health/processes": {
-        get: operations["getSystemHealthProcesses"];
     "/settings/updater/mobile-summary": {
         parameters: {
             query?: never;
@@ -54626,8 +54769,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/system-health/replication": {
-        get: operations["getSystemHealthReplication"];
     "/settings/updater/report-center": {
         parameters: {
             query?: never;
@@ -54650,10 +54791,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/privacy/requests/{id}/transition": {
-        get?: never;
-        put?: never;
-        post: operations["postSettingsPrivacyRequestsIdTransition"];
     "/settings/marketplace/remote": {
         parameters: {
             query?: never;
@@ -54690,10 +54827,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/siem-export/test": {
-        get?: never;
-        put?: never;
-        post: operations["postSettingsSiemExportTest"];
     "/settings/marketplace/remote/browse": {
         parameters: {
             query?: never;
@@ -54711,10 +54844,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/system-health/governance-dispatch": {
-        get?: never;
-        put?: never;
-        post: operations["postSettingsSystemHealthGovernanceDispatch"];
     "/settings/marketplace/remote/install": {
         parameters: {
             query?: never;
@@ -54732,10 +54861,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/system-health/partition-maintain": {
-        get?: never;
-        put?: never;
-        post: operations["postSettingsSystemHealthPartitionMaintain"];
     "/settings/updater/wipe": {
         parameters: {
             query?: never;
@@ -129459,6 +129584,216 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSystemHealthProcesses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The system-health census. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSystemHealthReplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Replication status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReleaseSigning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Release-signing settings and verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setReleaseSigning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSiemExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SIEM state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSiemExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listPrivacyRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requests and map. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPrivacyRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getUpdater: {
         parameters: {
             query?: never;
@@ -180327,18 +180662,24 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    listPrivacyRequests: {
-    updaterRemoteConfig: {
+    postSettingsPrivacyRequestsIdTransition: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
-            /** @description OK */
-            /** @description The updater feed config with its fingerprint */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -180354,7 +180695,113 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    createPrivacyRequest: {
+    postSettingsSiemExportTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsSystemHealthGovernanceDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postSettingsSystemHealthPartitionMaintain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updaterRemoteConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The updater feed config with its fingerprint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
             403: components["responses"]["Forbidden"];
@@ -180421,7 +180868,6 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
         requestBody: {
             content: {
                 "application/json": {
@@ -180430,7 +180876,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
             /** @description Update verdict and feed */
             200: {
                 headers: {
@@ -180508,16 +180953,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getReleaseSigning: {
                         /** @enum {string} */
                         surface: "mobile";
                         /** @enum {string} */
@@ -180547,7 +180982,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
             /** @description The report center aggregate. */
             200: {
                 headers: {
@@ -180555,16 +180989,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setReleaseSigning: {
                         /** @enum {string} */
                         surface: "report_center";
                         /** @enum {string} */
@@ -180609,15 +181033,6 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
         requestBody?: never;
         responses: {
             /** @description Remote catalog config */
@@ -180644,18 +181059,6 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSiemExport: {
                 content?: never;
             };
             403: components["responses"]["Forbidden"];
@@ -180689,24 +181092,11 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
             /** @description Probe result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    setSiemExport: {
                 content?: never;
             };
             403: components["responses"]["Forbidden"];
@@ -180757,10 +181147,6 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
         requestBody: {
             content: {
                 "application/json": {
@@ -180771,7 +181157,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
             /** @description Wiped, back to OFF */
             200: {
                 headers: {
@@ -180797,18 +181182,11 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                     "application/json": components["schemas"]["MarketplaceCatalogue"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSystemHealthProcesses: {
         };
     };
     getExternalSuspended: {
@@ -180820,15 +181198,6 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
             /** @description The kill-switch state. */
             200: {
                 headers: {
@@ -180873,10 +181242,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getSystemHealthReplication: {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
@@ -180891,35 +181256,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
             /** @description The installed packages. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                     "application/json": components["schemas"]["MarketplacePackages"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postSettingsPrivacyRequestsIdTransition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: { id: string };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
         };
     };
     testMarketplacePackage: {
@@ -180938,16 +181285,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
             /** @description The package is valid. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                     "application/json": components["schemas"]["MarketplacePackageTest"];
                 };
             };
@@ -180956,7 +181299,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    postSettingsSiemExportTest: {
     installMarketplacePackage: {
         parameters: {
             query?: never;
@@ -180964,10 +181306,6 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
         requestBody: {
             content: {
                 "multipart/form-data": {
@@ -180978,16 +181316,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
             /** @description The installed package and the new registry version. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                     "application/json": components["schemas"]["MarketplacePackageInstall"];
                 };
             };
@@ -180996,17 +181330,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    postSettingsSystemHealthGovernanceDispatch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
     setMarketplacePackageEnabled: {
         parameters: {
             query?: never;
@@ -181025,35 +181348,17 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
             /** @description The new state and registry version. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                     "application/json": components["schemas"]["MarketplacePackageState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postSettingsSystemHealthPartitionMaintain: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
             404: components["responses"]["NotFound"];
         };
     };
@@ -181074,22 +181379,17 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
             /** @description The package was wiped. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                     "application/json": components["schemas"]["MarketplacePackageState"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
             404: components["responses"]["NotFound"];
         };
     };
