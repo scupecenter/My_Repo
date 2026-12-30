@@ -116,7 +116,7 @@ export const BASELINE = {
   search: 13,
   send: 3,
   share: 3,
-  simulate: 3,
+  simulate: 4,
   snooze: 2,
   start: 9,
   stop: 2,

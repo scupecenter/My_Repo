@@ -155,7 +155,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `revert` | 4 | `POST /document-overrides/:override_id/revert` |
 | `rollback` | 25 | `POST /ai/design48/ask29/settings/rollback` |
 | `search` | 13 | `POST /connect/advanced/ediscovery/search`, `GET /engines/search/coverage`, `POST /engines/search/expand` (stored unified-search completion, items 334+335) |
-| `simulate` | 3 | `GET /matrix/simulate` |
+| `simulate` | 4 | `GET /matrix/simulate`, `POST /governance/simulate` (97032 dry-run) |
 | `snooze` | 2 | `POST /me/notification-prefs/snooze` |
 | `suggest` | 4 | `POST /tasks/:id/slots/suggest` |
 | `sweep` | 1 | `POST /connect/advanced/messages/edit-history/sweep` |

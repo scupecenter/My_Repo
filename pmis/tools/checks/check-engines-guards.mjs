@@ -79,8 +79,8 @@ export const BASELINES = {
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 9, // union of carrier #4051 and main 91674c94 (#4545 merged); exact union count, shrink-only from here
-  distinctTriggers: 424, // union of carrier #4051 and main 91674c94 (#4545 merged); exact union count, shrink-only from here
-  controllerRoutes: 3123, // union of carrier #4051 and main 91674c94 (#4545 merged); exact union count, shrink-only from here
+  distinctTriggers: 427, // governance tailoring 97032/99999990: tier sync, submit routing, silent-approval triggers; shrink-only from here
+  controllerRoutes: 3132, // governance tailoring 97032: 9 governance doors; shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

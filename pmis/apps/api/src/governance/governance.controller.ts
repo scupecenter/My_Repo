@@ -15,20 +15,6 @@ import { GovernanceService } from './governance.service';
 export class GovernanceController {
   constructor(private readonly svc: GovernanceService) {}
 
-  @Get('settings/governance/tailoring')
-  async getTailoring(@Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.getPolicy('org');
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
-  @Put('settings/governance/tailoring')
-  async putTailoring(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.savePolicy(auth, 'org', undefined, ifMatch, body);
-    res.setHeader('ETag', etagHeader(r.version));
-    return r;
-  }
-
   @Get('governance/scopes/:scopeType/:scopeId/policy')
   async getScopePolicy(@Param('scopeType') scopeType: string, @Param('scopeId') scopeId: string, @Res({ passthrough: true }) res: Response) {
     const r = await this.svc.getPolicy(scopeType, scopeId);

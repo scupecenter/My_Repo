@@ -208,7 +208,7 @@ import { SettingsBundle } from './SettingsBundle';
 import { SettingsSystem } from './SettingsSystem';
 import { RowWhereUsed } from './RowWhereUsed';
 import { ApprovalEngineSettings } from './ApprovalEngineSettings';
-import { GovernanceTailoringSettings } from './GovernanceTailoringSettings';
+import { GovernanceTailoringSettings } from '../governance/GovernanceTailoringSettings';
 import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
 import { ClientSetupChecklist } from './ClientSetupChecklist';
 import { Day0Wizard, SectorBlueprints } from './Day0Blueprints';
