@@ -33243,6 +33243,96 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/system-health/processes:
+    get:
+      tags: [settings]
+      operationId: getSystemHealthProcesses
+      summary: Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+      x-db-path: worker_instances_json
+      responses:
+        '200': {description: The system-health census., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/system-health/replication:
+    get:
+      tags: [settings]
+      operationId: getSystemHealthReplication
+      summary: Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+      x-db-path: replication_status_json
+      responses:
+        '200': {description: Replication status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/release-signing:
+    get:
+      tags: [settings]
+      operationId: getReleaseSigning
+      summary: Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+      x-db-path: admin_save_setting
+      responses:
+        '200': {description: Release-signing settings and verdict., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReleaseSigning
+      summary: Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/siem-export:
+    get:
+      tags: [settings]
+      operationId: getSiemExport
+      summary: SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+      x-db-path: siem_cursor_json
+      responses:
+        '200': {description: SIEM state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setSiemExport
+      summary: Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+      x-step-up: true
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/privacy/requests:
+    get:
+      tags: [settings]
+      operationId: listPrivacyRequests
+      summary: Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+      x-db-path: dsr_list_json
+      responses:
+        '200': {description: Requests and map., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createPrivacyRequest
+      summary: Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+      x-step-up: true
+      x-db-path: dsr_create
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
   /settings/updater:
     get:
       tags: [settings]
@@ -73857,6 +73947,467 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /settings/privacy/requests/{id}/transition:
+    post:
+      tags: [settings]
+      operationId: postSettingsPrivacyRequestsIdTransition
+      summary: Dsr transition (/settings/privacy/requests/{id}/transition)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/siem-export/test:
+    post:
+      tags: [settings]
+      operationId: postSettingsSiemExportTest
+      summary: Siem test (/settings/siem-export/test)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/system-health/governance-dispatch:
+    post:
+      tags: [settings]
+      operationId: postSettingsSystemHealthGovernanceDispatch
+      summary: Governance dispatch (/settings/system-health/governance-dispatch)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/system-health/partition-maintain:
+    post:
+      tags: [settings]
+      operationId: postSettingsSystemHealthPartitionMaintain
+      summary: Partition maintain (/settings/system-health/partition-maintain)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/updater/config:
+    get:
+      operationId: updaterRemoteConfig
+      summary: Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+      responses: { '200': { description: The updater feed config with its fingerprint }, '403': { $ref: '#/components/responses/Forbidden' } }
+    put:
+      operationId: saveUpdaterRemoteConfig
+      summary: Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, tested_fingerprint: { type: string }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
+      responses: { '200': { description: The saved config }, '422': { description: 'Refused, including a failed enable probe' } }
+  /settings/updater/feed/test:
+    post:
+      operationId: updaterFeedTest
+      summary: Test update feed (pinned host from Settings, fingerprint-bound)
+      responses: { '200': { description: Feed test result }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /settings/updater/feed/check:
+    post:
+      operationId: updaterFeedCheck
+      summary: Remote update check (anti-rollback)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses: { '200': { description: Update verdict and feed }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /settings/updater/feed/apply:
+    post:
+      operationId: updaterFeedApply
+      summary: Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reason, fingerprint], properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, fingerprint: { type: string } }, additionalProperties: false }
+      responses: { '200': { description: Approved version and sha256 }, '422': { description: 'Refused, including an unsigned or tampered feed' } }
+  /settings/updater/support-link:
+    get:
+      operationId: updaterSupportLink
+      summary: The validated support-centre link from updater.feed
+      responses: { '200': { description: Enabled flag and usable https support link }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /settings/updater/mobile-summary:
+    get:
+      operationId: getUpdaterMobileSummary
+      summary: Updater/Support Mobile summary (package 34 point 9, read-only whitelist, System Admin)
+      description: |
+        Enabled/configured flags from `updater.feed` and whole-table support-case totals
+        counted in SQL over `support_cases` (no page-size cap). Host, feed/support URLs,
+        secrets, case titles/descriptions and raw errors never leave through this surface.
+        Needs System Admin (403 `action_forbidden` otherwise).
+      responses:
+        '200':
+          description: The mobile summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [surface, connector, read_only, enabled, host_configured, feed_configured, support_centre_configured, cases_total, cases_open, cases_breached, cases_resolved, last_case_at]
+                properties:
+                  surface: {type: string, enum: [mobile]}
+                  connector: {type: string, enum: [updater_support]}
+                  read_only: {type: boolean}
+                  enabled: {type: boolean}
+                  host_configured: {type: boolean}
+                  feed_configured: {type: boolean}
+                  support_centre_configured: {type: boolean}
+                  cases_total: {type: integer}
+                  cases_open: {type: integer}
+                  cases_breached: {type: integer}
+                  cases_resolved: {type: integer}
+                  last_case_at: {type: [string, 'null']}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/updater/report-center:
+    get:
+      operationId: getUpdaterReportCenter
+      summary: Updater/Support Report Center aggregate (package 34 point 9, read-only whitelist, System Admin)
+      description: |
+        Same whitelist as the Mobile summary, plus whole-table aggregates by case status
+        and severity and a sanitized recent log (id/status/severity/times/breached only).
+        Needs System Admin (403 `action_forbidden` otherwise).
+      responses:
+        '200':
+          description: The report center aggregate.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [surface, connector, read_only, enabled, host_configured, feed_configured, support_centre_configured, totals, by_status, by_severity, recent]
+                properties:
+                  surface: {type: string, enum: [report_center]}
+                  connector: {type: string, enum: [updater_support]}
+                  read_only: {type: boolean}
+                  enabled: {type: boolean}
+                  host_configured: {type: boolean}
+                  feed_configured: {type: boolean}
+                  support_centre_configured: {type: boolean}
+                  totals:
+                    type: object
+                    additionalProperties: false
+                    required: [cases, open, breached, resolved]
+                    properties:
+                      cases: {type: integer}
+                      open: {type: integer}
+                      breached: {type: integer}
+                      resolved: {type: integer}
+                  by_status: {type: array, items: {type: object, additionalProperties: false, required: [key, count], properties: {key: {type: string}, count: {type: integer}}}}
+                  by_severity: {type: array, items: {type: object, additionalProperties: false, required: [key, count], properties: {key: {type: string}, count: {type: integer}}}}
+                  recent:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, status, severity, opened_at, resolved_at, breached]
+                      properties:
+                        id: {type: [string, 'null']}
+                        status: {type: [string, 'null']}
+                        severity: {type: [string, 'null']}
+                        opened_at: {type: [string, 'null']}
+                        resolved_at: {type: [string, 'null']}
+                        breached: {type: boolean}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/marketplace/remote:
+    get:
+      operationId: marketplaceRemoteGet
+      summary: Remote catalog config summary (secret presence and fingerprint only)
+      responses: { '200': { description: Remote catalog config }, '403': { $ref: '#/components/responses/Forbidden' } }
+    put:
+      operationId: marketplaceRemoteSave
+      summary: Save remote catalog config; enabling probes the catalog in the same save
+      responses: { '200': { description: Saved config }, '403': { $ref: '#/components/responses/Forbidden' } }
+    delete:
+      operationId: marketplaceRemoteDelete
+      summary: Full delete of the remote catalog config row
+      responses: { '200': { description: Deleted }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /settings/marketplace/remote/test:
+    post:
+      operationId: marketplaceRemoteTest
+      summary: Test the remote catalog without enabling it
+      responses: { '200': { description: Probe result }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /settings/marketplace/remote/browse:
+    post:
+      operationId: marketplaceRemoteBrowse
+      summary: Browse the signed remote catalog, cursor-paged, with update flags
+      responses: { '200': { description: Catalog page }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /settings/marketplace/remote/install:
+    post:
+      operationId: marketplaceRemoteInstall
+      summary: Download, checksum-verify and install one remote catalog package
+      responses: { '200': { description: Installed package }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /settings/updater/wipe:
+    post:
+      operationId: updaterWipe
+      summary: Full delete of the updater feed config
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { key: { type: string, enum: [updater.feed] }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
+      responses: { '200': { description: 'Wiped, back to OFF' }, '403': { $ref: '#/components/responses/Forbidden' } }
+  /settings/marketplace:
+    get:
+      tags: [settings]
+      operationId: getMarketplace
+      summary: The app marketplace catalogue (FT-32)
+      description: |
+        0.15.5070 (2026-12-06, FT-32 slice 1; no migration, no table; spec `docs/specs/ft32-app-marketplace.md`). View on `admin.settings` (403
+        `action_forbidden` otherwise), like the System values screen. One read-only catalogue of every optional part of the system, merged live from the
+        four sources that already exist: the built-in modules of the permission catalogue (`kind` `module`, always on, `gated` - the grants decide who may
+        use them, so they have no switch), the custom registers (`kind` `custom_register`, `enabled` is the live switch and a hidden one, `is_active` false, reads off), the interface features of `ui.features`
+        (`kind` `ui_feature`, one card per section; a section with an `enabled` flag reads it, every other section is on) and the module switches of the
+        settings table (`kind` `module_switch`: the weather overlay `weather.config`, scanned-document text `documents.ocr_enabled` and outbound
+        integrations `integrations.outbound_enabled`, all off by default). The marketplace stores no state of its own. Each card names the Settings screen
+        that owns the part (`settings_link`) and whether the caller may change it (`can_edit`: a System Admin or a delegate of `admin.settings` edit for all
+        regions); a card the caller may not change is shown read only, never hidden. `counts` totals the cards by state.
+      responses:
+        '200':
+          description: The catalogue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplaceCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/marketplace/external-suspended:
+    get:
+      tags: [settings]
+      operationId: getExternalSuspended
+      summary: The global external kill switch (FT-32)
+      description: |
+        0.15.5072 (2026-12-06, FT-32 extras; migration 7225; spec `docs/specs/ft32-app-marketplace.md`). System Admin only (403 otherwise).
+        Reads `integrations.external_suspended` (default false): while true, outbound deliveries and weather fetching/forecast are suspended (the OCR pass is local and is not gated).
+      responses:
+        '200':
+          description: The kill-switch state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalSuspended'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setExternalSuspended
+      summary: Set the global external kill switch (FT-32)
+      description: |
+        0.15.5072. System Admin only, If-Match required, a reason is required and the change is audited
+        (`external_suspended_update`). All-at-once: one switch suspends outbound and weather together (the OCR pass is local and is not gated).
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [suspended, reason]
+              properties:
+                suspended: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new kill-switch state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExternalSuspended'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/marketplace/packages:
+    get:
+      tags: [settings]
+      operationId: listMarketplacePackages
+      summary: Packages installed from file (FT-32)
+      description: |
+        0.15.12423 (2026-12-19, FT-32 install from file; migration 12423). System Admin only (403 otherwise).
+        Lists the installed packages without their payloads, with the registry version.
+      responses:
+        '200':
+          description: The installed packages.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackages'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/marketplace/packages/test:
+    post:
+      tags: [settings]
+      operationId: testMarketplacePackage
+      summary: Test a package file without installing it (FT-32)
+      description: |
+        0.15.12423. System Admin only. Multipart `file`: a `marketplace-package/1` JSON package
+        (a custom register or a language pack, at most 5 MB). The SHA-256 checksum over
+        every field except checksum and signature and the Ed25519 vendor signature over every
+        field except the signature itself (checksum included) are verified offline against the
+        one vendor public key entered and enabled in Settings (license.vendor_key, read through
+        activation_setting_json; no server-environment or server-file fallback, refused while it
+        is absent, disabled, wiped or a placeholder, installed packages keep working); nothing
+        is installed and no code from the file is ever executed.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: The package is valid.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageTest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/marketplace/packages/install:
+    post:
+      tags: [settings]
+      operationId: installMarketplacePackage
+      summary: Install a package from file (FT-32)
+      description: |
+        0.15.12423. System Admin only, a reason is required and the change is audited
+        (`marketplace_packages_update`). Multipart `file` plus `reason`. The package checksum
+        and Ed25519 vendor signature are verified exactly as in the test route before anything
+        is created. Installing actually
+        creates its part: a custom-register package creates its register through the existing
+        register door; a language pack serves its translations while enabled. Reinstalling the
+        same key replaces the package and keeps its register.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, reason]
+              properties:
+                file: { type: string, format: binary }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The installed package and the new registry version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageInstall'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/marketplace/packages/{key}/enabled:
+    put:
+      tags: [settings]
+      operationId: setMarketplacePackageEnabled
+      summary: Enable or disable an installed package (FT-32)
+      description: |
+        0.15.12423. System Admin only, a reason is required, audited. Disabling a
+        custom-register package hides its register; all data is kept.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The new state and registry version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/marketplace/packages/{key}:
+    delete:
+      tags: [settings]
+      operationId: wipeMarketplacePackage
+      summary: Wipe an installed package (FT-32)
+      description: |
+        0.15.12423. System Admin only, a reason is required, audited. The package record is
+        removed; a custom-register package keeps its register data, hidden.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The package was wiped.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/marketplace/packages/{key}/translations:
+    get:
+      tags: [settings]
+      operationId: getMarketplacePackageTranslations
+      summary: The live translations of an enabled language pack (FT-32)
+      description: |
+        0.15.12423. Any signed-in user. 404 while the pack is not installed or is off.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The language pack translations.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MarketplacePackageTranslations'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+
 components:
   securitySchemes:
     cookieAuth:
@@ -74229,6 +74780,145 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    ExternalSuspended:
+      type: object
+      description: '0.15.5072 (FT-32 extras). The global external kill switch integrations.external_suspended (default false, System Admin only).'
+      required: [suspended, version, can_edit]
+      properties:
+        suspended: { type: boolean }
+        version: { type: integer, description: 'The If-Match counter.' }
+        can_edit: { type: boolean, description: 'The caller is a System Admin.' }
+    MarketplaceCard:
+      type: object
+      description: '0.15.5070 (FT-32 slice 1). One optional part of the system as a marketplace card, read live from its owner.'
+      required: [key, kind, name_en, name_ar, summary_en, summary_ar, state, gated, switchable, settings_link, can_edit, owner_right, audience_en, audience_ar, version, compat_en, compat_ar, last_change, actions, external, suspended, permissions_en, permissions_ar, data_policy_en, data_policy_ar, depends_on, approval_en, approval_ar, security_en, security_ar, rollback_en, rollback_ar, release_en, release_ar]
+      properties:
+        key: { type: string, description: 'Stable identity: module:<key>, register:<module_key>, ui:<section>, switch:<key>.' }
+        kind: { type: string, enum: [module, custom_register, ui_feature, module_switch, package] }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        summary_en: { type: [string, 'null'] }
+        summary_ar: { type: [string, 'null'] }
+        state: { type: string, enum: [on, off, restricted], description: 'on: live for everyone; restricted: live but grants limit who may use it; off: not live.' }
+        gated: { type: boolean, description: 'Grants, not a switch, decide who may use the part.' }
+        switchable: { type: boolean, description: 'The part has an owning switch; turning it stays with the owning screen.' }
+        settings_link: { type: [string, 'null'], description: 'The Settings screen that owns and configures the part.' }
+        can_edit: { type: boolean, description: 'The caller may change the owning setting.' }
+        owner_right: { type: [string, 'null'], enum: ['admin.settings:edit', 'fields:edit', system_admin, null], description: 'The right the owning route checks; null where there is nothing to change.' }
+        audience_en: { type: [string, 'null'] }
+        audience_ar: { type: [string, 'null'] }
+        version: { type: [integer, 'null'], description: 'The owning setting live version (its If-Match counter); null where the owner keeps none.' }
+        compat_en: { type: [string, 'null'] }
+        compat_ar: { type: [string, 'null'] }
+        last_change:
+          type: [object, 'null']
+          description: 'The last change through the owning route, from the audit log; null for built-in modules and parts never changed.'
+          required: [at, by, action]
+          properties:
+            at: { type: string }
+            by: { type: string }
+            action: { type: string, description: 'The audit action of the last change.' }
+        actions: { type: [array, 'null'], items: { type: string }, description: 'The grants a built-in module offers; null for the other kinds.' }
+        external: { type: boolean, description: 'Talks to an outside system; external and automatic options are OFF by default.' }
+        suspended: { type: boolean, description: 'The global external kill switch currently suspends this card owner gate.' }
+        permissions_en: { type: string }
+        permissions_ar: { type: string }
+        data_policy_en: { type: string }
+        data_policy_ar: { type: string }
+        depends_on: { type: array, items: { type: string }, description: 'Informational dependencies (card keys); enforcement stays with the owners.' }
+        approval_en: { type: string }
+        approval_ar: { type: string }
+        security_en: { type: string }
+        security_ar: { type: string }
+        rollback_en: { type: string }
+        rollback_ar: { type: string }
+        release_en: { type: string }
+        release_ar: { type: string }
+    MarketplaceCatalogue:
+      type: object
+      description: '0.15.5070 (FT-32 slice 1; counts.restricted from 0.15.5071). The marketplace catalogue: every optional part of the system as a card, read live from the owning mechanisms.'
+      required: [cards, counts, external_suspended]
+      properties:
+        cards: { type: array, items: { $ref: '#/components/schemas/MarketplaceCard' } }
+        counts:
+          type: object
+          required: [total, on, off, restricted]
+          properties:
+            total: { type: integer }
+            on: { type: integer, description: 'Live for everyone.' }
+            off: { type: integer }
+            restricted: { type: integer, description: 'Live, but grants limit who may use it (0.15.5071).' }
+        external_suspended: { $ref: '#/components/schemas/ExternalSuspended' }
+    MarketplacePackage:
+      type: object
+      description: '0.15.12423 (FT-32 install from file). An installed marketplace package record; the payload is returned on install and stripped from the list.'
+      required: [key, kind, name_en, name_ar, version, enabled, register_key, installed_at]
+      properties:
+        key: { type: string }
+        kind: { type: string, enum: [custom_register, language_pack] }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        version: { type: string }
+        enabled: { type: boolean }
+        register_key: { type: [string, 'null'] }
+        payload:
+          type: object
+          description: 'The package payload (custom register or language pack fields); present on install, stripped from the list.'
+          properties:
+            name_en: { type: string }
+            name_ar: { type: [string, 'null'] }
+            site_scoped: { type: boolean }
+            multiple_per_site: { type: boolean }
+            code: { type: string }
+            name: { type: string }
+            dir: { type: string, enum: [ltr, rtl] }
+            translations: { type: object, additionalProperties: { type: string } }
+        installed_at: { type: string, format: date-time }
+    MarketplacePackageInstall:
+      type: object
+      description: '0.15.12423 (FT-32 install from file).'
+      required: [installed, version]
+      properties:
+        installed: { $ref: '#/components/schemas/MarketplacePackage' }
+        version: { type: integer }
+    MarketplacePackageState:
+      type: object
+      description: '0.15.12423 (FT-32 install from file).'
+      required: [key, version]
+      properties:
+        key: { type: string }
+        enabled: { type: boolean }
+        wiped: { type: boolean }
+        version: { type: integer }
+    MarketplacePackageTest:
+      type: object
+      description: '0.15.12423 (FT-32 install from file). The verdict of testing a package file; nothing was installed.'
+      required: [ok, key, kind, name_en, name_ar, version, already_installed, detail]
+      properties:
+        ok: { type: boolean }
+        key: { type: string }
+        kind: { type: string, enum: [custom_register, language_pack] }
+        name_en: { type: string }
+        name_ar: { type: [string, 'null'] }
+        version: { type: string }
+        already_installed: { type: boolean }
+        detail: { type: string }
+    MarketplacePackageTranslations:
+      type: object
+      description: '0.15.12423 (FT-32 install from file). An enabled language pack, live.'
+      required: [code, name, dir, translations]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        dir: { type: string, enum: [ltr, rtl] }
+        translations: { type: object, additionalProperties: { type: string } }
+    MarketplacePackages:
+      type: object
+      description: '0.15.12423 (FT-32 install from file).'
+      required: [items, version]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/MarketplacePackage' } }
+        version: { type: integer, description: 'The registry version counter.' }
     QrEntityType:
       type: string
       enum: [site, warehouse_lot, warehouse_serial, tools_equipment, vehicle, as_built, deliverables]

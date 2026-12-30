@@ -378,6 +378,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | entity_link_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
 | polymorphic_ref_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
 | register_field_targets | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| data_subject_requests | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
+| personal_data_map | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
+| siem_cursor | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
 | report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
 | report_certifications | Certified reports and their terms (migration 10321); kept. |
 | report_certification_log | Certification history (migration 10321); kept. |
@@ -390,6 +393,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | connect_mobile_build_files | KEEP | Mobile activation completion (9985): registered build files are release records, audit evidence like marketplace_releases. |
 | connect_mobile_build_tokens | KEEP | Mobile activation completion (9985): one-time build tokens, hash only, are access evidence; kept like api_tokens. |
 | marketplace_requests | KEEP | FT-32 PART 2 (9402): request, decision and apply history is audit evidence. |
+| marketplace_package_links | KEEP | Installed-package links (999506): package/register/installer/release linkage is configuration and audit evidence like marketplace_releases. |
 | field_form_photos | KEEP | Photos of the check items of a filled field form (1507), one JPEG per item; kept in the keep list of data_reset_plan() by migration 1507. |
 | field_form_qc_points | KEEP | KCP/Smart QC control points of a filled field form (1510), one row per point with its result, decision and Snag/NCR links; kept in the keep list of data_reset_plan() by migration 1510. |
 | integration_links, integration_connectors | KEEP | ERP linkage (9569): the links and their policies are configuration. |
@@ -676,6 +680,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 |---|---|---|
 | engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
 | rel_cascade_conversions | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
+| perf_budget_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
+| retention_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
@@ -737,6 +743,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Reason |
 |---|---|
 | engine_records | DELETE | Carrier #4537 table: project data, deleted with the sites part. |
+| worker_instances | DELETE | Carrier #4545 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
 | task_instances | Site tasks. |

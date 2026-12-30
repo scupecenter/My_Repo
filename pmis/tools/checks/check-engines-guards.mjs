@@ -78,9 +78,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history)
-  distinctTriggers: 424, // union with main b8e90e5b: main 423 + carrier #4537 delta; measured on union tree, shrink-only // measured live triggers on the #4529 union with main 89b71f260e8c (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145)
-  controllerRoutes: 3075, // union with main b8e90e5b: main 3067 + carrier #4537 doors; measured on union tree, shrink-only // measured 3065 on main 2cbcc43baa7a (3061 on 6da8fde545bb + 4 in #4528) + 2 in #4529 (items 336+345): GET /settings/engine/keys and GET /settings/engine/coverage, the registry completeness doors of 99999981; shrink-only from here
+  settingsTables: 9, // union of carrier #4537 with main 91674c94 (#4545) vs base eec552ed; measured on union tree; exact union count, shrink-only from here
+  distinctTriggers: 425, // union of carrier #4537 with main 91674c94 (#4545) vs base eec552ed; measured on union tree; exact union count, shrink-only from here
+  controllerRoutes: 3111, // union of carrier #4537 with main 91674c94 (#4545) vs base eec552ed; measured on union tree; exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

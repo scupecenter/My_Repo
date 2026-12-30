@@ -1,5 +1,5 @@
 {
-  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-28 on PR #4529: 779 served operations (559 paths), 707 ui, 72 api-only, 0 unclassified. The contract carries 780 settings operations because GET /settings is documented contract-only in openapi-routes-baseline.txt.",
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-30 on union of carrier #4537 with main 91674c94 (#4545): 818 served operations, 732 ui, 86 api-only, 0 unclassified. The contract carries 818 settings operations, equal to the served count.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
       "fate": "ui"
@@ -38,6 +38,12 @@
       "fate": "ui"
     },
     "DELETE /settings/integrations/saml/idps/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/marketplace/packages/{}": {
+      "fate": "ui"
+    },
+    "DELETE /settings/marketplace/remote": {
       "fate": "ui"
     },
     "DELETE /settings/pmo-exports/pdf-engine": {
@@ -734,10 +740,26 @@
     "GET /settings/map-google-key": {
       "fate": "ui"
     },
+    "GET /settings/marketplace": {
+      "fate": "ui"
+    },
     "GET /settings/marketplace/approvals": {
       "fate": "ui"
     },
+    "GET /settings/marketplace/external-suspended": {
+      "fate": "api-only",
+      "reason": "embedded: the kill-switch state is read from the marketplace catalogue payload (external_suspended); the Settings screen only writes it through the PUT door."
+    },
+    "GET /settings/marketplace/packages": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/packages/{}/translations": {
+      "fate": "ui"
+    },
     "GET /settings/marketplace/releases": {
+      "fate": "ui"
+    },
+    "GET /settings/marketplace/remote": {
       "fate": "ui"
     },
     "GET /settings/marketplace/requests": {
@@ -844,6 +866,10 @@
       "fate": "api-only",
       "reason": "embedded: the PMO allocation screen reads workforce state from GET /pmo/workforce and writes through the wired PUT; this standalone read is the contract door."
     },
+    "GET /settings/privacy/requests": {
+      "fate": "api-only",
+      "reason": "operational: personal-data (DSAR) request register door for the System Admin / privacy officer; no Settings screen lists requests, intake and handling run through this audited door."
+    },
     "GET /settings/project-register-links": {
       "fate": "ui"
     },
@@ -878,6 +904,9 @@
       "fate": "ui"
     },
     "GET /settings/registry/completeness": {
+      "fate": "ui"
+    },
+    "GET /settings/release-signing": {
       "fate": "ui"
     },
     "GET /settings/reports/where-used": {
@@ -916,6 +945,10 @@
     },
     "GET /settings/security-role-access": {
       "fate": "ui"
+    },
+    "GET /settings/siem-export": {
+      "fate": "api-only",
+      "reason": "operational: SIEM export state door for System Admin security-operations integration; no Settings screen reads it, the export worker and its test door are the consumers."
     },
     "GET /settings/signin-block": {
       "fate": "ui"
@@ -981,6 +1014,14 @@
     "GET /settings/system": {
       "fate": "ui"
     },
+    "GET /settings/system-health/processes": {
+      "fate": "api-only",
+      "reason": "operational: System Admin process diagnostic door; the System health screen reads the public health, mail and job doors, not per-process detail."
+    },
+    "GET /settings/system-health/replication": {
+      "fate": "api-only",
+      "reason": "operational: System Admin replication/standby diagnostic door; no Settings screen reads replication detail, standby operations consume it."
+    },
     "GET /settings/system-values/{}": {
       "fate": "ui"
     },
@@ -1010,6 +1051,19 @@
     },
     "GET /settings/updater": {
       "fate": "ui"
+    },
+    "GET /settings/updater/config": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/mobile-summary": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/report-center": {
+      "fate": "ui"
+    },
+    "GET /settings/updater/support-link": {
+      "fate": "api-only",
+      "reason": "embedded: the validated support link is rendered from the updater/config payload; no Settings screen calls this door separately."
     },
     "GET /settings/view-log": {
       "fate": "ui"
@@ -1629,8 +1683,25 @@
     "POST /settings/mail-bounce/suppressions": {
       "fate": "ui"
     },
+    "POST /settings/marketplace/packages/install": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/packages/test": {
+      "fate": "ui"
+    },
     "POST /settings/marketplace/releases": {
       "fate": "ui"
+    },
+    "POST /settings/marketplace/remote/browse": {
+      "fate": "ui"
+    },
+    "POST /settings/marketplace/remote/install": {
+      "fate": "api-only",
+      "reason": "operational: remote-catalog package install door with no Settings caller; packages are installed from file through the Marketplace screen."
+    },
+    "POST /settings/marketplace/remote/test": {
+      "fate": "api-only",
+      "reason": "operational: remote-catalog connection test door with no Settings caller; the screen probes the catalog through browse and the fingerprint-bound save."
     },
     "POST /settings/marketplace/requests": {
       "fate": "ui"
@@ -1653,6 +1724,14 @@
     "POST /settings/register-links/reenforce": {
       "fate": "ui"
     },
+    "POST /settings/privacy/requests": {
+      "fate": "api-only",
+      "reason": "operational: personal-data (DSAR) request intake door with step-up for the System Admin / privacy officer; no Settings screen creates requests."
+    },
+    "POST /settings/privacy/requests/{}/transition": {
+      "fate": "api-only",
+      "reason": "operational: personal-data (DSAR) request transition door with step-up for the System Admin / privacy officer; no Settings screen transitions requests."
+    },
     "POST /settings/registry": {
       "fate": "api-only",
       "reason": "operational: registers one settings key in the catalogue, called by module installation tooling; the Registry screen edits declared keys, it does not register new ones."
@@ -1673,6 +1752,10 @@
     "POST /settings/secrets/{}/rotation": {
       "fate": "ui"
     },
+    "POST /settings/siem-export/test": {
+      "fate": "api-only",
+      "reason": "operational: SIEM export connectivity test door for System Admin security-operations integration; no Settings screen runs the test."
+    },
     "POST /settings/site-merge": {
       "fate": "ui"
     },
@@ -1691,13 +1774,33 @@
     "POST /settings/structural-freeze/lift": {
       "fate": "ui"
     },
+    "POST /settings/system-health/governance-dispatch": {
+      "fate": "api-only",
+      "reason": "operational: governance dispatch maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen dispatches it."
+    },
+    "POST /settings/system-health/partition-maintain": {
+      "fate": "api-only",
+      "reason": "operational: partition maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen runs it."
+    },
     "POST /settings/updater/approve": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/feed/apply": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/feed/check": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/feed/test": {
       "fate": "ui"
     },
     "POST /settings/updater/host-token": {
       "fate": "ui"
     },
     "POST /settings/updater/import": {
+      "fate": "ui"
+    },
+    "POST /settings/updater/wipe": {
       "fate": "ui"
     },
     "POST /settings/weight-sets": {
@@ -2183,7 +2286,16 @@
     "PUT /settings/marketplace/approvals": {
       "fate": "ui"
     },
+    "PUT /settings/marketplace/external-suspended": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/packages/{}/enabled": {
+      "fate": "ui"
+    },
     "PUT /settings/marketplace/releases/{}/enabled": {
+      "fate": "ui"
+    },
+    "PUT /settings/marketplace/remote": {
       "fate": "ui"
     },
     "PUT /settings/marketplace/requests/{}/decision": {
@@ -2313,6 +2425,9 @@
       "fate": "api-only",
       "reason": "operational: changes one registered key attribution, called by module installation tooling; the Registry screen edits values through the engine door."
     },
+    "PUT /settings/release-signing": {
+      "fate": "ui"
+    },
     "PUT /settings/rollout-plan": {
       "fate": "ui"
     },
@@ -2337,6 +2452,10 @@
     },
     "PUT /settings/security-role-access": {
       "fate": "ui"
+    },
+    "PUT /settings/siem-export": {
+      "fate": "api-only",
+      "reason": "operational: SIEM export configuration door for System Admin security-operations integration; no Settings screen edits it, configuration is applied through this audited door."
     },
     "PUT /settings/signin-block": {
       "fate": "ui"
@@ -2396,6 +2515,9 @@
       "fate": "ui"
     },
     "PUT /settings/updater": {
+      "fate": "ui"
+    },
+    "PUT /settings/updater/config": {
       "fate": "ui"
     },
     "PUT /settings/view-log-settings": {
