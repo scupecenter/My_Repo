@@ -25,7 +25,10 @@ async function orgPolicy() {
   return r.body as { version: number; [k: string]: unknown };
 }
 function policyOnly(cur: Record<string, unknown>) {
-  const { scope_type: _st, scope_id: _si, inherited: _inh, version: _v, ...policy } = cur;
+  const policy: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(cur)) {
+    if (!['scope_type', 'scope_id', 'inherited', 'version'].includes(k)) policy[k] = v;
+  }
   return policy;
 }
 async function saveOrg(patch: Record<string, unknown>) {
