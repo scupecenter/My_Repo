@@ -1,4 +1,6 @@
 import type { DbService } from '../db/db.service';
+import { Prisma } from '../generated/prisma/client';
+import type { DbDoorService } from '../platform/db-door';
 
 /**
  * Report2 A2 (migration 8040): the one gate every background loop asks before a scheduled pass, and the canonical list of
@@ -38,10 +40,12 @@ const SEEDED_OFF_CODES: ReadonlySet<JobRegistryCode> = new Set([...FAIL_CLOSED_L
  * True when the registry allows this loop. Seeded-ON codes fail open (a missing row or a read error never stops a
  * safety loop); seeded-OFF codes fail closed (only an explicit on row runs them). Never throws.
  */
-export async function jobEnabled(db: DbService, code: JobRegistryCode): Promise<boolean> {
+export async function jobEnabled(db: DbService | DbDoorService, code: JobRegistryCode): Promise<boolean> {
   const failClosed = SEEDED_OFF_CODES.has(code);
   try {
-    const r = await db.client.$queryRaw<{ on: boolean | null }[]>`SELECT job_enabled(${code}) AS "on"`;
+    const r = 'clientRows' in db
+      ? await db.clientRows<{ on: boolean | null }>(Prisma.sql`SELECT job_enabled(${code}) AS "on"`)
+      : await db.client.$queryRaw<{ on: boolean | null }[]>`SELECT job_enabled(${code}) AS "on"`;
     const on = r[0]?.on;
     if (typeof on === 'boolean') return on;
     return !failClosed;
@@ -65,7 +69,7 @@ export function singleOperationKey(code: JobRegistryCode): number {
  * the pass is skipped rather than run unlocked. Returns true only when the pass ran.
  */
 export async function gated(
-  db: DbService,
+  db: DbService | DbDoorService,
   code: JobRegistryCode,
   pass: () => Promise<unknown>,
   enabledCheck: (code: JobRegistryCode) => Promise<boolean> = (c) => jobEnabled(db, c),
@@ -75,13 +79,17 @@ export async function gated(
   // asks on the plain client. Either way the registry switch decides first.
   if (!(await enabledCheck(code))) return false;
   let ran = false;
+  const run = async (): Promise<void> => { ran = true; await pass(); };
   try {
-    await db.client.$transaction(async (tx) => {
-      const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(${singleOperationKey(code)}::bigint) AS ok`;
-      if (!lock[0]?.ok) return;
-      ran = true;
-      await pass();
-    }, { maxWait: 10_000, timeout: 1_800_000 });
+    if ('withAdvisoryLock' in db) {
+      await db.withAdvisoryLock(singleOperationKey(code), run);
+    } else {
+      await db.client.$transaction(async (tx) => {
+        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(${singleOperationKey(code)}::bigint) AS ok`;
+        if (!lock[0]?.ok) return;
+        await run();
+      }, { maxWait: 10_000, timeout: 1_800_000 });
+    }
   } catch (e) {
     if (ran) throw e;
     return false;
