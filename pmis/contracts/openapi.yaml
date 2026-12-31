@@ -76653,6 +76653,52 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /esg/dashboard:
+    get:
+      operationId: getEsgDashboard
+      summary: FEAT-25 aspects, waste chain, sources, trend and KPI
+      parameters:
+        - { name: period, in: query, schema: { type: string } }
+      responses:
+        '200': { description: ESG dashboard. }
+  /esg/calculate:
+    post:
+      operationId: calculateEsg
+      summary: FEAT-25 calculated emissions with the factor valid for the period
+      responses:
+        '200': { description: ESG dashboard with snapshot calculations. }
+  /esg/aspects:
+    post:
+      operationId: saveEnvironmentalAspect
+      summary: FEAT-25 environmental aspect with score and control
+      responses:
+        '200': { description: Saved aspect. }
+  /esg/waste-transfers:
+    post:
+      operationId: saveWasteTransfer
+      summary: FEAT-25 waste transfer with hauler, facility and manifest
+      responses:
+        '200': { description: Saved waste transfer. }
+  /esg/waste-transfers/{id}/close:
+    post:
+      operationId: closeWasteTransfer
+      summary: FEAT-25 close only with manifest and received date
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Closed waste transfer. }
+  /esg/factors:
+    post:
+      operationId: saveEmissionFactor
+      summary: FEAT-25 versioned emission factor with valid-from date
+      responses:
+        '200': { description: Saved factor; previous version closed. }
+  /esg/readings:
+    post:
+      operationId: saveEmissionReading
+      summary: FEAT-25 energy and vehicle fuel reading for emissions
+      responses:
+        '200': { description: Saved reading. }
 components:
   securitySchemes:
     cookieAuth:

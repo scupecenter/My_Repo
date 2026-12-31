@@ -62,4 +62,26 @@ export class AdvancedOpsController {
   indicators(@Query('from') from?: string, @Query('to') to?: string) {
     return this.svc.indicators(from, to);
   }
+
+  // FEAT-25 environment and calculated emissions
+  @Get('esg/dashboard')
+  esgDashboard(@Query('period') period?: string) {
+    return this.svc.esgDashboard(period);
+  }
+  @Post('esg/calculate') @HttpCode(200)
+  esgCalculate(@Body() body: unknown) { return this.svc.esgCalculate(body); }
+  @Post('esg/aspects') @HttpCode(200)
+  esgAspect(@Body() body: unknown) { return this.svc.esgSave('aspects', body); }
+  @Post('esg/waste-transfers') @HttpCode(200)
+  esgTransfer(@Body() body: unknown) {
+    return this.svc.esgSave('waste-transfers', body);
+  }
+  @Post('esg/waste-transfers/:id/close') @HttpCode(200)
+  esgCloseTransfer(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.esgCloseTransfer(id, body);
+  }
+  @Post('esg/factors') @HttpCode(200)
+  esgFactor(@Body() body: unknown) { return this.svc.esgSave('factors', body); }
+  @Post('esg/readings') @HttpCode(200)
+  esgReading(@Body() body: unknown) { return this.svc.esgSave('readings', body); }
 }
