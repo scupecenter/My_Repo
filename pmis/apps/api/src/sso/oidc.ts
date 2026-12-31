@@ -1,6 +1,6 @@
 import * as client from 'openid-client';
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify, type JWK } from 'jose';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { isAddressAllowed, requestPinnedHttpsBody, resolveWebhookUrl, type PinnedTransportOptions } from '../integrations/pinned-https';
 import { isEmailLike } from '../common/zod';
 
 /**
@@ -59,10 +59,19 @@ function isPrivateHost(host: string): boolean {
 }
 
 function isHttpsPublicUrl(v: unknown): v is string {
+  return isHttpsUrlAllowed(v);
+}
+
+/** CON-08: https, no credentials, and either public or covered by an
+ * admin-approved private-destination row (transport). Metadata/link-local
+ * stay refused inside pinned-https even with a row. */
+export function isHttpsUrlAllowed(v: unknown, transport?: PinnedTransportOptions): v is string {
   if (typeof v !== 'string') return false;
   try {
     const u = new URL(v);
-    return u.protocol === 'https:' && !isPrivateHost(u.hostname) && !u.username && !u.password;
+    if (u.protocol !== 'https:' || u.username || u.password) return false;
+    if (!isPrivateHost(u.hostname)) return true;
+    return Boolean(transport && (transport.allowPrivate || isAddressAllowed(u.hostname, u.hostname, transport)));
   } catch {
     return false;
   }
@@ -86,11 +95,13 @@ function isEntraUrl(v: unknown): v is string {
  */
 async function pinnedOidcRequest(
   url: string, opts: { method: string; headers: Record<string, string>; body?: string },
+  transport?: PinnedTransportOptions,
 ): Promise<{ status: number; body: Record<string, unknown> | null; raw: Buffer }> {
-  const resolved = await resolveWebhookUrl(url);
+  const resolved = await resolveWebhookUrl(url, transport);
   if ('error' in resolved) throw new Error('The request to the identity provider failed.');
   const res = await requestPinnedHttpsBody(resolved.target, {
     method: opts.method, headers: opts.headers, body: opts.body,
+    ca: transport?.ca, mtls: transport?.mtls,
     timeoutMs: FETCH_TIMEOUT_MS, maxResponseBytes: MAX_JSON_BYTES,
   });
   let body: Record<string, unknown> | null = null;
@@ -106,9 +117,10 @@ async function pinnedOidcRequest(
  * token endpoint; the answer is the pinned engine's, never a redirect chase
  * and never a second DNS resolution. Only https public URLs are fetched.
  */
-const pinnedFetch: client.CustomFetch = async (url, options) => {
+function makePinnedFetch(transport?: PinnedTransportOptions): client.CustomFetch {
+  return async (url, options) => {
   const target = String(url);
-  if (!isHttpsPublicUrl(target)) throw new Error('The request to the identity provider failed.');
+  if (!isHttpsUrlAllowed(target, transport)) throw new Error('The request to the identity provider failed.');
   const headers: Record<string, string> = {};
   const rawHeaders = (options?.headers ?? {}) as Record<string, string> | Array<[string, string]>;
   if (Array.isArray(rawHeaders)) for (const [k, v] of rawHeaders) headers[k] = v;
@@ -123,13 +135,15 @@ const pinnedFetch: client.CustomFetch = async (url, options) => {
   return new Response(res.raw, {
     status: res.status,
     headers: { 'content-type': 'application/json' },
-  });
-};
+  }, transport);
+  };
+}
+const pinnedFetch = makePinnedFetch();
 
-async function fetchJson(url: string): Promise<Record<string, unknown>> {
+async function fetchJson(url: string, transport?: PinnedTransportOptions): Promise<Record<string, unknown>> {
   let res: { status: number; body: Record<string, unknown> | null };
   try {
-    res = await pinnedOidcRequest(url, { method: 'GET', headers: { Accept: 'application/json' } });
+    res = await pinnedOidcRequest(url, { method: 'GET', headers: { Accept: 'application/json' } }, transport);
   } catch {
     throw new Error('The request to the identity provider failed.');
   }
@@ -189,14 +203,14 @@ export async function fetchDiscovery(tenant: string): Promise<OidcDiscovery> {
  * The OpenID discovery document of a generic issuer entered in Settings: https issuer, the
  * document's issuer must match it exactly, and every endpoint is an https public URL.
  */
-export async function fetchGenericDiscovery(issuerUrl: string): Promise<OidcDiscovery> {
+export async function fetchGenericDiscovery(issuerUrl: string, transport?: PinnedTransportOptions): Promise<OidcDiscovery> {
   const issuer = issuerUrl.trim().replace(/\/$/, '');
-  if (!isHttpsPublicUrl(issuer)) throw new Error('The OIDC issuer URL is an https address of the identity provider.');
-  const doc = await fetchJson(`${issuer}/.well-known/openid-configuration`);
+  if (!isHttpsUrlAllowed(issuer, transport)) throw new Error('The OIDC issuer URL is an https address of the identity provider.');
+  const doc = await fetchJson(`${issuer}/.well-known/openid-configuration`, transport);
   if (doc.issuer !== issuer) throw new Error('The discovery issuer does not match the entered issuer URL.');
-  if (!isHttpsPublicUrl(doc.authorization_endpoint) || !isHttpsPublicUrl(doc.token_endpoint)
-      || !isHttpsPublicUrl(doc.jwks_uri)
-      || (doc.end_session_endpoint !== undefined && !isHttpsPublicUrl(doc.end_session_endpoint))) {
+  if (!isHttpsUrlAllowed(doc.authorization_endpoint, transport) || !isHttpsUrlAllowed(doc.token_endpoint, transport)
+      || !isHttpsUrlAllowed(doc.jwks_uri, transport)
+      || (doc.end_session_endpoint !== undefined && !isHttpsUrlAllowed(doc.end_session_endpoint, transport))) {
     throw new Error('The discovery document names an endpoint that is not an https public address.');
   }
   return checkedDiscovery(doc, issuer);
@@ -259,11 +273,11 @@ export function buildOidcLogoutUrl(discovery: OidcDiscovery, clientId: string, p
 }
 
 /** Discovery plus a key-set fetch (the test-connection check): the issuer answers and its keys load. */
-export async function checkDiscovery(tenant: string, issuerUrl = ''): Promise<{ issuer: string; jwksOk: boolean; tokenEndpoint: string; discovery: OidcDiscovery }> {
-  const d = issuerUrl.trim() ? await fetchGenericDiscovery(issuerUrl) : await fetchDiscovery(tenant);
+export async function checkDiscovery(tenant: string, issuerUrl = '', transport?: PinnedTransportOptions): Promise<{ issuer: string; jwksOk: boolean; tokenEndpoint: string; discovery: OidcDiscovery }> {
+  const d = issuerUrl.trim() ? await fetchGenericDiscovery(issuerUrl, transport) : await fetchDiscovery(tenant);
   let jwksOk: boolean;
   try {
-    await fetchJwks(d.jwks_uri);
+    await fetchJwks(d.jwks_uri, false, transport);
     jwksOk = true;
   } catch {
     jwksOk = false;
@@ -335,10 +349,10 @@ export async function probeOidcClientSecret(
 const jwksCache = new Map<string, { at: number; keys: JWK[] }>();
 const JWKS_TTL_MS = 10 * 60_000;
 
-async function fetchJwks(uri: string, force = false): Promise<JWK[]> {
+async function fetchJwks(uri: string, force = false, transport?: PinnedTransportOptions): Promise<JWK[]> {
   const cached = jwksCache.get(uri);
   if (!force && cached && Date.now() - cached.at < JWKS_TTL_MS) return cached.keys;
-  const doc = await fetchJson(uri);
+  const doc = await fetchJson(uri, transport);
   const keys = doc.keys;
   if (!Array.isArray(keys)) throw new Error('The key set has no keys.');
   const parsed = keys.filter((k): k is JWK => !!k && typeof k === 'object' && (k as JWK).kty === 'RSA');

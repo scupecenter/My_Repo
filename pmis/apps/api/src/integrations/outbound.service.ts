@@ -21,6 +21,8 @@ import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
+import { resolvePrivateAware } from "./private-destinations";
+import { makeVault } from "./framework/secret-vault";
 
 const EVERY_MS = 30_000;
 
@@ -54,6 +56,18 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     @Optional() private readonly selfHealing?: SelfHealingService,
   ) {
     registerAdaptersIntoCenter(this.adapters);
+  }
+
+  private privateSource() {
+    return {
+      read: async () => (await this.db.client.$queryRaw<{ value: unknown }[]>(
+        Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+        .catch(() => [] as { value: unknown }[]))[0]?.value,
+      openSealedKey: (enc: string) => {
+        try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); }
+        catch { return null; }
+      },
+    };
   }
 
   onApplicationBootstrap(): void {
@@ -409,9 +423,9 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
       link: typeof d.payload.link === "string" ? d.payload.link : "",
       at: typeof d.payload.at === "string" ? d.payload.at : "",
     }, secret);
-    const resolved = await resolveWebhookUrl(req.url);
+    const { resolved, transport } = await resolvePrivateAware(req.url, 'custom_channel', this.privateSource());
     if ("error" in resolved) return { ok: false, retry: false, error: resolved.error };
-    const meta = await requestPinnedHttpsMeta(resolved.target, { method: req.method, headers: req.headers, body: req.body });
+    const meta = await requestPinnedHttpsMeta(resolved.target, { method: req.method, headers: req.headers, body: req.body, ca: transport?.ca, mtls: transport?.mtls });
     const c = classify(meta.status);
     return c.ok ? { ok: true, retry: false, http: meta.status }
       : { ok: false, retry: c.retry, http: meta.status, error: `HTTP ${meta.status}`, retryAfterSeconds: retryAfterOf(meta.headers) };
@@ -450,14 +464,14 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   private async post(d: { destination_id: string; url: string; secret_enc: string; payload: unknown; kind?: string }): Promise<{ ok: boolean; http: number | null; error: string | null; retryAfterSeconds?: number }> {
     try {
       if (d.kind === "chat") return await this.postChat(d);
-      const resolved = await resolveWebhookUrl(d.url);
+      const { resolved, transport } = await resolvePrivateAware(d.url, 'integration', this.privateSource());
       if ("error" in resolved) return { ok: false, http: null, error: resolved.error };
       const secret = decryptSecret(this.key(), d.destination_id, d.secret_enc).toString("utf8");
       const body = JSON.stringify(d.payload);
       const ts = String(Math.floor(Date.now() / 1000));
       const signature = `sha256=${signPayload(secret, ts, body)}`;
       const meta = await requestPinnedHttpsMeta(resolved.target, {
-        method: "POST",
+        method: "POST", ca: transport?.ca, mtls: transport?.mtls,
         headers: { "content-type": "application/json", "x-workspace-timestamp": ts, "x-workspace-signature": signature },
         body,
       });

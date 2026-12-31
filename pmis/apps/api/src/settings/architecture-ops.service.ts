@@ -14,6 +14,8 @@ import { DbService } from '../db/db.service';
 import { DbDoorService } from '../platform/db-door';
 import { TickingJobService } from '../platform/ticking-job.service';
 import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
+import { resolvePrivateAware } from '../integrations/private-destinations';
+import { makeVault } from '../integrations/framework/secret-vault';
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { containsPrivateKeyMaterial, isCacheGroup, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
@@ -214,13 +216,33 @@ export class ArchitectureOpsService extends TickingJobService {
     }));
   }
 
+  private siemPrivateSource() {
+    return {
+      read: async () => this.setting('security.private_destinations'),
+      openSealedKey: (enc: string) => {
+        try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); }
+        catch { return null; }
+      },
+    };
+  }
+
   private async siemSend(cfg: { transport?: string; format?: string; endpoint?: string }, events: SiemEvent[]): Promise<void> {
     const endpoint = cfg.endpoint ?? '';
     if (cfg.transport === 'syslog_tls') {
+      // CON-08: same address check as HTTPS - resolve+pin first (private
+      // row kind 'siem' may open an on-premise collector; metadata and
+      // link-local stay refused), then TLS to the validated address only.
       const url = new URL(endpoint.startsWith('syslog') ? endpoint.replace(/^syslog[^:]*:/, 'https:') : `https://${endpoint}`);
+      const { resolved, transport } = await resolvePrivateAware(url.toString(), 'siem', this.siemPrivateSource());
+      if ('error' in resolved) throw new Error(`SIEM endpoint refused: ${resolved.error}`);
       const lines = events.map((e) => siemSyslogLine(e, hostname())).join('\n') + '\n';
       await new Promise<void>((resolve, reject) => {
-        const sock = tlsConnect({ host: url.hostname, port: Number(url.port || 6514), servername: url.hostname }, () => {
+        const sock = tlsConnect({
+          host: resolved.target.addresses[0]?.address ?? url.hostname,
+          port: Number(url.port || 6514), servername: url.hostname,
+          ca: transport?.ca,
+          cert: transport?.mtls?.cert, key: transport?.mtls?.key,
+        }, () => {
           sock.end(lines, () => resolve());
         });
         sock.setTimeout(10_000, () => { sock.destroy(); reject(new Error('siem syslog timeout')); });
@@ -228,13 +250,14 @@ export class ArchitectureOpsService extends TickingJobService {
       });
       return;
     }
-    const resolved = await resolveWebhookUrl(endpoint);
+    const { resolved, transport } = await resolvePrivateAware(endpoint, 'siem', this.siemPrivateSource());
     if ('error' in resolved) throw new Error(`SIEM endpoint refused: ${resolved.error}`);
     const body = cfg.format === 'cef'
       ? events.map((e) => siemSyslogLine(e, hostname())).join('\n')
       : JSON.stringify(events.map(siemEcsDocument));
     const status = await requestPinnedHttps(resolved.target, {
       method: 'POST', headers: { 'content-type': cfg.format === 'cef' ? 'text/plain' : 'application/json' }, body,
+      ca: transport?.ca, mtls: transport?.mtls,
     });
     if (status < 200 || status >= 300) throw new Error(`SIEM receiver answered ${status}`);
   }

@@ -20276,3 +20276,45 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /settings/security/private-destinations:
+    get:
+      tags: [settings]
+      operationId: getPrivateDestinations
+      summary: Private destinations for on-premise connectors (CON-08)
+      description: Admin rows (host/CIDR, optional port, connector kinds, private CA, sealed mTLS key, owner, expiry) that open exactly that destination through the pinned transport for ERP, Jira, ITSM, integrations, OIDC, mail, storage, SIEM, custom channels, inbound pull, SMPP and SIP. Empty by default; metadata/link-local always refused. The mTLS key is never returned (has_mtls_key only).
+      responses:
+        '200': {description: Kinds, rows and per-kind readiness.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPrivateDestinations
+      summary: Save private destinations (reason required, audited; mTLS key sealed) (CON-08)
+      description: Settings edit; reason 3+ characters; writes through the settings-engine door with the registry audit policy (step-up + confirm). Kind-mail rows become the mail host allowlist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [rows, reason], properties: {rows: {type: array, items: {type: object}}, reason: {type: string}}}
+      responses:
+        '200': {description: Saved rows and readiness.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /settings/security/private-destinations/test:
+    post:
+      tags: [settings]
+      operationId: testPrivateDestination
+      summary: Test one private destination through the pinned transport (CON-08)
+      description: Resolves the URL with the matching row (kind-scoped) and answers ok/detail/private_row_matched; no address is returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [url], properties: {url: {type: string}, kind: {type: string}}}
+      responses:
+        '200': {description: Test result.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

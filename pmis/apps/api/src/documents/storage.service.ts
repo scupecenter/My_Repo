@@ -6,6 +6,12 @@ import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { Readable, Transform } from 'node:stream';
+import { Agent as HttpsAgent } from 'node:https';
+import { rootCertificates } from 'node:tls';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
+import type { PinnedTransportOptions } from '../integrations/pinned-https';
+import { privateDestinationTransport } from '../integrations/private-destinations';
+import { makeVault } from '../integrations/framework/secret-vault';
 import { pipeline } from 'node:stream/promises';
 import { APP_CONFIG, AppConfig, ScanConfig } from '../config/config';
 import { ProblemException } from '../common/problem';
@@ -87,8 +93,20 @@ export class LocalStorage implements ObjectStorage {
 export class S3Storage implements ObjectStorage {
   readonly driver = 's3' as const;
   private readonly client: S3Client;
-  constructor(private readonly cfg: NonNullable<AppConfig['storage']['s3']>) {
+  constructor(private readonly cfg: NonNullable<AppConfig['storage']['s3']>, transport?: PinnedTransportOptions) {
     this.client = new S3Client({
+      // CON-08: on-premise S3/MinIO private CA/mTLS from Settings >
+      // Security > Private destinations (kind 'storage'); CA is added to
+      // the root store, never substituted for it.
+      ...(transport?.ca || transport?.mtls ? {
+        requestHandler: new NodeHttpHandler({
+          httpsAgent: new HttpsAgent({
+            ...((transport.mtls?.ca ?? transport.ca)
+              ? { ca: [...rootCertificates, (transport.mtls?.ca ?? transport.ca)!] } : {}),
+            cert: transport.mtls?.cert, key: transport.mtls?.key,
+          }),
+        }),
+      } : {}),
       endpoint: cfg.endpoint,
       region: cfg.region,
       forcePathStyle: true,
@@ -121,8 +139,8 @@ export class S3Storage implements ObjectStorage {
   }
 }
 
-export function storageFor(cfg: AppConfig['storage']): ObjectStorage {
-  return cfg.driver === 's3' && cfg.s3 ? new S3Storage(cfg.s3) : new LocalStorage(cfg.localDir);
+export function storageFor(cfg: AppConfig['storage'], transport?: PinnedTransportOptions): ObjectStorage {
+  return cfg.driver === 's3' && cfg.s3 ? new S3Storage(cfg.s3, transport) : new LocalStorage(cfg.localDir);
 }
 
 /** Random object key under a prefix: `docs/2026/11/<uuid>`. Never derived from a file name. */
@@ -260,7 +278,7 @@ export class ProtectedStorage implements ObjectStorage {
   readonly driver: 's3' | 'local';
   private readonly log = new Logger('Storage');
   constructor(
-    private readonly raw: ObjectStorage,
+    private raw: ObjectStorage,
     private readonly meta: MetaStore,
     private readonly keys: MasterKeys,
     private readonly scanner: Scanner | null,
@@ -269,6 +287,9 @@ export class ProtectedStorage implements ObjectStorage {
   ) {
     this.driver = raw.driver;
   }
+
+  /** CON-08: swap the raw driver (private-CA/mTLS rebuild at boot). */
+  setRaw(raw: ObjectStorage): void { this.raw = raw; }
 
   get scanning(): boolean {
     return this.scanner !== null;
@@ -564,13 +585,26 @@ export class StorageService {
   readonly store: ProtectedStorage;
   readonly meta: MetaStore;
   private readonly logger = new Logger('StorageService');
-  constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
+  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig, private readonly db: DbService, syslog: SyslogService) {
     const scanner = scannerFor(config.scan);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
     this.meta = new DbMetaStore(db);
     this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
     });
+  }
+
+  /** CON-08: rebuild S3 with the kind-'storage' private destination
+   * (private CA added to roots, mTLS) when an admin row covers the endpoint. */
+  async onModuleInit(): Promise<void> {
+    const s3 = this.config.storage.s3;
+    if (this.config.storage.driver !== 's3' || !s3) return;
+    const rows = await this.db.client.$queryRaw<{ value: unknown }[]>(
+      Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+      .catch(() => [] as { value: unknown }[]);
+    const transport = privateDestinationTransport(rows[0]?.value, s3.endpoint, 'storage', new Date(),
+      (enc) => { try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); } catch { return null; } });
+    if (transport?.ca || transport?.mtls) this.store.setRaw(storageFor(this.config.storage, transport));
   }
 }
 

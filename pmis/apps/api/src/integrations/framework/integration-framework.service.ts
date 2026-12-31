@@ -13,6 +13,7 @@ import { kmsProviderForConfig, type KmsProvider } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
+import { resolvePrivateAware } from '../private-destinations';
 import {
   applyTemplateDefaults, evaluateActivation, templateById, templateCatalogue,
   templateForProvider, webhookRenewalDue,
@@ -273,7 +274,10 @@ export class IntegrationFrameworkService extends TickingJobService {
         if (!base || c.enabled !== true) throw new Error('ITSM connection is not enabled/configured');
         const path = typeof cfg.push_path === 'string' ? cfg.push_path
           : key === 'zendesk' ? '/api/v2/tickets.json' : '/api/now/table/incident';
-        const resolved = await resolveWebhookUrl(`${base}${path}`);
+        const { resolved, transport } = await resolvePrivateAware(`${base}${path}`, 'itsm', {
+          read: async () => (await this.door(Prisma.sql`SELECT value AS j FROM settings WHERE key = 'security.private_destinations'`)).j,
+          openSealedKey: (enc) => { try { return this.vault().decrypt('security.private_destination_mtls', enc); } catch { return null; } },
+        });
         if ('error' in resolved) throw new Error('ITSM endpoint refused');
         const secret = this.decrypt(key, c.secret_enc);
         const r = await requestPinnedHttpsBody(resolved.target, {

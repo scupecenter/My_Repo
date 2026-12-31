@@ -27,6 +27,7 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import { resolvePrivateAware } from './private-destinations';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -614,15 +615,31 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    * alone leaves a DNS-rebinding window because fetch resolves the name again at connect
    * time, and these requests carry provider secrets. Redirects are never followed.
    */
+  /** CON-08: admin-approved private destination source (kind-scoped rows). */
+  privateDestinationSource() {
+    return {
+      read: async () => (await this.db.client.$queryRaw<{ value: unknown }[]>(
+        Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+        .catch(() => [] as { value: unknown }[]))[0]?.value,
+      openSealedKey: (enc: string) => {
+        try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); }
+        catch { return null; }
+      },
+    };
+  }
+
   private async pinnedFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; signal?: unknown; redirect?: unknown } = {}):
     Promise<{ status: number; ok: boolean; json: () => Promise<Json>; text: () => Promise<string>; arrayBuffer: () => Promise<ArrayBuffer> }> {
-    const resolved = await resolveWebhookUrl(url);
+    const { resolved, transport } = await resolvePrivateAware(url, 'integration', this.privateDestinationSource())
+      .then(async (r) => 'error' in r.resolved
+        ? resolvePrivateAware(url, 'itsm', this.privateDestinationSource()) : r);
     if ('error' in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
     // AUTO-01: adaptive backoff on a 429/503 provider answer (Retry-After
     // honoured, bounded; a long window returns the 429 to the caller and
     // its queue/circuit instead of blocking the request).
     let res = await requestPinnedHttpsBody(resolved.target, {
       method: init.method ?? 'GET', headers: init.headers ?? {}, body: init.body,
+      ca: transport?.ca, mtls: transport?.mtls,
       timeoutMs: 20_000, maxResponseBytes: 25 * 1024 * 1024,
     });
     for (let attempt = 0; (res.status === 429 || res.status === 503) && attempt < 2; attempt += 1) {

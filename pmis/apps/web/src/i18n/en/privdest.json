@@ -1,0 +1,23 @@
+{
+  "privdest": {
+    "title": "Private destinations",
+    "note": "On-premise systems (ERP, Jira Data Center, identity provider, SIEM, mail, storage, SMPP/SIP) are refused until an admin row opens exactly that host or CIDR for named kinds. Metadata and link-local addresses are always refused. Add a row, Test it, then Save with a reason.",
+    "empty": "No private destinations. Every connector can reach public addresses only.",
+    "host": "Host, IP or CIDR",
+    "port": "Port (optional)",
+    "kinds": "Kinds (comma separated)",
+    "ca": "Private CA (PEM, optional)",
+    "mtls_cert": "mTLS certificate (PEM, optional)",
+    "mtls_key": "mTLS private key (sealed on save, never shown)",
+    "mtls_key_set": "mTLS key is set",
+    "owner": "Owner",
+    "expires": "Expires",
+    "add": "Add destination",
+    "remove": "Remove",
+    "test": "Test",
+    "test_ok": "Accepted",
+    "test_fail": "Refused",
+    "test_host": "Enter a single host to test (not a CIDR).",
+    "reason": "Reason"
+  }
+}

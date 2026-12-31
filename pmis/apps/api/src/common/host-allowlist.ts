@@ -8,6 +8,7 @@
  * fallback for the Ask list.
  */
 let mailHosts: readonly string[] = [];
+let privateMailHosts: readonly string[] = [];
 let askModelHosts: readonly string[] = [];
 
 const norm = (list: string[] | undefined): string[] =>
@@ -27,7 +28,15 @@ export function setAskModelHostsFromSettings(hosts: string[]): void {
 }
 
 export function mailHostAllowlisted(host: string): boolean {
-  return mailHosts.includes(host.toLowerCase().replace(/\.$/, ''));
+  const h = host.toLowerCase().replace(/\.$/, '');
+  return !METADATA_HOSTS.has(h) && (mailHosts.includes(h) || privateMailHosts.includes(h));
+}
+
+/** CON-08: install kind-'mail' private-destination hosts (Settings >
+ * Security > Private destinations). This is the primary source now;
+ * MAIL_HOST_ALLOWLIST remains a legacy fallback only. */
+export function setPrivateMailHosts(hosts: string[]): void {
+  privateMailHosts = norm(hosts).filter((h) => !METADATA_HOSTS.has(h));
 }
 
 export function askModelHostAllowlisted(host: string): boolean {

@@ -264,6 +264,7 @@ import { LicenseModuleGuard } from './sales-readiness/license-module.guard';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
 import { SettingsEngineController } from './settings/settings-engine.controller';
 import { SettingsEngineService } from './platform/settings-engine.service';
+import { PrivateDestinationsService } from './settings/private-destinations.service';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
 import { StateKindColoursController } from './settings/state-kind-colours.controller'; // 0.15.99996 (own line)
 import { StateKindColoursService } from './settings/state-kind-colours.service'; // 0.15.99996 (own line)
@@ -813,6 +814,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ScopedSettingsService, // 0.15.9152 (own line)
       StateKindColoursService, // 0.15.99996 (own line)
       SettingsEngineService, // 0.15.9640 (own line)
+      PrivateDestinationsService, // CON-08 private destinations
       PmoTypeService, // PMO-13 (own line)
       SettingsSidebarService, // C2-9 (own line)
       SettingsLiveValuesService, // C2-7 (own line)

@@ -10,6 +10,7 @@ import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "
 import { jiraRunSchema } from "./jira-sync.schema";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { resolvePrivateAware } from "../integrations/private-destinations";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -115,10 +116,10 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
     try {
       // ARC-18: the token rides this request, so the name is resolved once,
       // every address validated, and the socket pinned to those addresses.
-      const resolved = await resolveWebhookUrl(url);
+      const { resolved, transport } = await resolvePrivateAware(url, 'jira', this.ext.privateDestinationSource());
       if ("error" in resolved) return null;
       const res = await requestPinnedHttpsBody(resolved.target, {
-        method: "GET",
+        method: "GET", ca: transport?.ca, mtls: transport?.mtls,
         timeoutMs: TIMEOUT_MS, maxResponseBytes: 16 * 1024 * 1024,
         headers: { accept: "application/json", authorization: jiraAuthHeader(j.email ?? '', j.token), "user-agent": USER_AGENT },
       });
