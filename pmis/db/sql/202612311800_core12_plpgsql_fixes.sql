@@ -123,6 +123,7 @@ CREATE OR REPLACE FUNCTION public.excel_retention_purge() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE days integer; n integer;
 BEGIN
+  PERFORM public.arc19_caller_check('excel_retention_purge');
   days := greatest(1, coalesce((public.excel_security_cfg() ->> 'retention_days')::integer, 30));
   DELETE FROM public.system_log
    WHERE context ->> 'excel_artefact' = 'true'
@@ -270,7 +271,7 @@ BEGIN
   END IF;
   IF coalesce((doc #>> '{generation,create_wbs_nodes}')::boolean, true)
      AND coalesce((doc #>> '{generation,require_wbs_enabled}')::boolean, true)
-     AND to_regproc('public.pmo_wbs_enabled()') IS NOT NULL AND NOT public.pmo_wbs_enabled() THEN
+     AND to_regprocedure('public.pmo_wbs_enabled()') IS NOT NULL AND NOT public.pmo_wbs_enabled() THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object(
       'detail','WBS is off (ui.features pmo_wbs); enable it or switch require_wbs_enabled off in the rollout settings.'));
   END IF;
@@ -377,6 +378,7 @@ CREATE OR REPLACE FUNCTION public.steering_deliver_baseline_effect(p_effect publ
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 DECLARE cr uuid; v_code text; prev uuid; draft uuid; nver int; reg uuid;
 BEGIN
+  PERFORM public.arc19_caller_check('steering_deliver_baseline_effect');
   IF p_effect.result ? 'change_request_id' AND p_effect.result ? 'new_baseline_version_id' THEN
     RETURN p_effect.result;
   END IF;
@@ -574,6 +576,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r public.inbound_requests%ROWTYPE; s public.inbound_sources%ROWTYPE; one jsonb; op jsonb;
   results jsonb := '[]'::jsonb; fails int := 0; first_reason text; first_record uuid; st text; why text; v_mapped jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('inbound_ingest');
   SELECT * INTO r FROM public.inbound_requests WHERE id = p_request FOR UPDATE;
   IF NOT FOUND OR r.status NOT IN ('accepted', 'retry') OR r.payload IS NULL THEN RETURN coalesce(r.status, 'missing'); END IF;
   SELECT * INTO s FROM public.inbound_sources WHERE id = r.source_id;
@@ -981,6 +984,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.steering_notify(p_users uuid[], p_title text, p_body text, p_link text) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path TO 'pg_catalog','public','pg_temp' AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('steering_notify');
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
   SELECT DISTINCT x.id, 'in_app'::"NotifyChannel", 'system', left(p_title, 200), left(p_body, 2000), p_link
   FROM public.users x WHERE x.id = ANY (p_users) AND x.status = 'active' AND x.deleted_at IS NULL;
@@ -1025,6 +1029,7 @@ CREATE OR REPLACE FUNCTION public.updater_outbox_record(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_id uuid;
 BEGIN
+  PERFORM public.arc19_caller_check('updater_outbox_record');
   IF p_status NOT IN ('pending', 'done', 'dead') THEN PERFORM public.wf_err('validation_failed'); END IF;
   INSERT INTO public.automation_event_outbox
     (dedupe_key, source, event, subject, subject_key, status, attempts, last_error,
@@ -1383,3 +1388,29 @@ BEGIN
   RETURN jsonb_build_object('status', 'done', 'opened', opened,
     'resolved', resolved, 'escalated', escalated);
 END $$;
+
+-- ARC-19: the five writing doors above were wrapped by
+-- 202612282203_definer_caller_wrap; replacing their bodies here must not
+-- unwrap them, so each performs arc19_caller_check first (the wrapper's
+-- exact check: signed context, or a session holding an app/definer role).
+-- Teach the live missing-check to recognise that call, as the static
+-- checkers now do; every other condition is unchanged.
+CREATE OR REPLACE FUNCTION public.definer_caller_check_missing()
+RETURNS SETOF text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT p.proname
+    FROM pg_proc p
+    JOIN pg_namespace ns ON ns.oid = p.pronamespace AND ns.nspname = 'public'
+   WHERE p.prosecdef AND p.prokind IN ('f', 'p')
+     AND p.prorettype <> 'trigger'::regtype
+     AND p.proname !~ '_(arc19_core)$'
+     AND p.proname !~ '^(auth_|idm_)'
+     AND p.proname NOT IN ('rl_hit', 'rl_fail_add', 'rl_reset', 'rl_sweep',
+                           'sec_log_write', 'log_system_write', 'storage_meta_put')
+     AND (has_function_privilege('sham_app', p.oid, 'EXEC' || 'UTE')
+          OR has_function_privilege('pmis_app', p.oid, 'EXEC' || 'UTE'))
+     AND p.prosrc ~* '\m(INSERT\s+INTO|UPDATE\s+[a-z0-9_.]+\s+SET|DELETE\s+FROM)\M'
+     AND p.prosrc !~* '\m(app_actor|app_ctx_user|app_is_seeding|app_has_session|calc_require_admin|definer_door_guard|arc19_caller_check|[a-z0-9_]*_require(_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\('
+     AND p.prosrc !~ '--\s*grant-gate:'
+   ORDER BY p.proname
+$$;
