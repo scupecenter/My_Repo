@@ -31,7 +31,7 @@ BEGIN
       ('public.automation_flow_fire(uuid,text,text,jsonb)',
        E'IF public.app_ctx_get(''job_name'') IS DISTINCT FROM ''automation_flows''\n     AND coalesce(current_setting(''app.automation_emit'', true), '''') <> ''1''',
        E'IF coalesce(public.app_ctx_get(''job_name''), '''') NOT IN (''automation_flows'', ''automation_event_bus'')\n     AND coalesce(current_setting(''app.automation_emit'', true), '''') <> ''1'''),
-      ('public.automation_flow_notify(uuid,text,text,integer,jsonb,jsonb,text,text,jsonb,uuid,jsonb)',
+      ('public.automation_flow_notify(uuid,text,text,integer,jsonb,jsonb,text,text,jsonb,uuid,jsonb,text)',
        E'IF public.app_ctx_get(''job_name'') IS DISTINCT FROM ''automation_flows''\n     AND coalesce(current_setting(''app.automation_emit'', true), '''') <> ''1''',
        E'IF coalesce(public.app_ctx_get(''job_name''), '''') NOT IN (''automation_flows'', ''automation_event_bus'')\n     AND coalesce(current_setting(''app.automation_emit'', true), '''') <> ''1'''),
       ('public.automation_flow_pending(uuid,date)',
@@ -72,7 +72,7 @@ BEGIN
     'automation_flows_pending(date)',
     'automation_flow_pending(uuid,date)',
     'automation_flow_fire(uuid,text,text,jsonb)',
-    'automation_flow_notify(uuid,text,text,integer,jsonb,jsonb,text,text,jsonb,uuid,jsonb)'] LOOP
+    'automation_flow_notify(uuid,text,text,integer,jsonb,jsonb,text,text,jsonb,uuid,jsonb,text)'] LOOP
     IF to_regprocedure('public.' || f) IS NULL THEN CONTINUE; END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
