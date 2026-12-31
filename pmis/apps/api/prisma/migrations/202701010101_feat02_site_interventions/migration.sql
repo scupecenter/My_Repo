@@ -79,22 +79,18 @@ BEGIN
   END IF;
 END $$;
 
-DO $$ DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['site_interventions'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
-       AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-         AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer '
-        'USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get(''job_name''), '''') IS NOT NULL) '
-        'WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get(''job_name''), '''') IS NOT NULL)',
-        t || '_definer', t);
-    END IF;
-    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-  END LOOP;
+ALTER TABLE public.site_interventions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_interventions FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'site_interventions' AND policyname = 'site_interventions_definer') THEN
+    CREATE POLICY site_interventions_definer ON public.site_interventions TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
 END $$;
+REVOKE ALL ON public.site_interventions FROM PUBLIC;
 
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
