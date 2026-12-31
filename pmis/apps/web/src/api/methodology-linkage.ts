@@ -129,7 +129,8 @@ export function useAcceptCustody(projectId: string) {
 /** DOM-36 creation doors: the panel could confirm/convert/hand over/accept
  * but nothing created ceremonies, outputs, batches or custody rows. */
 export function useLinkCeremony(projectId: string) {
-  return useLinkageMutation<{ meeting_id: string; ceremony_kind: string; reason: string }>(projectId,
+  return useLinkageMutation<{ meeting_id: string; ceremony_kind: string;
+    sprint_id?: string | null; release_id?: string | null; reason: string }>(projectId,
     (body) => api.post(`/projects/${projectId}/methodology/ceremonies`, { body }));
 }
 export function useProposeOutput(projectId: string) {
@@ -140,6 +141,7 @@ export function useProposeOutput(projectId: string) {
 }
 export function useCreateHandoverBatch(projectId: string) {
   return useLinkageMutation<{ batch_code: string; acceptance_stage: string;
+    release_id?: string | null; site_id?: string | null;
     owner_id: string; due_at: string; reason: string }>(projectId,
     (body) => api.post(`/projects/${projectId}/methodology/handover-batches`, { body }));
 }
