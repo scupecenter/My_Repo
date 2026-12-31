@@ -1,1 +1,22 @@
-{"title": "مخزن السلاسل الزمنية", "kpi_line": "سلاسل {{series}} · تجميعات ساعية {{hourly}} · يومية {{daily}} · أقسام {{partitions}}", "code": "رمز السلسلة", "source_kind": "المصدر (telemetry/kpi/alarm/meter/energy)", "subject_kind": "نوع الموضوع", "unit": "الوحدة", "retention_days": "أيام الاحتفاظ", "subject_ref": "الموضوع", "observed_at": "وقت الرصد", "value": "القيمة", "source_ref": "مرجع المصدر", "save_series": "حفظ السلسلة", "ingest": "إدخال نقطة", "retention": "تطبيق الاحتفاظ", "series": "السلاسل", "partitions": "الأقسام الشهرية", "daily_chart": "التجميع اليومي (سنة، تغذية BI)", "avg": "المتوسط"}
+{
+  "feat27": {
+    "title": "مخزن السلاسل الزمنية",
+    "kpi_line": "سلاسل {{series}} · تجميعات ساعية {{hourly}} · يومية {{daily}} · أقسام {{partitions}}",
+    "code": "رمز السلسلة",
+    "source_kind": "المصدر (telemetry/kpi/alarm/meter/energy)",
+    "subject_kind": "نوع الموضوع",
+    "unit": "الوحدة",
+    "retention_days": "أيام الاحتفاظ",
+    "subject_ref": "الموضوع",
+    "observed_at": "وقت الرصد",
+    "value": "القيمة",
+    "source_ref": "مرجع المصدر",
+    "save_series": "حفظ السلسلة",
+    "ingest": "إدخال نقطة",
+    "retention": "تطبيق الاحتفاظ",
+    "series": "السلاسل",
+    "partitions": "الأقسام الشهرية",
+    "daily_chart": "التجميع اليومي (سنة، تغذية BI)",
+    "avg": "المتوسط"
+  }
+}

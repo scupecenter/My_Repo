@@ -1,1 +1,22 @@
-{"title": "Time series store", "kpi_line": "Series {{series}} · hourly buckets {{hourly}} · daily buckets {{daily}} · partitions {{partitions}}", "code": "Series code", "source_kind": "Source (telemetry/kpi/alarm/meter/energy)", "subject_kind": "Subject kind", "unit": "Unit", "retention_days": "Retention days", "subject_ref": "Subject", "observed_at": "Observed at", "value": "Value", "source_ref": "Source reference", "save_series": "Save series", "ingest": "Ingest point", "retention": "Apply retention", "series": "Series", "partitions": "Monthly partitions", "daily_chart": "Daily roll-up (one year, BI feed)", "avg": "avg"}
+{
+  "feat27": {
+    "title": "Time series store",
+    "kpi_line": "Series {{series}} · hourly buckets {{hourly}} · daily buckets {{daily}} · partitions {{partitions}}",
+    "code": "Series code",
+    "source_kind": "Source (telemetry/kpi/alarm/meter/energy)",
+    "subject_kind": "Subject kind",
+    "unit": "Unit",
+    "retention_days": "Retention days",
+    "subject_ref": "Subject",
+    "observed_at": "Observed at",
+    "value": "Value",
+    "source_ref": "Source reference",
+    "save_series": "Save series",
+    "ingest": "Ingest point",
+    "retention": "Apply retention",
+    "series": "Series",
+    "partitions": "Monthly partitions",
+    "daily_chart": "Daily roll-up (one year, BI feed)",
+    "avg": "avg"
+  }
+}
