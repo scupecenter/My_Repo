@@ -5,8 +5,6 @@ import { useRegisterRecords } from '@/api/registers';
 import type { RegisterRecord } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { PmoBusinessCasePanel } from './PmoBusinessCasePanel';
-import { useCreateBenefitReview } from '@/api/pmoTail';
-import { PmoPicker } from '@/components/PmoPicker';
 import type { Row } from '@/api/row';
 
 type BenefitPortfolioGroup = {
@@ -59,9 +57,6 @@ export function groupBenefitsByPortfolio(
 export function PmoBenefits() {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
-  const createReview = useCreateBenefitReview(); const [benefitId, setBenefitId] = useState('');
-  const [realized, setRealized] = useState(0); const [outcome, setOutcome] = useState('');
-  const [nextReview, setNextReview] = useState('');
   const q = useRegisterRecords('benefits_realization',
     { q: '', region_id: '', state: '', record_type: '' });
   const records = useMemo(
@@ -73,22 +68,12 @@ export function PmoBenefits() {
 
   return (
     <section className="card space-y-4 p-4" data-testid="pmo-benefits-page">
-      {/* PMO-20: record a benefit review from the benefits page. */}
-      <div className="grid gap-2 sm:grid-cols-4" data-testid="benefit-review-create">
-        <label className="block text-sm">{t('pmoTail.benefit')}
-          <PmoPicker kind="benefits" value={benefitId} onChange={setBenefitId} testId="benefit-review-benefit" /></label>
-        <label className="block text-sm">{t('pmoTail.realized_value')}
-          <input type="number" min={0} className="input mt-1 block w-full" data-testid="benefit-review-realized"
-            value={realized} onChange={(e) => setRealized(Number(e.target.value))} /></label>
-        <label className="block text-sm">{t('pmoTail.outcome')}
-          <input className="input mt-1 block w-full" data-testid="benefit-review-outcome"
-            value={outcome} onChange={(e) => setOutcome(e.target.value)} /></label>
-        <label className="block text-sm">{t('pmoTail.next_review_date')}
-          <input type="date" className="input mt-1 block w-full" data-testid="benefit-review-next"
-            value={nextReview} onChange={(e) => setNextReview(e.target.value)} /></label>
-        <button type="button" className="btn btn-accent self-end" disabled={!benefitId || !outcome.trim()}
-          onClick={() => createReview.mutate({ benefit_id: benefitId, realized_value: realized,
-            outcome, next_review_date: nextReview || null, reason: 'Benefit review' })}>{t('pmoTail.add')}</button>
+      {/* DOM-19: reviews are recorded in the benefit_reviews register
+          (the retired POST /pmo/benefit-reviews form is gone); New review
+          opens it with the benefit filled through the link prefill. */}
+      <div data-testid="benefit-review-create">
+        <Link className="btn btn-accent" data-testid="benefit-review-new"
+          to="/registers/benefit_reviews?record=new">{t('pmoTail.new_review')}</Link>
       </div>
       <div>
         <h1 className="font-bold">{t('pmoBenefits.title')}</h1>
@@ -131,6 +116,9 @@ export function PmoBenefits() {
                     {str(d.next_review_date) && (
                       <> · {t('pmoBenefits.next_review', { date: str(d.next_review_date) })}</>
                     )}
+                    {' '}<Link className="underline" data-testid={`pmo-benefits-new-review-${r.id}`}
+                      to={`/registers/benefit_reviews?record=new&link_field=benefit_id&link_to=${r.id}${(r as unknown as Row).site_id ? `&link_site=${String((r as unknown as Row).site_id)}` : ''}`}>
+                      {t('pmoTail.new_review')}</Link>
                   </span>
                 </li>
               );

@@ -100,6 +100,9 @@
     "milestones_settings_link": "افتح مفتاح التفعيل في الإعدادات",
     "missing": "الناقص",
     "confirm": "تأكيد",
-    "cancel": "إلغاء"
+    "cancel": "إلغاء",
+    "not_available": "غير متاح",
+    "tower_exceptions": "استثناءات البرج التي أملكها",
+    "new_review": "مراجعة جديدة"
   }
 }

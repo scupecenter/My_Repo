@@ -261,14 +261,8 @@ export class PmoTailService {
       surfaces: ['plc-surfaces', 'plc-foundation', 'plc32', 'pmo14', 'wbs21', 'perf57', 'plcask11', 'plc-external9', 'report22'] };
   }
 
-  // PMO-20 My Day benefit/risk boxes
-  async myDayPmo(auth: AuthContext) {
-    const benefits = await this.one(Prisma.sql`SELECT pmo_benefit_reviews_due(current_date) AS j`).catch(() => ({}));
-    const risks = await this.rows(Prisma.sql`
-      SELECT id, title_en, title_ar, due_date, status FROM pmo_risk_responses
-       WHERE owner_id = ${auth.user.id}::uuid AND due_date < current_date
-         AND coalesce(status,'open') NOT IN ('done','closed')
-       ORDER BY due_date LIMIT 50`).catch(() => [] as Json[]);
-    return { benefit_reviews: benefits, risk_escalations: risks };
+  // DOM-19: one actor-scoped door; failures propagate (never a fake 0).
+  async myDayPmo(_auth: AuthContext) {
+    return this.one(Prisma.sql`SELECT my_day_pmo_json() AS j`);
   }
 }

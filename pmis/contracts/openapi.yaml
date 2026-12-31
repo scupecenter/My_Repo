@@ -76331,7 +76331,7 @@ paths:
     get:
       tags: [me]
       operationId: getMeDayPmo
-      summary: My day (/me/day/pmo)
+      summary: My day PMO counters (DOM-19: my due benefit reviews, my overdue risk responses, my tower exceptions; errors propagate, never a fake zero)
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}

@@ -100,6 +100,9 @@
     "milestones_settings_link": "Open the switch in Settings",
     "missing": "Missing",
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "not_available": "Not available",
+    "tower_exceptions": "Tower exceptions I own",
+    "new_review": "New review"
   }
 }
