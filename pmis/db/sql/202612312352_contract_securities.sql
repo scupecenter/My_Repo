@@ -47,7 +47,7 @@ BEGIN
   DROP POLICY IF EXISTS contract_securities_definer ON public.contract_securities;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     CREATE POLICY contract_securities_definer ON public.contract_securities
-      TO sham_definer USING (true) WITH CHECK (true);
+      TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL));
   END IF;
   DROP POLICY IF EXISTS contract_securities_signed_in ON public.contract_securities;
   CREATE POLICY contract_securities_signed_in ON public.contract_securities
@@ -93,6 +93,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: contract security write, audited, reason required.
 DECLARE v_id uuid := nullif(p ->> 'id','')::uuid; a uuid := public.app_actor();
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF a IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   INSERT INTO public.contract_securities (id, contract_id, kind, issuer, number,
@@ -236,6 +241,9 @@ BEGIN
     'contract_securities_check(uuid,text,numeric)',
     'contract_securities_expiring_json(int)',
     'contract_securities_release_propose(uuid)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app, pmis_app', f);
