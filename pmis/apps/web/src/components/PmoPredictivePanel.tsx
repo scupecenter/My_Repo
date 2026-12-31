@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useControlTower, usePredictive, usePredictiveSettings, usePredictiveSettingsSave, useTowerAct } from "@/api/pmoPredictive";
 /** Predictive warning, explainable health and control tower (11721). Off by default. */
 export function PmoPredictivePanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const settings = usePredictiveSettings(); const save = usePredictiveSettingsSave(); const act = useTowerAct();
   const on = settings.data?.settings?.enabled === true;
   const predictive = usePredictive(on); const tower = useControlTower(on);
@@ -55,7 +55,7 @@ export function PmoPredictivePanel() {
         <div className="border-t border-line pt-3" data-testid="pmo-control-tower">
           <h3 className="mb-2 text-sm font-semibold">{t("pmoPredictive.control_tower")} · {t("pmoPredictive.sla_breaches")}: {tower.data.sla_breaches}</h3>
           <ul className="space-y-2 text-sm">{tower.data.items.map((e) => (
-            <li key={e.id}>{e.title_en} · {e.owner ?? t("pmoPredictive.unowned")} · {e.status} · L{e.escalation_level}
+            <li key={e.id}>{i18n.language.startsWith("ar") ? (e.title_ar ?? e.title_en) : e.title_en} · {e.owner ?? t("pmoPredictive.unowned")} · {e.status} · L{e.escalation_level}
               {e.sla.ack_breached || e.sla.sla_breached ? ` · ${t("pmoPredictive.sla_breached")}` : ""}
               {e.project_id && <Link className="ms-2 text-accent hover:underline"
                 to={`/pmo/projects/${e.project_id}`}>{t("pmoCore.source_record")}</Link>}
