@@ -36,11 +36,11 @@ export const useLaunchPromote = () => useTailMutation((v: { code: string; reason
 export const useWaveReadiness = () => useTailQuery<Row>('waveReadiness', '/launch-scenarios/wave-readiness');
 export const useOrchestrationReadiness = (id: string) => useTailQuery<Row>('orchReadiness', `/projects/${id}/orchestration-readiness`, !!id);
 
-export const useActivationPacks = () => useTailQuery<{ items: Row[]; runs: Row[] }>('activationPacks', '/settings/activation-packs');
-export const useActivationPreview = (code: string) => useTailQuery<Row>('activationPreview', `/settings/activation-packs/${code}/preview`, !!code);
+export const useActivationPacks = () => useQuery({ queryKey: ['activationPacks'], retry: false, queryFn: () => api.get<{ items: Row[]; runs: Row[] }>('/settings/activation-packs') });
+export const useActivationPreview = (code: string) => useQuery({ queryKey: ['activationPreview', code], enabled: !!code, retry: false, queryFn: () => api.get<Row>(`/settings/activation-packs/${code}/preview`) });
 export const useActivationApply = () => useTailMutation((v: { code: string; reason: string }) => api.post<Row>(`/settings/activation-packs/${v.code}/apply`, { body: { reason: v.reason } }), 'activationPacks');
 export const useActivationUndo = () => useTailMutation((v: { id: string; reason: string }) => api.post<Row>(`/settings/activation-packs/runs/${v.id}/undo`, { body: { reason: v.reason } }), 'activationPacks');
-export const useSettingsHealthStates = () => useTailQuery<{ items: Row[] }>('healthStates', '/settings/health-states');
+export const useSettingsHealthStates = () => useQuery({ queryKey: ['healthStates'], retry: false, queryFn: () => api.get<{ items: Row[] }>('/settings/health-states') });
 export const useSettingsHealthRun = () => useTailMutation(() => api.post<Row>('/settings/health-states/run', { body: {} }), 'healthStates');
 
 export const useWbsTemplates = () => useTailQuery<{ items: Row[] }>('wbsTemplates', '/pmo-wbs/templates');
@@ -55,9 +55,9 @@ export const useSaveVendorSla = () => useTailMutation((v: Row) => api.post<Row>(
 export const useGenerateScorecard = () => useTailMutation((v: Row) => api.post<Row>('/vendor-sla/scorecards/generate', { body: v }), 'vendorSla');
 export const useGatePresets = () => useTailQuery<{ items: Row[] }>('gatePresets', '/pmo/stage-gates/presets');
 
-export const useDashboardEvm = () => useTailQuery<Row>('dashboardEvm', '/settings/dashboard-evm');
-export const useRegisterFold = () => useTailQuery<Row>('registerFold', '/settings/register-fold');
-export const useSpecialistSurfaces = () => useTailQuery<Row>('specialistSurfaces', '/settings/specialist-surfaces');
+export const useDashboardEvm = () => useQuery({ queryKey: ['dashboardEvm'], retry: false, queryFn: () => api.get<Row>('/settings/dashboard-evm') });
+export const useRegisterFold = () => useQuery({ queryKey: ['registerFold'], retry: false, queryFn: () => api.get<Row>('/settings/register-fold') });
+export const useSpecialistSurfaces = () => useQuery({ queryKey: ['specialistSurfaces'], retry: false, queryFn: () => api.get<Row>('/settings/specialist-surfaces') });
 export const useMyDayPmo = () => useTailQuery<Row>('myDayPmo', '/me/day/pmo');
 
 export const useSaveGateDefinition = () => useTailMutation((v: Row) => api.post<Row>('/pmo/stage-gates/definitions', { body: v }), 'gatePresets');
@@ -81,6 +81,6 @@ export const useEvaluateQuorum = () => useTailMutation((v: Row) => api.post<Row>
 export const useCopyProjectPreview = () => useTailMutation((v: Row) => api.post<Row>('/pmo/plc/project-copy/preview', { body: v }), 'wbsTemplates');
 export const useCopyProjectApprove = () => useTailMutation((v: Row) => api.post<Row>('/pmo/plc/project-copy/approve', { body: v }), 'wbsTemplates');
 export const useFacRetention = () => useTailQuery<Row>('facRetention', '/om/fac');
-export const useLabelGaps = () => useTailQuery<{ items: Row[] }>('labelGaps', '/settings/label-gaps');
-export const useEnginePaths = () => useTailQuery<{ items: Row[] }>('enginePaths', '/settings/system-values/engines');
+export const useLabelGaps = () => useQuery({ queryKey: ['labelGaps'], retry: false, queryFn: () => api.get<{ items: Row[] }>('/settings/label-gaps') });
+export const useEnginePaths = () => useQuery({ queryKey: ['enginePaths'], retry: false, queryFn: () => api.get<{ items: Row[] }>('/settings/system-values/engines') });
 export const useCreateSigningKey = () => useTailMutation((reason: string) => api.post<Row>('/settings/system-values/signing-key', { body: { reason } }), 'enginePaths');

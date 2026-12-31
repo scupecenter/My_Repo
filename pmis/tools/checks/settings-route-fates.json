@@ -63,7 +63,7 @@
     },
     "GET /settings/activation-check/{}": {
       "fate": "api-only",
-      "reason": "diagnostic: per-key activation check for support and API consumers; the Settings health screen reads the aggregate health-states door, no screen calls the per-key door"
+      "reason": "operational: per-key activation check for support and API consumers; the Settings health screen reads the aggregate health-states door, no screen calls the per-key door"
     },
     "GET /settings/activation-packs": {
       "fate": "ui"
@@ -367,7 +367,7 @@
     },
     "GET /settings/dashboard-evm/{}": {
       "fate": "api-only",
-      "reason": "diagnostic: per-site EVM drill-down for API consumers; the dashboard screen reads the aggregate dashboard-evm door, no screen calls the per-site door"
+      "reason": "operational: per-site EVM drill-down for API consumers; the dashboard screen reads the aggregate dashboard-evm door, no screen calls the per-site door"
     },
     "GET /settings/dashboard-finance-readers": {
       "fate": "ui"
