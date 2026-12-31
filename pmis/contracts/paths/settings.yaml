@@ -19569,7 +19569,6 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
 # arc20-order: 2589
   /settings/automation-flows/core/all-rules:
     get:
@@ -19741,7 +19740,6 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
 # arc20-order: 2598
   /settings/link-rules:
     post:
@@ -19772,7 +19770,6 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
 # arc20-order: 2600
   /settings/governance/tailoring:
     get:
@@ -19990,6 +19987,197 @@
       tags: [settings]
       operationId: postSettingsTransferSigningKey
       summary: Transfer signing key (/settings/transfer/signing-key)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2658
+  /settings/activation-check/{key}:
+    get:
+      tags: [settings]
+      operationId: getSettingsActivationCheckKey
+      summary: Check (/settings/activation-check/{key})
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2659
+  /settings/activation-packs:
+    get:
+      tags: [settings]
+      operationId: getSettingsActivationPacks
+      summary: Packs (/settings/activation-packs)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2660
+  /settings/activation-packs/{code}/preview:
+    get:
+      tags: [settings]
+      operationId: getSettingsActivationPacksCodePreview
+      summary: Preview (/settings/activation-packs/{code}/preview)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2661
+  /settings/dashboard-evm:
+    get:
+      tags: [settings]
+      operationId: getSettingsDashboardEvm
+      summary: Evm (/settings/dashboard-evm)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2662
+  /settings/dashboard-evm/{site}:
+    get:
+      tags: [settings]
+      operationId: getSettingsDashboardEvmSite
+      summary: Evm site (/settings/dashboard-evm/{site})
+      parameters:
+        - name: site
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2663
+  /settings/health-states:
+    get:
+      tags: [settings]
+      operationId: getSettingsHealthStates
+      summary: Health (/settings/health-states)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2664
+  /settings/label-gaps:
+    get:
+      tags: [settings]
+      operationId: getSettingsLabelGaps
+      summary: Label gaps (/settings/label-gaps)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2665
+  /settings/register-fold:
+    get:
+      tags: [settings]
+      operationId: getSettingsRegisterFold
+      summary: Fold (/settings/register-fold)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2666
+  /settings/specialist-surfaces:
+    get:
+      tags: [settings]
+      operationId: getSettingsSpecialistSurfaces
+      summary: Specialist (/settings/specialist-surfaces)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2667
+  /settings/system-values/engines:
+    get:
+      tags: [settings]
+      operationId: getSettingsSystemValuesEngines
+      summary: Engines (/settings/system-values/engines)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2673
+  /settings/activation-packs/runs/{id}/undo:
+    post:
+      tags: [settings]
+      operationId: postSettingsActivationPacksRunsIdUndo
+      summary: Undo (/settings/activation-packs/runs/{id}/undo)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2674
+  /settings/activation-packs/{code}/apply:
+    post:
+      tags: [settings]
+      operationId: postSettingsActivationPacksCodeApply
+      summary: Apply (/settings/activation-packs/{code}/apply)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2675
+  /settings/health-states/run:
+    post:
+      tags: [settings]
+      operationId: postSettingsHealthStatesRun
+      summary: Health run (/settings/health-states/run)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2676 blank-after: 1
+  /settings/system-values/signing-key:
+    post:
+      tags: [settings]
+      operationId: postSettingsSystemValuesSigningKey
+      summary: Signing key (/settings/system-values/signing-key)
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
