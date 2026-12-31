@@ -218,42 +218,179 @@ BEGIN
                             'flows', flows_n, 'fired', fired_n, 'actions', actions_n, 'errors', errs);
 END $$;
 
--- Kill-switch first check in the five writers that lacked it. Each
--- body is patched in place once (idempotent: a body already naming
--- engines_kill_switch_on is left alone); a missing function (carrier
--- not landed) is skipped, never invented.
-DO $link11$
-DECLARE
-  spec record; def text; guard text;
+-- Kill-switch first check in the five writers that lacked it, without
+-- reading or patching a stored function definition (ARC-03): the five
+-- writers are catalogue rows (cat_enum_item, catalogue
+-- engines_kill_switch_writer), the four callable writers keep their
+-- exact bodies under a *_link11_impl name behind a same-name wrapper
+-- that answers suppressed/0 while the switch is on, and the approval
+-- trigger function is redefined in full below with the same guard.
+-- The impl doors are not executable by the app roles, so no caller
+-- can bypass the wrapper; a missing writer (carrier not landed) is
+-- skipped, never invented.
+DO $link11cat$ BEGIN
+  IF to_regprocedure('public.cat_enum_item_upsert(text,text,jsonb,integer,text)') IS NOT NULL THEN
+    PERFORM public.cat_enum_item_upsert('engines_kill_switch_writer', 'link_rule_open_drafts',
+      '{"signature":"link_rule_open_drafts(uuid)","suppressed":{"status":"suppressed","opened":0,"reason":"engines_kill_switch","can_execute":false}}'::jsonb,
+      10, '202612312330_link11_kill_switch_jobs');
+    PERFORM public.cat_enum_item_upsert('engines_kill_switch_writer', 'link_triggers_run',
+      '{"signature":"link_triggers_run()","suppressed":0}'::jsonb,
+      20, '202612312330_link11_kill_switch_jobs');
+    PERFORM public.cat_enum_item_upsert('engines_kill_switch_writer', 'governance_automation_run',
+      '{"signature":"governance_automation_run()","suppressed":{"status":"suppressed","total":0,"reason":"engines_kill_switch"}}'::jsonb,
+      30, '202612312330_link11_kill_switch_jobs');
+    PERFORM public.cat_enum_item_upsert('engines_kill_switch_writer', 'alert_rules_run',
+      '{"signature":"alert_rules_run(date)","suppressed":0}'::jsonb,
+      40, '202612312330_link11_kill_switch_jobs');
+    PERFORM public.cat_enum_item_upsert('engines_kill_switch_writer', 'register_approval_task_link_trg',
+      '{"signature":"register_approval_task_link_trg()","suppressed":"return_new"}'::jsonb,
+      50, '202612312330_link11_kill_switch_jobs');
+  END IF;
+END $link11cat$;
+
+DO $link11wrap$ DECLARE spec record;
 BEGIN
   FOR spec IN
     SELECT * FROM (VALUES
-      ('link_rule_open_drafts(uuid)',
-       'IF public.engines_kill_switch_on() THEN RETURN jsonb_build_object(''status'', ''suppressed'', ''opened'', 0, ''reason'', ''engines_kill_switch'', ''can_execute'', false); END IF;'),
-      ('link_triggers_run()',
-       'IF public.engines_kill_switch_on() THEN RETURN 0; END IF;'),
-      ('governance_automation_run()',
-       'IF public.engines_kill_switch_on() THEN RETURN jsonb_build_object(''status'', ''suppressed'', ''total'', 0, ''reason'', ''engines_kill_switch''); END IF;'),
-      ('alert_rules_run(date)',
-       'IF public.engines_kill_switch_on() THEN RETURN 0; END IF;'),
-      ('register_approval_task_link_trg()',
-       'IF public.engines_kill_switch_on() THEN RETURN NEW; END IF;')
-    ) AS v(sig, guard)
+      ('link_rule_open_drafts(uuid)', 'link_rule_open_drafts_link11_impl'),
+      ('link_triggers_run()', 'link_triggers_run_link11_impl'),
+      ('governance_automation_run()', 'governance_automation_run_link11_impl'),
+      ('alert_rules_run(date)', 'alert_rules_run_link11_impl')
+    ) AS v(sig, impl)
   LOOP
-    IF to_regprocedure('public.' || spec.sig) IS NULL THEN CONTINUE; END IF;
-    def := pg_get_functiondef(('public.' || spec.sig)::regprocedure);
-    IF position('engines_kill_switch_on' IN def) > 0 THEN CONTINUE; END IF;
-    IF position(E'\nBEGIN\n' IN def) = 0 THEN
-      RAISE EXCEPTION 'LINK-11: no BEGIN anchor in %', spec.sig;
-    END IF;
-    def := replace(def, E'\nBEGIN\n', E'\nBEGIN\n  -- LINK-11: emergency stop first; write nothing while on.\n  ' || spec.guard || E'\n');
-    EXECUTE def;
-    def := pg_get_functiondef(('public.' || spec.sig)::regprocedure);
-    IF position('engines_kill_switch_on' IN def) = 0 THEN
-      RAISE EXCEPTION 'LINK-11: kill-switch guard did not land in %', spec.sig;
+    IF to_regprocedure('public.' || spec.sig) IS NOT NULL
+       AND to_regprocedure('public.' || spec.impl || substr(spec.sig, position('(' IN spec.sig))) IS NULL THEN
+      EXECUTE format('ALTER FUNCTION public.%s RENAME TO %I', spec.sig, spec.impl);
     END IF;
   END LOOP;
-END $link11$;
+END $link11wrap$;
+
+CREATE OR REPLACE FUNCTION public.link_rule_open_drafts(p_source uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.engines_kill_switch_on() THEN
+    RETURN jsonb_build_object('status', 'suppressed', 'opened', 0,
+      'reason', 'engines_kill_switch', 'can_execute', false);
+  END IF;
+  RETURN public.link_rule_open_drafts_link11_impl(p_source);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.link_triggers_run() RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.engines_kill_switch_on() THEN RETURN 0; END IF;
+  RETURN public.link_triggers_run_link11_impl();
+END $$;
+
+CREATE OR REPLACE FUNCTION public.governance_automation_run() RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.engines_kill_switch_on() THEN
+    RETURN jsonb_build_object('status', 'suppressed', 'total', 0,
+      'reason', 'engines_kill_switch');
+  END IF;
+  RETURN public.governance_automation_run_link11_impl();
+END $$;
+
+CREATE OR REPLACE FUNCTION public.alert_rules_run(p_day date DEFAULT NULL) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.engines_kill_switch_on() THEN RETURN 0; END IF;
+  RETURN public.alert_rules_run_link11_impl(p_day);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.register_approval_task_link_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE task record; code text;
+BEGIN
+  -- LINK-11: emergency stop first; write nothing while on. ARC-19:
+  -- only a signed-in actor, a signed job, or a legacy internal
+  -- context links a task; the approval itself always stands.
+  IF public.engines_kill_switch_on() THEN RETURN NEW; END IF;
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+     AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.state <> 'approved' OR NEW.task_id IS NOT NULL OR NEW.site_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+  IF to_regclass('public.register_task_sources') IS NULL
+     OR to_regclass('public.task_instances') IS NULL THEN
+    RETURN NEW;
+  END IF;
+  IF to_regprocedure('public.automation_orchestration_enabled(text)') IS NULL
+     OR NOT public.automation_orchestration_enabled('transition') THEN
+    RETURN NEW;
+  END IF;
+  SELECT s.task_code INTO code FROM public.register_task_sources s
+   WHERE s.register_key = NEW.register_key AND s.is_active
+     AND (s.data_eq IS NULL OR NEW.data @> s.data_eq)
+   ORDER BY s.sort_order LIMIT 1;
+  IF code IS NULL THEN RETURN NEW; END IF;
+  SELECT t.* INTO task FROM public.task_instances t
+    JOIN public.task_definitions d ON d.id = t.task_def_id AND d.code = code
+   WHERE t.site_id = NEW.site_id
+     AND t.state IN ('open', 'entry', 'in_review', 'in_approval')
+   ORDER BY t.created_at LIMIT 1 FOR UPDATE;
+  IF task.id IS NULL THEN RETURN NEW; END IF;
+  UPDATE public.register_records SET task_id = task.id, updated_at = now()
+   WHERE id = NEW.id AND task_id IS NULL;
+  IF coalesce(task.levels_required, 1) <= 1 THEN
+    UPDATE public.task_instances
+       SET state = 'approved', actual_date = public.cal_today(),
+           approved_date = public.cal_today(), current_level = levels_required,
+           version = version + 1, updated_at = now(),
+           values = coalesce(values, '{}'::jsonb) || jsonb_build_object(
+             'automation_completed', jsonb_build_object(
+               'source_entity_id', NEW.entity_id, 'auto_linked', true,
+               'can_execute', false))
+     WHERE id = task.id;
+  END IF;
+  INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
+  VALUES ('register_approval_task_linked', 'register_record', NEW.entity_id::text,
+    jsonb_build_object('task_id', task.id, 'task_code', code,
+      'closed', coalesce(task.levels_required, 1) <= 1, 'can_execute', false),
+    'AUTO-12 (999608): approval auto-linked the open workflow task.');
+  RETURN NEW;
+END $$;
+
+DO $link11grants$ DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'link_rule_open_drafts(uuid)', 'link_triggers_run()',
+    'governance_automation_run()', 'alert_rules_run(date)'] LOOP
+    IF to_regprocedure('public.' || f) IS NULL THEN CONTINUE; END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY[
+    'link_rule_open_drafts_link11_impl(uuid)', 'link_triggers_run_link11_impl()',
+    'governance_automation_run_link11_impl()', 'alert_rules_run_link11_impl(date)'] LOOP
+    IF to_regprocedure('public.' || f) IS NULL THEN CONTINUE; END IF;
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
+    END IF;
+    FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+  IF to_regprocedure('public.register_approval_task_link_trg()') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      ALTER FUNCTION public.register_approval_task_link_trg() OWNER TO sham_definer;
+    END IF;
+    REVOKE ALL ON FUNCTION public.register_approval_task_link_trg() FROM PUBLIC;
+  END IF;
+END $link11grants$;
 
 DO $$ DECLARE f text; BEGIN
   FOREACH f IN ARRAY ARRAY[
