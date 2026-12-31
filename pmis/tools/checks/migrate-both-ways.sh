@@ -71,7 +71,24 @@ while IFS= read -r name; do
   [[ -f $PREVIOUS_MIGRATIONS_DIR/$name/migration.sql ]] || { echo "::error::previous migration $name has no migration.sql" >&2; exit 2; }
 done < "$TMP/previous.txt"
 echo "upgrade: $(wc -l < "$TMP/previous.txt") previous migrations, then the new ones, on $UPGRADE_DB"
-apply_via_lib "$UPGRADE_DB" "$PREVIOUS_MIGRATIONS_DIR"
+# A previous release whose shipped migration was later corrected through the
+# exact checksum allowlist (9649) cannot be replayed verbatim: the corrected
+# shipped file is what an upgrade carries. Overlay only exact allowlisted
+# corrections from the current tree onto a copy of the previous tree.
+cp -a "$PREVIOUS_MIGRATIONS_DIR" "$TMP/previous-overlay"
+while IFS= read -r name; do
+  cur="$MIGRATIONS_DIR/$name/migration.sql"
+  prev="$TMP/previous-overlay/$name/migration.sql"
+  [[ -f $cur && -f $prev ]] || continue
+  old_sum=$(sha256sum "$prev" | cut -d' ' -f1)
+  new_sum=$(sha256sum "$cur" | cut -d' ' -f1)
+  [[ $old_sum == "$new_sum" ]] && continue
+  if sham_known_comment_fix "$name" "$old_sum" "$new_sum"; then
+    cp "$cur" "$prev"
+    echo "previous overlay: allowlisted correction $name"
+  fi
+done < "$TMP/previous.txt"
+apply_via_lib "$UPGRADE_DB" "$TMP/previous-overlay"
 # Second run is the real customer upgrade: tracking skips applied names and
 # checksum verification stops on any edited applied file outside the exact
 # allowlist in migration-checksums.sh.
