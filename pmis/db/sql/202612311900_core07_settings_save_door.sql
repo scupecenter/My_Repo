@@ -154,3 +154,16 @@ BEGIN
   PERFORM set_config('app.settings_owner_door','',true);
   RETURN out_v || jsonb_build_object('restored_default',true);
 END $$;
+
+-- Explicit door ACL: CREATE OR REPLACE keeps the old ACL, so state it.
+-- The API connects as sham_app; PUBLIC gets nothing.
+DO $$ BEGIN
+  REVOKE ALL ON FUNCTION public.admin_save_setting(text,text,text,uuid,text,jsonb,text,integer) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.admin_delete_setting(text,text,text,uuid,text,text) FROM PUBLIC;
+  REVOKE ALL ON FUNCTION public.admin_restore_setting_default(text,text) FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.admin_save_setting(text,text,text,uuid,text,jsonb,text,integer) TO sham_app;
+    GRANT EXECUTE ON FUNCTION public.admin_delete_setting(text,text,text,uuid,text,text) TO sham_app;
+    GRANT EXECUTE ON FUNCTION public.admin_restore_setting_default(text,text) TO sham_app;
+  END IF;
+END $$;

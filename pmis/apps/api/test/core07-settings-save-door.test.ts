@@ -15,6 +15,21 @@ async function inTx<T>(run: () => Promise<T>): Promise<T> {
 const save = (key: string, value: unknown, version: number | null = null) =>
   db.query(`SELECT admin_save_setting($1::text,'global',NULL,NULL,NULL,$2::jsonb,'core07 test',$3::int) AS j`,
     [key, JSON.stringify(value), version]);
+// Execute the door as sham_app, the role the API connects as; the
+// superuser connection alone would mask a missing grant or RLS refusal.
+async function saveAsApp(key: string, value: unknown, version: number | null = null) {
+  await db.query('SET LOCAL ROLE sham_app');
+  try { return await save(key, value, version); } finally { await db.query('RESET ROLE'); }
+}
+// A refused save raises and aborts the transaction; a savepoint keeps the
+// surrounding test transaction usable for the next assertion.
+async function expectSaveRefused(key: string, value: unknown, version: number | null = null) {
+  await db.query('SAVEPOINT core07_refused');
+  await db.query('SET LOCAL ROLE sham_app');
+  await expect(save(key, value, version)).rejects.toThrow();
+  await db.query('ROLLBACK TO SAVEPOINT core07_refused');
+  await db.query('RESET ROLE');
+}
 describe('CORE-07 settings save door', () => {
   it('three bad saves are refused with a field path', async () => {
     await inTx(async () => {
@@ -28,7 +43,7 @@ describe('CORE-07 settings save door', () => {
           [key, JSON.stringify(value)])).rows[0].e;
         expect(err).toBeTruthy();
         expect(String(err.path ?? err.pointer ?? '')).toContain('/value');
-        await expect(save(key, value)).rejects.toThrow();
+        await expectSaveRefused(key, value);
       }
     });
   });
@@ -37,9 +52,9 @@ describe('CORE-07 settings save door', () => {
       await beginAs(db, admin.user.id, {});
       const cur = (await db.query(`SELECT version FROM settings WHERE key='ui.show_confirmations'`)).rows[0];
       const v0 = cur ? Number(cur.version) : 0;
-      const first = (await save('ui.show_confirmations', 'on', v0)).rows[0].j;
+      const first = (await saveAsApp('ui.show_confirmations', 'on', v0)).rows[0].j;
       expect(Number(first.version)).toBe(v0 + 1);
-      await expect(save('ui.show_confirmations', 'off', v0)).rejects.toThrow();
+      await expectSaveRefused('ui.show_confirmations', 'off', v0);
     });
   });
   it('owner-door keys refuse the general door and accept the owner flag', async () => {
@@ -50,9 +65,9 @@ describe('CORE-07 settings save door', () => {
           WHERE owner_door IS NOT NULL AND owner_door <> 'admin_save_setting'
             AND 'global' = ANY(scopes) AND default_value IS NOT NULL LIMIT 1`)).rows[0];
       expect(row).toBeTruthy();
-      await expect(save(row.key, row.default_value)).rejects.toThrow();
+      await expectSaveRefused(row.key, row.default_value);
       await db.query(`SELECT set_config('app.settings_owner_door',$1::text,true)`, [row.owner_door]);
-      const ok = (await save(row.key, row.default_value)).rows[0].j;
+      const ok = (await saveAsApp(row.key, row.default_value)).rows[0].j;
       expect(ok.key).toBe(row.key);
     });
   });
