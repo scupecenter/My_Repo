@@ -32,23 +32,16 @@ for db in "$FRESH_DB" "$UPGRADE_DB"; do
 done
 
 psql_admin() { psql -v ON_ERROR_STOP=1 -qAt -d postgres "$@"; }
-apply_dir() { # db dir [skip-list-file]
-  local db=$1 dir=$2 skip=${3:-} d name
-  # ARC-05 two-phase order, the same as lib-migrate.sh and the CI fresh
-  # gate: legacy folders in LC_ALL=C byte order first, then the
-  # YYYYMMDDHHMM timestamp folders chronologically. Plain lexicographic
-  # order would run a timestamp migration (e.g. the catalogue fill)
-  # before the legacy 9999999x tail that creates its tables, which is
-  # not the order any install path applies.
-  while IFS= read -r name; do
-    [[ -f $dir/$name/migration.sql ]] || continue
-    if [[ -n $skip ]] && grep -qx "$name" "$skip"; then continue; fi
-    psql -v ON_ERROR_STOP=1 -q -1 -d "$db" -f "$dir/$name/migration.sql" >/dev/null \
-      || { echo "::error::migration $name failed on $db" >&2; return 1; }
-  done < <(
-    ls "$dir" | grep -E '^[0-9]' | grep -vE '^[0-9]{12}_' | grep -v '^000000_baseline$' | LC_ALL=C sort
-    ls "$dir" | grep -E '^[0-9]{12}_' | LC_ALL=C sort || true
-  )
+# CORE-01/CORE-03: one migration engine only. Both paths run the real
+# installer library (two-phase order, ARC-04 sweep, checksum verification),
+# never a copied loop that can drift from production installs.
+psql_su() { psql -v ON_ERROR_STOP=1 -qAt "$@"; }
+LEGACY_LAST=0009_identity_writes
+. "$ROOT/pmis/tools/install/lib-migrate.sh"
+apply_via_lib() { # db migrations-dir
+  DB_NAME=$1
+  MIGRATIONS_DIR=$2
+  sham_apply_migrations
 }
 apply_grants() {
   [[ -f $GRANTS_SQL ]] || return 0
@@ -68,14 +61,21 @@ for db in "$FRESH_DB" "$UPGRADE_DB"; do
 done
 
 echo "fresh: all current migrations on $FRESH_DB"
-apply_dir "$FRESH_DB" "$MIGRATIONS_DIR"
+apply_via_lib "$FRESH_DB" "$MIGRATIONS_DIR"
 apply_grants "$FRESH_DB"
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
-ls "$PREVIOUS_MIGRATIONS_DIR" | grep -E '^[0-9]' | LC_ALL=C sort > "$TMP/previous.txt"
+ls "$PREVIOUS_MIGRATIONS_DIR" | grep -E '^[0-9]' | LC_ALL=C sort > "$TMP/previous.txt" || true
+[[ -s $TMP/previous.txt ]] || { echo "::error::previous migrations folder is empty or wrongly extracted: $PREVIOUS_MIGRATIONS_DIR" >&2; exit 2; }
+while IFS= read -r name; do
+  [[ -f $PREVIOUS_MIGRATIONS_DIR/$name/migration.sql ]] || { echo "::error::previous migration $name has no migration.sql" >&2; exit 2; }
+done < "$TMP/previous.txt"
 echo "upgrade: $(wc -l < "$TMP/previous.txt") previous migrations, then the new ones, on $UPGRADE_DB"
-apply_dir "$UPGRADE_DB" "$PREVIOUS_MIGRATIONS_DIR"
-apply_dir "$UPGRADE_DB" "$MIGRATIONS_DIR" "$TMP/previous.txt"
+apply_via_lib "$UPGRADE_DB" "$PREVIOUS_MIGRATIONS_DIR"
+# Second run is the real customer upgrade: tracking skips applied names and
+# checksum verification stops on any edited applied file outside the exact
+# allowlist in migration-checksums.sh.
+apply_via_lib "$UPGRADE_DB" "$MIGRATIONS_DIR"
 apply_grants "$UPGRADE_DB"
 
 normalise() { # db -> normalised schema-only dump on stdout
@@ -91,6 +91,12 @@ SELECT format('SELECT %L, count(*) FROM public.%I;', tablename, tablename)
 FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec
 SQL
 }
+prosrc_md5() {
+  psql -v ON_ERROR_STOP=1 -qAt -d "$1" -c "SELECT md5(string_agg(p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')=' || md5(p.prosrc), E'\n' ORDER BY p.proname, pg_get_function_identity_arguments(p.oid))) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public'"
+}
+fresh_prosrc=$(prosrc_md5 "$FRESH_DB")
+upgrade_prosrc=$(prosrc_md5 "$UPGRADE_DB")
+echo "prosrc md5: fresh=$fresh_prosrc upgrade=$upgrade_prosrc"
 fresh_md5=$(catalogue_md5 "$FRESH_DB")
 upgrade_md5=$(catalogue_md5 "$UPGRADE_DB")
 echo "catalogue md5: fresh=$fresh_md5 upgrade=$upgrade_md5"
@@ -101,5 +107,6 @@ if ! diff -u "$TMP/fresh.schema" "$TMP/upgrade.schema" > "$TMP/schema.diff"; the
   fail=1
 fi
 [[ $fresh_md5 == "$upgrade_md5" ]] || { echo "::error::catalogue md5 differs" >&2; fail=1; }
-[[ $fail -eq 0 ]] && echo "migrate-both-ways: ok (0 errors, empty schema diff, catalogue md5 equal)"
+[[ $fresh_prosrc == "$upgrade_prosrc" ]] || { echo "::error::md5(prosrc) differs between fresh and upgrade" >&2; fail=1; }
+[[ $fail -eq 0 ]] && echo "migrate-both-ways: ok (0 errors, empty schema diff, catalogue and prosrc md5 equal)"
 exit "$fail"

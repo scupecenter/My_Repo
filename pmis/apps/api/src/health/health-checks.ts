@@ -8,6 +8,7 @@ import { DbService } from '../db/db.service';
 import { loadPdfEngineConfig } from '../db/pdf-engine-config';
 import { pdfHealthWord, type PdfHealthWord } from '../pdf/pdf.service';
 import { sealVaultProcessState } from '../trust/trust-seal';
+import { trustBundleWord, type TrustBundleWord } from '../common/release-trust';
 
 export type StorageWord = 'ok' | 'failing';
 /** ok: the database carries the level of the code. behind: it carries an older one. unmanaged: no level was recorded (a development or test database). */
@@ -16,6 +17,8 @@ export type MigrationsWord = 'ok' | 'behind' | 'unmanaged';
 export type PdfWord = PdfHealthWord | 'unknown';
 /** ARC-06: ok = vault open or not configured; locked = configured but this process cannot open it. */
 export type SealWord = 'ok' | 'locked';
+/** RUN-01: ok = a currently active vendor key; missing = packages refused, API still boots. */
+export type TrustWord = TrustBundleWord;
 
 /** Fallback only: the admin setting storage_timeout_ms (9373) governs; this is its default. */
 const S3_TIMEOUT_MS = 3000;
@@ -99,6 +102,10 @@ export class HealthChecks {
   seal(): SealWord {
     const st = sealVaultProcessState();
     return st.configured && !st.unlocked ? 'locked' : 'ok';
+  }
+
+  trust(): TrustWord {
+    return trustBundleWord(this.config.trustAnchors?.trustBundle ?? null);
   }
 
   async pdf(): Promise<PdfWord> {
