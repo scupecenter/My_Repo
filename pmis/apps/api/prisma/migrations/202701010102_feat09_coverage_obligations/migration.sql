@@ -54,22 +54,57 @@ CREATE TABLE IF NOT EXISTS public.regulator_returns (
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (period_label, template_id));
 
-DO $$ DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['geo_areas','coverage_obligations','coverage_measurements','regulator_returns'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
-       AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-         AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer '
-        'USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get(''job_name''), '''') IS NOT NULL) '
-        'WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get(''job_name''), '''') IS NOT NULL)',
-        t || '_definer', t);
-    END IF;
-    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-  END LOOP;
+ALTER TABLE public.geo_areas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.geo_areas FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'geo_areas' AND policyname = 'geo_areas_definer') THEN
+    CREATE POLICY geo_areas_definer ON public.geo_areas TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
 END $$;
+REVOKE ALL ON public.geo_areas FROM PUBLIC;
+
+ALTER TABLE public.coverage_obligations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.coverage_obligations FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'coverage_obligations' AND policyname = 'coverage_obligations_definer') THEN
+    CREATE POLICY coverage_obligations_definer ON public.coverage_obligations TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.coverage_obligations FROM PUBLIC;
+
+ALTER TABLE public.coverage_measurements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.coverage_measurements FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'coverage_measurements' AND policyname = 'coverage_measurements_definer') THEN
+    CREATE POLICY coverage_measurements_definer ON public.coverage_measurements TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.coverage_measurements FROM PUBLIC;
+
+ALTER TABLE public.regulator_returns ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.regulator_returns FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'regulator_returns' AND policyname = 'regulator_returns_definer') THEN
+    CREATE POLICY regulator_returns_definer ON public.regulator_returns TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.regulator_returns FROM PUBLIC;
 
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
