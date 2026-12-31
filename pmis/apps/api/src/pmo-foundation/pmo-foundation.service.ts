@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
+import { StepUpService } from "../auth/step-up.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { parse, uuidSchema } from "../common/zod";
@@ -47,6 +48,7 @@ export class PmoFoundationService extends PmoJsonDoorService {
     door: DbDoorService,
     access: AccessService,
     private readonly alertsStrip: DashboardAlertsStripService,
+    private readonly stepUp: StepUpService,
   ) {
     super(door, access);
   }
@@ -475,6 +477,20 @@ export class PmoFoundationService extends PmoJsonDoorService {
     return this.one<Record<string, unknown>>(
       this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_strategy_goal_unlink(${parse(uuidSchema, id)}::uuid, ${b.goal_id}::uuid, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** POST /pmo/projects/:id/activate (DOM-08): direct activation door
+   * for a draft project (accepted demand / PMO-created), step-up first;
+   * the SQL door checks PMO approve right, creator separation and
+   * orchestration readiness only while orchestration is enabled. */
+  async activateProject(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
+    await this.stepUp.require(auth);
+    const version = ifMatch ? parseIfMatch(ifMatch) : null;
+    const b = parse(terminateSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT project_activate(${parse(uuidSchema, id)}::uuid, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
 

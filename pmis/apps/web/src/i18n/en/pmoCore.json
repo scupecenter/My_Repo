@@ -262,6 +262,11 @@
     "board_policy_pmo_then_parent": "PMO, then parent steering",
     "board_policy_manual": "Manual",
     "ready": "Ready",
-    "not_ready": "Not ready"
+    "not_ready": "Not ready",
+    "activate_project": "Activate project",
+    "activated": "Project activated",
+    "start_initiation": "Start initiation",
+    "missing_item": "Missing",
+    "fix_missing": "Fix"
   }
 }

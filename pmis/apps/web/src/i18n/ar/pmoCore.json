@@ -72,7 +72,7 @@
     "principal": "Principal",
     "alternate": "Alternate",
     "activation": "Activation",
-    "activate": "Activate",
+    "activate": "تفعيل",
     "subject": "Subject",
     "kind": "Kind",
     "reassigned_to": "Reassigned to",
@@ -262,6 +262,11 @@
     "board_policy_pmo_then_parent": "مكتب إدارة المشاريع ثم اللجنة الأم",
     "board_policy_manual": "يدوي",
     "ready": "جاهز",
-    "not_ready": "غير جاهز"
+    "not_ready": "غير جاهز",
+    "activate_project": "تفعيل المشروع",
+    "activated": "تم تفعيل المشروع",
+    "start_initiation": "بدء حزمة البدء",
+    "missing_item": "الناقص",
+    "fix_missing": "معالجة"
   }
 }

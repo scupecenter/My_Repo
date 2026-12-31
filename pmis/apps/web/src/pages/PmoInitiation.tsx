@@ -45,7 +45,7 @@ export function PmoInitiation() {
   const [portfolioId, setPortfolioId] = useState('');
   const [projectId, setProjectId] = useState(params.get('project') ?? '');
   const [boardId, setBoardId] = useState('');
-  const [projectCode, setProjectCode] = useState('PMIS');
+  const [projectCode, setProjectCode] = useState(params.get('code') ?? 'PMIS');
   const [stakeholderName, setStakeholderName] = useState('');
   const [stakeholderRole, setStakeholderRole] = useState('sponsor');
   const [ownerId, setOwnerId] = useState('');

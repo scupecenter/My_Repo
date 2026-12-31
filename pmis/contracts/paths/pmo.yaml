@@ -3222,6 +3222,33 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/projects/{project_id}/activate:
+    post:
+      tags: [pmo]
+      operationId: activatePmoProject
+      summary: Activate a draft project through the direct activation door (DOM-08)
+      description: |
+        Step-up required. PMO approve right with separation from the creator; orchestration readiness is checked only while orchestration is enabled, and missing items are named. Reason 3 to 1000 characters, audited as `project_activate`; the project_activated event fires from the projects trigger.
+      x-db-path: project_activate
+      parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoTerminateInput'}
+      responses:
+        '201':
+          description: Activated.
+          content:
+            application/json:
+              schema: {type: object}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 1513
   /pmo/member-projects:
     get:

@@ -133,6 +133,12 @@ export class PmoFoundationController {
     return this.svc.unassignProjectSite(auth, id, body);
   }
 
+  @Post("projects/:id/activate")
+  async activateProject(@Auth() auth: AuthContext, @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown) {
+    return this.svc.activateProject(auth, id, ifMatch, body);
+  }
+
   @Post("projects/:id/terminate")
   async terminateProject(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.terminateProject(auth, id, body);
