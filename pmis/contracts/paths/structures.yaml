@@ -1,0 +1,42 @@
+# arc20-order: 2680
+  /structures:
+    get:
+      operationId: getStructures
+      summary: FEAT-20 structures with height diagram, free positions, loads, assessments and KPI
+      responses:
+        '200': { description: Structures dashboard. }
+    post:
+      operationId: saveStructure
+      summary: FEAT-20 save a tower or roof capacity record for a site
+      responses:
+        '200': { description: Saved structure. }
+# arc20-order: 2681
+  /structures/assessments:
+    post:
+      operationId: saveStructureAssessment
+      summary: FEAT-20 record an engineer assessment utilisation and validity
+      responses:
+        '200': { description: Saved assessment. }
+# arc20-order: 2682
+  /structures/loads:
+    post:
+      operationId: saveStructureLoad
+      summary: FEAT-20 add a load; above the limit it is blocked until a newer assessment
+      responses:
+        '200': { description: Saved load with capacity check. }
+# arc20-order: 2683
+  /structures/{id}/check:
+    post:
+      operationId: checkStructureCapacity
+      summary: FEAT-20 capacity check for a design or sharing request adding load
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Allowed or blocked verdict with projected utilisation. }
+# arc20-order: 2684
+  /structures/inspection-run:
+    post:
+      operationId: structureInspectionRun
+      summary: FEAT-20 inspection due creates maintenance plan jobs
+      responses:
+        '200': { description: Maintenance plans created. }
