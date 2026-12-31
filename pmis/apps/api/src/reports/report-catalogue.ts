@@ -12,7 +12,7 @@ export interface ReportDef {
   register: string;
   /** A report that is not a register read: the company ranking reads the scoring engine (K5),
    *  the board pack assembles existing ready reports (board-pack.rules). */
-  source?: 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'trust_keys';
+  source?: 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'trust_keys' | 'ncr_report' | 'work_order_summary';
   /** The real definition version a run may pin to (built-ins are version 1;
    *  an admin catalogue entry carries its own stored version). */
   definition_version?: number;
@@ -50,6 +50,10 @@ export const REPORTS: readonly ReportDef[] = [
   { key: 'invoices_overview', register: 'invoices', group: 'finance', title_en: 'Invoices', title_ar: 'الفواتير', group_by: 'state', default_view: 'grouped' },
   { key: 'trust_keys', register: 'trust_keys', source: 'trust_keys', group: 'quality', title_en: 'KMS/HSM key registry and rotation', title_ar: 'سجل مفاتيح KMS/HSM وتدويرها', group_by: 'state', default_view: 'table' },
   { key: 'advances_overview', register: 'financial_advances', group: 'finance', title_en: 'Financial advances', title_ar: 'السلف المالية', group_by: 'state', default_view: 'grouped' },
+  // DOM-29: the computed summaries are Report Center sources, read through
+  // the same RegistersService doors as the register strips and dashboard cards.
+  { key: 'ncr_report', register: 'quality', source: 'ncr_report', group: 'quality', title_en: 'NCR report (open, overdue, repeat)', title_ar: 'تقرير عدم المطابقة (مفتوح، متأخر، متكرر)', group_by: 'state', default_view: 'table' },
+  { key: 'work_order_summary', register: 'corrective_work_orders', source: 'work_order_summary', group: 'quality', title_en: 'Corrective work order summary', title_ar: 'ملخص أوامر العمل التصحيحية', group_by: 'state', default_view: 'cards' },
 ];
 
 export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find((r) => r.key === key);
@@ -65,5 +69,5 @@ export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find(
  * reads through (a register read, the scoring engine, the sites rollup or
  * the metrics dictionary), never a private query.
  */
-export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'trust_keys';
+export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics' | 'board_pack' | 'trust_keys' | 'ncr_report' | 'work_order_summary';
 export const sourceKindOf = (r: ReportDef): ReportSourceKind => r.source ?? 'register';

@@ -24,6 +24,32 @@ export const useRegisterTotals = (key: string, f: RecordFilters, enabled = true)
     queryFn: () => api.get<RegisterTotals>(`/registers/${key}/records/totals`, { query: { ...f } }),
   });
 
+/** DOM-29: the computed NCR report, shown above the Quality register,
+ * on the dashboard and as a Report Center source. */
+export interface NcrReport {
+  open: { code: string; severity: string; status: string; due_date: string | null; site_code: string | null; contractor: string | null }[];
+  overdue: { code: string }[];
+  escalations: { code: string; reason: string; escalate_to: string }[];
+  repeat_groups: { key: string; count: number; codes: string[] }[];
+  by_severity: Record<string, number>;
+  by_site: Record<string, number>;
+  by_contractor: Record<string, number>;
+}
+export const useNcrReport = () =>
+  useQuery({ queryKey: ['ncr-report'], retry: false, staleTime: 30_000,
+    queryFn: () => api.get<NcrReport>('/registers/quality/ncr-report') });
+
+/** DOM-29: the computed corrective work order summary, same surfaces. */
+export interface WorkOrderSummary {
+  total: number; open: number; closed: number; sla_breached: number;
+  by_status: Record<string, number>; by_priority: Record<string, number>;
+  esar_accepted: number; esar_pending: number;
+  performance_low: number; performance_average_score: number | null;
+}
+export const useWorkOrderSummary = () =>
+  useQuery({ queryKey: ['work-order-summary'], retry: false, staleTime: 30_000,
+    queryFn: () => api.get<WorkOrderSummary>('/registers/corrective_work_orders/summary') });
+
 export const useRegisterRecord = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-record', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecord>(`/registers/${key}/records/${id}`) });
 

@@ -78,7 +78,7 @@ export class ReportsService {
   /** The ready reports the caller may run: the register must be one the caller can view in at least one region. */
   async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string; definition_version: number })[] }> {
     const items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string; definition_version: number })[] = [];
-    const modules = await this.moduleOf(REPORTS.filter((r) => !r.source).map((r) => r.register));
+    const modules = await this.moduleOf(REPORTS.filter((r) => !r.source || r.source === 'ncr_report' || r.source === 'work_order_summary').map((r) => r.register));
     const pmoReady = await this.pmoEngineReady();
     const boardPack = await this.boardPackCfg();
     for (const r of REPORTS) {
@@ -86,7 +86,7 @@ export class ReportsService {
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;
-      const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
+      const mod = r.source === 'company_score' ? 'contractors' : (r.source === 'ncr_report' || r.source === 'work_order_summary' || !r.source) ? modules.get(r.register) : 'dashboard';
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
       if (regs !== null && regs.length === 0) continue;
@@ -339,7 +339,7 @@ export class ReportsService {
         detail: 'The board pack is off in Settings > Reports > Board pack.' });
     }
     const module = def.source === 'company_score' ? 'contractors'
-      : def.source ? 'dashboard'
+      : (def.source && def.source !== 'ncr_report' && def.source !== 'work_order_summary') ? 'dashboard'
       : (await this.moduleOf([def.register])).get(def.register);
     if (!module) throw problems.notFound();
     const regions = await this.access.requireRegions(module, 'view');
@@ -495,6 +495,8 @@ export class ReportsService {
       else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
       else if (def.source === 'board_pack') base = await this.boardPackRun(auth, def, p, by);
       else if (def.source === 'trust_keys') base = await this.trustKeysRun(def, p, by);
+      else if (def.source === 'ncr_report') base = await this.ncrReportRun(auth, def, p, by);
+      else if (def.source === 'work_order_summary') base = await this.workOrderSummaryRun(auth, def, p, by);
       else base = await this.pmoMetricsRun(def, p, by);
     } else {
       // The resolved definition travels into the read: an admin catalogue
@@ -594,6 +596,57 @@ export class ReportsService {
    * The site portfolio: the PMIS layer itself (projects and sites), one row per site the caller may see on the
    * dashboard (dashboard view right and its regions), with the site's phase, type, batch and overall status.
    */
+/** DOM-29: the NCR report as a Report Center source — the same
+   * RegistersService.ncrReport the Quality strip and dashboard card
+   * read, one row per open NCR with its repeat-group flag. */
+  private async ncrReportRun(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const report = await this.registers.ncrReport(auth) as {
+      open: Item[]; overdue: Item[]; repeat_groups: { key: string; codes: string[] }[];
+    };
+    const overdue = new Set(report.overdue.map((r) => String(r.code)));
+    const repeat = new Set(report.repeat_groups.flatMap((g) => g.codes));
+    const columns: Col[] = [
+      { code: 'code', label_en: 'NCR', label_ar: 'عدم المطابقة', kind: 'text' },
+      { code: 'severity', label_en: 'Severity', label_ar: 'الخطورة', kind: 'text' },
+      { code: 'state', label_en: 'Status', label_ar: 'الحالة', kind: 'text' },
+      { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' },
+      { code: 'contractor', label_en: 'Contractor', label_ar: 'المقاول', kind: 'text' },
+      { code: 'due_date', label_en: 'Due', label_ar: 'الاستحقاق', kind: 'date' },
+      { code: 'overdue', label_en: 'Overdue', label_ar: 'متأخر', kind: 'text' },
+      { code: 'repeat', label_en: 'Repeat', label_ar: 'متكرر', kind: 'text' },
+    ];
+    const rows: Item[] = report.open.slice(0, MAX_ROWS).map((r) => ({
+      code: r.code, severity: r.severity, state: r.status, site_code: r.site_code,
+      contractor: r.contractor, due_date: r.due_date,
+      overdue: overdue.has(String(r.code)) ? 'yes' : 'no',
+      repeat: repeat.has(String(r.code)) ? 'yes' : 'no',
+    }));
+    return this.finish(def, p, by, columns, rows, report.open.length > rows.length);
+  }
+
+  /** DOM-29: the corrective work order summary as a Report Center
+   * source — the same RegistersService.workOrderSummary figures,
+   * one metric row per figure. */
+  private async workOrderSummaryRun(auth: AuthContext, def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const s = await this.registers.workOrderSummary(auth) as Record<string, unknown>;
+    const columns: Col[] = [
+      { code: 'metric', label_en: 'Metric', label_ar: 'المقياس', kind: 'text' },
+      { code: 'state', label_en: 'Group', label_ar: 'المجموعة', kind: 'text' },
+      { code: 'value', label_en: 'Value', label_ar: 'القيمة', kind: 'number' },
+    ];
+    const rows: Item[] = [];
+    for (const k of ['total', 'open', 'closed', 'sla_breached', 'subcontractor',
+      'esar_accepted', 'esar_pending', 'qualification_expiring', 'qualification_expired',
+      'insurance_expiring', 'insurance_expired', 'performance_evaluated', 'performance_low']) {
+      rows.push({ metric: k, state: 'summary', value: typeof s[k] === 'number' ? s[k] : 0 });
+    }
+    for (const group of ['by_status', 'by_priority', 'by_executor'] as const) {
+      const m = (s[group] ?? {}) as Record<string, number>;
+      for (const [name, n] of Object.entries(m)) rows.push({ metric: group, state: name, value: n });
+    }
+    return this.finish(def, p, by, columns, rows, false);
+  }
+
   /** KMS/HSM Report Center surface: key registry rows only (purpose/kid/
    * version/provider/state/expiry); no secret material ever. */
   private async trustKeysRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {

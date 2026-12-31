@@ -96,6 +96,7 @@ import {
   type DashTab,
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
+import { QualityDashboardCards } from '@/components/RegisterSummaryStrip'; // DOM-29
 import { ShareDashboardButton } from "@/components/DashboardShare";
 import { LoadingSkeleton } from '@/components/States';
 import { BAND_TONE, collapsedKey, CountersPanel, delayName, F13Panel, FONT, orderBlocks, PipelineByStyle, RegionHealthCard, STATUSES, STATUS_TONE, type DashMilestone, type DashStream, type DelayItem } from "./dashboardPanels";
@@ -723,6 +724,7 @@ export function Dashboard() {
         <p className="text-mute">{t("dash.subtitle")}</p>
       </header>
       <DashboardAlertsStrip />
+      <QualityDashboardCards />
 
       {/* F6: the three sections, as tabs (the tab sets the view filter) */}
       <div
