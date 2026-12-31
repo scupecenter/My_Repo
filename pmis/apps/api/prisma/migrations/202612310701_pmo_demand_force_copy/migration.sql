@@ -6,6 +6,10 @@ RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_cat
 DECLARE d public.pmo_demands%ROWTYPE; pid uuid; code text; auto_create boolean; n int;
   col text; site_region int; has_col boolean;
 BEGIN
+  -- grant-gate: EXECUTE is revoked from PUBLIC below and granted to the app
+  -- and definer roles only; every caller is already gated (accept trigger,
+  -- calc_require_admin drain, requireAdmin controller door), and p_actor is
+  -- recorded, never trusted for a permission decision.
   SELECT * INTO d FROM public.pmo_demands WHERE id = p_demand_id FOR UPDATE;
   IF NOT FOUND THEN RETURN NULL; END IF;
   SELECT project_id INTO pid FROM public.pmo_demand_projects WHERE demand_id = p_demand_id;

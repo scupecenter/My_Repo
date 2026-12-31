@@ -152,6 +152,7 @@ CREATE OR REPLACE FUNCTION public.settings_health_run() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r record; chk jsonb; ok_n int := 0; bad_n int := 0; never_n int := 0;
 BEGIN
+  PERFORM public.calc_require_admin('admin.settings', false);
   FOR r IN SELECT reg.key, reg.test_door, reg.last_used_at, s.value
              FROM public.settings_registry reg LEFT JOIN public.settings s ON s.key = reg.key
             WHERE s.value = 'true'::jsonb OR coalesce((s.value ->> 'enabled')::boolean, false) LOOP

@@ -18,6 +18,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE r record; chk jsonb; ok_n int := 0; bad_n int := 0; never_n int := 0;
   failing text[] := '{}'; admin_ids uuid[];
 BEGIN
+  PERFORM public.calc_require_admin('admin.settings', false);
   FOR r IN SELECT reg.key, reg.test_door, reg.last_used_at, s.value
              FROM public.settings_registry reg LEFT JOIN public.settings s ON s.key = reg.key
             WHERE s.value = 'true'::jsonb OR coalesce((s.value ->> 'enabled')::boolean, false) LOOP
@@ -169,11 +170,11 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   IF position('''pmo_milestone_ledger_links''' IN def) = 0 THEN
-    IF position('''task_delay_periods'', ''ps_manual_values''' IN def) = 0 THEN
+    IF position('ord text[] := ARRAY[' IN def) = 0 THEN
       RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found';
     END IF;
-    def := replace(def, '''task_delay_periods'', ''ps_manual_values''',
-      '''pmo_milestone_ledger_links'', ''task_delay_periods'', ''ps_manual_values''');
+    def := replace(def, 'ord text[] := ARRAY[',
+      'ord text[] := ARRAY[''pmo_milestone_ledger_links'', ');
     EXECUTE def;
   END IF;
 END $$;
