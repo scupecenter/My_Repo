@@ -667,6 +667,7 @@ export function AutomationFlows() {
           {ar
             ? 'ترتيب معرف برقم تسلسلي لكل موضوع، منع تكرار بمفتاح حدوث واحد، إعادة بمحاولات وفاصل من الإعدادات أعلاه، وفشل ظاهر في الرسائل الميتة. التعطيل فعال: إيقاف الاستقبال أو الصادر يوقف الإدخال والتفريغ والإعادة.'
             : 'Defined seq order per subject, one dedupe key per occurrence, retry from the settings above, and visible dead letters. Disable is effective: intake/outbox off stops emit, drain and replay.'}
+          {' '}{t('automationFlows.chain_note')}
         </p>
         <p className="text-sm" data-testid="am-event-bus-counts">
           {ar ? 'قيد الانتظار' : 'Pending'}: {event_bus?.counts?.pending ?? 0} · {ar ? 'اكتمل' : 'Done'}: {event_bus?.counts?.done ?? 0} · {ar ? 'ميت' : 'Dead'}: {event_bus?.counts?.dead ?? 0} · {ar ? 'محجوب بالترتيب' : 'Blocked by order'}: {event_bus?.blocked ?? 0}
