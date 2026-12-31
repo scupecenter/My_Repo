@@ -82,22 +82,96 @@ CREATE TABLE IF NOT EXISTS public.fin_accruals (
   reversed_in text, created_by uuid, approved_by uuid,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
 
-DO $$ DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['fa_books','asset_classes','fa_periods','fa_capitalisations','fa_depreciation_runs','fa_depreciation_lines','fin_accruals'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
-       AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-         AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer '
-        'USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get(''job_name''), '''') IS NOT NULL) '
-        'WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get(''job_name''), '''') IS NOT NULL)',
-        t || '_definer', t);
-    END IF;
-    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-  END LOOP;
+ALTER TABLE public.fa_books ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fa_books FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'fa_books' AND policyname = 'fa_books_definer') THEN
+    CREATE POLICY fa_books_definer ON public.fa_books TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
 END $$;
+REVOKE ALL ON public.fa_books FROM PUBLIC;
+
+ALTER TABLE public.asset_classes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.asset_classes FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'asset_classes' AND policyname = 'asset_classes_definer') THEN
+    CREATE POLICY asset_classes_definer ON public.asset_classes TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.asset_classes FROM PUBLIC;
+
+ALTER TABLE public.fa_periods ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fa_periods FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'fa_periods' AND policyname = 'fa_periods_definer') THEN
+    CREATE POLICY fa_periods_definer ON public.fa_periods TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.fa_periods FROM PUBLIC;
+
+ALTER TABLE public.fa_capitalisations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fa_capitalisations FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'fa_capitalisations' AND policyname = 'fa_capitalisations_definer') THEN
+    CREATE POLICY fa_capitalisations_definer ON public.fa_capitalisations TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.fa_capitalisations FROM PUBLIC;
+
+ALTER TABLE public.fa_depreciation_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fa_depreciation_runs FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'fa_depreciation_runs' AND policyname = 'fa_depreciation_runs_definer') THEN
+    CREATE POLICY fa_depreciation_runs_definer ON public.fa_depreciation_runs TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.fa_depreciation_runs FROM PUBLIC;
+
+ALTER TABLE public.fa_depreciation_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fa_depreciation_lines FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'fa_depreciation_lines' AND policyname = 'fa_depreciation_lines_definer') THEN
+    CREATE POLICY fa_depreciation_lines_definer ON public.fa_depreciation_lines TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.fa_depreciation_lines FROM PUBLIC;
+
+ALTER TABLE public.fin_accruals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fin_accruals FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'fin_accruals' AND policyname = 'fin_accruals_definer') THEN
+    CREATE POLICY fin_accruals_definer ON public.fin_accruals TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.fin_accruals FROM PUBLIC;
 
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
