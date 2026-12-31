@@ -89,3 +89,38 @@ describe("CON-09 mail OAuth2 (XOAUTH2, Graph sendMail, Gmail API)", () => {
     expect(transport).toContain("gmail_api");
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-09 execution proof as sham_app', () => {
+  it('mail oauth config door executes as sham_app; anon refused; no secret returned', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const cfg = await asApp(async () => (await execDb.query(
+        `SELECT public.mail_oauth_config_json() AS j`)).rows[0].j);
+      expect(typeof cfg.enabled).toBe('boolean');
+      expect(['password', 'oauth2', 'none']).toContain(cfg.auth_method);
+      expect(JSON.stringify(cfg)).not.toMatch(/secret|refresh_token/i);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(`SELECT public.mail_oauth_config_json()`), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});

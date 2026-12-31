@@ -8,6 +8,8 @@
  * chooses auth_method/provider in Settings and activates the channel.
  */
 
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+
 export type MailAuthMethod = 'password' | 'oauth2' | 'none';
 export type MailOAuthProvider = 'microsoft' | 'google';
 
@@ -92,13 +94,16 @@ export function mailTokenRequest(cfg: MailOAuthConfig, purpose: 'smtp' | 'graph'
 export type TokenFetch = (url: string, body: string) => Promise<{ status: number; json: Record<string, unknown> }>;
 
 const defaultFetch: TokenFetch = async (url, body) => {
-  const res = await fetch(url, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
+  // Pinned HTTPS only (SSRF/rebinding guard), never bare fetch to a token endpoint.
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) throw new Error('mail oauth token endpoint refused');
+  const res = await requestPinnedHttpsBody(resolved.target, {
+    method: 'POST', timeoutMs: 15_000, maxResponseBytes: 1_048_576,
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body,
   });
-  const text = await res.text();
   let json: Record<string, unknown> = {};
-  try { json = JSON.parse(text) as Record<string, unknown>; } catch { json = {}; }
+  try { json = JSON.parse(res.body.toString('utf8')) as Record<string, unknown>; }
+  catch { throw new Error(`mail oauth token endpoint answered non-JSON (HTTP ${res.status})`); }
   return { status: res.status, json };
 };
 
