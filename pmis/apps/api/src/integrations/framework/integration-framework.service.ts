@@ -1178,9 +1178,10 @@ export class IntegrationFrameworkService extends TickingJobService {
   async probeOpenCircuits(limit: number): Promise<number> {
     let probed = 0;
     const keys = await this.doorJob(Prisma.sql`
-      SELECT jsonb_build_object('items', coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb)) AS j
-        FROM (SELECT key FROM intfw_connections WHERE enabled ORDER BY key
-               LIMIT ${Math.min(Math.max(limit, 1), 100)}::int) s`).catch(() => ({ items: [] }) as Json);
+      SELECT jsonb_build_object('items', coalesce(
+        (SELECT jsonb_agg(e ->> 'key') FROM jsonb_array_elements(
+           intfw_connections_job_json(true, ${Math.min(Math.max(limit, 1), 100)}::int) -> 'items') e),
+        '[]'::jsonb)) AS j`);
     const items = Array.isArray(keys.items) ? (keys.items as unknown[]) : [];
     for (const rawKey of items) {
       const key = String(rawKey);

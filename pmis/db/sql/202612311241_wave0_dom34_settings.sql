@@ -7,20 +7,20 @@
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION public.perf_settings_resolve(p_project text DEFAULT NULL) RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.domain_settings_resolve('ai48', 'admin.settings', 'perf.ui', p_project)
 $$;
 CREATE OR REPLACE FUNCTION public.perf_settings_save(p_scope text, p_scope_id text, p_value jsonb, p_reason text) RETURNS jsonb
-LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.domain_settings_save('ai48', 'admin.settings', p_scope, p_scope_id, 'perf.ui', p_value, p_reason)
 $$;
 CREATE OR REPLACE FUNCTION public.perf_settings_rollback(p_scope text, p_scope_id text, p_to_version int, p_reason text) RETURNS jsonb
-LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.domain_settings_rollback('ai48', 'admin.settings', p_scope, p_scope_id, 'perf.ui', p_to_version, p_reason)
 $$;
 
 CREATE OR REPLACE FUNCTION public.feature_switch_status_json() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
     RAISE EXCEPTION 'settings coverage: admin.settings required' USING ERRCODE = 'insufficient_privilege';
@@ -37,7 +37,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.settings_coverage_json() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE total int; sql_only int; items jsonb;
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
@@ -52,7 +52,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.backend_ui_coverage_json() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE items jsonb;
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
@@ -66,7 +66,7 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_register_backend_door(p_door text, p_kind text, p_ui_route text, p_label_en text, p_label_ar text, p_reason text) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF NOT public.app_actor_is_admin('admin.settings', 'edit') THEN
     RAISE EXCEPTION 'settings coverage: edit on admin.settings required' USING ERRCODE = 'insufficient_privilege';
@@ -80,10 +80,9 @@ BEGIN
     || jsonb_build_array(jsonb_build_object('door', p_door, 'kind', p_kind,
       'ui_route', NULLIF(p_ui_route, ''), 'label_en', p_label_en, 'label_ar', p_label_ar)),
     updated_by = public.app_actor(), updated_at = now();
-  INSERT INTO public.audit_log (action, entity_type, entity_id, actor_id, after, reason, module_key, via)
-  VALUES ('backend_door_registered', 'backend_door', p_kind || ':' || p_door, public.app_actor(),
-          jsonb_build_object('door', p_door, 'kind', p_kind, 'ui_route', NULLIF(p_ui_route, '')),
-          p_reason, 'admin.settings', 'api');
+  PERFORM public.log_audit_write('backend_door_registered', 'backend_door', p_kind || ':' || p_door,
+          NULL, jsonb_build_object('door', p_door, 'kind', p_kind, 'ui_route', NULLIF(p_ui_route, '')),
+          p_reason);
   RETURN public.backend_ui_coverage_json();
 END $$;
 
@@ -101,6 +100,23 @@ BEGIN
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'public.perf_settings_resolve(text)','public.feature_switch_status_json()',
+    'public.settings_coverage_json()','public.backend_ui_coverage_json()',
+    'public.admin_register_backend_door(text,text,text,text,text,text)'] LOOP
+    IF to_regprocedure(f) IS NULL THEN
+      RAISE EXCEPTION 'wave0 1241 self-check: door % missing', f;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
+       AND NOT has_function_privilege('sham_app', f, 'EXECUTE') THEN
+      RAISE EXCEPTION 'wave0 1241 self-check: sham_app cannot execute %', f;
     END IF;
   END LOOP;
 END $$;

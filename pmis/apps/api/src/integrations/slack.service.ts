@@ -233,7 +233,7 @@ export class SlackService {
     void auth;
     const u = parse(uuidSchema, id);
     const b = parse(linkUserSchema, raw);
-    const ws = await this.dbCall.rows<{ j: { team_id: string } | null }>(Prisma.sql`SELECT (SELECT jsonb_build_object('team_id', w.team_id) FROM public.slack_workspaces w WHERE w.id = ${u}::uuid) AS j`);
+    const ws = await this.dbCall.rows<{ j: { team_id: string } | null }>(Prisma.sql`SELECT slack_workspace_team_json(${u}::uuid) AS j`);
     const teamId = (ws[0]?.j as { team_id?: string } | null)?.team_id;
     if (!teamId) throw problems.notFound('The workspace does not exist.');
     const r = await this.dbCall.rows<{ j: unknown }>(Prisma.sql`SELECT slack_user_link_save(${teamId}::text, ${b.slack_user_id}::text, ${b.user_id}::uuid) AS j`);

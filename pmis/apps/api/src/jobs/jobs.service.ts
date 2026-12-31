@@ -467,7 +467,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (linkageTotal > 0) counts = { ...counts, methodologyLinkage: linkageTotal };
       }
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
-      const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
+      const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick_checked() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
       // 9652: the quiet-time summary and the channel digest (setting notifications.quiet_summary, both off by default); same lock and transaction
       const quiet = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_quiet_tick() AS n`)[0]?.n ?? 0;

@@ -381,18 +381,8 @@ export class DataQualityService extends SettingsDoorService {
       // DI-8 (10210, R5-24): one row per kind with names waiting in the review queue: the pending and conflict counts
       // and the age of the oldest waiting name (a date, not a count only). The queue itself is global (templates edit
       // for all regions), so no region scope applies here; the report's sites-view gate still applies.
-      const rows = await this.db.tx.$queryRaw<(Row & { total: bigint })[]>(Prisma.sql`
-        SELECT kind, pending, conflict, oldest_waiting_at,
-          CASE WHEN oldest_waiting_at IS NULL THEN NULL ELSE (CURRENT_DATE - oldest_waiting_at::date) END AS age_days,
-          count(*) OVER () AS total
-        FROM (
-          SELECT kind,
-            count(*) FILTER (WHERE status = 'pending')::int AS pending,
-            count(*) FILTER (WHERE status = 'conflict')::int AS conflict,
-            min(created_at) FILTER (WHERE status = 'pending') AS oldest_waiting_at
-          FROM intake_staged GROUP BY kind) x
-        WHERE pending > 0 OR conflict > 0
-        ORDER BY kind COLLATE "C" LIMIT ${lim}`);
+      const rows = (await this.db.tx.$queryRaw<{ j: (Row & { total: number })[] }[]>(
+        Prisma.sql`SELECT intake_staged_report_json(${lim}::int) AS j`))[0]!.j;
       return fin(rows);
     }
     if (check === 'pmo_data_freshness') {
