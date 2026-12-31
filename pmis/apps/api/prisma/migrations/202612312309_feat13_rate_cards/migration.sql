@@ -205,3 +205,43 @@ BEGIN
   END IF;
   RETURN d || v;
 END $$;
+
+DO $$ DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['rate_cards','rate_card_price_flags'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+       AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+         AND tablename = t AND policyname = t || '_definer') THEN
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+        t || '_definer', t);
+    END IF;
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+  END LOOP;
+END $$;
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at,
+   scopes, validation, editor, audit_policy, consumers) VALUES
+  ('procurement.rate_cards','procurement','object',
+   '{"enabled":false,"over_price_tolerance_pct":10,"finance_role":"FIN_OFFICER","finance_role_control":"role_picker"}'::jsonb,
+   NULL,'/settings/procurement/rate-cards',
+   'One price source: rate cards for BOQ, PO, automatic requests and variations; finance role picker.',
+   '202612312309 FEAT-13',now(),ARRAY['global'],'{"required_keys":["enabled"]}'::jsonb,
+   '{"control":"json","section":"procurement/rate-cards","label_en":"Rate cards","label_ar":"بطاقات الأسعار","order":44}'::jsonb,
+   '{"reason_required":true}'::jsonb,
+   '[{"surface":"web","route":"/warehouse","en":"Warehouse","ar":"المستودع"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+DO $$ DECLARE f text; r text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['rate_card_save(jsonb,text)','price_for(uuid,text,uuid,text,date,numeric)','rate_card_price_check(jsonb,text)','rate_card_sync_auto_pr(text)','rate_cards_dashboard_json()','warehouse_auto_pr_cfg()'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
+      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
