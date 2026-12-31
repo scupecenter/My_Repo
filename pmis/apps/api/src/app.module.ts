@@ -458,8 +458,8 @@ import { MeetingsController } from './meetings/meetings.controller';
 import { MeetingsService } from './meetings/meetings.service';
 import { MessagesService } from './messages/messages.service';
 import { PortfoliosController } from './portfolios/portfolios.controller';
-import { ProgramsDashboardController } from './programs/programs-dashboard.controller'; // MRG-05 202612312410
-import { ProgramsDashboardService } from './programs/programs-dashboard.service'; // MRG-05 202612312410
+import { ProgramsDashboardController } from './programs/programs-dashboard.controller'; // MRG-05 202612312359
+import { ProgramsDashboardService } from './programs/programs-dashboard.service'; // MRG-05 202612312359
 import { ProgramsController } from './programs/programs.controller'; // MRG-05 202612311200
 import { ProgramsService } from './programs/programs.service'; // MRG-05 202612311200
 import { OmMetricsController } from './settings/om-metrics.controller'; // MRG-05 202612311202
@@ -636,7 +636,7 @@ GuestAccessController,
       // 0.15.430 (own line)
       // 0.15.1220 (own line)
       PortfoliosController, // 0.15.4253 (own line)
-      ProgramsDashboardController, // MRG-05 202612312410 (own line, before :id)
+      ProgramsDashboardController, // MRG-05 202612312359 (own line, before :id)
       ProgramsController, // MRG-05 202612311200 (own line)
       OmMetricsController, // MRG-05 202612311202 (own line)
       // 0.15.4682 (own line)
@@ -789,7 +789,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)
       PortfoliosService, // 0.15.4253 (own line)
-      ProgramsDashboardService, // MRG-05 202612312410 (own line)
+      ProgramsDashboardService, // MRG-05 202612312359 (own line)
       ProgramsService, // MRG-05 202612311200 (own line)
       OmMetricsService, // MRG-05 202612311202 (own line)
       DashboardSiteComplexityService, // 0.15.4682 (own line)

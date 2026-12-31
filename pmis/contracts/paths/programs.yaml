@@ -162,7 +162,7 @@
     get:
       tags: [programs]
       operationId: getProgramsPortfolio
-      summary: Leadership portfolio view, projects counted once (MRG-05, 202612312410)
+      summary: Leadership portfolio view, projects counted once (MRG-05, 202612312359)
       x-db-path: programs_portfolio_json
       responses:
         '200': {description: Portfolio view., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -173,7 +173,7 @@
     get:
       tags: [programs]
       operationId: getProgramDashboard
-      summary: Programme dashboard, own programme only (MRG-05, 202612312410)
+      summary: Programme dashboard, own programme only (MRG-05, 202612312359)
       x-db-path: program_dashboard_json
       parameters:
         - name: id
@@ -190,7 +190,7 @@
     get:
       tags: [programs]
       operationId: getProgramPlatformScope
-      summary: Programme platform scope descriptor (MRG-05, 202612312410)
+      summary: Programme platform scope descriptor (MRG-05, 202612312359)
       x-db-path: program_scope_json
       parameters:
         - name: id
@@ -207,7 +207,7 @@
     post:
       tags: [programs]
       operationId: postProgramEscalation
-      summary: Steering escalation stamped scope_type program (MRG-05, 202612312410)
+      summary: Steering escalation stamped scope_type program (MRG-05, 202612312359)
       x-db-path: program_steering_escalate
       parameters:
         - name: id
@@ -228,7 +228,7 @@
     post:
       tags: [programs]
       operationId: postProgramProjectUnlink
-      summary: Unlink project, link row only (MRG-05, 202612312410)
+      summary: Unlink project, link row only (MRG-05, 202612312359)
       x-db-path: program_project_detach
       parameters:
         - name: id

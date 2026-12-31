@@ -127,11 +127,11 @@ describe("MRG-05 programme dashboard scope (ported from #4484)", () => {
     expect(scope.ai_ask).toEqual({ can_execute: false, hitl_required: true });
   });
 
-  it("migration 202612312410: scope columns, one core, mirror identical", () => {
+  it("migration 202612312359: scope columns, one core, mirror identical", () => {
     const mig = readFileSync(join(__dirname, "..", "prisma", "migrations",
-      "202612312410_programs_dashboard_scope", "migration.sql"), "utf8");
+      "202612312359_programs_dashboard_scope", "migration.sql"), "utf8");
     const mirror = readFileSync(join(__dirname, "..", "..", "..", "db", "sql",
-      "202612312410_programs_dashboard_scope.sql"), "utf8");
+      "202612312359_programs_dashboard_scope.sql"), "utf8");
     expect(mirror).toBe(mig);
     expect(mig).toContain("ADD COLUMN IF NOT EXISTS scope_type");
     expect(mig).toContain("ADD COLUMN IF NOT EXISTS programme_id");
