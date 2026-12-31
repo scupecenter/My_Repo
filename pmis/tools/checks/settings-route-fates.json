@@ -474,11 +474,19 @@
     "GET /settings/engine/defaults": {
       "fate": "ui"
     },
+    "GET /settings/engine/direct-readers": {
+      "fate": "api-only",
+      "reason": "operational: settings-engine direct-reader census for diagnosis; the Registry screen shows coverage/where-used through the wired doors, no production web caller for this census."
+    },
     "GET /settings/engine/keys": {
       "fate": "ui"
     },
     "GET /settings/engine/matrix": {
       "fate": "ui"
+    },
+    "GET /settings/engine/scope-consumers": {
+      "fate": "api-only",
+      "reason": "operational: settings-engine scope-consumer census for diagnosis; no production web caller."
     },
     "GET /settings/engine/search": {
       "fate": "ui"
@@ -519,16 +527,10 @@
     "GET /settings/gecol-order-warnings": {
       "fate": "ui"
     },
-    "GET /settings/governance/tailoring": {
-      "fate": "ui"
-    },
-    "GET /settings/methodology": {
-      "fate": "ui"
-    },
-    "GET /settings/methodology-linkage": {
-      "fate": "ui"
-    },
     "GET /settings/goals": {
+      "fate": "ui"
+    },
+    "GET /settings/governance/tailoring": {
       "fate": "ui"
     },
     "GET /settings/group-values": {
@@ -801,6 +803,12 @@
     "GET /settings/messaging-reactions": {
       "fate": "ui"
     },
+    "GET /settings/methodology": {
+      "fate": "ui"
+    },
+    "GET /settings/methodology-linkage": {
+      "fate": "ui"
+    },
     "GET /settings/multi-project": {
       "fate": "ui"
     },
@@ -900,6 +908,10 @@
     "GET /settings/rag-thresholds": {
       "fate": "ui"
     },
+    "GET /settings/readiness": {
+      "fate": "api-only",
+      "reason": "operational: settings readiness probe for operators/installer checks; no production web caller."
+    },
     "GET /settings/ready-notify": {
       "fate": "ui"
     },
@@ -929,6 +941,10 @@
     },
     "GET /settings/release-signing": {
       "fate": "ui"
+    },
+    "GET /settings/report-embeds": {
+      "fate": "api-only",
+      "reason": "operational: report-embed settings read through the report signed-embed doors in the web app; this settings door has no production web caller."
     },
     "GET /settings/reports/where-used": {
       "fate": "ui"
@@ -1066,6 +1082,10 @@
     },
     "GET /settings/training-mode": {
       "fate": "ui"
+    },
+    "GET /settings/transfer/export": {
+      "fate": "api-only",
+      "reason": "operational: signed settings-bundle export (SET-02) run by an operator; no production web caller yet."
     },
     "GET /settings/ui-features": {
       "fate": "ui"
@@ -1368,6 +1388,14 @@
     },
     "POST /settings/email-in-drafts/{}/review": {
       "fate": "ui"
+    },
+    "POST /settings/engine/pmo-enforce": {
+      "fate": "api-only",
+      "reason": "operational: PMO settings enforcement pass run by an operator; no production web caller."
+    },
+    "POST /settings/engine/restore-default": {
+      "fate": "api-only",
+      "reason": "operational: restore-default for a settings key run by an operator; the Registry screen rolls back layers through the wired rollback door."
     },
     "POST /settings/engine/rollback": {
       "fate": "ui"
@@ -1835,6 +1863,18 @@
       "fate": "api-only",
       "reason": "operational: partition maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen runs it."
     },
+    "POST /settings/transfer/import": {
+      "fate": "api-only",
+      "reason": "operational: signed settings-bundle import (SET-02) run by an operator; no production web caller yet."
+    },
+    "POST /settings/transfer/preview": {
+      "fate": "api-only",
+      "reason": "operational: settings-bundle import preview (SET-02) run by an operator; no production web caller yet."
+    },
+    "POST /settings/transfer/signing-key": {
+      "fate": "api-only",
+      "reason": "operational: settings transfer signing-key creation inside Settings (SET-02), sealed value never returned; no production web caller yet."
+    },
     "POST /settings/updater/approve": {
       "fate": "ui"
     },
@@ -2185,16 +2225,10 @@
     "PUT /settings/goals": {
       "fate": "ui"
     },
-    "PUT /settings/guest-access": {
-      "fate": "ui"
-    },
     "PUT /settings/governance/tailoring": {
       "fate": "ui"
     },
-    "PUT /settings/methodology": {
-      "fate": "ui"
-    },
-    "PUT /settings/methodology-linkage": {
+    "PUT /settings/guest-access": {
       "fate": "ui"
     },
     "PUT /settings/health-checks": {
@@ -2378,6 +2412,12 @@
     "PUT /settings/messaging-reactions": {
       "fate": "ui"
     },
+    "PUT /settings/methodology": {
+      "fate": "ui"
+    },
+    "PUT /settings/methodology-linkage": {
+      "fate": "ui"
+    },
     "PUT /settings/multi-project": {
       "fate": "ui"
     },
@@ -2489,6 +2529,10 @@
     },
     "PUT /settings/release-signing": {
       "fate": "ui"
+    },
+    "PUT /settings/report-embeds": {
+      "fate": "api-only",
+      "reason": "operational: report-embed settings save through the report signed-embed doors in the web app; this settings door has no production web caller."
     },
     "PUT /settings/rollout-plan": {
       "fate": "ui"

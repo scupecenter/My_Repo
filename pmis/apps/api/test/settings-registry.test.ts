@@ -81,10 +81,10 @@ describe('settings registry (audit P17)', () => {
     expect(r.body.total).toBeGreaterThanOrEqual(111);
     const byKey = new Map<string, Record<string, unknown>>(r.body.items.map((i: Record<string, unknown>) => [i.key, i]));
     const mfa = byKey.get('require_mfa');
-    expect(mfa).toMatchObject({ group: 'security', kind: 'bool', default: false, screen: '/settings/passkeys', owner_door: 'auth_mfa_required', scopes: ['global'], audit_policy: { step_up: true, confirm: true } });
-    expect(byKey.get('notify_admins.cooldown_minutes')).toMatchObject({ group: 'notifications', kind: 'int', default: 60, screen: '/settings/notification-policy', validation: { min: 1, max: 1440 } });
-    expect(byKey.get('imports.master_order_status_derived')).toMatchObject({ screen: '/settings/imports', validation: { required_keys: ['open', 'completed', 'completion_field'] } });
-    expect(byKey.get('calendar.tentative_reminder_days')).toMatchObject({ default: 14, screen: '/settings/calendar/reminder-days' });
+    expect(mfa).toMatchObject({ group: 'security', kind: 'bool', default: false, screen: '/admin/settings/passkeys', owner_door: 'auth_mfa_required', scopes: ['global'], audit_policy: { step_up: true, confirm: true } });
+    expect(byKey.get('notify_admins.cooldown_minutes')).toMatchObject({ group: 'notifications', kind: 'int', default: 60, screen: '/admin/settings/notification-policy', validation: { min: 1, max: 1440 } });
+    expect(byKey.get('imports.master_order_status_derived')).toMatchObject({ screen: '/admin/settings/imports', validation: { required_keys: ['open', 'completed', 'completion_field'] } });
+    expect(byKey.get('calendar.tentative_reminder_days')).toMatchObject({ default: 14, screen: '/admin/settings/calendar/reminder-days' });
     // A value an admin set wins over the default, and is_set says so.
     await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [KEY, 'null']);
     await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ('invitations.expiry_hours', $1::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, ['48']);
@@ -120,15 +120,15 @@ describe('settings registry (audit P17)', () => {
     expect((await admin.api.call('post', '/settings/registry', { key: 'registry.test.no_reason', group: 'registry_test', kind: 'text', default: 'x' })).status).toBe(422);
     expect((await admin.api.call('post', '/settings/registry', { key: 'require_mfa', group: 'security', kind: 'bool', default: false, reason })).status).toBe(422);
     // The update needs If-Match (428 when missing, 412 when stale) and writes the audit row.
-    const noMatch = await admin.api.call('put', `/settings/registry/${KEY}`, { owner_door: 'admin_save_system_values', screen: '/settings/system-values/timing', description: null, reason });
+    const noMatch = await admin.api.call('put', `/settings/registry/${KEY}`, { owner_door: 'admin_save_system_values', screen: '/admin/settings/system-values/timing', description: null, reason });
     expect(noMatch.status).toBe(428);
-    const stale = await admin.api.call('put', `/settings/registry/${KEY}`, { owner_door: 'admin_save_system_values', screen: '/settings/system-values/timing', description: null, reason }, { 'if-match': '"1"' });
+    const stale = await admin.api.call('put', `/settings/registry/${KEY}`, { owner_door: 'admin_save_system_values', screen: '/admin/settings/system-values/timing', description: null, reason }, { 'if-match': '"1"' });
     expect(stale.status).toBe(412);
     const current = etag(await admin.api.call('get', '/settings/registry'));
-    const ok = await admin.api.call('put', `/settings/registry/${KEY}`, { owner_door: 'admin_save_system_values', screen: '/settings/system-values/timing', description: null, reason }, { 'if-match': current });
+    const ok = await admin.api.call('put', `/settings/registry/${KEY}`, { owner_door: 'admin_save_system_values', screen: '/admin/settings/system-values/timing', description: null, reason }, { 'if-match': current });
     expect(ok.status).toBe(200);
     const item = ok.body.items.find((i: Record<string, unknown>) => i.key === KEY);
-    expect(item).toMatchObject({ owner_door: 'admin_save_system_values', screen: '/settings/system-values/timing' });
+    expect(item).toMatchObject({ owner_door: 'admin_save_system_values', screen: '/admin/settings/system-values/timing' });
     const audit = (await db.query(`SELECT action FROM audit_log WHERE entity_id = $1 AND action = 'settings_registry_update'`, [KEY])).rowCount;
     expect(audit).toBeGreaterThanOrEqual(1);
   });

@@ -1088,3 +1088,4 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
   project records: DELETE with project data, children before parents;
   initiation settings in `plc22.creation` are KEEP.
 - pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.
+| settings_transfer_log | LOG | Carrier #4541 table: append-only operational log, kept by a reset. |

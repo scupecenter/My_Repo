@@ -736,6 +736,8 @@ jobs:
         run: |
           node pmis/tools/checks/check-settings-controllers.mjs
           node --test pmis/tools/checks/check-settings-controllers.test.mjs
+          node pmis/tools/checks/check-settings-consumers.mjs
+          node --test pmis/tools/checks/check-settings-consumers.test.mjs
       # Every served /settings operation has a declared fate: wired in
       # Settings (a production web caller is computed from the code) or
       # documented api-only with a reason. A new settings route with no

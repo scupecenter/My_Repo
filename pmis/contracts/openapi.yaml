@@ -75994,6 +75994,146 @@ paths:
         '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: Forbidden}
         '422': {description: Validation failed}
+  /settings/engine/direct-readers:
+    get:
+      tags: [settings]
+      operationId: getSettingsEngineDirectReaders
+      summary: Direct readers (/settings/engine/direct-readers)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/scope-consumers:
+    get:
+      tags: [settings]
+      operationId: getSettingsEngineScopeConsumers
+      summary: Scope consumers (/settings/engine/scope-consumers)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/readiness:
+    get:
+      tags: [settings]
+      operationId: getSettingsReadiness
+      summary: Readiness (/settings/readiness)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/report-embeds:
+    get:
+      tags: [settings]
+      operationId: getSettingsReportEmbeds
+      summary: Report embeds (/settings/report-embeds)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: putSettingsReportEmbeds
+      summary: Save report embeds (/settings/report-embeds)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/transfer/export:
+    get:
+      tags: [settings]
+      operationId: getSettingsTransferExport
+      summary: Transfer export (/settings/transfer/export)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/license/evaluation:
+    post:
+      tags: [sales-readiness]
+      operationId: postSalesReadinessLicenseEvaluation
+      summary: Start license evaluation (/sales-readiness/license/evaluation)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/pmo-enforce:
+    post:
+      tags: [settings]
+      operationId: postSettingsEnginePmoEnforce
+      summary: Pmo enforce (/settings/engine/pmo-enforce)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/restore-default:
+    post:
+      tags: [settings]
+      operationId: postSettingsEngineRestoreDefault
+      summary: Restore default (/settings/engine/restore-default)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/transfer/import:
+    post:
+      tags: [settings]
+      operationId: postSettingsTransferImport
+      summary: Transfer import (/settings/transfer/import)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/transfer/preview:
+    post:
+      tags: [settings]
+      operationId: postSettingsTransferPreview
+      summary: Transfer preview (/settings/transfer/preview)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/transfer/signing-key:
+    post:
+      tags: [settings]
+      operationId: postSettingsTransferSigningKey
+      summary: Transfer signing key (/settings/transfer/signing-key)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 components:
   securitySchemes:
     cookieAuth:

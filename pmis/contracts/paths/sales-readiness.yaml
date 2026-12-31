@@ -717,3 +717,17 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2638
+  /sales-readiness/license/evaluation:
+    post:
+      tags: [sales-readiness]
+      operationId: postSalesReadinessLicenseEvaluation
+      summary: Start license evaluation (/sales-readiness/license/evaluation)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
