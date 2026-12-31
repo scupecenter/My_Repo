@@ -76,3 +76,45 @@ describe('CON-12 native ERP providers', () => {
     expect(mig).toContain('FORCE ROW LEVEL SECURITY');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-12 execution proof as sham_app', () => {
+  it('erp object map save/read, direct empty, anon refused as sham_app', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.erp_object_map_save('exec-erp', 'exec_object', 'ExecEntity', 'code', 'name', 'con12 exec test') AS j`)).rows[0].j);
+      expect(JSON.stringify(saved)).toContain('exec_object');
+      const maps = await asApp(async () => (await execDb.query(
+        `SELECT public.erp_object_maps_json('exec-erp') AS j`)).rows[0].j);
+      expect(JSON.stringify(maps)).toContain('ExecEntity');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.erp_object_maps WHERE provider = 'exec-erp'`)).rows[0].n);
+      expect(direct).toBe(0);
+      await expectRefused(() => execDb.query(
+        `SELECT public.erp_object_map_save('exec-erp', 'bad', 'bad;drop', 'code', 'name', 'con12 bad')`), /identifier|validation/i);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.erp_object_map_save('exec-erp', 'x', 'X', 'code', 'name', 'con12 anon')`), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
