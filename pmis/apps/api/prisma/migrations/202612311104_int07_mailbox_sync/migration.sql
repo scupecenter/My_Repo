@@ -29,6 +29,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.mailbox_sync_record(p_account uuid, p_status text, p_detail text,
   p_messages jsonb, p_cursor text, p_error text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: mailbox_sync job door called by the signed mailbox_sync tick in the API; EXECUTE revoked from PUBLIC below, granted to sham_app/sham_definer only; writes only the claimed account sync outcome.
 DECLARE v_user uuid; v_msg jsonb; v_stored int := 0;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'mailbox_sync' THEN
@@ -70,7 +71,7 @@ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['mailbox_sync_claim(integer)','mailbox_sync_record(uuid,text,text,jsonb,text,text)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;

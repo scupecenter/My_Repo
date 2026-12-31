@@ -19,10 +19,14 @@ CREATE TABLE IF NOT EXISTS public.om_bridge_subscriptions (
   source_id uuid NOT NULL REFERENCES public.om_connector_sources(id) ON DELETE CASCADE,
   event_type text NOT NULL, topic text NOT NULL, enabled boolean NOT NULL DEFAULT false,
   UNIQUE (source_id, event_type, topic));
+ALTER TABLE public.om_connector_sources ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_connector_sources FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.om_agent_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_agent_state FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.om_bridge_subscriptions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.om_bridge_subscriptions FORCE ROW LEVEL SECURITY;
 DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['om_connector_sources','om_agent_state','om_bridge_subscriptions'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename=t AND policyname=t || '_definer') THEN
       EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)', t || '_definer', t);
@@ -41,7 +45,7 @@ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['om_connector_sources_json()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;

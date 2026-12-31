@@ -1,18 +1,18 @@
 {
  "description": "Weak-component review of the foreign-key graph (PR #4530, items 337+338). Static graph parsed from pmis/apps/api/prisma/migrations by generate-diagrams.mjs; runtime graph adds the fixed FKs migration 99999983_rls_fk_closure adds at install. Every component outside the largest is classified below: mergedByClosure (linked into the core by 9999999) or islands (intentional, with reason). generate-diagrams.mjs --check recomputes the graph and fails on any unclassified or stale component.",
  "summary": {
-  "tables": 863,
-  "staticForeignKeys": 1381,
-  "closureForeignKeys": 163,
+  "tables": 872,
+  "staticForeignKeys": 1383,
+  "closureForeignKeys": 164,
   "static": {
-   "components": 199,
+   "components": 206,
    "largest": 641,
-   "singletons": 180
+   "singletons": 186
   },
   "runtime": {
-   "components": 170,
-   "largest": 680,
-   "singletons": 157
+   "components": 176,
+   "largest": 683,
+   "singletons": 163
   }
  },
  "mergedByClosure": [
@@ -329,6 +329,18 @@
    "reason": "static island; migration 99999983 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
    "linkedBy": [
     "settings_transfer_log.actor_id -> users"
+   ]
+  },
+  {
+   "tables": [
+    "om_agent_state",
+    "om_bridge_subscriptions",
+    "om_connector_sources"
+   ],
+   "disposition": "linked-by-closure",
+   "reason": "static island; migration 9999999 adds the fixed FK(s) in linkedBy at install (NOT VALID first, validated when orphan-free), merging it into the core component",
+   "linkedBy": [
+    "om_connector_sources.region_id -> regions"
    ]
   }
  ],
@@ -1529,6 +1541,48 @@
    ],
    "disposition": "intentional-standalone-domain",
    "reason": "payment-milestone ledger links (PMO-21): node_id is a polymorphic reference to the milestone node, ledger_ref is an external ledger reference, no typed parent"
+  },
+  {
+   "tables": [
+    "ai_eval_schedule"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "single-row scheduled AI evaluation due state (INT-18); no FK parent, read/written only by its definer doors"
+  },
+  {
+   "tables": [
+    "audit_anchor_settings"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "single-row audit-anchor sealed settings (INT-13); no FK parent, read/written only by its definer doors"
+  },
+  {
+   "tables": [
+    "calendar_links"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "calendar link state keyed by connection (INT-14); references its connection by key through its writing door, no typed FK parent"
+  },
+  {
+   "tables": [
+    "connector_acceptance_runs"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "connector acceptance proof log keyed by connector kind (INT-11); append-only, no FK parent"
+  },
+  {
+   "tables": [
+    "itsm_sync_state"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ITSM sync cursor state keyed by connection (INT-06); references its connection by key through its writing door, no typed FK parent"
+  },
+  {
+   "tables": [
+    "itsm_webhook_nonces"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "ITSM webhook replay-nonce log keyed by connection (INT-06); append-only, no FK parent"
   }
  ]
 }

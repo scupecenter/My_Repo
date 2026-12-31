@@ -34,6 +34,7 @@ BEGIN
 END $$;
 CREATE OR REPLACE FUNCTION public.itsm_record(p_id uuid, p_ok boolean, p_error text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: itsm_sync job door called by the signed itsm_sync tick in the API; EXECUTE revoked from PUBLIC below, granted to sham_app/sham_definer only; writes only the claimed itsm outbox row and its sync state.
 BEGIN
   UPDATE public.automation_event_outbox SET
     status = CASE WHEN p_ok THEN 'done' WHEN attempts >= 5 THEN 'dead' ELSE 'pending' END,
@@ -49,6 +50,7 @@ BEGIN
 END $$;
 CREATE OR REPLACE FUNCTION public.itsm_webhook_record(p_key text, p_nonce text, p_payload jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: ITSM webhook door called by the API after HMAC signature and nonce checks there; EXECUTE revoked from PUBLIC below, granted to sham_app/sham_definer only; writes only the replay-nonce row.
 BEGIN
   INSERT INTO public.itsm_webhook_nonces (connection_key, nonce, external_id, version)
   VALUES (p_key, p_nonce, p_payload->>'external_id', p_payload->>'version');
@@ -58,6 +60,7 @@ EXCEPTION WHEN unique_violation THEN
 END $$;
 CREATE OR REPLACE FUNCTION public.itsm_ticket_enqueue() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: trigger-only internal function on support_tickets; no direct caller, enqueues only the itsm outbox row for the triggering ticket.
 BEGIN
   BEGIN
     INSERT INTO public.automation_event_outbox (dedupe_key, source, event, subject, subject_key, consumer)
@@ -86,7 +89,7 @@ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['itsm_claim(integer)','itsm_record(uuid,boolean,text)','itsm_ticket_enqueue()','itsm_webhook_record(text,text,jsonb)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;

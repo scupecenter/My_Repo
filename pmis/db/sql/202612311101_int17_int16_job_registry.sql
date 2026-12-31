@@ -24,6 +24,7 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
 $$;
 CREATE OR REPLACE FUNCTION public.connector_loop_activate(p_key text, p_active boolean, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: admin Settings connection save/activation door in the API (admin.settings + reason checked there); EXECUTE revoked from PUBLIC below, granted to sham_app/sham_definer only; writes only the job_registry switch for the named connector loop.
 DECLARE v_code text := public.connector_loop_code(p_key); v_test jsonb; v_set jsonb;
 BEGIN
   IF v_code IS NULL THEN RETURN jsonb_build_object('key', p_key, 'loop', NULL, 'active', p_active); END IF;
@@ -45,7 +46,7 @@ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['connector_loop_activate(text,boolean,text)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;

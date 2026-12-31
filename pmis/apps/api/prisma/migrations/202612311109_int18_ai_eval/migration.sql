@@ -13,6 +13,7 @@ DO $$ BEGIN
 END $$;
 CREATE OR REPLACE FUNCTION public.ai_eval_due() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: ai_eval_scheduled job door called by the signed scheduled-evaluation tick in the API; EXECUTE revoked from PUBLIC below, granted to sham_app/sham_definer only; writes only the single due-state row.
 DECLARE v_due boolean;
 BEGIN
   SELECT last_run_at IS NULL OR due_reason IS NOT NULL OR last_run_at < now() - interval '7 days'
@@ -22,33 +23,37 @@ BEGIN
 END $$;
 CREATE OR REPLACE FUNCTION public.ai_eval_mark_due(p_reason text) RETURNS jsonb
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: internal due-marking door for the AI evaluation schedule; EXECUTE revoked from PUBLIC below, granted to sham_app/sham_definer only; writes only the single due-state row.
   UPDATE public.ai_eval_schedule SET due_reason=left(p_reason,200), updated_at=now() WHERE id=1
   RETURNING jsonb_build_object('due', true, 'reason', due_reason)
 $$;
 
--- data_reset classification (union repair): every table this carrier creates
--- has a decision in data_reset_plan() and docs/ops/data-reset.md, patched in
--- place (0361/99965 pattern), never redefined from an old base. Delete tables
--- take the first places in data_reset_core's delete order (children first).
+-- data_reset classification (ARC-03 catalogue rows; data_reset_plan reads
+-- cat_reset_table since 202612282201): every table this carrier creates is
+-- classified here and in docs/ops/data-reset.md. Keep/log only, so no
+-- data_reset_core delete-order entry is needed.
 DO $$
-DECLARE def text; t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['itsm_sync_state','audit_anchor_settings','calendar_links','om_connector_sources','om_agent_state','om_bridge_subscriptions','ai_eval_schedule'] LOOP
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('''automation_flows''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flows anchor was not found'; END IF;
-      def := replace(def, '''automation_flows''', '''automation_flows'', ''' || t || '''');
-      EXECUTE def;
-    END IF;
-  END LOOP;
-  FOREACH t IN ARRAY ARRAY['connector_acceptance_runs','itsm_webhook_nonces'] LOOP
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('''automation_flow_fires''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flow_fires anchor was not found'; END IF;
-      def := replace(def, '''automation_flow_fires''', '''automation_flow_fires'', ''' || t || '''');
-      EXECUTE def;
-    END IF;
-  END LOOP;
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('itsm_sync_state', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4544 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('audit_anchor_settings', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4544 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('calendar_links', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4544 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('om_connector_sources', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4544 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('om_agent_state', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4544 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('om_bridge_subscriptions', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4544 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('ai_eval_schedule', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4544 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('connector_acceptance_runs', 'log', NULL, NULL, 0, NULL,
+      'Carrier #4544 table: append-only operational log, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('itsm_webhook_nonces', 'log', NULL, NULL, 0, NULL,
+      'Carrier #4544 table: append-only operational log, kept by a reset');
+  END IF;
 END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.connector_acceptance_runs TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.itsm_sync_state TO sham_reset_owner'; END IF; END $$;
@@ -66,7 +71,7 @@ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ai_eval_due()','ai_eval_mark_due(text)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;
