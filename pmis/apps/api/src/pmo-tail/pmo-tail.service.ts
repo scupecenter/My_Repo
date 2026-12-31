@@ -10,7 +10,7 @@ const reason = z.string().trim().min(3).max(1000);
 type Json = Record<string, unknown>;
 
 /**
- * PMO/settings tail (batch 1D path C, migrations 999618-999622): the production
+ * PMO/settings tail (batch 1D path C, migrations 202612310701-202612310705): the production
  * callers for demand drain, payment milestones, launch scenarios, activation
  * packs, settings health, WBS templates, content library, vendor SLA, EVM and
  * register fold. Rules live in the SQL doors; this service validates shape and
@@ -249,12 +249,12 @@ export class PmoTailService {
   async dashboardEvm() {
     return this.one(Prisma.sql`SELECT dashboard_evm_json() AS j`);
   }
-  /** GET /settings/label-gaps (SET-20, 999623). */
+  /** GET /settings/label-gaps (SET-20, 202612310706). */
   async labelGaps(auth: AuthContext) {
     await this.admin(auth);
     return this.one(Prisma.sql`SELECT settings_label_gaps_json() AS j`);
   }
-  /** GET /settings/system-values/engines (SET-18, 999623): read-only paths. */
+  /** GET /settings/system-values/engines (SET-18, 202612310706): read-only paths. */
   async enginePaths(auth: AuthContext) {
     await this.admin(auth);
     return this.one(Prisma.sql`SELECT system_engine_paths_json() AS j`);

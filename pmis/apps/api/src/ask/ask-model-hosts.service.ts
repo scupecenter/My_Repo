@@ -4,7 +4,7 @@ import { DbDoorService } from '../platform/db-door';
 import { RefreshingSettingService } from '../platform/refreshing-setting.service';
 
 /**
- * SET-18 consumer for security.ask_model_host_allowlist (999619): keeps
+ * SET-18 consumer for security.ask_model_host_allowlist (202612310702): keeps
  * the in-code Ask model host allowlist fresh from the stored setting
  * (refresh on init and every 30 seconds, last values kept on failure).
  * The registry save door requires a reason and step-up; metadata

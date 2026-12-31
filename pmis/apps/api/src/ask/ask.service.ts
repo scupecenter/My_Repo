@@ -852,6 +852,11 @@ export class AskService extends DoorService {
       // is marked so the one daily allowance is spent once, never twice.
       await this.syslog.write('info', 'ask_query', askAuditContext(resolveAskCaps(f), opts.door ?? 'ask', engine, { question, sources, portfolio_id: portfolioId, ...(countedAlready ? { cap_counted: false } : {}), ...(projectId ? { project_id: projectId } : {}) }), auth.user.id);
     };
+    const noneAnswer = async (engine: string, ar: string, en: string) => {
+      const text = lang === 'ar' ? ar : en;
+      await audit(engine, 0);
+      return { id: 'ask-none', text, sources: [], citations: [], engine, caps, portfolio_id: portfolioId, can_execute: false as const, records_read: [], bundle: this.bundle(engine, question, {}, f, input.context ?? null, text) };
+    };
     const intent = resolveAsk(question);
     if (!projectId && !portfolioId && !input.records?.length && !opts.preReadRecords && intent.engine !== 'none') {
       const out = await this.execute(auth, intent);
@@ -864,11 +869,9 @@ export class AskService extends DoorService {
     }
     const ai = await this.ai(auth, projectId);
     if (!ai) {
-      const text = lang === 'ar'
-        ? 'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.'
-        : 'No sourced answer: the AI engine is not available, and no records were read for this question.';
-      await audit('none', 0);
-      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
+      return noneAnswer('none',
+        'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.',
+        'No sourced answer: the AI engine is not available, and no records were read for this question.');
     }
     // ARCH46-25: over either AI cost cap (daily/monthly) nothing is read and nothing runs
     // on this door either -- Ask, Connect (through answerConnectThread) and /ai/ask share
@@ -880,11 +883,9 @@ export class AskService extends DoorService {
       // Deterministic fallback at the cap: the deterministic branch above
       // already answered what it could; a free-form question gets the sourced
       // 'none' refusal, never a bare gate throw and never a model call.
-      const text = lang === 'ar'
-        ? 'لا توجد إجابة موثقة: بلغت تكلفة الذكاء الاصطناعي حدها، ولم يُستدعَ أي نموذج لهذا السؤال.'
-        : 'No sourced answer: the AI cost cap is reached, and no model was called for this question.';
-      await audit('none', 0);
-      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle('none', question, {}, f, input.context ?? null, text) };
+      return noneAnswer('none',
+        'لا توجد إجابة موثقة: بلغت تكلفة الذكاء الاصطناعي حدها، ولم يُستدعَ أي نموذج لهذا السؤال.',
+        'No sourced answer: the AI cost cap is reached, and no model was called for this question.');
     }
     const cfg = await ai.askSettings();
     if (!cfg.allow_unanchored && !input.records?.length && !opts.preReadRecords) {
@@ -913,11 +914,9 @@ export class AskService extends DoorService {
       : cappedRead;
     const sources = sourcesOf(read.records);
     if (read.records.length === 0) {
-      const text = lang === 'ar'
-        ? 'لم تُقرأ سجلات مطابقة لهذا السؤال ضمن صلاحياتك، فلا توجد إجابة موثقة.'
-        : 'No matching records were read within your permissions, so there is no sourced answer.';
-      await audit('ai', 0);
-      return { id: 'ask-none', text, sources: [], citations: [], engine: 'ai', caps, portfolio_id: portfolioId, can_execute: false, records_read: [], bundle: this.bundle('ai', question, {}, f, input.context ?? null, text) };
+      return noneAnswer('ai',
+        'لم تُقرأ سجلات مطابقة لهذا السؤال ضمن صلاحياتك، فلا توجد إجابة موثقة.',
+        'No matching records were read within your permissions, so there is no sourced answer.');
     }
     const lines = [
       'You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.',

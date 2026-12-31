@@ -12,7 +12,6 @@ export interface BackgroundTickSettings {
   disabled_groups: string[];
 }
 
-export const BACKGROUND_TICK_DEFAULTS: BackgroundTickSettings = { disabled_groups: [] };
 
 const GROUP_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 

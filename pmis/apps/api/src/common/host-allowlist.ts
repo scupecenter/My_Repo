@@ -2,7 +2,7 @@
  * Host allowlists. Mail hosts stay operator-owned (MAIL_HOST_ALLOWLIST,
  * parsed once by loadConfig and installed at bootstrap). Ask model hosts
  * are the settings_registry key security.ask_model_host_allowlist
- * (999619, SET-18): AskModelHostsService refreshes this copy from the
+ * (202612310702, SET-18): AskModelHostsService refreshes this copy from the
  * stored value, the save door requires reason + step-up, and metadata
  * addresses are refused even when listed. There is no environment
  * fallback for the Ask list.

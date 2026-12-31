@@ -10,7 +10,8 @@
 #                       or sftp:user@host:/path for another building. The repository must not be on this server's data disk.
 # Writes $SYSTEM_CONF_DIR/backup.env and $SYSTEM_CONF_DIR/restic.password (root and the service user only). The password is kept offline too:
 # without it the backups cannot be read.
-# Installs $SYSTEM_FILES_BACKUP_UNIT.service and .timer (every night at 02:30, server time).
+# Installs $SYSTEM_FILES_BACKUP_UNIT.service and $SYSTEM_FILES_BACKUP_UNIT-restore-test.service only:
+# scheduling, activation and delete live in Settings > Backup (no installer timers).
 set -euo pipefail
 _install_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$_install_dir/lib-system-identifier.sh"  # installation names derived from the one identifier registry
 
@@ -79,14 +80,25 @@ chown root:"$SERVICE_USER" "$BACKUP_ENV"
 chmod 640 "$BACKUP_ENV"
 
 install -d -m 700 -o "$SERVICE_USER" -g "$SERVICE_USER" "$STAGING"
-echo "==> Timer: every night at 02:30"
+echo "==> Services (no timers: scheduling, activation and delete live in Settings > Backup)"
+# Package 28: the installer installs service units only and disables any
+# timer from an older install. The in-system scheduler (Settings > Backup
+# activation: schedule hour, sealed secret, pinned-https upload, weekly
+# restore test) owns cadence; nothing is scheduled by the installer or env.
 install -d -m 750 -o root -g "$SERVICE_USER" $SYSTEM_LIB_DIR
-install -m 750 -o root -g "$SERVICE_USER" "$SCRIPT" $SYSTEM_LIB_DIR/files-backup.sh   # a copy, so the timer does not depend on the checkout
+install -m 750 -o root -g "$SERVICE_USER" "$SCRIPT" $SYSTEM_LIB_DIR/files-backup.sh   # a copy, so the service does not depend on the checkout
+install -m 750 -o root -g "$SERVICE_USER" "$(dirname "$SCRIPT")/files-restore-test.sh" $SYSTEM_LIB_DIR/files-restore-test.sh
 . "$SYSTEM_DIR/tools/install/lib-render.sh"
-render_template "$SYSTEM_DIR/infra/templates/files-backup.service.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT.service \
+render_template "$SYSTEM_DIR/infra/templates/files-backup.service.tpl" $SYSTEM_UNIT_DIR/$SYSTEM_FILES_BACKUP_UNIT.service \
   SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_API_UNIT="$SYSTEM_API_UNIT" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR" SYSTEM_CONF_DIR="$SYSTEM_CONF_DIR" SYSTEM_STAGING_DIR="$SYSTEM_STAGING_DIR" SYSTEM_STATE_DIR="$SYSTEM_STATE_DIR"
-render_template "$SYSTEM_DIR/infra/templates/files-backup.timer.tpl" /etc/systemd/system/$SYSTEM_FILES_BACKUP_UNIT.timer SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION"
+# Weekly restore test: newest snapshot is recent, the repository reads, a sample of files restores with the listed size.
+render_template "$SYSTEM_DIR/infra/templates/files-restore-test.service.tpl" $SYSTEM_UNIT_DIR/$SYSTEM_FILES_BACKUP_UNIT-restore-test.service \
+  SERVICE_USER="$SERVICE_USER" CONF="$CONF" BACKUP_ENV="$BACKUP_ENV" SYSTEM_DESCRIPTION="$SYSTEM_DESCRIPTION" SYSTEM_LIB_DIR="$SYSTEM_LIB_DIR"
+for t in $SYSTEM_FILES_BACKUP_UNIT $SYSTEM_FILES_BACKUP_UNIT-restore-test; do
+  systemctl disable -q --now "$t.timer" 2>/dev/null || true
+  rm -f "$SYSTEM_UNIT_DIR/$t.timer"
+done
 systemctl daemon-reload
-systemctl enable -q --now $SYSTEM_FILES_BACKUP_UNIT.timer
-echo "Backup timer is on. Run once by hand: sudo systemctl start $SYSTEM_FILES_BACKUP_UNIT.service; logs: journalctl -u $SYSTEM_FILES_BACKUP_UNIT"
+echo "File backup services are installed; schedule and activation live in Settings > Backup (no installer timers)."
+echo "Run once by hand: sudo systemctl start $SYSTEM_FILES_BACKUP_UNIT.service; logs: journalctl -u $SYSTEM_FILES_BACKUP_UNIT"
 echo "Retention: 14 daily, 8 weekly, 12 monthly. Restore: infra/RUNBOOK.md (Restore drill)."

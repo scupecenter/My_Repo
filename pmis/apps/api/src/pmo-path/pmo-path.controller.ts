@@ -84,6 +84,11 @@ export class PmoPathController {
     return this.svc.gateDeliveries(auth, id);
   }
 
+  @Get("gate-executions")
+  async gateExecutions(@Auth() auth: AuthContext, @Query("state") state?: string) {
+    return this.svc.gateExecutions(auth, state);
+  }
+
   @Post("gate-decisions/:id/execution-complete")
   @HttpCode(200)
   async completeGateExecution(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
