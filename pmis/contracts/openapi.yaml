@@ -5698,6 +5698,21 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/external/provider-urls:
+    get:
+      tags: [settings]
+      operationId: getProviderUrls
+      summary: Server-provided provider redirect and webhook URLs (CON-05)
+      description: |
+        System Admin. URLs are built by the server from system.public_url (Settings, environment fallback) under /api/v1 for Teams, Jira, Slack, Zoom, Google Meet, M365 and e-sign; the screen only displays and copies them. OAuth callbacks accept code+state only and redirect back to the integrations card. `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The provider URLs.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/external/google-meet/oauth/start:
     post:
       tags: [settings]

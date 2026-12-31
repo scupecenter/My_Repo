@@ -7908,7 +7908,11 @@
     "sync_now": "مزامنة الآن",
     "sync_runs": "تشغيلات المزامنة",
     "test_required_before_enable": "اختبر الاتصال بنجاح قبل التفعيل.",
-    "webhook_secret": "سر Webhook في Jira"
+    "webhook_secret": "سر Webhook في Jira",
+    "provider_urls": "روابط إعادة التوجيه والويبهوك للمزوّدين (من الخادم)",
+    "public_url_missing": "عيّن العنوان العام في الإعدادات أولًا؛ الخادم يبني هذه الروابط منه.",
+    "oauth_connected": "تم الربط.",
+    "oauth_failed": "فشل الربط؛ تحقق من الإعدادات وحاول مجددًا."
   },
   "fbudget": {
     "no_category": "بلا فئة",

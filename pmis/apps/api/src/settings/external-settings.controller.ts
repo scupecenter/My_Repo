@@ -13,6 +13,13 @@ export class ExternalSettingsController {
     return this.svc.listSettings();
   }
 
+  /** CON-05: server-provided provider redirect/webhook URLs to copy. */
+  @Get('provider-urls')
+  @Header('Cache-Control', 'no-store')
+  providerUrls() {
+    return this.svc.providerUrls();
+  }
+
   @Put(':kind')
   save(@Param('kind') kind: string, @Body() body: unknown) {
     return this.svc.saveSetting(kind, body);

@@ -7908,7 +7908,11 @@
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
     "test_required_before_enable": "Test the connection successfully before enabling.",
-    "webhook_secret": "Jira webhook secret"
+    "webhook_secret": "Jira webhook secret",
+    "provider_urls": "Provider redirect and webhook URLs (server-provided)",
+    "public_url_missing": "Set the public address in Settings first; the server builds these URLs from it.",
+    "oauth_connected": "Connected.",
+    "oauth_failed": "Connection failed; check the settings and try again."
   },
   "fbudget": {
     "no_category": "No category",

@@ -27,6 +27,7 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import { providerUrl, providerUrls, resolvePublicOrigin } from './public-url';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -904,6 +905,33 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return this.doorJob(sql, job);  }
 
   // ---- Settings (System Admin) ----
+  /** CON-05: server-built provider addresses from system.public_url
+   * (Settings) with the server environment as fallback, always /api/v1. */
+  async publicOrigin(): Promise<string | null> {
+    const r = await this.door(Prisma.sql`SELECT system_public_url_json() AS r`).catch(() => ({} as Json));
+    return resolvePublicOrigin(r.public_url, this.config.appBaseUrl);
+  }
+
+  async providerUrls(): Promise<Json> {
+    const origin = await this.publicOrigin();
+    return {
+      public_url: origin,
+      configured: origin !== null,
+      settings_route: '/admin/settings/data/system-values',
+      urls: providerUrls(origin),
+    };
+  }
+
+  private async oauthRedirectUri(kind: 'zoom' | 'google_meet'): Promise<string> {
+    const origin = await this.publicOrigin();
+    const url = providerUrl(origin, kind, 'oauth_callback');
+    if (!url) {
+      throw problems.validation([{ path: '/config/system.public_url', code: 'invalid',
+        message: 'Set the public address in Settings (system.public_url) before connecting; the server builds the redirect URI from it.' }]);
+    }
+    return url;
+  }
+
   async listSettings(): Promise<Json> {
     const r = await this.door(Prisma.sql`SELECT ext_settings_json() AS r`);
     const items = Array.isArray(r.items) ? (r.items as Json[]).map((i) => (i.kind === 'jira'
@@ -2650,13 +2678,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       email: typeof me.email === 'string' ? me.email : null,
       account_id: typeof me.account_id === 'string' ? me.account_id : cfg.accountId || null,
       checks, expiry, smoke,
-      webhook_url_path: '/api/integrations/zoom/webhook',
+      webhook_url_path: '/api/v1/integrations/zoom/webhook',
     };
   }
 
   /** Starts user OAuth: returns the Zoom authorize URL; the state is hashed, single-use, expiring. */
   async zoomOauthStart(raw: unknown): Promise<Json> {
-    const b = parse(z.object({ redirect_uri: httpsUrl, reason }).strict(), raw);
+    // CON-05: redirect_uri is server-built; a client-sent value is ignored.
+    const b = parse(z.object({ redirect_uri: httpsUrl.optional(), reason }).strict(), raw);
+    const redirectUri = await this.oauthRedirectUri('zoom');
     const s = await this.zoomSetting(true);
     const cfg = this.zoomConfig(s);
     if (!cfg.clientId) {
@@ -2667,21 +2697,23 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const state = randomUUID() + randomUUID();
     const stateHash = createHash('sha256').update(state).digest('hex');
-    await this.door(Prisma.sql`SELECT zoom_oauth_state_create(${stateHash}::text, ${b.reason}::text) AS r`);
+    await this.door(Prisma.sql`SELECT zoom_oauth_state_create(${stateHash}::text, ${b.reason}::text, ${redirectUri}::text) AS r`);
     const q = new URLSearchParams({
-      response_type: 'code', client_id: cfg.clientId, redirect_uri: b.redirect_uri, state,
+      response_type: 'code', client_id: cfg.clientId, redirect_uri: redirectUri, state,
     });
-    return { authorize_url: `${cfg.oauthBase}/oauth/authorize?${q.toString()}` };
+    return { authorize_url: `${cfg.oauthBase}/oauth/authorize?${q.toString()}`, redirect_uri: redirectUri };
   }
 
   /** Public OAuth callback: consumes the state, exchanges the code, stores the token encrypted. */
   async zoomOauthCallback(query: { code?: string; state?: string; redirect_uri?: string }, ip: string | null): Promise<Json> {
     const wait = await this.limiter.hit(`zoom-oauth:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
-    if (!query.code || !query.state || !query.redirect_uri) throw problems.validation([
-      { path: '/code', code: 'invalid', message: 'code, state and redirect_uri are required.' }]);
+    if (!query.code || !query.state) throw problems.validation([
+      { path: '/code', code: 'invalid', message: 'code and state are required.' }]);
     const stateHash = createHash('sha256').update(query.state).digest('hex');
-    await this.doorJob(Prisma.sql`SELECT zoom_oauth_state_consume(${stateHash}::text) AS r`, 'zoom_oauth');
+    const consumed = await this.doorJob(Prisma.sql`SELECT zoom_oauth_state_consume(${stateHash}::text) AS r`, 'zoom_oauth');
+    const redirectUri = typeof consumed.redirect_uri === 'string' && consumed.redirect_uri
+      ? consumed.redirect_uri : await this.oauthRedirectUri('zoom');
     const s = await this.setting('zoom', true);
     if (!s.secret) throw problems.unauthenticated('This integration is not configured.');
     const cfg = this.zoomConfig(s);
@@ -2693,7 +2725,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       method: 'POST',
       headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        grant_type: 'authorization_code', code: query.code, redirect_uri: query.redirect_uri,
+        grant_type: 'authorization_code', code: query.code, redirect_uri: redirectUri,
       }).toString(),
     });
     if (!res.ok) throw new ProblemException(502, 'service_unavailable', { detail: `Zoom OAuth answered ${res.status}.` });
@@ -3201,7 +3233,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Start Google OAuth connect (99979): authorize URL with a signed,
    *  expiring state; the callback seals the refresh token in the vault. */
   async googleMeetOauthStart(raw: unknown): Promise<Json> {
-    const b = parse(z.object({ redirect_uri: httpsUrl, reason }).strict(), raw);
+    const b = parse(z.object({ redirect_uri: httpsUrl.optional(), reason }).strict(), raw);
+    const redirectUri = await this.oauthRedirectUri('google_meet');
     const s = await this.setting('google_meet');
     if (typeof s.config.client_id !== 'string' || !s.config.client_id) {
       throw problems.validation([{ path: '/config/client_id', code: 'invalid',
@@ -3212,16 +3245,15 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw problems.validation([{ path: '/secret/client_secret', code: 'invalid',
         message: 'Save the Google OAuth client_secret first, then connect the account.' }]);
     }
-    const exp = Date.now() + 600_000;
-    const sig = createHmac('sha256', String(env.client_secret))
-      .update(`google-meet-oauth:${exp}:${b.redirect_uri}`).digest('hex');
-    const state = `${exp}.${sig}`;
+    const state = randomUUID() + randomUUID();
+    const stateHash = createHash('sha256').update(state).digest('hex');
+    await this.door(Prisma.sql`SELECT google_meet_oauth_state_create(${stateHash}::text, ${b.reason}::text, ${redirectUri}::text) AS r`);
     const q = new URLSearchParams({
-      client_id: String(s.config.client_id), redirect_uri: b.redirect_uri,
+      client_id: String(s.config.client_id), redirect_uri: redirectUri,
       response_type: 'code', access_type: 'offline', prompt: 'consent',
       scope: 'https://www.googleapis.com/auth/calendar.events', state,
     });
-    return { authorize_url: `https://accounts.google.com/o/oauth2/v2/auth?${q.toString()}` };
+    return { authorize_url: `https://accounts.google.com/o/oauth2/v2/auth?${q.toString()}`, redirect_uri: redirectUri };
   }
 
   /** Public OAuth callback: verify the signed state, exchange the code and
@@ -3230,26 +3262,22 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     ip: string | null): Promise<Json> {
     const wait = await this.limiter.hit(`google-meet-oauth:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
-    if (!query.code || !query.state || !query.redirect_uri) throw problems.validation([
-      { path: '/code', code: 'invalid', message: 'code, state and redirect_uri are required.' }]);
+    if (!query.code || !query.state) throw problems.validation([
+      { path: '/code', code: 'invalid', message: 'code and state are required.' }]);
+    const stateHash = createHash('sha256').update(query.state).digest('hex');
+    const consumed = await this.doorJob(
+      Prisma.sql`SELECT google_meet_oauth_state_consume(${stateHash}::text) AS r`, 'ext_verify');
+    const redirectUri = typeof consumed.redirect_uri === 'string' && consumed.redirect_uri
+      ? consumed.redirect_uri : await this.oauthRedirectUri('google_meet');
     const s = await this.setting('google_meet', true);
     const env = s.secret ? this.secretEnvelope(s.secret) : {};
-    const [expText, sig] = query.state.split('.');
-    const exp = Number(expText);
-    const expected = createHmac('sha256', String(env.client_secret ?? ''))
-      .update(`google-meet-oauth:${exp}:${query.redirect_uri}`).digest('hex');
-    if (!Number.isFinite(exp) || exp < Date.now() || !sig
-      || sig.length !== expected.length
-      || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
-      throw problems.unauthenticated('The OAuth state is invalid or expired. Start the connection again.');
-    }
     const res = await this.pinnedFetch(GOOGLE_MEET_HOSTS.token, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         grant_type: 'authorization_code', code: query.code,
         client_id: String(s.config.client_id ?? ''),
         client_secret: String(env.client_secret ?? ''),
-        redirect_uri: query.redirect_uri,
+        redirect_uri: redirectUri,
       }).toString(),
     });
     const body = (await res.json().catch(() => ({}))) as Json;
