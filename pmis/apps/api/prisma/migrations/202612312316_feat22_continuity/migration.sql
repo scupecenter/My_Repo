@@ -82,6 +82,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: risk door, audited; next test derived from the interval.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.continuity_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.continuity_plans
@@ -125,6 +130,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_id uuid; v_plan uuid := nullif(p ->> 'plan_id','')::uuid;
   v_done date := coalesce(nullif(p ->> 'performed_at','')::date, current_date);
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.continuity_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF v_plan IS NULL AND coalesce(p ->> 'plan_code','') <> '' THEN
@@ -166,6 +176,11 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: risk door, audited; idempotent by drill reference.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   RETURN public.continuity_exercise_save(
     p || jsonb_build_object('kind','restore_drill','source_kind','arc12_restore_drill',
       'source_ref', coalesce(p ->> 'source_ref', p ->> 'drill_ref')),
@@ -179,6 +194,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: risk door, audited; only an active plan can be activated.
 DECLARE v_state text; v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.continuity_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT state INTO v_state FROM public.continuity_plans WHERE id = p_id;
@@ -266,7 +286,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -289,6 +309,9 @@ ON CONFLICT (key) DO NOTHING;
 DO $$ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['continuity_cfg()','continuity_gate(boolean)','continuity_plan_save(jsonb,text)','continuity_exercise_save(jsonb,text)','continuity_restore_drill_record(jsonb,text)','continuity_plan_activate(uuid,jsonb,text)','continuity_dashboard_json(text,uuid)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
