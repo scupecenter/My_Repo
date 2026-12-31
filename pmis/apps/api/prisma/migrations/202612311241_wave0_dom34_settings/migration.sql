@@ -35,13 +35,13 @@ ALTER TABLE public.backend_door_registry ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.backend_door_registry FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS backend_door_registry_definer ON public.backend_door_registry;
 CREATE POLICY backend_door_registry_definer ON public.backend_door_registry
-  FOR ALL TO sham_definer, pmis_definer USING (true) WITH CHECK (true);
+  FOR ALL TO sham_definer USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS rls_seed_write ON public.backend_door_registry;
 CREATE POLICY rls_seed_write ON public.backend_door_registry FOR ALL
-  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_definer, pmis_definer
+  TO sham_app, sham_migrator, sham_definer
   USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-REVOKE ALL ON public.backend_door_registry FROM PUBLIC, sham_app, pmis_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.backend_door_registry TO sham_definer, pmis_definer;
+REVOKE ALL ON public.backend_door_registry FROM PUBLIC, sham_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.backend_door_registry TO sham_definer;
 
 CREATE OR REPLACE FUNCTION public.feature_switch_status_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
