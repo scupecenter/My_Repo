@@ -164,7 +164,7 @@
     }, {
       "containers" : [ {
         "components" : [ {
-          "description" : "src/pages (970 files)",
+          "description" : "src/pages (975 files)",
           "documentation" : { },
           "id" : "15",
           "name" : "Pages",
@@ -194,7 +194,7 @@
           "tags" : "Element,Component",
           "technology" : "MSW"
         } ],
-        "description" : "970 page files, 239 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
+        "description" : "975 page files, 242 API client files, EN/AR RTL; Capacitor shell for Android/iOS",
         "documentation" : { },
         "id" : "14",
         "name" : "Web App",
@@ -276,7 +276,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         }, {
-          "description" : "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-predictive, rollout-plan, sales-readiness, steering-committee, governance, methodology, methodology-linkage (3), portfolios, portfolio-insight, board-pack",
+          "description" : "pmo, pmo-foundation, pmo-baseline, pmo-allocation, pmo-benefits, pmo-demand, pmo-wbs, pmo-wbs21, pmo14, pmo-reports, pmo-exports, pmo-features, pmo-governance, pmo-integration, pmo-path, pmo-risk, pmo-tail, pmo-predictive, rollout-plan, sales-readiness, steering-committee, governance, methodology, methodology-linkage (3), portfolios, portfolio-insight, board-pack",
           "documentation" : { },
           "id" : "24",
           "name" : "PMO Layer",
@@ -469,7 +469,7 @@
           "tags" : "Element,Component",
           "technology" : "NestJS"
         } ],
-        "description" : "392 controllers, 378 services, 144 module folders, 1 app.module.ts (515 imports)",
+        "description" : "393 controllers, 380 services, 145 module folders, 1 app.module.ts (515 imports)",
         "documentation" : { },
         "id" : "22",
         "name" : "API",
@@ -589,7 +589,7 @@
         "tags" : "Element,Container,Database",
         "technology" : "S3 / MinIO"
       }, {
-        "description" : "pmis/contracts/openapi.yaml: 2633 paths, 3249 operations, 6.15 MB",
+        "description" : "pmis/contracts/openapi.yaml: 2680 paths, 3301 operations, 6.15 MB",
         "documentation" : { },
         "id" : "39",
         "name" : "OpenAPI Contract",
