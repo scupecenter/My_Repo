@@ -74,6 +74,9 @@ DO $$
 DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['connector_engine_health_json(text)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app', 'sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN

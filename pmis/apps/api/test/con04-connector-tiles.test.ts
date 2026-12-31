@@ -86,3 +86,45 @@ describe('CON-04 connector tiles', () => {
     expect(svc).not.toContain('Embedded connector is configured and ready');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-04 execution proof as sham_app', () => {
+  it('engine health door executes as sham_app; anon refused; unknown key not healthy', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      for (const key of ['connect', 'background_jobs', 'smtp', 'scim']) {
+        const h = await asApp(async () => (await execDb.query(
+          `SELECT public.connector_engine_health_json($1) AS j`, [key])).rows[0].j);
+        expect(h.key).toBe(key);
+        expect(typeof h.configured).toBe('boolean');
+        expect(h.healthy).toBe(h.configured && h.enabled);
+        expect(String(h.detail).length).toBeGreaterThan(0);
+      }
+      const unknown = await asApp(async () => (await execDb.query(
+        `SELECT public.connector_engine_health_json('exec-unknown') AS j`)).rows[0].j);
+      expect(unknown.healthy).toBe(false);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.connector_engine_health_json('connect')`), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
