@@ -53,3 +53,21 @@ describe("DOM-32 external invite accept page", () => {
     expect(after).toBe(before);
   });
 });
+// ---- DOM-32 repair: forged accepts are uniform and create nothing ----
+describe('DOM-32 repair proof', () => {
+  it('two different forged tokens answer the same 404 shape, no user created', async () => {
+    const before = (await db.query('SELECT count(*)::int AS c FROM public.users')).rows[0].c;
+    const bodies: unknown[] = [];
+    for (const forged of ['dom32-forged-one', 'dom32-forged-two']) {
+      const r = await plainAdmin(app, db).then((a) =>
+        a.api.call('post', '/external-gateway/invitations/accept', {
+          token: forged, password: 'Dom32Forged!234',
+        }));
+      expect(r.status).toBe(404);
+      bodies.push(r.body);
+    }
+    expect(JSON.stringify(bodies[0])).toBe(JSON.stringify(bodies[1]));
+    const after = (await db.query('SELECT count(*)::int AS c FROM public.users')).rows[0].c;
+    expect(after).toBe(before);
+  });
+});
