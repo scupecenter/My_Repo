@@ -65,3 +65,51 @@ describe('MRG-01 PR carrier plan', () => {
     ]) expect(sql).toContain(needle);
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('MRG-01 execution proof as sham_app', () => {
+  it('pr carrier plan save/dashboard, close without approval refused, anon refused as sham_app', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await execDb.query(`UPDATE settings SET value = value || '{"enabled":true}'::jsonb WHERE key = 'repo.pr_carrier_plan'`);
+      await beginAs(execDb, execAdmin.user.id, {});
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.pr_carrier_plan_save($1::jsonb, 'mrg01 exec test') AS j`,
+        [JSON.stringify({ total: 3, projected_open: 2, under_fifty: true, counts: { exec: 3 },
+          planned: [{ pr_number: 999001, action: 'keep', area: 'exec', feature: 'exec-feature' }] })])).rows[0].j);
+      expect(saved).toBeTruthy();
+      const dash = await asApp(async () => (await execDb.query(
+        `SELECT public.pr_carrier_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('999001');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.pr_carrier_plan_items WHERE pr_number = 999001`)).rows[0].n);
+      expect(direct).toBe(0);
+      await expectRefused(() => execDb.query(
+        `SELECT public.pr_carrier_plan_save($1::jsonb, 'mrg01 close')`,
+        [JSON.stringify({ total: 1, projected_open: 0, planned: [{ pr_number: 999002, action: 'close_owner_approved' }] })]),
+        /validation/i);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.pr_carrier_plan_save($1::jsonb, 'mrg01 anon')`,
+        [JSON.stringify({ total: 1, projected_open: 1, planned: [] })]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
