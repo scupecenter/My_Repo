@@ -1,4 +1,4 @@
-# arc20-order: 1623
+# arc20-order: 1626
   /sales-readiness/entitlements/settings:
     get:
       tags: [settings]
@@ -39,7 +39,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1624
+# arc20-order: 1627
   /sales-readiness/entitlements:
     get:
       tags: [settings]
@@ -58,7 +58,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1625
+# arc20-order: 1628
   /sales-readiness/entitlements/{kind}:
     post:
       tags: [settings]
@@ -84,7 +84,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1626
+# arc20-order: 1629
   /sales-readiness/entitlements/module/{module}:
     get:
       tags: [settings]
@@ -105,7 +105,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1627
+# arc20-order: 1630
   /sales-readiness/update-trust/settings:
     get:
       tags: [settings]
@@ -146,7 +146,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1628
+# arc20-order: 1631
   /sales-readiness/protection:
     get:
       tags: [settings]
@@ -165,7 +165,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1629
+# arc20-order: 1632
   /sales-readiness/protection/settings:
     get:
       tags: [settings]
@@ -206,7 +206,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1630
+# arc20-order: 1633
   /sales-readiness/license/import-signed:
     post:
       tags: [settings]
@@ -230,7 +230,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1631
+# arc20-order: 1634
   /sales-readiness/status:
     get:
       tags: [settings]
@@ -246,7 +246,7 @@
               schema: {$ref: '#/components/schemas/SalesReadinessStatus'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1632
+# arc20-order: 1635
   /sales-readiness/installation/runs:
     get:
       tags: [settings]
@@ -286,7 +286,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1633
+# arc20-order: 1636
   /sales-readiness/license:
     get:
       tags: [settings]
@@ -302,7 +302,7 @@
               schema: {$ref: '#/components/schemas/SalesReadinessLicense'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1634
+# arc20-order: 1637
   /sales-readiness/license/activate:
     post:
       tags: [settings]
@@ -328,7 +328,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1635
+# arc20-order: 1638
   /sales-readiness/license/revoke:
     post:
       tags: [settings]
@@ -351,7 +351,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1636
+# arc20-order: 1639
   /sales-readiness/setup:
     get:
       tags: [settings]
@@ -367,7 +367,7 @@
               schema: {$ref: '#/components/schemas/SalesReadinessSetup'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1637
+# arc20-order: 1640
   /sales-readiness/setup/step:
     post:
       tags: [settings]
@@ -393,7 +393,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1638
+# arc20-order: 1641
   /sales-readiness/setup/complete:
     post:
       tags: [settings]
@@ -416,7 +416,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1639
+# arc20-order: 1642
   /sales-readiness/backups:
     get:
       tags: [settings]
@@ -432,7 +432,7 @@
               schema: {$ref: '#/components/schemas/SalesReadinessBackups'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1640
+# arc20-order: 1643
   /sales-readiness/backups/record:
     post:
       tags: [settings]
@@ -458,7 +458,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1641
+# arc20-order: 1644
   /sales-readiness/backups/{id}/drill:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -487,7 +487,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1642
+# arc20-order: 1645
   /sales-readiness/backups/{id}/restore-request:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -513,7 +513,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1643
+# arc20-order: 1646
   /sales-readiness/audit/exports:
     get:
       tags: [settings]
@@ -529,7 +529,7 @@
               schema: {$ref: '#/components/schemas/SalesReadinessAuditExports'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1644
+# arc20-order: 1647
   /sales-readiness/audit/export:
     post:
       tags: [settings]
@@ -555,7 +555,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1645
+# arc20-order: 1648
   /sales-readiness/audit/exports/{id}/verify:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -581,7 +581,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1646
+# arc20-order: 1649
   /sales-readiness/audit/seal:
     post:
       tags: [settings]
@@ -604,7 +604,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1647
+# arc20-order: 1650
   /sales-readiness/support/sla:
     get:
       tags: [settings]
@@ -620,7 +620,7 @@
               schema: {$ref: '#/components/schemas/SalesReadinessSla'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1648
+# arc20-order: 1651
   /sales-readiness/support/sla/{plan}:
     parameters:
     - {name: plan, in: path, required: true, schema: {type: string, enum: [standard, premium]}}
@@ -648,7 +648,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1649
+# arc20-order: 1652
   /sales-readiness/support/cases:
     get:
       tags: [settings]
@@ -688,7 +688,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1650
+# arc20-order: 1653
   /sales-readiness/support/cases/{id}:
     parameters:
     - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -717,7 +717,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2641
+# arc20-order: 2644
   /sales-readiness/license/evaluation:
     post:
       tags: [sales-readiness]

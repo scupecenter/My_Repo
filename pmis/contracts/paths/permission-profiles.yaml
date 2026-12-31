@@ -116,7 +116,7 @@
         '428': { $ref: '#/components/responses/PreconditionRequired' }
 
   # ------------------------------------------------------------------ groups
-# arc20-order: 2427
+# arc20-order: 2430
   /permission-profiles/{profile_id}/impact:
     get:
       tags: [permissions]

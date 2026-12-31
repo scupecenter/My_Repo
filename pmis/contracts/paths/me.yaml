@@ -1005,7 +1005,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
 
   # ------------------------------------------------------------------ boards (F5, 0.15.32)
-# arc20-order: 1171
+# arc20-order: 1174
   /me/passkeys:
     get:
       tags: [me]
@@ -1020,7 +1020,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/MyPasskeys'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1172
+# arc20-order: 1175
   /me/passkeys/register/options:
     post:
       tags: [me]
@@ -1038,7 +1038,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 1173
+# arc20-order: 1176
   /me/passkeys/register/verify:
     post:
       tags: [me]
@@ -1068,7 +1068,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 1174
+# arc20-order: 1177
   /me/passkeys/{id}:
     delete:
       tags: [me]
@@ -1083,7 +1083,7 @@
         '204': {description: Removed.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1558
+# arc20-order: 1561
   /me/pending-decisions:
     get:
       tags: [me]
@@ -1104,7 +1104,7 @@
               schema: {$ref: '#/components/schemas/PendingDecisions'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1768
+# arc20-order: 1771
   /me/follows:
     get:
       tags: [notifications]
@@ -1122,7 +1122,7 @@
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/Follow'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1853
+# arc20-order: 1856
   /me/drafts:
     get:
       tags: [saved-views]
@@ -1141,7 +1141,7 @@
                   items: {type: array, items: {$ref: '#/components/schemas/Draft'}}
                   retention_days: {type: integer, description: 'Setting drafts.retention_days (default 30).'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1854
+# arc20-order: 1857
   /me/drafts/{draft_key}:
     parameters:
     - name: draft_key
@@ -1203,7 +1203,7 @@
       responses:
         '204': {description: Discarded (also when there was none).}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1876
+# arc20-order: 1879
   /me/default-views:
     get:
       tags: [saved-views]
@@ -1230,7 +1230,7 @@
                         view_id: {type: string, format: uuid}
                         name: {type: string, maxLength: 120}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1879
+# arc20-order: 1882
   /me/home-pins:
     get:
       tags: [saved-views]
@@ -1251,7 +1251,7 @@
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/HomeViewPin'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1883
+# arc20-order: 1886
   /me/link-proposals:
     get:
       tags: [settings]
@@ -1271,7 +1271,7 @@
                 properties:
                   items: {type: array, items: {$ref: '#/components/schemas/LinkProposal'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1886
+# arc20-order: 1889
   /me/dashboard-layout:
     get:
       tags: [dashboard]
@@ -1288,7 +1288,7 @@
               schema: {$ref: '#/components/schemas/UserDashboardLayouts'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1887
+# arc20-order: 1890
   /me/dashboard-layout/{tab}:
     parameters:
       - {name: tab, in: path, required: true, schema: {type: string, enum: [pmo, cw, te]}}
@@ -1334,7 +1334,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1888
+# arc20-order: 1891
   /me/dashboard-templates:
     get:
       tags: [dashboard]
@@ -1380,7 +1380,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1889
+# arc20-order: 1892
   /me/dashboard-templates/{template_id}/apply:
     post:
       tags: [dashboard]
@@ -1398,7 +1398,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1890
+# arc20-order: 1893
   /me/dashboard-templates/{template_id}:
     delete:
       tags: [dashboard]
@@ -1420,7 +1420,7 @@
                   deleted: {type: boolean, enum: [true]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1894
+# arc20-order: 1897
   /me/api-tokens:
     get:
       tags: [users]
@@ -1484,7 +1484,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 1895
+# arc20-order: 1898
   /me/api-tokens/{token_id}/revoke:
     post:
       tags: [users]
@@ -1513,7 +1513,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2271
+# arc20-order: 2274
   /me/attendance/field-options:
     get:
       tags: [attendance]
@@ -1527,7 +1527,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2272
+# arc20-order: 2275
   /me/attendance/clock-in-field:
     post:
       tags: [attendance]
@@ -1545,7 +1545,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2273
+# arc20-order: 2276
   /me/attendance/entries/{id}/field-link:
     post:
       tags: [attendance]
@@ -1566,7 +1566,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2373
+# arc20-order: 2376
   /me/presence/touch:
     post:
       tags: [me]
@@ -1579,7 +1579,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2650
+# arc20-order: 2653
   /me/day/pmo:
     get:
       tags: [me]

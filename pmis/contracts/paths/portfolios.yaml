@@ -1,4 +1,4 @@
-# arc20-order: 1829
+# arc20-order: 1832
   /portfolios:
     get:
       tags: [portfolios]
@@ -38,7 +38,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1830
+# arc20-order: 1833
   /portfolios/{portfolio_id}:
     parameters:
       - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -94,7 +94,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1831
+# arc20-order: 1834
   /portfolios/{portfolio_id}/sites:
     parameters:
       - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -118,7 +118,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1832
+# arc20-order: 1835
   /portfolios/{portfolio_id}/sites/{site_id}:
     parameters:
       - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -153,7 +153,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1833
+# arc20-order: 1836
   /portfolios/{portfolio_id}/status-updates:
     parameters:
       - { name: portfolio_id, in: path, required: true, schema: { type: string, format: uuid } }

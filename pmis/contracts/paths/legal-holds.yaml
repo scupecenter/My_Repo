@@ -1,4 +1,4 @@
-# arc20-order: 1621
+# arc20-order: 1624
   /legal-holds:
     get:
       tags: [documents]
@@ -52,7 +52,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1622
+# arc20-order: 1625
   /legal-holds/{hold_id}/release:
     parameters:
       - { name: hold_id, in: path, required: true, schema: { type: string, format: uuid } }

@@ -1,4 +1,4 @@
-# arc20-order: 1932
+# arc20-order: 1935
   /pmo-business-cases:
     get:
       tags: [pmo]
@@ -42,7 +42,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1933
+# arc20-order: 1936
   /pmo-business-cases/ai-drafts:
     get:
       tags: [pmo]
@@ -65,7 +65,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1934
+# arc20-order: 1937
   /pmo-business-cases/ai-drafts/{id}/decide:
     post:
       tags: [pmo]
@@ -82,7 +82,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1935 blank-after: 1
+# arc20-order: 1938 blank-after: 1
   /pmo-business-cases/benefit-dashboard:
     get:
       tags: [pmo]
@@ -93,7 +93,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1936
+# arc20-order: 1939
   /pmo-business-cases/leakage-register:
     get:
       tags: [pmo]
@@ -110,7 +110,7 @@
               schema: { $ref: '#/components/schemas/PmoBenefitsLeakageRegister' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1937
+# arc20-order: 1940
   /pmo-business-cases/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -157,7 +157,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1938
+# arc20-order: 1941
   /pmo-business-cases/{id}/decide:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }

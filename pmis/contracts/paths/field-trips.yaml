@@ -1,4 +1,4 @@
-# arc20-order: 1289
+# arc20-order: 1292
   /field-trips:
     post:
       tags: [registers]
@@ -29,7 +29,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1290
+# arc20-order: 1293
   /field-trips/status:
     get:
       tags: [Fleet]
@@ -49,7 +49,7 @@
               schema: {$ref: '#/components/schemas/FieldTripStatus'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1291
+# arc20-order: 1294
   /field-trips/escalate:
     post:
       tags: [Fleet]
@@ -78,7 +78,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1292
+# arc20-order: 1295
   /field-trips/open:
     get:
       tags: [registers]

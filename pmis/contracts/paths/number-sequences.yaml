@@ -1,4 +1,4 @@
-# arc20-order: 1711
+# arc20-order: 1714
   /number-sequences:
     get:
       tags: [forms]
@@ -53,7 +53,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1712
+# arc20-order: 1715
   /number-sequences/{sequence_key}:
     parameters:
     - {$ref: '#/components/parameters/SequenceKey'}

@@ -1,4 +1,4 @@
-# arc20-order: 1739
+# arc20-order: 1742
   /snag-types:
     get:
       tags: [qc]
@@ -53,7 +53,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1740
+# arc20-order: 1743
   /snag-types/{snag_type_id}:
     parameters:
     - {$ref: '#/components/parameters/SnagTypeId'}

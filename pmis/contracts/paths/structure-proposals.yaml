@@ -1,4 +1,4 @@
-# arc20-order: 1578
+# arc20-order: 1581
   /structure-proposals:
     get:
       tags: [registers]
@@ -45,7 +45,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1579
+# arc20-order: 1582
   /structure-proposals/upload:
     post:
       tags: [registers]
@@ -72,7 +72,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1580
+# arc20-order: 1583
   /structure-proposals/{id}:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -91,7 +91,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1581
+# arc20-order: 1584
   /structure-proposals/{id}/differences:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -110,7 +110,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1582
+# arc20-order: 1585
   /structure-proposals/{id}/decision:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -141,7 +141,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1583
+# arc20-order: 1586
   /structure-proposals/{id}/revert:
     parameters:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}

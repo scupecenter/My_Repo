@@ -11789,7 +11789,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1136
+# arc20-order: 1139
   /settings/updater:
     get:
       tags: [settings]
@@ -11826,7 +11826,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1137
+# arc20-order: 1140
   /settings/updater/approve:
     post:
       tags: [settings]
@@ -11850,7 +11850,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1138
+# arc20-order: 1141
   /settings/updater/import:
     post:
       tags: [settings]
@@ -11874,7 +11874,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1139
+# arc20-order: 1142
   /settings/updater/host-token:
     post:
       tags: [settings]
@@ -11897,7 +11897,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1143
+# arc20-order: 1146
   /settings/support-centre:
     get:
       tags: [settings]
@@ -11939,7 +11939,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1152
+# arc20-order: 1155
   /settings/external-gateway:
     get:
       tags: [settings]
@@ -11987,7 +11987,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1163
+# arc20-order: 1166
   /settings/guest-access:
     get:
       tags: [settings]
@@ -12035,7 +12035,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1170
+# arc20-order: 1173
   /settings/passkeys:
     get:
       tags: [settings]
@@ -12081,7 +12081,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1176
+# arc20-order: 1179
   /settings/new-device-code:
     get:
       tags: [settings]
@@ -12130,7 +12130,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1177
+# arc20-order: 1180
   /settings/new-device-code/bypass:
     post:
       tags: [settings]
@@ -12158,7 +12158,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 1178
+# arc20-order: 1181
   /settings/dashboard-finance-readers:
     get:
       tags: [settings]
@@ -12206,7 +12206,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1179
+# arc20-order: 1182
   /settings/schedules:
     get:
       tags: [settings]
@@ -12257,7 +12257,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1180
+# arc20-order: 1183
   /settings/schedules/run-now:
     post:
       tags: [settings]
@@ -12293,7 +12293,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1181
+# arc20-order: 1184
   /settings/connect-mobile-features:
     get:
       tags: [settings]
@@ -12358,7 +12358,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1188
+# arc20-order: 1191
   /settings/connect-mobile-push-keys:
     get:
       tags: [settings]
@@ -12408,7 +12408,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1189
+# arc20-order: 1192
   /settings/connect-mobile-google-services:
     put:
       tags: [settings]
@@ -12442,7 +12442,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1190
+# arc20-order: 1193
   /settings/connect-mobile-ios-signing:
     put:
       tags: [settings]
@@ -12480,7 +12480,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1191
+# arc20-order: 1194
   /settings/connect-mobile-test:
     post:
       tags: [settings]
@@ -12520,7 +12520,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1192
+# arc20-order: 1195
   /settings/connect-mobile-test-send:
     post:
       tags: [settings]
@@ -12549,7 +12549,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1193
+# arc20-order: 1196
   /settings/connect-mobile-build:
     get:
       tags: [settings]
@@ -12616,7 +12616,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1194
+# arc20-order: 1197
   /settings/connect-mobile-build/dispatch:
     post:
       tags: [settings]
@@ -12657,7 +12657,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1196
+# arc20-order: 1199
   /settings/connect-mobile-signing-key/delete:
     post:
       tags: [settings]
@@ -12687,7 +12687,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1199
+# arc20-order: 1202
   /settings/meeting-carry-over:
     get:
       tags: [settings]
@@ -12739,7 +12739,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1202
+# arc20-order: 1205
   /settings/file-limits:
     get:
       tags: [settings]
@@ -12790,7 +12790,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1203
+# arc20-order: 1206
   /settings/ops-limits:
     get:
       tags: [settings]
@@ -12839,7 +12839,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1204
+# arc20-order: 1207
   /settings/training-mode:
     get:
       tags: [settings]
@@ -12887,7 +12887,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1205
+# arc20-order: 1208
   /settings/historical-waiver:
     get:
       tags: [settings]
@@ -12931,7 +12931,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1206
+# arc20-order: 1209
   /settings/coverage:
     get:
       tags: [settings]
@@ -12999,7 +12999,7 @@
                             label_ar: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1207
+# arc20-order: 1210
   /settings/client-errors:
     get:
       tags: [settings]
@@ -13021,7 +13021,7 @@
         '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1208
+# arc20-order: 1211
   /settings/health-checks:
     get:
       tags: [settings]
@@ -13043,7 +13043,7 @@
         '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1209
+# arc20-order: 1212
   /settings/api-perf:
     get:
       tags: [settings]
@@ -13066,7 +13066,7 @@
         '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1210
+# arc20-order: 1213
   /settings/api-perf/alerts/{id}/ack:
     post:
       tags: [settings]
@@ -13081,7 +13081,7 @@
         '200': {description: 'Settings, routes and alerts.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1211
+# arc20-order: 1214
   /settings/client-errors/alerts:
     get:
       tags: [settings]
@@ -13091,7 +13091,7 @@
       responses:
         '200': {description: The alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1212
+# arc20-order: 1215
   /settings/client-errors/alerts/{id}/ack:
     post:
       tags: [settings]
@@ -13106,7 +13106,7 @@
         '200': {description: The alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1213
+# arc20-order: 1216
   /settings/coverage/backend-doors:
     post:
       tags: [settings]
@@ -13142,7 +13142,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1214
+# arc20-order: 1217
   /settings/dlp:
     get:
       tags: [settings]
@@ -13156,7 +13156,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/DlpSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1215
+# arc20-order: 1218
   /settings/dlp/versions:
     post:
       tags: [settings]
@@ -13183,7 +13183,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1250
+# arc20-order: 1253
   /settings/pmo-reprioritization:
     get:
       tags: [pmo]
@@ -13219,7 +13219,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1251
+# arc20-order: 1254
   /settings/pmo-workforce:
     get:
       tags: [settings]
@@ -13264,7 +13264,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1252
+# arc20-order: 1255
   /settings/pmo-allocation:
     get:
       tags: [settings]
@@ -13309,7 +13309,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1281
+# arc20-order: 1284
   /settings/qr-labels:
     get:
       tags: [qr-labels]
@@ -13346,7 +13346,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1306
+# arc20-order: 1309
   /settings/gecol-order-warnings:
     get:
       tags: [settings]
@@ -13397,7 +13397,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1307
+# arc20-order: 1310
   /settings/derive-rules:
     get:
       tags: [settings]
@@ -13447,7 +13447,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1308
+# arc20-order: 1311
   /settings/ready-notify:
     get:
       tags: [settings]
@@ -13498,7 +13498,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1309
+# arc20-order: 1312
   /settings/dashboard:
     get:
       tags: [settings]
@@ -13553,7 +13553,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1310
+# arc20-order: 1313
   /settings/dashboard-target-policy:
     get:
       tags: [settings]
@@ -13601,7 +13601,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1311
+# arc20-order: 1314
   /settings/dashboard/milestone-weight-suggestion:
     get:
       tags: [settings]
@@ -13649,7 +13649,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1312
+# arc20-order: 1315
   /settings/dashboard/health-bands:
     get:
       tags: [settings]
@@ -13700,7 +13700,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1313
+# arc20-order: 1316
   /settings/dashboard/portfolio-exceptions:
     get:
       tags: [settings]
@@ -13777,7 +13777,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1314
+# arc20-order: 1317
   /settings/dashboard/portfolio-insight:
     get:
       tags: [settings]
@@ -13850,7 +13850,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1323
+# arc20-order: 1326
   /settings/dashboard/custom-widgets:
     get:
       tags: [settings]
@@ -13898,7 +13898,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1324
+# arc20-order: 1327
   /settings/dashboard/site-health-weights:
     get:
       tags: [settings]
@@ -13946,7 +13946,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1325
+# arc20-order: 1328
   /settings/dashboard/snapshot-schedule:
     get:
       tags: [settings]
@@ -13997,7 +13997,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1326
+# arc20-order: 1329
   /settings/dashboard/tab-activities:
     get:
       tags: [settings]
@@ -14047,7 +14047,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1327
+# arc20-order: 1330
   /settings/dashboard/site-complexity-weighting:
     get:
       tags: [settings]
@@ -14097,7 +14097,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1328
+# arc20-order: 1331
   /settings/dashboard/forecast-window:
     get:
       tags: [settings]
@@ -14147,7 +14147,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1329
+# arc20-order: 1332
   /settings/warranty-default-months:
     get:
       tags: [settings]
@@ -14197,7 +14197,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1358
+# arc20-order: 1361
   /settings/group-values:
     get:
       tags: [settings]
@@ -14223,7 +14223,7 @@
                   impacts: {type: array, items: {type: object}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1359
+# arc20-order: 1362
   /settings/where-used/{key}:
     get:
       tags: [settings]
@@ -14259,7 +14259,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1360
+# arc20-order: 1363
   /settings/ui-prefs:
     get:
       tags: [settings]
@@ -14330,7 +14330,7 @@
                   version: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1361
+# arc20-order: 1364
   /settings/resolved:
     get:
       tags: [settings]
@@ -14354,7 +14354,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1362
+# arc20-order: 1365
   /settings/state-kind-colours:
     get:
       tags: [settings]
@@ -14390,7 +14390,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1363
+# arc20-order: 1366
   /settings/scoped:
     get:
       tags: [settings]
@@ -14459,7 +14459,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1364
+# arc20-order: 1367
   /settings/pmo-type:
     get:
       tags: [settings]
@@ -14503,7 +14503,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1365
+# arc20-order: 1368
   /settings/pmo-path:
     get:
       operationId: getPmoPathSettings
@@ -14537,7 +14537,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1429
+# arc20-order: 1432
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
@@ -14589,7 +14589,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1430
+# arc20-order: 1433
   /settings/weather:
     get:
       tags: [settings]
@@ -14639,7 +14639,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1433
+# arc20-order: 1436
   /settings/dashboard/curve-source:
     get:
       tags: [settings]
@@ -14687,7 +14687,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1434
+# arc20-order: 1437
   /settings/dashboard/forecast-method:
     get:
       tags: [settings]
@@ -14736,7 +14736,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1435
+# arc20-order: 1438
   /settings/integrations/outbound:
     get:
       tags: [settings]
@@ -14753,7 +14753,7 @@
               schema: {$ref: '#/components/schemas/OutboundOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1436
+# arc20-order: 1439
   /settings/marketplace/approvals:
     get:
       tags: [settings]
@@ -14795,7 +14795,7 @@
         '422': {$ref: '#/components/responses/Unprocessable'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1437
+# arc20-order: 1440
   /settings/marketplace/requests:
     get:
       tags: [settings]
@@ -14835,7 +14835,7 @@
                   id: {type: string, format: uuid}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1438
+# arc20-order: 1441
   /settings/marketplace/requests/{id}/withdraw:
     post:
       tags: [settings]
@@ -14867,7 +14867,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1439
+# arc20-order: 1442
   /settings/marketplace/requests/{id}/decision:
     put:
       tags: [settings]
@@ -14902,7 +14902,7 @@
         '422': {$ref: '#/components/responses/Unprocessable'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1440
+# arc20-order: 1443
   /settings/marketplace/requests/{id}/apply:
     post:
       tags: [settings]
@@ -14926,7 +14926,7 @@
         '422': {$ref: '#/components/responses/Unprocessable'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1441
+# arc20-order: 1444
   /settings/marketplace/releases:
     get:
       tags: [settings]
@@ -14967,7 +14967,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1442
+# arc20-order: 1445
   /settings/marketplace/releases/{id}/enabled:
     put:
       tags: [settings]
@@ -15002,7 +15002,7 @@
         '422': {$ref: '#/components/responses/Unprocessable'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1443
+# arc20-order: 1446
   /settings/integrations/outbound/enabled:
     put:
       tags: [settings]
@@ -15036,7 +15036,7 @@
         '422': {$ref: '#/components/responses/Unprocessable'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1444
+# arc20-order: 1447
   /settings/integrations/outbound/destinations:
     post:
       tags: [settings]
@@ -15060,7 +15060,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1445
+# arc20-order: 1448
   /settings/integrations/outbound/destinations/{id}:
     put:
       tags: [settings]
@@ -15087,7 +15087,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '409': {$ref: '#/components/responses/Conflict'}
-# arc20-order: 1446
+# arc20-order: 1449
   /settings/integrations/outbound/destinations/{id}/archive:
     post:
       tags: [settings]
@@ -15117,7 +15117,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1447
+# arc20-order: 1450
   /settings/integrations/outbound/deliveries:
     get:
       tags: [settings]
@@ -15132,7 +15132,7 @@
               schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/OutboundDelivery'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1448
+# arc20-order: 1451
   /settings/integrations/outbound/channels:
     get:
       tags: [settings]
@@ -15147,7 +15147,7 @@
               schema: {$ref: '#/components/schemas/OutboundChannels'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1449
+# arc20-order: 1452
   /settings/integrations/outbound/channels/custom:
     post:
       tags: [settings]
@@ -15168,7 +15168,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1450
+# arc20-order: 1453
   /settings/integrations/outbound/channels/{key}:
     put:
       tags: [settings]
@@ -15193,7 +15193,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1451
+# arc20-order: 1454
   /settings/integrations/outbound/destinations/{id}/test:
     post:
       tags: [settings]
@@ -15217,7 +15217,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1452
+# arc20-order: 1455
   /settings/integrations/outbound/deliveries/{id}/requeue:
     post:
       tags: [settings]
@@ -15241,7 +15241,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
-# arc20-order: 1453
+# arc20-order: 1456
   /settings/integrations/self-healing:
     get:
       tags: [settings]
@@ -15252,7 +15252,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1454
+# arc20-order: 1457
   /settings/integrations/self-healing/settings:
     put:
       tags: [settings]
@@ -15269,7 +15269,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1455
+# arc20-order: 1458
   /settings/integrations/self-healing/suppressions:
     post:
       tags: [settings]
@@ -15286,7 +15286,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1456
+# arc20-order: 1459
   /settings/integrations/self-healing/suppressions/{id}/release:
     post:
       tags: [settings]
@@ -15305,7 +15305,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1457
+# arc20-order: 1460
   /settings/integrations/self-healing/dlq/replay:
     post:
       tags: [settings]
@@ -15322,7 +15322,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1458
+# arc20-order: 1461
   /settings/integrations/self-healing/circuit-resets:
     post:
       tags: [settings]
@@ -15339,7 +15339,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1459
+# arc20-order: 1462
   /settings/integrations/self-healing/runs:
     post:
       tags: [settings]
@@ -15355,7 +15355,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1461
+# arc20-order: 1464
   /settings/integrations/inbound:
     get:
       tags: [settings]
@@ -15366,7 +15366,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1462
+# arc20-order: 1465
   /settings/integrations/inbound/sources:
     post:
       tags: [settings]
@@ -15382,7 +15382,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1463
+# arc20-order: 1466
   /settings/integrations/inbound/sources/{id}:
     put:
       tags: [settings]
@@ -15401,7 +15401,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1464
+# arc20-order: 1467
   /settings/integrations/inbound/sources/{id}/archive:
     post:
       tags: [settings]
@@ -15419,7 +15419,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1465
+# arc20-order: 1468
   /settings/integrations/inbound/sources/{id}/pull:
     put:
       tags: [settings]
@@ -15439,7 +15439,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1466
+# arc20-order: 1469
   /settings/integrations/inbound/sources/{id}/keys:
     post:
       tags: [settings]
@@ -15457,7 +15457,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1467
+# arc20-order: 1470
   /settings/integrations/inbound/keys/{keyId}/revoke:
     post:
       tags: [settings]
@@ -15475,7 +15475,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1468
+# arc20-order: 1471
   /settings/integrations/inbound/sources/{id}/mode:
     post:
       tags: [settings]
@@ -15493,7 +15493,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1469
+# arc20-order: 1472
   /settings/integrations/inbound/sources/{id}/proposals:
     get:
       tags: [settings]
@@ -15506,7 +15506,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1470
+# arc20-order: 1473
   /settings/integrations/inbound/proposals/{id}/decide:
     post:
       tags: [settings]
@@ -15524,7 +15524,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1471
+# arc20-order: 1474
   /settings/integrations/inbound/sources/{id}/files:
     get:
       tags: [settings]
@@ -15537,7 +15537,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1472
+# arc20-order: 1475
   /settings/integrations/inbound/files/{id}/attach:
     post:
       tags: [settings]
@@ -15555,7 +15555,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1473
+# arc20-order: 1476
   /settings/integrations/inbound/files/{id}/discard:
     post:
       tags: [settings]
@@ -15573,7 +15573,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1474
+# arc20-order: 1477
   /settings/integrations/inbound/sources/{id}/requests:
     get:
       tags: [settings]
@@ -15586,7 +15586,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1475
+# arc20-order: 1478
   /settings/integrations/inbound/requests/{id}/retry:
     post:
       tags: [settings]
@@ -15604,7 +15604,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1476
+# arc20-order: 1479
   /settings/integrations/inbound/sources/{id}/preview:
     post:
       tags: [settings]
@@ -15622,7 +15622,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1477
+# arc20-order: 1480
   /settings/integrations/inbound/sources/{id}/framework:
     put:
       tags: [settings]
@@ -15676,7 +15676,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1478
+# arc20-order: 1481
   /settings/integrations/inbound/sources/{id}/test-send:
     post:
       tags: [settings]
@@ -15710,7 +15710,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1479
+# arc20-order: 1482
   /settings/integrations/inbound/keys/{keyId}:
     put:
       tags: [settings]
@@ -15790,7 +15790,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1484
+# arc20-order: 1487
   /settings/multi-project:
     get:
       tags: [settings]
@@ -15834,7 +15834,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1489
+# arc20-order: 1492
   /settings/dashboard/portfolio:
     get:
       tags: [settings]
@@ -15884,7 +15884,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1490
+# arc20-order: 1493
   /settings/dashboard/progress-rag:
     get:
       tags: [settings]
@@ -15937,7 +15937,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1491
+# arc20-order: 1494
   /settings/rag-thresholds:
     get:
       tags: [settings]
@@ -15992,7 +15992,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1492
+# arc20-order: 1495
   /settings/change-log:
     get:
       tags: [settings]
@@ -16013,7 +16013,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1493
+# arc20-order: 1496
   /settings/changes:
     get:
       tags: [settings]
@@ -16059,7 +16059,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1498
+# arc20-order: 1501
   /settings/goals:
     get:
       tags: [settings]
@@ -16109,7 +16109,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1532
+# arc20-order: 1535
   /settings/pmo:
     get:
       tags: [settings]
@@ -16154,7 +16154,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1533
+# arc20-order: 1536
   /settings/mail-policy:
     get:
       tags: [settings]
@@ -16205,7 +16205,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1541
+# arc20-order: 1544
   /settings/start-checklist:
     get:
       tags: [settings]
@@ -16220,7 +16220,7 @@
               schema: {$ref: '#/components/schemas/StartChecklist'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1542
+# arc20-order: 1545
   /settings/mail-notification-kinds:
     get:
       tags: [settings]
@@ -16270,7 +16270,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1559
+# arc20-order: 1562
   /settings/job-registry:
     get:
       tags: [settings]
@@ -16319,7 +16319,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1560
+# arc20-order: 1563
   /settings/durable-jobs:
     get:
       tags: [settings]
@@ -16337,7 +16337,7 @@
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1561
+# arc20-order: 1564
   /settings/durable-jobs/settings:
     put:
       tags: [settings]
@@ -16362,7 +16362,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1562
+# arc20-order: 1565
   /settings/durable-jobs/dead/{id}/requeue:
     post:
       tags: [settings]
@@ -16386,7 +16386,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1563
+# arc20-order: 1566
   /settings/durable-jobs/circuits/reset:
     post:
       tags: [settings]
@@ -16408,7 +16408,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1564
+# arc20-order: 1567
   /settings/loop-activation:
     get:
       tags: [settings]
@@ -16428,7 +16428,7 @@
               schema: {$ref: '#/components/schemas/LoopActivation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1565
+# arc20-order: 1568
   /settings/loop-activation/{code}/tests:
     post:
       tags: [settings]
@@ -16455,7 +16455,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1566
+# arc20-order: 1569
   /settings/loop-activation/{code}:
     put:
       tags: [settings]
@@ -16492,7 +16492,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1567
+# arc20-order: 1570
   /settings/engine/constants:
     get:
       tags: [settings]
@@ -16510,7 +16510,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1568
+# arc20-order: 1571
   /settings/engine/defaults:
     get:
       tags: [settings]
@@ -16526,7 +16526,7 @@
         '200': {description: The generated defaults rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1569
+# arc20-order: 1572
   /settings/engine/matrix:
     get:
       tags: [settings]
@@ -16543,7 +16543,7 @@
         '200': {description: The generated key matrix., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1570
+# arc20-order: 1573
   /settings/engine/rollback:
     post:
       tags: [settings]
@@ -16565,7 +16565,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1571
+# arc20-order: 1574
   /settings/engine/search:
     get:
       tags: [settings]
@@ -16580,7 +16580,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1572 blank-after: 1
+# arc20-order: 1575 blank-after: 1
   /settings/engine/value:
     put:
       tags: [settings]
@@ -16621,7 +16621,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1573
+# arc20-order: 1576
   /settings/engine/where-used:
     get:
       tags: [settings]
@@ -16634,7 +16634,7 @@
         '200': {description: The generated where-used rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1574
+# arc20-order: 1577
   /settings/registry/completeness:
     get:
       tags: [settings]
@@ -16650,7 +16650,7 @@
               schema: {$ref: '#/components/schemas/SettingsRegistryCompleteness'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1575
+# arc20-order: 1578
   /settings/registry/{key}:
     put:
       tags: [settings]
@@ -16679,7 +16679,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1576
+# arc20-order: 1579
   /settings/registry:
     get:
       tags: [settings]
@@ -16718,7 +16718,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1577
+# arc20-order: 1580
   /settings/structure-policy:
     get:
       tags: [settings]
@@ -16763,7 +16763,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1694
+# arc20-order: 1697
   /settings/library-archive:
     get:
       tags: [settings]
@@ -16808,7 +16808,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1695
+# arc20-order: 1698
   /settings/document-marks:
     get:
       tags: [settings]
@@ -16822,7 +16822,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/DocumentMarksSetting'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1696
+# arc20-order: 1699
   /settings/document-marks/{code}:
     put:
       tags: [settings]
@@ -16853,7 +16853,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1728
+# arc20-order: 1731
   /settings/warehouse-lots:
     get:
       tags: [settings]
@@ -16900,7 +16900,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1810
+# arc20-order: 1813
   /settings/dashboard/flow:
     get:
       tags: [settings]
@@ -16946,7 +16946,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1869
+# arc20-order: 1872
   /settings/wiki-pages:
     get:
       tags: [settings]
@@ -16988,7 +16988,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1880
+# arc20-order: 1883
   /settings/link-triggers:
     get:
       tags: [settings]
@@ -17022,7 +17022,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1881
+# arc20-order: 1884
   /settings/link-triggers/{trigger_id}:
     put:
       tags: [settings]
@@ -17046,7 +17046,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1882
+# arc20-order: 1885
   /settings/link-triggers/{trigger_id}/preview:
     post:
       tags: [settings]
@@ -17064,7 +17064,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1893
+# arc20-order: 1896
   /settings/api-tokens:
     get:
       tags: [settings]
@@ -17118,7 +17118,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1896
+# arc20-order: 1899
   /settings/advanced-ops:
     get:
       tags: [settings]
@@ -17160,7 +17160,7 @@
         '422': {$ref: '#/components/responses/Unprocessable'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1930
+# arc20-order: 1933
   /settings/pmo-demand:
     get:
       tags: [settings]
@@ -17212,7 +17212,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1931
+# arc20-order: 1934
   /settings/pmo-business-case:
     get:
       tags: [settings]
@@ -17259,7 +17259,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1965
+# arc20-order: 1968
   /settings/pmo-governance:
     get:
       tags: [pmo]
@@ -17292,7 +17292,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1975
+# arc20-order: 1978
   /settings/rollout-plan:
     get:
       tags: [pmo]
@@ -17325,7 +17325,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1976
+# arc20-order: 1979
   /settings/rollout-plan/overrides:
     post:
       tags: [pmo]
@@ -17345,7 +17345,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1994
+# arc20-order: 1997
   /settings/ai/write:
     put:
       operationId: settingsAiWritePut
@@ -17359,7 +17359,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1995
+# arc20-order: 1998
   /settings/ai/write/key:
     put:
       operationId: settingsAiWriteKeyPut
@@ -17372,7 +17372,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1996
+# arc20-order: 1999
   /settings/ai/write/confirm:
     post:
       operationId: settingsAiWriteConfirm
@@ -17387,7 +17387,7 @@
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1997
+# arc20-order: 2000
   /settings/ai/write/review:
     post:
       operationId: settingsAiWriteReview
@@ -17400,7 +17400,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2022
+# arc20-order: 2025
   /settings/integration/global:
     get:
       tags: [settings]
@@ -17424,7 +17424,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Version conflict.}
-# arc20-order: 2023
+# arc20-order: 2026
   /settings/integration/connectors:
     get:
       tags: [settings]
@@ -17450,7 +17450,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2024
+# arc20-order: 2027
   /settings/integration/links:
     get:
       tags: [settings]
@@ -17471,7 +17471,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2025
+# arc20-order: 2028
   /settings/integration/links/{id}:
     put:
       tags: [settings]
@@ -17487,7 +17487,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Version conflict.}
-# arc20-order: 2026
+# arc20-order: 2029
   /settings/integration/links/{id}/archive:
     post:
       tags: [settings]
@@ -17501,7 +17501,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2027
+# arc20-order: 2030
   /settings/integration/identities:
     get:
       tags: [settings]
@@ -17524,7 +17524,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2028
+# arc20-order: 2031
   /settings/integration/identities/{id}/revoke:
     post:
       tags: [settings]
@@ -17538,7 +17538,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2029
+# arc20-order: 2032
   /settings/integration/links/{id}/value-maps:
     get:
       tags: [settings]
@@ -17565,7 +17565,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Version conflict.}
-# arc20-order: 2030
+# arc20-order: 2033
   /settings/integration/subscriptions:
     get:
       tags: [settings]
@@ -17588,7 +17588,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2031
+# arc20-order: 2034
   /settings/integration/subscriptions/{id}:
     put:
       tags: [settings]
@@ -17604,7 +17604,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Version conflict.}
-# arc20-order: 2032
+# arc20-order: 2035
   /settings/integration/subscriptions/{id}/archive:
     post:
       tags: [settings]
@@ -17618,7 +17618,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2033
+# arc20-order: 2036
   /settings/integration/templates:
     get:
       tags: [settings]
@@ -17639,7 +17639,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2034
+# arc20-order: 2037
   /settings/integration/templates/{id}:
     put:
       tags: [settings]
@@ -17655,7 +17655,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Version conflict.}
-# arc20-order: 2035
+# arc20-order: 2038
   /settings/integration/templates/{id}/archive:
     post:
       tags: [settings]
@@ -17670,7 +17670,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Template in use.}
-# arc20-order: 2036
+# arc20-order: 2039
   /settings/integration/inbound-sources/{id}/link:
     put:
       tags: [settings]
@@ -17684,7 +17684,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2099
+# arc20-order: 2102
   /settings/engines-hub/surface:
     get:
       tags: [settings]
@@ -17695,7 +17695,7 @@
         '200': {description: 'Items, grants, stored settings, operations and guardrails.'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2100
+# arc20-order: 2103
   /settings/engines-hub/settings:
     get:
       tags: [settings]
@@ -17719,7 +17719,7 @@
         '200': {description: The saved settings layer.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2101
+# arc20-order: 2104
   /settings/engines-hub/run:
     post:
       tags: [settings]
@@ -17741,7 +17741,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2114
+# arc20-order: 2117
   /settings/board-pack:
     get:
       tags:
@@ -17792,7 +17792,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2205
+# arc20-order: 2208
   /settings/pmo-features:
     get:
       tags: [settings]
@@ -17833,7 +17833,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 2232
+# arc20-order: 2235
   /settings/pmo-predictive:
     get:
       tags:
@@ -18131,7 +18131,7 @@
                 required:
                 - settings
                 - version
-# arc20-order: 2236
+# arc20-order: 2239
   /settings/pmo-exports:
     get:
       tags: [settings]
@@ -18175,7 +18175,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 2237
+# arc20-order: 2240
   /settings/pmo-exports/pdf-test:
     post:
       tags: [settings]
@@ -18197,7 +18197,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2238
+# arc20-order: 2241
   /settings/pmo-exports/pdf-engine:
     delete:
       tags: [settings]
@@ -18226,7 +18226,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 2258
+# arc20-order: 2261
   /settings/map-google-key:
     get:
       tags: [gis]
@@ -18258,7 +18258,7 @@
             application/json:
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2264
+# arc20-order: 2267
   /settings/ai/semantic:
     put:
       operationId: putAiSemantic
@@ -18275,7 +18275,7 @@
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2265
+# arc20-order: 2268
   /settings/ai/visual:
     put:
       operationId: putAiVisual
@@ -18292,7 +18292,7 @@
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2405
+# arc20-order: 2408
   /settings/connect-mobile-signing-key/export:
     post:
       tags: [settings]
@@ -18308,7 +18308,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2406
+# arc20-order: 2409
   /settings/connect-mobile-signing-key/generate:
     post:
       tags: [settings]
@@ -18324,7 +18324,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2407
+# arc20-order: 2410
   /settings/connect-mobile-signing-key/import:
     post:
       tags: [settings]
@@ -18340,7 +18340,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2408
+# arc20-order: 2411
   /settings/connect-mobile-signing-key/state:
     get:
       tags: [settings]
@@ -18356,7 +18356,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2409
+# arc20-order: 2412
   /settings/engines-hub/records:
     get:
       tags: [settings]
@@ -18386,7 +18386,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2410
+# arc20-order: 2413
   /settings/engines-hub/records/{id}/transition:
     post:
       tags: [settings]
@@ -18404,7 +18404,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2411
+# arc20-order: 2414
   /settings/engines-hub/settings/export:
     get:
       tags: [settings]
@@ -18420,7 +18420,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2412
+# arc20-order: 2415
   /settings/engines-hub/settings/rollback:
     post:
       tags: [settings]
@@ -18436,7 +18436,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2413
+# arc20-order: 2416
   /settings/engines-hub/tick:
     post:
       tags: [settings]
@@ -18452,7 +18452,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2430
+# arc20-order: 2433
   /settings/one-click-grant:
     get:
       tags: [settings]
@@ -18514,7 +18514,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2469
+# arc20-order: 2472
   /settings/committee-policy-links:
     get:
       tags: [settings]
@@ -18547,7 +18547,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2470
+# arc20-order: 2473
   /settings/project-register-links:
     get:
       tags: [settings]
@@ -18580,7 +18580,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2471
+# arc20-order: 2474
   /settings/secrets:
     get:
       tags: [settings]
@@ -18596,7 +18596,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/SecretRegistry'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 2472
+# arc20-order: 2475
   /settings/secrets/{key}/rotation:
     post:
       tags: [settings]
@@ -18623,7 +18623,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2473
+# arc20-order: 2476
   /settings/mail-bounce:
     get:
       tags: [settings]
@@ -18661,7 +18661,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2474
+# arc20-order: 2477
   /settings/mail-bounce/suppressions:
     post:
       tags: [settings]
@@ -18685,7 +18685,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2475
+# arc20-order: 2478
   /settings/build-guard:
     get:
       tags: [settings]
@@ -18723,7 +18723,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2476
+# arc20-order: 2479
   /settings/build-guard/verify-token:
     post:
       tags: [settings]
@@ -18745,7 +18745,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2499 blank-after: 1
+# arc20-order: 2502 blank-after: 1
   /settings/document-engine:
     get:
       tags: [document-engine]
@@ -18783,7 +18783,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2511
+# arc20-order: 2514
   /settings/engine/keys:
     get:
       tags: [settings]
@@ -18795,7 +18795,7 @@
         '200': {description: The registered keys., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2512
+# arc20-order: 2515
   /settings/engine/coverage:
     get:
       tags: [settings]
@@ -18807,7 +18807,7 @@
         '200': {description: The coverage counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2513
+# arc20-order: 2516
   /settings/updater/config:
     get:
       tags: [settings]
@@ -18826,7 +18826,7 @@
           application/json:
             schema: { type: object, required: [reason], properties: { updater_feed: { type: object, additionalProperties: true }, tested_fingerprint: { type: string }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
       responses: { '200': { description: The saved config }, '422': { description: 'Refused, including a failed enable probe' } }
-# arc20-order: 2514
+# arc20-order: 2517
   /settings/updater/feed/test:
     post:
       tags: [settings]
@@ -18834,7 +18834,7 @@
       summary: Test update feed (pinned host from Settings, fingerprint-bound)
       description: "Test update feed (pinned host from Settings, fingerprint-bound)"
       responses: { '200': { description: Feed test result }, '403': { $ref: '#/components/responses/Forbidden' } }
-# arc20-order: 2515
+# arc20-order: 2518
   /settings/updater/feed/check:
     post:
       tags: [settings]
@@ -18847,7 +18847,7 @@
           application/json:
             schema: { type: object, additionalProperties: true }
       responses: { '200': { description: Update verdict and feed }, '403': { $ref: '#/components/responses/Forbidden' } }
-# arc20-order: 2516
+# arc20-order: 2519
   /settings/updater/feed/apply:
     post:
       tags: [settings]
@@ -18860,7 +18860,7 @@
           application/json:
             schema: { type: object, required: [reason, fingerprint], properties: { reason: { type: string, minLength: 3, maxLength: 1000 }, fingerprint: { type: string } }, additionalProperties: false }
       responses: { '200': { description: Approved version and sha256 }, '422': { description: 'Refused, including an unsigned or tampered feed' } }
-# arc20-order: 2517
+# arc20-order: 2520
   /settings/updater/support-link:
     get:
       tags: [settings]
@@ -18868,7 +18868,7 @@
       summary: The validated support-centre link from updater.feed
       description: "The validated support-centre link from updater.feed"
       responses: { '200': { description: Enabled flag and usable https support link }, '403': { $ref: '#/components/responses/Forbidden' } }
-# arc20-order: 2518
+# arc20-order: 2521
   /settings/updater/mobile-summary:
     get:
       tags: [settings]
@@ -18902,7 +18902,7 @@
                   cases_resolved: {type: integer}
                   last_case_at: {type: [string, 'null']}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2519
+# arc20-order: 2522
   /settings/updater/report-center:
     get:
       tags: [settings]
@@ -18954,7 +18954,7 @@
                         resolved_at: {type: [string, 'null']}
                         breached: {type: boolean}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2520
+# arc20-order: 2523
   /settings/marketplace/remote:
     get:
       tags: [settings]
@@ -18974,7 +18974,7 @@
       summary: Full delete of the remote catalog config row
       description: "Full delete of the remote catalog config row"
       responses: { '200': { description: Deleted }, '403': { $ref: '#/components/responses/Forbidden' } }
-# arc20-order: 2521
+# arc20-order: 2524
   /settings/marketplace/remote/test:
     post:
       tags: [settings]
@@ -18982,7 +18982,7 @@
       summary: Test the remote catalog without enabling it
       description: "Test the remote catalog without enabling it"
       responses: { '200': { description: Probe result }, '403': { $ref: '#/components/responses/Forbidden' } }
-# arc20-order: 2522
+# arc20-order: 2525
   /settings/marketplace/remote/browse:
     post:
       tags: [settings]
@@ -18990,7 +18990,7 @@
       summary: Browse the signed remote catalog, cursor-paged, with update flags
       description: "Browse the signed remote catalog, cursor-paged, with update flags"
       responses: { '200': { description: Catalog page }, '403': { $ref: '#/components/responses/Forbidden' } }
-# arc20-order: 2523
+# arc20-order: 2526
   /settings/marketplace/remote/install:
     post:
       tags: [settings]
@@ -18998,7 +18998,7 @@
       summary: Download, checksum-verify and install one remote catalog package
       description: "Download, checksum-verify and install one remote catalog package"
       responses: { '200': { description: Installed package }, '403': { $ref: '#/components/responses/Forbidden' } }
-# arc20-order: 2524
+# arc20-order: 2527
   /settings/updater/wipe:
     post:
       tags: [settings]
@@ -19011,7 +19011,7 @@
           application/json:
             schema: { type: object, properties: { key: { type: string, enum: [updater.feed] }, reason: { type: string, minLength: 3, maxLength: 1000 } }, additionalProperties: false }
       responses: { '200': { description: 'Wiped, back to OFF' }, '403': { $ref: '#/components/responses/Forbidden' } }
-# arc20-order: 2525
+# arc20-order: 2528
   /settings/marketplace:
     get:
       tags: [settings]
@@ -19035,7 +19035,7 @@
               schema: {$ref: '#/components/schemas/MarketplaceCatalogue'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2526
+# arc20-order: 2529
   /settings/marketplace/external-suspended:
     get:
       tags: [settings]
@@ -19089,7 +19089,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 2527
+# arc20-order: 2530
   /settings/marketplace/packages:
     get:
       tags: [settings]
@@ -19106,7 +19106,7 @@
               schema: {$ref: '#/components/schemas/MarketplacePackages'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2528
+# arc20-order: 2531
   /settings/marketplace/packages/test:
     post:
       tags: [settings]
@@ -19139,7 +19139,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2529
+# arc20-order: 2532
   /settings/marketplace/packages/install:
     post:
       tags: [settings]
@@ -19172,7 +19172,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2530
+# arc20-order: 2533
   /settings/marketplace/packages/{key}/enabled:
     put:
       tags: [settings]
@@ -19205,7 +19205,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2531
+# arc20-order: 2534
   /settings/marketplace/packages/{key}:
     delete:
       tags: [settings]
@@ -19237,7 +19237,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2532
+# arc20-order: 2535
   /settings/marketplace/packages/{key}/translations:
     get:
       tags: [settings]
@@ -19258,7 +19258,7 @@
               schema: {$ref: '#/components/schemas/MarketplacePackageTranslations'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2533
+# arc20-order: 2536
   /settings/system-health/processes:
     get:
       tags: [settings]
@@ -19270,7 +19270,7 @@
         '200': {description: The system-health census., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2534
+# arc20-order: 2537
   /settings/system-health/replication:
     get:
       tags: [settings]
@@ -19282,7 +19282,7 @@
         '200': {description: Replication status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2535
+# arc20-order: 2538
   /settings/release-signing:
     get:
       tags: [settings]
@@ -19308,7 +19308,7 @@
         '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2536
+# arc20-order: 2539
   /settings/siem-export:
     get:
       tags: [settings]
@@ -19334,7 +19334,7 @@
         '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2537
+# arc20-order: 2540
   /settings/privacy/requests:
     get:
       tags: [settings]
@@ -19360,7 +19360,7 @@
         '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2538
+# arc20-order: 2541
   /settings/privacy/requests/{id}/transition:
     post:
       tags: [settings]
@@ -19380,7 +19380,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2539
+# arc20-order: 2542
   /settings/siem-export/test:
     post:
       tags: [settings]
@@ -19395,7 +19395,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2540
+# arc20-order: 2543
   /settings/system-health/governance-dispatch:
     post:
       tags: [settings]
@@ -19410,7 +19410,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2541
+# arc20-order: 2544
   /settings/system-health/partition-maintain:
     post:
       tags: [settings]
@@ -19425,7 +19425,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2562
+# arc20-order: 2565
   /settings/credential-rotation-health:
     get:
       tags: [settings]
@@ -19464,7 +19464,7 @@
                   action: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2563
+# arc20-order: 2566
   /settings/credential-rotation/record:
     post:
       tags: [settings]
@@ -19516,7 +19516,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2564
+# arc20-order: 2567
   /settings/security/preflight:
     get:
       tags: [settings]
@@ -19527,7 +19527,7 @@
         '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2570
+# arc20-order: 2573
   /settings/register-links/mapping-queue:
     get:
       tags: [settings]
@@ -19539,7 +19539,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2572
+# arc20-order: 2575
   /settings/register-links/mapping-apply:
     post:
       tags: [settings]
@@ -19554,7 +19554,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2573
+# arc20-order: 2576
   /settings/register-links/reenforce:
     post:
       tags: [settings]
@@ -19569,7 +19569,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2589
+# arc20-order: 2592
   /settings/automation-flows/core/all-rules:
     get:
       tags: [settings]
@@ -19582,7 +19582,7 @@
         '200': {description: All rules., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2590
+# arc20-order: 2593
   /settings/automation-flows/core/run-log:
     get:
       tags: [settings]
@@ -19595,7 +19595,7 @@
         '200': {description: The run log., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2591
+# arc20-order: 2594
   /settings/automation-flows/core/run-log/retry:
     post:
       tags: [settings]
@@ -19620,7 +19620,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2592
+# arc20-order: 2595
   /settings/automation-flows/core/convert:
     post:
       tags: [settings]
@@ -19644,7 +19644,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2593
+# arc20-order: 2596
   /settings/automation-flows/core/chain-packs:
     get:
       tags: [settings]
@@ -19657,7 +19657,7 @@
         '200': {description: The chain packs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2594
+# arc20-order: 2597
   /settings/automation-flows/core/chain-packs/preview:
     post:
       tags: [settings]
@@ -19675,7 +19675,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2595
+# arc20-order: 2598
   /settings/automation-flows/core/chain-packs/activation:
     post:
       tags: [settings]
@@ -19694,7 +19694,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2596
+# arc20-order: 2599
   /settings/automation-flows/core/chain-packs/deactivation:
     post:
       tags: [settings]
@@ -19713,7 +19713,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2597
+# arc20-order: 2600
   /settings/automation-flows/{id}/test-with-record:
     post:
       tags: [settings]
@@ -19740,7 +19740,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2598
+# arc20-order: 2601
   /settings/link-rules:
     post:
       tags: [settings]
@@ -19755,7 +19755,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2599
+# arc20-order: 2602
   /settings/link-rules/convert-chain:
     post:
       tags: [settings]
@@ -19770,7 +19770,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2600
+# arc20-order: 2603
   /settings/governance/tailoring:
     get:
       tags: [governance]
@@ -19805,7 +19805,7 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
-# arc20-order: 2606
+# arc20-order: 2609
   /settings/methodology:
     get:
       tags: [methodology]
@@ -19833,7 +19833,7 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
-# arc20-order: 2624
+# arc20-order: 2627
   /settings/methodology-linkage:
     get:
       tags: [methodology]
@@ -19858,7 +19858,7 @@
         '403': {description: Forbidden}
         '422': {description: Validation failed}
         '428': {description: If-Match required}
-# arc20-order: 2636
+# arc20-order: 2639
   /settings/engine/direct-readers:
     get:
       tags: [settings]
@@ -19870,7 +19870,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2637
+# arc20-order: 2640
   /settings/engine/scope-consumers:
     get:
       tags: [settings]
@@ -19882,7 +19882,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2638
+# arc20-order: 2641
   /settings/readiness:
     get:
       tags: [settings]
@@ -19894,7 +19894,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2639
+# arc20-order: 2642
   /settings/report-embeds:
     get:
       tags: [settings]
@@ -19919,7 +19919,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2640
+# arc20-order: 2643
   /settings/transfer/export:
     get:
       tags: [settings]
@@ -19931,7 +19931,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2642
+# arc20-order: 2645
   /settings/engine/pmo-enforce:
     post:
       tags: [settings]
@@ -19946,7 +19946,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2643
+# arc20-order: 2646
   /settings/engine/restore-default:
     post:
       tags: [settings]
@@ -19961,7 +19961,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2644
+# arc20-order: 2647
   /settings/transfer/import:
     post:
       tags: [settings]
@@ -19976,7 +19976,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2645
+# arc20-order: 2648
   /settings/transfer/preview:
     post:
       tags: [settings]
@@ -19991,7 +19991,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2646
+# arc20-order: 2649
   /settings/transfer/signing-key:
     post:
       tags: [settings]
@@ -20006,7 +20006,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2658
+# arc20-order: 2661
   /settings/activation-check/{key}:
     get:
       tags: [settings]
@@ -20023,7 +20023,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2659
+# arc20-order: 2662
   /settings/activation-packs:
     get:
       tags: [settings]
@@ -20035,7 +20035,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2660
+# arc20-order: 2663
   /settings/activation-packs/{code}/preview:
     get:
       tags: [settings]
@@ -20052,7 +20052,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2661
+# arc20-order: 2664
   /settings/dashboard-evm:
     get:
       tags: [settings]
@@ -20064,7 +20064,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2662
+# arc20-order: 2665
   /settings/dashboard-evm/{site}:
     get:
       tags: [settings]
@@ -20081,7 +20081,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2663
+# arc20-order: 2666
   /settings/health-states:
     get:
       tags: [settings]
@@ -20093,7 +20093,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2664
+# arc20-order: 2667
   /settings/label-gaps:
     get:
       tags: [settings]
@@ -20105,7 +20105,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2665
+# arc20-order: 2668
   /settings/register-fold:
     get:
       tags: [settings]
@@ -20117,7 +20117,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2666
+# arc20-order: 2669
   /settings/specialist-surfaces:
     get:
       tags: [settings]
@@ -20129,7 +20129,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2667
+# arc20-order: 2670
   /settings/system-values/engines:
     get:
       tags: [settings]
@@ -20141,7 +20141,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2673
+# arc20-order: 2676
   /settings/activation-packs/runs/{id}/undo:
     post:
       tags: [settings]
@@ -20161,7 +20161,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2674
+# arc20-order: 2677
   /settings/activation-packs/{code}/apply:
     post:
       tags: [settings]
@@ -20181,7 +20181,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2675
+# arc20-order: 2678
   /settings/health-states/run:
     post:
       tags: [settings]
@@ -20196,7 +20196,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2676 blank-after: 1
+# arc20-order: 2679 blank-after: 1
   /settings/system-values/signing-key:
     post:
       tags: [settings]
@@ -20211,7 +20211,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2677
+# arc20-order: 2680
   /settings/integrations/connections/public-url:
     get:
       tags: [settings]
@@ -20236,7 +20236,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2678
+# arc20-order: 2681
   /settings/integrations/connections/itsm/{key}/webhook:
     post:
       tags: [settings]
@@ -20256,7 +20256,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2679 blank-after: 1
+# arc20-order: 2682 blank-after: 1
   /settings/integrations/connections/{key}/acceptance:
     post:
       tags: [settings]
@@ -20276,3 +20276,27 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1137
+  /settings/om-metrics:
+    get:
+      tags: [om-metrics]
+      operationId: getOmMetricsSettings
+      summary: O&M metrics settings (MRG-05, 202612311202)
+      x-db-path: om_metrics_json
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [om-metrics]
+      operationId: putOmMetricsSettings
+      summary: Save O&M metrics settings (System Admin, reason, step-up) (MRG-05, 202612311202)
+      x-step-up: true
+      x-db-path: admin_save_om_metrics
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

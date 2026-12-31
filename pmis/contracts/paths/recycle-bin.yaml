@@ -1,4 +1,4 @@
-# arc20-order: 1543
+# arc20-order: 1546
   /recycle-bin:
     get:
       tags: [registers]
@@ -13,7 +13,7 @@
               schema: {$ref: '#/components/schemas/RecycleBin'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1544
+# arc20-order: 1547
   /recycle-bin/retention:
     put:
       tags: [registers]
@@ -48,7 +48,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1545
+# arc20-order: 1548
   /recycle-bin/documents/{id}/restore:
     post:
       tags: [registers]
@@ -81,7 +81,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1546
+# arc20-order: 1549
   /recycle-bin/sites:
     get:
       tags: [registers]
@@ -98,7 +98,7 @@
               schema: {$ref: '#/components/schemas/RecycleBinSites'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1547
+# arc20-order: 1550
   /recycle-bin/documents:
     get:
       tags: [registers]
@@ -115,7 +115,7 @@
               schema: {$ref: '#/components/schemas/RecycleBinDocuments'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1548
+# arc20-order: 1551
   /recycle-bin/{id}/restore:
     post:
       tags: [registers]

@@ -9676,6 +9676,7 @@
     "t_a_task_is_waiting_for_your_approval_l2": "مهمة بانتظار اعتمادك (المستوى 2)",
     "t_a_record_is_waiting_for_your_approval_l2": "سجل بانتظار اعتمادك (المستوى 2)",
     "t_procurement_approved_hlc_execution_data_can_be_entered": "اعتُمدت المشتريات: يمكن إدخال بيانات تنفيذ HLC",
+    "t_procurement_approved_grid_power_order": "اعتُمدت المشتريات: اعتُمد الطلب المرتبط بسجل طاقة الشبكة",
     "t_a_task_was_returned_to_you": "أُعيدت إليك مهمة",
     "t_a_task_was_returned": "أُعيدت مهمة",
     "t_review_the_type_of_a_contractor": "راجع نوع مقاول",

@@ -18,3 +18,9 @@
 # the idempotent delete-order anchor patch beside its cat_reset_table
 # delete row. Remove when the core reads delete order from cat_reset_table.
 202612310706_pmo_settings_tail_closure
+# 202612311202_om_metrics_reports: data_reset_core still reads its
+# ord/cascaded arrays from stored text, so om_metric_snapshots,
+# gecol_pr_links and program_target_benefits need the idempotent
+# delete-order anchor patch beside their cat_reset_table delete rows.
+# Remove when the core reads delete order from cat_reset_table.
+202612311202_om_metrics_reports

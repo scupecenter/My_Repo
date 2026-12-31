@@ -572,7 +572,7 @@
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1460
+# arc20-order: 1463
   /integrations/feedback/{channel}:
     post:
       tags: [settings]
@@ -590,7 +590,7 @@
         '200': {description: Recorded.}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1918
+# arc20-order: 1921
   /integrations/jira/status:
     get:
       tags: [settings]
@@ -607,7 +607,7 @@
               schema: {$ref: '#/components/schemas/JiraSyncStatus'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1919
+# arc20-order: 1922
   /integrations/jira/issues:
     get:
       tags: [settings]
@@ -624,7 +624,7 @@
               schema: {$ref: '#/components/schemas/JiraIssueList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1920
+# arc20-order: 1923
   /integrations/jira/run:
     post:
       tags: [settings]

@@ -1,4 +1,4 @@
-# arc20-order: 1682
+# arc20-order: 1685
   /library/forms:
     get:
       tags: [library]
@@ -24,7 +24,7 @@
                   perspective: {$ref: '#/components/schemas/DocumentsPerspective'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1683
+# arc20-order: 1686
   /library/forms/{template_id}/preview:
     parameters:
     - {name: template_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -55,7 +55,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1684
+# arc20-order: 1687
   /library/forms/{template_id}/generate:
     parameters:
     - {name: template_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -101,7 +101,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1685
+# arc20-order: 1688
   /library/generated/{doc_id}/download:
     parameters:
     - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -126,7 +126,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1686
+# arc20-order: 1689
   /library/generated/{doc_id}/void:
     parameters:
     - {name: doc_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -159,7 +159,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1687
+# arc20-order: 1690
   /library/archive:
     get:
       tags: [library]
@@ -177,7 +177,7 @@
               schema: {$ref: '#/components/schemas/LibraryArchive'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1688
+# arc20-order: 1691
   /library/archive/rows:
     get:
       tags: [library]
@@ -215,7 +215,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1689
+# arc20-order: 1692
   /library/archive/zip:
     post:
       tags: [library]
@@ -249,7 +249,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1690
+# arc20-order: 1693
   /library/form-templates:
     get:
       tags: [library]
@@ -290,7 +290,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1691
+# arc20-order: 1694
   /library/form-templates/{template_id}/html:
     parameters:
     - {name: template_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -312,7 +312,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1692
+# arc20-order: 1695
   /library/form-templates/{template_id}/approve:
     parameters:
     - {name: template_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -339,7 +339,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1693
+# arc20-order: 1696
   /library/form-templates/{template_id}/retire:
     parameters:
     - {name: template_id, in: path, required: true, schema: {type: string, format: uuid}}

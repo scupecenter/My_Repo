@@ -1,4 +1,4 @@
-# arc20-order: 1715
+# arc20-order: 1718
   /list-catalogues:
     get:
       tags: [lists]
@@ -45,7 +45,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1716
+# arc20-order: 1719
   /list-catalogues/{catalogue_code}:
     parameters:
     - {$ref: '#/components/parameters/CatalogueCode'}
@@ -91,7 +91,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1717
+# arc20-order: 1720
   /list-catalogues/{catalogue_code}/values:
     parameters:
     - {$ref: '#/components/parameters/CatalogueCode'}
@@ -119,7 +119,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1718
+# arc20-order: 1721
   /list-catalogues/{catalogue_code}/values/{value_id}:
     parameters:
     - {$ref: '#/components/parameters/CatalogueCode'}
@@ -175,7 +175,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 2372
+# arc20-order: 2375
   /list-catalogues/{code}/values/import:
     post:
       tags: [lists]

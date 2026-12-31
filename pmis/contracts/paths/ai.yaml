@@ -551,7 +551,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1334
+# arc20-order: 1337
   /ai/design48/mobile/surface:
     get:
       tags: [AI]
@@ -572,7 +572,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1335
+# arc20-order: 1338
   /ai/design48/mobile/settings:
     get:
       tags: [AI]
@@ -612,7 +612,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1336
+# arc20-order: 1339
   /ai/design48/mobile/settings/rollback:
     post:
       tags: [AI]
@@ -634,7 +634,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1337
+# arc20-order: 1340
   /ai/design48/mobile/settings/export:
     get:
       tags: [AI]
@@ -652,7 +652,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1338
+# arc20-order: 1341
   /ai/design48/mobile/records:
     get:
       tags: [AI]
@@ -695,7 +695,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1339
+# arc20-order: 1342
   /ai/design48/mobile/records/{id}/transition:
     post:
       tags: [AI]
@@ -720,7 +720,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1340
+# arc20-order: 1343
   /ai/design48/mobile/tick:
     post:
       tags: [AI]
@@ -736,7 +736,7 @@
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1341
+# arc20-order: 1344
   /ai/design48/mobile/run:
     post:
       tags: [AI]
@@ -759,7 +759,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1342
+# arc20-order: 1345
   /ai/design48/pmo14/surface:
     get:
       tags: [AI]
@@ -772,7 +772,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1343
+# arc20-order: 1346
   /ai/design48/pmo14/settings:
     get:
       tags: [AI]
@@ -796,7 +796,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1344
+# arc20-order: 1347
   /ai/design48/pmo14/settings/rollback:
     post:
       tags: [AI]
@@ -809,7 +809,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1345
+# arc20-order: 1348
   /ai/design48/pmo14/settings/export:
     get:
       tags: [AI]
@@ -822,7 +822,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1346
+# arc20-order: 1349
   /ai/design48/pmo14/records:
     get:
       tags: [AI]
@@ -848,7 +848,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1347
+# arc20-order: 1350
   /ai/design48/pmo14/records/{id}/transition:
     post:
       tags: [AI]
@@ -864,7 +864,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1348
+# arc20-order: 1351
   /ai/design48/pmo14/tick:
     post:
       tags: [AI]
@@ -875,7 +875,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1349
+# arc20-order: 1352
   /ai/design48/pmo14/run:
     post:
       tags: [AI]
@@ -888,7 +888,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1350
+# arc20-order: 1353
   /ai/design48/report22/surface:
     get:
       tags: [AI]
@@ -909,7 +909,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1351
+# arc20-order: 1354
   /ai/design48/report22/settings:
     get:
       tags: [AI]
@@ -949,7 +949,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1352
+# arc20-order: 1355
   /ai/design48/report22/settings/rollback:
     post:
       tags: [AI]
@@ -971,7 +971,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1353
+# arc20-order: 1356
   /ai/design48/report22/settings/export:
     get:
       tags: [AI]
@@ -989,7 +989,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1354
+# arc20-order: 1357
   /ai/design48/report22/records:
     get:
       tags: [AI]
@@ -1032,7 +1032,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1355
+# arc20-order: 1358
   /ai/design48/report22/records/{id}/transition:
     post:
       tags: [AI]
@@ -1057,7 +1057,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1356
+# arc20-order: 1359
   /ai/design48/report22/tick:
     post:
       tags: [AI]
@@ -1073,7 +1073,7 @@
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1357
+# arc20-order: 1360
   /ai/design48/report22/run:
     post:
       tags: [AI]
@@ -1096,7 +1096,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1985
+# arc20-order: 1988
   /ai/write:
     get:
       operationId: aiWriteState
@@ -1107,7 +1107,7 @@
         '200': { description: The state., content: { application/json: { schema: { $ref: '#/components/schemas/AiWriteState' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1986
+# arc20-order: 1989
   /ai/write/qc:
     post:
       operationId: aiWriteQc
@@ -1120,7 +1120,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1987
+# arc20-order: 1990
   /ai/write/preview:
     post:
       operationId: aiWritePreview
@@ -1133,7 +1133,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1988
+# arc20-order: 1991
   /ai/write/requests/{id}/rollback-preview:
     post:
       operationId: aiWriteRollbackPreview
@@ -1147,7 +1147,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1989
+# arc20-order: 1992
   /ai/write/requests:
     get:
       operationId: aiWriteRequests
@@ -1161,7 +1161,7 @@
         '200': { description: The requests (at most 100)., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiWriteRequest' } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1990
+# arc20-order: 1993
   /ai/write/propose:
     post:
       operationId: aiWritePropose
@@ -1175,7 +1175,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1991
+# arc20-order: 1994
   /ai/write/requests/{id}/approve:
     post:
       operationId: aiWriteApprove
@@ -1191,7 +1191,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-# arc20-order: 1992
+# arc20-order: 1995
   /ai/write/requests/{id}/second:
     post:
       operationId: aiWriteSecond
@@ -1207,7 +1207,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-# arc20-order: 1993
+# arc20-order: 1996
   /ai/write/requests/{id}/reject:
     post:
       operationId: aiWriteReject
@@ -1223,7 +1223,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-# arc20-order: 1998
+# arc20-order: 2001
   /ai/write/ops-plan:
     post:
       operationId: aiWriteOpsPlan
@@ -1236,7 +1236,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1999
+# arc20-order: 2002
   /ai/write/plc-external/settings:
     get:
       operationId: aiWritePlcExternalSettings
@@ -1248,7 +1248,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2000
+# arc20-order: 2003
   /ai/write/plc-external/assess:
     post:
       operationId: aiWritePlcExternalAssess
@@ -1261,7 +1261,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2266
+# arc20-order: 2269
   /ai/visual-inspection:
     post:
       operationId: postAiVisualInspection
@@ -1286,7 +1286,7 @@
         '200': { description: The region-scoped review queue., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/AiVisualInspection' } } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2267
+# arc20-order: 2270
   /ai/visual-inspection/stats:
     get:
       operationId: getAiVisualStats
@@ -1297,7 +1297,7 @@
         '200': { description: Live statistics., content: { application/json: { schema: { $ref: '#/components/schemas/AiVisualStats' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2268
+# arc20-order: 2271
   /ai/visual-inspection/{id}:
     get:
       operationId: getAiVisualInspection
@@ -1311,7 +1311,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 2269
+# arc20-order: 2272
   /ai/visual-inspection/{id}/run:
     post:
       operationId: runAiVisualInspection
@@ -1327,7 +1327,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2270
+# arc20-order: 2273
   /ai/visual-inspection/{id}/decision:
     post:
       operationId: decideAiVisualInspection
@@ -1344,7 +1344,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2281
+# arc20-order: 2284
   /ai/design48/ask29/records:
     get:
       tags: [AI]
@@ -1374,7 +1374,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2282
+# arc20-order: 2285
   /ai/design48/ask29/records/{id}/transition:
     post:
       tags: [AI]
@@ -1392,7 +1392,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2283
+# arc20-order: 2286
   /ai/design48/ask29/run:
     post:
       tags: [AI]
@@ -1408,7 +1408,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2284
+# arc20-order: 2287
   /ai/design48/ask29/settings:
     get:
       tags: [AI]
@@ -1438,7 +1438,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2285
+# arc20-order: 2288
   /ai/design48/ask29/settings/export:
     get:
       tags: [AI]
@@ -1454,7 +1454,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2286
+# arc20-order: 2289
   /ai/design48/ask29/settings/rollback:
     post:
       tags: [AI]
@@ -1470,7 +1470,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2287
+# arc20-order: 2290
   /ai/design48/ask29/surface:
     get:
       tags: [AI]
@@ -1486,7 +1486,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2288
+# arc20-order: 2291
   /ai/design48/ask29/tick:
     post:
       tags: [AI]
@@ -1502,7 +1502,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2289
+# arc20-order: 2292
   /ai/design48/automation/records:
     get:
       tags: [AI]
@@ -1532,7 +1532,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2290
+# arc20-order: 2293
   /ai/design48/automation/records/{id}/transition:
     post:
       tags: [AI]
@@ -1550,7 +1550,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2291
+# arc20-order: 2294
   /ai/design48/automation/run:
     post:
       tags: [AI]
@@ -1566,7 +1566,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2292
+# arc20-order: 2295
   /ai/design48/automation/settings:
     get:
       tags: [AI]
@@ -1596,7 +1596,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2293
+# arc20-order: 2296
   /ai/design48/automation/settings/export:
     get:
       tags: [AI]
@@ -1612,7 +1612,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2294
+# arc20-order: 2297
   /ai/design48/automation/settings/rollback:
     post:
       tags: [AI]
@@ -1628,7 +1628,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2295
+# arc20-order: 2298
   /ai/design48/automation/surface:
     get:
       tags: [AI]
@@ -1644,7 +1644,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2296
+# arc20-order: 2299
   /ai/design48/automation/tick:
     post:
       tags: [AI]
@@ -1660,7 +1660,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2297
+# arc20-order: 2300
   /ai/design48/connect/records:
     get:
       tags: [AI]
@@ -1690,7 +1690,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2298
+# arc20-order: 2301
   /ai/design48/connect/records/{id}/transition:
     post:
       tags: [AI]
@@ -1708,7 +1708,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2299
+# arc20-order: 2302
   /ai/design48/connect/run:
     post:
       tags: [AI]
@@ -1724,7 +1724,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2300
+# arc20-order: 2303
   /ai/design48/connect/settings:
     get:
       tags: [AI]
@@ -1754,7 +1754,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2301
+# arc20-order: 2304
   /ai/design48/connect/settings/export:
     get:
       tags: [AI]
@@ -1770,7 +1770,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2302
+# arc20-order: 2305
   /ai/design48/connect/settings/rollback:
     post:
       tags: [AI]
@@ -1786,7 +1786,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2303
+# arc20-order: 2306
   /ai/design48/connect/surface:
     get:
       tags: [AI]
@@ -1802,7 +1802,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2304
+# arc20-order: 2307
   /ai/design48/connect/tick:
     post:
       tags: [AI]
@@ -1818,7 +1818,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2305
+# arc20-order: 2308
   /ai/design48/domain/records:
     get:
       tags: [AI]
@@ -1848,7 +1848,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2306
+# arc20-order: 2309
   /ai/design48/domain/records/{id}/transition:
     post:
       tags: [AI]
@@ -1866,7 +1866,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2307
+# arc20-order: 2310
   /ai/design48/domain/run:
     post:
       tags: [AI]
@@ -1882,7 +1882,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2308
+# arc20-order: 2311
   /ai/design48/domain/settings:
     get:
       tags: [AI]
@@ -1912,7 +1912,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2309
+# arc20-order: 2312
   /ai/design48/domain/settings/export:
     get:
       tags: [AI]
@@ -1928,7 +1928,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2310
+# arc20-order: 2313
   /ai/design48/domain/settings/rollback:
     post:
       tags: [AI]
@@ -1944,7 +1944,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2311
+# arc20-order: 2314
   /ai/design48/domain/surface:
     get:
       tags: [AI]
@@ -1960,7 +1960,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2312
+# arc20-order: 2315
   /ai/design48/domain/tick:
     post:
       tags: [AI]
@@ -1976,7 +1976,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2313
+# arc20-order: 2316
   /ai/design48/foundation/records:
     get:
       tags: [AI]
@@ -2006,7 +2006,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2314
+# arc20-order: 2317
   /ai/design48/foundation/records/{id}/transition:
     post:
       tags: [AI]
@@ -2024,7 +2024,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2315
+# arc20-order: 2318
   /ai/design48/foundation/run:
     post:
       tags: [AI]
@@ -2040,7 +2040,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2316
+# arc20-order: 2319
   /ai/design48/foundation/settings:
     get:
       tags: [AI]
@@ -2070,7 +2070,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2317
+# arc20-order: 2320
   /ai/design48/foundation/settings/export:
     get:
       tags: [AI]
@@ -2086,7 +2086,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2318
+# arc20-order: 2321
   /ai/design48/foundation/settings/rollback:
     post:
       tags: [AI]
@@ -2102,7 +2102,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2319
+# arc20-order: 2322
   /ai/design48/foundation/surface:
     get:
       tags: [AI]
@@ -2118,7 +2118,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2320
+# arc20-order: 2323
   /ai/design48/foundation/tick:
     post:
       tags: [AI]
@@ -2134,7 +2134,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2321
+# arc20-order: 2324
   /ai/design48/plc-external9/records:
     get:
       tags: [AI]
@@ -2164,7 +2164,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2322
+# arc20-order: 2325
   /ai/design48/plc-external9/records/{id}/transition:
     post:
       tags: [AI]
@@ -2182,7 +2182,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2323
+# arc20-order: 2326
   /ai/design48/plc-external9/run:
     post:
       tags: [AI]
@@ -2198,7 +2198,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2324
+# arc20-order: 2327
   /ai/design48/plc-external9/settings:
     get:
       tags: [AI]
@@ -2228,7 +2228,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2325
+# arc20-order: 2328
   /ai/design48/plc-external9/settings/export:
     get:
       tags: [AI]
@@ -2244,7 +2244,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2326
+# arc20-order: 2329
   /ai/design48/plc-external9/settings/rollback:
     post:
       tags: [AI]
@@ -2260,7 +2260,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2327
+# arc20-order: 2330
   /ai/design48/plc-external9/surface:
     get:
       tags: [AI]
@@ -2276,7 +2276,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2328
+# arc20-order: 2331
   /ai/design48/plc-external9/tick:
     post:
       tags: [AI]
@@ -2292,7 +2292,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2329
+# arc20-order: 2332
   /ai/design48/plcask11/records:
     get:
       tags: [AI]
@@ -2322,7 +2322,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2330
+# arc20-order: 2333
   /ai/design48/plcask11/records/{id}/transition:
     post:
       tags: [AI]
@@ -2340,7 +2340,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2331
+# arc20-order: 2334
   /ai/design48/plcask11/run:
     post:
       tags: [AI]
@@ -2356,7 +2356,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2332
+# arc20-order: 2335
   /ai/design48/plcask11/settings:
     get:
       tags: [AI]
@@ -2386,7 +2386,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2333
+# arc20-order: 2336
   /ai/design48/plcask11/settings/export:
     get:
       tags: [AI]
@@ -2402,7 +2402,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2334
+# arc20-order: 2337
   /ai/design48/plcask11/settings/rollback:
     post:
       tags: [AI]
@@ -2418,7 +2418,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2335
+# arc20-order: 2338
   /ai/design48/plcask11/surface:
     get:
       tags: [AI]
@@ -2434,7 +2434,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2336
+# arc20-order: 2339
   /ai/design48/plcask11/tick:
     post:
       tags: [AI]
@@ -2450,7 +2450,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2337
+# arc20-order: 2340
   /ai/design48/report-qal/records:
     get:
       tags: [AI]
@@ -2480,7 +2480,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2338
+# arc20-order: 2341
   /ai/design48/report-qal/records/{id}/transition:
     post:
       tags: [AI]
@@ -2498,7 +2498,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2339
+# arc20-order: 2342
   /ai/design48/report-qal/run:
     post:
       tags: [AI]
@@ -2514,7 +2514,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2340
+# arc20-order: 2343
   /ai/design48/report-qal/settings:
     get:
       tags: [AI]
@@ -2544,7 +2544,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2341
+# arc20-order: 2344
   /ai/design48/report-qal/settings/export:
     get:
       tags: [AI]
@@ -2560,7 +2560,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2342
+# arc20-order: 2345
   /ai/design48/report-qal/settings/rollback:
     post:
       tags: [AI]
@@ -2576,7 +2576,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2343
+# arc20-order: 2346
   /ai/design48/report-qal/surface:
     get:
       tags: [AI]
@@ -2592,7 +2592,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2344
+# arc20-order: 2347
   /ai/design48/report-qal/tick:
     post:
       tags: [AI]
@@ -2608,7 +2608,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2345
+# arc20-order: 2348
   /ai/design48/search14/records:
     get:
       tags: [AI]
@@ -2638,7 +2638,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2346
+# arc20-order: 2349
   /ai/design48/search14/records/{id}/transition:
     post:
       tags: [AI]
@@ -2656,7 +2656,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2347
+# arc20-order: 2350
   /ai/design48/search14/run:
     post:
       tags: [AI]
@@ -2672,7 +2672,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2348
+# arc20-order: 2351
   /ai/design48/search14/settings:
     get:
       tags: [AI]
@@ -2702,7 +2702,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2349
+# arc20-order: 2352
   /ai/design48/search14/settings/export:
     get:
       tags: [AI]
@@ -2718,7 +2718,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2350
+# arc20-order: 2353
   /ai/design48/search14/settings/rollback:
     post:
       tags: [AI]
@@ -2734,7 +2734,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2351
+# arc20-order: 2354
   /ai/design48/search14/surface:
     get:
       tags: [AI]
@@ -2750,7 +2750,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2352
+# arc20-order: 2355
   /ai/design48/search14/tick:
     post:
       tags: [AI]
@@ -2766,7 +2766,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2353
+# arc20-order: 2356
   /ai/governance/records:
     get:
       tags: [AI]
@@ -2796,7 +2796,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2354
+# arc20-order: 2357
   /ai/governance/records/{id}/transition:
     post:
       tags: [AI]
@@ -2814,7 +2814,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2355
+# arc20-order: 2358
   /ai/governance/run:
     post:
       tags: [AI]
@@ -2830,7 +2830,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2356
+# arc20-order: 2359
   /ai/governance/settings:
     get:
       tags: [AI]
@@ -2860,7 +2860,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2357
+# arc20-order: 2360
   /ai/governance/settings/export:
     get:
       tags: [AI]
@@ -2876,7 +2876,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2358
+# arc20-order: 2361
   /ai/governance/settings/rollback:
     post:
       tags: [AI]
@@ -2892,7 +2892,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2359
+# arc20-order: 2362
   /ai/governance/surface:
     get:
       tags: [AI]
@@ -2908,7 +2908,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2360
+# arc20-order: 2363
   /ai/governance/tick:
     post:
       tags: [AI]
@@ -2924,7 +2924,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2361
+# arc20-order: 2364
   /ai/qal/records:
     get:
       tags: [AI]
@@ -2954,7 +2954,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2362
+# arc20-order: 2365
   /ai/qal/records/{id}/transition:
     post:
       tags: [AI]
@@ -2972,7 +2972,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2363
+# arc20-order: 2366
   /ai/qal/run:
     post:
       tags: [AI]
@@ -2988,7 +2988,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2364
+# arc20-order: 2367
   /ai/qal/settings:
     get:
       tags: [AI]
@@ -3018,7 +3018,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2365
+# arc20-order: 2368
   /ai/qal/settings/export:
     get:
       tags: [AI]
@@ -3034,7 +3034,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2366
+# arc20-order: 2369
   /ai/qal/settings/rollback:
     post:
       tags: [AI]
@@ -3050,7 +3050,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2367
+# arc20-order: 2370
   /ai/qal/surface:
     get:
       tags: [AI]
@@ -3066,7 +3066,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2368
+# arc20-order: 2371
   /ai/qal/tick:
     post:
       tags: [AI]
@@ -3082,7 +3082,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2369
+# arc20-order: 2372
   /ai/write/meeting-mail/assess:
     post:
       tags: [AI]
@@ -3103,7 +3103,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2370
+# arc20-order: 2373
   /ai/write/writing/assess:
     post:
       tags: [AI]

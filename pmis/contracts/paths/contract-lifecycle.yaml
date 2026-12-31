@@ -1,4 +1,4 @@
-# arc20-order: 2005
+# arc20-order: 2008
   /contract-lifecycle:
     get:
       tags: [contract-lifecycle]
@@ -50,7 +50,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2006
+# arc20-order: 2009
   /contract-lifecycle/expiry:
     get:
       tags: [contract-lifecycle]
@@ -69,7 +69,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2007
+# arc20-order: 2010
   /contract-lifecycle/summary:
     get:
       tags: [contract-lifecycle]
@@ -85,7 +85,7 @@
               schema: {$ref: '#/components/schemas/ContractLifecycleSummary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2008
+# arc20-order: 2011
   /contract-lifecycle/{id}:
     get:
       tags: [contract-lifecycle]
@@ -129,7 +129,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2009
+# arc20-order: 2012
   /contract-lifecycle/{id}/amendments:
     post:
       tags: [contract-lifecycle]
@@ -154,7 +154,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2010
+# arc20-order: 2013
   /contract-lifecycle/{id}/amendments/{amendmentId}:
     put:
       tags: [contract-lifecycle]
@@ -180,7 +180,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2011
+# arc20-order: 2014
   /contract-lifecycle/{id}/amendments/{amendmentId}/apply:
     post:
       tags: [contract-lifecycle]
@@ -201,7 +201,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2012
+# arc20-order: 2015
   /contract-lifecycle/{id}/amendments/{amendmentId}/approve:
     post:
       tags: [contract-lifecycle]
@@ -222,7 +222,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2013
+# arc20-order: 2016
   /contract-lifecycle/{id}/amendments/{amendmentId}/reject:
     post:
       tags: [contract-lifecycle]
@@ -248,7 +248,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2014
+# arc20-order: 2017
   /contract-lifecycle/{id}/renewal/complete:
     post:
       tags: [contract-lifecycle]
@@ -280,7 +280,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2015
+# arc20-order: 2018
   /contract-lifecycle/{id}/renewal/start:
     post:
       tags: [contract-lifecycle]
@@ -305,7 +305,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2016
+# arc20-order: 2019
   /contract-lifecycle/{id}/transition:
     post:
       tags: [contract-lifecycle]

@@ -1,4 +1,4 @@
-# arc20-order: 2255
+# arc20-order: 2258
   /maps/google/status:
     get:
       tags: [gis]
@@ -13,7 +13,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2256
+# arc20-order: 2259
   /maps/google/geocode:
     get:
       tags: [gis]
@@ -29,7 +29,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2257
+# arc20-order: 2260
   /maps/google/tiles/{layer}/{z}/{x}/{y}:
     get:
       tags: [gis]

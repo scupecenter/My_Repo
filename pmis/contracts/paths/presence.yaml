@@ -1,4 +1,4 @@
-# arc20-order: 1855
+# arc20-order: 1858
   /presence/editing:
     get:
       tags: [presence]
@@ -36,7 +36,7 @@
         '200': {description: Noted.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1856
+# arc20-order: 1859
   /presence/editing/stop:
     post:
       tags: [presence]

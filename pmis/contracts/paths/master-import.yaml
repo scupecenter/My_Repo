@@ -1,4 +1,4 @@
-# arc20-order: 1668
+# arc20-order: 1671
   /master-import/runs:
     get:
       tags: [templates]
@@ -63,7 +63,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1669
+# arc20-order: 1672
   /master-import/runs/{run_id}:
     parameters:
     - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -83,7 +83,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1670
+# arc20-order: 1673
   /master-import/runs/{run_id}/sites:
     parameters:
     - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -112,7 +112,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1671
+# arc20-order: 1674
   /master-import/runs/{run_id}/diffs:
     parameters:
     - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -144,7 +144,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1672
+# arc20-order: 1675
   /master-import/runs/{run_id}/export:
     parameters:
     - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -167,7 +167,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1673
+# arc20-order: 1676
   /master-import/runs/{run_id}/file:
     parameters:
     - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -185,7 +185,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1674
+# arc20-order: 1677
   /master-import/runs/{run_id}/apply:
     parameters:
     - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -243,7 +243,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1675
+# arc20-order: 1678
   /master-import/diffs/{diff_id}:
     parameters:
     - {name: diff_id, in: path, required: true, schema: {type: string, format: uuid}}

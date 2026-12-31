@@ -1,4 +1,4 @@
-# arc20-order: 1164
+# arc20-order: 1167
   /guests:
     get:
       tags: [users]
@@ -49,7 +49,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 1165
+# arc20-order: 1168
   /guests/{user_id}/expiry:
     post:
       tags: [users]
@@ -85,7 +85,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1166
+# arc20-order: 1169
   /guests/{user_id}/end:
     post:
       tags: [users]

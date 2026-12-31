@@ -1,4 +1,4 @@
-# arc20-order: 1713
+# arc20-order: 1716
   /as-built/items:
     get:
       tags: [as-built]
@@ -53,7 +53,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1714
+# arc20-order: 1717
   /as-built/items/{item_id}:
     parameters:
     - {$ref: '#/components/parameters/AsBuiltItemId'}

@@ -1,4 +1,4 @@
-# arc20-order: 2433
+# arc20-order: 2436
   /steering-committee:
     get:
       tags: [pmo]
@@ -33,7 +33,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2434
+# arc20-order: 2437
   /steering-committee/proposal-mirror:
     get:
       tags: [steering]
@@ -45,7 +45,7 @@
         '200': {description: The mirror status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2435
+# arc20-order: 2438
   /steering-committee/proposal-mirror/backfill:
     post:
       tags: [steering]
@@ -67,7 +67,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2436
+# arc20-order: 2439
   /steering-committee/activation-test:
     post:
       tags: [pmo]
@@ -82,7 +82,7 @@
       responses:
         '200': { description: Done. }
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 2437
+# arc20-order: 2440
   /steering-committee/activation-wipe:
     post:
       tags: [pmo]
@@ -97,7 +97,7 @@
       responses:
         '200': { description: Done. }
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 2438
+# arc20-order: 2441
   /steering-committee/committee-clear:
     post:
       tags: [pmo]
@@ -119,7 +119,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2439
+# arc20-order: 2442
   /steering-committee/settings:
     put:
       tags: [pmo]
@@ -141,7 +141,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2440
+# arc20-order: 2443
   /steering-committee/submissions:
     post:
       tags: [pmo]
@@ -163,7 +163,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2441
+# arc20-order: 2444
   /steering-committee/submissions/{id}/review:
     post:
       tags: [pmo]
@@ -187,7 +187,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2442
+# arc20-order: 2445
   /steering-committee/submissions/{id}/vote:
     post:
       tags: [pmo]
@@ -211,7 +211,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2443
+# arc20-order: 2446
   /steering-committee/submissions/{id}/decide:
     post:
       tags: [pmo]
@@ -235,7 +235,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2444
+# arc20-order: 2447
   /steering-committee/submissions/{id}/evidence:
     post:
       tags: [pmo]
@@ -259,7 +259,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2445
+# arc20-order: 2448
   /steering-committee/submissions/{id}/verify:
     get:
       tags: [pmo]
@@ -274,7 +274,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2446
+# arc20-order: 2449
   /steering-committee/submissions/{id}/export:
     get:
       tags: [pmo]
@@ -289,7 +289,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2447
+# arc20-order: 2450
   /steering-committee/actions/{id}/close:
     post:
       tags: [pmo]
@@ -313,7 +313,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2448
+# arc20-order: 2451
   /steering-committee/submissions/{id}/acknowledge:
     post:
       tags: [pmo]
@@ -337,7 +337,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2449
+# arc20-order: 2452
   /steering-committee/submissions/{id}/escalate:
     post:
       tags: [pmo]
@@ -361,7 +361,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2450
+# arc20-order: 2453
   /steering-committee/submissions/{id}/respond:
     post:
       tags: [pmo]
@@ -385,7 +385,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2451
+# arc20-order: 2454
   /steering-committee/submissions/{id}/meeting:
     post:
       tags: [pmo]
@@ -409,7 +409,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2452
+# arc20-order: 2455
   /steering-committee/submissions/{id}/connect-meeting:
     post:
       tags: [pmo]
@@ -433,7 +433,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2453
+# arc20-order: 2456
   /steering-committee/submissions/{id}/connect-meeting/minutes-capture:
     post:
       tags: [pmo]
@@ -457,7 +457,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2454
+# arc20-order: 2457
   /steering-committee/submissions/{id}/effects/retry:
     post:
       tags: [pmo]
@@ -481,7 +481,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2455
+# arc20-order: 2458
   /steering-committee/tick:
     post:
       tags: [pmo]
@@ -494,7 +494,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2456
+# arc20-order: 2459
   /steering-committee/unification:
     get:
       tags: [pmo]
@@ -505,7 +505,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2457
+# arc20-order: 2460
   /steering-committee/unification/settings:
     put:
       tags: [pmo]
@@ -518,7 +518,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2458
+# arc20-order: 2461
   /steering-committee/unification/backfill:
     post:
       tags: [pmo]
@@ -531,7 +531,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2459
+# arc20-order: 2462
   /steering-committee/unification/proposals:
     post:
       tags: [pmo]
@@ -544,7 +544,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2460
+# arc20-order: 2463
   /steering-committee/unification/decisions:
     post:
       tags: [pmo]

@@ -1,4 +1,4 @@
-# arc20-order: 1954
+# arc20-order: 1957
   /pmo-reports/metrics:
     get:
       tags: [reports]
@@ -13,7 +13,7 @@
               schema: {$ref: '#/components/schemas/PmoDictionary'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1955
+# arc20-order: 1958
   /pmo-reports/metrics/{key}:
     get:
       tags: [reports]
@@ -79,7 +79,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1956
+# arc20-order: 1959
   /pmo-reports/metrics/{key}/value:
     get:
       tags: [reports]
@@ -100,7 +100,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1957
+# arc20-order: 1960
   /pmo-reports/metrics/{key}/drill:
     get:
       tags: [reports]
@@ -122,7 +122,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1958
+# arc20-order: 1961
   /pmo-reports/portfolio:
     get:
       tags: [reports]
@@ -141,7 +141,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1959
+# arc20-order: 1962
   /pmo-reports/settings:
     get:
       tags: [reports]
@@ -180,7 +180,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1960
+# arc20-order: 1963
   /pmo-reports/schedules:
     get:
       tags: [reports]
@@ -227,7 +227,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1961
+# arc20-order: 1964
   /pmo-reports/schedules/{id}:
     delete:
       tags: [reports]
@@ -252,7 +252,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1962
+# arc20-order: 1965
   /pmo-reports/schedules/{id}/run:
     post:
       tags: [reports]
@@ -271,7 +271,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1963
+# arc20-order: 1966
   /pmo-reports/runs:
     get:
       tags: [reports]
@@ -292,7 +292,7 @@
                     items: {$ref: '#/components/schemas/PmoReportRun'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1964
+# arc20-order: 1967
   /pmo-reports/runs/{id}:
     get:
       tags: [reports]
@@ -310,7 +310,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2112
+# arc20-order: 2115
   /pmo-reports/metrics/telecom/compute:
     post:
       tags:

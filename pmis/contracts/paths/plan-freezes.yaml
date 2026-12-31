@@ -1,4 +1,4 @@
-# arc20-order: 1859
+# arc20-order: 1862
   /plan-freezes:
     get:
       tags: [reports]
@@ -47,7 +47,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1860
+# arc20-order: 1863
   /plan-freezes/{freeze_id}:
     parameters:
       - {name: freeze_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -62,7 +62,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1861
+# arc20-order: 1864
   /plan-freezes/{freeze_id}/report:
     parameters:
       - {name: freeze_id, in: path, required: true, schema: {type: string, format: uuid}}

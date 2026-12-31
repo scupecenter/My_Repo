@@ -1,4 +1,4 @@
-# arc20-order: 1151
+# arc20-order: 1154
   /support-access/break-glass:
     post:
       tags: [settings]
@@ -22,7 +22,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1167
+# arc20-order: 1170
   /support-access:
     get:
       tags: [delegations]
@@ -67,7 +67,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 1168
+# arc20-order: 1171
   /support-access/{delegation_id}/revoke:
     post:
       tags: [delegations]
@@ -97,7 +97,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1169
+# arc20-order: 1172
   /support-access/revoke-all:
     post:
       tags: [delegations]

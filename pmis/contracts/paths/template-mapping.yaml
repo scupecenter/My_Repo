@@ -1,4 +1,4 @@
-# arc20-order: 1676
+# arc20-order: 1679
   /template-mapping:
     get:
       tags: [templates]

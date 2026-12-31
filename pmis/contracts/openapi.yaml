@@ -33268,6 +33268,67 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /programs:
+    get:
+      tags: [programs]
+      operationId: listPrograms
+      summary: Programs visible to the caller (MRG-05, 202612311200)
+      x-db-path: programs_json
+      responses:
+        '200': {description: Programs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [programs]
+      operationId: createProgram
+      summary: Create a program (MRG-05, 202612311200)
+      x-db-path: program_save
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/om-metrics:
+    get:
+      tags: [om-metrics]
+      operationId: getOmMetricsSettings
+      summary: O&M metrics settings (MRG-05, 202612311202)
+      x-db-path: om_metrics_json
+      responses:
+        '200': {description: Settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [om-metrics]
+      operationId: putOmMetricsSettings
+      summary: Save O&M metrics settings (System Admin, reason, step-up) (MRG-05, 202612311202)
+      x-step-up: true
+      x-db-path: admin_save_om_metrics
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/gecol/records/{record_id}/purchase-requests:
+    put:
+      tags: [registers]
+      operationId: setGecolPurchaseRequests
+      summary: Name the purchase requests a Grid Power record covers (MRG-05, 202612311201)
+      x-db-path: gecol_set_pr_links
+      parameters:
+        - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Updated record., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
   /settings/updater:
     get:
       tags: [settings]
@@ -76705,6 +76766,168 @@ paths:
       description: "Runs the acceptance check for one integration connection and records whether the connection passes acceptance."
       parameters:
         - name: key
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
+  /om/metrics:
+    get:
+      tags: [om]
+      operationId: getOmMetrics
+      summary: Report (/om/metrics)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /om/metrics/snapshots:
+    get:
+      tags: [om]
+      operationId: getOmMetricsSnapshots
+      summary: Snapshots (/om/metrics/snapshots)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [om]
+      operationId: postOmMetricsSnapshots
+      summary: Snapshot (/om/metrics/snapshots)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/portfolio/{portfolioId}/rollup:
+    get:
+      tags: [programs]
+      operationId: getProgramsPortfolioPortfolioidRollup
+      summary: Portfolio rollup (/programs/portfolio/{portfolioId}/rollup)
+      parameters:
+        - name: portfolioId
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/{id}:
+    get:
+      tags: [programs]
+      operationId: getProgramsId
+      summary: Get (/programs/{id})
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [programs]
+      operationId: putProgramsId
+      summary: Update (/programs/{id})
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/{id}/scope:
+    get:
+      tags: [programs]
+      operationId: getProgramsIdScope
+      summary: Scope (/programs/{id}/scope)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/assignment-scope:
+    post:
+      tags: [programs]
+      operationId: postProgramsAssignmentScope
+      summary: Assignment scope (/programs/assignment-scope)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/{id}/escalate:
+    post:
+      tags: [programs]
+      operationId: postProgramsIdEscalate
+      summary: Escalate (/programs/{id}/escalate)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/{id}/projects:
+    post:
+      tags: [programs]
+      operationId: postProgramsIdProjects
+      summary: Attach (/programs/{id}/projects)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /programs/{id}/projects/remove:
+    post:
+      tags: [programs]
+      operationId: postProgramsIdProjectsRemove
+      summary: Detach (/programs/{id}/projects/remove)
+      parameters:
+        - name: id
           in: path
           required: true
           schema: {type: string}

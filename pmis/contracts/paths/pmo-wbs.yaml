@@ -464,7 +464,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {description: Rate limited.}
-# arc20-order: 2380
+# arc20-order: 2383
   /pmo-wbs/{site}/plc/launch-scenario-preview:
     post:
       tags: [pmo]
@@ -482,7 +482,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2653
+# arc20-order: 2656
   /pmo-wbs/templates:
     get:
       tags: [pmo-wbs]
@@ -494,7 +494,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2671
+# arc20-order: 2674
   /pmo-wbs/{site}/apply-template:
     post:
       tags: [pmo-wbs]

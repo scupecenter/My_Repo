@@ -857,6 +857,10 @@
     "GET /settings/notifications-module": {
       "fate": "ui"
     },
+    "GET /settings/om-metrics": {
+      "fate": "api-only",
+      "reason": "other-surface: O&M metrics settings door (202612311202, off by default); the O&M surface reads /om/metrics, no Settings screen edits om-metrics yet."
+    },
     "GET /settings/one-click-grant": {
       "fate": "ui"
     },
@@ -2495,6 +2499,10 @@
     },
     "PUT /settings/notifications-module": {
       "fate": "ui"
+    },
+    "PUT /settings/om-metrics": {
+      "fate": "api-only",
+      "reason": "other-surface: O&M metrics settings door (202612311202, off by default); the O&M surface reads /om/metrics, no Settings screen edits om-metrics yet."
     },
     "PUT /settings/one-click-grant": {
       "fate": "ui"

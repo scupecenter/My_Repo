@@ -1,4 +1,4 @@
-# arc20-order: 2478
+# arc20-order: 2481
   /document-engine/catalogue:
     get:
       tags: [document-engine]
@@ -12,7 +12,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2479
+# arc20-order: 2482
   /document-engine/templates/{templateId}/download:
     get:
       tags: [document-engine]
@@ -32,7 +32,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2480
+# arc20-order: 2483
   /document-engine/imports:
     post:
       tags: [document-engine]
@@ -56,7 +56,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2481
+# arc20-order: 2484
   /document-engine/imports/{id}:
     get:
       tags: [document-engine]
@@ -76,7 +76,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2482
+# arc20-order: 2485
   /document-engine/imports/{id}/submit:
     post:
       tags: [document-engine]
@@ -96,7 +96,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2483
+# arc20-order: 2486
   /document-engine/imports/{id}/decisions:
     post:
       tags: [document-engine]
@@ -123,7 +123,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2484
+# arc20-order: 2487
   /document-engine/imports/{id}/rollback:
     post:
       tags: [document-engine]
@@ -150,7 +150,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2485
+# arc20-order: 2488
   /document-engine/master-imports:
     post:
       tags: [document-engine]
@@ -174,7 +174,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2486
+# arc20-order: 2489
   /document-engine/master-imports/{id}:
     get:
       tags: [document-engine]
@@ -194,7 +194,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2487
+# arc20-order: 2490
   /document-engine/master-imports/{id}/diffs:
     get:
       tags: [document-engine]
@@ -214,7 +214,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2488
+# arc20-order: 2491
   /document-engine/master-imports/{id}/apply:
     post:
       tags: [document-engine]
@@ -241,7 +241,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2489
+# arc20-order: 2492
   /document-engine/mapping-preview:
     post:
       tags: [document-engine]
@@ -262,7 +262,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2490
+# arc20-order: 2493
   /document-engine/cleanup-preview:
     post:
       tags: [document-engine]
@@ -283,7 +283,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2491
+# arc20-order: 2494
   /document-engine/templates/{templateId}/wizard:
     post:
       tags: [document-engine]
@@ -347,7 +347,7 @@
           description: The template does not exist or is not active.
         '422':
           description: The file is not accepted, has no header row, or the template is not a register template.
-# arc20-order: 2492
+# arc20-order: 2495
   /document-engine/exports:
     post:
       tags: [document-engine]
@@ -380,7 +380,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2493
+# arc20-order: 2496
   /document-engine/exports/{id}/download:
     get:
       tags: [document-engine]
@@ -400,7 +400,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2494
+# arc20-order: 2497
   /document-engine/schedules:
     get:
       tags: [document-engine]
@@ -433,7 +433,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2495
+# arc20-order: 2498
   /document-engine/schedules/{id}:
     put:
       tags: [document-engine]
@@ -478,7 +478,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2496
+# arc20-order: 2499
   /document-engine/schedules/{id}/run:
     post:
       tags: [document-engine]
@@ -498,7 +498,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2497
+# arc20-order: 2500
   /document-engine/jobs:
     get:
       tags: [document-engine]
@@ -512,7 +512,7 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
-# arc20-order: 2498
+# arc20-order: 2501
   /document-engine/audit:
     get:
       tags: [document-engine]

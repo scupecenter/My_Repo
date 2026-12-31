@@ -1,4 +1,4 @@
-# arc20-order: 1697
+# arc20-order: 1700
   /warehouse/materials-flow:
     get:
       tags: [warehouse]
@@ -16,7 +16,7 @@
                 - {$ref: '#/components/schemas/MaterialsFlow'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1698
+# arc20-order: 1701
   /warehouse/dispatch-status:
     get:
       tags: [warehouse]
@@ -53,7 +53,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1699
+# arc20-order: 1702
   /warehouse/dispatch-status/{site_id}:
     parameters:
     - {$ref: '#/components/parameters/SiteId'}
@@ -72,7 +72,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1700
+# arc20-order: 1703
   /warehouse/region-vendors:
     get:
       tags: [warehouse]
@@ -93,7 +93,7 @@
                     items: {$ref: '#/components/schemas/RegionVendor'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1701
+# arc20-order: 1704
   /warehouse/region-vendors/{region_id}:
     parameters:
     - name: region_id
@@ -135,7 +135,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1702
+# arc20-order: 1705
   /warehouse/reorder-limits:
     get:
       tags: [warehouse]
@@ -158,7 +158,7 @@
                     items: {$ref: '#/components/schemas/ReorderLimit'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1703
+# arc20-order: 1706
   /warehouse/reorder-limits/{item_id}:
     parameters:
     - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -193,7 +193,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1704
+# arc20-order: 1707
   /warehouse/items/{item_id}/suppliers:
     get:
       tags: [warehouse]
@@ -217,7 +217,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1705
+# arc20-order: 1708
   /warehouse/items/{item_id}/suppliers/{party_id}:
     put:
       tags: [warehouse]
@@ -249,7 +249,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1706
+# arc20-order: 1709
   /warehouse/rma:
     get:
       tags: [warehouse]
@@ -304,7 +304,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1707
+# arc20-order: 1710
   /warehouse/rma/suppliers:
     get:
       tags: [warehouse]
@@ -323,7 +323,7 @@
                   items: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1708
+# arc20-order: 1711
   /warehouse/rma/prefill:
     get:
       tags: [warehouse]
@@ -347,7 +347,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1709
+# arc20-order: 1712
   /warehouse/rma/{rma_id}/status:
     parameters:
     - {name: rma_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -381,7 +381,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1710
+# arc20-order: 1713
   /warehouse/config-gaps:
     get:
       tags: [warehouse]
@@ -397,7 +397,7 @@
               schema: {$ref: '#/components/schemas/WarehouseConfigGaps'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1720
+# arc20-order: 1723
   /warehouse/item-columns:
     get:
       tags: [warehouse]
@@ -441,7 +441,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1721
+# arc20-order: 1724
   /warehouse/item-columns/{code}:
     parameters:
     - name: code
@@ -473,7 +473,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1722
+# arc20-order: 1725
   /warehouse/items:
     get:
       tags: [warehouse]
@@ -531,7 +531,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1726
+# arc20-order: 1729
   /warehouse/items/{item_id}/history:
     get:
       tags: [warehouse]
@@ -550,7 +550,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1727
+# arc20-order: 1730
   /warehouse/items/{item_id}:
     parameters:
     - {$ref: '#/components/parameters/WarehouseItemId'}
@@ -628,7 +628,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1729
+# arc20-order: 1732
   /warehouse/stock/lots:
     get:
       tags: [warehouse]
@@ -656,7 +656,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1730
+# arc20-order: 1733
   /warehouse/lots/suggest:
     get:
       tags: [warehouse]
@@ -687,7 +687,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1731
+# arc20-order: 1734
   /warehouse/pac-settings:
     get:
       tags: [warehouse]
@@ -752,7 +752,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1732
+# arc20-order: 1735
   /warehouse/stock:
     get:
       tags: [warehouse]
@@ -788,7 +788,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1733
+# arc20-order: 1736
   /warehouse/gate-log:
     get:
       tags: [warehouse]
@@ -831,7 +831,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1734
+# arc20-order: 1737
   /warehouse/demand:
     get:
       tags: [warehouse]
@@ -850,7 +850,7 @@
               schema: { $ref: '#/components/schemas/WarehouseDemand' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1735
+# arc20-order: 1738
   /warehouse/movements:
     get:
       tags: [warehouse]
@@ -921,7 +921,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1736
+# arc20-order: 1739
   /warehouse/quarantine-exits:
     post:
       tags: [warehouse]
@@ -954,7 +954,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1737
+# arc20-order: 1740
   /warehouse/movements/{movement_id}:
     parameters:
     - {$ref: '#/components/parameters/MovementId'}
@@ -974,7 +974,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1738
+# arc20-order: 1741
   /warehouse/movements/{movement_id}/cancel:
     parameters:
     - {$ref: '#/components/parameters/MovementId'}

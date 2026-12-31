@@ -1,4 +1,4 @@
-# arc20-order: 1757
+# arc20-order: 1760
   /custom-registers:
     get:
       tags: [registers]
@@ -50,7 +50,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1758
+# arc20-order: 1761
   /custom-registers/{key}:
     parameters:
       - name: key
@@ -102,7 +102,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1759
+# arc20-order: 1762
   /custom-registers/{key}/enable:
     parameters:
       - name: key

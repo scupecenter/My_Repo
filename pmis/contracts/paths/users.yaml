@@ -855,7 +855,7 @@
         '422': {$ref: '#/components/responses/Unprocessable'}
     parameters:
     - {$ref: '#/components/parameters/UserId'}
-# arc20-order: 1175
+# arc20-order: 1178
   /users/{id}/passkeys/revoke:
     post:
       tags: [users]

@@ -1,4 +1,4 @@
-# arc20-order: 1844
+# arc20-order: 1847
   /saved-views:
     get:
       tags: [saved-views]
@@ -51,7 +51,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1845
+# arc20-order: 1848
   /saved-views/filter-fields:
     get:
       tags: [saved-views]
@@ -75,7 +75,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1846
+# arc20-order: 1849
   /saved-views/filter-fields/{field}/values:
     get:
       tags: [saved-views]
@@ -103,7 +103,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1847
+# arc20-order: 1850
   /saved-views/import:
     post:
       tags: [saved-views]
@@ -148,7 +148,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1848
+# arc20-order: 1851
   /saved-views/{view_id}:
     parameters:
     - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -194,7 +194,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1849
+# arc20-order: 1852
   /saved-views/{view_id}/deactivate:
     parameters:
     - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -225,7 +225,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1850
+# arc20-order: 1853
   /saved-views/{view_id}/restore:
     parameters:
     - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -256,7 +256,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1851
+# arc20-order: 1854
   /saved-views/{view_id}/transfer:
     parameters:
     - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -293,7 +293,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1852
+# arc20-order: 1855
   /saved-views/{view_id}/versions:
     parameters:
     - {name: view_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -314,7 +314,7 @@
                   items: {type: array, items: {$ref: '#/components/schemas/SavedViewVersion'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1877
+# arc20-order: 1880
   /saved-views/{view_id}/set-default:
     post:
       tags: [saved-views]
@@ -337,7 +337,7 @@
                   is_default: {type: boolean, enum: [true]}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1878
+# arc20-order: 1881
   /saved-views/{view_id}/clear-default:
     post:
       tags: [saved-views]
@@ -359,7 +359,7 @@
                   screen_key: {type: [string, 'null']}
                   is_default: {type: boolean, enum: [false]}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1891
+# arc20-order: 1894
   /saved-views/{view_id}/pin:
     post:
       tags: [saved-views]
@@ -384,7 +384,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1892
+# arc20-order: 1895
   /saved-views/{view_id}/unpin:
     post:
       tags: [saved-views]

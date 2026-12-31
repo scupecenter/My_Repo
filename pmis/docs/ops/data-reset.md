@@ -399,6 +399,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_subject_requests | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
 | personal_data_map | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
 | siem_cursor | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
+| user_role_assignment_programs | KEEP | Carrier #4546 table: configuration/state, kept by a reset. |
 | report_source_stats | Cached source freshness/quality metrics (migration 10321); report governance configuration, kept. |
 | report_certifications | Certified reports and their terms (migration 10321); kept. |
 | report_certification_log | Certification history (migration 10321); kept. |
@@ -787,6 +788,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | automation_link_rules | KEEP | Carrier #4540 table: configuration/state, kept by a reset. |
 | automation_flow_task_runs | LOG | Carrier #4540 table: append-only operational log, kept by a reset. |
 | worker_instances | DELETE | Carrier #4545 table: project data, deleted with the sites part. |
+| om_metric_snapshots | DELETE | Carrier #4546 table: project data, deleted with the kpi part. |
+| gecol_pr_links | DELETE | Carrier #4546 table: project data, deleted with the gecol part. |
+| program_target_benefits | DELETE | Carrier #4546 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
 | task_instances | Site tasks. |

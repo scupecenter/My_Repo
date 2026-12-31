@@ -1,4 +1,4 @@
-# arc20-order: 1499
+# arc20-order: 1502
   /goals/progress:
     get:
       tags: [dashboard]

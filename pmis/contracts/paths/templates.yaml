@@ -1,4 +1,4 @@
-# arc20-order: 1656
+# arc20-order: 1659
   /templates:
     get:
       tags: [templates]
@@ -18,7 +18,7 @@
                     type: array
                     items: {$ref: '#/components/schemas/Template'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1657
+# arc20-order: 1660
   /templates/{template_id}/changes:
     parameters:
     - {$ref: '#/components/parameters/TemplateId'}
@@ -40,7 +40,7 @@
               schema: {$ref: '#/components/schemas/TemplateChanges'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1658
+# arc20-order: 1661
   /templates/{template_id}/download:
     parameters:
     - {$ref: '#/components/parameters/TemplateId'}

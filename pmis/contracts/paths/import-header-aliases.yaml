@@ -1,4 +1,4 @@
-# arc20-order: 1677
+# arc20-order: 1680
   /import-header-aliases:
     get:
       tags: [templates]

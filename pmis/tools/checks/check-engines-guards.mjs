@@ -80,8 +80,8 @@ export const BASELINES = {
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
   settingsTables: 11, // union of carrier #4544 with main dc865b99: main measured 11, carrier adds no *settings* table (audit_anchor_state is sealed state, INT-13); exact union count, shrink-only from here
-  distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (202612311100), itsm_ticket_enqueue_trg (202612311103), ai_visual_enqueue_run_trg (202612311105); exact union count, shrink-only from here
-  controllerRoutes: 3259, // union of carrier #4544 with main dc865b99: main measured 3255, carrier adds 4 doors (GET+PUT connections/public-url, POST connections/itsm/{key}/webhook, POST connections/{key}/acceptance); exact union count, shrink-only from here
+  distinctTriggers: 449, // union of carrier #4546 with main 431b9d42a7dd: main measured 445, carrier adds b_reg_gecol_link_pr, gecol_pr_links_new_version, b_gecol_approval_guard, z_proc_gecol_ready_notify (202612311201); a_reg_backstop already live on main and the three b_settings_om_metrics* guard triggers (202612311202) are settings_guarded_keys family, dropped by 9999996 in this count; exact union count, shrink-only from here
+  controllerRoutes: 3275, // union of carrier #4546 with main 431b9d42a7dd: main measured 3259, carrier adds 16 doors (programs, om-metrics settings, gecol purchase-requests); exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

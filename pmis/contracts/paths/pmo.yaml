@@ -415,7 +415,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1221
+# arc20-order: 1224
   /pmo/allocations/reprioritization:
     get:
       tags: [pmo]
@@ -430,7 +430,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/PmoReprioritizationState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1222
+# arc20-order: 1225
   /pmo/allocations/reprioritization-preview:
     post:
       tags: [pmo]
@@ -450,7 +450,7 @@
               schema: {$ref: '#/components/schemas/PmoReprioritizationPreview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1223
+# arc20-order: 1226
   /pmo/allocations/reprioritization-decision:
     post:
       tags: [pmo]
@@ -473,7 +473,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1224
+# arc20-order: 1227
   /pmo/workforce:
     get:
       tags: [pmo]
@@ -488,7 +488,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/PmoWorkforceState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1225
+# arc20-order: 1228
   /pmo/workforce/plan:
     post:
       tags: [pmo]
@@ -511,7 +511,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1226
+# arc20-order: 1229
   /pmo/workforce/plan/{id}/delete:
     post:
       tags: [pmo]
@@ -540,7 +540,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1227
+# arc20-order: 1230
   /pmo/allocations:
     get:
       tags: [pmo]
@@ -586,7 +586,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1228
+# arc20-order: 1231
   /pmo/allocations/export:
     get:
       tags: [pmo]
@@ -612,7 +612,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1229
+# arc20-order: 1232
   /pmo/allocations/conflicts:
     get:
       tags: [pmo]
@@ -634,7 +634,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1230
+# arc20-order: 1233
   /pmo/allocations/simulate:
     post:
       tags: [pmo]
@@ -656,7 +656,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1231
+# arc20-order: 1234
   /pmo/allocations/reallocation-preview:
     post:
       tags: [pmo]
@@ -678,7 +678,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1232
+# arc20-order: 1235
   /pmo/allocation-simulations:
     get:
       tags: [pmo]
@@ -720,7 +720,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1233
+# arc20-order: 1236
   /pmo/allocation-simulations/{id}:
     get:
       tags: [pmo]
@@ -786,7 +786,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1234
+# arc20-order: 1237
   /pmo/allocations/skills/{person_id}/{skill}:
     get:
       tags: [pmo]
@@ -823,7 +823,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1235
+# arc20-order: 1238
   /pmo/allocations/qualification-gaps:
     get:
       tags: [pmo]
@@ -842,7 +842,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1236
+# arc20-order: 1239
   /pmo/allocations/qualification-waivers:
     get:
       tags: [pmo]
@@ -871,7 +871,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1237
+# arc20-order: 1240
   /pmo/allocations/qualification-waivers/{id}/revoke:
     post:
       tags: [pmo]
@@ -896,7 +896,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1238
+# arc20-order: 1241
   /pmo/allocations/qualification-exemptions:
     get:
       tags: [pmo]
@@ -925,7 +925,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1239
+# arc20-order: 1242
   /pmo/allocations/qualification-exemptions/{id}/revoke:
     post:
       tags: [pmo]
@@ -950,7 +950,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1240
+# arc20-order: 1243
   /pmo/allocations/initiation-assessment:
     post:
       tags: [pmo]
@@ -967,7 +967,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1241
+# arc20-order: 1244
   /pmo/allocations/initiation-ai-draft:
     post:
       tags: [pmo]
@@ -984,7 +984,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1242
+# arc20-order: 1245
   /pmo/allocations/roles:
     post:
       tags: [pmo]
@@ -1001,7 +1001,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1243
+# arc20-order: 1246
   /pmo/allocations/{id}:
     get:
       tags: [pmo]
@@ -1023,7 +1023,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1244
+# arc20-order: 1247
   /pmo/allocations/{id}/commit:
     post:
       tags: [pmo]
@@ -1053,7 +1053,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1245
+# arc20-order: 1248
   /pmo/allocations/{id}/release:
     post:
       tags: [pmo]
@@ -1083,7 +1083,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1246
+# arc20-order: 1249
   /pmo/allocations/{id}/cancel:
     post:
       tags: [pmo]
@@ -1113,7 +1113,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1247
+# arc20-order: 1250
   /pmo/allocations/{id}/resolve:
     post:
       tags: [pmo]
@@ -1143,7 +1143,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1366
+# arc20-order: 1369
   /pmo/plc/template:
     get:
       operationId: getPlcTemplate
@@ -1157,7 +1157,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1367
+# arc20-order: 1370
   /pmo/plc/template/preview:
     post:
       operationId: previewPlcTemplate
@@ -1191,7 +1191,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1368
+# arc20-order: 1371
   /pmo/plc/project-copy/preview:
     post:
       operationId: previewPlcProjectCopy
@@ -1226,7 +1226,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1369
+# arc20-order: 1372
   /pmo/plc/project-copy/approve:
     post:
       operationId: approvePlcProjectCopy
@@ -1262,7 +1262,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1370
+# arc20-order: 1373
   /pmo/plc/automation:
     get:
       operationId: getPlcAutomation
@@ -1276,7 +1276,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1371
+# arc20-order: 1374
   /pmo/plc/automation/event/preview:
     post:
       operationId: previewPlcAutomationEvent
@@ -1304,7 +1304,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1372
+# arc20-order: 1375
   /pmo/plc/automation/trigger/plan:
     post:
       operationId: planPlcAutomationTrigger
@@ -1329,7 +1329,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1373
+# arc20-order: 1376
   /pmo/plc/automation/plan:
     post:
       operationId: planPlcAutomation
@@ -1354,7 +1354,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1374
+# arc20-order: 1377
   /pmo/plc/site-hub/automation/plan:
     post:
       operationId: planSiteHubAutomation
@@ -1387,7 +1387,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1375
+# arc20-order: 1378
   /pmo/plc/site-hub/automation/source-event:
     post:
       operationId: emitSiteHubSourceEvent
@@ -1414,7 +1414,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1376
+# arc20-order: 1379
   /pmo/plc/relations:
     get:
       operationId: getPlcRelations
@@ -1428,7 +1428,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1377
+# arc20-order: 1380
   /pmo/plc/relations/plan:
     post:
       operationId: planPlcRelations
@@ -1453,7 +1453,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1378
+# arc20-order: 1381
   /pmo/plc/trace:
     get:
       operationId: getPlcTrace
@@ -1467,7 +1467,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1379
+# arc20-order: 1382
   /pmo/plc/trace/plan:
     post:
       operationId: planPlcTrace
@@ -1566,7 +1566,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1380
+# arc20-order: 1383
   /pmo/plc32/surface:
     get:
       operationId: getPlc32Surface
@@ -1582,7 +1582,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1381
+# arc20-order: 1384
   /pmo/plc32/settings:
     get:
       operationId: getPlc32Settings
@@ -1624,7 +1624,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1382
+# arc20-order: 1385
   /pmo/plc32/settings/rollback:
     post:
       operationId: rollbackPlc32Settings
@@ -1652,7 +1652,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1383
+# arc20-order: 1386
   /pmo/plc32/settings/export:
     get:
       operationId: exportPlc32Settings
@@ -1668,7 +1668,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1384
+# arc20-order: 1387
   /pmo/plc32/records:
     get:
       operationId: listPlc32Records
@@ -1719,7 +1719,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1385
+# arc20-order: 1388
   /pmo/plc32/records/{id}/transition:
     post:
       operationId: transitionPlc32Record
@@ -1748,7 +1748,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1386
+# arc20-order: 1389
   /pmo/plc32/tick:
     post:
       operationId: tickPlc32
@@ -1762,7 +1762,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1387
+# arc20-order: 1390
   /pmo/plc32/run:
     post:
       operationId: runPlc32
@@ -1788,7 +1788,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1388
+# arc20-order: 1391
   /pmo/plc-surfaces/surface:
     get:
       operationId: getPlcSurfaces15Surface
@@ -1804,7 +1804,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1389
+# arc20-order: 1392
   /pmo/plc-surfaces/settings:
     get:
       operationId: getPlcSurfaces15Settings
@@ -1846,7 +1846,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1390
+# arc20-order: 1393
   /pmo/plc-surfaces/settings/rollback:
     post:
       operationId: rollbackPlcSurfaces15Settings
@@ -1874,7 +1874,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1391
+# arc20-order: 1394
   /pmo/plc-surfaces/settings/export:
     get:
       operationId: exportPlcSurfaces15Settings
@@ -1890,7 +1890,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1392
+# arc20-order: 1395
   /pmo/plc-surfaces/records:
     get:
       operationId: listPlcSurfaces15Records
@@ -1951,7 +1951,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1393
+# arc20-order: 1396
   /pmo/plc-surfaces/records/{id}/transition:
     post:
       operationId: transitionPlcSurfaces15Record
@@ -1981,7 +1981,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1394
+# arc20-order: 1397
   /pmo/plc-surfaces/tick:
     post:
       operationId: tickPlcSurfaces15
@@ -1995,7 +1995,7 @@
           content: {application/json: {schema: {type: object, additionalProperties: true}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1395
+# arc20-order: 1398
   /pmo/plc-surfaces/run:
     post:
       operationId: runPlcSurfaces15
@@ -2021,7 +2021,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1396
+# arc20-order: 1399
   /pmo/path/metrics:
     get:
       operationId: getPmoPathMetrics
@@ -2034,7 +2034,7 @@
           description: The metrics.
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoPathMetrics'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1397
+# arc20-order: 1400
   /pmo/demands/{id}/accept:
     post:
       operationId: acceptPmoDemand
@@ -2059,7 +2059,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1398
+# arc20-order: 1401
   /pmo/demands/project-drain:
     post:
       operationId: drainPmoDemandProjects
@@ -2073,7 +2073,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoDemandDrain'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1399
+# arc20-order: 1402
   /pmo/demands/{id}/project:
     get:
       operationId: getPmoDemandProject
@@ -2089,7 +2089,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoDemandProject'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1400
+# arc20-order: 1403
   /pmo/intake-capacity:
     get:
       operationId: getPmoIntakeCapacity
@@ -2106,7 +2106,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoIntakeCapacity'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1401
+# arc20-order: 1404
   /pmo/demands/dedupe-check:
     get:
       operationId: checkPmoDemandDedupe
@@ -2124,7 +2124,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoDedupeCheck'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1402
+# arc20-order: 1405
   /pmo/demands/{id}/funding-quorum:
     get:
       operationId: getPmoFundingQuorum
@@ -2140,7 +2140,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoFundingQuorum'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1403
+# arc20-order: 1406
   /pmo/demands/{id}/funding-deciders:
     get:
       operationId: getPmoFundingDeciders
@@ -2156,7 +2156,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoGovernanceRoute'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1404
+# arc20-order: 1407
   /pmo/gate-decisions/{id}:
     get:
       operationId: getPmoGateDecision
@@ -2172,7 +2172,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoGateDecision'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1405
+# arc20-order: 1408
   /pmo/gate-decisions/{id}/notify:
     post:
       operationId: notifyPmoGateDecision
@@ -2189,7 +2189,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1406
+# arc20-order: 1409
   /pmo/gate-decisions/{id}/deliveries:
     get:
       operationId: getPmoGateDeliveries
@@ -2205,7 +2205,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoGateDeliveries'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1407
+# arc20-order: 1410
   /pmo/gate-decisions/{id}/execution-complete:
     post:
       operationId: completePmoGateExecution
@@ -2226,7 +2226,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1408
+# arc20-order: 1411
   /pmo/gate-due:
     get:
       operationId: getPmoGateDue
@@ -2255,7 +2255,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1409
+# arc20-order: 1412
   /pmo/automation/kinds:
     get:
       operationId: getPmoAutomationKinds
@@ -2268,7 +2268,7 @@
           description: The kinds.
           content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/PmoAutomationKind'}}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1410
+# arc20-order: 1413
   /pmo/automation/flows:
     get:
       operationId: listPmoAutomationFlows
@@ -2298,7 +2298,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1411
+# arc20-order: 1414
   /pmo/automation/flows/{id}/enable:
     post:
       operationId: enablePmoAutomationFlow
@@ -2319,7 +2319,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1412
+# arc20-order: 1415
   /pmo/automation/emit:
     post:
       operationId: emitPmoAutomation
@@ -2337,7 +2337,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1413
+# arc20-order: 1416
   /pmo/ticks:
     get:
       operationId: getPmoTicks
@@ -2350,7 +2350,7 @@
           description: The ticks.
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoTicks'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1414
+# arc20-order: 1417
   /pmo/ticks/run-all:
     post:
       operationId: runAllPmoTicks
@@ -2364,7 +2364,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoTickRunAll'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1415
+# arc20-order: 1418
   /pmo/ticks/{code}/run:
     post:
       operationId: runPmoTick
@@ -2381,7 +2381,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1416
+# arc20-order: 1419
   /pmo/ticks/{code}/enable:
     post:
       operationId: enablePmoTick
@@ -2401,7 +2401,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1417
+# arc20-order: 1420
   /pmo/portfolio-reviews:
     get:
       operationId: getPmoPortfolioReviews
@@ -2414,7 +2414,7 @@
           description: The reviews.
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoPortfolioReviews'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1418
+# arc20-order: 1421
   /pmo/portfolio-reviews/{id}/decide:
     post:
       operationId: decidePmoPortfolioReview
@@ -2434,7 +2434,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1419
+# arc20-order: 1422
   /pmo/governance/types:
     get:
       operationId: getPmoGovernanceTypes
@@ -2447,7 +2447,7 @@
           description: The types.
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoGovernanceTypes'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1420
+# arc20-order: 1423
   /pmo/governance/route:
     get:
       operationId: getPmoGovernanceRoute
@@ -2465,7 +2465,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoGovernanceRoute'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1421
+# arc20-order: 1424
   /pmo/portfolios/{id}/board:
     get:
       operationId: getPmoPortfolioBoard
@@ -2500,7 +2500,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1422
+# arc20-order: 1425
   /pmo/portfolios/{id}/board/remove:
     post:
       operationId: removePmoBoardMember
@@ -2521,7 +2521,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1423
+# arc20-order: 1426
   /pmo/maturity:
     get:
       operationId: getPmoMaturity
@@ -2539,7 +2539,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoMaturity'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1424
+# arc20-order: 1427
   /pmo/maturity/assess:
     post:
       operationId: assessPmoMaturity
@@ -2557,7 +2557,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1425
+# arc20-order: 1428
   /pmo/approval-areas:
     get:
       operationId: getPmoApprovalAreas
@@ -2570,7 +2570,7 @@
           description: The areas.
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoApprovalAreas'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1426
+# arc20-order: 1429
   /pmo/settlements:
     get:
       operationId: listPmoSettlements
@@ -2583,7 +2583,7 @@
           description: The settlements.
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoSettlements'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1427
+# arc20-order: 1430
   /pmo/settlements/{id}/settle:
     post:
       operationId: settlePmoSettlement
@@ -2604,7 +2604,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1428
+# arc20-order: 1431
   /pmo/reconciliation-runs:
     get:
       operationId: listPmoReconciliationRuns
@@ -2617,7 +2617,7 @@
           description: The runs.
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoReconciliationRuns'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1494
+# arc20-order: 1497
   /pmo/settings-digest:
     get:
       tags: [settings]
@@ -2670,7 +2670,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1495
+# arc20-order: 1498
   /pmo/settings-digest/deliveries:
     post:
       tags: [settings]
@@ -2711,7 +2711,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1496
+# arc20-order: 1499
   /pmo/settings-digest/settings:
     get:
       tags: [settings]
@@ -2788,7 +2788,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1497
+# arc20-order: 1500
   /pmo/settings-digest/unsubscriptions:
     post:
       tags: [settings]
@@ -2814,7 +2814,7 @@
                   recipients: { type: array, items: { type: string, format: uuid } }
                   unsubscribed: { type: array, items: { type: string, format: uuid } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1500
+# arc20-order: 1503
   /pmo/portfolios:
     get:
       tags: [pmo]
@@ -2850,7 +2850,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1501
+# arc20-order: 1504
   /pmo/portfolios/{portfolio_id}:
     get:
       tags: [pmo]
@@ -2897,7 +2897,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1502
+# arc20-order: 1505
   /pmo/portfolios/{portfolio_id}/projects:
     get:
       tags: [pmo]
@@ -2915,7 +2915,7 @@
               schema: {$ref: '#/components/schemas/PmoProjectList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1503
+# arc20-order: 1506
   /pmo/portfolios/{portfolio_id}/rollup:
     get:
       tags: [pmo]
@@ -2934,7 +2934,7 @@
               schema: {$ref: '#/components/schemas/PmoRollup'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1504
+# arc20-order: 1507
   /pmo/portfolios/{portfolio_id}/members:
     get:
       tags: [pmo]
@@ -2975,7 +2975,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1505
+# arc20-order: 1508
   /pmo/portfolios/{portfolio_id}/members/remove:
     post:
       tags: [pmo]
@@ -3000,7 +3000,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1506
+# arc20-order: 1509
   /pmo/portfolios/{portfolio_id}/sites:
     get:
       tags: [pmo]
@@ -3018,7 +3018,7 @@
               schema: {$ref: '#/components/schemas/PmoPortfolioSites'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1507
+# arc20-order: 1510
   /pmo/projects:
     get:
       tags: [pmo]
@@ -3054,7 +3054,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1508
+# arc20-order: 1511
   /pmo/projects/{project_id}:
     get:
       tags: [pmo]
@@ -3101,7 +3101,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1509
+# arc20-order: 1512
   /pmo/projects/{project_id}/strategic-fit:
     get:
       tags: [pmo]
@@ -3119,7 +3119,7 @@
               schema: {$ref: '#/components/schemas/PmoStrategicFit'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1510
+# arc20-order: 1513
   /pmo/projects/{project_id}/sites:
     post:
       tags: [pmo]
@@ -3145,7 +3145,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1511
+# arc20-order: 1514
   /pmo/projects/{project_id}/sites/remove:
     post:
       tags: [pmo]
@@ -3171,7 +3171,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1512
+# arc20-order: 1515
   /pmo/projects/{project_id}/terminate:
     post:
       tags: [pmo]
@@ -3198,7 +3198,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1513
+# arc20-order: 1516
   /pmo/member-projects:
     get:
       tags: [pmo]
@@ -3213,7 +3213,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/PmoMemberProjects'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1514
+# arc20-order: 1517
   /pmo/regions:
     get:
       tags: [pmo]
@@ -3228,7 +3228,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/PmoRegionList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1515
+# arc20-order: 1518
   /pmo/regions/{region_id}/sites:
     get:
       tags: [pmo]
@@ -3246,7 +3246,7 @@
               schema: {$ref: '#/components/schemas/PmoRegionSites'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1516
+# arc20-order: 1519
   /pmo/strategies:
     get:
       tags: [pmo]
@@ -3282,7 +3282,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1517
+# arc20-order: 1520
   /pmo/strategies/{strategy_id}:
     get:
       tags: [pmo]
@@ -3328,7 +3328,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1518
+# arc20-order: 1521
   /pmo/strategies/{strategy_id}/goals:
     get:
       tags: [pmo]
@@ -3369,7 +3369,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1519
+# arc20-order: 1522
   /pmo/strategies/{strategy_id}/goals/remove:
     post:
       tags: [pmo]
@@ -3395,7 +3395,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1520
+# arc20-order: 1523
   /pmo/terminations/{termination_id}:
     get:
       tags: [pmo]
@@ -3412,7 +3412,7 @@
               schema: {$ref: '#/components/schemas/PmoTermination'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1521
+# arc20-order: 1524
   /pmo/terminations/{termination_id}/rerun:
     post:
       tags: [pmo]
@@ -3438,7 +3438,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1522
+# arc20-order: 1525
   /pmo/rebalance-runs:
     post:
       tags: [pmo]
@@ -3462,7 +3462,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1523
+# arc20-order: 1526
   /pmo/rebalance-runs/{run_id}:
     get:
       tags: [pmo]
@@ -3479,7 +3479,7 @@
               schema: {$ref: '#/components/schemas/PmoRebalanceRun'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1524
+# arc20-order: 1527
   /pmo/metrics/definitions:
     get:
       tags: [pmo]
@@ -3494,7 +3494,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/PmoMetricDefinitionList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1525
+# arc20-order: 1528
   /pmo/metrics/{key}/value:
     get:
       tags: [pmo]
@@ -3514,7 +3514,7 @@
               schema: {$ref: '#/components/schemas/PmoMetricValue'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1526
+# arc20-order: 1529
   /pmo/metrics/compute:
     post:
       tags: [pmo]
@@ -3537,7 +3537,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1527
+# arc20-order: 1530
   /pmo/reconciliation:
     get:
       tags: [pmo]
@@ -3557,7 +3557,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1528
+# arc20-order: 1531
   /pmo/benefit-goal-links:
     get:
       tags: [pmo]
@@ -3596,7 +3596,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1529
+# arc20-order: 1532
   /pmo/benefit-reviews:
     get:
       tags: [pmo]
@@ -3635,7 +3635,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1530
+# arc20-order: 1533
   /pmo/contractor-check:
     get:
       tags: [pmo]
@@ -3653,7 +3653,7 @@
               schema: {$ref: '#/components/schemas/PmoContractorCheck'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1531
+# arc20-order: 1534
   /pmo/alerts:
     get:
       tags: [pmo]
@@ -3672,7 +3672,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1966
+# arc20-order: 1969
   /pmo/governance/business-cases:
     get:
       tags: [pmo]
@@ -3705,7 +3705,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1967
+# arc20-order: 1970
   /pmo/governance/appraise:
     post:
       tags: [pmo]
@@ -3725,7 +3725,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1968
+# arc20-order: 1971
   /pmo/governance/readiness:
     get:
       tags: [pmo]
@@ -3758,7 +3758,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1969
+# arc20-order: 1972
   /pmo/governance/gate-assurance:
     get:
       tags: [pmo]
@@ -3791,7 +3791,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1970
+# arc20-order: 1973
   /pmo/governance/decisions:
     get:
       tags: [pmo]
@@ -3824,7 +3824,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1971
+# arc20-order: 1974
   /pmo/governance/workforce:
     get:
       tags: [pmo]
@@ -3857,7 +3857,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1972
+# arc20-order: 1975
   /pmo/governance/goals-alignment:
     get:
       tags: [pmo]
@@ -3872,7 +3872,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1973
+# arc20-order: 1976
   /pmo/governance/reprioritization:
     get:
       tags: [pmo]
@@ -3905,7 +3905,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1974
+# arc20-order: 1977
   /pmo/governance/reprioritization/{id}/decide:
     post:
       parameters:
@@ -3930,7 +3930,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1977
+# arc20-order: 1980
   /pmo/rollout-plans:
     get:
       tags: [pmo]
@@ -3945,7 +3945,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1978
+# arc20-order: 1981
   /pmo/rollout-plans/import:
     post:
       tags: [pmo]
@@ -3965,7 +3965,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1979
+# arc20-order: 1982
   /pmo/rollout-plans/ai-draft:
     post:
       tags: [pmo]
@@ -3985,7 +3985,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1980
+# arc20-order: 1983
   /pmo/rollout-plans/metrics:
     get:
       tags: [pmo]
@@ -4000,7 +4000,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1981
+# arc20-order: 1984
   /pmo/rollout-plans/{id}:
     get:
       parameters:
@@ -4020,7 +4020,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1982
+# arc20-order: 1985
   /pmo/rollout-plans/{id}/preview:
     post:
       parameters:
@@ -4045,7 +4045,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1983
+# arc20-order: 1986
   /pmo/rollout-plans/{id}/decide:
     post:
       parameters:
@@ -4070,7 +4070,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1984
+# arc20-order: 1987
   /pmo/rollout-plans/{id}/apply:
     post:
       parameters:
@@ -4095,7 +4095,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2065
+# arc20-order: 2068
   /pmo/plc-foundation/surface:
     get:
       tags: [pmo]
@@ -4106,7 +4106,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2066
+# arc20-order: 2069
   /pmo/plc-foundation/settings:
     get:
       tags: [pmo]
@@ -4128,7 +4128,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2067
+# arc20-order: 2070
   /pmo/plc-foundation/settings/rollback:
     post:
       tags: [pmo]
@@ -4141,7 +4141,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2068
+# arc20-order: 2071
   /pmo/plc-foundation/settings/export:
     get:
       tags: [pmo]
@@ -4152,7 +4152,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2069
+# arc20-order: 2072
   /pmo/plc-foundation/records:
     get:
       tags: [pmo]
@@ -4174,7 +4174,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2070
+# arc20-order: 2073
   /pmo/plc-foundation/records/{id}/transition:
     post:
       tags: [pmo]
@@ -4190,7 +4190,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2071
+# arc20-order: 2074
   /pmo/plc-foundation/tick:
     post:
       tags: [pmo]
@@ -4203,7 +4203,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2072
+# arc20-order: 2075
   /pmo/plc-foundation/run:
     post:
       tags: [pmo]
@@ -4216,7 +4216,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2073
+# arc20-order: 2076
   /pmo/plc-creation/surface:
     get:
       tags: [pmo]
@@ -4227,7 +4227,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2074
+# arc20-order: 2077
   /pmo/plc-creation/settings:
     get:
       tags: [pmo]
@@ -4249,7 +4249,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2075
+# arc20-order: 2078
   /pmo/plc-creation/settings/rollback:
     post:
       tags: [pmo]
@@ -4262,7 +4262,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2076
+# arc20-order: 2079
   /pmo/plc-creation/settings/export:
     get:
       tags: [pmo]
@@ -4273,7 +4273,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2077
+# arc20-order: 2080
   /pmo/plc-creation/records:
     get:
       tags: [pmo]
@@ -4295,7 +4295,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2078
+# arc20-order: 2081
   /pmo/plc-creation/records/{id}/transition:
     post:
       tags: [pmo]
@@ -4311,7 +4311,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2079
+# arc20-order: 2082
   /pmo/plc-creation/tick:
     post:
       tags: [pmo]
@@ -4324,7 +4324,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2080
+# arc20-order: 2083
   /pmo/plc-creation/run:
     post:
       tags: [pmo]
@@ -4337,7 +4337,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2081
+# arc20-order: 2084
   /pmo/plc-creation/initiation/users:
     get:
       tags: [pmo]
@@ -4348,7 +4348,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2082
+# arc20-order: 2085
   /pmo/plc-creation/initiation/dashboard:
     get:
       tags: [pmo]
@@ -4359,7 +4359,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2083
+# arc20-order: 2086
   /pmo/plc-creation/initiation/packages:
     get:
       tags: [pmo]
@@ -4381,7 +4381,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2084
+# arc20-order: 2087
   /pmo/plc-creation/initiation/packages/{id}:
     get:
       tags: [pmo]
@@ -4395,7 +4395,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2085
+# arc20-order: 2088
   /pmo/plc-creation/initiation/packages/{id}/submit:
     post:
       tags: [pmo]
@@ -4411,7 +4411,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2086
+# arc20-order: 2089
   /pmo/plc-creation/initiation/packages/{id}/decide:
     post:
       tags: [pmo]
@@ -4427,7 +4427,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2087
+# arc20-order: 2090
   /pmo/plc-creation/initiation/packages/{id}/activate:
     post:
       tags: [pmo]
@@ -4443,7 +4443,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2088
+# arc20-order: 2091
   /pmo/plc-creation/relations/link:
     post:
       tags: [pmo]
@@ -4457,7 +4457,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2089
+# arc20-order: 2092
   /pmo/plc-creation/gate-decisions:
     post:
       tags: [pmo]
@@ -4471,7 +4471,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2090
+# arc20-order: 2093
   /pmo/plc-creation/gate-decisions/{id}/redeliver:
     post:
       tags: [pmo]
@@ -4486,7 +4486,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2091
+# arc20-order: 2094
   /pmo/plc-creation/initiation/packages/{id}/steering-vote:
     post:
       tags: [pmo]
@@ -4502,7 +4502,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2092
+# arc20-order: 2095
   /pmo/plc-creation/initiation/packages/{id}/steering-meetings:
     post:
       tags: [pmo]
@@ -4518,7 +4518,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2093
+# arc20-order: 2096
   /pmo/plc-creation/initiation/packages/{id}/exception-escalate:
     post:
       tags: [pmo]
@@ -4534,7 +4534,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2094
+# arc20-order: 2097
   /pmo/plc-creation/initiation/packages/{id}/steering-decide:
     post:
       tags: [pmo]
@@ -4550,7 +4550,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2095
+# arc20-order: 2098
   /pmo/plc-creation/initiation/packages/{id}/ai-drafts:
     post:
       tags: [pmo]
@@ -4566,7 +4566,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2096
+# arc20-order: 2099
   /pmo/plc-creation/initiation/ai-drafts/{id}/apply:
     post:
       tags: [pmo]
@@ -4582,7 +4582,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2097
+# arc20-order: 2100
   /pmo/plc-creation/initiation/packages/{id}/dissolve:
     post:
       tags: [pmo]
@@ -4598,7 +4598,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2098
+# arc20-order: 2101
   /pmo/plc-creation/initiation/tick:
     post:
       tags: [pmo]
@@ -4611,7 +4611,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2115
+# arc20-order: 2118
   /pmo/pmo14/surface:
     get:
       tags: [pmo]
@@ -4624,7 +4624,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2116
+# arc20-order: 2119
   /pmo/pmo14/settings:
     get:
       tags: [pmo]
@@ -4648,7 +4648,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2117
+# arc20-order: 2120
   /pmo/pmo14/settings/rollback:
     post:
       tags: [pmo]
@@ -4661,7 +4661,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2118
+# arc20-order: 2121
   /pmo/pmo14/settings/export:
     get:
       tags: [pmo]
@@ -4674,7 +4674,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2119
+# arc20-order: 2122
   /pmo/pmo14/records:
     get:
       tags: [pmo]
@@ -4700,7 +4700,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2120
+# arc20-order: 2123
   /pmo/pmo14/records/{id}/transition:
     post:
       tags: [pmo]
@@ -4716,7 +4716,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2121
+# arc20-order: 2124
   /pmo/pmo14/tick:
     post:
       tags: [pmo]
@@ -4727,7 +4727,7 @@
         '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2122
+# arc20-order: 2125
   /pmo/pmo14/run:
     post:
       tags: [pmo]
@@ -4740,7 +4740,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2123
+# arc20-order: 2126
   /pmo/wbs21/surface:
     get:
       tags: [pmo]
@@ -4751,7 +4751,7 @@
         '200': {description: 'Surface with stored settings, scope, grants and typed operations'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2124
+# arc20-order: 2127
   /pmo/wbs21/settings:
     get:
       tags: [pmo]
@@ -4772,7 +4772,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2125
+# arc20-order: 2128
   /pmo/wbs21/settings/rollback:
     post:
       tags: [pmo]
@@ -4784,7 +4784,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2126
+# arc20-order: 2129
   /pmo/wbs21/settings/export:
     get:
       tags: [pmo]
@@ -4795,7 +4795,7 @@
         '200': {description: 'Exported settings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2127
+# arc20-order: 2130
   /pmo/wbs21/records:
     get:
       tags: [pmo]
@@ -4816,7 +4816,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2128
+# arc20-order: 2131
   /pmo/wbs21/records/{id}/transition:
     post:
       tags: [pmo]
@@ -4831,7 +4831,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2129
+# arc20-order: 2132
   /pmo/wbs21/tick:
     post:
       tags: [pmo]
@@ -4842,7 +4842,7 @@
         '200': {description: 'Tick result'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2130
+# arc20-order: 2133
   /pmo/wbs21/run:
     post:
       tags: [pmo]
@@ -4870,7 +4870,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2206
+# arc20-order: 2209
   /pmo/risks/plc/initiation-assessment:
     post:
       tags:
@@ -5270,7 +5270,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2207
+# arc20-order: 2210
   /pmo/risks/plc/initiation-ai-draft:
     post:
       tags:
@@ -5445,7 +5445,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2208
+# arc20-order: 2211
   /pmo/risks/plc/initiation-ai-drafts:
     post:
       tags:
@@ -5927,7 +5927,7 @@
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-# arc20-order: 2209
+# arc20-order: 2212
   /pmo/risks/plc/initiation-ai-drafts/{id}:
     get:
       tags:
@@ -6094,7 +6094,7 @@
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-# arc20-order: 2210
+# arc20-order: 2213
   /pmo/risks/plc/initiation-ai-drafts/{id}/transition:
     post:
       tags:
@@ -6291,7 +6291,7 @@
           $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2211
+# arc20-order: 2214
   /pmo/risks/plc/roles:
     post:
       tags:
@@ -6477,7 +6477,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2212
+# arc20-order: 2215
   /pmo/risks/plc/gate-assessment:
     post:
       tags:
@@ -6734,7 +6734,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2213
+# arc20-order: 2216
   /pmo/risks/plc/realise-preview:
     post:
       tags:
@@ -6931,7 +6931,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2214
+# arc20-order: 2217
   /pmo/risks/plc/close-preview:
     post:
       tags:
@@ -7093,7 +7093,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2215
+# arc20-order: 2218
   /pmo/risks/plc/ai-proposal:
     post:
       tags:
@@ -7207,7 +7207,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2216
+# arc20-order: 2219
   /pmo/risks/plc/settings:
     get:
       tags:
@@ -7255,7 +7255,7 @@
           $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2217
+# arc20-order: 2220
   /pmo/risks/plc/links:
     get:
       tags:
@@ -7313,7 +7313,7 @@
           $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2218
+# arc20-order: 2221
   /pmo/risks/plc/register-bind:
     post:
       tags:
@@ -7345,7 +7345,7 @@
           $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2219
+# arc20-order: 2222
   /pmo/risks/plc/realise:
     post:
       tags:
@@ -7377,7 +7377,7 @@
           $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2220
+# arc20-order: 2223
   /pmo/risks/plc/close:
     post:
       tags:
@@ -7409,7 +7409,7 @@
           $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2221
+# arc20-order: 2224
   /pmo/risks/plc/exceptions:
     post:
       tags:
@@ -7437,7 +7437,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2222
+# arc20-order: 2225
   /pmo/risks/appetite/settings:
     get:
       tags:
@@ -7633,7 +7633,7 @@
           $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2223
+# arc20-order: 2226
   /pmo/risks/appetite:
     get:
       tags:
@@ -7827,7 +7827,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2224
+# arc20-order: 2227
   /pmo/risk-appetite/{kind}:
     post:
       tags:
@@ -8031,7 +8031,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2225
+# arc20-order: 2228
   /pmo/risks/appetite/check:
     get:
       tags:
@@ -8114,7 +8114,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2226
+# arc20-order: 2229
   /pmo/risks/aggregation:
     get:
       tags:
@@ -8153,7 +8153,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2227
+# arc20-order: 2230
   /pmo/risks/exposure-trend:
     get:
       tags:
@@ -8192,7 +8192,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2228
+# arc20-order: 2231
   /pmo/risks/exposure-snapshots:
     post:
       tags:
@@ -8219,7 +8219,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2229
+# arc20-order: 2232
   /pmo/risks/settings:
     get:
       tags:
@@ -8265,7 +8265,7 @@
           $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2230
+# arc20-order: 2233
   /pmo/risks/{risk_id}/responses:
     get:
       tags:
@@ -8335,7 +8335,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2231
+# arc20-order: 2234
   /pmo/risk-responses/{response_id}:
     patch:
       tags:
@@ -8373,7 +8373,7 @@
           $ref: '#/components/responses/PreconditionFailed'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2233
+# arc20-order: 2236
   /pmo/risks/predictive:
     get:
       tags:
@@ -8503,7 +8503,7 @@
                 - forecast
                 - points
                 - health
-# arc20-order: 2234
+# arc20-order: 2237
   /pmo/control-tower:
     get:
       tags:
@@ -8768,7 +8768,7 @@
                     type: string
                   updated_at:
                     type: string
-# arc20-order: 2235
+# arc20-order: 2238
   /pmo/control-tower/{id}/{action}:
     post:
       parameters:
@@ -8885,7 +8885,7 @@
                     type: string
                   updated_at:
                     type: string
-# arc20-order: 2239
+# arc20-order: 2242
   /pmo/exports/site-package:
     post:
       tags: [exports]
@@ -8911,7 +8911,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 2240
+# arc20-order: 2243
   /pmo/exports/bulk:
     post:
       tags: [exports]
@@ -8937,7 +8937,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 2241
+# arc20-order: 2244
   /pmo/exports:
     get:
       tags: [exports]
@@ -8959,7 +8959,7 @@
                     properties:
                       items: {type: array, items: {$ref: '#/components/schemas/PmoExportJob'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 2242 blank-after: 1
+# arc20-order: 2245 blank-after: 1
   /pmo/exports/{id}/download:
     get:
       tags: [exports]
@@ -8981,7 +8981,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '410': {$ref: '#/components/responses/Gone'}
-# arc20-order: 2381
+# arc20-order: 2384
   /pmo/initiation-resource-drafts/initiation-ai-drafts:
     get:
       tags: [pmo]
@@ -9011,7 +9011,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2382
+# arc20-order: 2385
   /pmo/initiation-resource-drafts/initiation-ai-drafts/{id}:
     get:
       tags: [pmo]
@@ -9029,7 +9029,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2383
+# arc20-order: 2386
   /pmo/initiation-resource-drafts/initiation-ai-drafts/{id}/transition:
     post:
       tags: [pmo]
@@ -9047,7 +9047,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2384
+# arc20-order: 2387
   /pmo/metrics/telecom/assess:
     post:
       tags: [pmo]
@@ -9063,7 +9063,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2385
+# arc20-order: 2388
   /pmo/settings/perf57/records:
     get:
       tags: [pmo]
@@ -9093,7 +9093,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2386
+# arc20-order: 2389
   /pmo/settings/perf57/records/{id}/transition:
     post:
       tags: [pmo]
@@ -9111,7 +9111,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2387
+# arc20-order: 2390
   /pmo/settings/perf57/run:
     post:
       tags: [pmo]
@@ -9127,7 +9127,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2388
+# arc20-order: 2391
   /pmo/settings/perf57/settings:
     get:
       tags: [pmo]
@@ -9157,7 +9157,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2389
+# arc20-order: 2392
   /pmo/settings/perf57/settings/export:
     get:
       tags: [pmo]
@@ -9173,7 +9173,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2390
+# arc20-order: 2393
   /pmo/settings/perf57/settings/rollback:
     post:
       tags: [pmo]
@@ -9189,7 +9189,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2391
+# arc20-order: 2394
   /pmo/settings/perf57/surface:
     get:
       tags: [pmo]
@@ -9205,7 +9205,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2392
+# arc20-order: 2395
   /pmo/settings/perf57/tick:
     post:
       tags: [pmo]
@@ -9221,7 +9221,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2461 blank-after: 1
+# arc20-order: 2464 blank-after: 1
   /pmo/dashboards/hubs/settings:
     get:
       operationId: getPmoHubDashboardSettings
@@ -9245,7 +9245,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
-# arc20-order: 2508
+# arc20-order: 2511
   /pmo/gate-executions:
     get:
       tags: [pmo]
@@ -9257,7 +9257,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2509
+# arc20-order: 2512
   /pmo/governance/authority-route:
     get:
       tags: [pmo]
@@ -9269,7 +9269,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2510 blank-after: 1
+# arc20-order: 2513 blank-after: 1
   /pmo/governance/owner-map:
     get:
       tags: [pmo]
@@ -9281,7 +9281,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2654
+# arc20-order: 2657
   /pmo/demands/intake-capacity:
     get:
       tags: [pmo]
@@ -9293,7 +9293,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2655
+# arc20-order: 2658
   /pmo/demands/project-queue:
     get:
       tags: [pmo]
@@ -9305,7 +9305,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2656
+# arc20-order: 2659
   /pmo/stage-gates/presets:
     get:
       tags: [pmo]
@@ -9317,7 +9317,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2672
+# arc20-order: 2675
   /pmo/demands/{id}/create-project:
     post:
       tags: [pmo]

@@ -1,4 +1,4 @@
-# arc20-order: 1870
+# arc20-order: 1873
   /labels:
     get:
       tags: [labels]
@@ -35,7 +35,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1871
+# arc20-order: 1874
   /labels/links:
     get:
       tags: [labels]
@@ -67,7 +67,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1872
+# arc20-order: 1875
   /labels/{id}:
     patch:
       tags: [labels]
@@ -91,7 +91,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1873
+# arc20-order: 1876
   /labels/{id}/archive:
     post:
       tags: [labels]
@@ -108,7 +108,7 @@
               schema: {$ref: '#/components/schemas/Label'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1874
+# arc20-order: 1877
   /labels/{id}/assign:
     post:
       tags:
@@ -171,7 +171,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 1875
+# arc20-order: 1878
   /labels/{id}/unassign:
     post:
       tags:

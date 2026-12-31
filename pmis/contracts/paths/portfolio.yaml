@@ -1,4 +1,4 @@
-# arc20-order: 1315
+# arc20-order: 1318
   /portfolio/insight:
     get:
       tags: [settings]
@@ -16,7 +16,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1316
+# arc20-order: 1319
   /portfolio/insight/stakeholder-engagement:
     get:
       tags: [settings]
@@ -33,7 +33,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1317
+# arc20-order: 1320
   /portfolio/insight/benchmark:
     get:
       tags: [settings]
@@ -54,7 +54,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1318
+# arc20-order: 1321
   /portfolio/insight/capability-map:
     get:
       tags: [settings]
@@ -71,7 +71,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1319
+# arc20-order: 1322
   /portfolio/insight/contractor-360:
     get:
       tags: [settings]
@@ -88,7 +88,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1320
+# arc20-order: 1323
   /portfolio/insight/coverage-layer:
     get:
       tags: [settings]
@@ -105,7 +105,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1321
+# arc20-order: 1324
   /portfolio/insight/lessons:
     get:
       tags: [settings]
@@ -126,7 +126,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1322
+# arc20-order: 1325
   /portfolio/insight/{kind}:
     post:
       tags: [settings]
@@ -174,7 +174,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1485
+# arc20-order: 1488
   /portfolio/rollup:
     get:
       tags: [dashboard]
@@ -199,7 +199,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2393
+# arc20-order: 2396
   /portfolio/insight/assess:
     post:
       tags: [portfolios]

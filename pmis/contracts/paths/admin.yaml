@@ -1048,7 +1048,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1748
+# arc20-order: 1751
   /admin/voice-notes/purge:
     post:
       tags: [voice]
@@ -1079,7 +1079,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2274
+# arc20-order: 2277
   /admin/attendance/field-link/config:
     get:
       tags: [attendance]
@@ -1110,7 +1110,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2275
+# arc20-order: 2278
   /admin/attendance/distance-report:
     get:
       tags: [attendance]
@@ -1126,7 +1126,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2276
+# arc20-order: 2279
   /admin/attendance/distance-report.csv:
     get:
       tags: [attendance]
@@ -1142,7 +1142,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2277
+# arc20-order: 2280
   /admin/attendance/field-dashboard:
     get:
       tags: [attendance]
@@ -1153,7 +1153,7 @@
         '200': { description: Today., content: { application/json: { schema: {$ref: '#/components/schemas/AttendanceFieldDashboard'} } } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2278
+# arc20-order: 2281
   /admin/attendance/field-ask-draft:
     post:
       tags: [attendance]

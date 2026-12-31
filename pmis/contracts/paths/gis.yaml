@@ -1,4 +1,4 @@
-# arc20-order: 2243
+# arc20-order: 2246
   /gis/overview:
     get:
       tags: [gis]
@@ -14,7 +14,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2244
+# arc20-order: 2247
   /gis/networks:
     post:
       tags: [gis]
@@ -34,7 +34,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2245
+# arc20-order: 2248
   /gis/networks/{id}:
     put:
       tags: [gis]
@@ -55,7 +55,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2246
+# arc20-order: 2249
   /gis/networks/{id}/sites:
     post:
       tags: [gis]
@@ -76,7 +76,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2247
+# arc20-order: 2250
   /gis/networks/{id}/sites/{siteId}:
     delete:
       tags: [gis]
@@ -92,7 +92,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2248
+# arc20-order: 2251
   /gis/layers:
     put:
       tags: [gis]
@@ -112,7 +112,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2249
+# arc20-order: 2252
   /gis/route:
     get:
       tags: [gis]
@@ -128,7 +128,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2250
+# arc20-order: 2253
   /gis/field-collections:
     post:
       tags: [gis]
@@ -162,7 +162,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2251
+# arc20-order: 2254
   /gis/field-collections/{id}/review:
     post:
       tags: [gis]
@@ -183,7 +183,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2252
+# arc20-order: 2255
   /gis/report:
     get:
       tags: [gis]
@@ -199,7 +199,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2253
+# arc20-order: 2256
   /gis/ai-drafts:
     post:
       tags: [gis]
@@ -219,7 +219,7 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2254
+# arc20-order: 2257
   /gis/ai-drafts/{id}/decide:
     post:
       tags: [gis]

@@ -558,7 +558,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1741
+# arc20-order: 1744
   /sites/{site_id}/snags:
     parameters:
     - {$ref: '#/components/parameters/SiteId'}
@@ -621,7 +621,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1766
+# arc20-order: 1769
   /sites/{site_id}/follow:
     parameters:
     - {$ref: '#/components/parameters/SiteId'}
@@ -650,7 +650,7 @@
         '204': {description: Not following (also when it was not followed).}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1794
+# arc20-order: 1797
   /sites/{site_id}/stage-times:
     parameters:
     - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -669,7 +669,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1802
+# arc20-order: 1805
   /sites/{site_id}/weekly-status-draft:
     get:
       tags: [status-updates]
@@ -687,7 +687,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2262
+# arc20-order: 2265
   /sites/{site_id}/field-forms/qc-report:
     get:
       tags: [sites]
@@ -708,7 +708,7 @@
               schema: { type: object, additionalProperties: true }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2500
+# arc20-order: 2503
   /sites/{id}/what-if/scenarios:
     get:
       tags: [sites]
@@ -729,7 +729,7 @@
         '200': { description: Saved scenario with base/scenario finish and shift. }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 2501
+# arc20-order: 2504
   /sites/what-if/scenarios/{id}/compare:
     get:
       tags: [sites]
@@ -740,7 +740,7 @@
       responses:
         '200': { description: 'Current vs scenario dates with stale flags, insight adapters fed server-side by what_if_insight_inputs (raw inputs never returned) and four proposal-only AI drafts.' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2502
+# arc20-order: 2505
   /sites/what-if/scenarios/{a}/compare-ab/{b}:
     get:
       tags: [sites]
@@ -753,7 +753,7 @@
       responses:
         '200': { description: 'A/B card with finish-shift, moved and stale deltas and six adapters.' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2503
+# arc20-order: 2506
   /sites/what-if/scenarios/{id}/simulations:
     post:
       tags: [sites]
@@ -765,7 +765,7 @@
         '200': { description: 'Simulated compare card with insights (adapters and AI drafts as on compare).' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
-# arc20-order: 2504
+# arc20-order: 2507
   /sites/what-if/scenarios/{id}/decide:
     post:
       tags: [sites]
@@ -777,7 +777,7 @@
         '200': { description: Decided scenario. }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
-# arc20-order: 2505
+# arc20-order: 2508
   /sites/what-if/scenarios/{id}/apply:
     post:
       tags: [sites]
@@ -788,7 +788,7 @@
       responses:
         '200': { description: Applied scenario with stages moved. }
         '409': { $ref: '#/components/responses/Conflict' }
-# arc20-order: 2506
+# arc20-order: 2509
   /sites/what-if/scenarios/{id}/hide:
     post:
       tags: [sites]
@@ -799,7 +799,7 @@
       responses:
         '200': { description: Hidden acknowledgement. }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2507 blank-after: 1
+# arc20-order: 2510 blank-after: 1
   /sites/what-if/completion:
     get:
       tags: [sites]

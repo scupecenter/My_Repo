@@ -1,4 +1,4 @@
-# arc20-order: 2647
+# arc20-order: 2650
   /launch-scenarios:
     get:
       tags: [launch-scenarios]
@@ -23,7 +23,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2648
+# arc20-order: 2651
   /launch-scenarios/compare:
     get:
       tags: [launch-scenarios]
@@ -35,7 +35,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2649
+# arc20-order: 2652
   /launch-scenarios/wave-readiness:
     get:
       tags: [launch-scenarios]
@@ -47,7 +47,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2668
+# arc20-order: 2671
   /launch-scenarios/{code}/approve:
     post:
       tags: [launch-scenarios]
@@ -67,7 +67,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2669
+# arc20-order: 2672
   /launch-scenarios/{code}/promote:
     post:
       tags: [launch-scenarios]

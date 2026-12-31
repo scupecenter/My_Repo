@@ -1,4 +1,4 @@
-# arc20-order: 1743
+# arc20-order: 1746
   /voice-notes/config:
     get:
       tags: [voice]
@@ -36,7 +36,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1744
+# arc20-order: 1747
   /voice-notes:
     get:
       tags: [voice]
@@ -84,7 +84,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1745
+# arc20-order: 1748
   /voice-notes/{id}/audio:
     parameters:
     - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -99,7 +99,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '416': { description: The range cannot be served. }
-# arc20-order: 1746
+# arc20-order: 1749
   /voice-notes/{id}/transcript:
     parameters:
     - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -128,7 +128,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1747
+# arc20-order: 1750
   /voice-notes/{id}/withdraw:
     parameters:
     - { name: id, in: path, required: true, schema: { type: string, format: uuid } }

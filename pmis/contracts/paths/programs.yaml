@@ -1,0 +1,250 @@
+# arc20-order: 1136
+  /programs:
+    get:
+      tags: [programs]
+      operationId: listPrograms
+      summary: Programs visible to the caller (MRG-05, 202612311200)
+      x-db-path: programs_json
+      responses:
+        '200': {description: Programs., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [programs]
+      operationId: createProgram
+      summary: Create a program (MRG-05, 202612311200)
+      x-db-path: program_save
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2685
+  /programs/portfolio/{portfolioId}/rollup:
+    get:
+      tags: [programs]
+      operationId: getProgramsPortfolioPortfolioidRollup
+      summary: Portfolio rollup (/programs/portfolio/{portfolioId}/rollup)
+      parameters:
+        - name: portfolioId
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2686
+  /programs/{id}:
+    get:
+      tags: [programs]
+      operationId: getProgramsId
+      summary: Get (/programs/{id})
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [programs]
+      operationId: putProgramsId
+      summary: Update (/programs/{id})
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2687
+  /programs/{id}/scope:
+    get:
+      tags: [programs]
+      operationId: getProgramsIdScope
+      summary: Scope (/programs/{id}/scope)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2688
+  /programs/assignment-scope:
+    post:
+      tags: [programs]
+      operationId: postProgramsAssignmentScope
+      summary: Assignment scope (/programs/assignment-scope)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2689
+  /programs/{id}/escalate:
+    post:
+      tags: [programs]
+      operationId: postProgramsIdEscalate
+      summary: Escalate (/programs/{id}/escalate)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2690
+  /programs/{id}/projects:
+    post:
+      tags: [programs]
+      operationId: postProgramsIdProjects
+      summary: Attach (/programs/{id}/projects)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2691 blank-after: 1
+  /programs/{id}/projects/remove:
+    post:
+      tags: [programs]
+      operationId: postProgramsIdProjectsRemove
+      summary: Detach (/programs/{id}/projects/remove)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2692
+  /programs/portfolio:
+    get:
+      tags: [programs]
+      operationId: getProgramsPortfolio
+      summary: Leadership portfolio view, projects counted once (MRG-05, 202612312359)
+      x-db-path: programs_portfolio_json
+      responses:
+        '200': {description: Portfolio view., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2693
+  /programs/{id}/dashboard:
+    get:
+      tags: [programs]
+      operationId: getProgramDashboard
+      summary: Programme dashboard, own programme only (MRG-05, 202612312359)
+      x-db-path: program_dashboard_json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: Dashboard., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2694
+  /programs/{id}/platform-scope:
+    get:
+      tags: [programs]
+      operationId: getProgramPlatformScope
+      summary: Programme platform scope descriptor (MRG-05, 202612312359)
+      x-db-path: program_scope_json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: Scope., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2695
+  /programs/{id}/escalations:
+    post:
+      tags: [programs]
+      operationId: postProgramEscalation
+      summary: Steering escalation stamped scope_type program (MRG-05, 202612312359)
+      x-db-path: program_steering_escalate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Escalated., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2696
+  /programs/{id}/projects/{projectId}/unlink:
+    post:
+      tags: [programs]
+      operationId: postProgramProjectUnlink
+      summary: Unlink project, link row only (MRG-05, 202612312359)
+      x-db-path: program_project_detach
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: projectId
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Unlinked., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

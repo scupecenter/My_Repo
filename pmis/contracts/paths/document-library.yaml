@@ -32,7 +32,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1651
+# arc20-order: 1654
   /document-library:
     get:
       tags: [document-library]
@@ -91,7 +91,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1652
+# arc20-order: 1655
   /document-library/{doc_type_id}:
     parameters:
     - {$ref: '#/components/parameters/DocTypeId'}
@@ -139,7 +139,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1653
+# arc20-order: 1656
   /document-library/{doc_type_id}/publish:
     parameters:
     - {$ref: '#/components/parameters/DocTypeId'}
@@ -170,7 +170,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1654
+# arc20-order: 1657
   /document-library/{doc_type_id}/versions:
     parameters:
     - {$ref: '#/components/parameters/DocTypeId'}
@@ -192,7 +192,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1655
+# arc20-order: 1658
   /document-library/{doc_type_id}/blank-form:
     parameters:
     - {$ref: '#/components/parameters/DocTypeId'}

@@ -1,4 +1,4 @@
-# arc20-order: 1182
+# arc20-order: 1185
   /connect-mobile/interface:
     get:
       tags: [notifications]
@@ -91,7 +91,7 @@
                       enabled: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1183
+# arc20-order: 1186
   /connect-mobile/push/register:
     post:
       tags: [notifications]
@@ -126,7 +126,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1184
+# arc20-order: 1187
   /connect-mobile/push/unregister:
     post:
       tags: [notifications]
@@ -160,7 +160,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1185
+# arc20-order: 1188
   /connect-mobile/devices:
     get:
       tags: [notifications]
@@ -183,7 +183,7 @@
                     items: {$ref: '#/components/schemas/ConnectMobileDevice'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1186
+# arc20-order: 1189
   /connect-mobile/app-releases:
     get:
       tags: [notifications]
@@ -222,7 +222,7 @@
                         enabled: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1187
+# arc20-order: 1190
   /connect-mobile/sync/actions:
     post:
       tags: [me]
@@ -272,7 +272,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1195
+# arc20-order: 1198
   /connect-mobile/build-inventory:
     post:
       tags: [settings]
@@ -306,7 +306,7 @@
               schema: {type: object}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1197
+# arc20-order: 1200
   /connect-mobile/build-release:
     post:
       tags: [settings]
@@ -336,7 +336,7 @@
               schema: {type: object}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1198
+# arc20-order: 1201
   /connect-mobile/app-releases/{platform}/download:
     parameters:
     - name: platform

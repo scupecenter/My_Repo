@@ -99,7 +99,7 @@
         '200': {description: Plan plus written count., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1762
+# arc20-order: 1765
   /notifications:
     get:
       tags: [notifications]
@@ -140,7 +140,7 @@
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1763
+# arc20-order: 1766
   /notifications/{notification_id}/read:
     parameters:
     - {$ref: '#/components/parameters/NotificationId'}
@@ -157,7 +157,7 @@
               schema: {$ref: '#/components/schemas/Notification'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1764
+# arc20-order: 1767
   /notifications/{notification_id}/unread:
     parameters:
     - {$ref: '#/components/parameters/NotificationId'}
@@ -174,7 +174,7 @@
               schema: {$ref: '#/components/schemas/Notification'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1765
+# arc20-order: 1768
   /notifications/{notification_id}/snooze:
     parameters:
     - {$ref: '#/components/parameters/NotificationId'}
@@ -202,7 +202,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1804
+# arc20-order: 1807
   /notifications/conflict-resolution:
     post:
       tags: [notifications]
@@ -252,7 +252,7 @@
                   dedupe_key: { type: string }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1805
+# arc20-order: 1808
   /notifications/read-all:
     post:
       tags: [notifications]
