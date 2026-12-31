@@ -278,7 +278,7 @@ function RuleProbe({ rule }: { rule: AutomationFlow }) {
 
 /** 999606 (AUTO-13/21): chain packs, unified run log with retry, all-rules counts, legacy converter. */
 function AutomationCore({ alertRules }: { alertRules: { id: string; code: string; kind: string; enabled: boolean }[] }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
   const toast = useToast();
   const [packs, setPacks] = useState<AutomationChainPack[] | null>(null);
@@ -359,12 +359,13 @@ function AutomationCore({ alertRules }: { alertRules: { id: string; code: string
       {runs && (
         <div data-testid="am-run-log">
           <p className="text-sm">{ar ? 'تخطي بسبب الشروط' : 'Skipped (conditions)'}: {skipped}</p>
+          <p className="text-xs text-mute">{t('automationFlows.run_log_failed_first')}</p>
           <ul className="space-y-1 text-xs">
             {runs.slice(0, 20).map((r, i) => (
               <li key={`${r.correlation_id ?? i}-${i}`} className="flex flex-wrap items-center gap-2">
                 <span className="font-mono">{r.kind}</span><span>{r.code ?? ''}</span>
                 <span>{r.status ?? ''}</span><span className="text-mute">{r.reason ?? r.detail ?? ''}</span>
-                {r.correlation_id && (r.kind === 'skip' || r.kind === 'outbox') && (
+                {r.correlation_id && (r.retryable || r.kind === 'skip' || r.kind === 'outbox') && (
                   <button className="btn" data-testid={`am-retry-${i}`} disabled={reason.trim().length < 3}
                     onClick={() => retryAutomationRun(r.correlation_id!, reason.trim())
                       .then(() => { toast(ar ? 'أُعيدت الجدولة' : 'Retry queued'); load(); }).catch(() => setErr(true))}>
