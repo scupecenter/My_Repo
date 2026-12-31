@@ -706,13 +706,21 @@
       operationId: getPmoBaselineStatus
       summary: The baseline and measurement status (0.15.9686)
       description: |
-        0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`).
+        0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`). With `?project_id=<uuid>` (202612310901) this same door returns only the project initiation orchestration readiness (PLC -> initiation plans -> WBS -> stage gates -> steering chain, missing links named, can_execute hard false, settings OFF by default; project membership or System Admin in the database door, no counters or settings on that read).
+      parameters:
+        - name: project_id
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
       responses:
         '200':
-          description: The status.
+          description: The status, or the orchestration readiness when project_id is given.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/PmoBaselineStatus'}
+              schema:
+                oneOf:
+                  - {$ref: '#/components/schemas/PmoBaselineStatus'}
+                  - {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 # arc20-order: 254

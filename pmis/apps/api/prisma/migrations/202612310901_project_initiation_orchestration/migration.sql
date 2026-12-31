@@ -470,6 +470,10 @@ CREATE OR REPLACE FUNCTION public.project_orchestration_emit(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE inserted boolean := false; emit jsonb; v_dedupe text;
 BEGIN
+  -- grant-gate: internal emit door; EXECUTE is revoked from PUBLIC below
+  -- and granted to sham_definer only, so only the orchestration trigger
+  -- functions in this migration can call it, and it writes only the
+  -- deduped automation Outbox row plus its audit marker.
   IF NOT (public.project_orchestration_settings() ->> 'enabled')::boolean THEN
     RETURN jsonb_build_object('status', 'disabled', 'event', p_event, 'can_execute', false);
   END IF;
@@ -519,6 +523,9 @@ DECLARE st jsonb := public.project_orchestration_settings();
   pkg public.plc22_initiation_packages%ROWTYPE; proj public.projects%ROWTYPE;
   v_code text; v_id uuid; plc_committee uuid;
 BEGIN
+  -- grant-gate: internal steering-shell door; EXECUTE is revoked from
+  -- PUBLIC below and granted to sham_definer only, so only the founding
+  -- chain trigger functions in this migration can call it.
   IF NOT ((st ->> 'enabled')::boolean AND (st ->> 'require_steering')::boolean) THEN
     RETURN NULL; END IF;
   SELECT * INTO pkg FROM public.plc22_initiation_packages WHERE id = p_package;
