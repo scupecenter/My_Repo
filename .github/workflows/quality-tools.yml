@@ -161,6 +161,12 @@ jobs:
           (cd pmis/apps/web && npm run gen:api)
           git diff --exit-code -- pmis/apps/web/src/api/schema.d.ts
 
+      # The 16 shared contract modules are generated into the API tree at
+      # install time (postinstall, skipped above with --ignore-scripts);
+      # without them Knip reports every import of them as unresolved.
+      - name: Generate shared contract copies for Knip
+        run: node pmis/tools/checks/sync-contracts-shared.mjs
+
       - name: Knip (unused files, exports, dependencies)
         working-directory: pmis/tools/quality
         run: npm run knip

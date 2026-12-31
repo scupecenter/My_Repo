@@ -115,8 +115,8 @@ const schema = z.object({
   INTEGRITY_MANIFEST_PATH: z.string().optional(),
   UPDATE_DESCRIPTOR_PATH: z.string().optional(),
   // ARC-21: public trust bundle path (trust-bundle.json, public keys only)
-  // and the explicit development/test REPLACE bypass flag. Production
-  // refuses an empty/REPLACE bundle and ignores the bypass flag.
+  // and the explicit development/test REPLACE bypass flag. A missing or
+  // empty bundle degrades health and refuses packages; it never blocks boot.
   TRUST_BUNDLE_PATH: z.string().optional(),
   ALLOW_REPLACE_TRUST_DEV: z.enum(['true', 'false']).optional(),
   // Dedicated Excel template signing secret and verify-only rotation keys:
@@ -369,10 +369,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       if (a && b && a === b) problems.push(`${purposeKeys[i]![0]} and ${purposeKeys[j]![0]} must be different keys (one purpose, one key)`);
     }
   }
-  // ARC-21 fail-closed boot gate (decision 806): production needs a public
-  // trust bundle with a currently active Ed25519 key; empty/REPLACE/revoked/
-  // expired refuses boot. Development/test bypass only with the explicit
-  // ALLOW_REPLACE_TRUST_DEV=true flag, which production ignores.
+  // ARC-21/RUN-01: parse the public trust bundle when configured. Missing,
+  // empty, REPLACE, revoked or expired state is reported through health and
+  // package verification; it is not a boot failure.
   let trustBundle: TrustBundle | null = null;
   if (v.TRUST_BUNDLE_PATH && v.TRUST_BUNDLE_PATH.trim() !== '') {
     try { trustBundle = parseTrustBundle(JSON.parse(readFileSync(v.TRUST_BUNDLE_PATH.trim(), 'utf8'))); }
@@ -435,15 +434,3 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
 
-/** SET-18: the environment list is generated from the schema above, so System
- *  health can never drift from what the server actually reads. Bootstrap-only
- *  values stay in the environment; operating values live in Settings. */
-export const ENV_SCHEMA_KEYS: string[] = Object.keys(schema.shape).sort();
-export const BOOTSTRAP_ENV_KEYS = [
-  'DATABASE_URL', 'PMIS_CONTEXT_KEY', 'FILE_ENC_KEY', 'STORAGE_PATH', 'PROCESS_ROLE',
-] as const;
-/** system.public_url (Settings) wins; the server value is the fallback. */
-export function resolvePublicUrl(settingsValue: unknown, config: AppConfig): string | undefined {
-  const fromSettings = typeof settingsValue === 'string' ? settingsValue.trim().replace(/\/+$/, '') : '';
-  return fromSettings || config.appBaseUrl;
-}

@@ -17,11 +17,14 @@ on:
       - 'pmis/tools/checks/check-mounted.mjs'
       - 'pmis/tools/checks/mounted-baseline.txt'
       - 'pmis/tools/checks/migrate-both-ways.sh'
+      - 'pmis/tools/checks/check-applied-migrations.mjs'
+      - 'pmis/tools/install/migration-checksums.sh'
       - '.github/workflows/mounted-docker-migrate.yml'
   schedule:
     - cron: '11 3 * * *'
   workflow_dispatch:
     inputs:
+      # checkov:skip=CKV_GHA_7: previous_ref is an intentional, documented input: it only selects which already-merged commit's migrations the ARC-05 upgrade path starts from. The validate step below fails closed unless it is a full 40-hex commit SHA that is an ancestor of HEAD, so it cannot inject shell, flags or foreign content; blank falls back to the push before-SHA or HEAD^. Removing it would remove the previous-release upgrade proof.
       previous_ref:
         description: 'Previous-release ref for migrate-both-ways (default: parent of HEAD)'
         required: false
@@ -79,6 +82,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # previous-release migrations are read from git history
+      - name: Validate previous_ref input (fail closed)
+        env:
+          PREVIOUS_REF: ${{ inputs.previous_ref }}
+        run: |
+          ref="${PREVIOUS_REF:-}"
+          if [ -n "$ref" ]; then
+            case "$ref" in
+              *[!0-9a-f]*|'') echo "::error::previous_ref must be a full lowercase 40-hex commit SHA"; exit 1 ;;
+            esac
+            test "${#ref}" -eq 40 || { echo "::error::previous_ref must be a full 40-hex commit SHA"; exit 1; }
+            git cat-file -e "${ref}^{commit}" || { echo "::error::previous_ref is not a commit in this repository"; exit 1; }
+            git merge-base --is-ancestor "$ref" HEAD || { echo "::error::previous_ref must be an ancestor of HEAD"; exit 1; }
+          fi
       - name: Extract previous-release migrations
         env:
           PREVIOUS_REF: ${{ inputs.previous_ref }}
@@ -91,8 +107,20 @@ jobs:
           ref="${ref:-HEAD^}"
           echo "previous release ref: $ref"
           mkdir -p /tmp/previous-migrations
-          git archive "$ref" pmis/apps/api/prisma/migrations | tar -x -C /tmp/previous-migrations --strip-components=4
-          ls /tmp/previous-migrations | grep -cE '^[0-9]' || true
+          git archive "$ref" pmis/apps/api/prisma/migrations | tar -x -C /tmp/previous-migrations --strip-components=5
+          count=$(find /tmp/previous-migrations -mindepth 2 -maxdepth 2 -name migration.sql | wc -l)
+          echo "previous migrations: $count"
+          test "$count" -gt 0 || { echo "::error::previous migrations folder is empty or wrongly extracted"; exit 1; }
+      - name: Applied-migration checksum guard (CORE-18)
+        env:
+          PREVIOUS_REF: ${{ inputs.previous_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          ref="${PREVIOUS_REF:-}"
+          if [ -z "$ref" ] && [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            ref="$BEFORE_SHA"
+          fi
+          node pmis/tools/checks/check-applied-migrations.mjs "${ref:-HEAD^}" HEAD
       - name: Start PostgreSQL 16 + pgvector (pinned image, as in ci.yml)
         run: |
           docker run -d --name migrate-both-postgres \

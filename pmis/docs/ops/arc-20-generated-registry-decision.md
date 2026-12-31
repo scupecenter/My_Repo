@@ -8,7 +8,7 @@ inside this carrier; it does not reopen the decision.
 - ARC-20 uses a generated registry as the phase 1 mechanism.
   `pmis/tools/checks/gen-modules.mjs` scans the area provider bundles and
   generates `pmis/apps/api/src/modules.generated.ts`
-  (`AREA_CONTROLLERS` / `AREA_PROVIDERS`). Its `--check` mode fails when the
+  (re-exporting every area bundle). Its `--check` mode fails when the
   generated file is stale, so the registry is regenerated, never hand-edited.
 - `app.module.ts` imports the area bundles from that one generated file.
   Mounting order is unchanged; per-area module restructuring is not part of
