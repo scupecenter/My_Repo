@@ -19,6 +19,7 @@ import { MoreMenu, PageHeader } from '@/components/PageHeader';
 import { DailyPlanPhotos } from '@/components/PhotoField';
 import { SavedViews } from '@/components/SavedViews';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
+import { FieldDispatchPanel } from '@/components/FieldDispatchPanel'; // FEAT-26
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { ColumnMenu, useTablePrefs } from '@/components/TableKit';
 import { displayAttrs } from '@/components/TableStandard';
@@ -178,6 +179,7 @@ export function DailyPlan() {
       </div>
 
       {plans.length > 0 && (
+      <FieldDispatchPanel />
         <ul className="flex flex-wrap gap-2" data-testid="daily-plan-regions">
           {plans.map((p) => (
             <li key={p.region_id} className="card flex items-center gap-2 px-3 py-1.5 text-sm" data-testid={`daily-plan-region-${p.region_id}`}>

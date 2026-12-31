@@ -86,6 +86,22 @@ export class GisController {
     return { rows };
   }
 
+  // FEAT-26 automatic field dispatch
+  @Get('dispatch/dashboard')
+  dispatchDashboard(@Auth() auth: AuthContext) {
+    return this.svc.dispatchDashboard(auth);
+  }
+  @Post('dispatch/runs') @HttpCode(200)
+  dispatchRun(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.dispatchRunSave(auth, body);
+  }
+  @Post('dispatch/runs/:id/evaluate') @HttpCode(200)
+  dispatchEvaluate(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.svc.dispatchEvaluate(auth, id, body); }
+  @Post('dispatch/proposals/:id/accept') @HttpCode(200)
+  dispatchAccept(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.svc.dispatchAccept(auth, id, body); }
+
   @Post('gis/ai-drafts')
   @HttpCode(201)
   aiDraft(@Auth() auth: AuthContext, @Body() body: unknown) {

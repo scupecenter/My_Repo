@@ -4,6 +4,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { parse } from '../common/zod';
 import { ProblemException } from '../common/problem';
+import { z } from 'zod'; // FEAT-26
 import { DbCallService } from '../db/db-call.service';
 import {
   gisAiDecideSchema, gisAiDraftSchema, gisAssignSchema, gisFieldCollectSchema,
@@ -149,5 +150,35 @@ export class GisService {
     await this.access.requireModuleView(auth, 'sites');
     const b = parse(gisAiDecideSchema, raw);
     return this.one(auth, Prisma.sql`SELECT gis_ai_draft_decide(${id}::uuid, ${b.state}::text) AS r`);
+  }
+
+  // ---- FEAT-26: automatic field dispatch ----
+  private dispatchBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  async dispatchDashboard(auth: AuthContext) {
+    await this.access.requireAnyModuleView(auth, ['sites', 'dashboard']);
+    return this.one(auth, Prisma.sql`SELECT dispatch_dashboard_json() AS r`);
+  }
+  async dispatchRunSave(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const [payload, reason] = this.dispatchBody(raw);
+    return this.one(auth, Prisma.sql`SELECT dispatch_run_save(
+      ${payload}::jsonb, ${reason}::text) AS r`);
+  }
+  async dispatchEvaluate(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const [, reason] = this.dispatchBody(raw);
+    return this.one(auth, Prisma.sql`SELECT dispatch_evaluate(
+      ${id}::uuid, ${reason}::text) AS r`);
+  }
+  async dispatchAccept(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const [, reason] = this.dispatchBody(raw);
+    return this.one(auth, Prisma.sql`SELECT dispatch_proposal_accept(
+      ${id}::uuid, ${reason}::text) AS r`);
   }
 }
