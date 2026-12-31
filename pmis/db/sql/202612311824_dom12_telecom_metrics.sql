@@ -10,6 +10,15 @@
 -- mapping.
 -- Mirror: prisma migration byte-identical. RESET: metric values DELETE.
 
+-- cost_per_on_air below sums the ledger by project_id: the column is a
+-- DOM-12 prerequisite here; FEAT-01 (sole owner, same_as DOM-20)
+-- populates it when posting a paid milestone.
+ALTER TABLE public.pmo_ledger_entries
+  ADD COLUMN IF NOT EXISTS project_id uuid
+    REFERENCES public.projects (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS pmo_ledger_entries_project
+  ON public.pmo_ledger_entries (project_id, entry_date DESC);
+
 ALTER TABLE public.pmo_metric_values ALTER COLUMN value DROP NOT NULL;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint
@@ -175,7 +184,7 @@ BEGIN
   END LOOP;
 
   -- cost_per_on_air: recognised cost / on-air actual; NULL when no cost.
-  -- DOM-12/20: the ledger carries project_id; recognised cost is the
+  -- DOM-12: the ledger carries project_id (FEAT-01 populates it); recognised cost is the
   -- ledger sum in scope, read directly with no hidden-error handler.
   SELECT sum(amount) INTO cost FROM public.pmo_ledger_entries
    WHERE project_id = ANY (visible);

@@ -75,9 +75,10 @@ export class PmoTailService {
     const id = parse(uuidSchema, rawId);
     const b = parse(z.object({ reason }).strict(), raw);
     const act = parse(z.enum(['approve', 'pay', 'close']), action);
-    // DOM-20: one door — transition and ledger posting are atomic inside
-    // payment_milestone_transition; no second call can report posted:true
-    // for a ledger row that does not exist.
+    // Ledger posting on pay is owned by FEAT-01 (same_as DOM-20): its
+    // carrier rewires this call to pmo_milestone_transition_and_post.
+    // No second posting call lives here, so nothing can report
+    // posted:true for a ledger row that does not exist.
     return this.one(Prisma.sql`SELECT payment_milestone_transition(${id}::uuid, ${act}::text, ${b.reason}::text) AS j`);
   }
 
