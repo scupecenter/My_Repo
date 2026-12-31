@@ -34,6 +34,23 @@ export class VoiceController {
     return this.tag(res, await this.svc.saveConfig(parseIfMatch(ifMatch), body));
   }
 
+  @Get('voice-notes/provider')
+  providerDashboard() {
+    return this.svc.providerDashboard();
+  }
+
+  @Post('voice-notes/config/test')
+  @HttpCode(200)
+  testProvider(@Body() body: unknown) {
+    return this.svc.testProvider(body);
+  }
+
+  @Post('voice-notes/:id/transcribe')
+  @HttpCode(200)
+  transcribe(@Param('id', new ParseUUIDPipe()) id: string, @Body() body: { reason?: string }) {
+    return this.svc.transcribe(id, body?.reason ?? 'transcribe voice note');
+  }
+
   @Get('voice-notes')
   list(@Query() q: unknown) {
     return this.svc.list(q);

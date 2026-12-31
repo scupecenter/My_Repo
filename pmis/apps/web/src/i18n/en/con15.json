@@ -1,0 +1,21 @@
+{
+  "con15": {
+    "title": "Speech provider (local / external)",
+    "note": "URL, model, sealed-key reference, language and data residency. The provider switch and external sending ship OFF in Settings; the key itself is never typed here.",
+    "url": "Provider URL",
+    "model": "Model",
+    "key_ref": "Sealed-key reference",
+    "language": "Provider language",
+    "residency": "Data residency",
+    "residency_in": "Audio stays in this installation",
+    "residency_external": "Audio may leave to the external provider",
+    "state": "Provider {{provider}} · model {{model}} · key {{key}} · residency {{residency}} · switch {{enabled}}",
+    "key_set": "set",
+    "key_unset": "not set",
+    "on": "on",
+    "off": "off",
+    "kpi": "Tests passed {{tests}} · transcribed {{done}} · failed {{failed}}",
+    "test": "Test with a short sample",
+    "test_ok": "Provider answered the sample."
+  }
+}

@@ -153,3 +153,31 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /voice-notes/provider:
+    get:
+      operationId: getVoiceProvider
+      summary: CON-15 provider state, run evidence and KPI for the Voice settings screen
+      responses:
+        '200': { description: Provider dashboard. }
+# arc20-order: 2681
+  /voice-notes/config/test:
+    post:
+      operationId: testVoiceProvider
+      summary: CON-15 test the local/external provider with a short sample
+      responses:
+        '200': { description: Provider answered. }
+        '422': { description: Provider gate refused or provider failed. }
+# arc20-order: 2682
+  /voice-notes/{id}/transcribe:
+    post:
+      operationId: transcribeVoiceNote
+      summary: CON-15 transcribe a saved voice note through the configured provider
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': { description: Note with transcript. }
+        '422': { description: Provider gate refused. }

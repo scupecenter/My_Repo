@@ -9,6 +9,9 @@ import { DoorService } from '../platform/db-door';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { sniffAudio } from './voice-sniff';
 import { APPROVED_VOICES, clampSpeechRate, generatedSpeechLabel, voiceUseGate } from './approved-voices';
+import { providerConfigOf, providerGate, sampleWav, transcribeWithProvider, validateProviderConfig, VOICE_TRANSCRIBE_JOB, type ProviderTransport } from './voice-provider';
+import { resolveWebhookUrl, requestPinnedHttpsBody } from '../integrations/pinned-https';
+import { DurableJobsService } from '../jobs/durable-jobs.service';
 
 type Json = Record<string, unknown>;
 
@@ -28,6 +31,11 @@ const configSchema = z
     dialect: z.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).optional(),
     tts_rate: z.number().min(0.5).max(2).optional(),
     provider: z.enum(['browser', 'local', 'external']).optional(),
+    provider_url: z.string().max(500).optional(),
+    provider_model: z.string().max(120).optional(),
+    provider_key_ref: z.string().max(120).optional(),
+    provider_language: z.string().max(12).optional(),
+    data_residency: z.enum(['in_country_only', 'external_allowed']).optional(),
     raw_retention_days: z.number().int().min(0).max(3650).optional(),
     emergency_stop: z.boolean().optional(),
     reason: z.string().min(3).max(500),
@@ -39,8 +47,13 @@ const reasonSchema = z.object({ reason: z.string().min(3).max(500) }).strict();
 /** Voice notes (migration 2520, contract 0.15.2520). The database decides every rule (setting, region, right, size, length); this carries the call and the audio. */
 @Injectable()
 export class VoiceService extends DoorService {
-  constructor(db: DbService, private readonly storage: StorageService) {
+  constructor(db: DbService, private readonly storage: StorageService, private readonly jobs: DurableJobsService) {
     super(db, { preconditionDetail: 'The settings changed since you read them. Reload and try again.' });
+    // CON-15: the durable transcription job; a saved note enqueues it when a server provider is on.
+    this.jobs.register(VOICE_TRANSCRIBE_JOB, async (job) => {
+      const noteId = String((job.payload as { note_id?: unknown }).note_id ?? '');
+      return this.transcribe(noteId, 'voice_transcribe job');
+    });
   }
 
   /** AI-14.06: the config carries the approved system-voice catalogue only (no cloning), the
@@ -57,6 +70,8 @@ export class VoiceService extends DoorService {
     const { reason, ...cfg } = parse(configSchema, raw);
     // AI-14.06: the stored speech rate never leaves the approved 0.75x-1.5x range.
     if (typeof cfg.tts_rate === 'number') cfg.tts_rate = clampSpeechRate(cfg.tts_rate);
+    const providerErrors = validateProviderConfig(providerConfigOf(cfg as Record<string, unknown>));
+    if (providerErrors.length) throw new ProblemException(422, 'validation_failed', { detail: providerErrors.join('; ') });
     return this.run<Json>(Prisma.sql`SELECT voice_config_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 
@@ -82,7 +97,12 @@ export class VoiceService extends DoorService {
     await this.storage.store.put(key, file.buffer); // clamd scans first; an infected file is refused with 422 and never stored
     try {
       const meta = { storage_key: key, mime_type: sn.mime, ext: sn.ext, size_bytes: file.buffer.length, sha256: createHash('sha256').update(file.buffer).digest('hex'), duration_ms: b.duration_ms };
-      return await this.run<Json>(Prisma.sql`SELECT voice_add(${b.target_type}::text, ${b.target_id}::uuid, ${JSON.stringify(meta)}::jsonb) AS r`);
+      const saved = await this.run<Json>(Prisma.sql`SELECT voice_add(${b.target_type}::text, ${b.target_id}::uuid, ${JSON.stringify(meta)}::jsonb) AS r`);
+      const provider = providerConfigOf(cfg);
+      if (provider.provider !== 'browser' && typeof saved.id === 'string') {
+        await this.jobs.enqueue({ kind: VOICE_TRANSCRIBE_JOB, payload: { note_id: saved.id }, idempotencyKey: `voice-transcribe:${saved.id}` });
+      }
+      return saved;
     } catch (e) {
       await this.storage.store.remove(key).catch(() => undefined);
       throw e;
@@ -95,6 +115,62 @@ export class VoiceService extends DoorService {
     const chunks: Buffer[] = [];
     for await (const c of await this.storage.store.get(r.storage_key)) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c as Uint8Array));
     return { buffer: Buffer.concat(chunks), mime: r.mime_type };
+  }
+
+  /** CON-15: the pinned-HTTPS transport; the sealed key is resolved by reference at call time and never stored. */
+  private transport(): ProviderTransport {
+    return async (req) => {
+      const resolved = await resolveWebhookUrl(req.url);
+      if ('error' in resolved) throw new ProblemException(422, 'validation_failed', { detail: `provider_url: ${resolved.error}` });
+      const res = await requestPinnedHttpsBody(resolved.target, { method: 'POST', headers: req.headers, body: req.body, timeoutMs: 60000, maxResponseBytes: 1048576 });
+      return { status: res.status, body: res.body.toString('utf8') };
+    };
+  }
+
+  private async providerSwitches(): Promise<{ enabled: boolean; external_send_enabled: boolean }> {
+    const cfg = await this.run<Json>(Prisma.sql`SELECT voice_provider_cfg() AS r`);
+    return { enabled: cfg.enabled === true, external_send_enabled: cfg.external_send_enabled === true };
+  }
+
+  /** CON-15 Settings test: a short silent sample to the configured provider; the run row is the evidence. */
+  async testProvider(raw: unknown): Promise<Json> {
+    const { reason } = parse(reasonSchema, raw);
+    const cfg = await this.config();
+    const provider = providerConfigOf(cfg);
+    const gate = providerGate(provider, await this.providerSwitches());
+    if (!gate.ok) throw new ProblemException(422, 'validation_failed', { detail: gate.reason });
+    try {
+      const text = await transcribeWithProvider(provider, sampleWav(), 'audio/wav', 'sample.wav', this.transport(), null);
+      await this.run<Json>(Prisma.sql`SELECT voice_transcribe_run_record(${JSON.stringify({ provider: provider.provider, model: provider.provider_model, action: 'test', state: 'ok', detail: text.slice(0, 120) })}::jsonb, ${reason}::text) AS r`);
+      return { ok: true, provider: provider.provider, model: provider.provider_model };
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : 'provider test failed';
+      await this.run<Json>(Prisma.sql`SELECT voice_transcribe_run_record(${JSON.stringify({ provider: provider.provider, model: provider.provider_model, action: 'test', state: 'failed', detail })}::jsonb, ${reason}::text) AS r`);
+      throw new ProblemException(422, 'validation_failed', { detail });
+    }
+  }
+
+  /** CON-15: transcribe one saved note through the configured provider and store the transcript. */
+  async transcribe(id: string, reason: string): Promise<Json> {
+    const cfg = await this.config();
+    const provider = providerConfigOf(cfg);
+    const gate = providerGate(provider, await this.providerSwitches());
+    if (!gate.ok) throw new ProblemException(422, 'validation_failed', { detail: gate.reason });
+    const audio = await this.audio(id);
+    try {
+      const text = await transcribeWithProvider(provider, audio.buffer, audio.mime, 'voice-note', this.transport(), null);
+      const saved = await this.setTranscript(id, { text: text.slice(0, 4000) });
+      await this.run<Json>(Prisma.sql`SELECT voice_transcribe_run_record(${JSON.stringify({ note_id: id, provider: provider.provider, model: provider.provider_model, action: 'transcribe', state: 'ok', detail: '' })}::jsonb, ${reason}::text) AS r`);
+      return saved;
+    } catch (e) {
+      const detail = e instanceof Error ? e.message : 'transcription failed';
+      await this.run<Json>(Prisma.sql`SELECT voice_transcribe_run_record(${JSON.stringify({ note_id: id, provider: provider.provider, model: provider.provider_model, action: 'transcribe', state: 'failed', detail })}::jsonb, ${reason}::text) AS r`);
+      throw e;
+    }
+  }
+
+  providerDashboard(): Promise<Json> {
+    return this.run<Json>(Prisma.sql`SELECT voice_provider_dashboard_json() AS r`);
   }
 
   setTranscript(id: string, raw: unknown): Promise<Json> {
