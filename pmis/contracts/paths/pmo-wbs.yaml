@@ -488,6 +488,7 @@
       tags: [pmo-wbs]
       operationId: getPmoWbsTemplates
       summary: Templates (/pmo-wbs/templates)
+      description: "Lists the WBS templates available to apply to a site's work breakdown structure."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -499,6 +500,7 @@
       tags: [pmo-wbs]
       operationId: postPmoWbsSiteApplyTemplate
       summary: Apply template (/pmo-wbs/{site}/apply-template)
+      description: "Applies a WBS template to one site, seeding its work breakdown structure from the template."
       parameters:
         - name: site
           in: path

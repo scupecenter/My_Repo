@@ -6,8 +6,8 @@
 // (or <name>.module-providers.ts, the Jira bundle's older name), but
 // app.module.ts imported each bundle by hand, so every new area edited the same
 // hot file. This script scans the bundle files and regenerates
-// apps/api/src/modules.generated.ts, which re-exports every bundle and collects
-// AREA_CONTROLLERS / AREA_PROVIDERS. A new area adds its own providers file and
+// apps/api/src/modules.generated.ts, which re-exports every bundle. A new
+// area adds its own providers file and
 // regenerates; app.module.ts changes only when the mounting order itself changes.
 //
 //   node pmis/tools/checks/gen-modules.mjs           regenerate
@@ -48,11 +48,6 @@ export function render(bundles) {
     lines.push(`import { ${b.names.join(', ')} } from './${b.file}';`);
     lines.push(`export { ${b.names.join(', ')} };`);
   }
-  const controllers = bundles.flatMap((b) => b.names.filter((n) => n.endsWith('_CONTROLLERS')));
-  const providers = bundles.flatMap((b) => b.names.filter((n) => n.endsWith('_PROVIDERS')));
-  lines.push('');
-  lines.push(`export const AREA_CONTROLLERS = [${controllers.map((n) => `...${n}`).join(', ')}];`);
-  lines.push(`export const AREA_PROVIDERS = [${providers.map((n) => `...${n}`).join(', ')}];`);
   return `${lines.join('\n')}\n`;
 }
 
