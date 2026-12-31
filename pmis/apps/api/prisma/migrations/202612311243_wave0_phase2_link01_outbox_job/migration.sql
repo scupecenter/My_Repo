@@ -34,7 +34,7 @@ BEGIN
       ('public.automation_flow_notify(uuid,text,text,integer,jsonb,jsonb,text,text,jsonb,uuid,jsonb,text)',
        E'IF public.app_ctx_get(''job_name'') IS DISTINCT FROM ''automation_flows''\n     AND coalesce(current_setting(''app.automation_emit'', true), '''') <> ''1''',
        E'IF coalesce(public.app_ctx_get(''job_name''), '''') NOT IN (''automation_flows'', ''automation_event_bus'')\n     AND coalesce(current_setting(''app.automation_emit'', true), '''') <> ''1'''),
-      ('public.automation_flow_pending(uuid,date)',
+      ('public.automation_flow_pending(uuid,date,boolean)',
        'IF public.app_ctx_get(''job_name'') IS DISTINCT FROM ''automation_flows'' THEN PERFORM public.calc_require_admin(''admin.settings'', false); END IF;',
        'IF coalesce(public.app_ctx_get(''job_name''), '''') NOT IN (''automation_flows'', ''automation_event_bus'') THEN PERFORM public.calc_require_admin(''admin.settings'', false); END IF;')
     ) AS t(sig, anchor, replacement)
@@ -70,7 +70,7 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'automation_flows_pending(date)',
-    'automation_flow_pending(uuid,date)',
+    'automation_flow_pending(uuid,date,boolean)',
     'automation_flow_fire(uuid,text,text,jsonb)',
     'automation_flow_notify(uuid,text,text,integer,jsonb,jsonb,text,text,jsonb,uuid,jsonb,text)'] LOOP
     IF to_regprocedure('public.' || f) IS NULL THEN CONTINUE; END IF;

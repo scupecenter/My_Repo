@@ -27,6 +27,7 @@ afterAll(async () => {
 async function inJob<T>(jobName: string | null, run: () => Promise<T>): Promise<T> {
   await db.query('BEGIN');
   try {
+    await db.query('SET LOCAL ROLE sham_app');
     if (jobName === null) {
       await beginAs(db, null, {});
     } else {
