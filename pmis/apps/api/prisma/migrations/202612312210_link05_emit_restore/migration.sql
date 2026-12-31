@@ -379,6 +379,13 @@ CREATE OR REPLACE FUNCTION public.register_effect_enqueue_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE effect text; dedupe text; subj jsonb;
 BEGIN
+  -- ARC-19 caller check: only a signed actor, a named background job or a
+  -- legacy session may queue automation; an unsigned write (seed/backfill)
+  -- queues nothing and never blocks the approval itself.
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+     AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RETURN NEW;
+  END IF;
   IF NEW.state <> 'approved' OR NOT NEW.is_current THEN RETURN NEW; END IF;
   effect := public.register_effect_code(NEW.register_key, NEW.data);
   IF effect IS NULL THEN RETURN NEW; END IF;

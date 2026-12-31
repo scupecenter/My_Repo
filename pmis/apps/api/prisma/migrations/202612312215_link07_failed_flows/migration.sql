@@ -30,6 +30,13 @@ DECLARE
   r record; rec public.register_records%ROWTYPE; subj jsonb := '{}'::jsonb; ev text; needs_core boolean;
   done_n int; err_text text; corr text;
 BEGIN
+  -- ARC-19 caller check: only a signed actor, a named background job or a
+  -- legacy session may queue automation; an unsigned write (seed/backfill)
+  -- queues nothing and never blocks the approval itself.
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+     AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RETURN NEW;
+  END IF;
   SELECT * INTO r FROM public.automation_flows WHERE id = NEW.rule_id;
   IF NOT FOUND THEN RETURN NEW; END IF;
   -- Resolve the target: a record id, else the live version of an entity_id
