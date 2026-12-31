@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { refOptions, usePmoRefs, type BoardRow } from "@/api/pmoFeatureBoards";
+import type { BoardRow } from "@/api/pmoFeatureBoards";
+import { PmoPicker } from "@/components/PmoPicker";
 import { useEngineSetting, usePmoCoreAction, usePmoCoreList, useSaveEngineSetting } from "@/api/pmoCore";
 import { recommendedMatrix } from "@/components/AuthorityMatrixEditor";
 import { errText } from "@/components/FormDialog";
@@ -20,23 +21,19 @@ function expiryChip(row: BoardRow): string {
 export function PmoAuthorityTab() {
   const { t } = useTranslation();
   const toast = useToast();
-  const refs = usePmoRefs();
   const act = usePmoCoreAction();
   const saveSetting = useSaveEngineSetting();
   const boardEnabled = useEngineSetting("governance.project_board_enabled");
   const delegations = usePmoCoreList("/pmo-baseline/plc-governance/delegations");
   const alternates = usePmoCoreList("/pmo-baseline/plc-governance/alternates");
   const revocations = usePmoCoreList("/pmo-baseline/plc-governance/revocations");
-  const users = refOptions(refs.data, "users", "members");
   const [del, setDel] = useState({ delegator_id: "", delegate_id: "", scope_ref: "pmo",
     decision_types: "change", valid_from: "", valid_to: "", amount_ceiling: "" });
   const [alt, setAlt] = useState({ principal_id: "", alternate_id: "", scope_ref: "pmo", activation: "manual" });
   const [rev, setRev] = useState({ subject_id: "", kind: "authority", reassigned_to: "" });
   const [board, setBoard] = useState({ enabled: false, policy: "escalate", badge: true });
   const userSelect = (value: string, onChange: (v: string) => void) => (
-    <select className="input mt-1 block w-full" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="" />{users.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-    </select>);
+    <PmoPicker kind="users" value={value} onChange={onChange} />);
   const list = (rows: BoardRow[] | undefined, action?: (r: BoardRow) => { label: string; path: string }) => (
     <ul className="space-y-1 text-sm">{(rows ?? []).map((r, i) => (
       <li key={String(r.id ?? i)} data-testid="pmo-authority-row">

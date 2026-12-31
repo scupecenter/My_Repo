@@ -43782,6 +43782,29 @@ paths:
                     items: {$ref: '#/components/schemas/GoalProgress'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/pickers:
+    get:
+      tags: [pmo]
+      operationId: getPmoPickers
+      summary: Picker records for the PMO screens, inside the caller's rights (DOM-01)
+      description: |
+        DOM-01. Returns, per requested kind, up to 50 records {id, code, name_en, name_ar}
+        the caller may see: portfolios, projects, sites, programmes, users, goals, benefits,
+        boards, documents, risks. `kinds` is a comma list (empty = all), `q` searches code
+        and names EN/AR, `limit` is 1..50. /pmo-features/refs stays the dependency record.
+      x-db-path: pmo_pickers_json
+      parameters:
+        - {name: kinds, in: query, required: false, schema: {type: string}}
+        - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 50}}
+      responses:
+        '200':
+          description: Picker records by kind.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPickers'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/portfolios:
     get:
       tags: [pmo]
@@ -96882,6 +96905,19 @@ components:
               row_version: {type: integer}
               site_count: {type: integer}
               sites_completed: {type: integer}
+    PmoPickerRow:
+      type: object
+      required: [id, code, name_en, name_ar]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: [string, 'null']}
+        name_en: {type: [string, 'null']}
+        name_ar: {type: [string, 'null']}
+    PmoPickers:
+      type: object
+      additionalProperties:
+        type: array
+        items: {$ref: '#/components/schemas/PmoPickerRow'}
     PmoPortfolioList:
       type: object
       required: [portfolios]

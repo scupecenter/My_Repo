@@ -15,7 +15,8 @@ import {
   type ProjectOrchestrationReadiness,
 } from '@/api/pmoBaseline';
 import { PageHeader } from '@/components/PageHeader';
-import { useChangeBoards, useCreateChangeBoard, usePmoRefs, useWbsTemplates } from '@/api/pmoTail';
+import { useChangeBoards, useCreateChangeBoard, useWbsTemplates } from '@/api/pmoTail';
+import { PmoPicker } from '@/components/PmoPicker';
 import { useSearchParams } from 'react-router-dom';
 
 /**
@@ -38,7 +39,7 @@ export function PmoInitiation() {
   const release = useReleasePmoInitiationCommunication();
   const undo = useUndoPmoInitiationContext();
   const [params] = useSearchParams();
-  const refs = usePmoRefs(); const boards = useChangeBoards(); const createBoard = useCreateChangeBoard();
+  const boards = useChangeBoards(); const createBoard = useCreateChangeBoard();
   const templates = useWbsTemplates();
   const [boardName, setBoardName] = useState('');
   const [portfolioId, setPortfolioId] = useState('');
@@ -101,14 +102,10 @@ export function PmoInitiation() {
       <form onSubmit={(e) => e.preventDefault()}>
         {/* PMO-23: pickers from refs + inline board creation; no pasted ids. */}
         <div className="flex flex-wrap gap-2" data-testid="initiation-pickers">
-          <select className="input" data-testid="portfolio-picker" value={portfolioId} onChange={(e) => setPortfolioId(e.target.value)}>
-            <option value="">{t('pmo_initiation.portfolio_id')}</option>
-            {((refs.data?.portfolios as { id: string; name_en?: string }[]) ?? []).map((p) => <option key={p.id} value={p.id}>{p.name_en ?? p.id}</option>)}
-          </select>
-          <select className="input" data-testid="project-picker" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-            <option value="">{t('pmo_initiation.project_id')}</option>
-            {((refs.data?.projects as { id: string; name_en?: string; code?: string }[]) ?? []).map((p) => <option key={p.id} value={p.id}>{p.code ?? p.name_en ?? p.id}</option>)}
-          </select>
+          <PmoPicker kind="portfolios" className="input" testId="portfolio-picker"
+            ariaLabel={t('pmo_initiation.portfolio_id')} value={portfolioId} onChange={setPortfolioId} />
+          <PmoPicker kind="projects" className="input" testId="project-picker"
+            ariaLabel={t('pmo_initiation.project_id')} value={projectId} onChange={setProjectId} />
           <select className="input" data-testid="board-picker" value={boardId} onChange={(e) => setBoardId(e.target.value)}>
             <option value="">{t('pmoTail.add')}</option>
             {(boards.data?.items ?? []).map((b) => <option key={String(b.id)} value={String(b.id)}>{String(b.name_en ?? b.id)}</option>)}

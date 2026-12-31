@@ -51,6 +51,21 @@ export class PmoFoundationService extends PmoJsonDoorService {
     super(door, access);
   }
 
+  /** GET /pmo/pickers?kinds=&q=&limit= (DOM-01): picker records inside the caller's rights. */
+  async pickers(auth: AuthContext, kindsRaw: unknown, qRaw: unknown, limitRaw: unknown) {
+    this.userId(auth);
+    const kinds = parse(
+      z.array(z.enum(["portfolios", "projects", "sites", "programmes", "users", "goals", "benefits", "boards", "documents", "risks"])).max(10),
+      typeof kindsRaw === "string" && kindsRaw.trim() ? kindsRaw.split(",").map((k) => k.trim()).filter(Boolean) : [],
+    );
+    const q = parse(z.string().trim().max(200).optional(), typeof qRaw === "string" ? qRaw : undefined) ?? null;
+    const limit = parse(z.coerce.number().int().min(1).max(50).optional(), limitRaw) ?? 50;
+    return this.one<Record<string, unknown[]>>(
+      this.door.queryRows<{ j: Record<string, unknown[]> }[]>`
+        SELECT pmo_pickers_json(${kinds}::text[], ${q}::text, ${limit}::int) AS j`,
+    );
+  }
+
   /** GET /pmo/portfolios */
   async portfolios(auth: AuthContext) {
     return this.one<{ portfolios: unknown[] }>(

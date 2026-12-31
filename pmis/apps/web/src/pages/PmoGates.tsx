@@ -11,7 +11,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { Select } from '@/components/ui/Select';
-import { refOptions, usePmoRefs } from '@/api/pmoFeatureBoards';
+import { PmoPicker } from '@/components/PmoPicker';
 import { usePmoCoreAction, usePmoCoreList } from '@/api/pmoCore';
 
 const DECISIONS = ['go', 'hold', 'recycle', 'kill'] as const;
@@ -39,7 +39,6 @@ export function PmoGates() {
   const [subjectId, setSubjectId] = useState(deepId);
   const [applied, setApplied] = useState<{ kind: 'project' | 'site'; id: string } | null>(
     deepId ? { kind: deepKind, id: deepId } : null);
-  const refs = usePmoRefs();
   const coreAct = usePmoCoreAction();
   const pendingExec = usePmoCoreList('/pmo/gate-executions?state=pending_manual');
   const [evidenceDocs, setEvidenceDocs] = useState<Record<string, string>>({});
@@ -102,12 +101,8 @@ export function PmoGates() {
         </label>
         <label className="block grow text-sm">
           {t('stageGates.subject_id')}
-          <Select className="input mt-1 block w-full" data-testid="pmo-gates-subject" value={subjectId}
-            onChange={(e) => setSubjectId(e.target.value)}>
-            <option value="" />
-            {refOptions(refs.data, kind === 'project' ? 'projects' : 'sites').map((o) => (
-              <option key={o.id} value={o.id}>{o.label}</option>))}
-          </Select>
+          <PmoPicker kind={kind === 'project' ? 'projects' : 'sites'} testId="pmo-gates-subject"
+            value={subjectId} onChange={setSubjectId} />
         </label>
         <button type="button" className="btn btn-accent" data-testid="pmo-gates-load"
           disabled={!subjectId}
@@ -191,13 +186,10 @@ export function PmoGates() {
                       checked={!!evidence[item.key]}
                       onChange={(e) => setEvidence({ ...evidence, [item.key]: e.target.checked })} />
                     {(ar && item.label_ar) || item.label_en}
-                    <Select className="input ms-2" data-testid={`pmo-gates-evidence-doc-${item.key}`}
+                    <PmoPicker kind="documents" className="input ms-2"
+                      testId={`pmo-gates-evidence-doc-${item.key}`}
                       value={evidenceDocs[item.key] ?? ''}
-                      onChange={(e) => setEvidenceDocs({ ...evidenceDocs, [item.key]: e.target.value })}>
-                      <option value="" />
-                      {refOptions(refs.data, 'documents', 'document_files', 'files').map((o) => (
-                        <option key={o.id} value={o.id}>{o.label}</option>))}
-                    </Select>
+                      onChange={(v) => setEvidenceDocs({ ...evidenceDocs, [item.key]: v })} />
                     <button type="button" className="btn ms-1" disabled={!evidenceDocs[item.key] || !applied || !selectedGate}
                       onClick={() => coreAct.mutate({ path: '/pmo-features/gate-evidence', body: {
                         reason: note.trim() || 'Gate evidence', gate_code: selectedGate!.gate_key,

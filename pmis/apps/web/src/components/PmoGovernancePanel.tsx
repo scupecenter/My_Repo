@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AuthorityMatrixEditor, type AuthorityMatrix } from "@/components/AuthorityMatrixEditor";
-import { refOptions, usePmoRefs } from "@/api/pmoFeatureBoards";
+import { PmoPicker } from "@/components/PmoPicker";
 import { useEngineSetting, usePmoCoreAction, useSaveEngineSetting } from "@/api/pmoCore";
 import { errText } from "@/components/FormDialog";
 import { useGovernanceDecide, useGovernanceSection, useGovernanceSettings, useGovernanceSettingsSave } from "@/api/pmoGovernance";
@@ -19,7 +19,6 @@ export function PmoGovernancePanel() {
   const settings = useGovernanceSettings();
   const saveSettings = useGovernanceSettingsSave();
   const decide = useGovernanceDecide();
-  const refs = usePmoRefs();
   const coreAct = usePmoCoreAction();
   const readinessCfg = useEngineSetting("pmo.readiness");
   const saveEngine = useSaveEngineSetting();
@@ -125,11 +124,8 @@ export function PmoGovernancePanel() {
               <input className="input mt-1 block w-full" value={readinessForm.subject_key}
                 onChange={(e) => setReadinessForm({ ...readinessForm, subject_key: e.target.value })} /></label>
             <label className="block text-sm">{t("pmoCore.field_site_id")}
-              <select className="input mt-1 block w-full" value={readinessForm.site_id}
-                onChange={(e) => setReadinessForm({ ...readinessForm, site_id: e.target.value })}>
-                <option value="" />
-                {refOptions(refs.data, "sites").map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select></label>
+              <PmoPicker kind="sites" value={readinessForm.site_id}
+                onChange={(v) => setReadinessForm({ ...readinessForm, site_id: v })} /></label>
             {(["grid_power", "optical_fiber", "materials", "permits"] as const).map((c) => (
               <label key={c} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={readinessForm[c]}
@@ -150,11 +146,8 @@ export function PmoGovernancePanel() {
                   onChange={(e) => setAssuranceForm({ ...assuranceForm, [f]: e.target.value })} /></label>))}
             {(["submitted_by", "assured_by"] as const).map((f) => (
               <label key={f} className="block text-sm">{t(`pmoCore.field_${f}`)}
-                <select className="input mt-1 block w-full" value={assuranceForm[f]}
-                  onChange={(e) => setAssuranceForm({ ...assuranceForm, [f]: e.target.value })}>
-                  <option value="" />
-                  {refOptions(refs.data, "users", "members").map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select></label>))}
+                <PmoPicker kind="users" value={assuranceForm[f]}
+                  onChange={(v) => setAssuranceForm({ ...assuranceForm, [f]: v })} /></label>))}
             <label className="block text-sm">{t("pmoCore.outcome")}
               <select className="input mt-1 block w-full" value={assuranceForm.outcome}
                 onChange={(e) => setAssuranceForm({ ...assuranceForm, outcome: e.target.value })}>

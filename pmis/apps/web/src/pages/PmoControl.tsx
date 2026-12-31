@@ -3,9 +3,10 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { usePmoFeaturesSettings } from "@/api/pmoFeatures";
 import {
-  BOOLS_TAB, PMO_CONTROL_TABS, TAB_SETTING, refOptions, useBoardAction, useBoardList,
-  usePmoRefs, type BoardRow, type PmoControlTab,
+  BOOLS_TAB, PMO_CONTROL_TABS, TAB_SETTING, useBoardAction, useBoardList,
+  type BoardRow, type PmoControlTab, type PmoPickerKind,
 } from "@/api/pmoFeatureBoards";
+import { PmoPicker } from "@/components/PmoPicker";
 import { errText } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
@@ -13,7 +14,7 @@ import { Table } from "@/components/Table";
 
 /** PMO-01: /pmo/control/:tab — a rendered screen for every PMO feature
  * switch. Each family lists, creates and acts through its existing
- * /pmo-features door; pickers come from GET /pmo-features/refs, never
+ * /pmo-features door; pickers come from GET /pmo/pickers, never
  * free-text UUIDs. A tab whose switch is off links to the switch. */
 type FieldKind = "text" | "number" | "date" | "select" | "ref" | "check";
 interface Field { name: string; kind: FieldKind; options?: string[]; refs?: string[]; required?: boolean }
@@ -27,6 +28,16 @@ const T = (name: string, required = true): Field => ({ name, kind: "text", requi
 const N = (name: string): Field => ({ name, kind: "number", required: true });
 const D = (name: string): Field => ({ name, kind: "date", required: true });
 const S = (name: string, options: string[]): Field => ({ name, kind: "select", options, required: true });
+const PICKER_KIND: Record<string, PmoPickerKind> = {
+  portfolios: "portfolios", projects: "projects", sites: "sites", programmes: "programmes",
+  users: "users", members: "users", goals: "goals", benefits: "benefits",
+  boards: "boards", change_boards: "boards", documents: "documents",
+  document_files: "documents", files: "documents", risks: "risks",
+};
+const pickerKindOf = (refs?: string[]): PmoPickerKind | null => {
+  for (const r of refs ?? []) if (PICKER_KIND[r]) return PICKER_KIND[r]!;
+  return null;
+};
 const PORT = ["portfolio_id", "portfolios"];
 const PROJ = ["project_id", "projects"];
 const USER = ["user_id", "users", "members"];
@@ -166,7 +177,6 @@ function cell(v: unknown): string {
 function FamilyBoard({ tab, fam }: { tab: PmoControlTab; fam: Family }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const refs = usePmoRefs();
   const list = useBoardList(`${tab}-${fam.key}`, fam.list);
   const act = useBoardAction(`${tab}-${fam.key}`);
   const [values, setValues] = useState<Record<string, string>>({});
@@ -230,14 +240,10 @@ function FamilyBoard({ tab, fam }: { tab: PmoControlTab; fam: Family }) {
         <div className="grid gap-2 sm:grid-cols-3">
           {fam.fields.map((f) => (
             <label key={f.name} className="block text-sm">{t(`pmoCore.field_${f.name}`)}
-              {f.kind === "ref" ? (
-                <select className="input mt-1 block w-full" value={values[f.name] ?? ""}
-                  data-testid={`pmo-control-field-${fam.key}-${f.name}`}
-                  onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}>
-                  <option value="" />
-                  {refOptions(refs.data, ...(f.refs ?? [])).map((o) =>
-                    <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select>
+              {f.kind === "ref" && pickerKindOf(f.refs) ? (
+                <PmoPicker kind={pickerKindOf(f.refs)!} value={values[f.name] ?? ""}
+                  testId={`pmo-control-field-${fam.key}-${f.name}`}
+                  onChange={(v) => setValues({ ...values, [f.name]: v })} />
               ) : f.kind === "select" ? (
                 <select className="input mt-1 block w-full" value={values[f.name] ?? (f.options?.[0] ?? "")}
                   onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}>
@@ -269,7 +275,7 @@ export function PmoControl() {
   const { t } = useTranslation();
   const { tab } = useParams();
   const settings = usePmoFeaturesSettings();
-  const refs = usePmoRefs();
+  const [memberId, setMemberId] = useState("");
   if (!tab || !(PMO_CONTROL_TABS as readonly string[]).includes(tab)) {
     return <Navigate to="/pmo/control/changes" replace />;
   }
@@ -279,7 +285,6 @@ export function PmoControl() {
     const [section, field] = k.split(".");
     return Boolean(s[section!]?.[field!]);
   });
-  const users = refOptions(refs.data, "users", "members", "projects");
   return (
     <main className="space-y-4 p-4" data-testid="pmo-control-page">
       <h1 className="text-xl font-bold">{t("pmoCore.control_title")}</h1>
@@ -290,10 +295,8 @@ export function PmoControl() {
         ))}
       </nav>
       <label className="block text-sm">{t("pmoCore.member_picker")}
-        <select className="input mt-1 block" data-testid="pmo-control-member-user">
-          <option value="" />
-          {users.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-        </select>
+        <PmoPicker kind="users" className="input mt-1 block" testId="pmo-control-member-user"
+          value={memberId} onChange={setMemberId} />
       </label>
       {settings.data && !on ? (
         <section className="card space-y-2 p-4" data-testid="pmo-control-off">

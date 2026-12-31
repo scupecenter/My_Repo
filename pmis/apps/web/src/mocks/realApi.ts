@@ -1237,6 +1237,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-features/governance/:id'],
   ['get', '/pmo-features/plc-change/settings'],
   ['get', '/pmo-features/refs'],
+  ['get', '/pmo/pickers'],
   ['get', '/pmo-features/programmes'],
   ['post', '/pmo-features/programmes'],
   ['get', '/pmo-features/programmes/:id'],

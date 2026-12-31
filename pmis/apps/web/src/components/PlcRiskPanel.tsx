@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { refOptions, usePmoRefs } from "@/api/pmoFeatureBoards";
+import { PmoPicker } from "@/components/PmoPicker";
 import { usePmoCoreAction } from "@/api/pmoCore";
 import { errText } from "@/components/FormDialog";
 import { useTranslation } from "react-i18next";
@@ -52,7 +52,6 @@ export function PlcRiskPanel() {
       void qc.invalidateQueries({ queryKey: ["plc-risk-settings"] });
     },
   });
-  const refs = usePmoRefs();
   const coreAct = usePmoCoreAction();
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({ risk_id: "", owner_id: "", issue_id: "", evidence_ref: "",
@@ -164,11 +163,8 @@ export function PlcRiskPanel() {
             {items.map((r) => <option key={r.risk_id} value={r.risk_id}>{r.title}</option>)}
           </select></label>
         <label className="block text-sm">{t("pmoCore.owner")}
-          <select className="input mt-1 block w-full" value={form.owner_id}
-            onChange={(e) => setForm({ ...form, owner_id: e.target.value })}>
-            <option value="" />
-            {refOptions(refs.data, "users", "members").map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select></label>
+          <PmoPicker kind="users" value={form.owner_id}
+            onChange={(v) => setForm({ ...form, owner_id: v })} /></label>
         <label className="block text-sm">{t("pmoCore.evidence_ref")}
           <input className="input mt-1 block w-full" value={form.evidence_ref}
             onChange={(e) => setForm({ ...form, evidence_ref: e.target.value })} /></label>

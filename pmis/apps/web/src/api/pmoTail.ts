@@ -70,7 +70,6 @@ export const useRiskAppetiteCheck = () => useTailQuery<Row>('riskAppetiteCheck',
 export const useSaveRiskAppetite = () => useTailMutation((v: { kind: string; body: Row }) => api.post<Row>(`/pmo/risk-appetite/${v.kind}`, { body: v.body }), 'riskAppetite');
 export const useExposureSnapshot = () => useTailMutation((v: Row) => api.post<Row>('/pmo/risks/exposure-snapshots', { body: v }), 'riskAppetite');
 export const useCreateBenefitReview = () => useTailMutation((v: Row) => api.post<Row>('/pmo/benefit-reviews', { body: v }), 'myDayPmo');
-export const usePmoRefs = () => useTailQuery<Row>('pmoRefs', '/pmo-features/refs');
 export const useChangeBoards = () => useTailQuery<{ items: Row[] }>('changeBoards', '/pmo-features/change-boards');
 export const useCreateChangeBoard = () => useTailMutation((v: Row) => api.post<Row>('/pmo-features/change-boards', { body: v }), 'changeBoards');
 

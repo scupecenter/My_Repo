@@ -14,6 +14,16 @@ export class PmoFoundationController {
     if (typeof r.row_version === "number") res.setHeader("ETag", etagHeader(r.row_version));
   }
 
+  @Get("pickers")
+  async pickers(
+    @Auth() auth: AuthContext,
+    @Query("kinds") kinds: string | undefined,
+    @Query("q") q: string | undefined,
+    @Query("limit") limit: string | undefined,
+  ) {
+    return this.svc.pickers(auth, kinds, q, limit);
+  }
+
   @Get("portfolios")
   async portfolios(@Auth() auth: AuthContext) {
     return this.svc.portfolios(auth);

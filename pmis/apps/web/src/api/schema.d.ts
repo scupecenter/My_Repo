@@ -32641,6 +32641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/pickers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Picker records for the PMO screens, inside the caller's rights (DOM-01) */
+        get: operations["getPmoPickers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/portfolios": {
         parameters: {
             query?: never;
@@ -78122,6 +78139,16 @@ export interface components {
                 site_count: number;
                 sites_completed: number;
             }[];
+        };
+        PmoPickerRow: {
+            /** Format: uuid */
+            id: string;
+            code: string | null;
+            name_en: string | null;
+            name_ar: string | null;
+        };
+        PmoPickers: {
+            [key: string]: components["schemas"]["PmoPickerRow"][];
         };
         PmoPortfolioList: {
             portfolios: components["schemas"]["PmoPortfolio"][];
@@ -145979,6 +146006,32 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getPmoPickers: {
+        parameters: {
+            query?: {
+                kinds?: string;
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Picker records by kind. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPickers"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getPmoPortfolios: {

@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { usePmoProject } from "@/api/pmoFoundation";
 import { QueryFallback } from "@/components/States";
 import { PmoSitesTable } from "./PmoSitesTable";
-import { refOptions, usePmoRefs } from "@/api/pmoFeatureBoards";
+import { PmoMultiPicker } from "@/components/PmoPicker";
 import { usePmoCoreAction, usePmoCoreGet } from "@/api/pmoCore";
 import { errText } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
@@ -14,7 +14,6 @@ export function PmoProjectSites() {
   const { t, i18n } = useTranslation();
   const { projectId } = useParams();
   const q = usePmoProject(projectId ?? "");
-  const refs = usePmoRefs();
   const act = usePmoCoreAction();
   const toast = useToast();
   const [siteIds, setSiteIds] = useState<string[]>([]);
@@ -47,10 +46,7 @@ export function PmoProjectSites() {
       <p><Link className="btn" to={`/pmo/gates?kind=project&id=${projectId}`}>{t("pmoCore.open_gates")}</Link></p>
       <section className="card space-y-2 p-4" data-testid="pmo-project-attach-sites">
         <h2 className="font-bold">{t("pmoCore.attach_sites")}</h2>
-        <select multiple className="input block w-full" value={siteIds}
-          onChange={(e) => setSiteIds([...e.target.selectedOptions].map((o) => o.value))}>
-          {refOptions(refs.data, "sites").map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-        </select>
+        <PmoMultiPicker kind="sites" values={siteIds} onChange={setSiteIds} />
         <button type="button" className="btn btn-accent" disabled={!siteIds.length || act.isPending}
           onClick={async () => {
             for (const site_id of siteIds) {

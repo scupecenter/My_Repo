@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { refOptions, usePmoRefs, type BoardRow } from "@/api/pmoFeatureBoards";
+import type { BoardRow } from "@/api/pmoFeatureBoards";
+import { PmoPicker, usePmoPickerOptions } from "@/components/PmoPicker";
 import { usePmoCoreAction, usePmoCoreList } from "@/api/pmoCore";
 import { errText } from "@/components/FormDialog";
 import { QueryFallback } from "@/components/States";
@@ -9,17 +10,13 @@ import { useToast } from "@/components/Toast";
 function RebalanceButton({ strategyId }: { strategyId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const refs = usePmoRefs();
   const act = usePmoCoreAction();
   const [projectId, setProjectId] = useState("");
   const [action, setAction] = useState("hold");
   return (
     <span className="flex flex-wrap items-end gap-2">
       <label className="text-sm">{t("pmoCore.field_project_id")}
-        <select className="input ms-1" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-          <option value="" />
-          {refOptions(refs.data, "projects").map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-        </select></label>
+        <PmoPicker kind="projects" className="input ms-1" value={projectId} onChange={setProjectId} /></label>
       <select className="input" value={action} onChange={(e) => setAction(e.target.value)}>
         {["increase", "decrease", "hold", "terminate"].map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
@@ -37,14 +34,13 @@ function RebalanceButton({ strategyId }: { strategyId: string }) {
 export function PmoStrategies() {
   const { t } = useTranslation();
   const toast = useToast();
-  const refs = usePmoRefs();
   const list = usePmoCoreList("/pmo/strategies");
   const act = usePmoCoreAction();
   const [form, setForm] = useState({ code: "", name_en: "", name_ar: "", horizon: "", status: "draft" });
   const [editing, setEditing] = useState<BoardRow | null>(null);
   const [goalId, setGoalId] = useState("");
   const [benefit, setBenefit] = useState({ benefit_id: "", goal_id: "" });
-  const goals = refOptions(refs.data, "goals");
+  const goals = usePmoPickerOptions("goals");
   const save = () => act.mutate({
     method: editing ? "put" : "post",
     path: editing ? `/pmo/strategies/${editing.id}` : "/pmo/strategies",
@@ -100,11 +96,8 @@ export function PmoStrategies() {
       <section className="card grid gap-2 p-4 sm:grid-cols-3" data-testid="pmo-benefit-goal-link">
         <h2 className="font-bold sm:col-span-3">{t("pmoCore.benefit_goal_link")}</h2>
         <label className="block text-sm">{t("pmoCore.benefit")}
-          <select className="input mt-1 block w-full" value={benefit.benefit_id}
-            onChange={(e) => setBenefit({ ...benefit, benefit_id: e.target.value })}>
-            <option value="" />
-            {refOptions(refs.data, "benefits").map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select></label>
+          <PmoPicker kind="benefits" value={benefit.benefit_id}
+            onChange={(v) => setBenefit({ ...benefit, benefit_id: v })} /></label>
         <label className="block text-sm">{t("pmoCore.goal")}
           <select className="input mt-1 block w-full" value={benefit.goal_id}
             onChange={(e) => setBenefit({ ...benefit, goal_id: e.target.value })}>

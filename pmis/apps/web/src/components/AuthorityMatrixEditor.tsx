@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { refOptions, usePmoRefs } from "@/api/pmoFeatureBoards";
+import { usePmoPickerOptions } from "@/components/PmoPicker";
 import { usePmoCoreGet } from "@/api/pmoCore";
 import { Table } from "@/components/Table";
 
@@ -52,7 +52,6 @@ export function AuthorityMatrixEditor({ value, onChange }: {
   value: AuthorityMatrix; onChange: (m: AuthorityMatrix) => void;
 }) {
   const { t } = useTranslation();
-  const refs = usePmoRefs();
   const [test, setTest] = useState({ kind: "change", amount: "40000", currency: "LYD" });
   const route = usePmoCoreGet<Record<string, unknown>>(
     `/pmo/governance/authority-route?kind=${test.kind}&amount=${test.amount}&currency=${test.currency}`, false);
@@ -68,7 +67,7 @@ export function AuthorityMatrixEditor({ value, onChange }: {
   }));
   const edit = (i: number, patch: Partial<AuthorityRow>) =>
     onChange({ ...value, enabled: value?.enabled === true, rows: rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
-  const users = refOptions(refs.data, "users", "members");
+  const users = usePmoPickerOptions("users");
   return (
     <div className="space-y-3" data-testid="authority-matrix-editor">
       <div className="flex flex-wrap items-center gap-2">
