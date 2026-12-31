@@ -72,3 +72,59 @@
             application/json:
               schema: {$ref: '#/components/schemas/FinanceHubOutstanding'}
         '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2680
+  /finance-hub/leases:
+    get:
+      operationId: listSiteLeases
+      summary: FEAT-10/DOM-30 leases with schedules, sharing, renewal tasks and rent KPI
+      responses:
+        '200': { description: Leases, sharing agreements, tasks and KPI. }
+    post:
+      operationId: saveSiteLease
+      summary: FEAT-10/DOM-30 create or edit the one legal lease record (rent payments included)
+      responses:
+        '200': { description: Saved draft lease. }
+        '422': { description: Frequency/escalation not enabled or bank details missing. }
+# arc20-order: 2681
+  /finance-hub/leases/{id}/approve:
+    post:
+      operationId: approveSiteLease
+      summary: FEAT-10/DOM-30 second-person approval generates the rent schedule
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Active lease with schedule lines. }
+# arc20-order: 2682
+  /finance-hub/leases/{id}/renew:
+    post:
+      operationId: renewSiteLease
+      summary: FEAT-10/DOM-30 renew an active or expired lease
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Renewed lease. }
+# arc20-order: 2683
+  /finance-hub/leases/{id}/terminate:
+    post:
+      operationId: terminateSiteLease
+      summary: FEAT-10/DOM-30 terminate an active lease and cancel future lines
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Terminated lease. }
+# arc20-order: 2684
+  /finance-hub/leases/lines/{lineId}/pay:
+    post:
+      operationId: payLeaseLine
+      summary: FEAT-10/DOM-30 pay a rent schedule line
+      parameters:
+        - { name: lineId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Paid line. }
+# arc20-order: 2685
+  /finance-hub/sharing/agreements:
+    post:
+      operationId: saveSharingAgreement
+      summary: FEAT-10/DOM-30 tower sharing agreement in or out
+      responses:
+        '200': { description: Saved agreement. }
