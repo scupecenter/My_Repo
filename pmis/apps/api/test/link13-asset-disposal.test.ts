@@ -22,9 +22,9 @@ describe('LINK-13 asset disposal candidate', () => {
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
         [JSON.stringify({ enabled: true, min_age_years: 10, cost_ratio: 0.6, committee_id: committee, presenter_id: admin.user.id })]);
       const asset = (await db.query(
-        `INSERT INTO asset_lifecycle (code, asset_ref, title_en, condition, status, commissioned_at, warranty_end)
+        `INSERT INTO asset_lifecycle (code, asset_ref, title_en, condition, status, commissioned_at, warranty_end, created_by)
          VALUES ('LINK13-1', 'LINK13-1', 'Old BTS', 'poor', 'in_service',
-                 current_date - interval '16 years', current_date - 1) RETURNING id`)).rows[0].id;
+                 current_date - interval '16 years', current_date - 1, $1) RETURNING id`, [admin.user.id])).rows[0].id;
       // Execute as sham_app, the role the API and the nightly job connect
       // as; the superuser connection alone would mask a missing grant.
       await db.query('SET LOCAL ROLE sham_app');
