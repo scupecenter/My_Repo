@@ -72,7 +72,7 @@ export const MOBILE_ROLE_ALLOWED_TABS: Record<MobileRoleKey, readonly MobileTabK
   executive: ['dashboard', 'steering_committee', 'approvals', 'inbox', 'my_work'],
 };
 
-const DEFAULT_MOBILE_ROLE_INTERFACES: MobileRoleInterfaces = {
+export const DEFAULT_MOBILE_ROLE_INTERFACES: MobileRoleInterfaces = {
   field: {
     enabled: false,
     tabOrder: ['field', 'my_work', 'sites', 'inbox'],

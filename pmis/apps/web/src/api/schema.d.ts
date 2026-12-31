@@ -54511,9 +54511,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Updater feed config (OFF by default, no secret values; the remote catalog has its own door) */
+        /**
+         * Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+         * @description Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+         */
         get: operations["updaterRemoteConfig"];
-        /** Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited) */
+        /**
+         * Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
+         * @description Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
+         */
         put: operations["saveUpdaterRemoteConfig"];
         post?: never;
         delete?: never;
@@ -54531,7 +54537,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Test update feed (pinned host from Settings, fingerprint-bound) */
+        /**
+         * Test update feed (pinned host from Settings, fingerprint-bound)
+         * @description Test update feed (pinned host from Settings, fingerprint-bound)
+         */
         post: operations["updaterFeedTest"];
         delete?: never;
         options?: never;
@@ -54548,7 +54557,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Remote update check (anti-rollback) */
+        /**
+         * Remote update check (anti-rollback)
+         * @description Remote update check (anti-rollback)
+         */
         post: operations["updaterFeedCheck"];
         delete?: never;
         options?: never;
@@ -54565,7 +54577,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused) */
+        /**
+         * Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)
+         * @description Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)
+         */
         post: operations["updaterFeedApply"];
         delete?: never;
         options?: never;
@@ -54580,7 +54595,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The validated support-centre link from updater.feed */
+        /**
+         * The validated support-centre link from updater.feed
+         * @description The validated support-centre link from updater.feed
+         */
         get: operations["updaterSupportLink"];
         put?: never;
         post?: never;
@@ -54642,12 +54660,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Remote catalog config summary (secret presence and fingerprint only) */
+        /**
+         * Remote catalog config summary (secret presence and fingerprint only)
+         * @description Remote catalog config summary (secret presence and fingerprint only)
+         */
         get: operations["marketplaceRemoteGet"];
-        /** Save remote catalog config; enabling probes the catalog in the same save */
+        /**
+         * Save remote catalog config; enabling probes the catalog in the same save
+         * @description Save remote catalog config; enabling probes the catalog in the same save
+         */
         put: operations["marketplaceRemoteSave"];
         post?: never;
-        /** Full delete of the remote catalog config row */
+        /**
+         * Full delete of the remote catalog config row
+         * @description Full delete of the remote catalog config row
+         */
         delete: operations["marketplaceRemoteDelete"];
         options?: never;
         head?: never;
@@ -54663,7 +54690,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Test the remote catalog without enabling it */
+        /**
+         * Test the remote catalog without enabling it
+         * @description Test the remote catalog without enabling it
+         */
         post: operations["marketplaceRemoteTest"];
         delete?: never;
         options?: never;
@@ -54680,7 +54710,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Browse the signed remote catalog, cursor-paged, with update flags */
+        /**
+         * Browse the signed remote catalog, cursor-paged, with update flags
+         * @description Browse the signed remote catalog, cursor-paged, with update flags
+         */
         post: operations["marketplaceRemoteBrowse"];
         delete?: never;
         options?: never;
@@ -54697,7 +54730,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Download, checksum-verify and install one remote catalog package */
+        /**
+         * Download, checksum-verify and install one remote catalog package
+         * @description Download, checksum-verify and install one remote catalog package
+         */
         post: operations["marketplaceRemoteInstall"];
         delete?: never;
         options?: never;
@@ -54714,7 +54750,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Full delete of the updater feed config */
+        /**
+         * Full delete of the updater feed config
+         * @description Full delete of the updater feed config
+         */
         post: operations["updaterWipe"];
         delete?: never;
         options?: never;
@@ -54919,7 +54958,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642) */
+        /**
+         * Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+         * @description Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+         */
         get: operations["getSystemHealthProcesses"];
         put?: never;
         post?: never;
@@ -54936,7 +54978,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Standby replication lag and slots (System Admin only) (ARC-11, 999643) */
+        /**
+         * Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+         * @description Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+         */
         get: operations["getSystemHealthReplication"];
         put?: never;
         post?: never;
@@ -54953,9 +54998,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648) */
+        /**
+         * Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+         * @description Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+         */
         get: operations["getReleaseSigning"];
-        /** Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648) */
+        /**
+         * Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+         * @description Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+         */
         put: operations["setReleaseSigning"];
         post?: never;
         delete?: never;
@@ -54971,9 +55022,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** SIEM export configuration and cursor (System Admin only) (ARC-15, 999645) */
+        /**
+         * SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+         * @description SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+         */
         get: operations["getSiemExport"];
-        /** Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645) */
+        /**
+         * Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+         * @description Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+         */
         put: operations["setSiemExport"];
         post?: never;
         delete?: never;
@@ -54989,10 +55046,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646) */
+        /**
+         * Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+         * @description Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+         */
         get: operations["listPrivacyRequests"];
         put?: never;
-        /** Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646) */
+        /**
+         * Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+         * @description Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+         */
         post: operations["createPrivacyRequest"];
         delete?: never;
         options?: never;
@@ -55009,7 +55072,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Dsr transition (/settings/privacy/requests/{id}/transition) */
+        /**
+         * Dsr transition (/settings/privacy/requests/{id}/transition)
+         * @description Dsr transition (/settings/privacy/requests/{id}/transition)
+         */
         post: operations["postSettingsPrivacyRequestsIdTransition"];
         delete?: never;
         options?: never;
@@ -55026,7 +55092,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Siem test (/settings/siem-export/test) */
+        /**
+         * Siem test (/settings/siem-export/test)
+         * @description Siem test (/settings/siem-export/test)
+         */
         post: operations["postSettingsSiemExportTest"];
         delete?: never;
         options?: never;
@@ -55043,7 +55112,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Governance dispatch (/settings/system-health/governance-dispatch) */
+        /**
+         * Governance dispatch (/settings/system-health/governance-dispatch)
+         * @description Governance dispatch (/settings/system-health/governance-dispatch)
+         */
         post: operations["postSettingsSystemHealthGovernanceDispatch"];
         delete?: never;
         options?: never;
@@ -55060,7 +55132,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Partition maintain (/settings/system-health/partition-maintain) */
+        /**
+         * Partition maintain (/settings/system-health/partition-maintain)
+         * @description Partition maintain (/settings/system-health/partition-maintain)
+         */
         post: operations["postSettingsSystemHealthPartitionMaintain"];
         delete?: never;
         options?: never;
@@ -55097,7 +55172,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register a trust key by purpose (System Admin) */
+        /**
+         * Register a trust key by purpose (System Admin)
+         * @description Register a trust key by purpose (System Admin)
+         */
         post: operations["trustRegisterKey"];
         delete?: never;
         options?: never;
@@ -55134,7 +55212,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke a trust key (System Admin) */
+        /**
+         * Revoke a trust key (System Admin)
+         * @description Revoke a trust key (System Admin)
+         */
         post: operations["trustRevokeKey"];
         delete?: never;
         options?: never;
@@ -55151,7 +55232,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create an OAuth service client (System Admin) */
+        /**
+         * Create an OAuth service client (System Admin)
+         * @description Create an OAuth service client (System Admin)
+         */
         post: operations["trustCreateOAuthClient"];
         delete?: never;
         options?: never;
@@ -55168,7 +55252,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke an OAuth service client (System Admin) */
+        /**
+         * Revoke an OAuth service client (System Admin)
+         * @description Revoke an OAuth service client (System Admin)
+         */
         post: operations["trustRevokeOAuthClient"];
         delete?: never;
         options?: never;
@@ -55185,7 +55272,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** OAuth client-credentials token */
+        /**
+         * OAuth client-credentials token
+         * @description OAuth client-credentials token
+         */
         post: operations["trustOAuthToken"];
         delete?: never;
         options?: never;
@@ -55202,7 +55292,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Live OAuth token-signing test (System Admin) */
+        /**
+         * Live OAuth token-signing test (System Admin)
+         * @description Live OAuth token-signing test (System Admin)
+         */
         post: operations["testTrustOAuth"];
         delete?: never;
         options?: never;
@@ -55219,7 +55312,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke a mobile device (System Admin) */
+        /**
+         * Revoke a mobile device (System Admin)
+         * @description Revoke a mobile device (System Admin)
+         */
         post: operations["trustRevokeDevice"];
         delete?: never;
         options?: never;
@@ -55236,7 +55332,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Report a revoked device wipe */
+        /**
+         * Report a revoked device wipe
+         * @description Report a revoked device wipe
+         */
         post: operations["trustDeviceWipeReport"];
         delete?: never;
         options?: never;
@@ -55293,7 +55392,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create the one screen-passphrase seal vault */
+        /**
+         * Create the one screen-passphrase seal vault
+         * @description Create the one screen-passphrase seal vault
+         */
         post: operations["trustSealSetup"];
         delete?: never;
         options?: never;
@@ -55310,7 +55412,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Unlock the seal vault (key held in memory only) */
+        /**
+         * Unlock the seal vault (key held in memory only)
+         * @description Unlock the seal vault (key held in memory only)
+         */
         post: operations["trustSealUnlock"];
         delete?: never;
         options?: never;
@@ -55327,7 +55432,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Lock the seal vault */
+        /**
+         * Lock the seal vault
+         * @description Lock the seal vault
+         */
         post: operations["trustSealLock"];
         delete?: never;
         options?: never;
@@ -55344,7 +55452,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry) */
+        /**
+         * Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
+         * @description Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
+         */
         post: operations["trustSealRewrap"];
         delete?: never;
         options?: never;
@@ -55361,7 +55472,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Wipe a sealed trust secret and deactivate its slice (System Admin) */
+        /**
+         * Wipe a sealed trust secret and deactivate its slice (System Admin)
+         * @description Wipe a sealed trust secret and deactivate its slice (System Admin)
+         */
         post: operations["wipeTrustSecret"];
         delete?: never;
         options?: never;
@@ -55378,7 +55492,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Issue a verifiable credential (System Admin) */
+        /**
+         * Issue a verifiable credential (System Admin)
+         * @description Issue a verifiable credential (System Admin)
+         */
         post: operations["issueTrustVc"];
         delete?: never;
         options?: never;
@@ -55395,7 +55512,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify a verifiable credential */
+        /**
+         * Verify a verifiable credential
+         * @description Verify a verifiable credential
+         */
         post: operations["verifyTrustVc"];
         delete?: never;
         options?: never;
@@ -55412,7 +55532,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Live verifiable-credential test (System Admin) */
+        /**
+         * Live verifiable-credential test (System Admin)
+         * @description Live verifiable-credential test (System Admin)
+         */
         post: operations["testTrustVc"];
         delete?: never;
         options?: never;
@@ -55475,7 +55598,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle) */
+        /**
+         * Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
+         * @description Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
+         */
         get: operations["settingsSecurityPreflight"];
         put?: never;
         post?: never;
@@ -55537,7 +55663,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Asset detail (/entities/asset/{id}/detail) */
+        /**
+         * Asset detail (/entities/asset/{id}/detail)
+         * @description Asset detail (/entities/asset/{id}/detail)
+         */
         get: operations["getEntitiesAssetIdDetail"];
         put?: never;
         post?: never;
@@ -55554,7 +55683,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Delete impact (/entities/delete-impact) */
+        /**
+         * Delete impact (/entities/delete-impact)
+         * @description Delete impact (/entities/delete-impact)
+         */
         get: operations["getEntitiesDeleteImpact"];
         put?: never;
         post?: never;
@@ -55571,7 +55703,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Engine parity (/entities/engine/parity) */
+        /**
+         * Engine parity (/entities/engine/parity)
+         * @description Engine parity (/entities/engine/parity)
+         */
         get: operations["getEntitiesEngineParity"];
         put?: never;
         post?: never;
@@ -55588,7 +55723,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mapping queue (/settings/register-links/mapping-queue) */
+        /**
+         * Mapping queue (/settings/register-links/mapping-queue)
+         * @description Mapping queue (/settings/register-links/mapping-queue)
+         */
         get: operations["getSettingsRegisterLinksMappingQueue"];
         put?: never;
         post?: never;
@@ -55607,7 +55745,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Engine merge step (/entities/engine/merge-step) */
+        /**
+         * Engine merge step (/entities/engine/merge-step)
+         * @description Engine merge step (/entities/engine/merge-step)
+         */
         post: operations["postEntitiesEngineMergeStep"];
         delete?: never;
         options?: never;
@@ -55624,7 +55765,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mapping apply (/settings/register-links/mapping-apply) */
+        /**
+         * Mapping apply (/settings/register-links/mapping-apply)
+         * @description Mapping apply (/settings/register-links/mapping-apply)
+         */
         post: operations["postSettingsRegisterLinksMappingApply"];
         delete?: never;
         options?: never;
@@ -55641,7 +55785,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reenforce (/settings/register-links/reenforce) */
+        /**
+         * Reenforce (/settings/register-links/reenforce)
+         * @description Reenforce (/settings/register-links/reenforce)
+         */
         post: operations["postSettingsRegisterLinksReenforce"];
         delete?: never;
         options?: never;
@@ -56158,7 +56305,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save rule (/settings/link-rules) */
+        /**
+         * Save rule (/settings/link-rules)
+         * @description Save rule (/settings/link-rules)
+         */
         post: operations["postSettingsLinkRules"];
         delete?: never;
         options?: never;
@@ -56175,7 +56325,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Convert chain (/settings/link-rules/convert-chain) */
+        /**
+         * Convert chain (/settings/link-rules/convert-chain)
+         * @description Convert chain (/settings/link-rules/convert-chain)
+         */
         post: operations["postSettingsLinkRulesConvertChain"];
         delete?: never;
         options?: never;

@@ -73745,12 +73745,16 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/updater/config:
     get:
+      tags: [settings]
       operationId: updaterRemoteConfig
       summary: Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+      description: "Updater feed config (OFF by default, no secret values; the remote catalog has its own door)"
       responses: { '200': { description: The updater feed config with its fingerprint }, '403': { $ref: '#/components/responses/Forbidden' } }
     put:
+      tags: [settings]
       operationId: saveUpdaterRemoteConfig
       summary: Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
+      description: "Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)"
       requestBody:
         required: true
         content:
@@ -73759,13 +73763,17 @@ paths:
       responses: { '200': { description: The saved config }, '422': { description: 'Refused, including a failed enable probe' } }
   /settings/updater/feed/test:
     post:
+      tags: [settings]
       operationId: updaterFeedTest
       summary: Test update feed (pinned host from Settings, fingerprint-bound)
+      description: "Test update feed (pinned host from Settings, fingerprint-bound)"
       responses: { '200': { description: Feed test result }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/feed/check:
     post:
+      tags: [settings]
       operationId: updaterFeedCheck
       summary: Remote update check (anti-rollback)
+      description: "Remote update check (anti-rollback)"
       requestBody:
         required: true
         content:
@@ -73774,8 +73782,10 @@ paths:
       responses: { '200': { description: Update verdict and feed }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/feed/apply:
     post:
+      tags: [settings]
       operationId: updaterFeedApply
       summary: Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)
+      description: "Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)"
       requestBody:
         required: true
         content:
@@ -73784,11 +73794,14 @@ paths:
       responses: { '200': { description: Approved version and sha256 }, '422': { description: 'Refused, including an unsigned or tampered feed' } }
   /settings/updater/support-link:
     get:
+      tags: [settings]
       operationId: updaterSupportLink
       summary: The validated support-centre link from updater.feed
+      description: "The validated support-centre link from updater.feed"
       responses: { '200': { description: Enabled flag and usable https support link }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/mobile-summary:
     get:
+      tags: [settings]
       operationId: getUpdaterMobileSummary
       summary: Updater/Support Mobile summary (package 34 point 9, read-only whitelist, System Admin)
       description: |
@@ -73821,6 +73834,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/updater/report-center:
     get:
+      tags: [settings]
       operationId: getUpdaterReportCenter
       summary: Updater/Support Report Center aggregate (package 34 point 9, read-only whitelist, System Admin)
       description: |
@@ -73871,36 +73885,50 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/marketplace/remote:
     get:
+      tags: [settings]
       operationId: marketplaceRemoteGet
       summary: Remote catalog config summary (secret presence and fingerprint only)
+      description: "Remote catalog config summary (secret presence and fingerprint only)"
       responses: { '200': { description: Remote catalog config }, '403': { $ref: '#/components/responses/Forbidden' } }
     put:
+      tags: [settings]
       operationId: marketplaceRemoteSave
       summary: Save remote catalog config; enabling probes the catalog in the same save
+      description: "Save remote catalog config; enabling probes the catalog in the same save"
       responses: { '200': { description: Saved config }, '403': { $ref: '#/components/responses/Forbidden' } }
     delete:
+      tags: [settings]
       operationId: marketplaceRemoteDelete
       summary: Full delete of the remote catalog config row
+      description: "Full delete of the remote catalog config row"
       responses: { '200': { description: Deleted }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace/remote/test:
     post:
+      tags: [settings]
       operationId: marketplaceRemoteTest
       summary: Test the remote catalog without enabling it
+      description: "Test the remote catalog without enabling it"
       responses: { '200': { description: Probe result }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace/remote/browse:
     post:
+      tags: [settings]
       operationId: marketplaceRemoteBrowse
       summary: Browse the signed remote catalog, cursor-paged, with update flags
+      description: "Browse the signed remote catalog, cursor-paged, with update flags"
       responses: { '200': { description: Catalog page }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace/remote/install:
     post:
+      tags: [settings]
       operationId: marketplaceRemoteInstall
       summary: Download, checksum-verify and install one remote catalog package
+      description: "Download, checksum-verify and install one remote catalog package"
       responses: { '200': { description: Installed package }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/wipe:
     post:
+      tags: [settings]
       operationId: updaterWipe
       summary: Full delete of the updater feed config
+      description: "Full delete of the updater feed config"
       requestBody:
         required: true
         content:
@@ -74151,6 +74179,7 @@ paths:
       tags: [settings]
       operationId: getSystemHealthProcesses
       summary: Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+      description: "Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)"
       x-db-path: worker_instances_json
       responses:
         '200': {description: The system-health census., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74161,6 +74190,7 @@ paths:
       tags: [settings]
       operationId: getSystemHealthReplication
       summary: Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+      description: "Standby replication lag and slots (System Admin only) (ARC-11, 999643)"
       x-db-path: replication_status_json
       responses:
         '200': {description: Replication status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74171,6 +74201,7 @@ paths:
       tags: [settings]
       operationId: getReleaseSigning
       summary: Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+      description: "Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)"
       x-db-path: admin_save_setting
       responses:
         '200': {description: Release-signing settings and verdict., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74180,6 +74211,7 @@ paths:
       tags: [settings]
       operationId: setReleaseSigning
       summary: Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+      description: "Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)"
       x-step-up: true
       x-db-path: admin_save_setting
       requestBody:
@@ -74194,6 +74226,7 @@ paths:
       tags: [settings]
       operationId: getSiemExport
       summary: SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+      description: "SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)"
       x-db-path: siem_cursor_json
       responses:
         '200': {description: SIEM state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74203,6 +74236,7 @@ paths:
       tags: [settings]
       operationId: setSiemExport
       summary: Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+      description: "Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)"
       x-step-up: true
       x-db-path: admin_save_setting
       requestBody:
@@ -74217,6 +74251,7 @@ paths:
       tags: [settings]
       operationId: listPrivacyRequests
       summary: Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+      description: "Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)"
       x-db-path: dsr_list_json
       responses:
         '200': {description: Requests and map., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74226,6 +74261,7 @@ paths:
       tags: [settings]
       operationId: createPrivacyRequest
       summary: Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+      description: "Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)"
       x-step-up: true
       x-db-path: dsr_create
       requestBody:
@@ -74240,6 +74276,7 @@ paths:
       tags: [settings]
       operationId: postSettingsPrivacyRequestsIdTransition
       summary: Dsr transition (/settings/privacy/requests/{id}/transition)
+      description: "Dsr transition (/settings/privacy/requests/{id}/transition)"
       parameters:
         - name: id
           in: path
@@ -74258,6 +74295,7 @@ paths:
       tags: [settings]
       operationId: postSettingsSiemExportTest
       summary: Siem test (/settings/siem-export/test)
+      description: "Siem test (/settings/siem-export/test)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74271,6 +74309,7 @@ paths:
       tags: [settings]
       operationId: postSettingsSystemHealthGovernanceDispatch
       summary: Governance dispatch (/settings/system-health/governance-dispatch)
+      description: "Governance dispatch (/settings/system-health/governance-dispatch)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74284,6 +74323,7 @@ paths:
       tags: [settings]
       operationId: postSettingsSystemHealthPartitionMaintain
       summary: Partition maintain (/settings/system-health/partition-maintain)
+      description: "Partition maintain (/settings/system-health/partition-maintain)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74308,6 +74348,7 @@ paths:
       tags: [settings]
       operationId: trustRegisterKey
       summary: Register a trust key by purpose (System Admin)
+      description: "Register a trust key by purpose (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}}}
@@ -74335,6 +74376,7 @@ paths:
       tags: [settings]
       operationId: trustRevokeKey
       summary: Revoke a trust key (System Admin)
+      description: "Revoke a trust key (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRevokeInput'}}}
@@ -74348,6 +74390,7 @@ paths:
       tags: [settings]
       operationId: trustCreateOAuthClient
       summary: Create an OAuth service client (System Admin)
+      description: "Create an OAuth service client (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientInput'}}}
@@ -74361,6 +74404,7 @@ paths:
       tags: [settings]
       operationId: trustRevokeOAuthClient
       summary: Revoke an OAuth service client (System Admin)
+      description: "Revoke an OAuth service client (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientRevokeInput'}}}
@@ -74374,6 +74418,7 @@ paths:
       tags: [settings]
       operationId: trustOAuthToken
       summary: OAuth client-credentials token
+      description: "OAuth client-credentials token"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTokenInput'}}}
@@ -74387,6 +74432,7 @@ paths:
       tags: [settings]
       operationId: testTrustOAuth
       summary: Live OAuth token-signing test (System Admin)
+      description: "Live OAuth token-signing test (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTestInput'}}}
@@ -74400,6 +74446,7 @@ paths:
       tags: [settings]
       operationId: trustRevokeDevice
       summary: Revoke a mobile device (System Admin)
+      description: "Revoke a mobile device (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceRevokeInput'}}}
@@ -74413,6 +74460,7 @@ paths:
       tags: [settings]
       operationId: trustDeviceWipeReport
       summary: Report a revoked device wipe
+      description: "Report a revoked device wipe"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceWipeReportInput'}}}
@@ -74451,8 +74499,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/seal/setup:
     post:
+      tags: [trust]
       operationId: trustSealSetup
       summary: Create the one screen-passphrase seal vault
+      description: "Create the one screen-passphrase seal vault"
       responses:
         '200': {description: Vault created}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74460,8 +74510,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/seal/unlock:
     post:
+      tags: [trust]
       operationId: trustSealUnlock
       summary: Unlock the seal vault (key held in memory only)
+      description: "Unlock the seal vault (key held in memory only)"
       responses:
         '200': {description: Unlocked}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74469,8 +74521,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/seal/lock:
     post:
+      tags: [trust]
       operationId: trustSealLock
       summary: Lock the seal vault
+      description: "Lock the seal vault"
       responses:
         '200': {description: Locked}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74481,6 +74535,7 @@ paths:
       tags: [settings]
       operationId: trustSealRewrap
       summary: Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
+      description: "Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)"
       requestBody:
         required: true
         content:
@@ -74495,6 +74550,7 @@ paths:
       tags: [settings]
       operationId: wipeTrustSecret
       summary: Wipe a sealed trust secret and deactivate its slice (System Admin)
+      description: "Wipe a sealed trust secret and deactivate its slice (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustSecretWipeInput'}}}
@@ -74508,6 +74564,7 @@ paths:
       tags: [settings]
       operationId: issueTrustVc
       summary: Issue a verifiable credential (System Admin)
+      description: "Issue a verifiable credential (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcIssueInput'}}}
@@ -74521,6 +74578,7 @@ paths:
       tags: [settings]
       operationId: verifyTrustVc
       summary: Verify a verifiable credential
+      description: "Verify a verifiable credential"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcVerifyInput'}}}
@@ -74534,6 +74592,7 @@ paths:
       tags: [settings]
       operationId: testTrustVc
       summary: Live verifiable-credential test (System Admin)
+      description: "Live verifiable-credential test (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestInput'}}}
@@ -74636,6 +74695,7 @@ paths:
       tags: [settings]
       operationId: settingsSecurityPreflight
       summary: Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
+      description: "Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)"
       responses:
         '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74693,6 +74753,7 @@ paths:
       tags: [entities]
       operationId: getEntitiesAssetIdDetail
       summary: Asset detail (/entities/asset/{id}/detail)
+      description: "Asset detail (/entities/asset/{id}/detail)"
       parameters:
         - name: id
           in: path
@@ -74708,6 +74769,7 @@ paths:
       tags: [entities]
       operationId: getEntitiesDeleteImpact
       summary: Delete impact (/entities/delete-impact)
+      description: "Delete impact (/entities/delete-impact)"
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74718,6 +74780,7 @@ paths:
       tags: [entities]
       operationId: getEntitiesEngineParity
       summary: Engine parity (/entities/engine/parity)
+      description: "Engine parity (/entities/engine/parity)"
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74728,6 +74791,7 @@ paths:
       tags: [settings]
       operationId: getSettingsRegisterLinksMappingQueue
       summary: Mapping queue (/settings/register-links/mapping-queue)
+      description: "Mapping queue (/settings/register-links/mapping-queue)"
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74738,6 +74802,7 @@ paths:
       tags: [entities]
       operationId: postEntitiesEngineMergeStep
       summary: Engine merge step (/entities/engine/merge-step)
+      description: "Engine merge step (/entities/engine/merge-step)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74751,6 +74816,7 @@ paths:
       tags: [settings]
       operationId: postSettingsRegisterLinksMappingApply
       summary: Mapping apply (/settings/register-links/mapping-apply)
+      description: "Mapping apply (/settings/register-links/mapping-apply)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74764,6 +74830,7 @@ paths:
       tags: [settings]
       operationId: postSettingsRegisterLinksReenforce
       summary: Reenforce (/settings/register-links/reenforce)
+      description: "Reenforce (/settings/register-links/reenforce)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -75226,6 +75293,7 @@ paths:
       tags: [settings]
       operationId: postSettingsLinkRules
       summary: Save rule (/settings/link-rules)
+      description: "Save rule (/settings/link-rules)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -75239,6 +75307,7 @@ paths:
       tags: [settings]
       operationId: postSettingsLinkRulesConvertChain
       summary: Convert chain (/settings/link-rules/convert-chain)
+      description: "Convert chain (/settings/link-rules/convert-chain)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
