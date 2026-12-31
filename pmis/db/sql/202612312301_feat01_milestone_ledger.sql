@@ -5,6 +5,9 @@
 -- CHECK, posts source='payment_milestone' with entry_ref/entry_date,
 -- removes the silent handler (failure rolls the whole door back), backfills
 -- link rows that never landed, and adds a daily reconciliation check.
+-- The ledger also carries project_id (from the milestone's site) so
+-- project cost sums read it directly; this is the sole owner of the
+-- payment-milestone ledger (same_as DOM-20).
 -- Mirror: db/sql/202612312301_feat01_milestone_ledger.sql (byte-identical).
 SELECT set_config('app.region_ids','*',true);
 
@@ -29,6 +32,11 @@ BEGIN
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS pmo_ledger_entries_source_ref
   ON public.pmo_ledger_entries (source, entry_ref);
+ALTER TABLE public.pmo_ledger_entries
+  ADD COLUMN IF NOT EXISTS project_id uuid
+    REFERENCES public.projects (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS pmo_ledger_entries_project
+  ON public.pmo_ledger_entries (project_id, entry_date DESC);
 
 -- 2) The posting door: exactly one ledger row per paid milestone, idempotent
 --    on repeat, and any failure raises so the caller rolls back and the
@@ -39,7 +47,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- the caller's right and reason, EXECUTE is revoked from PUBLIC below and
   -- granted to sham_app/sham_definer only, and the only writes are the link
   -- row, the one ledger row and the audit row for this milestone.
-DECLARE n public.pmo_wbs_nodes%ROWTYPE; ref text; lid uuid; inserted boolean;
+DECLARE n public.pmo_wbs_nodes%ROWTYPE; ref text; lid uuid; inserted boolean; proj uuid;
 BEGIN
   IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
      AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
@@ -54,20 +62,26 @@ BEGIN
     RAISE EXCEPTION 'payment milestone % has no valid amount/currency to post', p_node
       USING ERRCODE = 'validation_failed';
   END IF;
+  SELECT s.project_id INTO proj FROM public.sites s WHERE s.id = n.site_id;
   ref := 'PM-' || substr(p_node::text, 1, 8);
   INSERT INTO public.pmo_milestone_ledger_links (node_id, ledger_ref, amount, currency)
     VALUES (p_node, ref, n.payment_amount, n.payment_currency)
     ON CONFLICT (node_id) DO NOTHING;
   INSERT INTO public.pmo_ledger_entries
-    (source, entry_ref, entry_date, amount, currency, description, created_by)
+    (source, entry_ref, entry_date, amount, currency, description, project_id, created_by)
   VALUES ('payment_milestone', ref, current_date, round(n.payment_amount, 2),
-          n.payment_currency, 'Payment milestone ' || ref, public.app_actor())
+          n.payment_currency,
+          'Payment milestone ' || coalesce(n.name, ref), proj, public.app_actor())
   ON CONFLICT (source, entry_ref) DO NOTHING
   RETURNING id INTO lid;
   inserted := lid IS NOT NULL;
   IF NOT inserted THEN
     SELECT id INTO lid FROM public.pmo_ledger_entries
      WHERE source = 'payment_milestone' AND entry_ref = ref;
+  END IF;
+  IF lid IS NOT NULL AND proj IS NOT NULL THEN
+    UPDATE public.pmo_ledger_entries SET project_id = proj
+     WHERE id = lid AND project_id IS NULL;
   END IF;
   IF lid IS NULL THEN
     RAISE EXCEPTION 'ledger entry for payment milestone % was not created', ref
@@ -81,7 +95,8 @@ BEGIN
       'FEAT-01 milestone ledger posting');
   END IF;
   RETURN jsonb_build_object('posted', true, 'ledger_ref', ref, 'ledger_entry_id', lid,
-    'amount', n.payment_amount, 'currency', n.payment_currency, 'created', inserted);
+    'amount', n.payment_amount, 'currency', n.payment_currency,
+    'project_id', proj, 'created', inserted);
 END $$;
 
 -- 3) One door for transition + posting: paying and posting commit or roll
@@ -118,10 +133,13 @@ BEGIN
   IF to_regclass('public.pmo_milestone_ledger_links') IS NULL
      OR to_regclass('public.pmo_ledger_entries') IS NULL THEN RETURN; END IF;
   INSERT INTO public.pmo_ledger_entries
-    (source, entry_ref, entry_date, amount, currency, description, created_by)
+    (source, entry_ref, entry_date, amount, currency, description, project_id, created_by)
   SELECT 'payment_milestone', l.ledger_ref, l.posted_at::date,
          round(l.amount, 2), l.currency,
-         'Payment milestone ' || l.ledger_ref || ' (backfill FEAT-01)', NULL
+         'Payment milestone ' || l.ledger_ref || ' (backfill FEAT-01)',
+         (SELECT s.project_id FROM public.pmo_wbs_nodes n
+            JOIN public.sites s ON s.id = n.site_id WHERE n.id = l.node_id),
+         NULL
     FROM public.pmo_milestone_ledger_links l
    WHERE l.amount IS NOT NULL AND l.amount <> 0
      AND l.currency ~ '^[A-Z]{3}$'

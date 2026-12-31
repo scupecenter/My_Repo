@@ -23,7 +23,7 @@ describe('FEAT-01 paid milestone reaches the ledger', () => {
   });
 
   it('inserts the real ledger columns, never reference/entry_kind', () => {
-    expect(sql).toContain('(source, entry_ref, entry_date, amount, currency, description, created_by)');
+    expect(sql).toContain('(source, entry_ref, entry_date, amount, currency, description, project_id, created_by)');
     expect(sql).not.toContain('(reference, amount, currency, entry_kind');
   });
 
@@ -49,6 +49,13 @@ describe('FEAT-01 paid milestone reaches the ledger', () => {
     expect(sql).toContain('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC');
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
     expect(sql).toContain('SECURITY DEFINER');
+  });
+
+  it('ledger carries project_id from the milestone site (sole owner)', () => {
+    expect(sql).toContain('ADD COLUMN IF NOT EXISTS project_id uuid');
+    expect(sql).toContain('pmo_ledger_entries_project');
+    expect(sql).toContain('SELECT s.project_id INTO proj FROM public.sites s');
+    expect(sql).toContain("'project_id', proj");
   });
 
   it('API pay path uses the one transition+post door', () => {
@@ -113,6 +120,15 @@ describe('FEAT-01 execution proof as sham_app', () => {
         `SELECT count(*)::int AS n FROM public.pmo_ledger_entries
           WHERE source = 'payment_milestone' AND entry_ref = $1`, [first.ledger_ref])).rows[0].n;
       expect(rows).toBe(1);
+      const proj = (await execDb.query(
+        `SELECT e.project_id AS ledger_project, s.project_id AS site_project
+           FROM public.pmo_ledger_entries e
+           JOIN public.pmo_wbs_nodes n ON n.id = $1
+           JOIN public.sites s ON s.id = n.site_id
+          WHERE e.source = 'payment_milestone' AND e.entry_ref = $2`,
+        [node.id, first.ledger_ref])).rows[0];
+      expect(proj.ledger_project).toBe(proj.site_project);
+      expect(first.project_id).toBe(proj.site_project);
       const rec = await asApp(async () => (await execDb.query(
         `SELECT public.pmo_milestone_ledger_reconcile() AS j`)).rows[0].j);
       expect(rec.ok).toBe(true);
