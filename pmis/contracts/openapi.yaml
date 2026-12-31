@@ -76688,7 +76688,6 @@ paths:
           schema: {type: string, format: uuid}
       responses:
         '200': { description: Removed feature count. }
-
 components:
   securitySchemes:
     cookieAuth:
