@@ -2114,7 +2114,10 @@
     "fired": "قواعد أُطلقت لهذا السجل",
     "watching_empty": "لا توجد قاعدة مفعلة تراقب هذا السجل.",
     "fired_empty": "لم تُطلق أي قاعدة لهذا السجل بعد.",
-    "record_error": "تعذر تحميل أتمتة هذا السجل."
+    "record_error": "تعذر تحميل أتمتة هذا السجل.",
+    "origin_automation": "أُنشئ بالأتمتة",
+    "origin_link_rule": "فُتح بقاعدة ربط",
+    "origin_wh_auto": "أُنشئ من نقص المستودع"
   },
   "automationReliability": {
     "title": "موثوقية الأتمتة",

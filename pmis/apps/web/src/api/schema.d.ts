@@ -73349,6 +73349,9 @@ export interface components {
             };
             refs?: components["schemas"]["RecordRefs"];
             custom?: components["schemas"]["CustomValues"];
+            origin?: {
+                [key: string]: unknown;
+            };
             external_party?: components["schemas"]["ExternalPartyRef"];
             return_count?: number;
             last_return_note?: string | null;

@@ -185,6 +185,9 @@
     "fired": "Fired for this record",
     "watching_empty": "No enabled rule watches this register.",
     "fired_empty": "No rule has fired for this record yet.",
-    "record_error": "The automations of this record could not be loaded."
+    "record_error": "The automations of this record could not be loaded.",
+    "origin_automation": "Created by automation",
+    "origin_link_rule": "Opened by a link rule",
+    "origin_wh_auto": "Created by warehouse shortage"
   }
 }
