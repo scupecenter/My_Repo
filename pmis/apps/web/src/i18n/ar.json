@@ -6358,6 +6358,37 @@
     "wizard_download_failed": "تعذّر إنتاج الملف المنظّف.",
     "wizard_then_upload": "ثم ارفع الملف المنظّف بالرفع المعتاد، حيث تُطبق كل القواعد من جديد."
   },
+  "dom25": {
+    "title": "العروض: طلب العروض والعروض المختومة والمقارنة والترسية",
+    "tender_id": "معرف المناقصة",
+    "party_id": "معرف الطرف",
+    "channel": "القناة (portal/manual)",
+    "closing_date": "تاريخ الإغلاق",
+    "currency": "العملة",
+    "opener_one": "معرف الفاتح الأول",
+    "opener_two": "معرف الفاتح الثاني",
+    "bid_id": "معرف العرض الفائز",
+    "supplier_party_id": "معرف المورد",
+    "contract_start": "بداية العقد",
+    "contract_end": "نهاية العقد",
+    "po_draft_id": "معرف مسودة أمر الشراء",
+    "receipt_amount": "مبلغ الاستلام",
+    "invoice_amount": "مبلغ الفاتورة",
+    "lines_json": "أسطر جدول الكميات (JSON)",
+    "reason": "السبب",
+    "invite": "دعوة",
+    "submit_bid": "تقديم عرض مختوم",
+    "open_bids": "فتح العروض (شخصان)",
+    "po_draft": "إنشاء مسودة أمر شراء",
+    "match": "المطابقة الثلاثية",
+    "sealed": "مختوم",
+    "opened": "مفتوح",
+    "total": "الإجمالي",
+    "technical": "الفني",
+    "scorecard": "بطاقة الأداء",
+    "lowest": "الأدنى",
+    "outlier": "شاذ"
+  },
   "dpTriage": {
     "pending": "بانتظار المراجعة",
     "accepted": "مقبولة",
@@ -7920,6 +7951,27 @@
     "planned": "المبلغ المخطط",
     "add_site": "إضافة موقع",
     "add_party": "إضافة مقاول"
+  },
+  "feat12": {
+    "title": "تقييم المناقصات والترسية والتأهيل المسبق",
+    "kpi_line": "متنافسون لكل مناقصة {{per}} · توفير مقابل التقدير {{saving}} · ترسيات لغير مؤهلين {{unqualified}}",
+    "tab_bidders": "المتنافسون",
+    "tab_clarifications": "الاستيضاحات",
+    "tab_technical": "الفني",
+    "tab_commercial": "التجاري",
+    "tab_comparison": "المقارنة",
+    "tab_award": "الترسية",
+    "tender_id": "معرف المناقصة",
+    "close_technical": "إغلاق الفني وفتح الأسعار",
+    "prices_sealed": "مظروف الأسعار مغلق",
+    "prices_open": "الأسعار مفتوحة",
+    "weighted": "مرجح",
+    "price": "السعر",
+    "sealed": "مغلق",
+    "below_minimum": "دون الحد الأدنى",
+    "qualifications": "تأهيل الموردين",
+    "limit": "الحد",
+    "valid_to": "سارٍ حتى"
   },
   "ffset": {
     "type_check": "بند قائمة تحقق",
@@ -24275,6 +24327,5 @@
     "progress": "تقدم المشروع: {{cur}}% حاليًا و{{next}}% بهذه المجموعة.",
     "recalc": "سيُعاد حساب التقدم.",
     "snapshots": "اللقطات الأسبوعية المحفوظة تبقى بقيمها."
-  },
-  "feat12": {"title": "تقييم المناقصات والترسية والتأهيل المسبق", "kpi_line": "متنافسون لكل مناقصة {{per}} · توفير مقابل التقدير {{saving}} · ترسيات لغير مؤهلين {{unqualified}}", "tab_bidders": "المتنافسون", "tab_clarifications": "الاستيضاحات", "tab_technical": "الفني", "tab_commercial": "التجاري", "tab_comparison": "المقارنة", "tab_award": "الترسية", "tender_id": "معرف المناقصة", "close_technical": "إغلاق الفني وفتح الأسعار", "prices_sealed": "مظروف الأسعار مغلق", "prices_open": "الأسعار مفتوحة", "weighted": "مرجح", "price": "السعر", "sealed": "مغلق", "below_minimum": "دون الحد الأدنى", "qualifications": "تأهيل الموردين", "limit": "الحد", "valid_to": "سارٍ حتى"}
+  }
 }
