@@ -57880,6 +57880,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/teams/card-format": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Teams webhook card format (Adaptive Card; retired connector host rule and Workflows help) */
+        get: operations["getTeamsCardFormat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -189417,6 +189434,35 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getTeamsCardFormat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Card format facts; legacy MessageCard is off and no secret is returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example adaptive_card */
+                        format?: string;
+                        /** @example false */
+                        legacy_message_card_enabled?: boolean;
+                        /** @example .webhook.office.com */
+                        retired_host_suffix?: string;
+                        workflows_hosts?: string[];
+                        help?: string;
+                    };
+                };
+            };
         };
     };
 }
