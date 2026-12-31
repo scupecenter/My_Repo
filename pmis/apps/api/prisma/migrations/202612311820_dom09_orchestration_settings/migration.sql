@@ -121,3 +121,25 @@ DROP TRIGGER IF EXISTS settings_object_allowed_keys_guard ON public.settings;
 CREATE TRIGGER settings_object_allowed_keys_guard
   BEFORE INSERT OR UPDATE OF key, value ON public.settings
   FOR EACH ROW EXECUTE FUNCTION public.settings_object_allowed_keys_guard();
+
+-- DOM-09 repair: definer owner for every door; sham_app EXECUTE only for
+-- entry doors (API/job-called), internal helpers stay owner-only.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY['settings_object_allowed_keys_guard'])
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.args);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.args);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_definer', r.proname, r.args);
+    END IF;
+    IF r.proname = ANY (ARRAY[])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_app', r.proname, r.args);
+    END IF;
+  END LOOP;
+END $$;
