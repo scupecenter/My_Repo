@@ -76666,7 +76666,6 @@ paths:
       responses:
         '200': { description: Carrier plan with projected open count. }
         '422': { description: A close lacks owner approval or content check. }
-
 components:
   securitySchemes:
     cookieAuth:
