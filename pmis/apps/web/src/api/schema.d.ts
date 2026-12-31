@@ -5324,7 +5324,7 @@ export interface paths {
         };
         /**
          * The baseline and measurement status (0.15.9686)
-         * @description 0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`).
+         * @description 0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`). With `?project_id=<uuid>` (202612310901) this same door returns only the project initiation orchestration readiness (PLC -> initiation plans -> WBS -> stage gates -> steering chain, missing links named, can_execute hard false, settings OFF by default; project membership or System Admin in the database door, no counters or settings on that read).
          */
         get: operations["getPmoBaselineStatus"];
         put?: never;
@@ -41770,6 +41770,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Vendor rules (/vendor-sla/rules) */
         get: operations["getVendorSlaRules"];
         put?: never;
         /**
@@ -54465,6 +54466,13 @@ export interface paths {
         trace?: never;
     };
     "/pmo/gate-executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gate executions (/pmo/gate-executions) */
         get: operations["getPmoGateExecutions"];
         put?: never;
         post?: never;
@@ -54475,6 +54483,13 @@ export interface paths {
         trace?: never;
     };
     "/pmo/governance/authority-route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Authority route (/pmo/governance/authority-route) */
         get: operations["getPmoGovernanceAuthorityRoute"];
         put?: never;
         post?: never;
@@ -54485,6 +54500,13 @@ export interface paths {
         trace?: never;
     };
     "/pmo/governance/owner-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Owner map (/pmo/governance/owner-map) */
         get: operations["getPmoGovernanceOwnerMap"];
         put?: never;
         post?: never;
@@ -57295,8 +57317,16 @@ export interface paths {
         trace?: never;
     };
     "/launch-scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Launch (/launch-scenarios) */
         get: operations["getLaunchScenarios"];
         put?: never;
+        /** Launch save (/launch-scenarios) */
         post: operations["postLaunchScenarios"];
         delete?: never;
         options?: never;
@@ -57305,6 +57335,13 @@ export interface paths {
         trace?: never;
     };
     "/launch-scenarios/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Launch compare (/launch-scenarios/compare) */
         get: operations["getLaunchScenariosCompare"];
         put?: never;
         post?: never;
@@ -57315,6 +57352,13 @@ export interface paths {
         trace?: never;
     };
     "/launch-scenarios/wave-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wave (/launch-scenarios/wave-readiness) */
         get: operations["getLaunchScenariosWaveReadiness"];
         put?: never;
         post?: never;
@@ -57325,6 +57369,13 @@ export interface paths {
         trace?: never;
     };
     "/me/day/pmo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My day (/me/day/pmo) */
         get: operations["getMeDayPmo"];
         put?: never;
         post?: never;
@@ -57335,6 +57386,13 @@ export interface paths {
         trace?: never;
     };
     "/pmo-finance/payment-milestones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Milestones (/pmo-finance/payment-milestones) */
         get: operations["getPmoFinancePaymentMilestones"];
         put?: never;
         post?: never;
@@ -57345,8 +57403,16 @@ export interface paths {
         trace?: never;
     };
     "/pmo-register-templates/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Content (/pmo-register-templates/content) */
         get: operations["getPmoRegisterTemplatesContent"];
         put?: never;
+        /** Content save (/pmo-register-templates/content) */
         post: operations["postPmoRegisterTemplatesContent"];
         delete?: never;
         options?: never;
@@ -57355,6 +57421,13 @@ export interface paths {
         trace?: never;
     };
     "/pmo-wbs/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Templates (/pmo-wbs/templates) */
         get: operations["getPmoWbsTemplates"];
         put?: never;
         post?: never;
@@ -57365,6 +57438,13 @@ export interface paths {
         trace?: never;
     };
     "/pmo/demands/intake-capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capacity (/pmo/demands/intake-capacity) */
         get: operations["getPmoDemandsIntakeCapacity"];
         put?: never;
         post?: never;
@@ -57375,6 +57455,13 @@ export interface paths {
         trace?: never;
     };
     "/pmo/demands/project-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Queue (/pmo/demands/project-queue) */
         get: operations["getPmoDemandsProjectQueue"];
         put?: never;
         post?: never;
@@ -57385,6 +57472,13 @@ export interface paths {
         trace?: never;
     };
     "/pmo/stage-gates/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Presets (/pmo/stage-gates/presets) */
         get: operations["getPmoStageGatesPresets"];
         put?: never;
         post?: never;
@@ -57395,6 +57489,13 @@ export interface paths {
         trace?: never;
     };
     "/projects/{id}/orchestration-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Readiness (/projects/{id}/orchestration-readiness) */
         get: operations["getProjectsIdOrchestrationReadiness"];
         put?: never;
         post?: never;
@@ -57405,6 +57506,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/activation-check/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check (/settings/activation-check/{key}) */
         get: operations["getSettingsActivationCheckKey"];
         put?: never;
         post?: never;
@@ -57415,6 +57523,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/activation-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Packs (/settings/activation-packs) */
         get: operations["getSettingsActivationPacks"];
         put?: never;
         post?: never;
@@ -57425,6 +57540,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/activation-packs/{code}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview (/settings/activation-packs/{code}/preview) */
         get: operations["getSettingsActivationPacksCodePreview"];
         put?: never;
         post?: never;
@@ -57435,6 +57557,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/dashboard-evm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evm (/settings/dashboard-evm) */
         get: operations["getSettingsDashboardEvm"];
         put?: never;
         post?: never;
@@ -57445,6 +57574,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/dashboard-evm/{site}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evm site (/settings/dashboard-evm/{site}) */
         get: operations["getSettingsDashboardEvmSite"];
         put?: never;
         post?: never;
@@ -57455,6 +57591,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/health-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health (/settings/health-states) */
         get: operations["getSettingsHealthStates"];
         put?: never;
         post?: never;
@@ -57465,6 +57608,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/label-gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Label gaps (/settings/label-gaps) */
         get: operations["getSettingsLabelGaps"];
         put?: never;
         post?: never;
@@ -57475,6 +57625,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/register-fold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fold (/settings/register-fold) */
         get: operations["getSettingsRegisterFold"];
         put?: never;
         post?: never;
@@ -57485,6 +57642,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/specialist-surfaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Specialist (/settings/specialist-surfaces) */
         get: operations["getSettingsSpecialistSurfaces"];
         put?: never;
         post?: never;
@@ -57495,6 +57659,13 @@ export interface paths {
         trace?: never;
     };
     "/settings/system-values/engines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Engines (/settings/system-values/engines) */
         get: operations["getSettingsSystemValuesEngines"];
         put?: never;
         post?: never;
@@ -57505,8 +57676,15 @@ export interface paths {
         trace?: never;
     };
     "/launch-scenarios/{code}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /** Launch approve (/launch-scenarios/{code}/approve) */
         post: operations["postLaunchScenariosCodeApprove"];
         delete?: never;
         options?: never;
@@ -57515,8 +57693,15 @@ export interface paths {
         trace?: never;
     };
     "/launch-scenarios/{code}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /** Launch promote (/launch-scenarios/{code}/promote) */
         post: operations["postLaunchScenariosCodePromote"];
         delete?: never;
         options?: never;
@@ -57525,8 +57710,15 @@ export interface paths {
         trace?: never;
     };
     "/pmo-finance/payment-milestones/{nodeId}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /** Milestone (/pmo-finance/payment-milestones/{nodeId}/{action}) */
         post: operations["postPmoFinancePaymentMilestonesNodeidAction"];
         delete?: never;
         options?: never;
@@ -57535,8 +57727,15 @@ export interface paths {
         trace?: never;
     };
     "/pmo-wbs/{site}/apply-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /** Apply template (/pmo-wbs/{site}/apply-template) */
         post: operations["postPmoWbsSiteApplyTemplate"];
         delete?: never;
         options?: never;
@@ -57545,8 +57744,15 @@ export interface paths {
         trace?: never;
     };
     "/pmo/demands/{id}/create-project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /** Create now (/pmo/demands/{id}/create-project) */
         post: operations["postPmoDemandsIdCreateProject"];
         delete?: never;
         options?: never;
@@ -57555,8 +57761,15 @@ export interface paths {
         trace?: never;
     };
     "/settings/activation-packs/runs/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /** Undo (/settings/activation-packs/runs/{id}/undo) */
         post: operations["postSettingsActivationPacksRunsIdUndo"];
         delete?: never;
         options?: never;
@@ -57565,8 +57778,15 @@ export interface paths {
         trace?: never;
     };
     "/settings/activation-packs/{code}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /** Apply (/settings/activation-packs/{code}/apply) */
         post: operations["postSettingsActivationPacksCodeApply"];
         delete?: never;
         options?: never;
@@ -57575,8 +57795,15 @@ export interface paths {
         trace?: never;
     };
     "/settings/health-states/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /** Health run (/settings/health-states/run) */
         post: operations["postSettingsHealthStatesRun"];
         delete?: never;
         options?: never;
@@ -57585,8 +57812,15 @@ export interface paths {
         trace?: never;
     };
     "/settings/system-values/signing-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         get?: never;
         put?: never;
+        /** Signing key (/settings/system-values/signing-key) */
         post: operations["postSettingsSystemValuesSigningKey"];
         delete?: never;
         options?: never;
@@ -98922,20 +99156,24 @@ export interface operations {
     };
     getPmoBaselineStatus: {
         parameters: {
-            query?: never;
+            query?: {
+                project_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The status. */
+            /** @description The status, or the orchestration readiness when project_id is given. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PmoBaselineStatus"];
+                    "application/json": components["schemas"]["PmoBaselineStatus"] | {
+                        [key: string]: unknown;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -161377,6 +161615,31 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getVendorSlaRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     saveVendorSlaRule: {
         parameters: {
             query?: never;
@@ -182970,7 +183233,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -182995,7 +183258,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -183020,7 +183283,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188102,7 +188365,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188133,7 +188396,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -188158,7 +188421,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188183,7 +188446,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188208,7 +188471,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188233,7 +188496,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188258,7 +188521,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188289,7 +188552,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -188314,7 +188577,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188339,7 +188602,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188364,7 +188627,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188389,7 +188652,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188409,12 +188672,14 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { id: string };
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188434,12 +188699,14 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { key: string };
+            path: {
+                key: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188464,7 +188731,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188484,12 +188751,14 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { code: string };
+            path: {
+                code: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188514,7 +188783,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188534,12 +188803,14 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { site: string };
+            path: {
+                site: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188564,7 +188835,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188589,7 +188860,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188614,7 +188885,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188639,7 +188910,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188664,32 +188935,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getVendorSlaRules: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188709,7 +188955,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { code: string };
+            path: {
+                code: string;
+            };
             cookie?: never;
         };
         requestBody?: {
@@ -188720,7 +188968,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188740,7 +188988,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { code: string };
+            path: {
+                code: string;
+            };
             cookie?: never;
         };
         requestBody?: {
@@ -188751,7 +189001,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188771,7 +189021,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { nodeId: string; action: string };
+            path: {
+                nodeId: string;
+                action: string;
+            };
             cookie?: never;
         };
         requestBody?: {
@@ -188782,7 +189035,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188802,7 +189055,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { site: string };
+            path: {
+                site: string;
+            };
             cookie?: never;
         };
         requestBody?: {
@@ -188813,7 +189068,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188833,7 +189088,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { id: string };
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: {
@@ -188844,7 +189101,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188864,7 +189121,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { id: string };
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
         requestBody?: {
@@ -188875,7 +189134,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188895,7 +189154,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: { code: string };
+            path: {
+                code: string;
+            };
             cookie?: never;
         };
         requestBody?: {
@@ -188906,7 +189167,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188937,7 +189198,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188968,7 +189229,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description OK. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -188984,9 +189245,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-}
-type WithRequired<T, K extends keyof T> = T & {
-    [P in K]-?: T[P];
 }
 type WithRequired<T, K extends keyof T> = T & {
     [P in K]-?: T[P];

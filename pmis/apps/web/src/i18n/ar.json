@@ -16193,7 +16193,10 @@
     "assessed": "التقييم",
     "dashboard_line": "{{stakeholders}} أصحاب مصلحة، {{planned}} اتصالات مخططة، {{released}} مُفرجة",
     "applied": "تم التطبيق",
-    "applied_line": "سجل السياق {{record}}، التغيير {{change}}، خطة الاتصال {{plan}}"
+    "applied_line": "سجل السياق {{record}}، التغيير {{change}}، خطة الاتصال {{plan}}",
+    "orchestration_title": "جاهزية سلسلة التأسيس",
+    "orchestration_ready": "حزمة PLC وخطط التأسيس وWBS وبوابات المراحل ولجنة التوجيه مؤسسة كلها.",
+    "orchestration_missing": "روابط التأسيس الناقصة: {{missing}}"
   },
   "pmo_wbs": {
     "title": "هيكل تجزئة العمل والمحاكاة وتسوية الموارد",
