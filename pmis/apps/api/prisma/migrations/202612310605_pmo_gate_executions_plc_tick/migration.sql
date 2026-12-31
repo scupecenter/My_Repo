@@ -151,7 +151,12 @@ DECLARE r record;
   recips uuid[]; new_recips uuid[]; n int := 0; already int := 0;
   title text; body text; exec_state text; admin_ids uuid[]; automation_error text;
 BEGIN
-  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN
+  -- Caller check (ARC-19): a signed-in actor, a signed job, or the
+  -- AFTER INSERT delivery trigger on pmo_stage_gate_decisions
+  -- (pg_trigger_depth() > 0), which must deliver every recorded
+  -- decision by any door. A direct call with none of these is refused.
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL
+     AND pg_trigger_depth() = 0 THEN
     RAISE EXCEPTION 'pmo gate decision notify: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT * INTO r FROM public.pmo_stage_gate_decisions WHERE id = p_decision_id;
