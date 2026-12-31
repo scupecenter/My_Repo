@@ -14,6 +14,7 @@ on:
       - 'pmis/apps/api/prisma/migrations/**'
       - 'pmis/db/sql/**'
       - 'pmis/infra/docker/**'
+      - 'pmis/tools/install/**'
       - 'pmis/tools/checks/check-mounted.mjs'
       - 'pmis/tools/checks/mounted-baseline.txt'
       - 'pmis/tools/checks/migrate-both-ways.sh'
@@ -91,8 +92,8 @@ jobs:
           ref="${ref:-HEAD^}"
           echo "previous release ref: $ref"
           mkdir -p /tmp/previous-migrations
-          git archive "$ref" pmis/apps/api/prisma/migrations | tar -x -C /tmp/previous-migrations --strip-components=4
-          ls /tmp/previous-migrations | grep -cE '^[0-9]' || true
+          git archive "$ref" pmis/apps/api/prisma/migrations | tar -x -C /tmp/previous-migrations --strip-components=5
+          ls /tmp/previous-migrations | grep -cE '^[0-9]'
       - name: Start PostgreSQL 16 + pgvector (pinned image, as in ci.yml)
         run: |
           docker run -d --name migrate-both-postgres \

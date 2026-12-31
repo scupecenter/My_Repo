@@ -535,6 +535,9 @@ fi
 command -v node >/dev/null || die "Node.js is not installed. ${OFFLINE_BUNDLE:+The offline bundle did not provide it; rebuild the bundle.} Run the installer again."
 (( $(node -p 'process.versions.node.split(".")[0]') >= 24 )) || die "Node.js 24 or newer is required (found $(node -v)). ${OFFLINE_BUNDLE:+Rebuild the offline bundle with Node.js 24.} Run the installer again."
 echo "Node $(node -v), npm $(npm -v)"
+# The API refuses to start in production without an active vendor key (ARC-21, decision 806). Stop here, before the database
+# changes, instead of leaving an upgraded database behind an API that does not start.
+node "$SCRIPT_DIR/check-trust-bundle.mjs" "$SCRIPT_DIR/trust-bundle.json" || die "The vendor trust bundle is not usable (see above). Nothing was changed."
 
 if [[ ! -x /usr/lib/postgresql/16/bin/postgres ]]; then
   if [[ -n $OFFLINE_BUNDLE ]]; then
@@ -815,6 +818,7 @@ $S3_LINES
 # Mail: fill SMTP_HOST, SMTP_FROM (and SMTP_USER / SMTP_PASS when the relay needs them), then: sudo systemctl restart $SYSTEM_API_UNIT
 $MAIL_LINES
 LOG_ANCHOR_DIR=$ANCHOR_DIR
+TRUST_BUNDLE_PATH=$SCRIPT_DIR/trust-bundle.json
 EOF
 cat > "$CONF_DIR/install.conf" <<EOF
 # Answers of the last run of install-ubuntu.sh (no secrets). They are the defaults of the next run.

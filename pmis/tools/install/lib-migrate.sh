@@ -8,6 +8,24 @@ _LIB_MIGRATE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 declare -F sql_lit >/dev/null || sql_lit() { local v=${1//\'/\'\'}; printf "'%s'" "$v"; }
 declare -F sham_ensure_table >/dev/null || . "$_LIB_MIGRATE_DIR/migration-checksums.sh"
 
+# sham_compat_before NAME / sham_compat_after NAME: SQL run in the transaction of one shipped migration, right before and right
+# after its file. Shipped files are never edited (their checksum is recorded on every installed system), so a file that no longer
+# runs on an EMPTY database is helped here. An installed system has the migration recorded and never reaches these lines.
+#   9649_pmo_reports: pmo_dictionary_sync_from_setting() ends owned by sham_definer and is called in the same file, but the file
+#   grants pmo_dictionary_items() to pmis_definer only. Since the role sweep below gives sham_definer its table rights during the
+#   run, the call no longer returns early and stops with "permission denied for function pmo_dictionary_items". Functions created
+#   by this one file are executable by sham_definer from the start; the sweep makes it their owner anyway.
+sham_compat_before() {
+  case $1 in
+    9649_pmo_reports) echo "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO sham_definer;" ;;
+  esac
+}
+sham_compat_after() {
+  case $1 in
+    9649_pmo_reports) echo "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM sham_definer;" ;;
+  esac
+}
+
 sham_apply_migrations() {
   # Official migration order is lexicographic (byte order), decided 2026-12-14: pin collation so the folder glob
   # sorts exactly like CI's LC_ALL=C sort and the API test setup, on any server locale.
@@ -65,7 +83,8 @@ sham_apply_migrations() {
     if grep -Eq "pmis_(definer|identity_owner|reset_owner|migrator)|'pmis_'[[:space:]]*\|\|" "$d/migration.sql"; then
       sweep="DO \$sweep\$ BEGIN IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF; END \$sweep\$;"
     fi
-    { echo "BEGIN;"; cat "$d/migration.sql"; echo
+    { echo "BEGIN;"; sham_compat_before "$n"; cat "$d/migration.sql"; echo
+      sham_compat_after "$n"
       if [[ -n $sweep ]]; then echo "$sweep"; fi
       echo "DO \$rec\$ DECLARE s text; BEGIN SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END INTO s; EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', s, '$n'); EXECUTE format('INSERT INTO %s.sham_migration_checksums (name, sha256, source) VALUES (%L, %L, ''apply'') ON CONFLICT (name) DO NOTHING', s, '$n', '$sum'); END \$rec\$;"
       echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null

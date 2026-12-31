@@ -26,6 +26,8 @@ services:
     depends_on:
       db: {condition: service_healthy}
     command: ["bash", "/opt/sham/infra/docker/migrate.sh"]
+    volumes:
+      - ${TRUST_BUNDLE_FILE:-../../tools/install/trust-bundle.json}:/opt/sham/tools/install/trust-bundle.json:ro
     environment:
       PGHOST: db
       PGUSER: postgres
@@ -65,6 +67,8 @@ services:
       SHAM_CONTEXT_KEY: ${SHAM_CONTEXT_KEY}
       STORAGE_DIR: /var/lib/sham/storage
       LOG_ANCHOR_DIR: /var/lib/sham/log-anchors
+      # Vendor public keys (ARC-21). The file is part of the release; production does not start without an active key.
+      TRUST_BUNDLE_PATH: /opt/sham/tools/install/trust-bundle.json
       MALWARE_SCAN: ${MALWARE_SCAN:-clamd}
       CLAMD_HOST: ${CLAMD_HOST:-clamav}
       CLAMD_PORT: ${CLAMD_PORT:-3310}
@@ -78,6 +82,7 @@ services:
     volumes:
       - storage:/var/lib/sham/storage
       - anchors:/var/lib/sham/log-anchors
+      - ${TRUST_BUNDLE_FILE:-../../tools/install/trust-bundle.json}:/opt/sham/tools/install/trust-bundle.json:ro
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/auth/session').then(r=>process.exit([200,401].includes(r.status)?0:1)).catch(()=>process.exit(1))"]
       interval: 5s
@@ -97,6 +102,7 @@ services:
     volumes:
       - storage:/var/lib/sham/storage
       - anchors:/var/lib/sham/log-anchors
+      - ${TRUST_BUNDLE_FILE:-../../tools/install/trust-bundle.json}:/opt/sham/tools/install/trust-bundle.json:ro
     healthcheck:
       test: ["CMD", "node", "-e", "process.exit(0)"]
       interval: 30s

@@ -30,6 +30,26 @@ definer-only writes, the append-only audit log with its hash chain, and step-up 
 where the API requires it (license revoke, restore request). No compliance claim is made here:
 C-11 (data protection) and C-13 (load) are documented verification items, not claims.
 
+### Vendor key (required before the first production start)
+
+The API refuses to start in production without an active vendor key (ARC-21, decision 806). Both installers check this
+first (`tools/install/check-trust-bundle.mjs`) and stop before the database changes when the key is missing. The vendor
+creates the key once, on the vendor machine and outside any repository:
+
+```sh
+bash pmis/tools/vendor/release-key.sh generate <vault folder>
+```
+
+and ships the public `trust-bundle.json` from that folder as `pmis/tools/install/trust-bundle.json`. The private key stays
+in the vault. With Docker Compose another file can be named with `TRUST_BUNDLE_FILE=<path>`.
+
+### Files of applied migrations never change
+
+An installed server stores the SHA-256 of every migration it applied and refuses an update when the shipped file differs,
+even in a comment. Correct a shipped migration with a new one. `tools/checks/check-applied-migrations.sh` checks this in
+CI. When an old file cannot run on an empty database any more, help it in `sham_compat_before` / `sham_compat_after`
+(`tools/install/lib-migrate.sh`), which only a first install reaches.
+
 ## Upgrade (in place)
 
 ```sh

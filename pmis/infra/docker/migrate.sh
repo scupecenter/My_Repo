@@ -15,6 +15,9 @@ die() { echo "xx $*" >&2; exit 1; }
 [[ ${SHAM_CONTEXT_KEY:-} =~ ^[0-9a-fA-F]{64}$ ]] || die "SHAM_CONTEXT_KEY must be 64 hex characters (run infra/docker/setup.sh)."
 [[ -n ${DB_APP_PASSWORD:-} ]] || die "DB_APP_PASSWORD is empty (run infra/docker/setup.sh)."
 
+# The API refuses to start in production without an active vendor key (ARC-21, decision 806). Say so before the database changes.
+node /opt/sham/tools/install/check-trust-bundle.mjs "${TRUST_BUNDLE_PATH:-/opt/sham/tools/install/trust-bundle.json}" || die "The vendor trust bundle is not usable (see above). Nothing was changed."
+
 for i in $(seq 1 30); do psql_su -d postgres -c "SELECT 1" >/dev/null 2>&1 && break; sleep 1; done
 psql_su -d postgres -c "SELECT 1" >/dev/null || die "The database does not answer."
 
@@ -30,6 +33,12 @@ elif [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_a
 else
   printf 'CREATE ROLE sham_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su -d postgres >/dev/null
   echo "Role sham_app created."
+fi
+# Migration 0048 and later grant to pmis_app by name, so the alias role must exist before any migration runs. It has no
+# password and cannot log in (the same block as install-ubuntu.sh).
+if [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") != 1 ]]; then
+  psql_su -d postgres -c "CREATE ROLE pmis_app NOLOGIN" >/dev/null
+  echo "Role pmis_app created (NOLOGIN)."
 fi
 [[ $(psql_su -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'") == 1 ]] || { createdb "$DB_NAME"; echo "Database $DB_NAME created."; }
 

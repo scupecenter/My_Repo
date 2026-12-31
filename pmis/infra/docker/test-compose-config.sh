@@ -31,6 +31,8 @@ for v in pgdata storage anchors certs; do grep -qE "^  $v:" "$C" || bad "compose
 ok "compose keeps data in named volumes"
 grep -q 'image: pgvector/pgvector:pg16' "$C" && ok "db image carries pgvector (migration 9735)" || bad "db image has no pgvector"
 grep -q 'migration-checksums.sh' "$HERE/Dockerfile.api" && ok "api image carries migration-checksums.sh for lib-migrate.sh" || bad "Dockerfile.api misses migration-checksums.sh"
+grep -q 'CREATE ROLE pmis_app NOLOGIN' "$HERE/migrate.sh" && ok "migrate.sh creates the pmis_app alias the migrations grant to" || bad "migrate.sh does not create pmis_app"
+grep -q 'TRUST_BUNDLE_PATH: ' "$C" && grep -q 'tools/install/trust-bundle.json' "$HERE/Dockerfile.api" && ok "the vendor trust bundle reaches the API" || bad "the API gets no TRUST_BUNDLE_PATH or no bundle"
 for v in SYSTEM_NGINX_SSL_CACHE SYSTEM_NGINX_API_ZONE SYSTEM_NGINX_AUTH_ZONE SYSTEM_NGINX_CONN_ZONE; do
   grep -q "$v=" "$HERE/web-entrypoint.sh" || bad "web-entrypoint.sh does not pass $v"
 done

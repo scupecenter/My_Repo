@@ -76,6 +76,12 @@ jobs:
         run: |
           node --test pmis/tools/checks/check-pr-deletions.test.mjs
           node pmis/tools/checks/check-pr-deletions.mjs --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"
+      - name: Migrations already on the base branch are unchanged (CORE-18)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.sha }}
+        run: bash pmis/tools/checks/check-applied-migrations.sh "$PR_BASE_SHA" "$PR_HEAD_SHA"
       # Docs-only = every changed file is Markdown outside src/test/fixture
       # trees, or a documentation asset under a docs/ directory. JSON/YAML
       # under docs/ still runs the full CI (tests may consume it), and any

@@ -6,11 +6,20 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 C=(docker compose -f "$HERE/docker-compose.yml")
 ok() { echo "ok   $1"; }; bad() { echo "FAIL $1" >&2; "${C[@]}" logs --no-color --tail 60 >&2 || true; exit 1; }
-cleanup() { [[ ${1:-} == --keep ]] || "${C[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; }
+cleanup() { [[ ${1:-} == --keep ]] || "${C[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf "${TRUST_DIR:-}"; }
 trap 'cleanup "${1:-}"' EXIT
 rm -f "$HERE/.env"
 SERVER_NAME=127.0.0.1 HTTPS_PORT=8443 HTTP_PORT=8080 bash "$HERE/setup.sh" >/dev/null
 export ADMIN_NAME="CI Admin" ADMIN_EMAIL=ci-admin@example.test ADMIN_PASSWORD=ci-only-admin-test-value-1   # throwaway values on a throwaway runner
+# The API refuses to start in production without an active vendor key (ARC-21). The runner gets a throwaway one: the shipped
+# bundle stays as it is, the private half is never written, and the key is valid for one day.
+TRUST_DIR=$(mktemp -d); chmod 755 "$TRUST_DIR"; export TRUST_BUNDLE_FILE="$TRUST_DIR/trust-bundle.json"
+openssl genpkey -algorithm ED25519 | openssl pkey -pubout | python3 -c '
+import json, sys, datetime as d
+now = d.datetime.now(d.timezone.utc); f = "%Y-%m-%dT%H:%M:%SZ"
+json.dump({"bundle_version": 1, "keys": [{"key_id": "ci-throwaway", "public_key_pem": sys.stdin.read(), "status": "active",
+  "not_before": (now - d.timedelta(minutes=5)).strftime(f), "expires_at": (now + d.timedelta(days=1)).strftime(f)}]}, open(sys.argv[1], "w"))' "$TRUST_BUNDLE_FILE"
+chmod 644 "$TRUST_BUNDLE_FILE"
 BASE=https://127.0.0.1:8443
 
 check() {

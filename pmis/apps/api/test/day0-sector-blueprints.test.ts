@@ -75,7 +75,8 @@ describe('day-0 wizard and sector blueprints (0.15.99980)', () => {
       'connectors', 'initial_data', 'license', 'backup', 'activation',
     ]);
     expect(steps.find((s) => s.step === 'positions')!.required).toBe(true);
-    expect(steps.find((s) => s.step === 'license')!.required).toBe(false);
+    // 999601 (SET-01): the licence is decided before go-live (imported, evaluation accepted or requirement off).
+    expect(steps.find((s) => s.step === 'license')!.required).toBe(true);
     expect(steps.find((s) => s.step === 'positions')!.verify.state).toBe('verified');
   });
 
