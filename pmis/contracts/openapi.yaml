@@ -101324,6 +101324,12 @@ components:
       type: object
       required: [links, triggers]
       properties:
+        link_rules:
+          type: array
+          description: 'LINK-03 open-draft link rules: on source approval one target draft is queued and opened by the bus drain; a broken rule never blocks approval.'
+          items:
+            type: object
+            additionalProperties: true
         links:
           type: array
           items:

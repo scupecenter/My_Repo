@@ -998,6 +998,14 @@ export const useSaveLinkTrigger = () => {
     onSettled: () => refresh(qc, 'linkTriggers'),
   });
 };
+export interface LinkRule { id: string; register_key: string; target_register: string; record_type?: string; action_kind: string; link_field?: string | null; prefill?: Record<string, string>; sort_order?: number; enabled: boolean }
+export const useSaveLinkRule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { rule: LinkRule; reason: string }>({
+    mutationFn: ({ rule, reason }) => api.post('/settings/link-rules', { body: { ...rule, reason } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['linkTriggers'] }),
+  });
+};
 export const usePreviewLinkTrigger = () => useMutation<LinkTriggerPreview, ApiError, string>({ mutationFn: (id) => api.post(`/settings/link-triggers/${id}/preview`, { body: {} }) });
 export const useLinkProposals = (status: 'open' | 'applied' | 'dismissed' | 'all' = 'open') =>
   useQuery({ queryKey: ['linkProposals', status], queryFn: async () => (await api.get<{ items: LinkProposal[] }>('/me/link-proposals', { query: { status } })).items });
