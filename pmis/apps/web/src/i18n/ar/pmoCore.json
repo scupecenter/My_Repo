@@ -94,7 +94,7 @@
     "tolerance": "Tolerance %",
     "always_committee": "Always committee",
     "test_decision": "اختبار قرار",
-    "role_no_user_warn": "Warning: a referenced role may have no active user.",
+    "role_no_user_warn": "تحذير: قد لا يكون للدور المشار إليه مستخدم نشط.",
     "authority_matrix": "مصفوفة السلطة",
     "open_owner": "Open owning screen",
     "add_readiness": "Add readiness check",
@@ -331,6 +331,7 @@
     "view_monitor": "مراقبة",
     "view_p50": "P50 (أيام)",
     "view_p80": "P80 (أيام)",
-    "view_runs": "{{count}} تشغيل"
+    "view_runs": "{{count}} تشغيل",
+    "role_no_active_users": "لا يوجد مستخدم نشط يحمل دور اعتماد في هذا الصف؛ ستُوجَّه القرارات إلى لا أحد."
   }
 }

@@ -9325,6 +9325,19 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 2509
+  /pmo/governance/authority-matrix:
+    get:
+      operationId: getAuthorityMatrix
+      summary: Authority matrix with per-row active approver counts and the live role catalogue (DOM-14).
+      description: Authority matrix with per-row active approver counts and the live role catalogue (DOM-14). Writes of governance.authority_matrix refuse unknown system/committee roles naming the row.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Matrix, role counts and role catalogue.
+          content: {application/json: {schema: {type: object, required: [enabled, rows, roles], properties: {enabled: {type: boolean}, rows: {type: array, items: {type: object}}, roles: {type: array, items: {type: object, required: [value, label_en, label_ar, active_users], properties: {value: {type: string}, label_en: {type: string}, label_ar: {type: string}, active_users: {type: integer}}}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/authority-route:
     get:
       tags: [pmo]

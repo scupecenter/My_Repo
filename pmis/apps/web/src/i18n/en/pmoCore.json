@@ -331,6 +331,7 @@
     "view_monitor": "Monitor",
     "view_p50": "P50 (days)",
     "view_p80": "P80 (days)",
-    "view_runs": "{{count}} runs"
+    "view_runs": "{{count}} runs",
+    "role_no_active_users": "No active user holds an approver role in this row; decisions would route to nobody."
   }
 }

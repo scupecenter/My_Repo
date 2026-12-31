@@ -17,11 +17,7 @@ export interface AuthorityMatrix { enabled: boolean; rows: AuthorityRow[] }
 
 const AUTHORITY_KINDS = ["business_case", "charter", "plan", "report", "risk", "change",
   "gate", "gate_pmbok", "gate_prince2", "waiver", "reprioritization", "investment", "document", "other"];
-const AUTHORITY_ROLES = [
-  "committee:chair", "committee:vice_chair", "committee:member", "committee:sponsor",
-  "committee:pmo_secretary", "committee:presenter", "committee:observer",
-  "system:PMO_MANAGER", "system:SYSTEM_ADMIN", "system:PROJECT_MANAGER", "system:PROGRAMME_MANAGER",
-];
+interface AuthorityRoleOption { value: string; label_en: string; label_ar: string; active_users: number }
 
 export function recommendedMatrix(size: "small" | "medium" | "large"): AuthorityMatrix {
   const limit = size === "small" ? 10000 : size === "medium" ? 50000 : 250000;
@@ -36,14 +32,21 @@ export function recommendedMatrix(size: "small" | "medium" | "large"): Authority
   })) };
 }
 
-function RoleSelect({ value, onChange, label }: {
-  value: string[]; onChange: (v: string[]) => void; label: string;
+function RoleSelect({ value, onChange, label, options }: {
+  value: string[]; onChange: (v: string[]) => void; label: string; options: AuthorityRoleOption[];
 }) {
+  const { i18n } = useTranslation();
+  const ar = i18n.language?.startsWith("ar");
+  // A stored role the catalogue no longer lists stays visible so it can
+  // be removed, never silently dropped.
+  const extra = value.filter((v) => !options.some((o) => o.value === v))
+    .map((v) => ({ value: v, label_en: v, label_ar: v, active_users: 0 }));
   return (
     <label className="block text-xs">{label}
       <select multiple className="input mt-1 block w-full" value={value}
         onChange={(e) => onChange([...e.target.selectedOptions].map((o) => o.value))}>
-        {AUTHORITY_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+        {[...options, ...extra].map((r) => (
+          <option key={r.value} value={r.value}>{ar ? r.label_ar : r.label_en} ({r.active_users})</option>))}
       </select></label>
   );
 }
@@ -68,6 +71,12 @@ export function AuthorityMatrixEditor({ value, onChange }: {
   const edit = (i: number, patch: Partial<AuthorityRow>) =>
     onChange({ ...value, enabled: value?.enabled === true, rows: rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) });
   const users = usePmoPickerOptions("users");
+  // DOM-14: roles come from the API door (system roles table + committee
+  // member roles, each with its active-user count), not a constant.
+  const door = usePmoCoreGet<{ roles?: AuthorityRoleOption[] }>("/pmo/governance/authority-matrix", true);
+  const roleOptions: AuthorityRoleOption[] = Array.isArray(door.data?.roles) ? door.data.roles : [];
+  const activeFor = (roles: string[]) => roles.reduce(
+    (n, r) => n + (roleOptions.find((o) => o.value === r)?.active_users ?? 0), 0);
   return (
     <div className="space-y-3" data-testid="authority-matrix-editor">
       <div className="flex flex-wrap items-center gap-2">
@@ -91,10 +100,14 @@ export function AuthorityMatrixEditor({ value, onChange }: {
           <th>{t("pmoCore.always_committee")}</th></tr></thead>
         <tbody>{rows.map((r, i) => (
           <tr key={r.kind} data-testid={`authority-row-${r.kind}`}>
-            <td className="font-semibold">{r.kind}</td>
-            <td><RoleSelect label="" value={r.approver_roles} onChange={(v) => edit(i, { approver_roles: v })} /></td>
-            <td><RoleSelect label="" value={r.recommender_roles} onChange={(v) => edit(i, { recommender_roles: v })} /></td>
-            <td><RoleSelect label="" value={r.notify_roles} onChange={(v) => edit(i, { notify_roles: v })} /></td>
+            <td className="font-semibold">{r.kind}
+              {roleOptions.length > 0 && activeFor(r.approver_roles) === 0 && (
+                <span role="alert" data-testid={`authority-row-warn-${r.kind}`} className="block text-xs font-normal text-lateInk">
+                  {t("pmoCore.role_no_active_users")}</span>)}
+            </td>
+            <td><RoleSelect options={roleOptions} label="" value={r.approver_roles} onChange={(v) => edit(i, { approver_roles: v })} /></td>
+            <td><RoleSelect options={roleOptions} label="" value={r.recommender_roles} onChange={(v) => edit(i, { recommender_roles: v })} /></td>
+            <td><RoleSelect options={roleOptions} label="" value={r.notify_roles} onChange={(v) => edit(i, { notify_roles: v })} /></td>
             <td><input type="number" min={0} className="input w-28" value={r.max_amount ?? ""}
               onChange={(e) => edit(i, { max_amount: e.target.value === "" ? null : Number(e.target.value) })} /></td>
             <td><input className="input w-20" maxLength={3} value={r.currency ?? ""}
