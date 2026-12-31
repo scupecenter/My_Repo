@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Socket, connect as netConnect } from 'node:net';
 import { TLSSocket, connect as tlsConnect } from 'node:tls';
 import type { MailConfig } from '../config/config';
+import { MailOAuthTokenCache, smtpAuthPlan, xoauth2Sasl } from './oauth-mail'; // CON-09
 
 /**
  * A small SMTP client for the internal relay (RFC 5321, ESMTP; STARTTLS RFC 3207; AUTH PLAIN and LOGIN RFC 4954). One message per connection,
@@ -267,7 +268,7 @@ export async function smtpSend(cfg: MailConfig, m: OutgoingMail): Promise<{ mess
   if (!cfg.enabled) throw new SmtpError('SMTP is not configured', null, true);
   const { data, messageId } = buildMessage(cfg, m);
   if (NO_BREAK.test(m.to) || !/^[^\s<>@]+@[^\s<>@]+$/.test(m.to)) throw new SmtpError('not a valid recipient', null, true);
-  const ca = cfg.caFile ? readFileSync(cfg.caFile) : undefined;
+  const ca = cfg.caPem ? Buffer.from(cfg.caPem, 'utf8') : cfg.caFile ? readFileSync(cfg.caFile) : undefined;
   const sock = await open(cfg, ca);
   const c = new Conversation(sock, cfg.timeoutMs);
   try {
@@ -282,15 +283,32 @@ export async function smtpSend(cfg: MailConfig, m: OutgoingMail): Promise<{ mess
       c.attach(t);
       caps = ehloCaps(await c.cmd(`EHLO ${cfg.heloName}`, [250], 'EHLO'));
     }
-    if (cfg.user && cfg.pass !== undefined) {
-      const auth = [...caps].find((x) => x.startsWith('AUTH')) ?? '';
-      if (/\bPLAIN\b/.test(auth) || !/\bLOGIN\b/.test(auth)) {
-        await c.cmd(`AUTH PLAIN ${Buffer.from(`\0${cfg.user}\0${cfg.pass}`, 'utf8').toString('base64')}`, [235], 'AUTH');
-      } else {
-        await c.cmd('AUTH LOGIN', [334], 'AUTH');
-        await c.cmd(Buffer.from(cfg.user, 'utf8').toString('base64'), [334], 'AUTH');
-        await c.cmd(Buffer.from(cfg.pass, 'utf8').toString('base64'), [235], 'AUTH');
-      }
+    const method = cfg.authMethod ?? (cfg.user ? 'password' : 'none');
+    const plan = smtpAuthPlan(caps, method, Boolean(cfg.user));
+    if (plan === 'xoauth2') {
+      if (!cfg.oauth) throw new SmtpError('oauth2 mail needs the tenant/client/mailbox settings', null, true);
+      const cache = new MailOAuthTokenCache(cfg.oauth, 'smtp');
+      const attempt = async (force: boolean): Promise<void> => {
+        const token = await cache.token(force);
+        try {
+          await c.cmd(`AUTH XOAUTH2 ${xoauth2Sasl(cfg.user!, token)}`, [235], 'AUTH');
+        } catch (e) {
+          // XOAUTH2 error challenge: a 334 asks for an empty line before 535.
+          if (!force && e instanceof SmtpError && e.code === 334) {
+            await c.cmd('', [235], 'AUTH').catch(() => undefined);
+            return attempt(true);
+          }
+          if (!force && e instanceof SmtpError && e.code === 535) return attempt(true);
+          throw e;
+        }
+      };
+      await attempt(false);
+    } else if (plan === 'plain' && cfg.user && cfg.pass !== undefined) {
+      await c.cmd(`AUTH PLAIN ${Buffer.from(`\0${cfg.user}\0${cfg.pass}`, 'utf8').toString('base64')}`, [235], 'AUTH');
+    } else if (plan === 'login' && cfg.user && cfg.pass !== undefined) {
+      await c.cmd('AUTH LOGIN', [334], 'AUTH');
+      await c.cmd(Buffer.from(cfg.user, 'utf8').toString('base64'), [334], 'AUTH');
+      await c.cmd(Buffer.from(cfg.pass, 'utf8').toString('base64'), [235], 'AUTH');
     }
     await c.cmd(`MAIL FROM:<${cfg.fromAddress}>`, [250], 'MAIL FROM');
     await c.cmd(`RCPT TO:<${m.to}>`, [250, 251], 'RCPT TO');

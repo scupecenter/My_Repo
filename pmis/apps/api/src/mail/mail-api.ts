@@ -1,4 +1,6 @@
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
+import { gmailSendCall, graphSendMailCall, MailOAuthTokenCache } from './oauth-mail'; // CON-09
+import { buildMessage } from './smtp';
 const stripTrailingSlashes = (s: string): string => { let e = s.length; while (e > 0 && s[e - 1] === '/') e -= 1; return s.slice(0, e); };
 
 /**
@@ -7,7 +9,7 @@ const stripTrailingSlashes = (s: string): string => { let e = s.length; while (e
  * own host (Mailgun: its API host, or the admin-entered https base for a
  * regional domain), through the pinned-address door; redirects are refused.
  */
-type MailApiProvider = 'resend' | 'sendgrid' | 'mailgun';
+type MailApiProvider = 'resend' | 'sendgrid' | 'mailgun' | 'microsoft_graph' | 'gmail_api';
 export interface MailApiConfig {
   provider: MailApiProvider;
   apiKey: string;
@@ -18,15 +20,20 @@ export interface MailApiConfig {
   /** Optional https base override (Mailgun EU / regional); official host otherwise. */
   apiBase: string;
   timeoutMs: number;
+  tenantId?: string; clientId?: string; mailbox?: string; clientSecret?: string; refreshToken?: string;
 }
 const MAIL_API_DEFAULT_BASE: Record<MailApiProvider, string> = {
   resend: 'https://api.resend.com',
   sendgrid: 'https://api.sendgrid.com',
   mailgun: 'https://api.mailgun.net',
+  microsoft_graph: 'https://graph.microsoft.com',
+  gmail_api: 'https://gmail.googleapis.com',
 };
 const OFFICIAL_HOSTS: Record<MailApiProvider, string[]> = {
   resend: ['api.resend.com'], sendgrid: ['api.sendgrid.com'],
   mailgun: ['api.mailgun.net', 'api.eu.mailgun.net'],
+  microsoft_graph: ['graph.microsoft.com'],
+  gmail_api: ['gmail.googleapis.com'],
 };
 
 export function mailApiHostProblem(cfg: MailApiConfig): string | null {
@@ -126,6 +133,34 @@ async function call(cfg: MailApiConfig, c: MailApiCall, method: string): Promise
 /** Sends one mail through the provider API. Resolves with the provider message id when it gives one. */
 export async function mailApiSend(cfg: MailApiConfig,
   m: { to: string; subject: string; text: string; attachments?: MailApiAttachment[] }): Promise<{ messageId: string | null }> {
+  if (cfg.provider === 'microsoft_graph' || cfg.provider === 'gmail_api') {
+    const cache = new MailOAuthTokenCache({
+      provider: cfg.provider === 'microsoft_graph' ? 'microsoft' : 'google',
+      tenantId: cfg.tenantId, clientId: cfg.clientId ?? '',
+      clientSecret: cfg.clientSecret, refreshToken: cfg.refreshToken,
+      mailbox: cfg.mailbox || cfg.fromAddress,
+    }, cfg.provider === 'microsoft_graph' ? 'graph' : 'gmail');
+    const sendOnce = async (force: boolean): Promise<{ status: number; text: string }> => {
+      const token = await cache.token(force);
+      const c = cfg.provider === 'microsoft_graph'
+        ? graphSendMailCall(cfg.mailbox || cfg.fromAddress, token, m)
+        : gmailSendCall(token, buildMessage(
+            { fromHeader: cfg.fromName ? `${cfg.fromName} <${cfg.fromAddress}>` : cfg.fromAddress, fromAddress: cfg.fromAddress },
+            { to: m.to, subject: m.subject, text: m.text, attachments: m.attachments }).data);
+      const u = new URL(c.url);
+      return call(cfg, { base: `${u.protocol}//${u.host}`, path: `${u.pathname}${u.search}`, headers: c.headers, body: c.body }, 'POST');
+    };
+    let r = await sendOnce(false);
+    if (r.status === 401) r = await sendOnce(true);
+    if (r.status < 200 || r.status >= 300) {
+      throw new MailApiError(`${cfg.provider} answered ${r.status}: ${r.text.slice(0, 300)}`,
+        r.status >= 400 && r.status < 500 && r.status !== 429);
+    }
+    try {
+      const j = JSON.parse(r.text) as { id?: string };
+      return { messageId: j.id ?? null };
+    } catch { return { messageId: null }; }
+  }
   const r = await call(cfg, mailApiSendCall(cfg, m), 'POST');
   if (r.status < 200 || r.status >= 300) {
     throw new MailApiError(`${cfg.provider} answered ${r.status}: ${r.text.slice(0, 300)}`,

@@ -24275,5 +24275,6 @@
     "progress": "تقدم المشروع: {{cur}}% حاليًا و{{next}}% بهذه المجموعة.",
     "recalc": "سيُعاد حساب التقدم.",
     "snapshots": "اللقطات الأسبوعية المحفوظة تبقى بقيمها."
-  }
+  },
+  "con09": {"auth_method": "طريقة المصادقة", "auth_password": "كلمة المرور", "auth_oauth2": "OAuth2 (XOAUTH2)", "auth_none": "بلا مصادقة", "oauth_provider": "مزوّد OAuth", "tenant_id": "معرّف المستأجر (Microsoft)", "client_id": "معرّف العميل", "mailbox": "صندوق البريد", "ca_pem": "شهادة CA الخاصة (PEM، اختيارية)", "provider_microsoft_graph": "Microsoft Graph sendMail", "provider_gmail_api": "Gmail API", "secret_hint": "في OAuth2 يكون السر هو سر العميل، أو مظروف JSON {\"client_secret\": \"...\", \"refresh_token\": \"...\"} لـGoogle.", "note": "توقف Microsoft مصادقة SMTP بكلمة المرور افتراضيًا؛ لا يحتاج OAuth2 إلى كلمة مرور ويُجدَّد الرمز تلقائيًا."}
 }

@@ -150,6 +150,11 @@ export interface MailConfig {
   fromHeader: string;
   rejectUnauthorized: boolean;
   caFile?: string;
+  /** CON-09: password | oauth2 (XOAUTH2) | none; unset keeps password when a user is set. */
+  authMethod?: 'password' | 'oauth2' | 'none';
+  oauth?: { provider: 'microsoft' | 'google'; tenantId?: string; clientId: string; clientSecret?: string; refreshToken?: string; mailbox: string; scope?: string };
+  /** CON-09: private CA certificate PEM entered in Settings (never a key). */
+  caPem?: string;
   timeoutMs: number;
   heloName: string;
 }

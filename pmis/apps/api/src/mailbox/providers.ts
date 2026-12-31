@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
 import { isBlockedAddress } from '../integrations/pinned-https';
 import { mailHostAllowlisted as mailHostAllowlistedShared } from '../common/host-allowlist';
+import { imapXoauth2Command, MailOAuthTokenCache, xoauth2Sasl } from '../mail/oauth-mail'; // CON-09
 
 export interface MailboxAccountShape {
   id: string;
@@ -355,7 +356,20 @@ class ImapProvider implements MailProvider {
         sock.on('error', reject);
       });
       const q = (v: string): string => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-      await talk(`LOGIN ${q(this.cfg('username'))} ${q(this.secret)}`);
+      if (this.acc.config.auth_method === 'oauth2') {
+        const cache = new MailOAuthTokenCache({
+          provider: this.acc.config.oauth_provider === 'google' ? 'google' : 'microsoft',
+          tenantId: typeof this.acc.config.tenant_id === 'string' ? this.acc.config.tenant_id : undefined,
+          clientId: this.cfg('client_id'),
+          clientSecret: this.smtpSecret ?? undefined,
+          refreshToken: this.secret,
+          mailbox: this.cfg('username'),
+        }, 'imap');
+        const token = await cache.token();
+        await talk(imapXoauth2Command('a1', this.cfg('username'), token).replace(/^a1 /, ''));
+      } else {
+        await talk(`LOGIN ${q(this.cfg('username'))} ${q(this.secret)}`);
+      }
       return await fn(talk);
     } finally {
       sock.end();
@@ -502,9 +516,21 @@ class ImapProvider implements MailProvider {
         });
         await cmd(`EHLO pmis-mailbox`, [250], 'ehlo after starttls');
       }
-      await cmd('AUTH LOGIN', [334], 'auth');
-      await cmd(b64(user), [334], 'auth user');
-      await cmd(b64(pass), [235], 'auth password');
+      if (this.acc.config.auth_method === 'oauth2') {
+        const cache = new MailOAuthTokenCache({
+          provider: this.acc.config.oauth_provider === 'google' ? 'google' : 'microsoft',
+          tenantId: typeof this.acc.config.tenant_id === 'string' ? this.acc.config.tenant_id : undefined,
+          clientId: this.cfg('client_id'),
+          clientSecret: this.smtpSecret ?? undefined,
+          refreshToken: this.secret,
+          mailbox: user,
+        }, 'smtp');
+        await cmd(`AUTH XOAUTH2 ${xoauth2Sasl(user, await cache.token())}`, [235], 'auth xoauth2');
+      } else {
+        await cmd('AUTH LOGIN', [334], 'auth');
+        await cmd(b64(user), [334], 'auth user');
+        await cmd(b64(pass), [235], 'auth password');
+      }
       await cmd(`MAIL FROM:<${from}>`, [250], 'mail from');
       await cmd(`RCPT TO:<${to}>`, [250, 251], 'rcpt to');
       await cmd('DATA', [354], 'data');
