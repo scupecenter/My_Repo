@@ -73,3 +73,39 @@ describe("CON-07 Teams Adaptive Card (Workflows webhook)", () => {
     expect(outbound).toContain("chatDestinationPayload");
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-07 execution proof as sham_app', () => {
+  it('teams card format door executes as sham_app; anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const fmt = await asApp(async () => (await execDb.query(
+        `SELECT public.teams_card_format_json() AS j`)).rows[0].j);
+      expect(fmt.format).toBe('adaptive_card');
+      expect(fmt.legacy_message_card_enabled).toBe(false);
+      expect(fmt.warn_retired_host).toBe(true);
+      expect(fmt.retired_host_suffix).toBe('.webhook.office.com');
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(`SELECT public.teams_card_format_json()`), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
