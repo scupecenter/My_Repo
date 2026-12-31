@@ -133,6 +133,38 @@ export class AssetsController {
     return this.svc.decideDisposal(auth, id, body);
   }
 
+  // FEAT-16 asset health and renewal plans (before :id)
+  @Get('health')
+  assetHealth(@Auth() auth: AuthContext) { return this.svc.assetHealth(auth); }
+  @HttpCode(200)
+  @Post('health/run')
+  assetHealthRun(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assetHealthRun(auth, body);
+  }
+  @HttpCode(200)
+  @Post('health/models')
+  assetHealthModel(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assetHealthModelSave(auth, body);
+  }
+  @HttpCode(200)
+  @Post('health/replacement-costs')
+  assetReplacementCost(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assetReplacementCostSave(auth, body);
+  }
+  @HttpCode(200)
+  @Post('renewal-plans')
+  renewalPlanBuild(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.renewalPlanBuild(auth, body);
+  }
+  @HttpCode(200)
+  @Post('renewal-plans/:id/simulate')
+  renewalPlanSimulate(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.svc.renewalPlanSimulate(auth, id, body); }
+  @HttpCode(200)
+  @Post('renewal-plans/:id/approve')
+  renewalPlanApprove(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.svc.renewalPlanApprove(auth, id, body); }
+
   @Get(':id')
   get(@Auth() auth: AuthContext, @Param('id') id: string) {
     return this.svc.get(auth, id);
