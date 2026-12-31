@@ -53,3 +53,47 @@ describe('CORE-09 SIEM export sends', () => {
     expect(svc).not.toContain('.catch(() => [])');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CORE-09 execution proof as sham_app', () => {
+  it('siem events/replay doors execute as sham_app admin; anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const events = await asApp(async () => (await execDb.query(
+        `SELECT public.siem_events_json('audit', 0, 'info', 5) AS j`)).rows[0].j);
+      expect(Array.isArray(events.items)).toBe(true);
+      expect(typeof events.scanned_up_to).toBe('number');
+      const lag = await asApp(async () => (await execDb.query(
+        `SELECT public.siem_lag_alert('audit', 10, 300) AS j`)).rows[0].j);
+      expect(lag).toBe(false);
+      await expectRefused(() => execDb.query(
+        `SELECT public.siem_events_json('nope', 0, 'info', 5)`), /unknown siem stream/i);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.siem_events_json('audit', 0, 'info', 5)`), /permission denied|privilege/i);
+      await expectRefused(() => execDb.query(
+        `SELECT public.siem_cursor_replay('audit', 1)`), /admin|actor|privilege/i);
+      await expectRefused(() => execDb.query(
+        `SELECT public.siem_lag_alert('audit', 9999, 300)`), /permission denied|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});

@@ -20,6 +20,12 @@ DECLARE
     'sign_in_rate_limited','callback_account_mismatch','signed_out','session_expired','session_ended'];
   v_result jsonb;
 BEGIN
+  -- grant-gate: System Admin screen or the architecture_ops drain job only;
+  -- audit/security rows never leave through an anonymous sham_app call.
+  IF NOT (public.app_actor_is_system_admin()
+          OR public.app_ctx_get('job_name') = 'architecture_ops') THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE='insufficient_privilege';
+  END IF;
   IF p_stream NOT IN ('audit','security','sign_in','admin') THEN
     RAISE EXCEPTION 'unknown siem stream %',p_stream USING ERRCODE='check_violation';
   END IF;
@@ -72,6 +78,8 @@ CREATE OR REPLACE FUNCTION public.siem_cursor_replay(p_stream text,p_from_id big
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE r public.siem_cursor;
 BEGIN
+  -- grant-gate: System Admin replay only (API also demands step-up + reason).
+  PERFORM public.calc_require_admin('admin.settings', true);
   UPDATE public.siem_cursor
      SET last_id=greatest(coalesce(p_from_id,1)-1,0),failures=0,last_error=NULL
    WHERE stream=p_stream RETURNING * INTO r;
@@ -105,6 +113,11 @@ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pub
 DECLARE bucket text := to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD') || '-'
   || (extract(hour FROM clock_timestamp() AT TIME ZONE 'UTC')::int/6)::text;
 BEGIN
+  -- grant-gate: architecture_ops drain job or System Admin only.
+  IF NOT (public.app_actor_is_system_admin()
+          OR public.app_ctx_get('job_name') = 'architecture_ops') THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE='insufficient_privilege';
+  END IF;
   IF p_lag_seconds IS NULL OR p_threshold_seconds IS NULL OR p_lag_seconds<=p_threshold_seconds THEN
     RETURN false;
   END IF;
@@ -118,6 +131,9 @@ DO $$ DECLARE r text; f text; BEGIN
   FOREACH f IN ARRAY ARRAY['siem_events_json(text,bigint,text,integer)','siem_cursor_replay(text,bigint)',
       'siem_lag_alert(text,bigint,bigint)'] LOOP
     IF to_regprocedure('public.'||f) IS NULL THEN CONTINUE; END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=r) THEN
