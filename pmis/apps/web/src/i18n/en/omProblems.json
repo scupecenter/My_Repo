@@ -1,0 +1,17 @@
+{
+  "omProblems": {
+    "title": "Problems, major incidents & changes",
+    "subtitle": "Repeated causes, major outages with a timeline, and planned network changes with rollback.",
+    "problems": "Problems",
+    "major": "Major incidents",
+    "changes": "Network changes",
+    "none": "Nothing recorded yet",
+    "state": "State",
+    "known_error": "known error",
+    "tickets": "Tickets",
+    "workaround": "Workaround",
+    "risk": "Risk",
+    "rollback": "Rollback",
+    "no_rollback": "missing — cannot be approved"
+  }
+}
