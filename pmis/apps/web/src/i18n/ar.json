@@ -12893,6 +12893,9 @@
     "select_group": "تحديد كل ما في {{group}}"
   },
   "nav": {
+    "portfolios": "المحافظ",
+    "benefits_realization": "تحقيق المنافع",
+    "benefit_reviews": "مراجعات المنافع",
     "group_home": "لوحة المؤشرات",
     "group_steering": "اللجنة التوجيهية",
     "group_connect": "التواصل",
@@ -19334,6 +19337,13 @@
     "pmo_area_allocation_note": "كيف تُتقاسَم الأفراد والمعدات عبر المشاريع.",
     "save_model_button": "يُحفظ بزر الحفظ — ويسري فور حفظه.",
     "save_model_instant": "يُحفظ فورًا — ويسري فورًا.",
+    "section_registers_state-colours": "ألوان الحالات",
+    "section_registers_qr-labels": "ملصقات QR",
+    "section_alerts_governance": "الحوكمة",
+    "section_alerts_governance-tailoring": "تكييف الحوكمة",
+    "section_security_trust": "الثقة",
+    "section_screens_voice": "الصوت",
+    "section_pmo_cycle": "دورة مكتب إدارة المشاريع",
     "section_data_settings-health": "صحة الإعدادات",
     "section_data_external-services": "الخدمات الخارجية",
     "section_data_report-library": "مكتبة التقارير",

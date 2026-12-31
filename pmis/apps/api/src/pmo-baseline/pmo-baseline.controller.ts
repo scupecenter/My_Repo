@@ -65,6 +65,13 @@ export class PmoBaselineController {
     return this.svc.matchCosts(auth, id, body);
   }
 
+    @Get("evm/settings")
+  evmSettings() { return this.svc.evmSettings(); }
+
+  @Post("evm/settings")
+  @HttpCode(200)
+  saveEvmSettings(@Body() body: unknown) { return this.svc.saveEvmSettings(body); }
+
   @Get("evm/:site_id")
   evm(@Param("site_id") siteId: string) {
     return this.svc.evm(siteId);
@@ -150,14 +157,7 @@ export class PmoBaselineController {
     return this.svc.rollup(body);
   }
 
-  // --- EVM control accounts (9923) ---
-  @Get("evm/settings")
-  evmSettings() { return this.svc.evmSettings(); }
-
-  @Post("evm/settings")
-  @HttpCode(200)
-  saveEvmSettings(@Body() body: unknown) { return this.svc.saveEvmSettings(body); }
-
+  // --- EVM control accounts (9923): settings routes are declared above evm/:site_id (RUN-03) ---
   @Get("evm")
   evmOverview() { return this.svc.evmOverview(); }
 

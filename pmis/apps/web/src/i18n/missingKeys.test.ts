@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import en from './en.json';
 import ar from './ar.json';
 
-/** CI guard: every literal t('a.b') key used in src must exist in en.json and ar.json (a plural key needs the base or its _one/_other form). */
+/** CI guard (RUN-03): every literal t('a.b') key, every nav key and every settings-tab section key must exist in en.json and ar.json (a plural key needs the base or its _one/_other form). Raw keys reached the menu because nav/settings keys are built, not literal. */
 const SRC = join(__dirname, '..');
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -38,6 +38,26 @@ describe('i18n keys', () => {
         const key = m[2]!;
         for (const [name, tree] of [['en', en], ['ar', ar]] as const) {
           if (!hasKey(tree, key)) missing.push(`${name}: ${key} (${f.slice(SRC.length + 1)})`);
+        }
+      }
+    }
+    expect([...new Set(missing)].sort()).toEqual([]);
+  });
+
+  it('every nav key and settings-tab section key exists in en.json and ar.json', () => {
+    const missing: string[] = [];
+    const navText = readFileSync(join(SRC, 'lib', 'navItems.ts'), 'utf8');
+    for (const m of navText.matchAll(/\{ key: '([^']+)'/g)) {
+      for (const [name, tree] of [['en', en], ['ar', ar]] as const) {
+        if (!hasKey(tree, `nav.${m[1]}`)) missing.push(`${name}: nav.${m[1]}`);
+      }
+    }
+    const tabsText = readFileSync(join(SRC, 'pages', 'settings', 'settingsTabs.ts'), 'utf8');
+    for (const tab of tabsText.matchAll(/\{ key: '([^']+)'(?:, advanced: true)?, sections: \[(.*?)\] \}/gs)) {
+      for (const section of tab[2]!.matchAll(/\{ key: '([^']+)'/g)) {
+        const key = `settings.section_${tab[1]}_${section[1]}`;
+        for (const [name, tree] of [['en', en], ['ar', ar]] as const) {
+          if (!hasKey(tree, key)) missing.push(`${name}: ${key}`);
         }
       }
     }
