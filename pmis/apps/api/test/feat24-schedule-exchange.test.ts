@@ -80,3 +80,47 @@ describe('FEAT-24 schedule exchange', () => {
     ]) expect(sql).toContain(needle);
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('FEAT-24 execution proof as sham_app', () => {
+  it('schedule exchange preview when enabled, dashboard, direct empty, anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      await execDb.query(`UPDATE settings SET value = value || '{"enabled":true}'::jsonb WHERE key = 'schedule.exchange'`);
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.schedule_exchange_preview($1::jsonb, 'feat24 exec test') AS j`,
+        [JSON.stringify({"code": "EXEC-SCH-1", "format": "mspdi", "direction": "import", "file_name": "exec.xml", "tasks": [{"externalId": "T1", "name": "exec task", "start": "2027-01-01", "finish": "2027-01-05", "durationDays": 4}], "quality": {"score": 90}})])).rows[0].j);
+      expect(JSON.stringify(saved)).toContain('EXEC-SCH-1');
+      const dash = await asApp(async () => (await execDb.query(`SELECT public.schedule_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('EXEC-SCH-1');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.schedule_exchanges WHERE id = $1`, [saved.id])).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      const anon = await asApp(async () => (await execDb.query(`SELECT public.schedule_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(anon)).not.toContain('EXEC-SCH-1');
+      await expectRefused(() => execDb.query(
+        `SELECT public.schedule_exchange_preview($1::jsonb, 'feat24 anon')`,
+        [JSON.stringify({"code": "EXEC-SCH-1", "format": "mspdi", "direction": "import", "file_name": "exec.xml", "tasks": [{"externalId": "T1", "name": "exec task", "start": "2027-01-01", "finish": "2027-01-05", "durationDays": 4}], "quality": {"score": 90}})]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
