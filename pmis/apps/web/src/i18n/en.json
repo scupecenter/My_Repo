@@ -7921,6 +7921,20 @@
     "add_site": "Add a site",
     "add_party": "Add a contractor"
   },
+  "feat02": {
+    "title": "Site interventions",
+    "help": "Each rollout is an independent intervention with its own scenario, discipline, dates and documents. One open intervention per discipline by default; the maximum is configurable in Settings.",
+    "site": "Site",
+    "discipline": "Discipline",
+    "scenario": "Scenario",
+    "reason": "Reason",
+    "open": "Open intervention",
+    "seq": "Seq",
+    "status": "Status",
+    "planned": "Planned dates",
+    "actions": "Actions",
+    "close": "Close"
+  },
   "ffset": {
     "type_check": "Checklist item",
     "photo": "Photo",
@@ -24275,6 +24289,5 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  },
-  "feat02": {"title": "Site interventions", "help": "Each rollout is an independent intervention with its own scenario, discipline, dates and documents. One open intervention per discipline by default; the maximum is configurable in Settings.", "site": "Site", "discipline": "Discipline", "scenario": "Scenario", "reason": "Reason", "open": "Open intervention", "seq": "Seq", "status": "Status", "planned": "Planned dates", "actions": "Actions", "close": "Close"}
+  }
 }
