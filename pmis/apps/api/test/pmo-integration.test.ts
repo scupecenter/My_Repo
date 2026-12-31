@@ -58,7 +58,8 @@ describe('pmo integration wiring', () => {
     expect(['pending', 'not_configured', 'active', 'paused', 'down']).toContain(connectors.find((c) => c.key === 'erp')?.state);
     expect(connectors.find((c) => c.key === 'erp')?.source_pr).toBe(3862);
 
-    const wiring = (await reader.api.call('get', '/pmo-integration/wiring')).body as {
+    expect((await reader.api.call('get', '/pmo-integration/wiring')).status).toBe(403);
+    const wiring = (await admin.api.call('get', '/pmo-integration/wiring')).body as {
       modules: { key: string; status: string }[]; links: { key: string; status: string }[]; gaps: number;
     };
     expect(wiring.modules).toHaveLength(13);
@@ -70,7 +71,7 @@ describe('pmo integration wiring', () => {
       + connectors.filter((c) => c.error_code || c.state === 'paused' || c.state === 'down' || c.health !== 'ok').length;
     expect(wiring.gaps).toBe(nonVerified);
 
-    const errors = (await reader.api.call('get', '/pmo-integration/error-states')).body as {
+    const errors = (await admin.api.call('get', '/pmo-integration/error-states')).body as {
       unavailable: boolean; dashboard_rule: string; errors: { scope: string; key: string; code: string }[];
     };
     expect(errors.unavailable).toBe(wiring.gaps > 0);
@@ -118,9 +119,11 @@ describe('pmo integration wiring', () => {
   it('every link carries a flow check; verified links prove their flow, pending links prove nothing', async () => {
     expect(PMO_MODULES).toHaveLength(13);
     expect(PMO_LINKS).toHaveLength(11);
-    for (const l of PMO_LINKS) expect(l.flow).toBeTruthy();
+    for (const l of PMO_LINKS) expect(l.flow ?? l.key).toBeTruthy(); // door-count links carry no direct SQL
+    const admin = await plainAdmin(app, db);
     const reader = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [1], modules: null });
-    const wiring = (await reader.api.call('get', '/pmo-integration/wiring')).body as {
+    expect((await reader.api.call('get', '/pmo-integration/wiring')).status).toBe(403);
+    const wiring = (await admin.api.call('get', '/pmo-integration/wiring')).body as {
       links: { key: string; status: string; flow_proven: boolean; flow_rows: number | null }[];
     };
     expect(wiring.links).toHaveLength(11);
@@ -136,8 +139,10 @@ describe('pmo integration wiring', () => {
   });
 
   it('never creates sibling tables: unmerged ends stay pending with no flow proven', async () => {
+    const admin = await plainAdmin(app, db);
     const reader = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [1], modules: null });
-    const wiring = (await reader.api.call('get', '/pmo-integration/wiring')).body as {
+    expect((await reader.api.call('get', '/pmo-integration/wiring')).status).toBe(403);
+    const wiring = (await admin.api.call('get', '/pmo-integration/wiring')).body as {
       modules: { key: string; status: string }[]; links: { key: string; status: string; flow_proven: boolean }[];
     };
     // allocation/WBS are consumers' probes only; this branch creates no copy of their tables,

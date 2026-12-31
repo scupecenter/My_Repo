@@ -586,6 +586,7 @@
       tags: [projects]
       operationId: getProjectsIdOrchestrationReadiness
       summary: Readiness (/projects/{id}/orchestration-readiness)
+      description: "Returns the orchestration readiness of one project: whether its setup is complete enough for orchestrated delivery to run."
       parameters:
         - name: id
           in: path
