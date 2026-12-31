@@ -16,11 +16,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Refuse placeholder trust keys
+      - name: Refuse placeholder trust keys and empty trust bundle
         run: |
           if grep -rqs 'REPLACE' pmis/tools/install/trusted-update-key.pub pmis/tools/install/integrity-public-key.pub; then
-            echo '::warning::Embedded public keys are still placeholders; building an unsigned draft only. Release packaging must embed the vendor keys before customers can install.'
+            echo '::error::Embedded public keys are still placeholders; release packaging refuses to build a customer package.'
+            exit 1
           fi
+          python3 - <<'PY'
+          import json, sys
+          bundle = json.load(open('pmis/tools/install/trust-bundle.json'))
+          keys = bundle.get('keys') or []
+          active = [k for k in keys if k.get('status') == 'active' and 'REPLACE' not in k.get('public_key_pem', '')]
+          if not active:
+              print('::error::trust-bundle.json has no active vendor Ed25519 key; release packaging refuses an empty bundle.')
+              sys.exit(1)
+          PY
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24

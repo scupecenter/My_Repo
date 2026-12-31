@@ -295,12 +295,14 @@ jobs:
           PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
         run: |
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS mig_probe' -c 'CREATE DATABASE mig_probe'
-          legacy=$(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]' | grep -vE '^[0-9]{12}_' | grep -v '^000000_baseline$' | LC_ALL=C sort)
-          stamps=$(ls pmis/apps/api/prisma/migrations | grep -E '^[0-9]{12}_' | LC_ALL=C sort || true)
-          for d in $legacy $stamps; do
-            f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
-            psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
-          done
+          # CORE-01: the fresh gate runs the real installer library, never a
+          # copied loop (ARC-04 sweep + checksum verification included).
+          psql_su() { psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+          DB_NAME=mig_probe
+          MIGRATIONS_DIR="$PWD/pmis/apps/api/prisma/migrations"
+          LEGACY_LAST=0009_identity_writes
+          . pmis/tools/install/lib-migrate.sh
+          sham_apply_migrations
           psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f pmis/db/sql/app_grants.sql >/dev/null || { echo "::error::app_grants.sql failed on the fresh database"; exit 1; }
           # ARC-02: definer owners hold every table verb / callee EXECUTE their bodies use (0 missing).
           DEFINER_GRANTS_DATABASE_URL="postgresql://postgres:${CI_PG_SUPERUSER_PASSWORD}@127.0.0.1:5432/mig_probe" node pmis/tools/checks/check-definer-table-grants.mjs
