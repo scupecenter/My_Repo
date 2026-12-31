@@ -10,6 +10,10 @@ on:
       - 'pmis/tools/checks/check-migration-numbers.sh'
       - 'pmis/tools/checks/make-baseline.mjs'
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   migrate-both-ways:
     runs-on: ubuntu-latest
