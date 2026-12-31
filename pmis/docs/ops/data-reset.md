@@ -380,6 +380,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| ai_eval_schedule | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| om_bridge_subscriptions | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| om_agent_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| om_connector_sources | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| calendar_links | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| audit_anchor_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| itsm_sync_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | pmo_gate_presets | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
 | pmo_content_library | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
 | wbs_template_nodes | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
@@ -701,6 +708,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
 | activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
 | engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
 | rel_cascade_conversions | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |

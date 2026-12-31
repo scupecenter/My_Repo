@@ -24,9 +24,10 @@ ok "the six generated secrets are all different"
 C="$HERE/docker-compose.yml"
 for s in db migrate api web; do grep -qE "^  $s:" "$C" || bad "compose has no $s service"; done
 ok "compose declares db, migrate, api and web"
-# Only the web service publishes ports: the database and the API stay on the internal network.
+# Only the web service and the SNMP/syslog collector publish ports: the database and the API stay on the internal network.
 pub=$(awk '/^  [a-z]+:/{svc=$1} /^    ports:/{print svc}' "$C" | tr -d ':' | sort -u | tr '\n' ' ')
-[[ $pub == "web " ]] && ok "only web publishes ports" || bad "services publishing ports: $pub"
+[[ $pub == "collector web " ]] && ok "only web and the collector publish ports" || bad "services publishing ports: $pub"
+[[ $(grep -cE '^      - "(514:1514/(udp|tcp)|162:1162/udp)"$' "$C") == 3 ]] && ok "the collector publishes syslog and SNMP traps only" || bad "unexpected collector ports"
 for v in pgdata storage anchors certs; do grep -qE "^  $v:" "$C" || bad "compose has no $v volume"; done
 ok "compose keeps data in named volumes"
 grep -q 'image: pgvector/pgvector:pg16' "$C" && ok "db image carries pgvector (migration 9735)" || bad "db image has no pgvector"
