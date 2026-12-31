@@ -215,11 +215,12 @@ export class FinanceBudgetService {
     return this.door(Prisma.sql`SELECT fin_budget_position(${g}::text) AS j`);
   }
   async cashForecast() {
-    return this.door(Prisma.sql`SELECT fin_cash_forecast_rebuild(
-      ${'Cash forecast read from Finance hub'}::text) AS j`);
+    // Read-only: rebuilding is the daily job / admin door, never a GET side effect.
+    return this.door(Prisma.sql`SELECT fin_cash_forecast_json() AS j`);
   }
   /** PO approval commitment; mode from Settings finance.budget_control. */
   async poCommitment(raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
     const b = parse(z.object({
       line_id: z.string().uuid(), procurement_entity_id: z.string().uuid().optional(),
       amount: z.number().positive(), currency: z.string().regex(/^[A-Z]{3}$/),
@@ -231,6 +232,7 @@ export class FinanceBudgetService {
       ${b.currency}::text, ${b.mode}::text, ${b.reason}::text) AS j`);
   }
   async commitmentInvoice(id: string, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
     const b = parse(z.object({
       amount: z.number().positive(), reason: z.string().trim().min(3).max(1000),
     }).strict(), raw);

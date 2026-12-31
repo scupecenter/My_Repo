@@ -77,7 +77,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -268,6 +268,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: procurement/finance door, audited.
 DECLARE v_budget numeric; v_commit numeric; v_actual numeric; v_left numeric; v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   SELECT amount INTO v_budget FROM public.fin_budget_lines WHERE id = p_line;
   IF v_budget IS NULL THEN RAISE EXCEPTION 'budget line not found' USING ERRCODE = 'not_found'; END IF;
@@ -296,6 +301,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: invoice turns commitment into actual (release the committed part).
 DECLARE c public.fin_commitments%ROWTYPE;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO c FROM public.fin_commitments WHERE id = p_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'commitment not found' USING ERRCODE = 'not_found'; END IF;
@@ -305,11 +315,26 @@ BEGIN
   RETURN jsonb_build_object('commitment_id', p_id, 'invoiced', p_amount);
 END $$;
 
+-- Cash forecast read door: GET must never rebuild (write) as a side effect.
+CREATE OR REPLACE FUNCTION public.fin_cash_forecast_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  -- grant-gate: finance read door; rows visible only to an actor/job (RLS policy).
+BEGIN
+  RETURN jsonb_build_object('items', coalesce((
+    SELECT jsonb_agg(to_jsonb(f) ORDER BY f.period_label) FROM public.fin_forecast_lines f),
+    '[]'::jsonb));
+END $$;
+
 -- Cash forecast rebuild from payment milestones + open commitments.
 CREATE OR REPLACE FUNCTION public.fin_cash_forecast_rebuild(p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: finance door; daily job seeded OFF below.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   DELETE FROM public.fin_forecast_lines;
   INSERT INTO public.fin_forecast_lines (period_label, site_id, amount, currency, method)
@@ -384,8 +409,11 @@ BEGIN
     'fin_budget_transition(uuid,text,text)',
     'fin_budget_transfer(uuid,uuid,numeric,text)','fin_budget_position(text)',
     'fin_po_commitment(uuid,uuid,numeric,text,text,text)',
-    'fin_commitment_invoice(uuid,numeric,text)','fin_cash_forecast_rebuild(text)',
+    'fin_commitment_invoice(uuid,numeric,text)','fin_cash_forecast_rebuild(text)','fin_cash_forecast_json()',
     'fin_budget_migrate_legacy(jsonb,text)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
