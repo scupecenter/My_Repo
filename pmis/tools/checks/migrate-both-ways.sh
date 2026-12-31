@@ -137,8 +137,8 @@ SQL
   diff -u "$TMP/fresh.counts" "$TMP/upgrade.counts" >&2 || true
   for db in "$FRESH_DB" "$UPGRADE_DB"; do
     echo "--- $db audit_log tail / template_versions tail" >&2
-    psql -qAt -d "$db" -c "SELECT action, entity_type, entity_id, count(*) FROM public.audit_log GROUP BY 1,2,3 ORDER BY 1,2,3" > "$TMP/$db.audit" || true
-    psql -qAt -d "$db" -c "SELECT v.template_def_id, v.version, v.reason, count(*) FROM public.template_versions v GROUP BY 1,2,3 ORDER BY 1,2,3" > "$TMP/$db.tpl" || true
+    psql -qAt -d "$db" -c "SELECT action, entity_type, count(*) FROM public.audit_log GROUP BY 1,2 ORDER BY 1,2" > "$TMP/$db.audit" || true
+    psql -qAt -d "$db" -c "SELECT v.reason, count(*) FROM public.template_versions v GROUP BY 1 ORDER BY 1" > "$TMP/$db.tpl" || true
   done
   diff -u "$TMP/$FRESH_DB.audit" "$TMP/$UPGRADE_DB.audit" >&2 || true
   diff -u "$TMP/$FRESH_DB.tpl" "$TMP/$UPGRADE_DB.tpl" >&2 || true
