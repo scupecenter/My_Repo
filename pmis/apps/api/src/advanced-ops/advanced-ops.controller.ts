@@ -6,6 +6,9 @@ import { AdvancedOpsService } from './advanced-ops.service';
 export class AdvancedOpsController {
   constructor(private readonly svc: AdvancedOpsService) {}
 
+  @Get('approval-quorum/policies')
+  listPolicies(@Query('area') area?: string) { return this.svc.listPolicies(area); }
+
   @Post('approval-quorum/policies')
   @HttpCode(200)
   savePolicy(@Body() body: unknown) { return this.svc.savePolicy(body); }

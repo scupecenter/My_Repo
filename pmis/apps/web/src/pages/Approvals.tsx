@@ -27,6 +27,7 @@ import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Select } from '@/components/ui/Select';
 import { PortalProposals } from '@/components/PortalProposals';
+import { GateVoteCard } from '@/components/GateVoteCard';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -212,6 +213,9 @@ function Detail({ item, onAct, onReject, busy }: { item: ApprovalItem; onAct: (i
       <div className="px-4 pb-2 text-sm">
         <div className="font-semibold">{t('approvals.documents', { count: item.documents_summary?.length ?? tk.slots_filled ?? 0 })}</div>
         <ul data-testid="approval-docs">{item.documents_summary?.map((s) => <li key={s.slot_id} className="mono py-1">{s.name} <span className="chip bg-waitBg text-waitInk">{s.status}</span> <span className="text-mute">×{s.file_count}</span></li>)}</ul>
+      </div>
+      <div className="px-4 pb-2">
+        <GateVoteCard area="workflow_task" subjectType="workflow_task" subjectId={tk.id} testId="approvals-vote-card" />
       </div>
       <div className="flex gap-2 p-4">
         <button className="btn btn-danger ms-auto" data-testid="approval-reject" onClick={onReject} disabled={busy}><Undo2 size={16} />{t('approvals.reject')}</button>

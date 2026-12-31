@@ -135,6 +135,11 @@ export class AdvancedOpsService {
       ${JSON.stringify(b.config)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
   }
 
+  listPolicies(area?: string) {
+    const a = area?.trim() ? area.trim().slice(0, 80) : null;
+    return this.call(Prisma.sql`SELECT approval_quorum_policies_json(${a}::text) AS j`);
+  }
+
   savePolicy(raw: unknown) {
     const b = parse(policyBody, raw);
     return this.call(Prisma.sql`SELECT approval_quorum_policy_save(${JSON.stringify(b)}::jsonb) AS j`);

@@ -1,5 +1,22 @@
 # arc20-order: 1901
   /approval-quorum/policies:
+    get:
+      tags: [approvals]
+      operationId: listApprovalQuorumPolicies
+      summary: List approval quorum policies with their voters (DOM-17)
+      parameters:
+        - name: area
+          in: query
+          required: false
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [approvals]
       operationId: saveApprovalQuorumPolicy

@@ -7,6 +7,7 @@ import {
 } from '@/api/stageGates';
 import { errText } from '@/components/FormDialog';
 import { PmoGovernancePanel } from '@/components/PmoGovernancePanel';
+import { GateVoteCard } from '@/components/GateVoteCard';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
@@ -222,6 +223,11 @@ export function PmoGates() {
               <p role="alert" className="text-sm text-lateInk" data-testid="pmo-gates-error">
                 {errText(decide.error, t)}
               </p>
+            )}
+            {rights.data?.quorum_policy_id && rights.data?.quorum_subject_id && (
+              <GateVoteCard area="pmo_stage_gate" subjectType="pmo_stage_gate"
+                subjectId={rights.data.quorum_subject_id} policyId={rights.data.quorum_policy_id}
+                round={selectedGate?.next_round ?? 1} />
             )}
             <button type="button" className="btn btn-accent" data-testid="pmo-gates-submit"
               disabled={!canSubmit} onClick={submit}>
