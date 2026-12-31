@@ -53,6 +53,10 @@
     "final_unlinked": "سجلات بلا أي ربط: {{n}}",
     "final_script": "التقرير الكامل، ويشمل الحقول النصية التي تشبه الروابط وحارس الرؤية:",
     "health_failed": "تعذر تحميل سلامة الروابط.",
-    "health_rows": "{{with}} من {{rows}} سجل له رابط"
+    "health_rows": "{{with}} من {{rows}} سجل له رابط",
+    "reference_title": "فجوات المراجع",
+    "reference_gaps": "{{n}} عمودًا غير مصنّف",
+    "reference_not_valid": "{{n}} مفتاحًا خارجيًا غير مُتحقق منه",
+    "reference_exempted": "{{n}} إعفاءً مكتوبًا"
   }
 }
