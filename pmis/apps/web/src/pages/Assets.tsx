@@ -12,6 +12,7 @@ import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
+import { AssetSoftwarePanel } from '@/components/AssetSoftwarePanel'; // FEAT-19
 import { Table } from '@/components/Table';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -141,6 +142,7 @@ export function Assets() {
         )}
       </div>
 
+      <AssetSoftwarePanel />
       <section className="card space-y-2 p-4" data-testid="assets-settings">
         <h2 className="font-bold">{L('Activation', 'التفعيل')}</h2>
         <input
