@@ -31,8 +31,7 @@
       "reason": "other-surface: unlinking an M365 file belongs to the document/files surface; Settings manages the connection only."
     },
     "DELETE /settings/integrations/github/repos/{}": {
-      "fate": "ui",
-      "reason": "operational: System Admin repository webhook allowlist door; no Settings screen edits repositories, the webhook intake is the consumer."
+      "fate": "ui"
     },
     "DELETE /settings/integrations/inbound/keys/{}": {
       "fate": "ui"
