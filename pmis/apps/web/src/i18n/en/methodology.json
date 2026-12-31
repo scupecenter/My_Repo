@@ -260,6 +260,16 @@
     "present": "Present",
     "covered": "Covered",
     "not_covered": "Not covered",
-    "delegate": "Delegate"
+    "delegate": "Delegate",
+    "rollup_title": "Delivery methodology roll-up",
+    "rollup_loading": "Loading methodology roll-up…",
+    "rollup_error": "The methodology roll-up could not be loaded.",
+    "rollup_empty": "No project uses a delivery methodology yet.",
+    "rollup_projects": "Projects",
+    "rollup_open": "Open items",
+    "rollup_done": "Done items",
+    "rollup_points": "Remaining points",
+    "rollup_handover": "Handed-over releases",
+    "badge_open": "Open delivery page"
   }
 }
