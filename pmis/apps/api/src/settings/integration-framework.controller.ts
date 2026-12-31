@@ -154,5 +154,16 @@ export class IntegrationFrameworkController {
   oauthRefresh(@Param('key') key: string, @Body() body: unknown) {
     return this.svc.oauthRefresh(key, body);
   }
+
+  // CON-13 extended telecom connectors, one card each, same gate
+  @Get('extended/dashboard')
+  @Header('Cache-Control', 'no-store')
+  extDashboard() { return this.svc.extDashboard(); }
+  @Post('extended/configs') @HttpCode(200)
+  extSave(@Body() body: unknown) { return this.svc.extSave(body); }
+  @Post('extended/test') @HttpCode(200)
+  extTest(@Body() body: unknown) { return this.svc.extTest(body); }
+  @Post('extended/sync') @HttpCode(200)
+  extSync(@Body() body: unknown) { return this.svc.extSync(body); }
 }
 

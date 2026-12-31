@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "con13": {"title": "Extended telecom connectors", "kpi_line": "Kinds {{kinds}} · configs {{configs}} · enabled {{enabled}} · records {{records}}", "kind": "Kind", "code": "Code", "name": "Name", "config": "Config JSON (no plain secret)", "secret_ref": "Secret reference", "state": "State (draft/tested/enabled/disabled)", "probe_ok": "Probe ok (true/false)", "probe_detail": "Probe detail", "save": "Save connector", "catalogue": "Catalogue: one card each", "configs": "Configured connectors", "last_test": "last test", "test": "Protocol test"}
 }
