@@ -6,7 +6,7 @@ import { useAlerts, useDeployments, useJobRuns, useMailStatus, type JobRun } fro
 import { QueryFallback } from '@/components/States';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { useHealthCheckSettings, useSaveHealthCheckSettings, type HealthCheckSettings } from '@/api/settingsCoverage';
+import { useHealthCheckSettings, useSaveHealthCheckSettings, useReleaseSigningSettings, useSaveReleaseSigningSettings, type HealthCheckSettings, type ReleaseSigningSettings } from '@/api/settingsCoverage';
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
@@ -92,6 +92,7 @@ export function SystemHealth() {
         )}
       </div>
       <HealthCheckSettingsSlice />
+      <ReleaseSigningSlice />
     </section>
   );
 }
@@ -136,6 +137,60 @@ function HealthCheckSettingsSlice() {
         busy={save.isPending} error={save.error ? errText(save.error, t) : null}
         onSubmit={(reason) => save.mutate({ ...row, reason }, { onSuccess: () => { toast(t('health.settings_saved')); setOpen(false); setDraft(null); } })}>
         <p className="text-sm">{t('health.settings_confirm')}</p>
+      </FormDialog>
+    </div>
+  );
+}
+
+/** ARC-21: release-signing public state. REPLACE is a temporary unsigned draft
+ * until the first production release, conditional on complete signing, vault
+ * custody and tests (decisions 804/808); private material is never entered here. */
+function ReleaseSigningSlice() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useReleaseSigningSettings();
+  const save = useSaveReleaseSigningSettings();
+  const [draft, setDraft] = useState<ReleaseSigningSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  useUnsavedGuard({ scope: 'inline', dirty: draft !== null, label: t('health.rs_title') });
+  if (!q.data) return <div data-testid="release-signing"><QueryFallback queries={[q]} testid="release-signing-loading" /></div>;
+  const row = draft ?? q.data;
+  const set = (patch: Partial<ReleaseSigningSettings>) => setDraft({ ...row, ...patch });
+  return (
+    <div className="space-y-2 border-t border-line pt-3" data-testid="release-signing">
+      <h3 className="font-bold">{t('health.rs_title')}</h3>
+      <p className="text-sm text-mute">{t('health.rs_note')}</p>
+      <p className="text-sm" data-testid="rs-verdict">{t('health.rs_mode')}: {t(`health.rs_${row.mode}`)} · {t('health.rs_embedded')}: {row.embedded_public_key} · {t('health.rs_bundle')}: {row.trust_bundle_version} · {t('health.rs_key')}: {row.active_key_id ?? '—'}</p>
+      <div>
+        <label className="block text-sm font-semibold" htmlFor="rs-mode">{t('health.rs_mode')}</label>
+        <select id="rs-mode" data-testid="rs-mode" className="input" value={row.mode}
+          onChange={(e) => set({ mode: e.target.value as ReleaseSigningSettings['mode'] })}>
+          <option value="unsigned_draft">{t('health.rs_unsigned_draft')}</option>
+          <option value="signed">{t('health.rs_signed')}</option>
+        </select>
+      </div>
+      <div>
+        <label className="block text-sm font-semibold" htmlFor="rs-rotation">{t('health.rs_rotation')} (30–3650)</label>
+        <input id="rs-rotation" data-testid="rs-rotation" className="input" type="number" min={30} max={3650} value={row.rotation_days}
+          onChange={(e) => set({ rotation_days: Number(e.target.value) })} />
+      </div>
+      <div>
+        <label className="block text-sm font-semibold" htmlFor="rs-fingerprint">{t('health.rs_fingerprint')}</label>
+        <input id="rs-fingerprint" data-testid="rs-fingerprint" className="input" value={row.public_key_fingerprint ?? ''}
+          onChange={(e) => set({ public_key_fingerprint: e.target.value.trim() === '' ? null : e.target.value.trim() })} />
+      </div>
+      <div>
+        <label className="block text-sm font-semibold" htmlFor="rs-key-id">{t('health.rs_key')}</label>
+        <input id="rs-key-id" data-testid="rs-key-id" className="input" value={row.active_key_id ?? ''}
+          onChange={(e) => set({ active_key_id: e.target.value.trim() === '' ? null : e.target.value.trim() })} />
+      </div>
+      <p className="text-xs text-mute">{row.generation} · {row.rotation} · {row.signing}</p>
+      <p className="text-xs text-mute">{row.trust_bundle} · {row.verification}</p>
+      <button type="button" className="btn btn-accent" data-testid="rs-save" onClick={() => setOpen(true)}>{t('common.save')}</button>
+      <FormDialog open={open} onClose={() => setOpen(false)} title={t('health.rs_title')} testid="rs-save-dialog"
+        busy={save.isPending} error={save.error ? errText(save.error, t) : null}
+        onSubmit={(reason) => save.mutate({ mode: row.mode, key_custody: 'offline_vault', rotation_days: row.rotation_days, public_key_fingerprint: row.public_key_fingerprint, embedded_public_key: row.embedded_public_key, trust_bundle_version: row.trust_bundle_version, active_key_id: row.active_key_id, reason }, { onSuccess: () => { toast(t('health.rs_saved')); setOpen(false); setDraft(null); } })}>
+        <p className="text-sm">{t('health.rs_confirm')}</p>
       </FormDialog>
     </div>
   );

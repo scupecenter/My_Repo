@@ -307,7 +307,7 @@ describe('the email bridge and the digest', () => {
 
 describe('housekeeping', () => {
   it('external_channel_invites is KEEP in the data reset plan', async () => {
-    const def = await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS d`);
+    const def = await db.query(`SELECT string_agg(quote_literal(tbl), ',') AS d FROM data_reset_plan()`);
     expect(def.rows[0].d as string).toContain("'external_channel_invites'");
   });
 });

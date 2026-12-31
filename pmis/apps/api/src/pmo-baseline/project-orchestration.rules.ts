@@ -1,4 +1,4 @@
-// Project orchestration rules (migration 999715, folded from duplicate
+// Project orchestration rules (migration 202612310901, folded from duplicate
 // #4451 into survivor #4450). Pure mirror of the SQL readiness door:
 // project_orchestration_readiness. The database enforces; these rules
 // name the same missing links for callers and tests. can_execute is

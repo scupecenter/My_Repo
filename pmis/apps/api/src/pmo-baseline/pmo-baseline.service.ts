@@ -111,7 +111,7 @@ export class PmoBaselineService extends DoorService {
 
 
   /**
-   * GET /pmo-baseline/orchestration/readiness/:project_id (999715, item 19):
+   * GET /pmo-baseline/orchestration/readiness/:project_id (202612310901, item 19):
    * the signed-in readiness door (project membership or System Admin in
    * SQL) plus the pure rules mirror naming the same missing links, so the
    * rules file is production-wired, not test-only. Read only;

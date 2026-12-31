@@ -60,6 +60,7 @@
     "../../apps/api/src/registers/quality-capa.rules.ts",
     "../../apps/api/src/reports/report-library.ts",
     "../../apps/api/src/reports/report-template.ts",
+    "../../apps/api/src/document-lifecycle/document-engine.shared.ts",
     "../../apps/api/src/wiki/wiki.types.ts"
   ]
 }

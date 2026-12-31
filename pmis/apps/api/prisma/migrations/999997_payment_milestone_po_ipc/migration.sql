@@ -231,7 +231,6 @@ BEGIN
   RETURN jsonb_build_object('project_id', p_project, 'project_code', proj.code,
     'enabled', (st ->> 'enabled')::boolean, 'ready', cardinality(missing) = 0,
     'missing', to_jsonb(missing),
-    'settings', st,
     'checks', jsonb_build_object('plc_package', pkg.id IS NOT NULL,
       'initiation_plans', plans, 'wbs_nodes', wbs_count,
       'wbs_dictionary_missing', dict_missing, 'stage_gates', gates,
@@ -258,48 +257,29 @@ END $$;
 CREATE OR REPLACE FUNCTION public.project_orchestration_emit(
   p_project uuid, p_event text, p_dedupe text, p_payload jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE inserted boolean := false; emit jsonb; v_dedupe text;
+DECLARE outbox_id bigint; inserted boolean := false;
 BEGIN
   IF NOT (public.project_orchestration_settings() ->> 'enabled')::boolean THEN
     RETURN jsonb_build_object('status', 'disabled', 'event', p_event, 'can_execute', false);
   END IF;
-  -- Item 19: automation_event_outbox is the ONE automation queue. The
-  -- integration outbox is for ERP linkage and never carries this event;
-  -- project_created and the founding emit share the canonical dedupe
-  -- 'project-initiation:<project>', so the same founding emitted by two
-  -- doors is one Outbox row, never two.
-  v_dedupe := CASE WHEN p_event = 'project_created'
-                   THEN 'project-initiation:' || p_project::text ELSE p_dedupe END;
-  IF EXISTS (SELECT 1 FROM public.audit_log
-              WHERE action = 'project_orchestration_' || p_event
-                AND entity_id = p_project::text
-                AND after ->> 'dedupe_key' = v_dedupe) THEN
-    RETURN jsonb_build_object('status', 'duplicate', 'event', p_event,
-      'dedupe_key', v_dedupe, 'can_execute', false);
-  END IF;
-  emit := public.automation_emit_event('pmo', 'project_orchestration_' || p_event,
-    coalesce(p_payload, '{}'::jsonb) || jsonb_build_object(
-      'occurrence_key', v_dedupe, 'event', p_event,
-      'project_id', p_project::text, 'can_execute', false), v_dedupe);
-  IF coalesce(emit ->> 'status', '') IN ('off', 'suppressed') THEN
-    -- OFF gate spoke: no audit marker, so a later re-emit after the admin
-    -- enables the intake is not lost as a false duplicate.
-    RETURN jsonb_build_object('status', emit ->> 'status', 'event', p_event,
-      'dedupe_key', v_dedupe, 'emit', emit, 'can_execute', false);
-  END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason)
   SELECT 'project_orchestration_' || p_event, 'project', p_project::text,
          coalesce(p_payload, '{}'::jsonb) || jsonb_build_object(
-           'dedupe_key', v_dedupe, 'can_execute', false,
+           'dedupe_key', p_dedupe, 'can_execute', false,
            'readiness', public.project_orchestration_readiness(p_project)),
-         'Project orchestration event ' || p_event || ' (migration 999715/999997).'
+         'Project orchestration event ' || p_event || ' (migration 999997).'
    WHERE NOT EXISTS (SELECT 1 FROM public.audit_log
                       WHERE action = 'project_orchestration_' || p_event
                         AND entity_id = p_project::text
-                        AND after ->> 'dedupe_key' = v_dedupe);
+                        AND after ->> 'dedupe_key' = p_dedupe);
   inserted := FOUND;
+  IF public.integration_outbox_enabled() THEN
+    outbox_id := public.integration_outbox_enqueue('project_orchestration', p_project, 'upsert',
+      coalesce(p_payload, '{}'::jsonb) || jsonb_build_object(
+        'event', p_event, 'project_id', p_project, 'can_execute', false), p_dedupe);
+  END IF;
   RETURN jsonb_build_object('status', CASE WHEN inserted THEN 'emitted' ELSE 'duplicate' END,
-    'event', p_event, 'dedupe_key', v_dedupe, 'emit', emit, 'can_execute', false);
+    'event', p_event, 'dedupe_key', p_dedupe, 'outbox_id', outbox_id, 'can_execute', false);
 END $$;
 
 -- Form the steering_committees row for an approved package when absent.
@@ -347,14 +327,10 @@ BEGIN
   IF (st ->> 'enabled')::boolean AND NOT public.app_is_seeding()
      AND NEW.status = 'active' AND (TG_OP = 'INSERT' OR OLD.status <> 'active') THEN
     r := public.project_orchestration_readiness(NEW.id);
-    IF NOT coalesce((r ->> 'ready')::boolean, false) THEN
-      -- PMO-06 one guard (folded project_activation_chain_guard): refuse
-      -- exactly when readiness says not ready, naming its machine keys.
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-        jsonb_build_array(public.reg_err_item('/status', 'invalid',
-          'Activation refused by project orchestration; missing: '
-          || coalesce((SELECT string_agg(x, ', ') FROM jsonb_array_elements_text(r -> 'missing') x), '')
-          || '.'))));
+    IF NOT (r ->> 'ready')::boolean THEN
+      RAISE EXCEPTION 'project orchestration: activation refused, missing %',
+        (SELECT string_agg(x, ', ') FROM jsonb_array_elements_text(r -> 'missing') x)
+        USING ERRCODE = 'check_violation';
     END IF;
   END IF;
   RETURN NEW;
@@ -368,14 +344,6 @@ CREATE OR REPLACE FUNCTION public.project_orchestration_project_event() RETURNS 
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    -- Founding chain first (folded projects_initiation_orchestration
-    -- trigger): PLC package, plans, WBS, stage gates, steering, in the
-    -- same transaction as the project insert, by any door.
-    IF coalesce(current_setting('app.initiation_orchestration', true), '') <> '1'
-       AND NOT public.app_is_seeding()
-       AND to_regprocedure('public.project_initiation_orchestrate(uuid)') IS NOT NULL THEN
-      PERFORM public.project_initiation_orchestrate(NEW.id);
-    END IF;
     PERFORM public.project_orchestration_emit(NEW.id, 'project_created',
       'orchestration:project_created:' || NEW.id::text,
       jsonb_build_object('project_code', NEW.code, 'status', NEW.status));
@@ -396,13 +364,6 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public 
 DECLARE dom text;
 BEGIN
   IF NEW.project_id IS NULL THEN RETURN NEW; END IF;
-  -- Founding chain on package link/approval (folded
-  -- plc22_packages_initiation_orchestration trigger).
-  IF coalesce(current_setting('app.initiation_orchestration', true), '') <> '1'
-     AND NOT public.app_is_seeding()
-     AND to_regprocedure('public.project_initiation_orchestrate(uuid)') IS NOT NULL THEN
-    PERFORM public.project_initiation_orchestrate(NEW.project_id);
-  END IF;
   IF TG_OP = 'INSERT' OR NEW.status IS DISTINCT FROM OLD.status THEN
     PERFORM public.project_orchestration_emit(NEW.project_id, 'plc_package_' || NEW.status,
       'orchestration:plc_package:' || NEW.id::text || ':' || NEW.status || ':' || NEW.version::text,
@@ -421,7 +382,7 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS plc22_packages_orchestration_event ON public.plc22_initiation_packages;
 CREATE TRIGGER plc22_packages_orchestration_event
-  AFTER INSERT OR UPDATE OF project_id, status ON public.plc22_initiation_packages
+  AFTER INSERT OR UPDATE OF status ON public.plc22_initiation_packages
   FOR EACH ROW EXECUTE FUNCTION public.project_orchestration_package_event();
 
 CREATE OR REPLACE FUNCTION public.project_orchestration_plan_event() RETURNS trigger

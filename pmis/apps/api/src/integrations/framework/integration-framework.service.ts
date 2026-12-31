@@ -1,13 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { z } from 'zod';
-import { parseEncKey } from '../../common/totp';
 import { ProblemException, problems } from '../../common/problem';
 import { parse } from '../../common/zod';
 import { APP_CONFIG, AppConfig } from '../../config/config';
 import { DbDoorService } from '../../platform/db-door';
 import { applyContext, jobContext } from '../../common/context';
-import { makeVault, Vault } from './secret-vault';
+import { kmsProviderForConfig, type KmsProvider } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
@@ -32,13 +31,13 @@ const keySchema = z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/);
  * config preserved verbatim by adoption round-trips through both schemas.
  */
 export const adoptedConfigShape = {
-  provider: z.enum(['docusign', 'dropbox_sign', 'generic']).optional(),
+  provider: z.enum(['docusign', 'dropbox_sign', 'generic', 'local', 'hsm', 'kms', 'pkcs11', 'aws_kms', 'azure_key_vault', 'gcp_kms', 'vault']).optional(),
   project_key: z.string().trim().regex(/^[A-Z][A-Z0-9_]{1,19}$/).optional(),
   system_name: z.string().trim().min(1).max(120).optional(),
   company_code: z.string().trim().min(1).max(60).optional(),
   issuer: z.string().trim().min(1).max(200).optional(),
   direction: z.enum(['two_way', 'inbound', 'outbound']).optional(),
-  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins']).optional(),
+  conflict_policy: z.enum(['manual', 'external_wins', 'local_wins', 'newest_wins']).optional(),
   sync_interval_minutes: z.number().int().min(5).max(1440).optional(),
   push_path: z.string().trim().regex(/^\/[A-Za-z0-9/_-]{0,200}$/).optional(),
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published'])).max(20).optional(),
@@ -56,6 +55,9 @@ const fieldMapEntry = z.object({
   target: z.string().trim().regex(/^[a-z][a-z0-9_.-]{0,119}$/)
     .refine((v) => !forbiddenPropertyNames.has(v), 'A field name must not be __proto__, constructor or prototype.'),
   required: z.boolean().default(false),
+  transform: z.enum(['trim', 'lower', 'upper', 'number', 'boolean', 'iso_date']).optional(),
+  fk_entity: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/).optional(),
+  default_value: z.unknown().optional(),
 }).strict();
 export type ConnectorFieldMapEntry = z.infer<typeof fieldMapEntry>;
 
@@ -80,7 +82,8 @@ export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record
   const items: { row: number; status: string; values?: Record<string, unknown>; error?: string }[] = [];
   let previewed = 0; let rejected = 0;
   rows.forEach((row, i) => {
-    const foreign = Object.keys(row).filter((k) => !sources.has(k));
+    const sourceRoots = new Set([...sources].map((s) => s.split('.')[0]));
+    const foreign = Object.keys(row).filter((k) => !sourceRoots.has(k));
     if (foreign.length > 0) {
       rejected += 1;
       items.push({ row: i + 1, status: 'rejected', error: `Foreign field(s) not in the field map: ${foreign.join(', ')}` });
@@ -88,7 +91,22 @@ export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record
     }
     const entries = new Map<string, unknown>(); let missing = '';
     for (const e of fieldMap) {
-      const v = row[e.source];
+      // Dot-path source (fields.status.name), prototype-safe; transform and
+      // default apply exactly as the central inbound engine applies them.
+      let v: unknown = row;
+      for (const part of e.source.split('.')) {
+        if (forbiddenPropertyNames.has(part) || v === null || typeof v !== 'object') { v = undefined; break; }
+        v = (v as Record<string, unknown>)[part];
+      }
+      if ((v === undefined || v === null || v === '') && e.default_value !== undefined) v = e.default_value;
+      if (v !== undefined && v !== null && e.transform) {
+        if (e.transform === 'trim' && typeof v === 'string') v = v.trim();
+        else if (e.transform === 'lower' && typeof v === 'string') v = v.trim().toLowerCase();
+        else if (e.transform === 'upper' && typeof v === 'string') v = v.trim().toUpperCase();
+        else if (e.transform === 'number') { const n = Number(v); v = Number.isFinite(n) ? n : undefined; }
+        else if (e.transform === 'boolean') v = v === true || v === 'true' || v === 1 ? true : v === false || v === 'false' || v === 0 ? false : undefined;
+        else if (e.transform === 'iso_date') { const d = new Date(String(v)); v = Number.isNaN(d.getTime()) ? undefined : d.toISOString(); }
+      }
       if (v === undefined || v === null || v === '') { if (e.required) missing = e.source; continue; }
       // Allowlist: write only a target literally present in the saved map and
       // never a prototype-chain name; the Map keeps the write off any object.
@@ -170,6 +188,26 @@ const configSchema = z.object({
   transcript_enabled: z.boolean().optional(),
   waiting_room: z.boolean().optional(),
   team_name: z.string().trim().min(1).max(200).optional(),
+  // Central connector contract (package 1) + KMS/HSM template fields: the
+  // template defaults must round-trip through this strict schema on save.
+  imposed: z.boolean().optional(),
+  pkcs11_mode: z.enum(['network_https', 'local_library']).optional(),
+  key_id: z.string().trim().min(1).max(500).optional(),
+  endpoint: z.string().trim().min(1).max(500).optional(),
+  pagination: z.object({
+    style: z.enum(['cursor', 'next_link', 'offset', 'page']).optional(),
+    page_size: z.number().int().min(1).max(1000).optional(),
+    cursor_field: z.string().trim().max(120).optional(),
+    items_path: z.string().trim().max(200).optional(),
+    next_link_path: z.string().trim().max(200).optional(),
+  }).strict().optional(),
+  retry: z.object({
+    max_attempts: z.number().int().min(1).max(20),
+    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(10),
+  }).strict().optional(),
+  dead_letter: z.boolean().optional(),
+  outbox: z.literal('automation_event_outbox').optional(),
+  delivery_log: z.literal('intfw_events').optional(),
   ...adoptedConfigShape,
 }).strict();
 const saveBody = z.object({
@@ -210,8 +248,11 @@ export class IntegrationFrameworkService {
     private readonly stepUp: StepUpService,
   ) {}
 
-  private vault(): Vault {
-    return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey));
+  private vault(): KmsProvider {
+    // ARC-12: the KMS provider is the one vault door (envelope encryption
+    // plus encrypted Shamir 2-of-3 KEK recovery export/restore), built on
+    // the one vault construction (FILE_ENC ring + legacy key family).
+    return kmsProviderForConfig(this.config);
   }
 
   private async door(sql: Prisma.Sql): Promise<Json> {

@@ -1,0 +1,134 @@
+# arc20-order: 2017
+  /site-esg-asset:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getSiteEsgAsset
+      summary: The site ESG / asset lifecycle records (0.15.10948)
+      description: |
+        0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The settings plus site ESG assessments and asset lifecycles, filtered in SQL to the caller regions and project memberships through each record site; a record whose site reference does not resolve into that scope is visible only to a System Admin, so nothing outside scope leaks. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
+          description: The pack.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgAssetPack'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2018
+  /site-esg-asset/assets:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getAssetLifecycle
+      summary: The asset warranty / maintenance picture (0.15.10948)
+      description: |
+        0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per asset: next maintenance from the interval, warranty days left, and the warranty-expiring / maintenance-due flags banded by the configured alert days, over only the assets inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+      responses:
+        '200':
+          description: The asset picture.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AssetLifecyclePicture'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2019
+  /site-esg-asset/esg:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getSiteEsg
+      summary: The site ESG picture (0.15.10948)
+      description: |
+        0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). Per site and period: CO2e from the configured factors, renewable and recycling shares, and the ESG score against the configured target, over only the sites inside the caller regions and project memberships. While the pack is off it answers 404 `not_found`.
+      parameters:
+        - {name: period, in: query, required: false, schema: {type: string, maxLength: 32}}
+      responses:
+        '200':
+          description: The ESG picture.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgPicture'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2020
+  /site-esg-asset/settings:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getSiteEsgAssetSettings
+      summary: The site ESG / asset lifecycle settings (0.15.10948)
+      description: |
+        0.15.10948. Needs the `contract_lifecycle` view grant (403 `module_forbidden` without it). The `site.esg_asset` setting: `enabled` (false by default), the diesel and grid CO2e factors, the ESG target score, the warranty and maintenance alert days, and whether admins are notified centrally. `version` is the settings etag.
+      responses:
+        '200':
+          description: The settings state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgAssetSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [contract-lifecycle]
+      operationId: setSiteEsgAssetSettings
+      summary: Save the site ESG / asset lifecycle settings (reason, audited) (0.15.10948)
+      description: |
+        0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL (403 `action_forbidden` otherwise). Only the known settings keys and a boolean `enabled` are accepted (422 `validation_failed` otherwise); `version`, when sent, must match the current etag (412 `precondition_failed`). One audit row `site_esg_asset_settings_update` with the reason.
+      x-db-path: admin_set_site_esg_asset_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteEsgAssetSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgAssetSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2021
+  /site-esg-asset/{kind}:
+    post:
+      tags: [contract-lifecycle]
+      operationId: saveSiteEsgAssetRecord
+      summary: Save one site ESG / asset record by code (0.15.10948)
+      description: |
+        0.15.10948. Needs `contract_lifecycle` edit and `admin.settings` edit in SQL and a reason; audited, and admins are notified through the central notification engine when `notify_admins` is on. `kind` is `site_esg_assessment` or `asset_lifecycle` (422 `validation_failed` otherwise, and while the pack is off 404 `not_found`). The record carries its bilingual titles and the fields of its kind, including the `site_ref` that scopes it to a region and project the caller holds (403 outside that scope); saving an existing code updates that record and moves its version.
+      x-db-path: site_esg_asset_save
+      parameters:
+        - {name: kind, in: path, required: true, schema: {type: string, enum: [site_esg_assessment, asset_lifecycle]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteEsgAssetRecordInput'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteEsgAssetSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2414
+  /site-esg-asset/assess:
+    post:
+      tags: [contract-lifecycle]
+      operationId: postSiteEsgAssetAssess
+      summary: "Create or run site esg asset assess (siteEsgAssetAssess)"
+      description: "Create or run site esg asset assess (siteEsgAssetAssess)."
+      responses:
+        '200':
+          description: The answer of the door, in the shape the surface returns.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

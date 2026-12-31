@@ -1,4 +1,5 @@
 import { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { z } from 'zod';
 import { AccessService, type DbAction } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -74,7 +75,7 @@ const transitionBody = z.object({ to: z.string().min(1).max(32), reason: z.strin
 
 export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDestroy {
   protected readonly store: Ai48Store;
-  private timer: NodeJS.Timeout | undefined;
+  private tickCode: string | undefined;
   constructor(db: DbService, protected readonly access: AccessService, protected readonly cfg: Design48SurfaceConfig) {
     this.store = cfg.store ?? new Ai48Store(db, access, cfg.storeConfig);
   }
@@ -84,14 +85,13 @@ export abstract class Design48SurfaceService implements OnModuleInit, OnModuleDe
     // settings read on every tick (engines.* switches, 9999999), not env flags.
     if (!backgroundJobsAllowed()) return;
     if (!claimBackgroundTick(`${this.store.tickKey()}:${this.cfg.group}`)) return;
-    this.timer = setInterval(() => {
-      void this.store.backgroundTick(this.cfg.group).catch((error: unknown) => { this.cfg.onTickError?.(error); });
-    }, 5 * 60_000);
-    this.timer.unref?.();
+    this.tickCode = 'ai48_' + `${this.store.tickKey()}_${this.cfg.group}`.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 54);
+    unifiedScheduler.register(this.tickCode, 5 * 60_000, () =>
+      this.store.backgroundTick(this.cfg.group).catch((error: unknown) => { this.cfg.onTickError?.(error); }));
   }
   onModuleDestroy(): void {
-    if (this.timer) {
-      clearInterval(this.timer);
+    if (this.tickCode) {
+      unifiedScheduler.unregister(this.tickCode);
       releaseBackgroundTick(`${this.store.tickKey()}:${this.cfg.group}`);
     }
   }

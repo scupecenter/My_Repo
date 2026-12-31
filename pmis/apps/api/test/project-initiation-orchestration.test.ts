@@ -7,7 +7,8 @@ import { beginAs, grantProfile, makeAdmin, makeUser, superDb } from './helpers';
 import { ORCHESTRATION_DEFAULTS, orchestrationMissing } from '../src/pmo-baseline/project-orchestration.rules';
 
 /**
- * 999715 (Master decision 585, items 162-169): the automatic
+ * 202612310901 (Master decision 585, items 162-169; renumbered from
+ * 999715 on the union with main b8159965): the automatic
  * project-founding chain. Creating a project through the direct PMO door
  * (the old PLC bypass) or approving an initiation package founds, in the
  * same transaction and on existing tables only: the PLC initiation
@@ -40,7 +41,7 @@ async function chainCounts(projectId: string, code: string) {
   return { pkg, drafts, records, committees };
 }
 
-describe('project initiation orchestration (999715)', () => {
+describe('project initiation orchestration (202612310901)', () => {
   it('founds the full chain on direct creation, refuses bypass activation, then approves and activates end to end', async () => {
     await db.query('BEGIN');
     const sponsor = await makeUser(db, { status: 'active' });
@@ -256,18 +257,18 @@ describe('project initiation orchestration (999715)', () => {
     expect(web).toContain('useProjectOrchestrationReadiness');
     const page = readFileSync(join(root, 'apps/web/src/pages/PmoInitiation.tsx'), 'utf8');
     expect(page).toContain('useProjectOrchestrationReadiness(');
-    const mig = readFileSync(join(root, 'db/sql/999715_project_initiation_orchestration.sql'), 'utf8');
+    const mig = readFileSync(join(root, 'db/sql/202612310901_project_initiation_orchestration.sql'), 'utf8');
     expect(mig).not.toContain('integration_outbox_enqueue');
     expect(mig).toContain("'project-initiation:' || p_project::text");
-    // 999997 sorts after 999715 and redefines the same doors: its text
-    // must carry the identical automation-outbox definitions, never
-    // reintroduce the integration outbox on a fresh database.
+    // Legacy 999997 replays before this timestamp migration and stays
+    // byte-identical to main (installer checksum gate); the final
+    // definitions above are the automation-outbox ones, so a fresh
+    // database never ends on the integration outbox.
     const mig997 = readFileSync(join(root, 'db/sql/999997_payment_milestone_po_ipc.sql'), 'utf8');
-    expect(mig997).not.toContain('integration_outbox_enqueue');
-    expect(mig997).toContain("'project-initiation:' || p_project::text");
+    expect(mig997).toContain('integration_outbox_enqueue');
   });
 
-  it('item 19: live final definitions use one automation outbox; re-running 999715 after 999997 never regresses the guard', async () => {
+  it('item 19: live final definitions use one automation outbox; re-running 202612310901 after 999997 never regresses the guard', async () => {
     const defs = async () => {
       const rows = (await db.query(
         `SELECT p.proname, pg_get_functiondef(p.oid) AS def FROM pg_proc p
@@ -287,12 +288,12 @@ describe('project initiation orchestration (999715)', () => {
       expect(d.pmo_wbs_node_orchestration_guard).toContain('payment_milestone_validate');
     };
     check(await defs());
-    // Existing-database order: 999997 already applied, 999715 re-runs.
+    // Existing-database order: 999997 already applied, 202612310901 re-runs.
     await db.query('BEGIN');
     try {
       const root = join(__dirname, '..', '..', '..');
       await db.query(readFileSync(
-        join(root, 'db/sql/999715_project_initiation_orchestration.sql'), 'utf8'));
+        join(root, 'db/sql/202612310901_project_initiation_orchestration.sql'), 'utf8'));
       check(await defs());
     } finally {
       await db.query('ROLLBACK');

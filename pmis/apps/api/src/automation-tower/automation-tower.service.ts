@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -57,7 +58,6 @@ const retryBody = z.object({ reason, code: z.string().regex(/^[a-z][a-z0-9_]{1,6
 @Injectable()
 export class AutomationTowerService {
   private readonly log = new Logger('AutomationTower');
-  private timer: NodeJS.Timeout | undefined;
   private lastScanAt = 0;
 
   constructor(
@@ -78,13 +78,11 @@ export class AutomationTowerService {
     // Tick every minute; the settings interval decides when a scan is due, so
     // an admin change applies without a restart. gated() enforces the registry
     // switch and the single-operation lock, like every other loop.
-    this.timer = setInterval(() => void this.maybeScan(), 60_000);
-    this.timer.unref();
+    unifiedScheduler.register('automation_tower_scan', 60_000, () => this.maybeScan());
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('automation_tower_scan');
   }
 
   private async maybeScan(): Promise<void> {

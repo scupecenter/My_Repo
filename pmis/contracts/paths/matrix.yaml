@@ -1,0 +1,163 @@
+# arc20-order: 685
+  /matrix/simulate:
+    get:
+      tags: [matrix]
+      operationId: simulateMatrix
+      summary: Who would hold L1 and L2 for a site and a task or register (read only, admin)
+      description: |
+        0.15.152. Read only, nothing is written. The cell that decides is found as the engine finds it (task cell before stage cell, region cell before default cell). `holders` are the active people who would hold the level and `via` says how (`named`, `role: <name>`, `group: <name>`). When nobody holds the level, `fallback` lists who could act through the admin path (`system_admin`, or `delegate` when a delegation covers the module and the region of the site). Needs `admin.matrix` view or edit (403 otherwise).
+      parameters:
+        - { name: site_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [task, register] } }
+        - { name: code, in: query, required: true, schema: { type: string }, description: 'The task code (kind task) or the register key (kind register).' }
+      responses:
+        '200':
+          description: The simulation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatrixSimulation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 686
+  /matrix/levels:
+    get:
+      tags: [matrix]
+      operationId: getLevelOverview
+      summary: How every kind of record is approved, in one shape (read only, admin)
+      description: >-
+        0.15.1172 (FR-7 phase 1, migration 1167). The two fixed levels and, for the workflow tasks and each register, the number of active matrix cells that use each rule
+        at the entry and approve level. Read only. Same gate as `GET /matrix/simulate`.
+      responses:
+        '200':
+          description: The overview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LevelOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 687
+  /matrix/coverage:
+    get:
+      tags: [matrix]
+      operationId: getMatrixCoverage
+      summary: Matrix cells with nobody to act (read only, admin)
+      description: |
+        0.15.96. Read only. For each active stage row and enabled register row, each of the seven regions and each level (L1, L2): the deciding cell (region cell before the default cell, as the approval engine finds it), the number of named assignees and the number of active people who can act (named users, role holders with a current assignment of enough level, region and module, group members). `empty` = no cell or no assignee; `no_active_holder` = named but nobody active can act. Needs `admin.matrix` view or edit (403 otherwise). Changes nothing.
+      parameters:
+        - { name: workflow_version, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The coverage.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MatrixCoverage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 688 blank-after: 1
+  /matrix:
+    get:
+      tags: [matrix]
+      operationId: getMatrix
+      summary: Responsibility Matrix for a workflow version, with self-skip preview
+      description: |
+        One row per workflow stage (`kind` stage), one per register and one for Dismantle (decision B11; `kind` register or
+        dismantle, `code` is the register key). Every row has exactly two levels (owner decision 2026-11-01): L1 Data Entry
+        (cell level 1) and L2 Data Reviewer & Approver (cell level 3); `approval_levels` is always 2 and `used_levels` is always
+        [1, 3]. Cell level 2 is a leftover of the old 3-level model, kept only for tasks and records already submitted on a
+        3-level snapshot (`used = false`). A cell holds users, roles and groups, shown with names and employee IDs, and a rule (`any_one` or
+        `all_members`). Without `region_id` the answer has the cells that apply to every region; with it, also the cells specific
+        to that region (`region_ids_with_cells` lists the regions that have their own cells). Register and Dismantle rows are the same
+        for every workflow version. Cells and counts are limited to the regions the caller can see (B3).
+        `preview` shows in advance where one person holds consecutive levels, so the level is skipped (B6), and where that reaches
+        the last level, which is a self-approval that needs step-up (B5). Needs view on `admin.matrix`, or the `matrix.edit` right.
+        The `ETag` is the matrix revision, to send back in `If-Match` on `PATCH /matrix`.
+      parameters:
+        - { name: workflow_version, in: query, description: 'Default = current published version.', schema: { type: integer, minimum: 1 } }
+        - { name: region_id, in: query, description: 'Also return the cells specific to this region.', schema: { $ref: '#/components/schemas/RegionId' } }
+      responses:
+        '200':
+          description: Matrix.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Matrix' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    patch:
+      tags: [matrix]
+      operationId: updateMatrix
+      summary: Save changed cells and stage level counts in one step
+      description: |
+        All changes in one transaction, with step-up, `If-Match` (the matrix revision) and a reason. Needs System Admin or a
+        delegation with `matrix.edit`; a cell without `region_id` and a level count reach every region and need the right for all
+        regions, a cell with `region_id` needs it for that region. `stage_code` is a stage code of the workflow version or the
+        code of a register or Dismantle row. A used level with no holder is refused (422 `empty_cell`, `Problem.cells` lists the
+        cells). A role with `can_hold_matrix_levels = false`, an inactive user or group, and `all_members` on the Entry level are
+        refused (422 `validation_failed` with the field path). Nothing is written when nothing changed. Every changed cell and
+        level count is audited with before and after values and the reason.
+        The change applies to new transitions only (MX-04). Who holds a level applies to tasks created later and to tasks not yet
+        submitted; a task that was already submitted keeps the level path it was frozen on at its first submission, also after a
+        rejection (decision B7). The number of levels is fixed at 2: `stage_levels` accepts only 2 (anything else is 422).
+        The answer shows both counts per stage in `task_counts`.
+      x-step-up: true
+      x-db-path: matrix_save
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MatrixPatch' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Matrix' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+# arc20-order: 689
+  /matrix/cells/{cell_id}:
+    delete:
+      tags: [matrix]
+      operationId: deleteMatrixCell
+      summary: Delete a region or task override cell of the Responsibility Matrix (0.6.1, owner answer Q86)
+      description: |
+        Removes one override cell (a cell with a `region_id` or a `task_code`) and its holders; the row default of that level then applies again.
+        A row default cannot be deleted (422 `validation_failed`, path `/cell_id`, code `row_default`): change its holders with `PATCH /matrix`. Needs System Admin
+        or a delegation with `matrix.edit` (for the cell's region, or for all regions when the override has no region), step-up, a reason and `If-Match` (the matrix
+        revision). The reason is a query parameter because DELETE has no body here. Audited as `matrix_cell_delete` with the cell's before values and the reason.
+        Answers with the whole matrix, as `PATCH /matrix` does, and the new `ETag`.
+      x-step-up: true
+      x-db-path: matrix_delete_cell
+      parameters:
+        - { name: cell_id, in: path, required: true, schema: { type: string, format: uuid }, description: 'The id of a `MatrixCell` that has a region or a task.' }
+        - { name: reason, in: query, required: true, schema: { $ref: '#/components/schemas/Reason' } }
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '200':
+          description: Deleted.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Matrix' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
+  # ------------------------------------------------------------------ workflow (ADR 0010)

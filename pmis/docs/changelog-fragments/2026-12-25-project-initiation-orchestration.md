@@ -1,4 +1,4 @@
-# Project founding orchestration (999715)
+# Project founding orchestration (202612310901, renumbered from 999715 on the union with main b8159965)
 
 - Creating a project by any door (the direct PMO project door included) or approving an initiation package now founds the whole chain in the same transaction, on existing tables only: the PLC initiation package (12083), the four initiation plan drafts — risk, resource, quality, communications (12221–12224, drafts only, never official) — the root WBS package and first stage records, the stage gates bound to the project (9795; no gate decision is fabricated) and the Steering Committee shell (12083, forming, stored-policy snapshot).
 - Re-running the chain creates nothing twice (package code, draft idempotency keys, record idempotency keys, committee per package). One `plc22_events` row, one audit row and one deduplicated `project_initiation_orchestrated` automation intake event per founding.

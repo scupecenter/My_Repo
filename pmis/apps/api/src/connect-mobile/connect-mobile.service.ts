@@ -13,7 +13,7 @@ import { DbCallService } from '../db/db-call.service';
 import { applyContext, jobContext } from '../common/context';
 import {
   apnsProviderToken, fcmOAuthAssertion, normalisePem, openPushKey, parseFcmServiceAccount, sealPushKey,
-} from './push-crypto';
+} from '../common/push-crypto';
 import {
   generateAndroidKeystore, inspectKeystore, openSigningKeystore, sealSigningKeystore,
 } from './signing-key';
