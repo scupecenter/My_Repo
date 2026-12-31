@@ -7908,7 +7908,14 @@
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
     "test_required_before_enable": "Test the connection successfully before enabling.",
-    "webhook_secret": "Jira webhook secret"
+    "webhook_secret": "Jira webhook secret",
+    "channel_delivery": "Channel delivery",
+    "delivery_auto": "Automatic (webhook first)",
+    "delivery_webhook": "Incoming webhook",
+    "delivery_delegated": "Consented account (delegated)",
+    "delegated_connect": "Connect account for channel posts",
+    "delegated_disconnect": "Disconnect account",
+    "delegated_disconnected": "Delegated account disconnected."
   },
   "fbudget": {
     "no_category": "No category",

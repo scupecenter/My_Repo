@@ -2,7 +2,7 @@ import { PlugZap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useErpSyncRun, useErpSyncStatus, useErpSyncTest, useDeleteErpConnection } from '@/api/settings';
-import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
+import { useExternalIntegrations, useGoogleMeetTest, useM365Copy, useM365CreateFolder, useM365DefaultFolders, useM365DeleteItem, useM365Download, useM365Invite, useM365Items, useM365Libraries, useM365LinkDecision, useM365Links, useM365OAuthCallback, useM365OAuthStart, useM365Permissions, useM365ProcessQueue, useM365Roundtrip, useM365ShareLink, useM365Status, useM365Synchronization, useM365Test, useM365Upload, useSaveExternalIntegration, useSlackChannels, useSlackDispatch, useSlackOauthStart, useSlackTest, useSlackWorkspaces, useSaveSlackWorkspace, useSlackWorkspaceAction, useSlackWorkspaceRotate, useSlackWorkspaceLinkUser, useSlackWorkspacePost, type SlackWorkspace, useSlackMessages, useSlackNotify, useSlackTestConnection, useTeamsDispatch, useTeamsMessages, useTeamsNotify, useTeamsTestConnection, useZoomCreateMeeting, useZoomMeetingAction, useZoomMeetings, useZoomOauthStart, useZoomProcessQueue, useZoomTest, type ExtIntegrationSetting, useTeamsSubscriptions, useTeamsDelegatedStart, useTeamsDelegatedStatus, useTeamsDelegatedDisconnect, useGoogleMeetImported, useGoogleMeetOauthStart, useGoogleMeetSync, useJiraLinks, useSaveJiraLink, usePushJiraLink, useJiraSyncNow, useJiraSyncRuns, useJiraTestConnection, useDeleteJiraConnection, useJiraImportTemplate, useImportJiraLinks, useJiraWebhookRegistrations, useCreateJiraWebhookRegistration, useDeleteJiraWebhookRegistration, type JiraImportResult } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -144,6 +144,11 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'team_name', label: 'extint.team_name', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
     { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
+    { key: 'channel_delivery', label: 'extint.channel_delivery', type: 'select', options: [
+      { value: 'auto', label: 'extint.delivery_auto' },
+      { value: 'webhook', label: 'extint.delivery_webhook' },
+      { value: 'delegated', label: 'extint.delivery_delegated' },
+    ] },
     { key: 'graph_enabled', label: 'extint.graph_enabled', type: 'bool' },
     { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
     { key: 'client_id', label: 'extint.client_id', type: 'text' },
@@ -713,6 +718,9 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   const testConnection = useTeamsTestConnection();
   const dispatch = useTeamsDispatch();
   const subscriptions = useTeamsSubscriptions();
+  const delegatedStart = useTeamsDelegatedStart();
+  const delegatedStatus = useTeamsDelegatedStatus();
+  const delegatedDisconnect = useTeamsDelegatedDisconnect();
   const [testResult, setTestResult] = useState<string>('');
   const [event, setEvent] = useState<string>('task_created');
   const [entity, setEntity] = useState<string>('task');
@@ -772,6 +780,19 @@ function TeamsActivity({ ar }: { ar: boolean }) {
             onSuccess: (r) => toast(`${t('extint.dispatch')}: ${r.messages_sent}/${r.messages_sent + r.messages_failed} · ${r.meetings_created}`),
             onError: (e) => toast(errText(e, t)),
           })}>{t('extint.dispatch')}</button>
+        {delegatedStatus.data?.connected ? (
+          <button type="button" className="btn text-sm" data-testid="extint-teams-delegated-disconnect" disabled={delegatedDisconnect.isPending}
+            onClick={() => delegatedDisconnect.mutate({ reason: 'Disconnect Teams delegated account from settings.' }, {
+              onSuccess: () => toast(t('extint.delegated_disconnected')),
+              onError: (e) => toast(errText(e, t)),
+            })}>{t('extint.delegated_disconnect')}{delegatedStatus.data.account_upn ? ` (${delegatedStatus.data.account_upn})` : ''}</button>
+        ) : (
+          <button type="button" className="btn text-sm" data-testid="extint-teams-delegated-connect" disabled={delegatedStart.isPending}
+            onClick={() => delegatedStart.mutate({ reason: 'Connect Teams delegated account from settings.' }, {
+              onSuccess: (r) => { window.location.href = r.authorize_url; },
+              onError: (e) => toast(errText(e, t)),
+            })}>{t('extint.delegated_connect')}</button>
+        )}
         {testResult && <span className="text-sm text-mute" data-testid="extint-teams-test-result">{testResult}</span>}
       </div>
       <h4 className="mt-4 font-semibold">{t('extint.messages')}</h4>

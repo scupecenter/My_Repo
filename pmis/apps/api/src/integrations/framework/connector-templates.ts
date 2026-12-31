@@ -54,11 +54,11 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     scopes: [
       { name: 'Calendars.ReadWrite', purpose: 'Create and update the organizer calendar events behind Connect meetings.' },
       { name: 'OnlineMeetings.ReadWrite.All', purpose: 'Create Teams online meetings and read recordings, transcripts and attendance.' },
-      { name: 'ChannelMessage.Send', purpose: 'Post meeting and decision notifications to the configured channel.' },
+      { name: 'ChannelMessage.Send (delegated)', purpose: 'Post channel messages as the consented account; Microsoft does not grant app-only ChannelMessage.Send for normal messages - webhook is preferred when present.' },
     ],
     webhook_events: ['channel_message_created', 'online_meeting_recording_ready', 'online_meeting_transcript_ready'],
     expiry_fields: ['secret_expires_at'],
-    smoke_checks: ['settings_complete', 'oauth_token', 'scope:Calendars.ReadWrite', 'scope:OnlineMeetings.ReadWrite.All', 'scope:ChannelMessage.Send'],
+    smoke_checks: ['settings_complete', 'oauth_token', 'scope:Calendars.ReadWrite', 'scope:OnlineMeetings.ReadWrite.All', 'scope:ChannelMessage.Send (delegated)'],
   }),
   T({
     key: 'zoom', provider: 'zoom', display_name: 'Zoom', auth_type: 'oauth2',

@@ -20276,3 +20276,55 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /settings/integrations/external/teams/delegated/start:
+    post:
+      tags: [settings]
+      operationId: startTeamsDelegated
+      summary: Start Teams delegated consent for channel posts (CON-06)
+      description: Returns the Microsoft authorize URL (delegated ChannelMessage.Send + offline_access) and the server-built redirect URI to register; state is hashed, single-use, expiring. App-only channel posts are never used.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string}}}
+      responses:
+        '200': {description: Authorize URL and redirect URI.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2681
+  /settings/integrations/external/teams/delegated/callback:
+    get:
+      tags: [settings]
+      operationId: teamsDelegatedCallback
+      summary: Teams delegated consent callback (CON-06)
+      description: Public code+state callback; the refresh token is sealed and never returned; the browser is redirected to the integrations card with the result.
+      parameters:
+        - {name: code, in: query, required: false, schema: {type: string}}
+        - {name: state, in: query, required: false, schema: {type: string}}
+      responses:
+        '303': {description: Redirect to the integrations card with the result.}
+# arc20-order: 2682
+  /settings/integrations/external/teams/delegated/status:
+    get:
+      tags: [settings]
+      operationId: teamsDelegatedStatus
+      summary: Teams delegated account status (CON-06)
+      responses:
+        '200': {description: Connected flag and account UPN only.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+# arc20-order: 2683
+  /settings/integrations/external/teams/delegated/disconnect:
+    post:
+      tags: [settings]
+      operationId: teamsDelegatedDisconnect
+      summary: Disconnect the Teams delegated account (CON-06)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string}}}
+      responses:
+        '200': {description: Disconnected.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

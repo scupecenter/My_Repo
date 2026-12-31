@@ -389,6 +389,13 @@
     "sync_now": "مزامنة الآن",
     "sync_runs": "تشغيلات المزامنة",
     "test_required_before_enable": "اختبر الاتصال بنجاح قبل التفعيل.",
-    "webhook_secret": "سر Webhook في Jira"
+    "webhook_secret": "سر Webhook في Jira",
+    "channel_delivery": "تسليم القناة",
+    "delivery_auto": "تلقائي (الويب هوك أولًا)",
+    "delivery_webhook": "ويب هوك وارد",
+    "delivery_delegated": "حساب موافق (مفوّض)",
+    "delegated_connect": "ربط حساب لنشر القناة",
+    "delegated_disconnect": "فصل الحساب",
+    "delegated_disconnected": "تم فصل الحساب المفوّض."
   }
 }

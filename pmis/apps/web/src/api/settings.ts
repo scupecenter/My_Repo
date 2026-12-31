@@ -1067,6 +1067,20 @@ type TeamsConnectionTest = { ok: boolean; checks: { name: string; ok: boolean; d
 export const useTeamsTestConnection = () => useMutation<TeamsConnectionTest, ApiError, { reason: string }>({
   mutationFn: (body) => api.post('/settings/integrations/external/teams/test-connection', { body }),
 });
+export const useTeamsDelegatedStart = () => useMutation<{ authorize_url: string; redirect_uri: string }, ApiError, { reason: string }>({
+  mutationFn: (body) => api.post('/settings/integrations/external/teams/delegated/start', { body }),
+});
+export const useTeamsDelegatedStatus = () => useQuery({
+  queryKey: ['teams-delegated-status'], retry: false,
+  queryFn: () => api.get<{ connected: boolean; account_upn: string | null }>('/settings/integrations/external/teams/delegated/status'),
+});
+export const useTeamsDelegatedDisconnect = () => {
+  const qc = useQueryClient();
+  return useMutation<{ connected: boolean }, ApiError, { reason: string }>({
+    mutationFn: (body) => api.post('/settings/integrations/external/teams/delegated/disconnect', { body }),
+    onSettled: () => refresh(qc, 'teams-delegated-status'),
+  });
+};
 export const useTeamsDispatch = () => {
   const qc = useQueryClient();
   return useMutation<{ messages_sent: number; messages_failed: number; meetings_created: number }, ApiError, { reason: string }>({
