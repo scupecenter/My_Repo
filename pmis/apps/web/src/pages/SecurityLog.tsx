@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react';
+import { InformationSecurityPanel } from '@/components/InformationSecurityPanel'; // FEAT-23
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -57,6 +58,7 @@ export function SecurityLog() {
   const doExport = () => { setExporting(true); exportSecurityLog(f).then(() => toast(t('seclog.exported'))).catch((e) => toast(errText(e, t), 'err')).finally(() => setExporting(false)); };
   return (
     <div data-testid="page-security-log" className="space-y-4">
+      <InformationSecurityPanel />
       <div className="flex flex-wrap items-center gap-2">
         <div className="me-auto"><h1 className="text-2xl font-bold">{t('nav.admin.security_log')}</h1><p className="text-mute">{t('seclog.subtitle')}</p></div>
         {admin && (['audit', 'security'] as const).map((l) => <button key={l} className="btn" data-testid={`integrity-${l}`} disabled={verify.isPending} onClick={() => run(l)}><ShieldCheck size={14} />{t('seclog.verify', { log: t(`seclog.log_${l}`) })}</button>)}
