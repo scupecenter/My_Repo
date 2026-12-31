@@ -49,6 +49,18 @@ export class AutomationFlowsController extends RulesController<AutomationFlowsSe
     return this.svc.allRules();
   }
 
+  /** LINK-14: unification report (shadow compare, one owner per job). */
+  @Get('core/unification')
+  unification() {
+    return this.svc.unification();
+  }
+
+  /** LINK-14: shadow/on/kill switch. */
+  @Post('core/unification/switch')
+  unificationSwitch(@Body() body: unknown) {
+    return this.svc.unificationSwitch(body);
+  }
+
   /** AUTO-21 (999606): the unified run log with skipped_conditions. */
   @Get('core/run-log')
   runLog() {

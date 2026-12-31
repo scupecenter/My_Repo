@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { convertLegacyRule, getAutomationAllRules, getAutomationChainPacks, getAutomationFlowLog, getAutomationFlowPreview, getAutomationRunLog, getGovernancePreview, previewAutomationChainPack, retryAutomationRun, setAutomationChainPackActive, testAutomationFlowWithRecord, useAutomationFlows, useCreateAutomationFlow, useReplayAutomationEvent, useSetGovernanceSettings, useSetOrchestrationSettings, useUpdateAutomationFlow } from '@/api/settings';
-import type { AutomationChainPack, AutomationCoreRun } from '@/api/settings';
+import { convertLegacyRule, getAutomationUnification, switchAutomationUnification, getAutomationAllRules, getAutomationChainPacks, getAutomationFlowLog, getAutomationFlowPreview, getAutomationRunLog, getGovernancePreview, previewAutomationChainPack, retryAutomationRun, setAutomationChainPackActive, testAutomationFlowWithRecord, useAutomationFlows, useCreateAutomationFlow, useReplayAutomationEvent, useSetGovernanceSettings, useSetOrchestrationSettings, useUpdateAutomationFlow } from '@/api/settings';
+import type { AutomationChainPack, AutomationCoreRun, AutomationUnification } from '@/api/settings';
 import type { AutomationFlowLog, AutomationFlowPreview, GovernancePreview, GovernanceSettings } from '@/api/settings';
 import type { AutomationFlow, AutomationFlowInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -306,6 +306,7 @@ function AutomationCore({ alertRules }: { alertRules: { id: string; code: string
   };
   return (
     <div className="card space-y-3 p-4" data-testid="am-core">
+      <UnificationPanel />
       <h3 className="font-semibold">{ar ? 'حزم السلاسل وسجل التشغيل الموحد' : 'Chain packs and unified run log'}</h3>
       <button className="btn" data-testid="am-core-load" onClick={load}>{ar ? 'تحميل' : 'Load'}</button>
       {err && <p className="text-xs text-danger" role="alert">{ar ? 'تعذر التحميل.' : 'Could not load.'}</p>}
@@ -1085,6 +1086,40 @@ export function AutomationFlows() {
           error={(create.isError || update.isError) && !Object.keys(errs).length ? errText((create.error ?? update.error)!, t) : null}
           onSubmit={save} />
       )}
+    </section>
+  );
+}
+
+/** LINK-14: one owner for each automation job — shadow compare state,
+ * converted locked system flows, trigger count, kill switch. */
+function UnificationPanel() {
+  const { t } = useTranslation();
+  const [data, setData] = useState<AutomationUnification | null>(null);
+  const [reason, setReason] = useState('');
+  useEffect(() => { void getAutomationUnification().then(setData).catch(() => setData(null)); }, []);
+  if (!data) return null;
+  const act = (mode: 'shadow' | 'on' | 'kill') =>
+    void switchAutomationUnification(mode, reason.trim()).then(setData);
+  return (
+    <section className="card space-y-3 p-4" data-testid="unification-panel">
+      <h2 className="font-bold">{t('automationFlows.unification_title')}</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="chip" data-testid="unification-mode">{t('automationFlows.unification_mode', { mode: data.setting.mode })}</span>
+        <span className="chip">{t('automationFlows.unification_system_flows', { n: data.system_flows })}</span>
+        <span className="chip">{t('automationFlows.unification_shadow', { matched: data.shadow_matched, total: data.shadow_compared })}</span>
+        <span className="chip">{t('automationFlows.unification_triggers', { n: data.register_records_triggers })}</span>
+        <span className="chip">{t('automationFlows.unification_jobs', { n: data.job_registry_rows })}</span>
+        {data.setting.kill_switch && <span className="chip bg-lateBg text-lateInk">{t('automationFlows.unification_killed')}</span>}
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <input className="input w-64" data-testid="unification-reason" aria-label={t('automationFlows.unification_reason')}
+          placeholder={t('automationFlows.unification_reason')} value={reason}
+          onChange={(e) => setReason(e.target.value)} />
+        <button type="button" className="btn" data-testid="unification-on" disabled={reason.trim().length < 3}
+          onClick={() => act('on')}>{t('automationFlows.unification_switch_on')}</button>
+        <button type="button" className="btn" data-testid="unification-kill" disabled={reason.trim().length < 3}
+          onClick={() => act('kill')}>{t('automationFlows.unification_kill')}</button>
+      </div>
     </section>
   );
 }
