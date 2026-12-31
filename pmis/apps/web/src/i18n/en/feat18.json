@@ -1,1 +1,22 @@
-{"title": "Fixed assets: WIP, capitalisation, depreciation, accruals", "help": "Two modes from Settings: ERP feed by default (journal exported to the ERP) or this system as book of record (runs posted here). Closed periods refuse changes and a run cannot be posted twice.", "mode": "Mode", "mode_erp": "ERP feed", "mode_system": "System book of record", "wip": "Work in progress", "nbv": "Net book value", "period": "Period (YYYY-MM)", "reason": "Reason", "run": "Create depreciation run", "asset": "Asset", "cost": "Cost", "accumulated": "Accumulated depreciation", "status": "Status", "total": "Total", "actions": "Actions", "export": "Export to ERP", "post": "Post run"}
+{
+  "feat18": {
+    "title": "Fixed assets: WIP, capitalisation, depreciation, accruals",
+    "help": "Two modes from Settings: ERP feed by default (journal exported to the ERP) or this system as book of record (runs posted here). Closed periods refuse changes and a run cannot be posted twice.",
+    "mode": "Mode",
+    "mode_erp": "ERP feed",
+    "mode_system": "System book of record",
+    "wip": "Work in progress",
+    "nbv": "Net book value",
+    "period": "Period (YYYY-MM)",
+    "reason": "Reason",
+    "run": "Create depreciation run",
+    "asset": "Asset",
+    "cost": "Cost",
+    "accumulated": "Accumulated depreciation",
+    "status": "Status",
+    "total": "Total",
+    "actions": "Actions",
+    "export": "Export to ERP",
+    "post": "Post run"
+  }
+}
