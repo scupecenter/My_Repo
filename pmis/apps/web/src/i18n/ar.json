@@ -24275,5 +24275,6 @@
     "progress": "تقدم المشروع: {{cur}}% حاليًا و{{next}}% بهذه المجموعة.",
     "recalc": "سيُعاد حساب التقدم.",
     "snapshots": "اللقطات الأسبوعية المحفوظة تبقى بقيمها."
-  }
+  },
+  "feat12": {"title": "تقييم المناقصات والترسية والتأهيل المسبق", "kpi_line": "متنافسون لكل مناقصة {{per}} · توفير مقابل التقدير {{saving}} · ترسيات لغير مؤهلين {{unqualified}}", "tab_bidders": "المتنافسون", "tab_clarifications": "الاستيضاحات", "tab_technical": "الفني", "tab_commercial": "التجاري", "tab_comparison": "المقارنة", "tab_award": "الترسية", "tender_id": "معرف المناقصة", "close_technical": "إغلاق الفني وفتح الأسعار", "prices_sealed": "مظروف الأسعار مغلق", "prices_open": "الأسعار مفتوحة", "weighted": "مرجح", "price": "السعر", "sealed": "مغلق", "below_minimum": "دون الحد الأدنى", "qualifications": "تأهيل الموردين", "limit": "الحد", "valid_to": "سارٍ حتى"}
 }

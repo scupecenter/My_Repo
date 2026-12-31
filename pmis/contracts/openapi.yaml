@@ -76653,6 +76653,92 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /tenders/dashboard:
+    get:
+      operationId: getTenderDashboard
+      summary: FEAT-12 qualifications, bidders, criteria, clarifications, awards and KPI
+      responses:
+        '200': { description: Tendering dashboard. }
+  /tenders/qualifications:
+    post:
+      operationId: saveSupplierQualification
+      summary: FEAT-12 supplier prequalification by category, region and value limit
+      responses:
+        '200': { description: Saved qualification. }
+  /tenders/invitation-list:
+    get:
+      operationId: getTenderInvitationList
+      summary: FEAT-12 invitation list from valid qualifications
+      parameters:
+        - { name: category, in: query, required: false, schema: { type: string } }
+        - { name: region, in: query, required: false, schema: { type: string } }
+        - { name: value, in: query, required: false, schema: { type: number } }
+      responses:
+        '200': { description: Eligible qualified suppliers. }
+  /tenders/{id}/bidders:
+    post:
+      operationId: saveTenderBidder
+      summary: FEAT-12 save a tender bidder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Saved bidder. }
+  /tenders/{id}/criteria:
+    post:
+      operationId: saveTenderCriterion
+      summary: FEAT-12 save a tender criterion with weight and minimum score
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Saved criterion. }
+  /tenders/{id}/scores:
+    post:
+      operationId: saveTenderScore
+      summary: FEAT-12 evaluator score with conflict declaration
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Saved score. }
+  /tenders/{id}/prices:
+    post:
+      operationId: submitTenderPrice
+      summary: FEAT-12 sealed price envelope, hidden until technical scores close
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Sealed price receipt. }
+  /tenders/{id}/compare:
+    get:
+      operationId: compareTenderBidders
+      summary: FEAT-12 weighted totals; prices sealed until technical close
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Comparison with sealed or open prices. }
+  /tenders/{id}/technical-close:
+    post:
+      operationId: closeTenderTechnical
+      summary: FEAT-12 close technical scores and open the price envelope
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Comparison with prices open. }
+  /tenders/{id}/recommend:
+    post:
+      operationId: recommendTenderAward
+      summary: FEAT-12 weighted recommendation for the delegation limits engine
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Recommended bidder and comparison. }
+  /tenders/{id}/award:
+    post:
+      operationId: awardTender
+      summary: FEAT-12 award by delegation limit; over limit needs higher approver; outputs and losing notices
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Award with contract, BOQ and rate-card outputs. }
 components:
   securitySchemes:
     cookieAuth:
