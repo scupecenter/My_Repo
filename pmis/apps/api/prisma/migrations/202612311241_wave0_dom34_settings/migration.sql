@@ -19,30 +19,6 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $
   SELECT public.domain_settings_rollback('ai48', 'admin.settings', p_scope, p_scope_id, 'perf.ui', p_to_version, p_reason)
 $$;
 
-CREATE TABLE IF NOT EXISTS public.backend_door_registry (
-  door text NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('api','sql','job')),
-  ui_route text,
-  label_en text NOT NULL,
-  label_ar text NOT NULL,
-  reason text NOT NULL,
-  registered_by uuid,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (door, kind)
-);
-ALTER TABLE public.backend_door_registry ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.backend_door_registry FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS backend_door_registry_definer ON public.backend_door_registry;
-CREATE POLICY backend_door_registry_definer ON public.backend_door_registry
-  FOR ALL TO sham_definer USING (true) WITH CHECK (true);
-DROP POLICY IF EXISTS rls_seed_write ON public.backend_door_registry;
-CREATE POLICY rls_seed_write ON public.backend_door_registry FOR ALL
-  TO sham_app, sham_migrator, sham_definer
-  USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-REVOKE ALL ON public.backend_door_registry FROM PUBLIC, sham_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.backend_door_registry TO sham_definer;
-
 CREATE OR REPLACE FUNCTION public.feature_switch_status_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
@@ -77,16 +53,16 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.backend_ui_coverage_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE total int; without_ui int; items jsonb;
+DECLARE items jsonb;
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
     RAISE EXCEPTION 'settings coverage: admin.settings required' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  SELECT count(*), count(*) FILTER (WHERE ui_route IS NULL),
-         coalesce(jsonb_agg(jsonb_build_object('door', door, 'kind', kind, 'ui_route', ui_route,
-           'label_en', label_en, 'label_ar', label_ar) ORDER BY door, kind), '[]'::jsonb)
-    INTO total, without_ui, items FROM public.backend_door_registry;
-  RETURN jsonb_build_object('total', total, 'without_ui', without_ui, 'items', items);
+  SELECT coalesce(value, '[]'::jsonb) INTO items FROM public.settings WHERE key = 'backend_door_registry';
+  items := coalesce(items, '[]'::jsonb);
+  RETURN jsonb_build_object('total', jsonb_array_length(items),
+    'without_ui', (SELECT count(*) FROM jsonb_array_elements(items) e WHERE e ->> 'ui_route' IS NULL),
+    'items', items);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_register_backend_door(p_door text, p_kind text, p_ui_route text, p_label_en text, p_label_ar text, p_reason text) RETURNS jsonb
@@ -95,10 +71,15 @@ BEGIN
   IF NOT public.app_actor_is_admin('admin.settings', 'edit') THEN
     RAISE EXCEPTION 'settings coverage: edit on admin.settings required' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  INSERT INTO public.backend_door_registry (door, kind, ui_route, label_en, label_ar, reason, registered_by)
-  VALUES (p_door, p_kind, NULLIF(p_ui_route, ''), p_label_en, p_label_ar, p_reason, public.app_actor())
-  ON CONFLICT (door, kind) DO UPDATE SET ui_route = EXCLUDED.ui_route, label_en = EXCLUDED.label_en,
-    label_ar = EXCLUDED.label_ar, reason = EXCLUDED.reason, registered_by = EXCLUDED.registered_by, updated_at = now();
+  INSERT INTO public.settings (key, value, updated_by, updated_at)
+  VALUES ('backend_door_registry', jsonb_build_array(jsonb_build_object('door', p_door, 'kind', p_kind,
+    'ui_route', NULLIF(p_ui_route, ''), 'label_en', p_label_en, 'label_ar', p_label_ar)), public.app_actor(), now())
+  ON CONFLICT (key) DO UPDATE SET value = (
+    SELECT coalesce(jsonb_agg(e), '[]'::jsonb) FROM jsonb_array_elements(public.settings.value) e
+     WHERE NOT (e ->> 'door' = p_door AND e ->> 'kind' = p_kind))
+    || jsonb_build_array(jsonb_build_object('door', p_door, 'kind', p_kind,
+      'ui_route', NULLIF(p_ui_route, ''), 'label_en', p_label_en, 'label_ar', p_label_ar)),
+    updated_by = public.app_actor(), updated_at = now();
   INSERT INTO public.audit_log (action, entity_type, entity_id, actor_id, after, reason, module_key, via)
   VALUES ('backend_door_registered', 'backend_door', p_kind || ':' || p_door, public.app_actor(),
           jsonb_build_object('door', p_door, 'kind', p_kind, 'ui_route', NULLIF(p_ui_route, '')),
