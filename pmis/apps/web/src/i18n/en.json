@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "feat25": {"title": "Environment and emissions", "kpi_line": "CO2e {{co2e}} kg · recycled {{recycled}}% · transfers without manifest {{missing}}", "aspects": "Environmental aspects", "waste": "Waste chain", "sources": "Sources and factors", "trend": "Trend", "code": "Code", "activity": "Activity", "impact": "Impact", "severity": "Severity", "likelihood": "Likelihood", "control": "Control", "save_aspect": "Save aspect", "score": "score", "waste_type": "Waste type", "kg": "kg", "recycled_kg": "Recycled kg", "hauler": "Hauler", "facility": "Facility", "manifest": "Manifest", "shipped_at": "Shipped date", "received_at": "Received date", "save_transfer": "Save waste transfer", "close": "Close with manifest", "missing_manifest": "Transfers without manifest (overdue)", "source_kind": "Source", "factor": "Factor kg CO2e", "valid_from": "Valid from", "unit": "Unit", "quantity": "Quantity", "source_ref": "Source reference", "period_from": "Period from", "period_to": "Period to", "save_factor": "Save factor", "save_reading": "Save reading", "calculate": "Calculate emissions"}
 }

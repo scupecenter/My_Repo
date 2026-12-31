@@ -206,4 +206,39 @@ export class AdvancedOpsService {
     const t = to ? parse(date, to) : null;
     return this.call(Prisma.sql`SELECT incident_safety_indicators_json(${f}::date, ${t}::date) AS j`);
   }
+
+  // ---- FEAT-25: environment aspects, waste chain, calculated emissions ----
+  private esgBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  esgDashboard(period?: string) {
+    const [from, to] = (period ?? '').split('..');
+    return this.call(Prisma.sql`SELECT esg_dashboard_json(
+      ${from || null}::date, ${to || null}::date) AS j`);
+  }
+  esgSave(kind: string, raw: unknown) {
+    const [payload, reason] = this.esgBody(raw);
+    const fn = { aspects: 'environmental_aspect_save',
+      'waste-transfers': 'waste_transfer_save', factors: 'emission_factor_save',
+      readings: 'emission_reading_save' }[kind];
+    if (!fn) throw new Error('Unknown ESG register.');
+    return this.call(Prisma.sql`SELECT ${Prisma.raw(fn)}(
+      ${payload}::jsonb, ${reason}::text) AS j`);
+  }
+  esgCloseTransfer(id: string, raw: unknown) {
+    const [payload, reason] = this.esgBody(raw);
+    return this.call(Prisma.sql`SELECT waste_transfer_close(
+      ${id}::uuid, ${payload}::jsonb, ${reason}::text) AS j`);
+  }
+  esgCalculate(raw: unknown) {
+    const b = parse(z.object({
+      period_from: date, period_to: date,
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.call(Prisma.sql`SELECT esg_calculate(
+      ${b.period_from}::date, ${b.period_to}::date, ${b.reason}::text) AS j`);
+  }
 }
