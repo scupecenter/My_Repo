@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { FinanceControlsService } from './finance-controls.service';
 import { FinanceHubService } from './finance-hub.service';
 
@@ -29,4 +29,28 @@ export class FinanceHubController {
   outstanding() {
     return this.hub.outstanding();
   }
+
+  // FEAT-10/DOM-30 leases and tower sharing
+  @Get('leases')
+  leases() { return this.hub.leases(); }
+  @Post('leases') @HttpCode(200)
+  leaseSave(@Body() body: unknown) { return this.hub.leaseSave(body); }
+  @Post('leases/:id/approve') @HttpCode(200)
+  leaseApprove(@Param('id') id: string, @Body() body: unknown) {
+    return this.hub.leaseApprove(id, body);
+  }
+  @Post('leases/:id/renew') @HttpCode(200)
+  leaseRenew(@Param('id') id: string, @Body() body: unknown) {
+    return this.hub.leaseTransition(id, 'renew', body);
+  }
+  @Post('leases/:id/terminate') @HttpCode(200)
+  leaseTerminate(@Param('id') id: string, @Body() body: unknown) {
+    return this.hub.leaseTransition(id, 'terminate', body);
+  }
+  @Post('leases/lines/:lineId/pay') @HttpCode(200)
+  leaseLinePay(@Param('lineId') lineId: string, @Body() body: unknown) {
+    return this.hub.leaseLinePay(lineId, body);
+  }
+  @Post('sharing/agreements') @HttpCode(200)
+  sharingSave(@Body() body: unknown) { return this.hub.sharingSave(body); }
 }

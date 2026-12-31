@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { parse } from '../common/zod';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -128,4 +130,68 @@ export class FinanceHubService {
     }
     return { open_count: open, by_state, aging: buckets, overdue_count: overdue };
   }
+
+  // FEAT-10/DOM-30 site leases and tower sharing (one legal lease record)
+  async leases() {
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.leases_json() AS j`);
+    return r[0]!.j;
+  }
+  async leaseSave(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      id: z.string().uuid().optional(), site_id: z.string().uuid(),
+      contract_no: z.string().max(120).optional(), owner_name: z.string().trim().min(1).max(200),
+      owner_party_id: z.string().uuid().optional(), owner_contact: z.string().max(200).optional(),
+      owner_bank_name: z.string().max(200).optional(),
+      owner_bank_account: z.string().max(80).optional(), owner_iban: z.string().max(40).optional(),
+      start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      lease_termination_notice_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      rent_amount: z.number().positive().max(1_000_000_000_000),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      payment_frequency: z.enum(['monthly', 'quarterly', 'semiannual', 'annual']).default('quarterly'),
+      escalation_type: z.enum(['fixed_pct', 'cpi', 'none']).default('fixed_pct'),
+      escalation_pct: z.number().min(0).max(100).default(0),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_lease_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async leaseApprove(id: string, raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_lease_approve(${id}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async leaseTransition(id: string, action: string, raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_lease_transition(${id}::uuid, ${action}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async leaseLinePay(lineId: string, raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      amount: z.number().positive() }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.lease_line_pay(${lineId}::uuid, ${b.amount}::numeric, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async sharingSave(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      site_id: z.string().uuid(), party_id: z.string().uuid().optional(),
+      party_name: z.string().trim().min(1).max(200), direction: z.enum(['in', 'out']),
+      slots: z.number().int().min(0).optional(), load_limit_kg: z.number().positive().optional(),
+      power_included: z.boolean().default(false), fee_amount: z.number().positive(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      payment_frequency: z.enum(['monthly', 'quarterly', 'semiannual', 'annual']).default('annual'),
+      start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.sharing_agreement_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
 }

@@ -1,0 +1,78 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { plainAdmin, type Actor } from './wf-helpers';
+import { buildSchedule, invoiceWithinTolerance } from '../src/finance-hub/site-leases';
+
+const root = join(__dirname, '..', '..', '..');
+const sql = readFileSync(join(root, 'db/sql/202701010103_feat10_site_leases.sql'), 'utf8');
+const mirror = readFileSync(join(root,
+  'apps/api/prisma/migrations/202701010103_feat10_site_leases/migration.sql'), 'utf8');
+
+describe('FEAT-10/DOM-30 rules', () => {
+  it('yearly rent 12,000 paid quarterly makes four due rows of 3,000', () => {
+    const lines = buildSchedule(12000, 'quarterly', 0, 1);
+    expect(lines).toHaveLength(4);
+    expect(lines.map((l) => l.amount)).toEqual([3000, 3000, 3000, 3000]);
+  });
+  it('5-year lease with 5% yearly increase creates correct lines', () => {
+    const lines = buildSchedule(12000, 'annual', 5, 5);
+    expect(lines.map((l) => l.amount)).toEqual([12000, 12600, 13230, 13891.5, 14586.08]);
+    expect(invoiceWithinTolerance(3000, 3020, 1)).toBe(true);
+    expect(invoiceWithinTolerance(3000, 3100, 1)).toBe(false);
+  });
+  it('migration+mirror identical; rent payments included; no broad policy', () => {
+    expect(mirror).toBe(sql);
+    expect(sql).toContain('property.leases');
+    expect(sql).toContain('"rent_payments_included": true');
+    expect(sql).toContain('FORCE ROW LEVEL SECURITY');
+    expect(sql).not.toContain('USING (true)');
+  });
+});
+
+let app: NestExpressApplication; let db: PgClient; let admin: Actor;
+beforeAll(async () => { app = await startApp(); db = await superDb(); admin = await plainAdmin(app, db); });
+afterAll(async () => { await db.end(); await app.close(); });
+
+describe('FEAT-10/DOM-30 under sham_app', () => {
+  it('12,000 quarterly: 4 due rows, tick drafts invoices, pay updates position', async () => {
+    await db.query('BEGIN');
+    try {
+      const site = (await db.query('SELECT id FROM sites ORDER BY created_at LIMIT 1')).rows[0]?.id;
+      expect(site).toBeTruthy();
+      await beginAs(db, admin.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      const lease = (await db.query(`SELECT public.site_lease_save($1::jsonb, $2) AS j`,
+        [JSON.stringify({ site_id: site, owner_name: 'FEAT10 Owner',
+          owner_bank_account: 'LY00FEAT10', start_date: '2026-01-01', end_date: '2027-01-01',
+          rent_amount: 12000, currency: 'LYD', payment_frequency: 'quarterly',
+          escalation_type: 'none', escalation_pct: 0 }), 'FEAT-10 lease record'])).rows[0].j;
+      expect(lease.status).toBe('draft');
+      await expect(db.query(`SELECT public.site_lease_approve($1, $2) AS j`,
+        [lease.id, 'FEAT-10 self approve'])).rejects.toThrow(/second person/);
+      await db.query('RESET ROLE');
+      await db.query('UPDATE site_leases SET created_by = NULL WHERE id = $1', [lease.id]);
+      await db.query('SET LOCAL ROLE sham_app');
+      const active = (await db.query(`SELECT public.site_lease_approve($1, $2) AS j`,
+        [lease.id, 'FEAT-10 approve lease'])).rows[0].j;
+      expect(active.status).toBe('active');
+      expect(active.schedule).toHaveLength(4);
+      expect(active.schedule.map((s: { amount: string }) => Number(s.amount)))
+        .toEqual([3000, 3000, 3000, 3000]);
+      const tick = (await db.query('SELECT public.lease_tick() AS j')).rows[0].j;
+      expect(tick.draft_invoices).toBeGreaterThanOrEqual(4);
+      const check = (await db.query(
+        'SELECT public.lease_owner_invoice_check($1, $2) AS j',
+        [active.schedule[0].id, 3100])).rows[0].j;
+      expect(check.within_tolerance).toBe(false);
+      const paid = (await db.query(
+        'SELECT public.lease_line_pay($1, $2, $3) AS j',
+        [active.schedule[0].id, 3000, 'FEAT-10 pay first quarter'])).rows[0].j;
+      expect(paid.status).toBe('paid');
+      await db.query('RESET ROLE');
+    } finally { await db.query('ROLLBACK'); }
+  });
+});
