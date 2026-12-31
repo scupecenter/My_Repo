@@ -22,6 +22,35 @@ export class SnagsController {
     return r;
   }
 
+  // FEAT-21 management system
+  @Get('ims/dashboard')
+  imsDashboard(@Auth() auth: AuthContext) { return this.snags.imsDashboard(auth); }
+  @Post('ims/programme') @HttpCode(200)
+  imsProgramme(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.snags.imsSave(auth, 'programme', body);
+  }
+  @Post('ims/findings') @HttpCode(200)
+  imsFinding(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.snags.imsSave(auth, 'findings', body);
+  }
+  @Post('ims/findings/:id/close') @HttpCode(200)
+  imsFindingClose(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.snags.imsFindingClose(auth, id, body); }
+  @Post('ims/obligations') @HttpCode(200)
+  imsObligation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.snags.imsSave(auth, 'obligations', body);
+  }
+  @Post('ims/obligations/:id/check') @HttpCode(200)
+  imsObligationCheck(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.snags.imsObligationCheck(auth, id, body); }
+  @Post('ims/reviews') @HttpCode(200)
+  imsReview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.snags.imsSave(auth, 'reviews', body);
+  }
+  @Post('ims/reviews/:id/pack') @HttpCode(200)
+  imsReviewPack(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.snags.imsReviewPack(auth, id, body); }
+
   @Get('snag-types')
   types(@Query() q: Record<string, unknown>) {
     return this.snags.listTypes(q);

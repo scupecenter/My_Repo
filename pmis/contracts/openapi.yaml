@@ -76653,6 +76653,60 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /ims/dashboard:
+    get:
+      operationId: getImsDashboard
+      summary: FEAT-21 programme, findings, obligations, reviews and KPI
+      responses:
+        '200': { description: Management system dashboard. }
+  /ims/programme:
+    post:
+      operationId: saveAuditProgramme
+      summary: FEAT-21 audit programme; an auditor cannot audit their own unit
+      responses:
+        '200': { description: Saved programme. }
+  /ims/findings:
+    post:
+      operationId: saveAuditFinding
+      summary: FEAT-21 finding with user-typed clause text; creates an NCR and a task
+      responses:
+        '200': { description: Saved finding with actions. }
+  /ims/findings/{id}/close:
+    post:
+      operationId: closeAuditFinding
+      summary: FEAT-21 close only after a passed effectiveness check
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Closed finding. }
+  /ims/obligations:
+    post:
+      operationId: saveComplianceObligation
+      summary: FEAT-21 compliance obligation with owner, control and evidence
+      responses:
+        '200': { description: Saved obligation. }
+  /ims/obligations/{id}/check:
+    post:
+      operationId: checkComplianceObligation
+      summary: FEAT-21 obligation check pulls evidence from the system
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Checked obligation with next check date. }
+  /ims/reviews:
+    post:
+      operationId: saveManagementReview
+      summary: FEAT-21 management review with inputs, decisions and actions
+      responses:
+        '200': { description: Saved review. }
+  /ims/reviews/{id}/pack:
+    post:
+      operationId: managementReviewPack
+      summary: FEAT-21 one-click review pack from KPI, NCR, incidents, risks and complaints
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Review with generated pack. }
 components:
   securitySchemes:
     cookieAuth:

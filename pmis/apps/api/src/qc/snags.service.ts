@@ -631,4 +631,43 @@ export class SnagsService {
     await this.call(auth, Prisma.sql`SELECT qc_transition_snag(${id}::uuid, ${version}::int, ${action}::text, ${note}::text, ${stepOk}::boolean, ${photos}::jsonb) AS r`);
     return this.get(auth, id);
   }
+
+  // ---- FEAT-21: management system (programme, findings, obligations, reviews) ----
+  async imsDashboard(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'quality');
+    return this.call(auth, Prisma.sql`SELECT ims_dashboard_json() AS r`);
+  }
+  private imsBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  async imsSave(auth: AuthContext, kind: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'quality');
+    const [payload, reason] = this.imsBody(raw);
+    const fn = { programme: 'audit_programme_save', findings: 'audit_finding_save',
+      obligations: 'compliance_obligation_save', reviews: 'management_review_save' }[kind];
+    if (!fn) throw new ProblemException(404, 'not_found', { detail: 'Unknown IMS register.' });
+    return this.call(auth, Prisma.sql`SELECT ${Prisma.raw(fn)}(
+      ${payload}::jsonb, ${reason}::text) AS r`);
+  }
+  async imsFindingClose(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'quality');
+    const [payload, reason] = this.imsBody(raw);
+    return this.call(auth, Prisma.sql`SELECT audit_finding_close(
+      ${id}::uuid, ${payload}::jsonb, ${reason}::text) AS r`);
+  }
+  async imsObligationCheck(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'quality');
+    const [payload, reason] = this.imsBody(raw);
+    return this.call(auth, Prisma.sql`SELECT compliance_obligation_check(
+      ${id}::uuid, ${payload}::jsonb, ${reason}::text) AS r`);
+  }
+  async imsReviewPack(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'quality');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT management_review_pack(
+      ${id}::uuid, ${b.reason}::text) AS r`);
+  }
 }
