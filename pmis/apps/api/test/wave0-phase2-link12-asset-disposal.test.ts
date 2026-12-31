@@ -51,9 +51,9 @@ async function threeAssets() {
   for (const label of ['A1', 'A2', 'A3']) {
     const code = `L12-${label}-${suffix()}`;
     const r = await db.query(
-      `INSERT INTO asset_lifecycle (code, asset_ref, title_en, status, site_id, quantity, custom)
-       VALUES ($1, $1, $2, 'in_service', $3, 1, '{}'::jsonb) RETURNING id`,
-      [code, `Asset ${label}`, site.id],
+      `INSERT INTO asset_lifecycle (code, asset_ref, title_en, status, site_id, quantity, custom, created_by)
+       VALUES ($1, $1, $2, 'in_service', $3, 1, '{}'::jsonb, $4) RETURNING id`,
+      [code, `Asset ${label}`, site.id, admin.user.id],
     );
     ids.push(r.rows[0].id as string);
     await db.query(
@@ -86,13 +86,13 @@ describe('LINK-12 dismantle approval touches only the selected assets', () => {
     await inTx(async () => {
       await enableAssets();
       const { site, ids } = await threeAssets();
-      const rec = await dismantleRecord(site.id, site.region, { asset_id: ids[0] });
+      const rec = await dismantleRecord(site.id, site.region, { asset_id: ids[0]! });
       await db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [rec]);
-      expect(await assetState(ids[0])).toMatchObject({ status: 'retired', site_id: null });
-      expect(await assetState(ids[1])).toMatchObject({ status: 'in_service', site_id: site.id });
-      expect(await assetState(ids[2])).toMatchObject({ status: 'in_service', site_id: site.id });
-      expect(await pmState(ids[0])).toBe('cancelled');
-      expect(await pmState(ids[1])).toBe('active');
+      expect(await assetState(ids[0]!)).toMatchObject({ status: 'retired', site_id: null });
+      expect(await assetState(ids[1]!)).toMatchObject({ status: 'in_service', site_id: site.id });
+      expect(await assetState(ids[2]!)).toMatchObject({ status: 'in_service', site_id: site.id });
+      expect(await pmState(ids[0]!)).toBe('cancelled');
+      expect(await pmState(ids[1]!)).toBe('active');
     });
   });
 
@@ -108,7 +108,7 @@ describe('LINK-12 dismantle approval touches only the selected assets', () => {
     await inTx(async () => {
       await enableAssets();
       const { site, ids } = await threeAssets();
-      const listed = await dismantleRecord(site.id, site.region, { asset_ids: [ids[0], ids[1]] });
+      const listed = await dismantleRecord(site.id, site.region, { asset_ids: [ids[0]!, ids[1]!] });
       await expect(
         db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [listed]),
       ).rejects.toThrow(/confirm the dismantle asset list/);
@@ -120,13 +120,13 @@ describe('LINK-12 dismantle approval touches only the selected assets', () => {
       await enableAssets();
       const { site, ids } = await threeAssets();
       const rec = await dismantleRecord(site.id, site.region, {
-        asset_ids: [ids[0], ids[1]],
+        asset_ids: [ids[0]!, ids[1]!],
         asset_ids_confirmed: true,
       });
       await db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [rec]);
-      expect((await assetState(ids[0])).status).toBe('retired');
-      expect((await assetState(ids[1])).status).toBe('retired');
-      expect(await assetState(ids[2])).toMatchObject({ status: 'in_service', site_id: site.id });
+      expect((await assetState(ids[0]!)).status).toBe('retired');
+      expect((await assetState(ids[1]!)).status).toBe('retired');
+      expect(await assetState(ids[2]!)).toMatchObject({ status: 'in_service', site_id: site.id });
     });
   });
 
@@ -143,11 +143,24 @@ describe('LINK-12 dismantle approval touches only the selected assets', () => {
           )
         ).rows[0].id as string;
       await beginAs(db, admin.user.id, {});
-      const own = await mk(ids[0], admin.user.id, null);
+      const own = await mk(ids[0]!, admin.user.id, null);
       await expect(
         db.query(`SELECT asset_disposal_decide_json($1::uuid, 'approve', '{}'::jsonb, 'approve mine')`, [own]),
       ).rejects.toThrow();
-      const linked = await mk(ids[1], other.user.id, randomUUID());
+      const committee = (
+        await db.query(
+          `INSERT INTO steering_committees (code, name_en, created_by) VALUES ($1, 'LINK-12 committee', $2) RETURNING id`,
+          [`link12-${suffix().toLowerCase()}`, other.user.id],
+        )
+      ).rows[0].id as string;
+      const submission = (
+        await db.query(
+          `INSERT INTO steering_submissions (committee_id, kind, title, presenter_id, stage)
+           VALUES ($1, 'other', 'LINK-12 disposal', $2, 'committee') RETURNING id`,
+          [committee, other.user.id],
+        )
+      ).rows[0].id as string;
+      const linked = await mk(ids[1]!, other.user.id, submission);
       await expect(
         db.query(`SELECT asset_disposal_decide_json($1::uuid, 'approve', '{}'::jsonb, 'approve linked')`, [linked]),
       ).rejects.toThrow();
@@ -167,7 +180,7 @@ describe('LINK-12 dismantle approval touches only the selected assets', () => {
         await db.query(
           `INSERT INTO asset_disposal_requests (code, asset_id, reason, proposed_by)
            VALUES ($1, $2, 'end of life', $3) RETURNING id`,
-          [`DSP-L12-${suffix()}`, ids[0], other.user.id],
+          [`DSP-L12-${suffix()}`, ids[0]!, other.user.id],
         )
       ).rows[0].id as string;
       await beginAs(db, admin.user.id, {});
@@ -177,12 +190,12 @@ describe('LINK-12 dismantle approval touches only the selected assets', () => {
       );
       expect(out.rows[0].j.state).toBe('dismantling');
       expect(out.rows[0].j.dismantle_record_id).not.toBeNull();
-      expect(await pmState(ids[0])).toBe('cancelled');
-      expect(await pmState(ids[1])).toBe('active');
+      expect(await pmState(ids[0]!)).toBe('cancelled');
+      expect(await pmState(ids[1]!)).toBe('active');
       const rec = await db.query('SELECT data FROM register_records WHERE id = $1', [
         out.rows[0].j.dismantle_record_id,
       ]);
-      expect(rec.rows[0].data.asset_id).toBe(ids[0]);
+      expect(rec.rows[0].data.asset_id).toBe(ids[0]!);
     });
   });
 });
