@@ -391,9 +391,9 @@
     "activation_centre": "Activation centre",
     "activation_centre_note": "Switch modules and features on, with their readiness.",
     "module_settings": "Module settings",
-    "module_settings_note": "Settings of each module in one place."
-  },
-  "settings.section_pmo_cycle": "PMO cycle",
-  "settings.section_pmo_methodology-agile": "Methodology and Agile",
-  "settings.section_security_trust": "Trust and signing"
+    "module_settings_note": "Settings of each module in one place.",
+    "settings.section_pmo_cycle": "PMO cycle",
+    "settings.section_pmo_methodology-agile": "Methodology and Agile",
+    "settings.section_security_trust": "Trust and signing"
+  }
 }

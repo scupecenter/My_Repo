@@ -391,9 +391,9 @@
     "activation_centre": "مركز التفعيل",
     "activation_centre_note": "تشغيل الوحدات والميزات مع جاهزيتها.",
     "module_settings": "إعدادات الوحدات",
-    "module_settings_note": "إعدادات كل وحدة في مكان واحد."
-  },
-  "settings.section_pmo_cycle": "دورة PMO",
-  "settings.section_pmo_methodology-agile": "المنهجية والأجايل",
-  "settings.section_security_trust": "الثقة والتوقيع"
+    "module_settings_note": "إعدادات كل وحدة في مكان واحد.",
+    "settings.section_pmo_cycle": "دورة PMO",
+    "settings.section_pmo_methodology-agile": "المنهجية والأجايل",
+    "settings.section_security_trust": "الثقة والتوقيع"
+  }
 }

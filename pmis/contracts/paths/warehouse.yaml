@@ -850,7 +850,7 @@
               schema: { $ref: '#/components/schemas/WarehouseDemand' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1735
+# arc20-order: 2681
   /warehouse/stocktakes:
     get:
       tags: [warehouse]
@@ -872,6 +872,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
   /warehouse/stocktakes/{id}/counts:
     post:
       tags: [warehouse]
@@ -890,6 +891,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
   /warehouse/stocktakes/{id}/approve:
     post:
       tags: [warehouse]
@@ -908,6 +910,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1735
   /warehouse/movements:
     get:
       tags: [warehouse]
@@ -1063,6 +1066,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+# arc20-order: 2685
   /warehouse/locations:
     get:
       tags: [warehouse]
@@ -1075,6 +1079,7 @@
       summary: Save a stock location (store/van/site/region, keeper) (DOM-23)
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+# arc20-order: 2686
   /warehouse/transfers:
     post:
       tags: [warehouse]
@@ -1082,6 +1087,7 @@
       summary: Create a stock transfer with serial lines (DOM-23)
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses: {'201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+# arc20-order: 2687
   /warehouse/transfers/{id}/transition:
     post:
       tags: [warehouse]
@@ -1090,6 +1096,7 @@
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+# arc20-order: 2688
   /warehouse/reservations:
     post:
       tags: [warehouse]
@@ -1097,6 +1104,7 @@
       summary: Reserve stock at a location for a site plan or work order (DOM-23)
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses: {'201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+# arc20-order: 2689
   /warehouse/reorder-levels:
     post:
       tags: [warehouse]

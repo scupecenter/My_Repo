@@ -2364,7 +2364,7 @@
           content: {application/json: {schema: {$ref: '#/components/schemas/PmoTickRunAll'}}}
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1415
+# arc20-order: 2691
   /pmo/ticks/job/enable:
     post:
       operationId: enablePmoTicksJob
@@ -2382,6 +2382,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1415
   /pmo/ticks/{code}/run:
     post:
       operationId: runPmoTick
@@ -2831,7 +2832,7 @@
                   recipients: { type: array, items: { type: string, format: uuid } }
                   unsubscribed: { type: array, items: { type: string, format: uuid } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-# arc20-order: 1499
+# arc20-order: 2680
   /pmo/pickers:
     get:
       tags: [pmo]
@@ -3239,6 +3240,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2692
   /pmo/projects/{project_id}/activate:
     post:
       tags: [pmo]
@@ -9324,7 +9326,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2509
+# arc20-order: 2693
   /pmo/governance/authority-matrix:
     get:
       operationId: getAuthorityMatrix
@@ -9338,6 +9340,7 @@
           content: {application/json: {schema: {type: object, required: [enabled, rows, roles], properties: {enabled: {type: boolean}, rows: {type: array, items: {type: object}}, roles: {type: array, items: {type: object, required: [value, label_en, label_ar, active_users], properties: {value: {type: string}, label_en: {type: string}, label_ar: {type: string}, active_users: {type: integer}}}}}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2509
   /pmo/governance/authority-route:
     get:
       tags: [pmo]
