@@ -30,6 +30,15 @@ DECLARE
   r record; rec public.register_records%ROWTYPE; subj jsonb := '{}'::jsonb; ev text; needs_core boolean;
   done_n int; err_text text; corr text;
 BEGIN
+  -- ARC-19 caller check: a claim runs core actions only for a
+  -- signed-in actor, a signed job, or a legacy internal context;
+  -- otherwise the claim stands recorded as failed, never executed.
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+     AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    NEW.status := 'failed';
+    NEW.error := 'automation claim: an actor or a signed job is required';
+    RETURN NEW;
+  END IF;
   SELECT * INTO r FROM public.automation_flows WHERE id = NEW.rule_id;
   IF NOT FOUND THEN RETURN NEW; END IF;
   -- Resolve the target: a record id, else the live version of an entity_id
