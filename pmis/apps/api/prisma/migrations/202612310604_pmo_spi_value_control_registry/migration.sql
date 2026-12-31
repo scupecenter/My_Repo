@@ -1,4 +1,4 @@
--- 999615_pmo_spi_value_control_registry (PMO-09, PMO-05, PMO-07, PMO-13):
+-- 202612310604_pmo_spi_value_control_registry (PMO-09, PMO-05, PMO-07, PMO-13):
 -- pmo_evm_portfolio_spi(regions) from approved baselines + pmo_evm_periods;
 -- pmo.value_control keeps only infra_readiness + health_index (the
 -- duplicated sections move to pmo.predictive_control/pmo.reprioritization

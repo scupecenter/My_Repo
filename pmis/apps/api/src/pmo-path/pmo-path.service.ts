@@ -198,7 +198,7 @@ export class PmoPathService extends PmoJsonDoorService {
     );
   }
 
-  /** GET /pmo/gate-executions?state= (PMO-03, migration 999616). */
+  /** GET /pmo/gate-executions?state= (PMO-03, migration 202612310605). */
   async gateExecutions(auth: AuthContext, state?: string) {
     await this.read(auth);
     const st = state && ["pending_manual", "completed", "cancelled"].includes(state) ? state : null;

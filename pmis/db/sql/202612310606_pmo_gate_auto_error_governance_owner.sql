@@ -1,4 +1,4 @@
--- 999617_pmo_gate_auto_error_governance_owner: PMO-03 + PMO-14 tail.
+-- 202612310606_pmo_gate_auto_error_governance_owner: PMO-03 + PMO-14 tail.
 -- PMO-03: when kill_requires_manual_execution is off, auto-execute runs
 -- under the deciding actor; pmo_gate_execution_complete still requires a
 -- System Admin, so a non-admin decision stayed pending with the reason only
@@ -10,7 +10,7 @@
 -- the registry consumers declaration, pointing at the owner. Readiness and
 -- gate assurance stay here; enforce_on_air is the pmo.readiness switch the
 -- On-Air guard (12864) already reads.
--- Mirror: db/sql/999617_pmo_gate_auto_error_governance_owner.sql (byte-identical).
+-- Mirror: db/sql/202612310606_pmo_gate_auto_error_governance_owner.sql (byte-identical).
 SELECT set_config('app.region_ids', '*', true);
 
 DO $$
@@ -70,7 +70,7 @@ BEGIN
        SET consumers = coalesce(r.consumers, '[]'::jsonb)
              || jsonb_build_array(jsonb_build_object(
                   'name', 'retired_duplicate', 'context', 'global',
-                  'owner', 'pmo_governance_owner_map_json', 'migration', 999617))
+                  'owner', 'pmo_governance_owner_map_json', 'migration', 202612310606))
      WHERE r.key LIKE 'pmo.governance.%'
        AND (r.key LIKE '%business%' OR r.key LIKE '%workforce%'
             OR r.key LIKE '%repriorit%' OR r.key LIKE '%decision%')

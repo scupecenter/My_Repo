@@ -1,4 +1,4 @@
--- 999616_pmo_gate_executions_plc_tick (PMO-03, PMO-11, PMO-12, PMO-14,
+-- 202612310605_pmo_gate_executions_plc_tick (PMO-03, PMO-11, PMO-12, PMO-14,
 -- PMO-01/02 nav): gate executions json door; gate decision notify carries
 -- a deep link and applies kill/hold at once when
 -- pmo.path gates.kill_requires_manual_execution is false;
@@ -32,14 +32,14 @@ ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
   ('pmo_control', 'registers',
-   (SELECT COALESCE(MAX(ord), 0) + 1 FROM nav_item_catalogue WHERE default_group = 'registers'), '999616'),
+   (SELECT COALESCE(MAX(ord), 0) + 1 FROM nav_item_catalogue WHERE default_group = 'registers'), '202612310605'),
   ('pmo_strategies', 'registers',
-   (SELECT COALESCE(MAX(ord), 0) + 2 FROM nav_item_catalogue WHERE default_group = 'registers'), '999616')
+   (SELECT COALESCE(MAX(ord), 0) + 2 FROM nav_item_catalogue WHERE default_group = 'registers'), '202612310605')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
 VALUES ('pmo.readiness', '{"enforce_on_air":false}'::jsonb,
-  'Readiness enforcement (999616): block On-Air until ready. Off by default.', NULL, now())
+  'Readiness enforcement (202612310605): block On-Air until ready. Off by default.', NULL, now())
 ON CONFLICT (key) DO NOTHING;
 
 -- PLC governance hourly tick: escalate due decisions by the stored steps;
@@ -228,8 +228,8 @@ INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
   ('pmo.readiness', 'pmo', 'object', '{"enforce_on_air":false}'::jsonb, 'admin_save_setting',
    '/admin/settings/pmo/overview',
-   'Readiness enforcement (999616): block On-Air until ready. Off by default.',
-   'pmo gate executions (999616)', now(), ARRAY['global'],
+   'Readiness enforcement (202612310605): block On-Air until ready. Off by default.',
+   'pmo gate executions (202612310605)', now(), ARRAY['global'],
    '{"required_keys":["enforce_on_air"]}'::jsonb,
    '{"control":"json","section":"pmo/overview","label_en":"PMO readiness enforcement","label_ar":"فرض جاهزية PMO","order":0}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,

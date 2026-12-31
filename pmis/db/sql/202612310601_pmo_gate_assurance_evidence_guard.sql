@@ -1,4 +1,4 @@
--- 999612_pmo_gate_assurance_evidence_guard (PMO-05, PMO-04): the stored
+-- 202612310601_pmo_gate_assurance_evidence_guard (PMO-05, PMO-04): the stored
 -- pmo.gate_assurance document gains evidence_requires_document (default
 -- false); while gate assurance is enabled a Go decision is refused unless
 -- an unexpired independent assurance pass exists for that gate/project,
@@ -10,7 +10,7 @@
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
 VALUES ('pmo.gate_assurance',
   '{"enabled":false,"require_independent_assurer":true,"assurance_expiry_days":90,"evidence_require_hash":true,"evidence_requires_document":false,"decision_register":{"enabled":false,"require_rationale":true,"require_evidence_link":true}}'::jsonb,
-  'Gate assurance and unified decision register (11620, 999612). Off by default.', NULL, now())
+  'Gate assurance and unified decision register (11620, 202612310601). Off by default.', NULL, now())
 ON CONFLICT (key) DO UPDATE
   SET value = '{"evidence_requires_document":false}'::jsonb || public.settings.value;
 
