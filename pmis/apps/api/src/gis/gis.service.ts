@@ -10,6 +10,7 @@ import {
   gisFieldReviewSchema, gisLayersSchema, gisNetworkSchema,
 } from './gis.schema';
 import { buildAiDraft, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
+import { z } from 'zod'; // FEAT-20
 
 interface GisOverview {
   settings: Record<string, unknown> & { gis_provider?: string; gis_route_max_stops?: number; route_link_url?: string };
@@ -149,5 +150,37 @@ export class GisService {
     await this.access.requireModuleView(auth, 'sites');
     const b = parse(gisAiDecideSchema, raw);
     return this.one(auth, Prisma.sql`SELECT gis_ai_draft_decide(${id}::uuid, ${b.state}::text) AS r`);
+  }
+
+  // ---- FEAT-20: tower and roof capacity record ----
+  async structuresDashboard(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'sites');
+    return this.one(auth, Prisma.sql`SELECT structures_dashboard_json() AS r`);
+  }
+  private structureBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  async structureSave(auth: AuthContext, kind: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const [payload, reason] = this.structureBody(raw);
+    const fn = { structure: 'structure_save', assessments: 'structure_assessment_save',
+      loads: 'structure_load_save' }[kind];
+    if (!fn) throw new ProblemException(404, 'not_found', { detail: 'Unknown structure kind.' });
+    return this.one(auth, Prisma.sql`SELECT ${Prisma.raw(fn)}(
+      ${payload}::jsonb, ${reason}::text) AS r`);
+  }
+  async structureCheck(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const [payload] = this.structureBody(raw);
+    return this.one(auth, Prisma.sql`SELECT structure_check(
+      ${id}::uuid, ${payload}::jsonb) AS r`);
+  }
+  async structureInspectionRun(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.one(auth, Prisma.sql`SELECT structure_inspection_run(${b.reason}::text) AS r`);
   }
 }
