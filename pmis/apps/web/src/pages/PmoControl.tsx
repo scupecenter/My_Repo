@@ -3,7 +3,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { usePmoFeaturesSettings } from "@/api/pmoFeatures";
 import {
-  BOOLS_TAB, PMO_CONTROL_TABS, TAB_SETTING, refOptions, useBoardAction, useBoardList,
+  PMO_CONTROL_TABS, TAB_SETTING, refOptions, useBoardAction, useBoardList,
   usePmoRefs, type BoardRow, type PmoControlTab,
 } from "@/api/pmoFeatureBoards";
 import { errText } from "@/components/FormDialog";
@@ -309,4 +309,3 @@ export function PmoControl() {
   );
 }
 
-export { BOOLS_TAB };

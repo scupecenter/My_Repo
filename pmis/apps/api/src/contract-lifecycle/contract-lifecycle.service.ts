@@ -251,14 +251,8 @@ export class ContractLifecycleService {
   private async resolveAdvance(auth: AuthContext, recordId: string | null): Promise<{ record_id: string; open_balance: number | null } | null> {
     if (!recordId) return null;
     if (!(await this.access.hasGrant(auth, 'financial_advances', 'view'))) return { record_id: recordId, open_balance: null };
-    // The open balance is the finance register's own number (fin_balance); when the caller cannot execute it the
-    // contract still reads, with the balance hidden, instead of failing the whole detail.
-    try {
-      const r = await this.door.queryRows<{ balance: number | null }[]>(Prisma.sql`SELECT public.fin_balance(${recordId}::uuid)::float8 AS balance`);
-      return { record_id: recordId, open_balance: r[0]?.balance ?? null };
-    } catch {
-      return { record_id: recordId, open_balance: null };
-    }
+    const r = await this.door.queryRows<{ balance: number | null }[]>(Prisma.sql`SELECT public.fin_balance_checked(${recordId}::uuid)::float8 AS balance`);
+    return { record_id: recordId, open_balance: r[0]?.balance ?? null };
   }
 
   private async loadContract(id: string): Promise<ContractRow> {
