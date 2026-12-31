@@ -20,6 +20,13 @@
 //      admin_save_pmo_settings) have exactly one definition text: every
 //      migration that defines them carries the identical canonical block
 //      whose home is migration 9677 (#3916).
+//   8. A registry reservation whose name (suffix after the number) already
+//      belongs to a migration in this tree under a different number fails
+//      (CORE-11): that is the #4556 shape, where a carrier re-applied the
+//      settings/PMO work of main under 9996xx names and the installer would
+//      have treated it as new. The reservation is refused before the carrier
+//      lands, not after. Timestamp numbers (YYYYMMDDHHMM) are governed by
+//      every rule above exactly like legacy numbers.
 //   7. Duplicate migration numbers and duplicate migration names (the part
 //      after the number) across the whole tree, every range included, are
 //      a shrink-only ratchet against
@@ -52,7 +59,7 @@ const err = (m) => { console.error(m); fail = 1; };
 // --- migrations in this tree -------------------------------------------------
 const byNumber = new Map(); // number -> [names]
 for (const name of readdirSync(MIG_DIR)) {
-  const m = name.match(/^(\d{4,8})_(.+)$/);
+  const m = name.match(/^(\d+)_(.+)$/);
   if (!m) continue;
   const num = Number(m[1]);
   if (!byNumber.has(num)) byNumber.set(num, []);
@@ -119,7 +126,7 @@ if (!existsSync(REGISTRY)) {
 } else {
   const rows = new Map(); // number -> migration name in registry
   for (const line of readFileSync(REGISTRY, 'utf8').split('\n')) {
-    const m = line.match(/^\|\s*(\d{4,8})\s*\|\s*([a-z0-9_-]+)\s*\|\s*([^|]*)\|/);
+    const m = line.match(/^\|\s*(\d+)\s*\|\s*([a-z0-9_-]+)\s*\|\s*([^|]*)\|/);
     if (!m) continue;
     const num = Number(m[1]);
     if (!m[3].trim()) err(`registry row without owner: ${num} ${m[2]} names no owner carrier`);
@@ -134,9 +141,36 @@ if (!existsSync(REGISTRY)) {
     if (num < FIRST_RESERVED) continue;
     if (!rows.has(num)) {
       err(`unreserved migration: ${names[0]} has no row in migration-reservations.md`);
-    } else if (!names.some((n) => n === `${num}_${rows.get(num)}`)
+    } else if (!names.some((n) => Number(n.split('_')[0]) === num && n.slice(n.indexOf('_') + 1) === rows.get(num))
                && !(HISTORICAL_EXCEPTIONS.get(num) && names.every((n) => HISTORICAL_EXCEPTIONS.get(num).has(n)))) {
       err(`registry mismatch: ${num} is reserved for ${rows.get(num)} but this tree has ${names.join(', ')}`);
+    }
+  }
+}
+
+
+// --- rule 8: a reservation must not reuse a landed migration name (CORE-11) --
+{
+  const landedBySuffix = new Map(); // suffix -> [names in this tree]
+  for (const names of byNumber.values()) {
+    for (const name of names) {
+      const suffix = name.slice(name.indexOf('_') + 1);
+      if (!landedBySuffix.has(suffix)) landedBySuffix.set(suffix, []);
+      landedBySuffix.get(suffix).push(name);
+    }
+  }
+  const registryPath = REGISTRY;
+  if (existsSync(registryPath)) {
+    for (const line of readFileSync(registryPath, 'utf8').split('\n')) {
+      const m = line.match(/^\|\s*(\d+)\s*\|\s*([a-z0-9_-]+)\s*\|/);
+      if (!m) continue;
+      const num = Number(m[1]); const suffix = m[2];
+      const landed = landedBySuffix.get(suffix) ?? [];
+      const own = landed.filter((n) => Number(n.split('_')[0]) === num);
+      if (landed.length > 0 && own.length === 0) {
+        err(`reservation ${num} ${suffix} reuses the name of landed migration ${landed.join(', ')} (CORE-11): ` +
+            'the same work under a new number would be applied a second time; close the duplicate carrier or rename the reservation');
+      }
     }
   }
 }
@@ -146,7 +180,7 @@ const MIRROR_DIR = join(ROOT, 'pmis/db/sql');
 if (existsSync(MIRROR_DIR)) {
   const migrationNames = new Set([...byNumber.values()].flat());
   for (const file of readdirSync(MIRROR_DIR)) {
-    const m = file.match(/^(\d{4,8})_(.+)\.sql$/);
+    const m = file.match(/^(\d+)_(.+)\.sql$/);
     if (!m || Number(m[1]) < FIRST_RESERVED) continue;
     if (!migrationNames.has(`${m[1]}_${m[2]}`)) {
       err(`orphan mirror: pmis/db/sql/${file} has no migration ${m[1]}_${m[2]} in this tree`);

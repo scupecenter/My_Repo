@@ -113,11 +113,6 @@ migrations are documented exceptions below, not renames.
 | 9659 | settings_registry_connect_keys | main |
 | 9660 | pmo_settings_registry_keys | #3870 |
 | 9661 | ai_write_governance | main (installer_upgrade_rollback #3912 renumbers: first merged claim keeps the number) |
-| 9662 | license_activation | #3912 |
-| 9663 | setup_wizard | #3912 |
-| 9664 | backup_restore | #3912 |
-| 9665 | audit_export | #3912 |
-| 9666 | support_sla | #3912 |
 | 9667 | ui_brand_primer | #3457 |
 | 9668 | notification_channel_kinds_after_chat | #2819 |
 | 9669 | pmo_allocation | main |
@@ -178,7 +173,6 @@ migrations are documented exceptions below, not renames.
 | 9932 | contract_engine | #4029 |
 | 9933 | label_engine | #4029 |
 | 9934 | attachment_engine | #4029 |
-| 9935 | license_entitlements_support | #3912 (renumbered from 9927, construction_pack #3867 keeper) |
 | 9936 | construction_registers | #3335 (renumbered from 9928, pmo_content_library #4011 keeper) |
 | 9937 | ai_ask_settings | #3799 (renumbered from 9929, benefit_owner_after_closure #3864 keeper) |
 | 9938 | engine_settings_registry | #4029 |
@@ -537,7 +531,6 @@ historical exceptions so the gate can run on any tree.
 | 999685 | qr_labels | Master item 178 (decision 601): QR labels with opaque token, rotate/revoke, scan log, audit and Outbox over sites, warehouse lots/serials, tools_equipment, vehicles, as_built and deliverables; off by default; renumbered from 99968 on 2026-12-25 (wave1): 99968 is push_subscriptions_job_monitor in open #4319 (one number one owner); 999685 verified free on main e38d30f1e0a3, in this registry and in open-PR search (999681 #4412, 999682 #4414, 999683 #4417); sorts after 9639 settings registry and before the 9997 policy sweep and 9998 definer patch |
 | 999999 | register_effects_outbox | #4439 (items 173-177, owner decision 2026-12-25: post-approval register effects tenders->contract, acceptance failed->snag, warranty->CWO, daily->EVM through the existing automation_event_outbox, off by default under automation.orchestration; link_triggers stay manual/suggestive; no new table; renumbered from 999998 on 2026-12-25 because 999998 is owned by #4425 automation_tower_emit_gate; 999999 verified free in this registry, sorts after 4297/4298/9636/9923 and the 9997/9998 sweeps) |
 | 999842 | marketplace_approver_apply | #3345: full settings-row delete for marketplace.remote_catalog (one catalog door) and installer role removed from marketplace approvals (approver applies); no payment engine/checkout table (payments are the one Activation gateway); sorts after 999841 and before the 99985/9999 sweeps; 999842 verified free in this registry 2026-12-27 || 12731 | settings_changed_single_owner | item 327; verified free 2026-12-28 on main 7391012dc86d tree, in this registry, in open-PR branch/title search over 2489 open PRs and code search; engines-11pr batch, items 326-346 |
-| 12732 | settings_labels_backfill | item 327/335; verified free 2026-12-28 on main 7391012dc86d tree, in this registry, in open-PR branch/title search over 2489 open PRs and code search; engines-11pr batch, items 326-346 |
 | 12734 | queue_engine | items 326+331 unified event/queue on automation_event_outbox; verified free 2026-12-28 on main 7391012dc86d tree, in this registry, in open-PR branch/title search over 2489 open PRs and code search; engines-11pr batch, items 326-346; sorts after 12733 and before 9999991 |
 | 9999990 | automation_actor_gate | batch 1A #4521 (ARC-09/AUTO-02/AUTO-05/AUTO-19): automation_audit_write job-actor door, dotted event validation + normalised dispatch match, engines kill-switch/dry-run gate; sorts after 999998 and before 9999991; mirror db/sql/9999990_automation_actor_gate.sql byte-identical |
 | 9999991 | audit_relations_automation | items 337+338 central settings guard/FK/link gaps/delete matrix/lineage; verified free 2026-12-28 on main 7391012dc86d tree, in this registry, in open-PR branch/title search over 2489 open PRs and code search; engines-11pr batch, items 326-346; 7-digit, sorts before 999999_register_effects_outbox |
@@ -608,7 +601,6 @@ historical exceptions so the gate can run on any tree.
 | 999646 | arc_privacy_dsar | ARC 1E (12920-12926 allocated to this carrier; verified free on main tree and among carrier trees, no search API)  Renumbered from 12924 on the union with main 2cbcc43baa7a: 12924 replays before the doors it binds on a fresh database; 999646 sorts after them and before the 9997/9998 sweeps. |
 | 999647 | arc_stepup_registry | ARC 1E (12920-12926 allocated to this carrier; verified free on main tree and among carrier trees, no search API)  Renumbered from 12925 on the union with main 2cbcc43baa7a: 12925 replays before the doors it binds on a fresh database; 999647 sorts after them and before the 9997/9998 sweeps. |
 | 999648 | arc_perf_census | ARC 1E (12920-12926 allocated to this carrier; verified free on main tree and among carrier trees, no search API)  Renumbered from 12926 on the union with main 2cbcc43baa7a: 12926 replays before the doors it binds on a fresh database; 999648 sorts after them and before the 9997/9998 sweeps. |
-| 12733 | orphan_settings_wired | items 334+335; verified free 2026-12-28 on main 7391012dc86d tree, in this registry, in open-PR branch/title search over 2489 open PRs and code search; engines-11pr batch, items 326-346 |
 | 12735 | automation_expansion | items 332+340 register/warehouse domain emitters on the one outbox, inert until 12734 queue_enqueue lands; verified free 2026-12-28 on main 7391012dc86d tree, in this registry, in open-PR branch/title search over 2489 open PRs and code search; engines-11pr batch, items 326-346; sorts after 12734 |
 | 9999992 | entity_registry | items 337+338 deduplicated against 9999991 (one polymorphic registry/entity_ref_valid/orphan report); verified free 2026-12-28 on main 7391012dc86d tree, in this registry, in open-PR branch/title search over 2489 open PRs and code search; engines-11pr batch, items 326-346 |
 | 9999997 | attachment_records_unified | PR11 #4531 item 339: one attachment_records store for the 9 owner patterns (backfill + sync trigger + per-pattern views + register door + retention sweep); verified free 2026-12-28 on main 7391012dc86d tree and in this registry; mirror db/sql/9999997_attachment_records_unified.sql byte-identical |
@@ -627,3 +619,6 @@ historical exceptions so the gate can run on any tree.
 | 202612302101 | all_methodologies_ceremonies_guard | feat/all-methodologies-ceremonies-ai guard: methodology.* registry re-declaration with 202612302100 consumers, least-privilege EXECUTE re-assert for the 202612302100 doors, definer read grants for the hybrid rollup joins; renamed from legacy 99999995 to a YYYYMMDDHHMM timestamp (ARC-05); timestamp phase sorts after 202612302100_all_methodologies_ceremonies_db_api, verified free on main d1288624 tree and in this registry 2026-12-30; mirror db/sql/202612302101_all_methodologies_ceremonies_guard.sql byte-identical |
 | 202612311230 | wave0_dictionary_grant | Wave 0 CORE-01: re-assert EXECUTE on pmo_dictionary_items() for sham_definer on databases that applied 9649 before the grant was added; verified free on main 431b9d42 tree and in this registry 2026-12-31; mirror db/sql/202612311230_wave0_dictionary_grant.sql byte-identical |
 | 202612311231 | wave0_record_links_guard | Wave 0 CORE-03: explicit from/to rel_polymorphic_guard triggers on record_links so fresh and upgrade installs match; verified free on main 431b9d42 tree and in this registry 2026-12-31; mirror db/sql/202612311231_wave0_record_links_guard.sql byte-identical |
+| 202612282201 | catalogue_fill_readers | ARC-08 catalogue fill readers, landed on main; row added by CORE-11 when timestamp reservations came under the checker; mirror db/sql/202612282201_catalogue_fill_readers.sql byte-identical |
+| 202612282202 | rls_classification | ARC-08 RLS classification catalogue, landed on main; row added by CORE-11; mirror db/sql/202612282202_rls_classification.sql byte-identical |
+| 202612282203 | definer_caller_wrap | ARC-08 definer caller wrap, landed on main; row added by CORE-11; mirror db/sql/202612282203_definer_caller_wrap.sql byte-identical |
