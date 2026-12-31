@@ -719,9 +719,9 @@ DO $$ DECLARE f text; r text; BEGIN
     'project_orchestration_plan_event()',
     'project_orchestration_gate_event()',
     'pmo_wbs_node_orchestration_guard()'] LOOP
-    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
   END LOOP;
   FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
@@ -731,14 +731,14 @@ DO $$ DECLARE f text; r text; BEGIN
 END $$;
 
 DO $$ BEGIN
-  ALTER FUNCTION public.project_initiation_orchestrate(uuid) OWNER TO pmis_definer;
-  ALTER FUNCTION public.project_initiation_chain_trg() OWNER TO pmis_definer;
-  ALTER FUNCTION public.project_activation_chain_guard() OWNER TO pmis_definer;
+  ALTER FUNCTION public.project_initiation_orchestrate(uuid) OWNER TO sham_definer;
+  ALTER FUNCTION public.project_initiation_chain_trg() OWNER TO sham_definer;
+  ALTER FUNCTION public.project_activation_chain_guard() OWNER TO sham_definer;
   REVOKE ALL ON FUNCTION public.project_initiation_orchestrate(uuid),
     public.project_initiation_chain_trg(),
     public.project_activation_chain_guard() FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION public.project_initiation_orchestrate(uuid)
-    TO pmis_definer;
+    TO sham_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.project_initiation_orchestrate(uuid)
       TO pmis_app;
