@@ -13620,8 +13620,6 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
-  # ------------------------------------------------------------------ PMO stage gates (PMO-03, 9795)
   /settings/automation-suite:
     get:
       tags: [settings]
@@ -14139,8 +14137,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
-    # ------------------------------------------------------------------ meetings (0.15.2120, M3)
   /meetings:
     get:
       tags: [meetings]
@@ -24358,8 +24354,6 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/TaskDefinition' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-
-  # ------------------------------------------------------------------ system
   /jobs/{job_id}:
     get:
       tags: [system]

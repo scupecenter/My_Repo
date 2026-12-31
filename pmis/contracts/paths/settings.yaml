@@ -4360,8 +4360,6 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-
-  # ------------------------------------------------------------------ PMO stage gates (PMO-03, 9795)
 # arc20-order: 482
   /settings/automation-suite:
     get:
@@ -4553,8 +4551,6 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-
-    # ------------------------------------------------------------------ meetings (0.15.2120, M3)
 # arc20-order: 516
   /settings/channels-features:
     get:
@@ -6576,8 +6572,6 @@
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/TaskDefinition' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
-
-  # ------------------------------------------------------------------ system
 # arc20-order: 841
   /settings/table-display:
     get:

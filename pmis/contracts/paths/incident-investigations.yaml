@@ -79,5 +79,3 @@
               schema: {type: object, additionalProperties: true}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-
-# DOM-28 incident investigation, CAPA and HSE indicators (202612312602)

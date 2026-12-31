@@ -112,8 +112,6 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-
-# DOM-26 claims and final account (202612312601)
 # arc20-order: 2680
   /construction/claims-final-account:
     get:
