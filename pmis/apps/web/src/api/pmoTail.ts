@@ -159,8 +159,15 @@ export const useSettingsHealthStates = () => useQuery({ queryKey: ['healthStates
 export const useSettingsHealthRun = () => useTailMutation(() => api.post<Row>('/settings/health-states/run', { body: {} }), 'healthStates');
 
 export const useWbsTemplates = () => useTailQuery<{ items: Row[] }>('wbsTemplates', '/pmo-wbs/templates');
-export const useApplyWbsTemplate = () => useTailMutation((v: { site: string; template_code: string; reason: string }) =>
-  api.post<Row>(`/pmo-wbs/${v.site}/apply-template`, { body: { template_code: v.template_code, reason: v.reason } }), 'wbsTemplates');
+export const useApplyWbsTemplate = () => useTailMutation(async (v: { site: string; template_code: string; start_date?: string; reason: string }) => {
+  const r = await api.post<Row>(`/pmo-wbs/${v.site}/apply-template`,
+    { body: { template_code: v.template_code, start_date: v.start_date, reason: v.reason } });
+  // DOM-21: created:0 is an error, never a success message.
+  if (!r || Number(r.created ?? 0) <= 0) throw new Error('wbs_template_created_zero');
+  return r;
+}, 'wbsTemplates');
+export const useSaveWbsTemplate = () => useTailMutation((v: { code: string; body: Record<string, unknown> }) =>
+  api.put<Row>(`/pmo-wbs/templates/${v.code}`, { body: v.body }), 'wbsTemplates');
 
 export const useContentLibrary = (kind = '') => useTailQuery<{ items: Row[] }>('contentLibrary', `/pmo-register-templates/content${kind ? `?kind=${kind}` : ''}`);
 export const useSaveContent = () => useTailMutation((v: ContentSaveBody) => api.post<Row>('/pmo-register-templates/content', { body: v }), 'contentLibrary');

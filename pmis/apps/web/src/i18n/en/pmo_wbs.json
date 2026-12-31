@@ -140,6 +140,22 @@
     "node_kind_work_package": "Work package",
     "node_kind_control_account": "Control account",
     "node_kind_milestone": "Milestone",
-    "node_kind_task": "Task"
+    "node_kind_task": "Task",
+    "tpl_title": "Apply WBS template",
+    "tpl_pick": "Template",
+    "tpl_start": "Start date",
+    "tpl_reason": "Reason",
+    "tpl_apply": "Apply template",
+    "tpl_preview": "Preview",
+    "tpl_days": "days",
+    "tpl_created": "Created {count} dated nodes.",
+    "tpl_zero": "Nothing was created; the template was not applied.",
+    "tpl_need_site": "Pick a site first.",
+    "tpl_editor": "Template editor (administrators)",
+    "tpl_save": "Save template",
+    "tpl_saved": "Template saved.",
+    "tpl_name_en": "Name (English)",
+    "tpl_name_ar": "Name (Arabic)",
+    "tpl_duration": "Duration (days)"
   }
 }

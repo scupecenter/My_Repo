@@ -11,6 +11,7 @@ import {
 import { errText } from './FormDialog';
 import { StandardTable } from './StandardTable';
 import { PmoWbsStructures } from './PmoWbsStructures';
+import { WbsTemplateApply } from './WbsTemplateApply';
 import { EmptyState, ErrorState, LoadingSkeleton } from './States';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 import { Select } from '@/components/ui/Select';
@@ -153,6 +154,7 @@ function PmoWbsBody({ region }: { region: string }) {
         )}
       </label>
 
+      <WbsTemplateApply siteId={siteId} />
       {!siteId && <EmptyState title={t('pmo_wbs.no_site')} />}
       {siteId && tree.isLoading && <LoadingSkeleton rows={3} testid="pmo-wbs-loading" />}
       {siteId && tree.isError && <ErrorState onRetry={() => void tree.refetch()} />}

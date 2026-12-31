@@ -151,22 +151,37 @@ export class PmoTailService {
     return { items: r[0]?.j ?? [] };
   }
   async wbsApplyTemplate(auth: AuthContext, site: string, raw: unknown) {
-    await this.access.requireAdmin('settings', 'edit');
+    void auth;
     const siteId = parse(uuidSchema, site);
-    const b = parse(z.object({ template_code: z.string().trim().min(1).max(40), reason }).strict(), raw);
-    const nodes = await this.rows(Prisma.sql`
-      SELECT node_code, kind, name_en, name_ar, dictionary, acceptance, duration_days, raci_role
-        FROM wbs_template_nodes WHERE template_code = ${b.template_code}::text ORDER BY sort_order`);
-    let created = 0;
-    for (const n of nodes) {
-      await this.db.execute(Prisma.sql`
-        INSERT INTO pmo_wbs_nodes (site_id, node_kind, name_en, name_ar, dictionary_description,
-          acceptance_criteria, created_by)
-        VALUES (${siteId}::uuid, ${String(n.kind)}::text, ${String(n.name_en)}::text, ${String(n.name_ar)}::text,
-          ${String(n.dictionary ?? '')}::text, ${String(n.acceptance ?? '')}::text, ${auth.user.id}::uuid)`);
-      created += 1;
-    }
-    return { template_code: b.template_code, site_id: siteId, created };
+    const b = parse(z.object({
+      template_code: z.string().trim().min(1).max(40),
+      start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      reason,
+    }).strict(), raw);
+    // DOM-21: one definer door checks the WBS write scope/region, creates the
+    // dated parent+children tree with predecessors, refuses a second apply and
+    // never answers a silent created:0.
+    return this.one(Prisma.sql`SELECT wbs_template_apply(${siteId}::uuid, ${b.template_code}::text,
+      ${b.start_date ?? null}::date, ${b.reason}::text) AS j`);
+  }
+  async wbsTemplateSave(auth: AuthContext, code: string, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit'); void auth;
+    const b = parse(z.object({
+      name_en: z.string().trim().min(1).max(200), name_ar: z.string().trim().min(1).max(200),
+      is_active: z.boolean().default(true),
+      nodes: z.array(z.object({
+        parent_code: z.string().trim().max(40).nullish(), node_code: z.string().trim().min(1).max(40),
+        kind: z.string().trim().max(40).default('work_package'),
+        name_en: z.string().trim().min(1).max(200), name_ar: z.string().trim().min(1).max(200),
+        dictionary: z.string().max(2000).nullish(), acceptance: z.string().max(2000).nullish(),
+        duration_days: z.number().int().min(1).max(3650), raci_role: z.string().max(60).nullish(),
+        predecessors: z.array(z.string().max(40)).max(20).default([]),
+        sort_order: z.number().int().min(0).max(1000).optional(),
+      }).strict()).min(1).max(200),
+      reason,
+    }).strict(), raw);
+    return this.one(Prisma.sql`SELECT wbs_template_save(${code}::text,
+      ${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS j`);
   }
 
   // PMO-26 content library

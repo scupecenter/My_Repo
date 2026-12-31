@@ -494,11 +494,29 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 2671
+  /pmo-wbs/templates/{code}:
+    put:
+      tags: [pmo-wbs]
+      operationId: putPmoWbsTemplate
+      summary: Save WBS template (administrators, DOM-21)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-wbs/{site}/apply-template:
     post:
       tags: [pmo-wbs]
       operationId: postPmoWbsSiteApplyTemplate
-      summary: Apply template (/pmo-wbs/{site}/apply-template)
+      summary: Apply WBS template - dated tree, second apply refused, created:0 is an error (DOM-21)
       parameters:
         - name: site
           in: path
