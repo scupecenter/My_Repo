@@ -59,6 +59,7 @@ const PmoInitiation = lazy(() => import('@/pages/PmoInitiation').then((m) => ({ 
 const PlcSurfaces15 = lazy(() => import('@/pages/PlcSurfaces15').then((m) => ({ default: m.PlcSurfaces15 })));
 const PmoPlcAutomation = lazy(() => import('@/pages/PmoPlcAutomation').then((m) => ({ default: m.PmoPlcAutomation })));
 const PlcCreation22 = lazy(() => import('@/pages/PlcCreation22').then((m) => ({ default: m.PlcCreation22 })));
+const ProjectAgilePage = lazy(() => import('@/pages/agile/ProjectAgilePage').then((m) => ({ default: m.ProjectAgilePage })));
 const PlcFoundation28 = lazy(() => import('@/pages/PlcFoundation28').then((m) => ({ default: m.PlcFoundation28 })));
 const AiDesign48Connect = lazy(() => import('@/pages/AiDesign48Connect').then((m) => ({ default: m.AiDesign48Connect })));
 const PortfolioDetail = lazy(() => import('@/pages/PortfolioDetail').then((m) => ({ default: m.PortfolioDetail })));
@@ -125,6 +126,8 @@ const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ de
 const PmoDashboardsPage = lazy(() => import('@/pages/PmoDashboards').then((m) => ({ default: m.PmoDashboardsPage })));
 const IntegrationRoutes = lazy(() => import('./pages/integration/IntegrationLayout').then((m) => ({ default: m.IntegrationRoutes })));
 const ContractLifecycle = lazy(() => import('@/pages/ContractLifecycle').then((m) => ({ default: m.ContractLifecycle })));
+const Assets = lazy(() => import('@/pages/Assets').then((m) => ({ default: m.Assets })));
+const AssetDetail = lazy(() => import('@/pages/AssetDetail').then((m) => ({ default: m.AssetDetail })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
 const DocumentEnginePage = lazy(() => import('@/pages/DocumentEngine').then((m) => ({ default: m.DocumentEnginePage }))); // 12703
@@ -413,6 +416,7 @@ function staffRoutes(me: Me) {
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="reports/committee-policy" element={<CommitteePolicyReport />} />
         <Route path="projects/:id" element={<ProjectLinksPage />} />
+        <Route path="projects/:id/agile" element={<ProjectAgilePage />} />
         <Route path="reports/center" element={<ReportCenter />} />
         <Route path="reports/ai-report22" element={spec('/reports/center', <AiDesign48Report22 />)} />
         <Route path="reports/settings-insights" element={<ReportSettingsInsightsPage />} />
@@ -422,6 +426,8 @@ function staffRoutes(me: Me) {
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="integration/*" element={<IntegrationRoutes />} />
         <Route path="contract-lifecycle" element={<ContractLifecycle />} />
+        <Route path="assets" element={<Assets />} />
+        <Route path="assets/:id" element={<AssetDetail />} />
         <Route path="knowledge-base" element={<KnowledgeBase />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="data-hub/templates" element={<TemplatesPage />} />

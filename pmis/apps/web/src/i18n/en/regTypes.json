@@ -1,0 +1,18 @@
+{
+  "regTypes": {
+    "contractors": {
+      "company": "Company",
+      "team": "Team",
+      "contract": "Contract"
+    },
+    "car_dispatcher": {
+      "vehicle": "Vehicle",
+      "booking": "Booking"
+    },
+    "financial_advances": {
+      "advance": "Advance",
+      "expense": "Expense",
+      "settlement": "Settlement"
+    }
+  }
+}

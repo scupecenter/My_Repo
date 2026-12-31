@@ -8,7 +8,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { PmoCommandCenter } from './PmoCommandCenter';
 
 describe('PMO Command Center', () => {
-  it('composes the four live read models and runs a proposal-only Copilot template', async () => {
+  it('composes the four live read models and runs a proposal-only Assistant template', async () => {
     await signIn('pm');
     let posted: Record<string, unknown> | null = null;
     server.use(
@@ -56,9 +56,9 @@ describe('PMO Command Center', () => {
     expect(await screen.findByTestId('pmo-command-health')).toHaveTextContent('82');
     expect(await screen.findByTestId('pmo-command-submissions')).toHaveTextContent('5');
     expect(await screen.findByTestId('pmo-command-jobs')).toHaveTextContent('4/5');
-    fireEvent.click(screen.getByTestId('pmo-copilot-run-steering_meeting'));
-    expect(await screen.findByTestId('pmo-copilot-answer')).toHaveTextContent('Prepared brief');
-    expect(posted).toMatchObject({ context: { filters: { pmo_copilot_template: 'steering_meeting', pmo_copilot_mode: 'prepare', proposal_only: true } } });
+    fireEvent.click(screen.getByTestId('pmo-assistant-run-steering_meeting'));
+    expect(await screen.findByTestId('pmo-assistant-answer')).toHaveTextContent('Prepared brief');
+    expect(posted).toMatchObject({ context: { filters: { pmo_assistant_template: 'steering_meeting', pmo_assistant_mode: 'prepare', proposal_only: true } } });
     expect(String((posted as Record<string, unknown> | null)?.question)).toContain('Writing, approving, executing and sending are forbidden');
   });
 });

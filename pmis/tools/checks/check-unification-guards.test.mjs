@@ -12,6 +12,9 @@ const baseline = {
   channelAdapterFiles: ['pmis/apps/api/src/notifications/channel-registry.ts'],
   adminSetFunctions: ['admin_set_existing'],
   settingsPages: ['ExistingSettings.tsx'],
+  processEnvFiles: ['pmis/apps/api/src/config/config.ts'],
+  settingsChangedEmitterFiles: [],
+  makeVaultFiles: [],
   pmoFacades: { planning: ['pmo-wbs'], governance: [], risk: ['pmo-risk'], reporting: [] },
 };
 const arch = { rawSqlOutsideDbEngines: ['pmis/apps/api/src/legacy/old.service.ts'], pmoDirectDb: [] };
@@ -124,6 +127,37 @@ test('PMO folder in no facade, or in two, fails (area 8)', () => {
   assert.match(checkUnification(fixture(clean), dup, arch)[0], /two facades/);
 });
 
+test('second settings_changed emitter in TypeScript fails (decisions 782/783)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/x/x.service.ts': "db.$queryRaw`SELECT automation_emit_event('settings', 'settings_changed', $1::jsonb, $2)`;" });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /second settings_changed emitter/);
+});
+
+test('direct makeVault construction fails (decisions 782/783)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/x/x.service.ts': 'const v = makeVault(keys, legacy);' });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /direct makeVault/);
+});
+
+test('new direct process.env reader fails (decisions 782/783)', () => {
+  const root = fixture({ ...clean, 'pmis/apps/api/src/x/x.service.ts': 'const t = process.env.SOME_TTL;' });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /new direct process\.env reader/);
+});
+
+test('duplicate controller route fails (decisions 782/783)', () => {
+  const root = fixture({
+    ...clean,
+    'pmis/apps/api/src/a/a.controller.ts': "@Controller('things') export class A { @Get('list') list() {} }",
+    'pmis/apps/api/src/b/b.controller.ts': "@Controller('things') export class B { @Get('list') list() {} }",
+  });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /duplicate controller route GET \/things\/list/);
+});
+
+test('new parallel settings table after 12730 fails (decisions 782/783)', () => {
+  const root = fixture({
+    ...clean,
+    'pmis/apps/api/prisma/migrations/12740_new_thing/migration.sql': 'CREATE TABLE public.thing_settings (id uuid PRIMARY KEY);',
+  });
+  assert.match(checkUnification(root, baseline, arch).join('\n'), /new parallel settings table thing_settings/);
+});
 test('new direct process.env reader fails; named infra exceptions pass (items 334/335)', () => {
   const withEnv = { ...clean, 'pmis/apps/api/src/orders/o.service.ts': 'export const v = process.env.SOME_FLAG;' };
   const f = checkUnification(fixture(withEnv), baseline, arch);
@@ -135,4 +169,19 @@ test('new direct process.env reader fails; named infra exceptions pass (items 33
     processEnvInfraExceptions: ['pmis/apps/api/src/orders/o.service.ts'],
   };
   assert.deepEqual(checkUnification(fixture(withEnv), excepted, arch), []);
+});
+
+test('merged 9999998 per-key triggers exempt, later per-key trigger fails (union #4529)', () => {
+  const merged = {
+    ...clean,
+    'pmis/apps/api/prisma/migrations/9999998_workspace_external_name/migration.sql':
+      "CREATE TRIGGER b_settings_ui_product_name BEFORE INSERT ON settings FOR EACH ROW WHEN (NEW.key = 'ui.product_name') EXECUTE FUNCTION settings_guarded_keys();",
+  };
+  assert.deepEqual(checkUnification(fixture(merged), baseline, arch), []);
+  const later = {
+    ...clean,
+    'pmis/apps/api/prisma/migrations/9999999_new_thing/migration.sql':
+      "CREATE TRIGGER b_settings_x BEFORE INSERT ON settings FOR EACH ROW WHEN (NEW.key = 'x') EXECUTE FUNCTION settings_guarded_keys();",
+  };
+  assert.match(checkUnification(fixture(later), baseline, arch).join('\n'), /new per-key settings guard trigger/);
 });

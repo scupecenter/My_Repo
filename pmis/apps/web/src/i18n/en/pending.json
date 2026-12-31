@@ -1,0 +1,11 @@
+{
+  "pending": {
+    "title": "Waiting for assignment",
+    "body": "Your account is linked. A System Admin must assign your role and regions before you can see anything.",
+    "notify": "Ask the admins",
+    "sent": "The admins were notified.",
+    "rate_limited": "You asked the admins a moment ago. Try again later.",
+    "failed": "The admins could not be notified. Try again later.",
+    "id": "Employee ID"
+  }
+}

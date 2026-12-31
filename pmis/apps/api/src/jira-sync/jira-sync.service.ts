@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from "@nestjs/common";
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import { parse } from "../common/zod";
@@ -28,7 +29,6 @@ interface JiraConfig {
 @Injectable()
 export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("jira-sync");
-  private timer: NodeJS.Timeout | undefined;
   private lastRunAt = 0;
   private busy: Promise<unknown> | null = null;
 
@@ -41,13 +41,11 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void this.tick(), TICK_MS);
-    this.timer.unref();
+    unifiedScheduler.register('jira_sync', TICK_MS, () => this.tick());
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('jira_sync');
     if (this.busy) await this.busy.catch(() => undefined);
   }
 

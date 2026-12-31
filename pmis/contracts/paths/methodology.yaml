@@ -1,0 +1,40 @@
+# arc20-order: 2615
+  /methodology/portfolio-rollup:
+    get:
+      tags: [methodology]
+      summary: Unified portfolio rollup by methodology (PMO view)
+      description: Counts projects, open and done items, remaining points and handed-over releases per waterfall, scrum, kanban and hybrid.
+      operationId: getMethodologyPortfolioRollup
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+# arc20-order: 2631
+  /methodology/linkage-report:
+    get:
+      tags: [methodology]
+      summary: Live methodology-aware linkage report (PMO view)
+      description: Aggregates for waterfall, scrum, kanban and hybrid with PMO, programme and portfolio rollup counting each project once; format=csv exports the by-methodology rows.
+      operationId: getMethodologyLinkageReport
+      parameters:
+        - {name: project_id, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: format, in: query, required: false, schema: {type: string, enum: [json, csv]}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2632
+  /methodology/linkage-scan:
+    post:
+      tags: [methodology]
+      summary: Run the methodology linkage notification scan (settings admin, reason, step-up)
+      description: WIP, aging, sprint, gate-output and handover findings as deduped notices plus one outbox event each; also runs hourly.
+      operationId: postMethodologyLinkageScan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}

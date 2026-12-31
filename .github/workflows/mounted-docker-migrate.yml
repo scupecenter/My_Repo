@@ -1,0 +1,112 @@
+# Phase2-C gates (MRG-03 mounted, ARC-05 migrate-both-ways, Docker CI).
+# Owner decision 2026-12-22 (ci.yml): pull requests run only the 8 required
+# checks; every other check runs on push to main and nightly in its own
+# workflow, never on a pull request. None of these jobs is a required check
+# and adding this file changes no branch protection.
+name: Mounted, Docker and migrate-both-ways
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pmis/apps/api/src/**'
+      - 'pmis/apps/web/src/**'
+      - 'pmis/apps/api/prisma/migrations/**'
+      - 'pmis/db/sql/**'
+      - 'pmis/infra/docker/**'
+      - 'pmis/tools/checks/check-mounted.mjs'
+      - 'pmis/tools/checks/mounted-baseline.txt'
+      - 'pmis/tools/checks/migrate-both-ways.sh'
+      - '.github/workflows/mounted-docker-migrate.yml'
+  schedule:
+    - cron: '11 3 * * *'
+  workflow_dispatch:
+    inputs:
+      previous_ref:
+        description: 'Previous-release ref for migrate-both-ways (default: parent of HEAD)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mounted-docker-migrate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mounted:
+    name: MRG-03 everything mounted (static)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        with:
+          node-version: '24'
+      - name: Mounted guard unit tests
+        run: node --test pmis/tools/checks/check-mounted.test.mjs
+      - name: MRG-03 mounted guard (baseline ratchet, fails on new drops)
+        run: node pmis/tools/checks/check-mounted.mjs
+
+  docker:
+    name: Docker compose stack (build, start, restart)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+      - name: Docker compose config smoke test (no daemon needed)
+        run: bash pmis/infra/docker/test-compose-config.sh
+      - name: Docker stack test (setup, build, start, check, restart, check)
+        run: bash pmis/infra/docker/test-docker.sh
+
+  migrate-both-ways:
+    name: ARC-05 migrate both ways (fresh vs upgrade)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # CI-only test values for a throwaway database container (as in ci.yml).
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: migrate-both-ways-ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, pinned by commit (S-5)
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # previous-release migrations are read from git history
+      - name: Extract previous-release migrations
+        env:
+          PREVIOUS_REF: ${{ inputs.previous_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          ref="${PREVIOUS_REF:-}"
+          if [ -z "$ref" ] && [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            ref="$BEFORE_SHA"
+          fi
+          ref="${ref:-HEAD^}"
+          echo "previous release ref: $ref"
+          mkdir -p /tmp/previous-migrations
+          git archive "$ref" pmis/apps/api/prisma/migrations | tar -x -C /tmp/previous-migrations --strip-components=4
+          ls /tmp/previous-migrations | grep -cE '^[0-9]' || true
+      - name: Start PostgreSQL 16 + pgvector (pinned image, as in ci.yml)
+        run: |
+          docker run -d --name migrate-both-postgres \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_PASSWORD="$PGPASSWORD" \
+            -e POSTGRES_DB=postgres \
+            -p 5432:5432 \
+            pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+          for i in $(seq 1 60); do
+            docker exec migrate-both-postgres pg_isready -U postgres && break
+            sleep 2
+          done
+          docker exec migrate-both-postgres pg_isready -U postgres
+      - name: Migrate both ways and compare schema + catalogue md5
+        env:
+          PREVIOUS_MIGRATIONS_DIR: /tmp/previous-migrations
+        run: bash pmis/tools/checks/migrate-both-ways.sh

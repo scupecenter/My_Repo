@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Unification guards (decision 520, GEMINI-UNIFY-20261223-03/04/06/07/08/09/10).
+ * Unification guards (decision 520, UNIFY-20261223-03/04/06/07/08/09/10).
  *
  * The eight fragmentation areas and the three anti-duplication guardrails of
  * decision 520, enforced on every pull request inside the mandatory
@@ -203,13 +203,71 @@ export function checkUnification(root, baseline, archBaseline) {
     }
   }
 
-  // 5. Environment closure: functional values in settings_registry, secrets
-  // and infrastructure parsed by loadConfig only.
+  // 5. Environment closure (items 334/335) and settings duplication guard
+  // (decisions 782/783), one pass over api/src.
   const envAllow = new Set([...(baseline.processEnvFiles || []), ...(baseline.processEnvInfraExceptions || [])]);
+  // Measured on main 7391012dc86d, shrink-only: the TS settings_changed
+  // emitter (service + its settings-changed.ts subject/dedupe helper) is
+  // removed by #4522 and direct makeVault construction by the
+  // vaultForConfig carrier; until they merge these exact files are the
+  // baseline, and any new file fails. Delete rows as carriers land.
+  const emitterAllow = new Set(baseline.settingsChangedEmitterFiles || []);
+  const vaultAllow = new Set(baseline.makeVaultFiles || []);
+  const routeOwner = new Map();
   for (const f of apiFiles) {
     const r = rel(f);
-    if (/process\.env\b/.test(read(f)) && !envAllow.has(r)) {
-      failures.push(`new direct process.env reader: ${r}; functional values go through settings_registry, secret/infrastructure values through loadConfig (APP_CONFIG)`);
+    const text = read(f);
+    if (!emitterAllow.has(r) && /automation_emit_event\([^)]*'settings_changed'|emit\w*\(\s*'settings_changed'|settingsChangedDedupe|settingsChangedSubject/.test(text)) {
+      failures.push(`second settings_changed emitter in TypeScript: ${r}; the database trigger on settings/settings_scoped is the one owner (decisions 782/783)`);
+    }
+    if (r !== 'pmis/apps/api/src/integrations/framework/secret-vault.ts' && !vaultAllow.has(r) && /\bmakeVault\s*\(/.test(text)) {
+      failures.push(`direct makeVault construction: ${r}; build the one vault through vaultForConfig (decisions 782/783)`);
+    }
+    if (/process\.env\b/.test(text) && !envAllow.has(r)) {
+      failures.push(`new direct process.env reader: ${r}; functional values go through settings_registry, secret/infrastructure values through loadConfig (APP_CONFIG) (items 334/335, decisions 782/783)`);
+    }
+    if (r.endsWith('.controller.ts')) {
+      for (const cm of text.matchAll(/@Controller\(([^)]*)\)/g)) {
+        const pm = cm[1].match(/path\s*:\s*'([^']*)'|path\s*:\s*"([^"]*)"|'([^']*)'|"([^"]*)"/);
+        const prefix = pm ? (pm[1] ?? pm[2] ?? pm[3] ?? pm[4] ?? '') : '';
+        const rest = text.slice(cm.index + cm[0].length);
+        const next = rest.indexOf('@Controller(');
+        const segment = next === -1 ? rest : rest.slice(0, next);
+        for (const rm of segment.matchAll(/@(Get|Post|Put|Patch|Delete|All)\(\s*(?:'([^']*)'|"([^"]*)"|)/g)) {
+          const route = rm[2] ?? rm[3] ?? '';
+          const full = [prefix, route].filter(Boolean).join('/');
+          const key = `${rm[1].toUpperCase()} /${full}`;
+          const owner = routeOwner.get(key);
+          if (owner && owner !== r) {
+            failures.push(`duplicate controller route ${key}: ${owner} and ${r}; one route, one owner (decisions 782/783)`);
+          } else {
+            routeOwner.set(key, r);
+          }
+        }
+      }
+    }
+  }
+  const sqlMirrors = walk(join(root, 'pmis/db/sql'), ['.sql']);
+  for (const f of [...migrations, ...sqlMirrors]) {
+    const dir = rel(f).split('/').slice(-2)[0] || '';
+    const num = Number(((rel(f).split('/').pop() || '').match(/^(\d+)_/) || (dir.match(/^(\d+)_/) || []))[1] || 0);
+    if (num <= 12730) continue;
+    for (const m of read(f).matchAll(/CREATE TABLE(?: IF NOT EXISTS)?\s+(?:public\.)?"?([a-z0-9_]+)"?/gi)) {
+      if (m[1].endsWith('_settings') && !['settings', 'settings_scoped', 'settings_registry'].includes(m[1])) {
+        failures.push(`new parallel settings table ${m[1]} in ${dir}; declare keys in settings_registry and store through the one settings engine (decisions 782/783)`);
+      }
+    }
+    // Central settings guard (9999996): a guarded key is declared in
+    // settings_registry (guarded = true); a new per-key trigger on settings
+    // is the fragmentation the one central trigger replaced.
+    // 9999998_workspace_external_name merged before the central guard and
+    // recreates its 3 ui.product_name triggers executing the same
+    // settings_guarded_keys function; 9999996 sorts before it, so it cannot
+    // drop them. That one merged migration (and its mirror) is exempt;
+    // every later per-key trigger still fails.
+    const mergedPerKey = rel(f).includes('9999998_workspace_external_name');
+    if (num > 9999996 && !mergedPerKey && /CREATE TRIGGER[^;]*ON\s+(?:public\.)?settings\b[^;]*WHEN\s*\([^)]*\.key\s*=/i.test(read(f))) {
+      failures.push(`new per-key settings guard trigger in ${dir}; declare the key guarded in settings_registry and let the one central trigger enforce it (9999996)`);
     }
   }
 
@@ -228,5 +286,5 @@ if (isMain) {
     for (const f of failures) console.error(`  - ${f}`);
     process.exit(1);
   }
-  console.log('unification guards OK: database door ratchet, single owner, schema-driven screens, PMO facades, environment closure (decision 520, items 334/335)');
+  console.log('unification guards OK: database door ratchet, single owner, schema-driven screens, PMO facades, environment closure, settings duplication guard (decision 520, items 334/335, decisions 782/783)');
 }

@@ -1,0 +1,582 @@
+# arc20-order: 1482
+  /projects:
+    get:
+      tags: [projects]
+      operationId: listProjects
+      summary: Projects the caller belongs to, for the post-login picker and the switcher
+      description: Projects the caller belongs to, for the post-login picker and the switcher
+      responses:
+        '200':
+          description: Permission-filtered project directory with the full Multi Project settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDirectory'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1483
+  /projects/default:
+    put:
+      tags: [projects]
+      operationId: setDefaultProject
+      summary: Make a project the caller belongs to their default
+      description: Make a project the caller belongs to their default
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string, minLength: 1, maxLength: 64 }
+      responses:
+        '200':
+          description: Updated project directory
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDirectory'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2466
+  /projects/{projectId}/register-links:
+    get:
+      tags: [projects]
+      operationId: getProjectRegisterLinks
+      summary: Register records linked to one project (0.15.10602)
+      description: 'Multi-project layer: links bind one current register record entity to the project identity (projects.id; the code is display only). Only registers the caller may view are listed, and only for a project member or System Admin, so a link never widens visibility.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [projects]
+      operationId: postProjectRegisterLink
+      summary: Link one current register record to the project (0.15.10602)
+      description: 'Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_add; a duplicate, a non-current or unknown record, an unknown project, and a record whose site belongs to another project are refused. Adding notifies the System Admins when notify_on_link is on. The answer is the refreshed link list.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [register_key, record_id, reason]
+              properties: {register_key: {type: string, pattern: '^[a-z][a-z0-9_]{0,63}$'}, record_id: {type: string, format: uuid}, note: {type: string, maxLength: 500}, reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '201': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2467
+  /projects/{projectId}/register-links/{linkId}:
+    delete:
+      tags: [projects]
+      operationId: deleteProjectRegisterLink
+      summary: Unlink one record from the project (0.15.10602)
+      description: 'Register-module edit plus project membership (or System Admin), reason, step-up, audited as project_register_link_remove. The link must belong to the project in the path; a link of another project answers 404. The answer is the refreshed link list.'
+      parameters:
+        - {name: projectId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '200': {description: Done., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2602
+  /projects/{id}/governance/effective:
+    get:
+      tags: [governance]
+      summary: Effective governance config for one project with source map (PMO view)
+      description: Resolves Project over Program over Portfolio over Organization and names the source of every effective value.
+      operationId: getProjectGovernanceEffective
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Effective config, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: No PMO view}
+        '422': {description: Validation failed}
+# arc20-order: 2604
+  /projects/{id}/methodology/effective:
+    get:
+      tags: [methodology]
+      summary: Effective methodology config for one project (PMO view)
+      description: Resolves delivery methodology, inherited default and source, board config, handover mode, roles, missing required roles and visible tabs.
+      operationId: getProjectMethodologyEffective
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2605
+  /projects/{id}/methodology:
+    put:
+      tags: [methodology]
+      summary: Save project delivery methodology (PMO edit, reason, step-up, If-Match)
+      description: Sets waterfall, scrum, kanban or hybrid plus board config and handover mode; switching after start follows settings.
+      operationId: putProjectMethodology
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+# arc20-order: 2606
+  /projects/{id}/agile/board:
+    get:
+      tags: [methodology]
+      summary: Agile board, sprints, releases and metrics for one project (PMO view)
+      description: Returns work items, sprints, releases, burndown with ideal line, burnup, cumulative-flow bands, flow metrics, hybrid rollup, velocity, cycle and lead time, and WIP violations (202612302100).
+      operationId: getProjectAgileBoard
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2607
+  /projects/{id}/agile/work-items:
+    post:
+      tags: [methodology]
+      summary: Create an Agile work item (PMO edit, reason, step-up)
+      description: Creates a backlog or board item with optional sprint, release, parent, task and WBS links (same project only, one live item per link); Definition of Ready/Done, Kanban WIP on every configured column, class-of-service rules and sprint capacity apply (202612302100).
+      operationId: postProjectAgileWorkItem
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2608
+  /projects/{id}/agile/work-items/{itemId}:
+    put:
+      tags: [methodology]
+      summary: Save an Agile work item incl. drag-drop move (PMO edit, reason, step-up, If-Match)
+      description: Updates status, board column, rank, sprint, assignee, points and due date; every change appends an immutable event.
+      operationId: putProjectAgileWorkItem
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+# arc20-order: 2609
+  /projects/{id}/agile/sprints:
+    post:
+      tags: [methodology]
+      summary: Create a sprint (PMO edit, reason, step-up)
+      description: Creates a planned or active sprint with goal, dates and capacity; activating requires a Sprint Goal (Scrum/Hybrid) and no other active sprint (202612302100).
+      operationId: postProjectAgileSprint
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2610
+  /projects/{id}/agile/sprints/{sprintId}:
+    put:
+      tags: [methodology]
+      summary: Save or close a sprint (PMO edit, reason, step-up, If-Match)
+      description: Closing snapshots velocity, carries incomplete items over counted with origin sprint kept, and drafts the retrospective (202612302100).
+      operationId: putProjectAgileSprint
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: sprintId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+# arc20-order: 2611
+  /projects/{id}/agile/releases:
+    post:
+      tags: [methodology]
+      summary: Create a release (PMO edit, reason, step-up)
+      description: Creates a release linked to handover record, site and O&M workflow references.
+      operationId: postProjectAgileRelease
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2612
+  /projects/{id}/agile/releases/{releaseId}:
+    put:
+      tags: [methodology]
+      summary: Save or transition a release (PMO edit, reason, step-up, If-Match)
+      description: Ready, released and handed_over transitions enforce Hybrid Fix/Flex tolerance and a real handover/O&M link.
+      operationId: putProjectAgileRelease
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: releaseId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+# arc20-order: 2613
+  /projects/{id}/methodology/roles:
+    post:
+      tags: [methodology]
+      summary: Assign a methodology role (PMO edit, reason, step-up)
+      description: Assigns product owner, scrum master, delivery lead, delivery member, release manager, agile coach, RTE, kanban flow manager or stakeholder by user selection.
+      operationId: postProjectMethodologyRole
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2614
+  /projects/{id}/methodology/roles/{roleId}:
+    delete:
+      tags: [methodology]
+      summary: Remove a methodology role (PMO edit, reason, step-up, If-Match)
+      description: Removes one methodology role assignment with a recorded reason.
+      operationId: deleteProjectMethodologyRole
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: roleId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '412': {description: Stale If-Match}
+        '422': {description: Validation failed}
+        '428': {description: If-Match missing}
+# arc20-order: 2616
+  /projects/{id}/methodology/ai-suggestions:
+    post:
+      tags: [methodology]
+      summary: Local Human-in-the-Loop methodology suggestions (PMO view)
+      description: Opt-in deterministic local suggestions only; can_execute is always false and nothing changes state.
+      operationId: postProjectMethodologyAiSuggestions
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2617
+  /projects/{id}/methodology/absence-coverage:
+    get:
+      tags: [methodology]
+      summary: Methodology role absence coverage (PMO view)
+      description: Reports absent required-role holders and their live absence-delegation cover.
+      operationId: getProjectMethodologyAbsenceCoverage
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2618
+  /projects/{id}/methodology/ai-decisions:
+    post:
+      tags: [methodology]
+      summary: Record a Human-in-the-Loop decision on a local methodology suggestion (PMO edit, reason, step-up)
+      description: Persists accept/reject with the deciding actor and reason and writes the audit row; the suggestion itself never executes (can_execute stays false) (202612302100).
+      operationId: postProjectMethodologyAiDecision
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2619
+  /projects/{id}/agile/flow-metrics:
+    get:
+      tags: [methodology]
+      summary: Agile flow metrics for one project (PMO view)
+      description: Lead/cycle percentiles, throughput by day, WIP by column against limits, aging WIP against per-class SLA, class-of-service breakdown, velocity average/history, active sprint capacity and cumulative-flow bands reconstructed from the immutable event history (202612302100).
+      operationId: getProjectAgileFlowMetrics
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2620
+  /projects/{id}/methodology/hybrid-rollup:
+    get:
+      tags: [methodology]
+      summary: Hybrid two-track weighted auto-rollup for one project (PMO view)
+      description: One project split into stage_gate (WBS nodes and task instances of its sites) and agile (work items) tracks; a linked WBS node or task instance is excluded from the stage_gate track and counted once, weighted, in the agile track. Links are returned by item, by WBS node and by task instance (202612302100).
+      operationId: getProjectMethodologyHybridRollup
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '404': {description: Not found}
+        '422': {description: Validation failed}
+# arc20-order: 2622
+  /projects/{id}/methodology/linkage:
+    get:
+      tags: [methodology]
+      summary: Project methodology linkage (PMO view)
+      description: Ceremonies linked to Connect meetings, outputs with absence cover, PAC/DLP/FAC handover batches, custody transfers, governance anchors and unified decisions.
+      operationId: getProjectMethodologyLinkage
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2623
+  /projects/{id}/methodology/ceremonies:
+    post:
+      tags: [methodology]
+      summary: Link a Connect meeting as a methodology ceremony (PMO edit, reason, step-up)
+      description: Links sprint, Kanban, gate, steering, CCB, release handover or waterfall milestone ceremonies to a scheduled Connect meeting.
+      operationId: postProjectMethodologyCeremony
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2624
+  /projects/{id}/methodology/ceremonies/{linkId}/outputs:
+    post:
+      tags: [methodology]
+      summary: Propose a ceremony output (PMO edit, reason, step-up)
+      description: Proposes a decision, risk, change request or action with owner and due date; it stays proposed until a human confirms it.
+      operationId: postProjectMethodologyCeremonyOutput
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: linkId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2625
+  /projects/{id}/methodology/outputs/{outputId}/confirm:
+    post:
+      tags: [methodology]
+      summary: Human-confirm a ceremony output (PMO edit, reason, step-up, If-Match)
+      description: Explicit human confirmation gate; AI suggestions can never confirm or convert outputs.
+      operationId: postProjectMethodologyOutputConfirm
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: outputId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+# arc20-order: 2626
+  /projects/{id}/methodology/outputs/{outputId}/convert:
+    post:
+      tags: [methodology]
+      summary: Convert a confirmed ceremony output (PMO edit, reason, step-up, If-Match)
+      description: Converts into a meeting decision, risks register entry, CCB change request or owner and due-date task through the one automation outbox.
+      operationId: postProjectMethodologyOutputConvert
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: outputId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+# arc20-order: 2627
+  /projects/{id}/methodology/handover-batches:
+    post:
+      tags: [methodology]
+      summary: Create a PAC, DLP or FAC handover batch (PMO edit, reason, step-up)
+      description: Creates a handover batch over an agile release or stage gate towards O&M.
+      operationId: postProjectMethodologyHandoverBatch
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2628
+  /projects/{id}/methodology/handover-batches/{batchId}:
+    put:
+      tags: [methodology]
+      summary: Save a handover batch (PMO edit, reason, step-up, If-Match)
+      description: Handing over requires every custody transfer accepted and an O&M workflow reference; the linked release flips to handed_over.
+      operationId: putProjectMethodologyHandoverBatch
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}
+# arc20-order: 2629
+  /projects/{id}/methodology/handover-batches/{batchId}/custody:
+    post:
+      tags: [methodology]
+      summary: Create a custody transfer (PMO edit, reason, step-up)
+      description: Records an asset custody transfer inside a handover batch.
+      operationId: postProjectMethodologyCustody
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+# arc20-order: 2630
+  /projects/{id}/methodology/custody/{custodyId}/accept:
+    post:
+      tags: [methodology]
+      summary: Accept a custody transfer (PMO edit, reason, step-up, If-Match)
+      description: Only the receiving custodian or a settings admin accepts, with explicit human confirmation.
+      operationId: postProjectMethodologyCustodyAccept
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: custodyId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {description: Forbidden}
+        '422': {description: Validation failed}
+        '428': {description: If-Match required}

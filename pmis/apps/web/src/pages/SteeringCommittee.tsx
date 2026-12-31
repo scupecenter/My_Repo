@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
+import { ProjectGovernanceTab } from './ProjectGovernanceTab';
 
 const VOTING = ['chair', 'vice_chair', 'member'];
 /**
@@ -107,6 +108,7 @@ export function SteeringCommittee() {
                   <li key={seat}>{t(`projectBoard.seat_${seat}`, seat)}: {b.seats.filter((x) => x.role === seat).length}</li>
                 ))}
               </ul>
+              {b.project_id && <ProjectGovernanceTab projectId={b.project_id} />}
             </div>
           ))}
           <p>{ar ? d.project_board.copilot_template.prompt_ar : d.project_board.copilot_template.prompt_en}</p>

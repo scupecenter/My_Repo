@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { jsonObjectSchema } from '../common/json-value';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -9,8 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbCallService } from '../db/db-call.service';
 import { ClamdScanner } from '../documents/clamav';
-import { makeVault } from '../integrations/framework/secret-vault';
-import { parseEncKey } from '../common/totp';
+import { vaultForConfig } from '../integrations/framework/secret-vault';
 import { MailService } from '../mail/mail.service';
 import { checkWebhookUrl, requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { SupportAccessService } from '../security/support-access.service';
@@ -38,7 +38,7 @@ const ticketBody = z.object({
   title: z.string().trim().min(3).max(300), body: z.string().trim().min(3).max(20000),
   category: z.enum(TICKET_CATEGORIES), priority: z.enum(TICKET_PRIORITIES),
   delivery_mode: z.enum(DELIVERY_MODES).optional(), include_diagnostics: z.boolean().optional(),
-  diagnostics: z.unknown().optional(), reason: reason.optional(),
+  diagnostics: jsonObjectSchema.optional(), reason: reason.optional(),
 }).strict();
 const attachBody = z.object({
   name: z.string().trim().min(1).max(255), content_type: z.string().trim().min(1).max(128),
@@ -79,7 +79,7 @@ export class SupportCentreService {
   private async requireAdmin(): Promise<void> {
     if (!(await this.access.isSystemAdmin())) throw problems.forbidden('action_forbidden', 'Only a System Admin manages support settings.');
   }
-  private vault() { return makeVault(this.config.fileEnc, parseEncKey(this.config.totpEncKey)); }
+  private vault() { return vaultForConfig(this.config); }
 
   async config_(): Promise<Json> {
     await this.door.rows(Prisma.sql`SELECT support_break_glass_sweep()`);
@@ -135,7 +135,7 @@ export class SupportCentreService {
 
   /** Redacted diagnostics preview: exactly what would be attached, shown before the ticket is sent. */
   async diagnosticsPreview(raw: unknown): Promise<Json> {
-    const b = parse(z.object({ diagnostics: z.unknown() }).strict(), raw);
+    const b = parse(z.object({ diagnostics: jsonObjectSchema }).strict(), raw);
     const extra = (await this.setting('support.redact_extra_patterns')) as string[] | null;
     return { diagnostics: redactDiagnostics(b.diagnostics ?? {}, Array.isArray(extra) ? extra : []) as Json };
   }

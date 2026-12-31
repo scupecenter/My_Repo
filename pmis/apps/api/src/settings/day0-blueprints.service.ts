@@ -9,7 +9,7 @@ import { DbDoorService } from '../platform/db-door';
 import {
   SECTOR_BLUEPRINTS, blueprintById, blueprintNeedsRegister, buildBlueprintFlows,
   type BlueprintParams,
-} from './day0-blueprints.catalogue';
+} from '../common/day0-blueprints.catalogue';
 
 const reason = z.string().trim().min(3).max(1000);
 
