@@ -44,6 +44,7 @@ export function PmoStrategies() {
   const save = () => act.mutate({
     method: editing ? "put" : "post",
     path: editing ? `/pmo/strategies/${editing.id}` : "/pmo/strategies",
+    version: editing && typeof editing.row_version === "number" ? editing.row_version : undefined,
     body: { reason: "PMO strategies", ...form, horizon: form.horizon || null },
   }, { onSuccess: () => { toast(t("pmoCore.saved")); setEditing(null); } });
   return (

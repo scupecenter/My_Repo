@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { usePmoFeaturesSettings } from "@/api/pmoFeatures";
@@ -20,7 +20,7 @@ type FieldKind = "text" | "number" | "date" | "select" | "ref" | "check";
 interface Field { name: string; kind: FieldKind; options?: string[]; refs?: string[]; required?: boolean }
 interface Family {
   key: string; list: string; create?: string; fields: Field[];
-  actions?: { key: string; path: (r: BoardRow) => string; body?: (r: BoardRow, reason: string) => Record<string, unknown> }[];
+  actions?: { key: string; path: (r: BoardRow) => string; body?: (r: BoardRow, reason: string, values: Record<string, string>) => Record<string, unknown> }[];
   edit?: (r: BoardRow) => string;
 }
 const R = (refs: string[]): Field => ({ name: refs[0]!, kind: "ref", refs: refs.slice(1), required: true });
@@ -87,8 +87,9 @@ const FAMILIES: Record<PmoControlTab, Family[]> = {
         N("cost_low"), N("cost_likely"), N("cost_high")] },
   ],
   capacity: [
-    { key: "heatmap", list: "/pmo-features/capacity/heatmap", fields: [],
-      actions: [{ key: "compute", path: () => "/pmo-features/capacity/heatmap/compute" }] },
+    { key: "heatmap", list: "/pmo-features/capacity/heatmap", fields: [R(PORT)],
+      actions: [{ key: "compute", path: () => "/pmo-features/capacity/heatmap/compute",
+        body: (_r, reason, values) => ({ reason, portfolio_id: values.portfolio_id ?? "" }) }] },
     { key: "allocations", list: "/pmo-features/capacity/forecasts", create: "/pmo-features/capacity/allocations",
       fields: [R(PORT), R(PROJ), R(USER), D("week_start"), N("hours")] },
     { key: "forecast", list: "/pmo-features/capacity/forecasts", create: "/pmo-features/capacity/forecast",
@@ -168,6 +169,13 @@ const FAMILIES: Record<PmoControlTab, Family[]> = {
   ],
 };
 
+const PORTFOLIO_LISTS = new Set([
+  "/pmo-features/change-boards", "/pmo-features/dependencies/board", "/pmo-features/change-log",
+  "/pmo-features/scenarios", "/pmo-features/monte-carlo/runs", "/pmo-features/capacity/heatmap",
+  "/pmo-features/capacity/forecasts", "/pmo-features/stakeholder-map",
+  "/pmo-features/communication-plans", "/pmo-features/roadmap", "/pmo-features/portal/view",
+]);
+
 function cell(v: unknown): string {
   if (v === null || v === undefined) return "—";
   if (typeof v === "object") return JSON.stringify(v).slice(0, 120);
@@ -177,12 +185,26 @@ function cell(v: unknown): string {
 function FamilyBoard({ tab, fam }: { tab: PmoControlTab; fam: Family }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const list = useBoardList(`${tab}-${fam.key}`, fam.list);
+  const [portfolioId, setPortfolioId] = useState("");
+  const needsPortfolio = PORTFOLIO_LISTS.has(fam.list);
+  const list = useBoardList(`${tab}-${fam.key}-${portfolioId}`,
+    needsPortfolio && portfolioId ? `${fam.list}?portfolio=${portfolioId}` : fam.list,
+    !needsPortfolio || !!portfolioId);
   const act = useBoardAction(`${tab}-${fam.key}`);
   const [values, setValues] = useState<Record<string, string>>({});
   const [reason, setReason] = useState("");
   const [editing, setEditing] = useState<BoardRow | null>(null);
   const rows = useMemo(() => list.data?.items ?? [], [list.data]);
+  // DOM-02: a select's shown default is state from the start, so it is sent.
+  useEffect(() => {
+    setValues((v) => {
+      const next = { ...v };
+      for (const f of fam.fields) {
+        if (f.kind === "select" && next[f.name] === undefined && f.options?.[0]) next[f.name] = f.options[0];
+      }
+      return next;
+    });
+  }, [fam]);
   const cols = useMemo(() => {
     const seen: string[] = [];
     for (const r of rows) for (const k of Object.keys(r)) {
@@ -203,15 +225,30 @@ function FamilyBoard({ tab, fam }: { tab: PmoControlTab; fam: Family }) {
       Object.assign(body, rest, { inputs: [{ project_id, optimistic_days, likely_days, pessimistic_days, cost_low, cost_likely, cost_high }] });
       for (const k of ["project_id", "optimistic_days", "likely_days", "pessimistic_days", "cost_low", "cost_likely", "cost_high"]) delete body[k];
     }
+    // DOM-02: an edit carries the row's required status/lifecycle fields
+    // that the form does not render, plus If-Match from row_version.
+    if (editing) {
+      for (const k of ["status", "lifecycle_stage", "kind", "lag_days", "control_status"]) {
+        if (body[k] === undefined && editing[k] !== undefined && editing[k] !== null) body[k] = editing[k];
+      }
+    }
     const path = editing && fam.edit ? fam.edit(editing) : fam.create;
     if (!path) return;
-    act.mutate({ method: editing ? "put" : "post", path, body },
+    act.mutate({ method: editing ? "put" : "post", path, body,
+      version: editing && typeof editing.row_version === "number" ? editing.row_version : undefined },
       { onSuccess: () => { toast(t("pmoCore.saved")); setValues({}); setEditing(null); } });
   };
   return (
     <section className="card space-y-3 p-4" data-testid={`pmo-control-family-${fam.key}`}>
       <h2 className="font-bold">{t(`pmoCore.family_${fam.key}`)}</h2>
-      {!list.data && <QueryFallback queries={[list]} testid={`pmo-control-loading-${fam.key}`} />}
+      {needsPortfolio && (
+        <label className="block text-sm">{t("pmoTail.portfolio")}
+          <PmoPicker kind="portfolios" value={portfolioId} testId={`pmo-control-portfolio-${fam.key}`}
+            onChange={(v) => { setPortfolioId(v); setValues((x) => ({ ...x, portfolio_id: v })); }} />
+        </label>
+      )}
+      {needsPortfolio && !portfolioId && <p className="text-sm text-mute">{t("pmoCore.empty")}</p>}
+      {(!needsPortfolio || portfolioId) && !list.data && <QueryFallback queries={[list]} testid={`pmo-control-loading-${fam.key}`} />}
       {list.data && rows.length === 0 && <p className="text-sm text-mute">{t("pmoCore.empty")}</p>}
       {rows.length > 0 && (
         <div className="overflow-x-auto"><Table caption={t(`pmoCore.family_${fam.key}`)} className="w-full text-sm">
@@ -228,7 +265,7 @@ function FamilyBoard({ tab, fam }: { tab: PmoControlTab; fam: Family }) {
                   <button key={a.key} type="button" className="btn" disabled={act.isPending}
                     data-testid={`pmo-control-action-${fam.key}-${a.key}`}
                     onClick={() => act.mutate({ method: "post", path: a.path(r),
-                      body: a.body ? a.body(r, reason.trim() || "PMO control") : { reason: reason.trim() || "PMO control" } },
+                      body: a.body ? a.body(r, reason.trim() || "PMO control", values) : { reason: reason.trim() || "PMO control" } },
                       { onSuccess: () => toast(t("pmoCore.saved")) })}>
                     {t(`pmoCore.action_${a.key}`)}
                   </button>))}
@@ -240,7 +277,14 @@ function FamilyBoard({ tab, fam }: { tab: PmoControlTab; fam: Family }) {
         <div className="grid gap-2 sm:grid-cols-3">
           {fam.fields.map((f) => (
             <label key={f.name} className="block text-sm">{t(`pmoCore.field_${f.name}`)}
-              {f.kind === "ref" && pickerKindOf(f.refs) ? (
+              {f.name === "comment_id" ? (
+                <select className="input mt-1 block w-full" value={values[f.name] ?? ""}
+                  data-testid={`pmo-control-field-${fam.key}-${f.name}`}
+                  onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}>
+                  <option value="" />
+                  {rows.map((r) => <option key={String(r.id)} value={String(r.id)}>{String(r.body ?? r.id)}</option>)}
+                </select>
+              ) : f.kind === "ref" && pickerKindOf(f.refs) ? (
                 <PmoPicker kind={pickerKindOf(f.refs)!} value={values[f.name] ?? ""}
                   testId={`pmo-control-field-${fam.key}-${f.name}`}
                   onChange={(v) => setValues({ ...values, [f.name]: v })} />

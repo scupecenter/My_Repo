@@ -25,8 +25,9 @@ function Drawer({ portfolioId, kind }: { portfolioId: string; kind: "members" | 
     if (kind === "projects") {
       const proj = await api.get<Record<string, unknown>>(`/pmo/projects/${pick}`);
       act.mutate({ path: `/pmo/projects/${pick}`, method: "put",
+        version: typeof proj.row_version === "number" ? proj.row_version : undefined,
         body: { reason: "Assign project to portfolio", code: proj.code, name_en: proj.name_en,
-          name_ar: proj.name_ar, status: proj.status ?? "active", portfolio_id: portfolioId } },
+          name_ar: proj.name_ar, status: proj.status ?? "draft", portfolio_id: portfolioId } },
         { onSuccess: () => toast(t("pmoCore.saved")) });
       return;
     }
@@ -86,6 +87,7 @@ export function PmoPortfolioManager() {
   const save = () => act.mutate({
     method: editing ? "put" : "post",
     path: editing ? `/pmo/portfolios/${editing.id}` : "/pmo/portfolios",
+    version: editing && typeof editing.row_version === "number" ? editing.row_version : undefined,
     body: { reason: "Portfolio", ...form },
   }, { onSuccess: () => { toast(t("pmoCore.saved")); setEditing(null); } });
   return (

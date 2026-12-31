@@ -6,6 +6,8 @@ import type { RegisterRecord } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { PmoBusinessCasePanel } from './PmoBusinessCasePanel';
 import { useCreateBenefitReview } from '@/api/pmoTail';
+import { PmoPicker } from '@/components/PmoPicker';
+import type { Row } from '@/api/row';
 
 type BenefitPortfolioGroup = {
   portfolioCode: string;
@@ -30,7 +32,7 @@ export function groupBenefitsByPortfolio(
 ): BenefitPortfolioGroup[] {
   const groups = new Map<string, BenefitPortfolioGroup>();
   for (const r of records) {
-    const d = (r.data ?? {}) as Record<string, unknown>;
+    const d = (r.data ?? {}) as Row;
     const code = str(d.portfolio_code).trim();
     const g = groups.get(code) ?? {
       portfolioCode: code, count: 0, target: 0, realized: 0, atRisk: 0, dueReviews: 0, records: [],
@@ -58,6 +60,8 @@ export function PmoBenefits() {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
   const createReview = useCreateBenefitReview(); const [benefitId, setBenefitId] = useState('');
+  const [realized, setRealized] = useState(0); const [outcome, setOutcome] = useState('');
+  const [nextReview, setNextReview] = useState('');
   const q = useRegisterRecords('benefits_realization',
     { q: '', region_id: '', state: '', record_type: '' });
   const records = useMemo(
@@ -70,10 +74,21 @@ export function PmoBenefits() {
   return (
     <section className="card space-y-4 p-4" data-testid="pmo-benefits-page">
       {/* PMO-20: record a benefit review from the benefits page. */}
-      <div className="flex flex-wrap gap-2" data-testid="benefit-review-create">
-        <input className="input" value={benefitId} onChange={(e) => setBenefitId(e.target.value)} placeholder={t('pmoTail.benefit_reviews')} />
-        <button type="button" className="btn btn-accent" disabled={!benefitId.trim()}
-          onClick={() => createReview.mutate({ benefit_id: benefitId, reviewed_on: today, reason: 'Benefit review' })}>{t('pmoTail.add')}</button>
+      <div className="grid gap-2 sm:grid-cols-4" data-testid="benefit-review-create">
+        <label className="block text-sm">{t('pmoTail.benefit')}
+          <PmoPicker kind="benefits" value={benefitId} onChange={setBenefitId} testId="benefit-review-benefit" /></label>
+        <label className="block text-sm">{t('pmoTail.realized_value')}
+          <input type="number" min={0} className="input mt-1 block w-full" data-testid="benefit-review-realized"
+            value={realized} onChange={(e) => setRealized(Number(e.target.value))} /></label>
+        <label className="block text-sm">{t('pmoTail.outcome')}
+          <input className="input mt-1 block w-full" data-testid="benefit-review-outcome"
+            value={outcome} onChange={(e) => setOutcome(e.target.value)} /></label>
+        <label className="block text-sm">{t('pmoTail.next_review_date')}
+          <input type="date" className="input mt-1 block w-full" data-testid="benefit-review-next"
+            value={nextReview} onChange={(e) => setNextReview(e.target.value)} /></label>
+        <button type="button" className="btn btn-accent self-end" disabled={!benefitId || !outcome.trim()}
+          onClick={() => createReview.mutate({ benefit_id: benefitId, realized_value: realized,
+            outcome, next_review_date: nextReview || null, reason: 'Benefit review' })}>{t('pmoTail.add')}</button>
       </div>
       <div>
         <h1 className="font-bold">{t('pmoBenefits.title')}</h1>
@@ -103,7 +118,7 @@ export function PmoBenefits() {
           </h2>
           <ul className="mt-1 space-y-1">
             {g.records.map((r) => {
-              const d = (r.data ?? {}) as Record<string, unknown>;
+              const d = (r.data ?? {}) as Row;
               return (
                 <li key={r.id} className="text-sm" data-testid={`pmo-benefits-record-${r.id}`}>
                   <Link className="font-semibold underline"

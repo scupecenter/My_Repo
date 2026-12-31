@@ -41,7 +41,7 @@ export function PmoInitiation() {
   const [params] = useSearchParams();
   const boards = useChangeBoards(); const createBoard = useCreateChangeBoard();
   const templates = useWbsTemplates();
-  const [boardName, setBoardName] = useState('');
+  const [boardName, setBoardName] = useState(''); const [boardCode, setBoardCode] = useState('');
   const [portfolioId, setPortfolioId] = useState('');
   const [projectId, setProjectId] = useState(params.get('project') ?? '');
   const [boardId, setBoardId] = useState('');
@@ -111,8 +111,9 @@ export function PmoInitiation() {
             {(boards.data?.items ?? []).map((b) => <option key={String(b.id)} value={String(b.id)}>{String(b.name_en ?? b.id)}</option>)}
           </select>
           <input className="input" data-testid="board-name" value={boardName} onChange={(e) => setBoardName(e.target.value)} placeholder={t('pmoTail.add')} />
-          <button type="button" className="btn" data-testid="board-create" disabled={!boardName.trim()}
-            onClick={() => createBoard.mutate({ name_en: boardName, name_ar: boardName, reason: 'Create change board' })}>{t('pmoTail.add')}</button>
+          <input className="input" data-testid="board-code" value={boardCode} onChange={(e) => setBoardCode(e.target.value)} placeholder={t('pmoTail.template_code')} />
+          <button type="button" className="btn" data-testid="board-create" disabled={!boardName.trim() || !boardCode.trim() || !portfolioId}
+            onClick={() => createBoard.mutate({ portfolio_id: portfolioId, code: boardCode, name_en: boardName, name_ar: boardName, reason: 'Create change board' })}>{t('pmoTail.add')}</button>
           <span className="text-sm text-mute" data-testid="wbs-template-count">{t('pmoTail.templates')}: {templates.data?.items.length ?? 0}</span>
         </div>
         <label>{t('pmo_initiation.portfolio_id')}

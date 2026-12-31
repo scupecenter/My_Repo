@@ -10,8 +10,9 @@ type Body = Record<string, unknown>;
 function useAct(invalidate: string[] = []) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (i: { method?: "post" | "put"; path: string; body: Body }) =>
-      i.method === "put" ? api.put(i.path, { body: i.body }) : api.post(i.path, { body: i.body }),
+    // DOM-02: a PUT carries If-Match from the edited row's row_version.
+    mutationFn: (i: { method?: "post" | "put"; path: string; body: Body; version?: number }) =>
+      i.method === "put" ? api.put(i.path, { body: i.body, version: i.version }) : api.post(i.path, { body: i.body }),
     onSettled: () => { for (const k of [KEY, ...invalidate]) qc.invalidateQueries({ queryKey: [k] }); },
   });
 }

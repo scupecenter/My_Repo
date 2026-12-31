@@ -33,9 +33,10 @@ export const useBoardList = (family: string, path: string, enabled = true) =>
 export function useBoardAction(family: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { method: "post" | "put"; path: string; body: Record<string, unknown> }) =>
+    // DOM-02: a PUT carries If-Match from the edited row's row_version.
+    mutationFn: (input: { method: "post" | "put"; path: string; body: Record<string, unknown>; version?: number }) =>
       input.method === "put"
-        ? api.put(input.path, { body: input.body })
+        ? api.put(input.path, { body: input.body, version: input.version })
         : api.post(input.path, { body: input.body }),
     onSettled: () => qc.invalidateQueries({ queryKey: [KEY, family] }),
   });
