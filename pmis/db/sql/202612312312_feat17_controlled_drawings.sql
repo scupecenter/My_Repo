@@ -137,6 +137,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: documents door, audited.
 DECLARE v record;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.documents_control_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF NOT EXISTS (SELECT 1 FROM public.drawing_suitability_codes
@@ -192,6 +197,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: documents door, audited.
 DECLARE v_id uuid; item jsonb; party jsonb;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.documents_control_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.transmittals (code, title, purpose, state, due_at, created_by)
@@ -245,6 +255,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: documents approve door, audited.
 DECLARE f record; v_open int; v_parties jsonb; v_transmittal jsonb;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.documents_control_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT df.*, ds.site_id INTO f FROM public.document_files df
@@ -300,6 +315,11 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: contractor portal / documents door, audited.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.documents_control_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   UPDATE public.transmittal_receipts SET
@@ -322,6 +342,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: documents door, audited.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.documents_control_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.drawing_rfis (code, file_id, slot_id, question, state, raised_by, closed_at)
@@ -380,7 +405,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -403,6 +428,9 @@ ON CONFLICT (key) DO NOTHING;
 DO $$ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['documents_control_cfg()','documents_control_gate(boolean)','drawing_revise(uuid,jsonb,text)','drawing_file_json(uuid)','transmittal_create(jsonb,text)','transmittal_json(uuid)','drawing_issue(uuid,jsonb,text)','transmittal_acknowledge(uuid,jsonb,text)','drawing_rfi_save(jsonb,text)','drawing_register_json(uuid,boolean)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
