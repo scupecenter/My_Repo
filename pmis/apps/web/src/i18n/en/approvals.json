@@ -41,6 +41,14 @@
     "bulk_issues": "Not done",
     "bulk_skipped": "Skipped",
     "bulk_failed": "Failed",
-    "bucket": "Bucket"
+    "bucket": "Bucket",
+    "portal_title": "Contractor date proposals",
+    "portal_forecast": "Forecast {{from}} → {{to}}",
+    "portal_note": "Note (required to reject)",
+    "portal_accept": "Accept",
+    "portal_reject": "Reject",
+    "portal_reject_reason": "A rejection needs a reason of at least 3 characters.",
+    "portal_decided": "Proposal decided.",
+    "portal_sla": "Waiting {{hours}}h (past SLA)"
   }
 }

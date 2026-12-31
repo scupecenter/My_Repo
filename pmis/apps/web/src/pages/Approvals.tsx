@@ -26,6 +26,7 @@ import { useToast } from '@/components/Toast';
 import { taskErrorMessage } from '@/lib/taskErrors';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Select } from '@/components/ui/Select';
+import { PortalProposals } from '@/components/PortalProposals';
 
 const TABS = ['all', 'review', 'approve'] as const;
 const COLOURS = ['red', 'amber', 'green'] as const;
@@ -106,6 +107,7 @@ export function Approvals() {
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold">{t('approvals.title')}</h1><span className="ms-auto"><ScreenSettingsLink screen="approvals" /></span></div>
       <p className="mb-4 text-mute">{t('approvals.subtitle')}</p>
       <StandInPrompt waiting={list.data?.counts?.total ?? items.length} />
+      <PortalProposals />
       {/* W8: the shared toolbar (a master-detail list: no column chooser; the Display options apply to the list) */}
       <TableToolbar testid="approvals-toolbar" kind="list"
         views={<SavedViews screen="approvals" value={{ tab, q, colours: colours.join(','), stale: stale ? 'true' : '', ...(advTree ? { advanced: advTree } : {}) }} empty={VIEW_EMPTY} table={tbl}
