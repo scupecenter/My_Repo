@@ -191,6 +191,7 @@
     "origin_wh_auto": "Created by warehouse shortage",
     "chain_note": "Every saved write emits its own event; a record created by a rule starts the next chain step, bounded by hop depth.",
     "run_log_failed_first": "Failed actions first; retry re-queues the event exactly once.",
-    "core_audit_note": "Every executed action writes one audit row naming the rule and the job."
+    "core_audit_note": "Every executed action writes one audit row naming the rule and the job.",
+    "kill_switch_jobs_note": "Stop all: background jobs still finish; no automation writes a record while the switch is on."
   }
 }
