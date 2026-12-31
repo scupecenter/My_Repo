@@ -134,3 +134,40 @@ describe('LINK-15 automation end-to-end (real DB)', () => {
     expect(failed.rows).toEqual([]);
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('LINK-15 execution proof as sham_app', () => {
+  it('automation activation door executes as sham_app admin; anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, { mfa: true, stepupUntil: new Date(Date.now() + 600_000) });
+      const activated = await asApp(async () => (await execDb.query(
+        `SELECT admin_automation_activate('full', 'LINK-15 sham_app exec') AS j`)).rows[0].j);
+      expect(activated).toBeTruthy();
+      const status = await asApp(async () => (await execDb.query(
+        `SELECT automation_activation_status() AS j`)).rows[0].j);
+      expect(JSON.stringify(status)).toContain('full');
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT admin_automation_activate('full', 'LINK-15 anon')`), /admin|actor|privilege|forbidden/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
