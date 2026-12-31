@@ -24,7 +24,7 @@ import { Pmo14ReadinessController } from '../pmo14/pmo14-readiness.controller';
 import { Pmo14ReadinessService } from '../pmo14/pmo14-readiness.service';
 import { SalesReadinessController } from '../sales-readiness/sales-readiness.controller';
 import { SalesReadinessService } from '../sales-readiness/sales-readiness.service';
-import { PmoRiskAppetiteController, PmoRiskController, PmoRiskResponseController } from '../pmo-risk/pmo-risk.controller';
+import { ContinuityController, PmoRiskAppetiteController, PmoRiskController, PmoRiskResponseController } from '../pmo-risk/pmo-risk.controller';
 import { PmoRiskService } from '../pmo-risk/pmo-risk.service';
 import { PmoPredictiveController } from '../pmo-predictive/pmo-predictive.controller';
 import { PmoPredictiveService } from '../pmo-predictive/pmo-predictive.service';
@@ -52,6 +52,6 @@ export const PMO_BUNDLE_PROVIDERS = [
 export const PMO_EXPORTS_CONTROLLERS = [PmoExportsController];
 export const PMO_EXPORTS_PROVIDERS = [PmoExportsService, PmoExportKinds];
 export const PMO_RISK_CONTROLLERS = [
-  PmoRiskController, PmoRiskResponseController, PmoRiskAppetiteController, PmoPredictiveController,
+  PmoRiskController, PmoRiskResponseController, PmoRiskAppetiteController, ContinuityController, PmoPredictiveController,
 ];
 export const PMO_RISK_PROVIDERS = [PmoRiskService, PmoPredictiveService];

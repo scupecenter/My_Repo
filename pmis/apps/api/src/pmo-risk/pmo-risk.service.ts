@@ -793,4 +793,37 @@ export class PmoRiskService {
     return result;
   }
 
+  // ---- FEAT-22: business continuity plans, exercises and drills ----
+  private continuityBody(raw: unknown): [string, string] {
+    const b = (raw ?? {}) as Record<string, unknown>;
+    const reason = String(b.reason ?? '');
+    if (reason.trim().length < 3) {
+      throw new ProblemException(422, 'validation_failed',
+        { detail: 'A reason of at least 3 characters is required.' });
+    }
+    const { reason: _reason, ...payload } = b;
+    return [JSON.stringify(payload), reason];
+  }
+  async continuityDashboard(auth: AuthContext, service?: string, siteId?: string) {
+    await this.access.requireModuleView(auth, 'risks');
+    return this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.continuity_dashboard_json(
+        ${service ?? null}::text, ${siteId ?? null}::uuid) AS result`);
+  }
+  async continuitySave(auth: AuthContext, kind: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'risks');
+    const [payload, reason] = this.continuityBody(raw);
+    const fn = { plans: 'continuity_plan_save', exercises: 'continuity_exercise_save',
+      'restore-drills': 'continuity_restore_drill_record' }[kind];
+    if (!fn) throw new ProblemException(404, 'not_found', { detail: 'Unknown continuity register.' });
+    return this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT ${Prisma.raw(fn)}(${payload}::jsonb, ${reason}::text) AS result`);
+  }
+  async continuityActivate(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'risks');
+    const [payload, reason] = this.continuityBody(raw);
+    return this.door.rawDoorResult<unknown>(Prisma.sql`
+      SELECT public.continuity_plan_activate(
+        ${id}::uuid, ${payload}::jsonb, ${reason}::text) AS result`);
+  }
 }
