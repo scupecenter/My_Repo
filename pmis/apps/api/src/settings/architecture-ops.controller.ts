@@ -30,6 +30,15 @@ export class ArchitectureOpsController {
     return this.svc.partitionMaintain(auth);
   }
 
+  @Get('settings/system-health/pr-carriers')
+  prCarriers(): Promise<Record<string, unknown>> { return this.svc.prCarrierDashboard(); }
+
+  @Post('settings/system-health/pr-carriers/plan')
+  @HttpCode(200)
+  prCarrierPlan(@Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.prCarrierPlan(body);
+  }
+
   @Get('settings/siem-export')
   siemState(): Promise<Record<string, unknown>> { return this.svc.siemState(); }
 

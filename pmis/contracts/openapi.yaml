@@ -76653,6 +76653,20 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /settings/system-health/pr-carriers:
+    get:
+      operationId: getPrCarrierPlan
+      summary: MRG-01 saved carrier-plan runs and latest items
+      responses:
+        '200': { description: Carrier plan state. }
+  /settings/system-health/pr-carriers/plan:
+    post:
+      operationId: planPrCarriers
+      summary: MRG-01 classify measured open PRs into area carriers, optionally save
+      responses:
+        '200': { description: Carrier plan with projected open count. }
+        '422': { description: A close lacks owner approval or content check. }
+
 components:
   securitySchemes:
     cookieAuth:

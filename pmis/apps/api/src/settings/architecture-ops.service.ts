@@ -16,6 +16,7 @@ import { TickingJobService } from '../platform/ticking-job.service';
 import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
+import { planCarriers, type PrState } from './pr-carrier-plan';
 import { containsPrivateKeyMaterial, isCacheGroup, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
 
 type Json = Record<string, unknown>;
@@ -310,6 +311,22 @@ export class ArchitectureOpsService extends TickingJobService {
       signing: 'pmis/tools/vendor/sign-release.sh release',
       trust_bundle: 'pmis/tools/install/trust-bundle.json (public keys only: key_id, status active|retired|revoked, not_before, expires_at)',
       verification: 'pmis/tools/install/verify-update-package.sh (offline, fail-closed, anti-rollback)' };
+  }
+
+  /** MRG-01: classify the measured open-PR state into area carriers and store the plan. */
+  async prCarrierPlan(raw: unknown): Promise<Json> {
+    await this.requireAdmin();
+    const body = (raw ?? {}) as { prs?: PrState[]; reason?: string; save?: boolean };
+    const plan = planCarriers(Array.isArray(body.prs) ? body.prs : []);
+    if (!body.save) return plan as unknown as Json;
+    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT pr_carrier_plan_save(${JSON.stringify(plan)}::jsonb, ${body.reason ?? ''}::text) AS r`);
+    return { ...plan, saved: rows[0]?.r ?? null } as unknown as Json;
+  }
+
+  async prCarrierDashboard(): Promise<Json> {
+    await this.requireAdmin();
+    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT pr_carrier_dashboard_json() AS r`);
+    return rows[0]?.r ?? {};
   }
 
   async saveReleaseSigning(auth: AuthContext, raw: unknown): Promise<Json> {
