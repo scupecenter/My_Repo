@@ -122,7 +122,7 @@ describe('CW forms: DN and RN print their warehouse movement', () => {
     expect(p.body.html).toContain(`Outdoor cabinet ${TAG} cw_dn`);
     const g = await flow.e.api.call('post', `/library/forms/${DN}/generate`, { site_id: flow.site.id });
     expect(g.status, JSON.stringify(g.body)).toBe(201);
-    const year = new Date().getFullYear();
+    const year = '\\d{4}'; // numbering year is the database clock year; at a year boundary it may differ from the runner clock
     expect(g.body.number).toMatch(new RegExp(`^DN-CW-WM-${year}-\\d{4}$`));
     const after = await auditAfter(g.body.id);
     expect(after).toMatchObject({ form_kind: 'dn', movement_id: mv, dlp_override: false });
@@ -139,7 +139,7 @@ describe('CW forms: DN and RN print their warehouse movement', () => {
     expect(p.body.html).toContain(flow.e.user.name ?? '');
     const g = await flow.e.api.call('post', `/library/forms/${RN}/generate`, { site_id: flow.site.id });
     expect(g.status).toBe(201);
-    expect(g.body.number).toMatch(new RegExp(`^RN-CW-WM-${new Date().getFullYear()}-\\d{4}$`));
+    expect(g.body.number).toMatch(new RegExp(`^RN-CW-WM-\\d{4}-\\d{4}$`));
   });
 });
 
@@ -163,7 +163,7 @@ describe('CW forms: the PAC and the FAC guards', () => {
     await db.query(`UPDATE snags SET status = 'closed', closed_at = now(), closed_by = $2 WHERE id = $1`, [snag.id, admin.user.id]);
     const g = await flow.e.api.call('post', `/library/forms/${PAC}/generate`, { site_id: flow.site.id });
     expect(g.status, JSON.stringify(g.body)).toBe(201);
-    expect(g.body.number).toMatch(new RegExp(`^PAC-CW-WM-${new Date().getFullYear()}-\\d{4}$`));
+    expect(g.body.number).toMatch(new RegExp(`^PAC-CW-WM-\\d{4}-\\d{4}$`));
     const data = (await db.query('SELECT data FROM library_generated_docs WHERE id = $1', [g.body.id])).rows[0].data;
     expect(data.pac.dlp_duration).toBe('3 months');
     expect(data.pac.dlp_start <= data.pac.dlp_expiry).toBe(true);
