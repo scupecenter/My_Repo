@@ -42,6 +42,12 @@ const decideSchema = z.object({
   funding_amount: z.number().min(0).max(1_000_000_000_000).nullable().optional(),
   reason,
   governance_decision_id: uuidSchema.nullable().optional(),
+  // DOM-15: accept choices the born project carries.
+  project_manager_id: uuidSchema.nullable().optional(),
+  project_type: z.enum(['delivery', 'program', 'operations', 'strategic']).nullable().optional(),
+  go_live_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  portfolio_id: uuidSchema.nullable().optional(),
+  funding_currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(),
 }).strict();
 const withdrawSchema = z.object({ reason: z.string().trim().max(1000).optional() }).strict();
 const scenarioSchema = z.object({
@@ -175,7 +181,10 @@ export class PmoDemandService {
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     await this.db.tx.$queryRaw(Prisma.sql`
-      SELECT pmo_demand_decide(${id}::uuid, ${b.decision}::text, ${b.funding_amount ?? null}::numeric, ${b.reason}::text, ${version}::int, ${b.governance_decision_id ?? null}::uuid)`);
+      SELECT pmo_demand_decide(${id}::uuid, ${b.decision}::text, ${b.funding_amount ?? null}::numeric, ${b.reason}::text, ${version}::int, ${b.governance_decision_id ?? null}::uuid, ${JSON.stringify({
+        project_manager_id: b.project_manager_id ?? null, project_type: b.project_type ?? null,
+        go_live_date: b.go_live_date ?? null, portfolio_id: b.portfolio_id ?? null,
+        funding_currency: b.funding_currency ?? null })}::jsonb)`);
     return this.one(auth, id);
   }
 

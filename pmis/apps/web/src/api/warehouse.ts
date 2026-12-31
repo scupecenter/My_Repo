@@ -22,6 +22,31 @@ export function useReceive() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); void qc.invalidateQueries({ queryKey: ['wh-lots'] }); },
   });
 }
+export interface WhLocations { items: Record<string, unknown>[]; levels: Record<string, unknown>[]; transfers: Record<string, unknown>[]; reservations: Record<string, unknown>[] }
+export const useWhLocations = () => useQuery({ queryKey: ['wh-locations'], queryFn: () => api.get<WhLocations>('/warehouse/locations') });
+function useWhMutation<V>(fn: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-locations'] }); void qc.invalidateQueries({ queryKey: ['wh-stock'] }); } });
+}
+export const useSaveWhLocation = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/locations', { body: v }));
+export const useCreateTransfer = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/transfers', { body: v }));
+export const useTransferTransition = () => useWhMutation((v: { id: string; to: string; reason: string }) =>
+  api.post(`/warehouse/transfers/${v.id}/transition`, { body: { to: v.to, reason: v.reason } }));
+export const useCreateReservation = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/reservations', { body: v }));
+export const useSetReorder = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/reorder-levels', { body: v }));
+/** DOM-24: cancel a pending movement with its If-Match version. */
+export function useCancelMovement() {
+  const qc = useQueryClient();
+  return useMutation<StockMovement, ApiError, { id: string; version: number; reason: string }>({
+    mutationFn: (v) => api.post<StockMovement>(`/warehouse/movements/${v.id}/cancel`, {
+      body: { reason: v.reason }, version: v.version,
+    }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['wh-movements'] });
+      void qc.invalidateQueries({ queryKey: ['wh-stock'] });
+    },
+  });
+}
 export const useMovements = (status: string, filter?: string) =>
   useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
 /** GET /warehouse/materials-flow (contract 0.15.1067): BOQ, received, issued, returned, installed per item, read only. */
@@ -116,10 +141,13 @@ export function useSavePacSettings() {
 }
 
 /** A new Warehouse document by hand (POST /warehouse/movements): the server checks the type, the site, the quantities and who may create; it waits for the normal approval. */
+export const ADJUST_REASONS = ['count difference', 'damage', 'loss', 'correction', 'opening', 'other'] as const;
+export type AdjustReason = (typeof ADJUST_REASONS)[number];
+export const RETURN_REASONS = ['Faulty or Damaged', 'Relocation', 'Cancellation', 'Other', 'Dismantle'] as const;
 export type MovementType = 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn' | 'pl' | 'open' | 'adj';
 export type NewMovementBody = {
   record_type: MovementType; site_id?: string; doc_no?: string; doc_date?: string; condition?: 'Good' | 'Faulty' | 'Damaged';
-  reason?: string; remark?: string; procurement_order_id?: string;
+  reason?: string; adjust_reason?: AdjustReason; remark?: string; procurement_order_id?: string;
   lines: { item_id: string; qty: number; qty_approved?: number; condition?: 'Good' | 'Faulty' | 'Damaged'; serials?: string[] }[];
 };
 export function useCreateMovement() {
@@ -128,4 +156,33 @@ export function useCreateMovement() {
     mutationFn: (body) => api.post<StockMovement>('/warehouse/movements', { body }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); },
   });
+}
+
+// DOM-22 stocktake session hooks.
+export interface StocktakeLine { item_id: string; item_code: string; item_name: string; uom?: string;
+  book_qty: number | null; counted_qty: number | null; recount_qty: number | null;
+  variance: number | null; needs_recount: boolean }
+export interface Stocktake { id: string; site_id: string | null; blind: boolean; tolerance: number;
+  state: string; adjust_reason: string; movement_id: string | null; lines: StocktakeLine[] }
+export const useStocktakes = () => useQuery({ queryKey: ['wh-stocktakes'],
+  queryFn: () => api.get<{ items: Stocktake[] }>('/warehouse/stocktakes') });
+export function useStartStocktake() {
+  const qc = useQueryClient();
+  return useMutation<Stocktake, ApiError, { site_id?: string; blind: boolean; tolerance: number;
+    adjust_reason: AdjustReason; remark?: string; reason: string }>({
+    mutationFn: (body) => api.post<Stocktake>('/warehouse/stocktakes', { body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['wh-stocktakes'] }) });
+}
+export function useRecordStocktake() {
+  const qc = useQueryClient();
+  return useMutation<Stocktake, ApiError, { id: string; lines: { item_id: string; counted_qty: number }[] }>({
+    mutationFn: ({ id, lines }) => api.post<Stocktake>(`/warehouse/stocktakes/${id}/counts`, { body: { lines } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['wh-stocktakes'] }) });
+}
+export function useApproveStocktake() {
+  const qc = useQueryClient();
+  return useMutation<Stocktake, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post<Stocktake>(`/warehouse/stocktakes/${id}/approve`, { body: { reason } }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stocktakes'] });
+      void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); } });
 }

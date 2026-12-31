@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarClock, Eye, Inbox } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Eye, Inbox, TowerControl } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useMyDay } from '@/api/myDay';
@@ -31,14 +31,19 @@ export function MyDayStrip() {
           <b className={`text-lg ${tone}`}>{n}</b>
         </Link>
       ))}
-      {/* PMO-20: benefit reviews due + my overdue risk responses, live sources. */}
+      {/* DOM-19: my due reviews, my overdue risk responses, my tower
+          exceptions; on error show not available, never 0. */}
       <Link to="/pmo/benefits" data-testid="my-day-benefit-reviews" className="card flex items-center gap-2 p-3 hover:bg-hover">
         <CalendarClock size={18} aria-hidden /><span className="min-w-0 flex-1 truncate text-sm">{t('pmoTail.benefit_reviews')}</span>
-        <b className="text-lg">{Array.isArray((pmo.data?.benefit_reviews as { items?: unknown[] })?.items) ? ((pmo.data?.benefit_reviews as { items: unknown[] }).items.length) : 0}</b>
+        <b className="text-lg">{pmo.isError || !pmo.data ? t('pmoTail.not_available') : ((pmo.data.benefit_reviews as { count?: number })?.count ?? 0)}</b>
       </Link>
       <Link to="/pmo/risks" data-testid="my-day-risk-escalations" className="card flex items-center gap-2 p-3 hover:bg-hover">
         <AlertTriangle size={18} aria-hidden /><span className="min-w-0 flex-1 truncate text-sm">{t('pmoTail.risk_escalations')}</span>
-        <b className="text-lg">{Array.isArray(pmo.data?.risk_escalations) ? (pmo.data.risk_escalations as unknown[]).length : 0}</b>
+        <b className="text-lg">{pmo.isError || !pmo.data ? t('pmoTail.not_available') : (pmo.data.risk_count as number ?? 0)}</b>
+      </Link>
+      <Link to="/pmo/control" data-testid="my-day-tower-exceptions" className="card flex items-center gap-2 p-3 hover:bg-hover">
+        <TowerControl size={18} aria-hidden /><span className="min-w-0 flex-1 truncate text-sm">{t('pmoTail.tower_exceptions')}</span>
+        <b className="text-lg">{pmo.isError || !pmo.data ? t('pmoTail.not_available') : (pmo.data.tower_count as number ?? 0)}</b>
       </Link>
     </nav>
   );

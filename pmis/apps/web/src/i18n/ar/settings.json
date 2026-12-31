@@ -387,7 +387,11 @@
     "section_integration_identities": "الهويات",
     "section_integration_ownership": "الملكية",
     "section_integration_mapping": "التعيين",
-    "section_screens_marketplace": "سوق الإضافات"
+    "section_screens_marketplace": "سوق الإضافات",
+    "activation_centre": "مركز التفعيل",
+    "activation_centre_note": "تشغيل الوحدات والميزات مع جاهزيتها.",
+    "module_settings": "إعدادات الوحدات",
+    "module_settings_note": "إعدادات كل وحدة في مكان واحد."
   },
   "settings.section_pmo_cycle": "دورة PMO",
   "settings.section_pmo_methodology-agile": "المنهجية والأجايل",

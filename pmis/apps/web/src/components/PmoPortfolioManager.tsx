@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { usePmoPortfolios, usePmoSettings } from "@/api/pmoFoundation";
-import { refOptions, usePmoRefs, type BoardRow } from "@/api/pmoFeatureBoards";
+import type { BoardRow } from "@/api/pmoFeatureBoards";
+import { PmoPicker } from "@/components/PmoPicker";
 import { usePmoCoreAction, usePmoCoreList } from "@/api/pmoCore";
 import { api } from "@/api/client";
 import { errText } from "@/components/FormDialog";
@@ -14,20 +15,19 @@ import { useToast } from "@/components/Toast";
 function Drawer({ portfolioId, kind }: { portfolioId: string; kind: "members" | "board" | "projects" }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const refs = usePmoRefs();
   const act = usePmoCoreAction();
   const path = kind === "projects" ? `/pmo/portfolios/${portfolioId}/projects`
     : `/pmo/portfolios/${portfolioId}/${kind}`;
   const list = usePmoCoreList(path);
   const [pick, setPick] = useState("");
   const [level, setLevel] = useState("viewer");
-  const options = kind === "projects" ? refOptions(refs.data, "projects") : refOptions(refs.data, "users", "members");
   const add = async () => {
     if (kind === "projects") {
       const proj = await api.get<Record<string, unknown>>(`/pmo/projects/${pick}`);
       act.mutate({ path: `/pmo/projects/${pick}`, method: "put",
+        version: typeof proj.row_version === "number" ? proj.row_version : undefined,
         body: { reason: "Assign project to portfolio", code: proj.code, name_en: proj.name_en,
-          name_ar: proj.name_ar, status: proj.status ?? "active", portfolio_id: portfolioId } },
+          name_ar: proj.name_ar, status: proj.status ?? "draft", portfolio_id: portfolioId } },
         { onSuccess: () => toast(t("pmoCore.saved")) });
       return;
     }
@@ -53,9 +53,7 @@ function Drawer({ portfolioId, kind }: { portfolioId: string; kind: "members" | 
       </ul>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-sm">{t(kind === "projects" ? "pmoCore.field_project_id" : "pmoCore.field_user_id")}
-          <select className="input ms-1" value={pick} onChange={(e) => setPick(e.target.value)}>
-            <option value="" />{options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select></label>
+          <PmoPicker kind={kind === "projects" ? "projects" : "users"} value={pick} onChange={setPick} /></label>
         {kind !== "projects" && (
           <select className="input" value={level} onChange={(e) => setLevel(e.target.value)}>
             {(kind === "members" ? ["executive", "pmo", "delivery", "operator", "viewer"]
@@ -89,6 +87,7 @@ export function PmoPortfolioManager() {
   const save = () => act.mutate({
     method: editing ? "put" : "post",
     path: editing ? `/pmo/portfolios/${editing.id}` : "/pmo/portfolios",
+    version: editing && typeof editing.row_version === "number" ? editing.row_version : undefined,
     body: { reason: "Portfolio", ...form },
   }, { onSuccess: () => { toast(t("pmoCore.saved")); setEditing(null); } });
   return (

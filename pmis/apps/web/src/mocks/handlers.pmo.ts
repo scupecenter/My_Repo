@@ -201,6 +201,27 @@ const projectLinkList = (projectId: string) => ({
 const linkReason = (b: LinkRow) => (typeof b.reason === "string" && b.reason.trim().length >= 3 ? null : problem(422, "validation_failed", "A reason of 3 to 1000 characters."));
 
 export const pmoHandlers = [
+  // DOM-01: picker records in the /pmo/pickers contract shape, derived from
+  // the same seeded portfolios/projects/sites above (search + kinds honoured).
+  http.get(`${B}/pmo/pickers`, ({ request }) => {
+    const url = new URL(request.url);
+    const kinds = (url.searchParams.get("kinds") ?? "").split(",").filter(Boolean);
+    const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+    const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? 50) || 50, 1), 50);
+    type Row = { id: string; code: string | null; name_en: string | null; name_ar: string | null };
+    const all: Record<string, Row[]> = {
+      portfolios: portfolios.map((p) => ({ id: p.id, code: p.code, name_en: p.name_en, name_ar: p.name_ar })),
+      projects: projects.map((p) => ({ id: p.id, code: p.code, name_en: p.name_en, name_ar: p.name_ar })),
+      sites: projects.flatMap((p) => p.sites.map((s) => ({ id: s.site_id, code: s.site_code, name_en: s.name, name_ar: null }))),
+      programmes: [], users: [], goals: [], benefits: [], boards: [], documents: [], risks: [],
+    };
+    const out: Record<string, Row[]> = {};
+    for (const k of kinds.length ? kinds : Object.keys(all)) {
+      out[k] = (all[k] ?? []).filter((r) => !q
+        || [r.code, r.name_en, r.name_ar].some((v) => (v ?? "").toLowerCase().includes(q))).slice(0, limit);
+    }
+    return HttpResponse.json(out);
+  }),
   http.get(`${B}/pmo/portfolios`, () => HttpResponse.json({ portfolios })),
   http.post(`${B}/pmo/portfolios`, async ({ request }) => {
     const b = (await request.json()) as { code: string; name_en: string; name_ar?: string | null; reason?: string };

@@ -179,6 +179,16 @@ jobs:
         working-directory: pmis/apps/api
         run: npm run build
 
+      # DOM-18: the three checks that never ran now run on every PR.
+      - name: Controller registration check (DOM-18)
+        run: node pmis/tools/checks/controller-registration.mjs
+
+      - name: Orphan components check (DOM-18)
+        run: node pmis/tools/checks/orphan-components.mjs
+
+      - name: Settings labels check (DOM-18)
+        run: node --test pmis/tools/checks/settings-labels.test.mjs pmis/tools/checks/orphan-components.test.mjs
+
   api-tests:
     name: API tests (shard ${{ matrix.shard }})
     needs: changes

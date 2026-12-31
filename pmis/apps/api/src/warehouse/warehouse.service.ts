@@ -200,6 +200,9 @@ const movementInput = z
       .optional(),
     condition: z.enum(["Good", "Faulty", "Damaged"]).optional(),
     reason: z.string().trim().min(1).max(200).optional(),
+    // DOM-22: adj/open take adjust_reason from the AdjustmentReason list;
+    // reason stays the ReturnReason list on return documents only.
+    adjust_reason: z.enum(["count difference", "damage", "loss", "correction", "opening", "other"]).optional(),
     remark: z.string().trim().min(1).max(2000).optional(),
     procurement_order_id: z.string().trim().min(1).max(64).optional(),
     lines: z.array(line).min(1).max(500),
@@ -852,12 +855,12 @@ export class WarehouseService {
           message: "A delivery or return note needs a site.",
         },
       ]);
-    if (!isSiteDoc && b.site_id)
+    if (!isSiteDoc && b.record_type !== "adj" && b.site_id)
       throw problems.validation([
         {
           path: "/site_id",
           code: "not_site_scoped",
-          message: "PL, OPEN and ADJ documents have no site.",
+          message: "PL and OPEN documents have no site.",
         },
       ]);
     const data: Record<string, unknown> = {};
@@ -866,11 +869,21 @@ export class WarehouseService {
       "doc_date",
       "txn_status",
       "condition",
-      "reason",
       "remark",
       "procurement_order_id",
     ] as const)
       if (b[k] !== undefined) data[k] = b[k];
+    // DOM-22: the right list per document type. Free text that is not a list
+    // value goes to remark, never into the list field.
+    const ADJUST_REASONS = ["count difference", "damage", "loss", "correction", "opening", "other"];
+    if (b.record_type === "adj" || b.record_type === "open") {
+      const picked = b.adjust_reason ?? (b.reason && ADJUST_REASONS.includes(b.reason) ? b.reason : undefined);
+      if (picked) data.adjust_reason = picked;
+      if (b.reason && !ADJUST_REASONS.includes(b.reason))
+        data.remark = [data.remark, b.reason].filter(Boolean).join(" — ");
+    } else if (b.reason !== undefined) {
+      data.reason = b.reason;
+    }
     const id = await this.call<string>(
       auth,
       Prisma.sql`SELECT wh_create_movement(${b.record_type}::text, ${b.site_id ?? null}::uuid, ${JSON.stringify(data)}::jsonb, ${JSON.stringify(b.lines)}::jsonb)::text AS r`,
@@ -893,6 +906,93 @@ export class WarehouseService {
       Prisma.sql`SELECT wh_create_quarantine_exit(${b.exit_kind}::text, ${JSON.stringify(data)}::jsonb, ${JSON.stringify(b.lines)}::jsonb)::text AS r`,
     );
     return this.getMovement(auth, id);
+  }
+
+  // DOM-22 stocktake session: frozen book quantity, blind count, recount
+  // above tolerance, one pending adjustment on approval.
+  async listStocktakes(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const r = await this.call<unknown[]>(auth, Prisma.sql`SELECT wh_counts_json() AS r`);
+    return { items: r ?? [] };
+  }
+  async startStocktake(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({
+      site_id: z.guid().nullish(), blind: z.boolean().default(false),
+      tolerance: z.number().min(0).max(1000000).default(0),
+      adjust_reason: z.enum(["count difference", "damage", "loss", "correction", "opening", "other"]).default("count difference"),
+      remark: z.string().trim().max(2000).optional(), reason,
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_count_start(${b.site_id ?? null}::uuid,
+      ${b.blind}::boolean, ${b.tolerance}::numeric, ${b.adjust_reason}::text,
+      ${b.remark ?? null}::text, ${b.reason}::text) AS r`);
+  }
+  async recordStocktake(auth: AuthContext, rawId: string, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    if (!uuidSchema.safeParse(rawId).success) throw problems.notFound();
+    const b = parse(z.object({
+      lines: z.array(z.object({ item_id: z.guid(), counted_qty: z.number().min(0) }).strict()).min(1).max(500),
+      reason: z.string().trim().min(3).max(1000).optional(),
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_count_record(${rawId}::uuid,
+      ${JSON.stringify(b.lines)}::jsonb, ${b.reason ?? "stocktake count"}::text) AS r`);
+  }
+  async approveStocktake(auth: AuthContext, rawId: string, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    if (!uuidSchema.safeParse(rawId).success) throw problems.notFound();
+    const b = parse(z.object({ reason }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_count_approve(${rawId}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  // DOM-23 locations, transfers, reservations, reorder per location.
+  async listLocations(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "warehouse");
+    return this.call(auth, Prisma.sql`SELECT wh_locations_json() AS r`);
+  }
+  async saveLocation(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({
+      id: z.guid().optional(), code: z.string().trim().min(1).max(40),
+      name_en: z.string().trim().min(1).max(200), name_ar: z.string().trim().min(1).max(200),
+      kind: z.enum(["store", "van", "site", "region"]).default("store"),
+      site_id: z.guid().nullish(), region_id: z.number().int().nullish(),
+      keeper_id: z.guid().nullish(), is_active: z.boolean().default(true), reason,
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_location_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS r`);
+  }
+  async createTransfer(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({
+      from_location_id: z.guid(), to_location_id: z.guid(), reason,
+      lines: z.array(z.object({
+        item_id: z.guid(), qty: z.number().positive(),
+        serials: z.array(z.string().trim().min(1).max(120)).max(1000).default([]),
+      }).strict()).min(1).max(500),
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_transfer_create(${JSON.stringify(b)}::jsonb) AS r`);
+  }
+  async transitionTransfer(auth: AuthContext, rawId: string, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    if (!uuidSchema.safeParse(rawId).success) throw problems.notFound();
+    const b = parse(z.object({ to: z.enum(["sent", "received", "cancelled"]), reason }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_transfer_transition(${rawId}::uuid, ${b.to}::text, ${b.reason}::text) AS r`);
+  }
+  async createReservation(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({
+      item_id: z.guid(), location_id: z.guid(), qty: z.number().positive(),
+      site_id: z.guid().nullish(), site_plan_ref: z.string().trim().max(200).nullish(),
+      work_order_ref: z.string().trim().max(200).nullish(),
+      expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), reason,
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_reservation_create(${JSON.stringify(b)}::jsonb) AS r`);
+  }
+  async setReorder(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({
+      location_id: z.guid(), item_id: z.guid(), reorder_level: z.number().min(0),
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_reorder_set(${JSON.stringify(b)}::jsonb) AS r`);
   }
 
   async cancelMovement(

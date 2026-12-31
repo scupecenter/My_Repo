@@ -31,12 +31,12 @@ import { RouteErrorBoundary, ScreenSkeleton } from '@/components/States';
 const StepUpProvider = lazy(() => import('@/components/StepUp').then((m) => ({ default: m.StepUpProvider })));
 const ChangePreviewProvider = lazy(() => import('@/components/ChangePreview').then((m) => ({ default: m.ChangePreviewProvider })));
 const AnnouncementPopup = lazy(() => import('@/components/AnnouncementPopup').then((m) => ({ default: m.AnnouncementPopup })));
-const PmoSettingsDigest = lazy(() => import('@/pages/PmoSettingsDigest').then((m) => ({ default: m.PmoSettingsDigest })));
 const Home = lazy(() => import('@/components/Home').then((m) => ({ default: m.Home })));
 const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Portal })));
 const ContractorPortal = lazy(() => import('@/pages/ContractorPortal').then((m) => ({ default: m.ContractorPortal })));
 const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
 const InviteAccept = lazy(() => import('@/pages/InviteAccept').then((m) => ({ default: m.InviteAccept })));
+const ExternalInviteAccept = lazy(() => import('@/pages/ExternalInviteAccept').then((m) => ({ default: m.ExternalInviteAccept })));
 const ConnectExternalAccept = lazy(() => import('@/pages/ConnectExternalAccept').then((m) => ({ default: m.ConnectExternalAccept })));
 const EmployeeId = lazy(() => import('@/pages/EmployeeId').then((m) => ({ default: m.EmployeeId })));
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword').then((m) => ({ default: m.ForgotPassword })));
@@ -103,7 +103,6 @@ const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default:
 const Ask = lazy(() => import('@/pages/Ask').then((m) => ({ default: m.Ask })));
 const Pmo = lazy(() => import('@/pages/Pmo').then((m) => ({ default: m.Pmo })));
 const PmoRiskPage = lazy(() => import('@/pages/PmoRisk').then((m) => ({ default: m.PmoRiskPage })));
-const PmoDashboard = lazy(() => import('@/pages/PmoDashboard').then((m) => ({ default: m.PmoDashboard })));
 const PmoCommandCenter = lazy(() => import('@/pages/PmoCommandCenter').then((m) => ({ default: m.PmoCommandCenter })));
 const PmoProjectSites = lazy(() => import('@/pages/PmoProjectSites').then((m) => ({ default: m.PmoProjectSites })));
 const PmoRegionSites = lazy(() => import('@/pages/PmoRegionSites').then((m) => ({ default: m.PmoRegionSites })));
@@ -379,7 +378,7 @@ function staffRoutes(me: Me) {
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<ExecutiveCompanionInterface><Dashboard /></ExecutiveCompanionInterface>} />
         <Route path="portal" element={<ContractorOnly me={me} fallback={<Soon />}><ContractorCompanionInterface><Portal me={me} /></ContractorCompanionInterface></ContractorOnly>} />
-        <Route path="dashboard/pmo-settings-digest" element={<PmoSettingsDigest />} />
+        <Route path="dashboard/pmo-settings-digest" element={<Navigate to="/admin/settings" replace />} />
         <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
         <Route path="pmo/reports" element={<PmoReportsPage />} />
@@ -397,7 +396,7 @@ function staffRoutes(me: Me) {
         <Route path="pmo" element={<Pmo />} />
         <Route path="settings/engines-hub" element={<DoorRedirect to="/admin/settings/data/engines-hub" />} />
         <Route path="pmo/initiation" element={<PmoInitiation />} />
-        <Route path="pmo/foundation" element={<PmoDashboard />} />
+        <Route path="pmo/foundation" element={<Navigate to="/pmo/dashboards" replace />} />
         <Route path="pmo/command-center" element={<PmoCommandCenter />} />
         {/* 145: PMO project sites; /projects/:id is the project register-links page — different screens, both kept. */}
         <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
@@ -536,6 +535,7 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />
+      <Route path="/external-invite/:token" element={<ExternalInviteAccept />} />
       <Route path="/connect/accept/:token" element={<ConnectExternalAccept />} />
       <Route path="/intake/:token" element={<PublicIntake />} />
       <Route path="/step-up-done" element={<StepUpDone />} />

@@ -14,6 +14,16 @@ export class PmoFoundationController {
     if (typeof r.row_version === "number") res.setHeader("ETag", etagHeader(r.row_version));
   }
 
+  @Get("pickers")
+  async pickers(
+    @Auth() auth: AuthContext,
+    @Query("kinds") kinds: string | undefined,
+    @Query("q") q: string | undefined,
+    @Query("limit") limit: string | undefined,
+  ) {
+    return this.svc.pickers(auth, kinds, q, limit);
+  }
+
   @Get("portfolios")
   async portfolios(@Auth() auth: AuthContext) {
     return this.svc.portfolios(auth);
@@ -121,6 +131,12 @@ export class PmoFoundationController {
   @Post("projects/:id/sites/remove")
   async unassignProjectSite(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
     return this.svc.unassignProjectSite(auth, id, body);
+  }
+
+  @Post("projects/:id/activate")
+  async activateProject(@Auth() auth: AuthContext, @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined, @Body() body: unknown) {
+    return this.svc.activateProject(auth, id, ifMatch, body);
   }
 
   @Post("projects/:id/terminate")

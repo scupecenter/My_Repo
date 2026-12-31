@@ -117,6 +117,11 @@ export class PmoGovernanceService {
     return s.settings;
   }
   /** PMO-13 test-a-decision: resolve one kind/amount against the matrix. */
+  /** DOM-14: matrix with per-row active approver counts + live role catalogue. */
+  async authorityMatrixDoor(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    return this.one(Prisma.sql`SELECT authority_matrix_json() AS result`);
+  }
   async authorityRoute(auth: AuthContext, kind: string, amount?: string, currency?: string) {
     await this.access.requireModuleView(auth, "dashboard");
     const amt = amount === undefined || amount === "" ? null

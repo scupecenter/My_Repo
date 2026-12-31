@@ -86,6 +86,8 @@
     "review_deferred": "Deferred",
     "review_rationale": "Rationale",
     "review_conditions": "Conditions",
-    "review_decide": "Record decision"
+    "review_decide": "Record decision",
+    "ticks_job_off": "The daily ticks job is off: enabled ticks will not run until it is switched on. Switching on any tick also switches the job on.",
+    "ticks_job_on": "Switch the job on"
   }
 }

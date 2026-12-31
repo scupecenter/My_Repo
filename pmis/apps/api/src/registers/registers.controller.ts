@@ -32,6 +32,12 @@ export class RegistersController {
     return this.registers.perspectives(auth);
   }
 
+  /** DOM-31: training need list (expired/expiring competencies, holder + manager). */
+  @Get('staff_competencies/training-needs')
+  trainingNeeds(@Auth() auth: AuthContext) {
+    return this.registers.trainingNeeds(auth);
+  }
+
   @Get('corrective_work_orders/summary')
   workOrderSummary(@Auth() auth: AuthContext) {
     return this.registers.workOrderSummary(auth);

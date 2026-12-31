@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
+import { StepUpService } from "../auth/step-up.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { parse, uuidSchema } from "../common/zod";
@@ -47,8 +48,24 @@ export class PmoFoundationService extends PmoJsonDoorService {
     door: DbDoorService,
     access: AccessService,
     private readonly alertsStrip: DashboardAlertsStripService,
+    private readonly stepUp: StepUpService,
   ) {
     super(door, access);
+  }
+
+  /** GET /pmo/pickers?kinds=&q=&limit= (DOM-01): picker records inside the caller's rights. */
+  async pickers(auth: AuthContext, kindsRaw: unknown, qRaw: unknown, limitRaw: unknown) {
+    this.userId(auth);
+    const kinds = parse(
+      z.array(z.enum(["portfolios", "projects", "sites", "programmes", "users", "goals", "benefits", "boards", "documents", "risks"])).max(10),
+      typeof kindsRaw === "string" && kindsRaw.trim() ? kindsRaw.split(",").map((k) => k.trim()).filter(Boolean) : [],
+    );
+    const q = parse(z.string().trim().max(200).optional(), typeof qRaw === "string" ? qRaw : undefined) ?? null;
+    const limit = parse(z.coerce.number().int().min(1).max(50).optional(), limitRaw) ?? 50;
+    return this.one<Record<string, unknown[]>>(
+      this.door.queryRows<{ j: Record<string, unknown[]> }[]>`
+        SELECT pmo_pickers_json(${kinds}::text[], ${q}::text, ${limit}::int) AS j`,
+    );
   }
 
   /** GET /pmo/portfolios */
@@ -460,6 +477,20 @@ export class PmoFoundationService extends PmoJsonDoorService {
     return this.one<Record<string, unknown>>(
       this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_strategy_goal_unlink(${parse(uuidSchema, id)}::uuid, ${b.goal_id}::uuid, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** POST /pmo/projects/:id/activate (DOM-08): direct activation door
+   * for a draft project (accepted demand / PMO-created), step-up first;
+   * the SQL door checks PMO approve right, creator separation and
+   * orchestration readiness only while orchestration is enabled. */
+  async activateProject(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
+    await this.stepUp.require(auth);
+    const version = ifMatch ? parseIfMatch(ifMatch) : null;
+    const b = parse(terminateSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT project_activate(${parse(uuidSchema, id)}::uuid, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
 

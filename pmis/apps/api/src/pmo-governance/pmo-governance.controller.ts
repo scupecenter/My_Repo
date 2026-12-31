@@ -6,6 +6,7 @@ import { PmoGovernanceService } from "./pmo-governance.service";
 @Controller()
 export class PmoGovernanceController {
   constructor(private readonly svc: PmoGovernanceService) {}
+  @Get("pmo/governance/authority-matrix") authorityMatrixDoor(@Auth() a: AuthContext) { return this.svc.authorityMatrixDoor(a); }
   @Get("pmo/governance/authority-route") authorityRoute(@Auth() a: AuthContext, @Query("kind") k: string, @Query("amount") amt?: string, @Query("currency") cur?: string) { return this.svc.authorityRoute(a, k, amt, cur); }
   @Get("pmo/governance/owner-map") ownerMap(@Auth() a: AuthContext) { return this.svc.ownerMap(a); }
   @Get("pmo/governance/business-cases") businessCases(@Auth() a: AuthContext) { return this.svc.listBusinessCases(a); }

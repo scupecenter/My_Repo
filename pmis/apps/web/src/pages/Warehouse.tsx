@@ -18,7 +18,7 @@ import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { useListCatalogues } from '@/api/lists';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
-import {useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
+import {useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useCancelMovement, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
 import { useWarehouseLots } from '@/api/settings';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
@@ -38,10 +38,11 @@ import { ReorderLimits, SupplierReturns } from './WarehouseLogistics';
 import { ItemSuppliersDialog } from './WarehouseItemSuppliers';
 import { MaterialsFlowTab } from './WarehouseFlow';
 import { Stocktake } from './WarehouseStocktake';
+import { WarehouseTransfers } from './WarehouseTransfers';
 import { NewMovement } from './WarehouseNewMovement';
 import { Select } from '@/components/ui/Select';
 
-type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'stocktake' | 'gaps';
+type Tab = 'items' | 'movements' | 'stock' | 'flow' | 'reorder' | 'rma' | 'dispatch' | 'gate' | 'demand' | 'stocktake' | 'transfers' | 'gaps';
 type Dlg = { mode: 'new' } | { mode: 'edit' | 'off' | 'del'; item: WarehouseItem } | null;
 type Rule = NonNullable<WarehouseItem['need_rules']>[number];
 type Form = { code: string; name_en: string; name_ar: string; uom: string; category: string; serial_tracked: boolean; code_source: string; expiry_date: string; rules: Rule[] };
@@ -249,6 +250,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
@@ -272,6 +274,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
     { id: 'actions', label: '', w: 280, action: true, multi: true, text: () => '', cell: (m) => <span className="flex flex-wrap justify-end gap-1">{m.register_record_id && (m.status === 'pending'
         ? <button className="btn" data-testid={`wh-mv-edit-open-${m.doc_no ?? m.id}`} onClick={() => setEditing(m.id)}><Pencil size={14} />{t('wh.mv_edit')}</button>
         : <span className="inline-flex items-center gap-1 text-xs text-mute" data-testid={`wh-mv-lock-${m.doc_no ?? m.id}`} title={t(`wh.mv_locked_${m.status}`, { defaultValue: '' })}><Lock size={12} />{t(m.status === 'posted' ? 'wh.mv_locked_posted' : 'wh.mv_locked_cancelled')}</span>)}
+        {m.status === 'pending' && <button className="btn" data-testid={`wh-mv-cancel-open-${m.doc_no ?? m.id}`} onClick={() => setCancelling(m.id)}>{t('wh.mv_cancel')}</button>}
         {m.status === 'posted' && m.site_id && COUNTERPART[m.record_type ?? ''] && <button className="btn" data-testid={`wh-mv-reverse-open-${m.doc_no ?? m.id}`} onClick={() => setReversing(m.id)}>{t('wh.mv_reverse')}</button>}</span> },
   ];
   return (
@@ -287,6 +290,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
           <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
         </Select></>}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
+          : cancelling === m.id ? <div role="row" className="border-b border-line p-2"><CancelMovement m={m} onClose={() => setCancelling(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
     </div>
   );
@@ -313,6 +317,26 @@ function MovementEdit({ recordId, doc, onClose }: { recordId: string; doc: strin
       <label className="block text-sm font-semibold">{t('wh.mv_remark')}
         <input className="input mt-1 font-normal" data-testid="wh-mv-edit-remark" value={val('remark')} onChange={(e) => setF({ ...f, remark: e.target.value })} /></label>
       <p className="text-xs text-mute">{t('wh.mv_lines_note')}</p>
+    </InlinePanel>
+  );
+}
+
+/** DOM-24: cancel a pending document with a reason; the creator is
+ * notified server-side and the pending quantity is released. */
+function CancelMovement({ m, onClose }: { m: StockMovement; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const cancel = useCancelMovement();
+  return (
+    <InlinePanel onClose={onClose} testid="wh-mv-cancel" title={t('wh.mv_cancel_title', { doc: m.doc_no ?? '' })}
+      busy={cancel.isPending} disabled={m.status !== 'pending'}
+      error={cancel.isError ? registerErrorMessage(t, cancel.error) : null}
+      onSubmit={(reason) => cancel.mutate({ id: m.id, version: m.version, reason },
+        { onSuccess: () => { toast(t('wh.mv_cancel_done'), 'ok'); onClose(); } })}>
+      <p className="text-sm text-mute">{t('wh.mv_cancel_note')}</p>
+      <ul className="list-disc ps-5 text-sm" data-testid="wh-mv-cancel-lines">
+        {m.lines.map((l) => <li key={l.item_id}><b className="mono">{l.item_code}</b> {l.qty}</li>)}
+      </ul>
     </InlinePanel>
   );
 }
@@ -713,7 +737,7 @@ export function Warehouse() {
   const wanted = sp.get('tab');
   // A-08: a related-records link may name one movement (?movement=) without a tab; open the movements tab.
   const movementId = sp.get('movement');
-  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'stocktake', 'gaps'] as const).find((x) => x === wanted) ?? (movementId ? 'movements' : 'items'));
+  const [tab, setTab] = useState<Tab>((['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'stocktake', 'transfers', 'gaps'] as const).find((x) => x === wanted) ?? (movementId ? 'movements' : 'items'));
   return (
     <div data-testid="page-warehouse">
       <div className="mb-3 flex items-center gap-3">
@@ -721,12 +745,12 @@ export function Warehouse() {
         <span className="ms-auto flex items-center gap-2"><ScreenSettingsLink screen="warehouse" /><Link className="btn" data-testid="wh-register-link" to="/registers/warehouse">{t('wh.open_register')}</Link></span>
       </div>
       <div role="tablist" className="mb-3 flex gap-1 border-b border-line overflow-x-auto [&>*]:shrink-0 [&>*]:whitespace-nowrap">
-        {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'stocktake', 'gaps'] as const).map((k) => (
+        {(['items', 'movements', 'stock', 'flow', 'reorder', 'rma', 'dispatch', 'gate', 'demand', 'stocktake', 'transfers', 'gaps'] as const).map((k) => (
           <button key={k} role="tab" aria-selected={tab === k} data-testid={`wh-tab-${k}`} onClick={() => setTab(k)}
             className={`px-3 py-2 text-sm ${tab === k ? 'border-b-2 border-accent font-semibold' : 'text-mute'}`}>{t(`wh.tab_${k}`)}</button>
         ))}
       </div>
-      {tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'stocktake' && <Stocktake />}{tab === 'gaps' && <Gaps />}
+      {tab === 'items' && <Items />}{tab === 'movements' && <Movements movementId={movementId} />}{tab === 'stock' && <Stock />}{tab === 'flow' && <MaterialsFlowTab />}{tab === 'reorder' && <ReorderLimits />}{tab === 'rma' && <SupplierReturns />}{tab === 'dispatch' && <Dispatch />}{tab === 'gate' && <GateLog />}{tab === 'demand' && <Demand />}{tab === 'stocktake' && <Stocktake />}{tab === 'transfers' && <WarehouseTransfers />}{tab === 'gaps' && <Gaps />}
     </div>
   );
 }

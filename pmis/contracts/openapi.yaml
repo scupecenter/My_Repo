@@ -4,6 +4,11 @@ info:
   version: 0.15.9999999
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - DOM-05 (2026-12-31): PMO control is a working screen - per-family StandardTable columns with i18n labels/formatters, a FormDialog per action (own picker/date/value, required reason, no shared picker, no default reason), dedicated board/heatmap/stakeholder-grid/roadmap-timeline/Monte-Carlo P50-P80 views, i18n option values, structured values instead of raw JSON on gate/launch/activation/metric/termination surfaces AR/EN. No API or migration change.
+    - DOM-33 (2026-12-31, migration 202612311832 + mirror): Company Portal tab (members, status, suspension step-up, task/PO assignments with end date), date proposals decided in Approvals (accept/reject with reason, forecast effect, SLA reminder flag, inbox notice exists), automation creates assignment on PO/field-assignment approval for companies with portal members and locks on PO close (portal.unlock_trigger / portal.auto_freeze_on_po_close), portal_proposal_reminders() past portal.proposal_sla_hours.
+    - DOM-32 (2026-12-31): ExternalInviteAccept page on /external-invite/:token (AR/EN, password, MFA enrolment, then /portal) calling POST /external-gateway/invitations/accept; revoke-invitation button in GuestAccess; test proves every {{app_url}} mail path matches a web route. No new API path or migration.
+    - DOM-22 (2026-12-31, migration 202612311831 + mirror): AdjustmentReason list + adjust_reason field for adj/open, ReturnReason kept on returns, free text to remark; wh_counts stocktake session (frozen book, blind, recount above tolerance, one pending adjustment on approval) at /warehouse/stocktakes; UI selects the right list per document type AR/EN.
+    - DOM-21 (2026-12-31, migration 202612311830 + mirror): wbs_template_apply door creates a dated parent+children WBS tree with predecessors from distinct per-type templates (greenfield/rooftop/fibre/upgrade/dismantle/O&M), second apply refused, created:0 an error; PUT /pmo-wbs/templates/{code} admin template editor; Apply-template button with preview in PmoWbsPanel AR/EN.
     - 0.15.9999999 (2026-12-28, migration 9999999, mirror `db/sql/9999999_orphan_settings_wired.sql`, items 334+335): orphan settings wired to production readers and env closure. New paths: `GET /engines/switches` (kill-switch, dry-run, background-tick and AI operator-lock state from settings_registry, all off by default), `GET /engines/search/coverage` and `POST /engines/search/expand` (the stored `search.unified_completion` applied: required-corpus coverage and admin synonym expansion; identity while off), `POST /engines/platform/test-matrix/evaluate` (the stored `platform.integration_test_matrix` entry/exit decision over a reported run and its exact head; runs nothing). The three stored-setting doors require `admin.settings` view. Additive.
     - 0.15.12524 (2026-12-21, migration 12524, carrier #4051): conditional trust slices, each settings-gated and fail-closed: key registry/rotation by purpose, optional HSM/KMS/PKCS11 provider with no silent local fallback, verifiable credentials only for a named external consumer, licence/update vendor-key separation, Excel legacy-template deadline under the signed-template identity policy, mobile device revocation with sealed-queue wipe report, and OAuth client-credentials with scopes/quota. Additive: 16 trust paths/operations (including key rotation by key_version); no private key material and no client secret or hash is ever returned.
     - 0.15.202612310901 (2026-12-31, migration 202612310901, mirror `db/sql/202612310901_project_initiation_orchestration.sql`; renumbered from 999715 on the union with main b8159965, legacy 999997 byte-identical to main): project founding orchestration (Master decision 585, items 162-169). Creating a project by any door (direct PMO door included) or approving an initiation package founds in the same transaction, on existing tables only: the PLC initiation package (12083), the four initiation plan drafts risk/resource/quality/communications (12221-12224, drafts only), the root WBS package + first stage records, the bound stage gates (9795, no fabricated decision) and the Steering Committee shell (12083, forming, stored-policy snapshot). Idempotent re-runs create nothing twice; while the orchestration settings are enabled, activation requires the approved package + plans + WBS + steering chain (settings off by default: the existing activation contract is unchanged). Folded from duplicate #4451: pmo.project_orchestration settings (default OFF, can_execute hard false), readiness door naming missing links, stricter activation readiness while enabled, emit-once chain events, steering_committees formation with members carried, WBS dictionary guard. No new table, engine or committee. Additive.
@@ -43782,6 +43787,29 @@ paths:
                     items: {$ref: '#/components/schemas/GoalProgress'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/pickers:
+    get:
+      tags: [pmo]
+      operationId: getPmoPickers
+      summary: Picker records for the PMO screens, inside the caller's rights (DOM-01)
+      description: |
+        DOM-01. Returns, per requested kind, up to 50 records {id, code, name_en, name_ar}
+        the caller may see: portfolios, projects, sites, programmes, users, goals, benefits,
+        boards, documents, risks. `kinds` is a comma list (empty = all), `q` searches code
+        and names EN/AR, `limit` is 1..50. /pmo-features/refs stays the dependency record.
+      x-db-path: pmo_pickers_json
+      parameters:
+        - {name: kinds, in: query, required: false, schema: {type: string}}
+        - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 50}}
+      responses:
+        '200':
+          description: Picker records by kind.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPickers'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/portfolios:
     get:
       tags: [pmo]
@@ -50991,6 +51019,63 @@ paths:
               schema: { $ref: '#/components/schemas/WarehouseDemand' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /warehouse/stocktakes:
+    get:
+      tags: [warehouse]
+      operationId: listStocktakes
+      summary: Stocktake sessions (DOM-22)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: startStocktake
+      summary: Start a stocktake session - frozen book quantity, blind count, recount tolerance (DOM-22)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stocktakes/{id}/counts:
+    post:
+      tags: [warehouse]
+      operationId: recordStocktakeCounts
+      summary: Record counted quantities (recount above tolerance) (DOM-22)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stocktakes/{id}/approve:
+    post:
+      tags: [warehouse]
+      operationId: approveStocktake
+      summary: Approve a count - creates one pending adjustment with adjust_reason (DOM-22)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/movements:
     get:
       tags: [warehouse]
@@ -56084,6 +56169,23 @@ paths:
                   notified: {type: integer}
         '403': {description: Not a settings admin}
   /approval-quorum/policies:
+    get:
+      tags: [approvals]
+      operationId: listApprovalQuorumPolicies
+      summary: List approval quorum policies with their voters (DOM-17)
+      parameters:
+        - name: area
+          in: query
+          required: false
+          schema: {type: string}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     post:
       tags: [approvals]
       operationId: saveApprovalQuorumPolicy
@@ -76229,7 +76331,7 @@ paths:
     get:
       tags: [me]
       operationId: getMeDayPmo
-      summary: My day (/me/day/pmo)
+      summary: My day PMO counters (DOM-19: my due benefit reviews, my overdue risk responses, my tower exceptions; errors propagate, never a fake zero)
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -76495,11 +76597,29 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-wbs/templates/{code}:
+    put:
+      tags: [pmo-wbs]
+      operationId: putPmoWbsTemplate
+      summary: Save WBS template (administrators, DOM-21)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo-wbs/{site}/apply-template:
     post:
       tags: [pmo-wbs]
       operationId: postPmoWbsSiteApplyTemplate
-      summary: Apply template (/pmo-wbs/{site}/apply-template)
+      summary: Apply WBS template - dated tree, second apply refused, created:0 is an error (DOM-21)
       parameters:
         - name: site
           in: path
@@ -76653,6 +76773,56 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /warehouse/locations:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseLocations
+      summary: Stock locations, per-location levels with in-transit, transfers and reservations (DOM-23)
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}}
+    post:
+      tags: [warehouse]
+      operationId: saveWarehouseLocation
+      summary: Save a stock location (store/van/site/region, keeper) (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/transfers:
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseTransfer
+      summary: Create a stock transfer with serial lines (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/transfers/{id}/transition:
+    post:
+      tags: [warehouse]
+      operationId: transitionWarehouseTransfer
+      summary: Send or receive a stock transfer; serials follow (DOM-23)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/reservations:
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseReservation
+      summary: Reserve stock at a location for a site plan or work order (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/reorder-levels:
+    post:
+      tags: [warehouse]
+      operationId: setWarehouseReorderLevel
+      summary: Set the reorder level of an item at one location (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /registers/staff_competencies/training-needs:
+    get:
+      tags: [registers]
+      operationId: competencyTrainingNeeds
+      summary: DOM-31 training need list - expired and expiring staff competencies with holder and manager
+      responses:
+        '200': {description: Training needs with summary counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:
@@ -96882,6 +97052,19 @@ components:
               row_version: {type: integer}
               site_count: {type: integer}
               sites_completed: {type: integer}
+    PmoPickerRow:
+      type: object
+      required: [id, code, name_en, name_ar]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: [string, 'null']}
+        name_en: {type: [string, 'null']}
+        name_ar: {type: [string, 'null']}
+    PmoPickers:
+      type: object
+      additionalProperties:
+        type: array
+        items: {$ref: '#/components/schemas/PmoPickerRow'}
     PmoPortfolioList:
       type: object
       required: [portfolios]

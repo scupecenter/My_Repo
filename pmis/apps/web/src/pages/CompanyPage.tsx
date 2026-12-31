@@ -6,8 +6,9 @@ import { useContractorCompanies } from '@/api/registers';
 import { useContractorPerformance } from '@/api/settings';
 import { Chip, pctText } from './ContractorPerformance';
 import { CompanyRecordsBody } from './CompanyRecords';
+import { CompanyPortalTab } from '@/components/CompanyPortalTab';
 
-const TABS = ['overview', 'performance', 'record', 'records'] as const;
+const TABS = ['overview', 'performance', 'record', 'records', 'portal'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
@@ -75,6 +76,7 @@ export function CompanyPage() {
         </section>
       )}
       {tab === 'records' && <CompanyRecordsBody id={id} />}
+      {tab === 'portal' && <CompanyPortalTab partyId={id} />}
       {tab === 'record' && (
         <section className="card space-y-2 p-4" data-testid="company-record">
           <p className="text-sm">{t('company.record_note')}</p>

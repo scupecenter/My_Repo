@@ -851,6 +851,63 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 # arc20-order: 1735
+  /warehouse/stocktakes:
+    get:
+      tags: [warehouse]
+      operationId: listStocktakes
+      summary: Stocktake sessions (DOM-22)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: startStocktake
+      summary: Start a stocktake session - frozen book quantity, blind count, recount tolerance (DOM-22)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stocktakes/{id}/counts:
+    post:
+      tags: [warehouse]
+      operationId: recordStocktakeCounts
+      summary: Record counted quantities (recount above tolerance) (DOM-22)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stocktakes/{id}/approve:
+    post:
+      tags: [warehouse]
+      operationId: approveStocktake
+      summary: Approve a count - creates one pending adjustment with adjust_reason (DOM-22)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/movements:
     get:
       tags: [warehouse]
@@ -1006,3 +1063,44 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /warehouse/locations:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseLocations
+      summary: Stock locations, per-location levels with in-transit, transfers and reservations (DOM-23)
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}}
+    post:
+      tags: [warehouse]
+      operationId: saveWarehouseLocation
+      summary: Save a stock location (store/van/site/region, keeper) (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/transfers:
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseTransfer
+      summary: Create a stock transfer with serial lines (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/transfers/{id}/transition:
+    post:
+      tags: [warehouse]
+      operationId: transitionWarehouseTransfer
+      summary: Send or receive a stock transfer; serials follow (DOM-23)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/reservations:
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseReservation
+      summary: Reserve stock at a location for a site plan or work order (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/reorder-levels:
+    post:
+      tags: [warehouse]
+      operationId: setWarehouseReorderLevel
+      summary: Set the reorder level of an item at one location (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}

@@ -2365,6 +2365,23 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 # arc20-order: 1415
+  /pmo/ticks/job/enable:
+    post:
+      operationId: enablePmoTicksJob
+      summary: Switch the daily PMO ticks job on or off (DOM-13).
+      description: Switch the daily PMO ticks job on or off (DOM-13). Enabling any tick also activates the job in the same transaction; the enable response says job_activated.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoEnableInput'}}}
+      responses:
+        '200':
+          description: Job state after the switch.
+          content: {application/json: {schema: {type: object, required: [job_code, job_active], properties: {job_code: {type: string}, job_active: {type: boolean}, enabled_ticks: {type: integer}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/ticks/{code}/run:
     post:
       operationId: runPmoTick
@@ -2373,7 +2390,7 @@
       tags: [pmo]
       security: [{bearerAuth: []}]
       parameters:
-        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due, portfolio_review]}}
+        - {name: code, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{3,30}$', description: 'A code from the pmo_ticks table (DOM-13); unknown codes are refused by the database door.'}}
       responses:
         '200':
           description: The run result.
@@ -2390,7 +2407,7 @@
       tags: [pmo]
       security: [{bearerAuth: []}]
       parameters:
-        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due, portfolio_review]}}
+        - {name: code, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{3,30}$', description: 'A code from the pmo_ticks table (DOM-13); unknown codes are refused by the database door.'}}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PmoEnableInput'}}}
@@ -2814,6 +2831,30 @@
                   recipients: { type: array, items: { type: string, format: uuid } }
                   unsubscribed: { type: array, items: { type: string, format: uuid } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+# arc20-order: 1499
+  /pmo/pickers:
+    get:
+      tags: [pmo]
+      operationId: getPmoPickers
+      summary: Picker records for the PMO screens, inside the caller's rights (DOM-01)
+      description: |
+        DOM-01. Returns, per requested kind, up to 50 records {id, code, name_en, name_ar}
+        the caller may see: portfolios, projects, sites, programmes, users, goals, benefits,
+        boards, documents, risks. `kinds` is a comma list (empty = all), `q` searches code
+        and names EN/AR, `limit` is 1..50. /pmo-features/refs stays the dependency record.
+      x-db-path: pmo_pickers_json
+      parameters:
+        - {name: kinds, in: query, required: false, schema: {type: string}}
+        - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 50}}
+      responses:
+        '200':
+          description: Picker records by kind.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPickers'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 1500
   /pmo/portfolios:
     get:
@@ -3193,6 +3234,33 @@
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PmoTermination'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/projects/{project_id}/activate:
+    post:
+      tags: [pmo]
+      operationId: activatePmoProject
+      summary: Activate a draft project through the direct activation door (DOM-08)
+      description: |
+        Step-up required. PMO approve right with separation from the creator; orchestration readiness is checked only while orchestration is enabled, and missing items are named. Reason 3 to 1000 characters, audited as `project_activate`; the project_activated event fires from the projects trigger.
+      x-db-path: project_activate
+      parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoTerminateInput'}
+      responses:
+        '201':
+          description: Activated.
+          content:
+            application/json:
+              schema: {type: object}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -9257,6 +9325,19 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 # arc20-order: 2509
+  /pmo/governance/authority-matrix:
+    get:
+      operationId: getAuthorityMatrix
+      summary: Authority matrix with per-row active approver counts and the live role catalogue (DOM-14).
+      description: Authority matrix with per-row active approver counts and the live role catalogue (DOM-14). Writes of governance.authority_matrix refuse unknown system/committee roles naming the row.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Matrix, role counts and role catalogue.
+          content: {application/json: {schema: {type: object, required: [enabled, rows, roles], properties: {enabled: {type: boolean}, rows: {type: array, items: {type: object}}, roles: {type: array, items: {type: object, required: [value, label_en, label_ar, active_users], properties: {value: {type: string}, label_en: {type: string}, label_ar: {type: string}, active_users: {type: integer}}}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /pmo/governance/authority-route:
     get:
       tags: [pmo]

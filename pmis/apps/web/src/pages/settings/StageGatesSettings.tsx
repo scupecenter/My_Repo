@@ -6,8 +6,8 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { GatePresetsPanel, QuorumVotePanel, VendorSlaPanel } from '@/pages/PmoTailPages';
-import { useSaveGateDefinition } from '@/api/pmoTail';
+import { QuorumVotePanel, VendorSlaPanel } from '@/pages/PmoTailPages';
+import { GatePolicyEditor } from '@/components/GatePolicyEditor';
 import { useEngineSetting, useSaveEngineSetting } from '@/api/pmoCore';
 
 /**
@@ -24,8 +24,6 @@ export function StageGatesSettings() {
   const set = useSetStageGateMaturity();
   const [target, setTarget] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
-  const saveGate = useSaveGateDefinition();
-  const [gateKey, setGateKey] = useState(''); const [gateName, setGateName] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="stage-gates-loading" />;
   const cur = q.data;
   const v = target ?? cur.maturity_target_level;
@@ -98,18 +96,8 @@ export function StageGatesSettings() {
         onSave={(reason) => new Promise<boolean>((res) => set.mutate(
           { target_level: v, reason, version: cur.version },
           { onSuccess: () => res(true), onError: () => res(false) }))} />
-      {/* PMO-17: gate editor, presets, vendor SLA. */}
-      <GatePresetsPanel onLoad={(gates) => gates.forEach((g, i) => saveGate.mutate({
-        gate_key: String(g.gate_key), sequence: i + 1, name_en: String(g.name_en), name_ar: String(g.name_ar),
-        entry_evidence: [], exit_evidence: [], quorum_policy_id: null, is_active: true, reason: 'Load gate preset' }))} />
-      <div className="flex flex-wrap gap-2" data-testid="gate-editor">
-        <input className="input" data-testid="gate-key" value={gateKey} onChange={(e) => setGateKey(e.target.value)} placeholder="gate_key" />
-        <input className="input" data-testid="gate-name" value={gateName} onChange={(e) => setGateName(e.target.value)} placeholder={t('stageGates.gates')} />
-        <button type="button" className="btn" data-testid="gate-save" disabled={!gateKey.trim() || !gateName.trim()}
-          onClick={() => saveGate.mutate({ gate_key: gateKey, sequence: cur.definitions.length + 1, name_en: gateName, name_ar: gateName,
-            entry_evidence: [], exit_evidence: [], quorum_policy_id: null, is_active: true, reason: 'Gate editor' },
-            { onSuccess: () => toast(t('pmoTail.save')) })}>{t('pmoTail.save')}</button>
-      </div>
+      {/* DOM-17: real policy form, full gate editor, preset preview/apply. */}
+      <GatePolicyEditor definitions={cur.definitions} canEdit={!ro} />
       <VendorSlaPanel />
       <QuorumVotePanel />
       <GateAssuranceCard />

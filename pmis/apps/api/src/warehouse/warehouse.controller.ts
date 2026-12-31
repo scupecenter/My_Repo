@@ -268,6 +268,27 @@ export class WarehouseController {
     return r;
   }
 
+  @Get("stocktakes")
+  stocktakes(@Auth() auth: AuthContext) { return this.wh.listStocktakes(auth); }
+
+  @Post("stocktakes")
+  @HttpCode(201)
+  startStocktake(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.startStocktake(auth, body);
+  }
+
+  @Post("stocktakes/:id/counts")
+  @HttpCode(200)
+  recordStocktake(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.wh.recordStocktake(auth, id, body);
+  }
+
+  @Post("stocktakes/:id/approve")
+  @HttpCode(200)
+  approveStocktake(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.wh.approveStocktake(auth, id, body);
+  }
+
   // Q270 (migration 0067): the three movements that take quarantined stock out again.
   @Post("quarantine-exits")
   @HttpCode(201)
@@ -293,6 +314,39 @@ export class WarehouseController {
     const r = await this.wh.getMovement(auth, id, perspective);
     res.setHeader("ETag", etagHeader(r.version as number));
     return r;
+  }
+
+  @Get("locations")
+  locations(@Auth() auth: AuthContext) { return this.wh.listLocations(auth); }
+
+  @Post("locations")
+  @HttpCode(200)
+  saveLocation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.saveLocation(auth, body);
+  }
+
+  @Post("transfers")
+  @HttpCode(201)
+  createTransfer(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.createTransfer(auth, body);
+  }
+
+  @Post("transfers/:id/transition")
+  @HttpCode(200)
+  transitionTransfer(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.wh.transitionTransfer(auth, id, body);
+  }
+
+  @Post("reservations")
+  @HttpCode(201)
+  createReservation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.createReservation(auth, body);
+  }
+
+  @Post("reorder-levels")
+  @HttpCode(200)
+  setReorder(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.setReorder(auth, body);
   }
 
   @Post("movements/:id/cancel")

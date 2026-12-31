@@ -1,4 +1,5 @@
-import { api } from './client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, ApiError } from './client';
 
 /** Contractors/vendors portal workspace (carrier 2, migration 12730). One
  * workspace in this app; the account's company binding routes to it. */
@@ -130,3 +131,53 @@ export const portalApi = {
     api.post<{ results: { id: string; kind: string; allowed: boolean; reason: string | null }[] }>(
       '/portal/offline/flush-check', { body: { actions } }),
 };
+
+// DOM-33 internal administration: members, suspension, assignments, proposals.
+export interface PortalMember { user_id: string; party_id: string; party_name: string;
+  role: string; status: string; company_suspended: boolean; version: number }
+export interface PortalAssignment { id: string; user_id: string; party_id?: string;
+  task_id?: string | null; procurement_record_id?: string | null; state: string;
+  valid_to?: string; display_name?: string; email?: string }
+export interface AdminProposal extends PortalProposal { party_name?: string; task_code?: string;
+  proposed_by_name?: string; forecast_date?: string | null }
+export const usePortalMembers = (partyId: string) => useQuery({
+  queryKey: ['portal-members', partyId], enabled: !!partyId, retry: false,
+  queryFn: () => api.get<{ items: PortalMember[] }>('/portal/admin/members', { query: { party_id: partyId } })
+    .then((r) => r.items) });
+export function useSetPortalMember() {
+  const qc = useQueryClient();
+  return useMutation<PortalMember, ApiError, { user_id: string; party_id: string;
+    role: 'member' | 'company_admin'; status: 'active' | 'suspended' }>({
+    mutationFn: (body) => api.post('/portal/admin/members', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['portal-members'] }) });
+}
+export function useSetCompanySuspension() {
+  const qc = useQueryClient();
+  return useMutation<Record<string, unknown>, ApiError, { party_id: string; suspended: boolean; reason?: string }>({
+    mutationFn: ({ party_id, ...body }) => api.post(`/portal/admin/companies/${party_id}/suspension`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['portal-members'] }) });
+}
+export const usePortalAssignments = () => useQuery({ queryKey: ['portal-assignments'], retry: false,
+  queryFn: () => api.get<{ items: PortalAssignment[] }>('/external-gateway/assignments').then((r) => r.items ?? []) });
+export function useCreatePortalAssignment() {
+  const qc = useQueryClient();
+  return useMutation<PortalAssignment, ApiError, { user_id: string; task_id?: string;
+    procurement_record_id?: string; days?: number; reason: string }>({
+    mutationFn: (body) => api.post('/external-gateway/assignments', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['portal-assignments'] }) });
+}
+export function useLockPortalAssignment() {
+  const qc = useQueryClient();
+  return useMutation<PortalAssignment, ApiError, { id: string; close: boolean; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/external-gateway/assignments/${id}/lock`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['portal-assignments'] }) });
+}
+export const useAdminProposals = () => useQuery({ queryKey: ['portal-admin-proposals'], retry: false,
+  queryFn: () => api.get<{ items: AdminProposal[] }>('/portal/admin/date-proposals', { query: { status: 'pending' } })
+    .then((r) => r.items) });
+export function useDecideProposal() {
+  const qc = useQueryClient();
+  return useMutation<AdminProposal, ApiError, { id: string; approve: boolean; note?: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`/portal/admin/date-proposals/${id}/decide`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['portal-admin-proposals'] }) });
+}

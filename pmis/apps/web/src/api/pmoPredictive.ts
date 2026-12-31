@@ -8,7 +8,7 @@ interface PredictiveState { forecast: { warning: string };
   health: { index: number | null; band: string; basis?: string; excluded_components?: string[];
     components: Array<{ key: string; score: number | null; weight: number; basis: string; available?: boolean }> } }
 interface ControlTowerState { sla_breaches: number; escalation_due?: number;
-  items: Array<{ id: string; title_en: string; owner: string | null; status: string; escalation_level: number; project_id: string | null;
+  items: Array<{ id: string; title_en: string; title_ar?: string | null; owner: string | null; status: string; escalation_level: number; project_id: string | null;
     sla: { ack_due_at: string; ack_breached: boolean; sla_breached: boolean;
       escalation_due_at: string | null; escalation_breached: boolean; should_escalate: boolean;
       next_escalation_level: number; max_escalation_level: number;

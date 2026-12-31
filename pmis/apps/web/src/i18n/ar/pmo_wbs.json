@@ -140,6 +140,22 @@
     "node_kind_work_package": "حزمة عمل",
     "node_kind_control_account": "حساب تحكم",
     "node_kind_milestone": "معلم",
-    "node_kind_task": "مهمة"
+    "node_kind_task": "مهمة",
+    "tpl_title": "تطبيق قالب هيكل العمل",
+    "tpl_pick": "القالب",
+    "tpl_start": "تاريخ البدء",
+    "tpl_reason": "السبب",
+    "tpl_apply": "تطبيق القالب",
+    "tpl_preview": "معاينة",
+    "tpl_days": "يوم",
+    "tpl_created": "تم إنشاء {count} عقدة مؤرخة.",
+    "tpl_zero": "لم يُنشأ شيء؛ لم يُطبق القالب.",
+    "tpl_need_site": "اختر موقعًا أولًا.",
+    "tpl_editor": "محرر القوالب (للمسؤولين)",
+    "tpl_save": "حفظ القالب",
+    "tpl_saved": "تم حفظ القالب.",
+    "tpl_name_en": "الاسم (إنجليزي)",
+    "tpl_name_ar": "الاسم (عربي)",
+    "tpl_duration": "المدة (أيام)"
   }
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { PmoTailService } from '../pmo-tail/pmo-tail.service';
@@ -59,6 +59,10 @@ export class PmoTailController {
   @Post('pmo-wbs/:site/apply-template') @HttpCode(200)
   applyTemplate(@Auth() auth: AuthContext, @Param('site') site: string, @Body() body: unknown) {
     return this.svc.wbsApplyTemplate(auth, site, body);
+  }
+  @Put('pmo-wbs/templates/:code') @HttpCode(200)
+  saveTemplate(@Auth() auth: AuthContext, @Param('code') code: string, @Body() body: unknown) {
+    return this.svc.wbsTemplateSave(auth, code, body);
   }
 
   @Get('pmo-register-templates/content')

@@ -16,6 +16,8 @@
     "tab_performance_hint": "Delays, snags, quality, orders and contract, worked out from the records",
     "tab_record_hint": "The register record: edit, drafts, approval and history",
     "record_note": "The company data (name, type, contacts in the record, scope) is kept in the Companies register. Open the record to edit it, see its drafts and its history.",
-    "open_record": "Open the register record"
+    "open_record": "Open the register record",
+    "tab_portal": "Portal",
+    "tab_portal_hint": "Portal members, suspension and assignments of this company"
   }
 }

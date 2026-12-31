@@ -41,6 +41,14 @@
     "bulk_issues": "لم يتم",
     "bulk_skipped": "تم التخطي",
     "bulk_failed": "فشل",
-    "bucket": "الفئة"
+    "bucket": "الفئة",
+    "portal_title": "مقترحات تواريخ المقاولين",
+    "portal_forecast": "التوقع {{from}} ← {{to}}",
+    "portal_note": "ملاحظة (إلزامية للرفض)",
+    "portal_accept": "قبول",
+    "portal_reject": "رفض",
+    "portal_reject_reason": "الرفض يتطلب سببًا من 3 أحرف على الأقل.",
+    "portal_decided": "تم البت في المقترح.",
+    "portal_sla": "ينتظر {{hours}} ساعة (تجاوز الحد)"
   }
 }

@@ -9,6 +9,7 @@ import type { PmoAggregation, PmoTrendItem } from "@/lib/pmoRisk";
 import { Select } from '@/components/ui/Select';
 import { useAddRiskResponse, useExposureSnapshot, useRiskAppetite, useRiskAppetiteCheck, useRiskResponses, useSaveRiskAppetite } from '@/api/pmoTail';
 import { useState } from 'react';
+import { PmoPicker } from '@/components/PmoPicker';
 
 // PMO-05 (0.15.9905): the cross-project risk page, reachable directly at
 // /pmo/risks. The menu entry that opens it belongs to PMO-01; until then
@@ -151,26 +152,80 @@ export function PmoRiskPage() {
 }
 
 
-/** PMO-24: risk responses drawer, appetite/reserve entries, exposure snapshot. */
+/** PMO-24: risk responses drawer, appetite/reserve entries, exposure
+ * snapshot (DOM-02: bodies match the strict schemas; pickers, not typed ids). */
 function RiskTailPanel() {
   const { t } = useTranslation();
   const [riskId, setRiskId] = useState(''); const [title, setTitle] = useState('');
+  const [strategy, setStrategy] = useState<'avoid' | 'mitigate' | 'transfer' | 'accept' | 'escalate'>('mitigate');
+  const [status, setStatus] = useState<'planned' | 'in_progress' | 'done' | 'cancelled'>('planned');
+  const [owner, setOwner] = useState(''); const [dueDate, setDueDate] = useState('');
+  const [scope, setScope] = useState<'portfolio' | 'site'>('portfolio');
+  const [portfolioId, setPortfolioId] = useState(''); const [siteId, setSiteId] = useState('');
+  const [scopeRef, setScopeRef] = useState(''); const [amount, setAmount] = useState(0);
   const responses = useRiskResponses(riskId); const add = useAddRiskResponse();
-  const appetite = useRiskAppetite(); const check = useRiskAppetiteCheck();
+  const appetite = useRiskAppetite(); const check = useRiskAppetiteCheck(scopeRef);
   const saveAppetite = useSaveRiskAppetite(); const snapshot = useExposureSnapshot();
   return <section className="card space-y-3 p-4" data-testid="risk-tail">
     <h2 className="font-bold">{t('pmoTail.risk_escalations')}</h2>
-    <div className="flex flex-wrap gap-2">
-      <input className="input" data-testid="risk-id" value={riskId} onChange={(e) => setRiskId(e.target.value)} aria-label="risk id" />
-      <input className="input" data-testid="risk-response-title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t('pmoTail.add')} />
-      <button type="button" className="btn" data-testid="risk-response-add" disabled={!riskId || !title.trim()}
-        onClick={() => add.mutate({ riskId, body: { title, strategy: 'mitigate', status: 'open', reason: 'Risk response' } })}>{t('pmoTail.add')}</button>
-      <button type="button" className="btn" data-testid="exposure-snapshot"
-        onClick={() => snapshot.mutate({ reason: 'Exposure snapshot' })}>{t('pmoTail.preview')}</button>
-      <button type="button" className="btn" data-testid="appetite-save"
-        onClick={() => saveAppetite.mutate({ kind: 'appetite', body: { amount: 0, reason: 'Appetite entry' } })}>{t('pmoTail.save')}</button>
+    <div className="grid gap-2 sm:grid-cols-3">
+      <label className="block text-sm">{t('pmoTail.subject')}
+        <PmoPicker kind="risks" value={riskId} onChange={setRiskId} testId="risk-id" /></label>
+      <label className="block text-sm">{t('pmoTail.note')}
+        <input className="input mt-1 block w-full" data-testid="risk-response-title" value={title}
+          onChange={(e) => setTitle(e.target.value)} /></label>
+      <label className="block text-sm">{t('pmoTail.risk_response_strategy')}
+        <select className="input mt-1 block w-full" data-testid="risk-response-strategy" value={strategy}
+          onChange={(e) => setStrategy(e.target.value as typeof strategy)}>
+          {(['avoid', 'mitigate', 'transfer', 'accept', 'escalate'] as const).map((o) =>
+            <option key={o} value={o}>{o}</option>)}
+        </select></label>
+      <label className="block text-sm">{t('pmoTail.risk_response_status')}
+        <select className="input mt-1 block w-full" data-testid="risk-response-status" value={status}
+          onChange={(e) => setStatus(e.target.value as typeof status)}>
+          {(['planned', 'in_progress', 'done', 'cancelled'] as const).map((o) =>
+            <option key={o} value={o}>{o}</option>)}
+        </select></label>
+      <label className="block text-sm">{t('pmoTail.owner')}
+        <input className="input mt-1 block w-full" data-testid="risk-response-owner" value={owner}
+          onChange={(e) => setOwner(e.target.value)} /></label>
+      <label className="block text-sm">{t('pmoTail.due_date')}
+        <input type="date" className="input mt-1 block w-full" data-testid="risk-response-due" value={dueDate}
+          onChange={(e) => setDueDate(e.target.value)} /></label>
+      <button type="button" className="btn self-end" data-testid="risk-response-add" disabled={!riskId}
+        onClick={() => add.mutate({ riskId, body: { strategy, status,
+          owner: owner || null, due_date: dueDate || null, notes: title || null } })}>{t('pmoTail.add')}</button>
     </div>
-    <ul className="space-y-1 text-sm">{(responses.data?.items ?? []).map((r) => <li key={String(r.id)}>{String(r.title ?? r.id)} · {String(r.status ?? '')} · {String(r.due_date ?? '')}</li>)}</ul>
+    <div className="grid gap-2 sm:grid-cols-3">
+      <label className="block text-sm">{t('pmoTail.scope')}
+        <select className="input mt-1 block w-full" data-testid="exposure-scope" value={scope}
+          onChange={(e) => setScope(e.target.value as typeof scope)}>
+          <option value="portfolio">{t('pmoTail.portfolio')}</option>
+          <option value="site">{t('pmoTail.site')}</option>
+        </select></label>
+      {scope === 'portfolio'
+        ? <label className="block text-sm">{t('pmoTail.portfolio')}
+            <PmoPicker kind="portfolios" value={portfolioId} onChange={setPortfolioId} testId="exposure-portfolio" /></label>
+        : <label className="block text-sm">{t('pmoTail.site')}
+            <PmoPicker kind="sites" value={siteId} onChange={setSiteId} testId="exposure-site" /></label>}
+      <button type="button" className="btn self-end" data-testid="exposure-snapshot"
+        disabled={scope === 'portfolio' ? !portfolioId : !siteId}
+        onClick={() => snapshot.mutate(scope === 'portfolio'
+          ? { scope, portfolio_id: portfolioId, site_id: null }
+          : { scope, site_id: siteId, portfolio_id: null })}>{t('pmoTail.preview')}</button>
+      <label className="block text-sm">{t('pmoTail.appetite_scope_ref')}
+        <input className="input mt-1 block w-full" data-testid="appetite-scope-ref" value={scopeRef}
+          onChange={(e) => setScopeRef(e.target.value)} /></label>
+      <label className="block text-sm">{t('pmoTail.appetite_amount')}
+        <input type="number" min={0} className="input mt-1 block w-full" data-testid="appetite-amount" value={amount}
+          onChange={(e) => setAmount(Number(e.target.value))} /></label>
+      <button type="button" className="btn self-end" data-testid="appetite-save" disabled={!scopeRef.trim()}
+        onClick={() => saveAppetite.mutate({ kind: 'appetite', body: {
+          record: { scope_kind: 'organization', scope_ref: scopeRef, category: 'overall',
+            max_exposure_amount: amount },
+          reason: 'Appetite entry' } })}>{t('pmoTail.save')}</button>
+    </div>
+    <ul className="space-y-1 text-sm">{(responses.data?.items ?? []).map((r) => <li key={String(r.id)}>{String(r.notes ?? r.title ?? r.id)} · {String(r.status ?? '')} · {String(r.due_date ?? '')}</li>)}</ul>
     <pre className="overflow-auto text-xs" data-testid="appetite-check">{JSON.stringify({ appetite: appetite.data ?? {}, check: check.data ?? {} }, null, 2)}</pre>
   </section>;
 }

@@ -87,6 +87,12 @@ export function ReportCenter() {
     <div className="space-y-4" data-testid="page-report-center">
       <h1 className="text-2xl font-bold">{t('reportCenter.title')}</h1>
       <p><Link className="underline" to={DESIGN48_REPORT22_ROUTE}>AI analysis and customized reports</Link></p>
+      {/* DOM-16: packs and insights are Report Center tabs, not orphan pages. */}
+      <nav className="flex flex-wrap gap-2" data-testid="rc-tabs">
+        <Link className="btn px-2 py-1 text-xs" to="/reports/center" data-testid="rc-tab-reports">{t('reportCenter.tab_reports')}</Link>
+        <Link className="btn px-2 py-1 text-xs" to="/reports/packs" data-testid="rc-tab-packs">{t('reportCenter.tab_packs')}</Link>
+        <Link className="btn px-2 py-1 text-xs" to="/reports/settings-insights" data-testid="rc-tab-insights">{t('reportCenter.tab_insights')}</Link>
+      </nav>
       <ReportAskPanel reportKey={key} groupBy={by || current?.group_by} />
       <ReportVisibilityPanel />
       <section className="card space-y-3 p-4 print:hidden" data-testid="rc-controls">

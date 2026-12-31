@@ -33,36 +33,42 @@ export const useBoardList = (family: string, path: string, enabled = true) =>
 export function useBoardAction(family: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { method: "post" | "put"; path: string; body: Record<string, unknown> }) =>
+    // DOM-02: a PUT carries If-Match from the edited row's row_version.
+    mutationFn: (input: { method: "post" | "put"; path: string; body: Record<string, unknown>; version?: number }) =>
       input.method === "put"
-        ? api.put(input.path, { body: input.body })
+        ? api.put(input.path, { body: input.body, version: input.version })
         : api.post(input.path, { body: input.body }),
     onSettled: () => qc.invalidateQueries({ queryKey: [KEY, family] }),
   });
 }
 
-/** Refs for pickers (portfolios, projects, users, documents) — never free-text UUIDs. */
-export const usePmoRefs = () =>
+/** DOM-01: picker records from GET /pmo/pickers (never /pmo-features/refs,
+ * which is only the dependency record). Each row is {id, code, name_en, name_ar}. */
+export const PMO_PICKER_KINDS = [
+  "portfolios", "projects", "sites", "programmes", "users",
+  "goals", "benefits", "boards", "documents", "risks",
+] as const;
+export type PmoPickerKind = (typeof PMO_PICKER_KINDS)[number];
+export interface PmoPickerRow { id: string; code: string | null; name_en: string | null; name_ar: string | null }
+export type PmoPickers = Partial<Record<PmoPickerKind, PmoPickerRow[]>>;
+
+export const usePmoPickers = (kinds: readonly PmoPickerKind[], q = "") =>
   useQuery({
-    queryKey: [KEY, "refs"],
-    queryFn: () => api.get<Record<string, unknown>>("/pmo-features/refs"),
+    queryKey: [KEY, "pickers", kinds.join(","), q],
+    queryFn: () => api.get<PmoPickers>("/pmo/pickers", {
+      query: { kinds: kinds.join(","), ...(q.trim() ? { q: q.trim() } : {}), limit: 50 },
+    }),
   });
 
-interface RefOption { id: string; label: string }
-export function refOptions(refs: Record<string, unknown> | undefined, ...keys: string[]): RefOption[] {
-  for (const k of keys) {
-    const v = refs?.[k];
-    if (Array.isArray(v)) {
-      return v.flatMap((r) => {
-        const row = r as Record<string, unknown>;
-        const id = String(row.id ?? row.user_id ?? row.project_id ?? "");
-        if (!id) return [];
-        const label = String(row.name_en ?? row.name_ar ?? row.name ?? row.title ?? row.code ?? row.email ?? id);
-        return [{ id, label: row.code && label !== row.code ? `${row.code} — ${label}` : label }];
-      });
-    }
-  }
-  return [];
+export interface PickerOption { id: string; label: string }
+/** Options in the UI language: Arabic name first under `ar`, English otherwise. */
+export function pickerOptions(rows: PmoPickerRow[] | undefined, lang: string): PickerOption[] {
+  return (rows ?? []).flatMap((r) => {
+    if (!r.id) return [];
+    const name = lang === "ar" ? (r.name_ar ?? r.name_en) : (r.name_en ?? r.name_ar);
+    const label = name ?? r.code ?? r.id;
+    return [{ id: r.id, label: r.code && label !== r.code ? `${r.code} — ${label}` : label }];
+  });
 }
 
 /** Every BOOLS switch in PmoFeaturesSettings maps to exactly one control tab

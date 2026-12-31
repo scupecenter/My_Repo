@@ -255,6 +255,19 @@ export const useSetExternalIdentity = () => {
     mutationFn: ({ user_id, ...body }) => api.post(`/external-gateway/identities/${user_id}/status`, { body }), onSettled: () => refresh(qc, 'external-identities'),
   });
 };
+export const useRevokeExternalInvitation = () => {
+  const qc = useQueryClient();
+  return useMutation<ExternalInvitation, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => api.post(`/external-gateway/invitations/${id}/revoke`, { body: { reason } }),
+    onSettled: () => refresh(qc, 'external-invitations'),
+  });
+};
+/** DOM-32: public accept of the mailed /external-invite/<token> link. */
+export const useAcceptExternalInvite = () =>
+  useMutation<{ two_factor_enrolment_pending?: boolean }, ApiError, { token: string; password: string }>({
+    gcTime: 0,
+    mutationFn: (body) => api.post('/external-gateway/invitations/accept', { body }),
+  });
 export const useGuests = (enabled = true) => useQuery({ queryKey: ['guests'], enabled, queryFn: () => api.get<{ items: Guest[] }>('/guests').then((r) => r.items) });
 export const useCreateGuest = () => {
   const qc = useQueryClient();

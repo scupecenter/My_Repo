@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { refOptions, usePmoRefs } from "@/api/pmoFeatureBoards";
+import { PmoPicker } from "@/components/PmoPicker";
 import { usePmoCoreAction, usePmoCoreList } from "@/api/pmoCore";
 import { errText } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
@@ -9,7 +9,6 @@ import { useToast } from "@/components/Toast";
 export function PmoQualificationWaivers() {
   const { t } = useTranslation();
   const toast = useToast();
-  const refs = usePmoRefs();
   const act = usePmoCoreAction();
   const waivers = usePmoCoreList("/pmo/allocations/qualification-waivers");
   const exemptions = usePmoCoreList("/pmo/allocations/qualification-exemptions");
@@ -33,12 +32,8 @@ export function PmoQualificationWaivers() {
       {rows(exemptions.data, "/pmo/allocations/qualification-exemptions")}
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="block text-sm">{t("pmoCore.person")}
-          <select className="input mt-1 block w-full" value={form.person_id}
-            onChange={(e) => setForm({ ...form, person_id: e.target.value })}>
-            <option value="" />
-            {refOptions(refs.data, "users", "members", "people").map((o) =>
-              <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select></label>
+          <PmoPicker kind="users" value={form.person_id}
+            onChange={(v) => setForm({ ...form, person_id: v })} /></label>
         <label className="block text-sm">{t("pmoCore.skill_code")}
           <input className="input mt-1 block w-full" value={form.skill_code}
             onChange={(e) => setForm({ ...form, skill_code: e.target.value })} /></label>

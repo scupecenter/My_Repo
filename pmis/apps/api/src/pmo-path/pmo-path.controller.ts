@@ -143,6 +143,12 @@ export class PmoPathController {
     return this.svc.runAllTicks(auth);
   }
 
+  @Post("ticks/job/enable")
+  @HttpCode(200)
+  async setTicksJobEnabled(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.setTicksJobEnabled(auth, body);
+  }
+
   @Post("ticks/:code/run")
   @HttpCode(200)
   async runTick(@Auth() auth: AuthContext, @Param("code") code: string) {

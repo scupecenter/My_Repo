@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useEngineSetting, usePmoCoreList, useSaveEngineSetting } from "@/api/pmoCore";
 import { useStageGateSettings } from "@/api/stageGates";
+import { useOrchestrationReadiness } from "@/api/pmoTail";
 import { errText } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 
@@ -19,7 +20,7 @@ function EngineCard({ settingKey, titleKey, testid, children, build }: {
   const save = useSaveEngineSetting();
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const [reason, setReason] = useState("");
-  const stored = q.data?.value ?? {};
+  const stored = (q.data?.value && typeof q.data.value === "object" ? q.data.value : {}) as Record<string, unknown>;
   const v = { ...stored, ...draft };
   return (
     <section className="card space-y-3 p-4" data-testid={testid}>
@@ -45,6 +46,16 @@ const num = (label: string, value: unknown, onChange: (n: number) => void) => (
       onChange={(e) => onChange(Number(e.target.value))} /></label>
 );
 
+function DryRunRow({ id, code, name, status }: { id: string; code: string; name: string; status: string }) {
+  const { t } = useTranslation();
+  const r = useOrchestrationReadiness(id);
+  const missing = Array.isArray(r.data?.missing) ? (r.data.missing as string[]) : [];
+  return (
+    <li>{code} — {name} · {status}
+      <span className="chip ms-2">{t("pmoCore.readiness")}: {r.isLoading ? "…" :
+        r.data ? (r.data.ready === true ? t("pmoCore.ready") : `${t("pmoCore.not_ready")}: ${missing.join(", ")}`) : "—"}</span></li>);
+}
+
 export function ProjectOrchestrationSettings() {
   const { t } = useTranslation();
   const gates = useStageGateSettings();
@@ -54,11 +65,14 @@ export function ProjectOrchestrationSettings() {
     <div className="space-y-4">
       <EngineCard settingKey="pmo.project_orchestration" titleKey="pmoCore.orchestration_title"
         testid="project-orchestration-settings"
-        build={(v, stored) => ({ ...stored, ...v })}>
+        build={(v, stored) => { const out = { ...stored, ...v } as Record<string, unknown>;
+          for (const k of ["require_package", "require_plans", "require_gates", "plan_domains"]) delete out[k];
+          const pm = { ...((out.payment_milestone as Record<string, unknown>) ?? {}) }; delete pm.pct;
+          out.payment_milestone = pm; return out; }}>
         {(v, set) => (
           <div className="grid gap-2 sm:grid-cols-3">
             {check(t("pmoCore.enabled"), v.enabled, (b) => set({ enabled: b }))}
-            {["require_package", "require_plans", "require_wbs", "require_gates", "require_steering"].map((k) =>
+            {["require_plc_package", "require_initiation_plans", "require_wbs", "require_wbs_dictionary", "require_stage_gates", "require_steering"].map((k) =>
               <span key={k}>{check(t(`pmoCore.${k}`), v[k], (b) => set({ [k]: b }))}</span>)}
             <label className="block text-sm">{t("pmoCore.stage_gate_keys")}
               <select multiple className="input mt-1 block w-full"
@@ -67,16 +81,17 @@ export function ProjectOrchestrationSettings() {
                 {(gates.data?.definitions ?? []).map((d) =>
                   <option key={d.gate_key} value={d.gate_key}>{d.name_en}</option>)}
               </select></label>
-            <label className="block text-sm">{t("pmoCore.plan_domains")}
+            <label className="block text-sm">{t("pmoCore.initiation_plan_domains")}
               <input className="input mt-1 block w-full"
-                value={Array.isArray(v.plan_domains) ? (v.plan_domains as string[]).join(",") : ""}
-                onChange={(e) => set({ plan_domains: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></label>
+                value={Array.isArray(v.initiation_plan_domains) ? (v.initiation_plan_domains as string[]).join(",") : ""}
+                onChange={(e) => set({ initiation_plan_domains: e.target.value.split(",").map((x) => x.trim()).filter(Boolean) })} /></label>
             {check(t("pmoCore.payment_milestone_enabled"),
               (v.payment_milestone as Record<string, unknown> | undefined)?.enabled,
               (b) => set({ payment_milestone: { ...((v.payment_milestone as object) ?? {}), enabled: b } }))}
-            {num(t("pmoCore.payment_milestone_pct"),
-              (v.payment_milestone as Record<string, unknown> | undefined)?.pct,
-              (n) => set({ payment_milestone: { ...((v.payment_milestone as object) ?? {}), pct: n } }))}
+            {["require_po", "require_ipc", "require_approval"].map((k) => (
+              <span key={k}>{check(t(`pmoCore.payment_${k}`),
+                (v.payment_milestone as Record<string, unknown> | undefined)?.[k],
+                (b) => set({ payment_milestone: { ...((v.payment_milestone as object) ?? {}), [k]: b } }))}</span>))}
           </div>
         )}
       </EngineCard>
@@ -84,8 +99,8 @@ export function ProjectOrchestrationSettings() {
         <button type="button" className="btn" onClick={() => setDryRun(!dryRun)}>{t("pmoCore.dry_run")}</button>
         {dryRun && (
           <ul className="text-sm">{(projects.data ?? []).map((p) => (
-            <li key={String(p.id)}>{String(p.code ?? "")} — {String(p.name_en ?? "")} · {String(p.status ?? "")}
-              <span className="chip ms-2">{t("pmoCore.readiness")}: {String(p.readiness ?? p.status ?? "—")}</span></li>))}
+            <DryRunRow key={String(p.id)} id={String(p.id)} code={String(p.code ?? "")}
+              name={String(p.name_en ?? "")} status={String(p.status ?? "")} />))}
           </ul>)}
       </section>
     </div>

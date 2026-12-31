@@ -5,7 +5,7 @@ import { useRegisterRecords } from '@/api/registers';
 import type { RegisterRecord } from '@/api/types';
 import { QueryFallback } from '@/components/States';
 import { PmoBusinessCasePanel } from './PmoBusinessCasePanel';
-import { useCreateBenefitReview } from '@/api/pmoTail';
+import type { Row } from '@/api/row';
 
 type BenefitPortfolioGroup = {
   portfolioCode: string;
@@ -30,7 +30,7 @@ export function groupBenefitsByPortfolio(
 ): BenefitPortfolioGroup[] {
   const groups = new Map<string, BenefitPortfolioGroup>();
   for (const r of records) {
-    const d = (r.data ?? {}) as Record<string, unknown>;
+    const d = (r.data ?? {}) as Row;
     const code = str(d.portfolio_code).trim();
     const g = groups.get(code) ?? {
       portfolioCode: code, count: 0, target: 0, realized: 0, atRisk: 0, dueReviews: 0, records: [],
@@ -57,7 +57,6 @@ export function groupBenefitsByPortfolio(
 export function PmoBenefits() {
   const { t } = useTranslation();
   const [filter, setFilter] = useState('');
-  const createReview = useCreateBenefitReview(); const [benefitId, setBenefitId] = useState('');
   const q = useRegisterRecords('benefits_realization',
     { q: '', region_id: '', state: '', record_type: '' });
   const records = useMemo(
@@ -69,11 +68,12 @@ export function PmoBenefits() {
 
   return (
     <section className="card space-y-4 p-4" data-testid="pmo-benefits-page">
-      {/* PMO-20: record a benefit review from the benefits page. */}
-      <div className="flex flex-wrap gap-2" data-testid="benefit-review-create">
-        <input className="input" value={benefitId} onChange={(e) => setBenefitId(e.target.value)} placeholder={t('pmoTail.benefit_reviews')} />
-        <button type="button" className="btn btn-accent" disabled={!benefitId.trim()}
-          onClick={() => createReview.mutate({ benefit_id: benefitId, reviewed_on: today, reason: 'Benefit review' })}>{t('pmoTail.add')}</button>
+      {/* DOM-19: reviews are recorded in the benefit_reviews register
+          (the retired POST /pmo/benefit-reviews form is gone); New review
+          opens it with the benefit filled through the link prefill. */}
+      <div data-testid="benefit-review-create">
+        <Link className="btn btn-accent" data-testid="benefit-review-new"
+          to="/registers/benefit_reviews?record=new">{t('pmoTail.new_review')}</Link>
       </div>
       <div>
         <h1 className="font-bold">{t('pmoBenefits.title')}</h1>
@@ -103,7 +103,7 @@ export function PmoBenefits() {
           </h2>
           <ul className="mt-1 space-y-1">
             {g.records.map((r) => {
-              const d = (r.data ?? {}) as Record<string, unknown>;
+              const d = (r.data ?? {}) as Row;
               return (
                 <li key={r.id} className="text-sm" data-testid={`pmo-benefits-record-${r.id}`}>
                   <Link className="font-semibold underline"
@@ -116,6 +116,9 @@ export function PmoBenefits() {
                     {str(d.next_review_date) && (
                       <> · {t('pmoBenefits.next_review', { date: str(d.next_review_date) })}</>
                     )}
+                    {' '}<Link className="underline" data-testid={`pmo-benefits-new-review-${r.id}`}
+                      to={`/registers/benefit_reviews?record=new&link_field=benefit_id&link_to=${r.id}${(r as unknown as Row).site_id ? `&link_site=${String((r as unknown as Row).site_id)}` : ''}`}>
+                      {t('pmoTail.new_review')}</Link>
                   </span>
                 </li>
               );

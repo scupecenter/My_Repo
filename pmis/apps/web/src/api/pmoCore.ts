@@ -10,8 +10,9 @@ type Body = Record<string, unknown>;
 function useAct(invalidate: string[] = []) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (i: { method?: "post" | "put"; path: string; body: Body }) =>
-      i.method === "put" ? api.put(i.path, { body: i.body }) : api.post(i.path, { body: i.body }),
+    // DOM-02: a PUT carries If-Match from the edited row's row_version.
+    mutationFn: (i: { method?: "post" | "put"; path: string; body: Body; version?: number }) =>
+      i.method === "put" ? api.put(i.path, { body: i.body, version: i.version }) : api.post(i.path, { body: i.body }),
     onSettled: () => { for (const k of [KEY, ...invalidate]) qc.invalidateQueries({ queryKey: [k] }); },
   });
 }
@@ -62,8 +63,10 @@ export const useEngineSetting = (key: string) =>
         return null;
       };
       const row = find(d);
-      const value = (row?.current ?? row?.value ?? row?.default_value ?? {}) as Record<string, unknown>;
-      return { value: typeof value === "object" && value !== null ? value : {},
+      // DOM-09: scalar keys (bool/text) keep their scalar value; object
+      // keys keep the object. Callers narrow by key kind.
+      const value = row?.current ?? row?.value ?? row?.default_value ?? {};
+      return { value: value as Record<string, unknown>,
         version: typeof row?.version === "number" ? row.version : undefined };
     },
   });

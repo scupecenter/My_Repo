@@ -139,6 +139,9 @@
     "incidents": "Incidents & Security",
     "mail": "Mail",
     "knowledge_base": "Knowledge Base",
-    "integration": "Integration"
+    "integration": "Integration",
+    "pmo_reports": "PMO Reports",
+    "pmo_library": "PMO Content Library",
+    "pmo_launch_scenarios": "Launch Scenarios"
   }
 }

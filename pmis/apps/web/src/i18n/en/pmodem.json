@@ -75,6 +75,15 @@
     "funding_amount": "Funding amount",
     "governance_id": "Governance decision id",
     "governance_optional": "Empty unless a governance decision exists",
-    "governance_note": "When the governance engine has decided this demand, paste its decision id here; the decision is then recorded as a governance decision instead of a direct one."
+    "governance_note": "When the governance engine has decided this demand, paste its decision id here; the decision is then recorded as a governance decision instead of a direct one.",
+    "funding_currency": "Funding currency",
+    "project_manager": "Project manager (owner)",
+    "project_manager_default": "Empty means the requester becomes the project owner.",
+    "project_type": "Project type",
+    "type_delivery": "Delivery",
+    "type_program": "Program",
+    "type_operations": "Operations",
+    "go_live_date": "Go-live date",
+    "portfolio": "Portfolio"
   }
 }
