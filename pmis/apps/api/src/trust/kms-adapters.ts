@@ -269,7 +269,7 @@ interface Pkcs11Module {
 
 /** Shipped PKCS#11 library profiles: the admin selects one on screen; the
  * path is fixed by the shipped image, never typed by hand. */
-export const PKCS11_LIBRARY_PROFILES: Record<string, Record<string, string>> = {
+const PKCS11_LIBRARY_PROFILES: Record<string, Record<string, string>> = {
   softhsm: { linux: '/usr/lib/softhsm/libsofthsm2.so', darwin: '/opt/homebrew/lib/softhsm/libsofthsm2.so' },
   opensc: { linux: '/usr/lib/opensc-pkcs11.so', darwin: '/Library/OpenSC/lib/opensc-pkcs11.so' },
   yubihsm: { linux: '/usr/lib/pkcs11/yubihsm_pkcs11.so', darwin: '/usr/local/lib/pkcs11/yubihsm_pkcs11.dylib' },

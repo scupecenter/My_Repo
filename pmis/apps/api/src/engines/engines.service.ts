@@ -6,7 +6,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { AccessService } from '../access/access.service';
-import { ATTACHMENT_OWNER_PATTERNS } from '../documents/attachment-engine';
+import { ATTACHMENT_OWNER_PATTERNS } from './attachment-engine';
 import {
   attachmentDownloadAuditSchema,
   attachmentProfileSaveSchema,
@@ -346,10 +346,7 @@ export class EnginesService extends DoorService {
 
   /** The stored value of one registry setting (global layer), or null when never saved. */
   private async storedSetting<T>(key: string): Promise<Partial<T> | null> {
-    const rows = await this.db.tx.$queryRaw<{ value: unknown }[]>(
-      Prisma.sql`SELECT value FROM settings WHERE key = ${key}`,
-    );
-    const value = rows[0]?.value;
+    const value = await this.callJ(Prisma.sql`SELECT calc_setting(${key}, 'null'::jsonb) AS j`);
     return value && typeof value === 'object' && !Array.isArray(value) ? (value as Partial<T>) : null;
   }
 

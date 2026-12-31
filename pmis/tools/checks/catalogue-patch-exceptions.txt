@@ -1,0 +1,15 @@
+# Reviewed exceptions to check-catalogue-patches.mjs (ARC-03), one migration name per line.
+# 12930_settings_credential_rotation_record: merged on main via #4535 before
+# this guard existed there. Its data_reset_plan keep-list entry is an
+# idempotent anchor patch (position check + anchor existence raise), and
+# data_reset_plan does not read cat_reset_table yet; 12930 also writes the
+# guarded cat_reset_table keep row for when the catalogue exists. Alias
+# roles were removed in carrier #4536 (ARC-04). Remove this exception when
+# data_reset_plan reads cat_reset_table.
+12930_settings_credential_rotation_record
+# 202612302101_all_methodologies_ceremonies_guard: data_reset_core still
+# reads its ord/cascaded arrays from stored text, so the five methodology
+# linkage tables need the idempotent cascaded-anchor patch (5067 pattern)
+# beside their cat_reset_table delete rows. Remove when the core reads
+# delete order from cat_reset_table.
+202612302101_all_methodologies_ceremonies_guard

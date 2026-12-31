@@ -13,7 +13,7 @@
  *  2. Scheduler: no new setInterval outside the Unified Job Scheduler
  *     wheel and the measured legacy files (34 calls / 27 files).
  *     New loops register on unifiedScheduler with a job-gate code.
- *  3. Contracts single source: the 15 shared modules live once in
+ *  3. Contracts single source: the 16 shared modules live once in
  *     packages/contracts; api copies are generated at install/build time
  *     and gitignored (sync-contracts-shared.mjs). A missing canonical
  *     module, a drifted generated copy, or a generated copy that stops
@@ -64,6 +64,7 @@ export const BASELINES = {
     ['pmis/apps/api/src/automation-suite/automation-suite.types.ts', 'pmis/packages/contracts/src/shared/automation-suite.types.ts'],
     ['pmis/apps/api/src/common/system-identifier.ts', 'pmis/packages/contracts/src/shared/system-identifier.ts'],
     ['pmis/apps/api/src/contract-lifecycle/contract-lifecycle.types.ts', 'pmis/packages/contracts/src/shared/contract-lifecycle.types.ts'],
+    ['pmis/apps/api/src/document-lifecycle/document-engine.shared.ts', 'pmis/packages/contracts/src/shared/document-engine.shared.ts'],
     ['pmis/apps/api/src/engines/graph.ts', 'pmis/packages/contracts/src/shared/graph.ts'],
     ['pmis/apps/api/src/exports/report-calendar.types.ts', 'pmis/packages/contracts/src/shared/report-calendar.types.ts'],
     ['pmis/apps/api/src/meetings/meetings.types.ts', 'pmis/packages/contracts/src/shared/meetings.types.ts'],
@@ -78,9 +79,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 11, // union of carrier #4541 with main 607a8e98; measured on union tree, shrink-only from here
-  distinctTriggers: 426, // union of carrier #4541 with main 607a8e98; measured on union tree, shrink-only from here
-  controllerRoutes: 3138, // union of carrier #4541 with main 607a8e98; measured on union tree, shrink-only from here
+  settingsTables: 11, // union of carrier #4541 with main eaf7e604 (settings_transfer_log); exact union count, shrink-only from here
+  distinctTriggers: 439, // main eaf7e604 437 + 2 settings-core triggers (999600-999605); exact union count, shrink-only from here
+  controllerRoutes: 3219, // main eaf7e604 3207 + 12 settings-core routes (direct-readers, scope-consumers, readiness, report-embeds x2, transfer x4, licence evaluation, pmo-enforce, restore-default); exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

@@ -51,6 +51,7 @@ export interface DailyJobResult {
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
+  assetDecommissionProposed?: number;
   assignmentLifecycleNotices?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
@@ -259,6 +260,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
+        const decommission = await this.assetDecommission();
+        if (decommission > 0) result.assetDecommissionProposed = decommission;
         const assignmentLifecycle = await this.fieldAssignmentLifecycle();
         if (assignmentLifecycle > 0) result.assignmentLifecycleNotices = assignmentLifecycle;
         const changed = await this.templateChanges();
@@ -431,8 +434,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const tick = await this.runs.run('notification_policy', async (tx) => {
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.notification_policy')) AS ok`;
       if (!lock[0]?.ok) return 0;
-      const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
-      counts = r[0]?.t ?? {};
+      const r = await tx.$queryRaw<{ t: { t?: Record<string, number> } }[]>`SELECT engine_steps_run('notif_policy', '{}'::jsonb) AS t`;
+      counts = r[0]?.t?.t ?? {};
       // 0472: photo slots below their minimum (setting media.gallery); the same lock and transaction as the policy tick
       const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
       if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
@@ -440,6 +443,16 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const share = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT share_link_tick() AS r`)[0]?.r ?? {};
       const shareTotal = Object.values(share).reduce((x, y) => x + Number(y), 0);
       if (shareTotal > 0) counts = { ...counts, shareLinks: shareTotal };
+      // 202612302015: methodology linkage scan (WIP/aging/sprint/gate/handover)
+      // rides the same hourly step; deduped notices + one Outbox event each.
+      const linkageReady = (await tx.$queryRaw<{ ok: boolean }[]>`
+        SELECT to_regprocedure('public.methodology_linkage_scan(timestamptz)') IS NOT NULL AS ok`)[0]?.ok;
+      if (linkageReady) {
+        const linkage = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT methodology_linkage_scan() AS r`)[0]?.r ?? {};
+        const linkageTotal = ['wip', 'aging', 'sprint', 'gate', 'handover', 'hybrid', 'sla']
+          .reduce((x, k) => x + Number(linkage[k] ?? 0), 0);
+        if (linkageTotal > 0) counts = { ...counts, methodologyLinkage: linkageTotal };
+      }
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
@@ -783,7 +796,7 @@ Open the app or reply to this email to answer.
   private async alertRules(): Promise<number> {
     if (!(await this.jobEnabled('alert_rules'))) return 0;
     const n = await this.runs.run('alert_rules', async (tx) => {
-      const base = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_run() AS n`)[0]?.n ?? 0);
+      const base = Number((await tx.$queryRaw<{ n: { n?: number } }[]>`SELECT engine_steps_run('alert_rules', '{}'::jsonb) AS n`)[0]?.n?.n ?? 0);
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
       const values = await this.dash.kpiValuesForJob();
       const kpi = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_kpi_run(${JSON.stringify(values)}::jsonb) AS n`)[0]?.n ?? 0);
@@ -874,6 +887,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 999611 (REL-24): nightly decommission scan; proposes disposal for assets past the age/condition/warranty/failure/cost rules in settings assets.decommission (off by default, job seeded inactive). */
+  private async assetDecommission(): Promise<number> {
+    if (!(await this.jobEnabled('asset_decommission'))) return 0;
+    const n = await this.runs.run('asset_decommission', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT asset_decommission_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('asset decommission scan failed');
+      await this.syslog.write('error', 'asset decommission scan failed', {});
       return 0;
     }
     return n;

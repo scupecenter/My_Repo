@@ -12,7 +12,14 @@
 //      documented contract-only operations in
 //      tools/checks/openapi-routes-baseline.txt (shrink-only: a stale
 //      baseline line fails, so fixing a route deletes its line in the same
-//      change).
+//      change);
+//   3. no method+path is declared by two controllers (MRG-04): Nest serves
+//      the first registered handler, so a parallel implementation silently
+//      shadows the other. Existing duplicates, if any, are recorded with
+//      their declaration count in tools/checks/duplicate-routes-baseline.txt
+//      as a shrink-only ratchet — a new duplicate, a count above the
+//      baseline, or a stale baseline line all fail. An @All handler counts
+//      against every verb on its path.
 // Path parameters are normalised ({id} == :id == {}) because the two sides
 // name them independently; everything else must match exactly. A route
 // decorator this scanner cannot parse (a variable, a template literal with
@@ -307,6 +314,53 @@ for (const { classes } of parsed.values()) {
   }
 }
 
+// Duplicate method+path declarations (MRG-04), shrink-only ratchet against
+// duplicate-routes-baseline.txt. Declarations are counted per distinct
+// handler site; @All expands to every verb so it collides with a specific
+// verb handler on the same path.
+const dupOps = new Map(); // "GET /path" -> Set of handler sites
+for (const [key, op] of codeOps) {
+  const [method, path] = key.split(/ (.*)/s).filter(Boolean);
+  const verbs = method === 'ALL'
+    ? ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']
+    : [method];
+  for (const verb of verbs) {
+    const dupKey = `${verb} ${path}`;
+    if (!dupOps.has(dupKey)) dupOps.set(dupKey, new Set());
+    for (const where of op.where) dupOps.get(dupKey).add(where);
+  }
+}
+const duplicateRoutes = new Map(
+  [...dupOps].filter(([, sites]) => sites.size > 1),
+);
+const dupBaselinePath = join(root, 'tools/checks/duplicate-routes-baseline.txt');
+const dupBaseline = new Map(); // "GET /path" -> allowed declaration count
+if (!existsSync(dupBaselinePath)) {
+  failures.push('missing tools/checks/duplicate-routes-baseline.txt — the duplicate-route ratchet baseline must exist (comments only when there are no duplicates)');
+} else {
+  for (const line of readFileSync(dupBaselinePath, 'utf8').split('\n')) {
+    const text = line.replace(/#.*/, '').trim();
+    if (!text) continue;
+    const m = /^(\d+) (GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) (\/\S*)$/.exec(text);
+    if (!m) { failures.push(`duplicate-routes-baseline.txt line is not "<count> METHOD /path": ${line.trim()}`); continue; }
+    dupBaseline.set(`${m[2]} ${normalise(m[3])}`, Number(m[1]));
+  }
+}
+for (const [key, sites] of [...duplicateRoutes].sort()) {
+  const allowed = dupBaseline.get(key);
+  if (allowed === undefined) {
+    failures.push(`duplicate route ${key} declared ${sites.size} times (${[...sites].join(', ')}) — one owner controller per method+path; port and delete the parallel handler, never baseline a new duplicate`);
+  } else if (sites.size > allowed) {
+    failures.push(`duplicate route ${key} declared ${sites.size} times, above the baseline count ${allowed} (${[...sites].join(', ')}) — the baseline only shrinks`);
+  }
+}
+for (const [key, allowed] of [...dupBaseline].sort()) {
+  const actual = duplicateRoutes.get(key)?.size ?? 0;
+  if (actual < allowed) {
+    failures.push(`stale duplicate-routes-baseline.txt line: ${allowed} ${key} but only ${actual} declaration(s) remain — lower or delete the line in the same change`);
+  }
+}
+
 const contract = readFileSync(join(root, 'contracts/openapi.yaml'), 'utf8');
 const contractOps = new Map();
 let currentPath = null;
@@ -352,4 +406,4 @@ if (failures.length) {
   for (const f of failures) console.error(`- ${f}`);
   process.exit(1);
 }
-console.log(`openapi routes gate: OK (${codeOps.size} served operations in the contract, ${contractOps.size} contract operations, ${baseline.size} documented contract-only)`);
+console.log(`openapi routes gate: OK (${codeOps.size} served operations in the contract, ${contractOps.size} contract operations, ${baseline.size} documented contract-only, ${duplicateRoutes.size} duplicate routes at or below baseline)`);

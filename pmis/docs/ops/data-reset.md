@@ -303,6 +303,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | google_meet_meeting_links | KEEP | Google Meet link per Connect meeting (migration 99989): status, Google event id, Meet code and join link, error. Organisation record, never deleted by a reset. |
 | google_meet_connection_tests | KEEP | Recorded Google Meet connection tests (migration 99989): ok flag and detail. Evidence, never deleted by a reset. |
 | ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| ext_integration_kinds | KEEP | External integration kind catalogue (migration 99999980): the governed kind list ext_integration_settings references. Organisation configuration, kept like ext_integration_settings. |
 | intfw_connections | KEEP | Generic integration connections (migration 9991): provider config and vault-encrypted secrets. Organisation configuration, off by default, like `ext_integration_settings`. |
 | intfw_events | LOG | Integration framework event journal (migration 9991): connection test, rotation and enable/disable outcomes. |
 | intfw_oauth_states | DELETE | Single-use OAuth state rows (migration 9991): transient, hashed, short-lived; wiped with a reset. |
@@ -379,6 +380,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| entity_link_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| polymorphic_ref_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
+| register_field_targets | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
 | data_subject_requests | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
 | personal_data_map | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
 | siem_cursor | KEEP | Carrier #4545 table: configuration/state, kept by a reset. |
@@ -656,6 +660,17 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_responses | KEEP | Answers (append-only). |
 | email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
+| governance_scope_policies | KEEP | Governance tailoring scope policies (configuration). |
+| agile_sprints | DELETE | Multi-methodology sprints (project delivery data). |
+| agile_releases | DELETE | Multi-methodology releases and handover links (project delivery data). |
+| agile_work_items | DELETE | Multi-methodology backlog/board work items (project delivery data). |
+| agile_work_item_events | DELETE | Immutable Agile work-item history (project delivery data). |
+| project_methodology_roles | DELETE | Per-project methodology role assignments (project delivery data). |
+| methodology_ceremony_links | DELETE | Ceremony links to Connect meetings (project delivery data). |
+| methodology_ceremony_outputs | DELETE | Ceremony outputs and conversions (project delivery data). |
+| handover_batches | DELETE | PAC/DLP/FAC handover batches (project delivery data). |
+| custody_transfers | DELETE | Custody transfers of handover batches (project delivery data). |
+| steering_methodology_ai_decisions | DELETE | Local AI suggestion decisions (project delivery data). |
 | report_layouts | KEEP | Per-user report layouts (10101, user preferences). |
 | report_external_sources | KEEP | Report Center external data sources (10102): organisation configuration and sealed secret, kept like ext_integration_settings. |
 | portfolios | KEEP | FT-02 (migration 4253): named groupings of sites for leadership roll-up; owned by users, who are deactivated, never deleted. |
@@ -680,7 +695,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
-| settings_transfer_log | LOG | Carrier #4541 table: append-only operational log, kept by a reset. |
+| engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
+| rel_cascade_conversions | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
 | perf_budget_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
 | retention_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
 | audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
@@ -743,6 +759,16 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Reason |
 |---|---|
+| engine_records | DELETE | Carrier #4537 table: project data, deleted with the sites part. |
+| asset_disposal_requests | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| asset_meter_readings | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| om_pm_plans | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| asset_events | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
+| automation_chain_pack_state | KEEP | Carrier #4539 table: configuration/state, kept by a reset. |
+| automation_core_runs | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
+| automation_flow_skips | LOG | Carrier #4539 table: append-only operational log, kept by a reset. |
+| automation_link_rules | KEEP | Carrier #4540 table: configuration/state, kept by a reset. |
+| automation_flow_task_runs | LOG | Carrier #4540 table: append-only operational log, kept by a reset. |
 | worker_instances | DELETE | Carrier #4545 table: project data, deleted with the sites part. |
 | sites | Sites: the root of the project data. |
 | clusters | Clusters are created by site creation and carry the KPI Acceptance date per cluster. |
@@ -1062,3 +1088,4 @@ The records of the custom registers (keys `custom_...`) are one part, `custom_re
   project records: DELETE with project data, children before parents;
   initiation settings in `plc22.creation` are KEEP.
 - pmo_board_packs (11722) are records: DELETE with project data; reports.board_pack setting KEEP.
+| settings_transfer_log | LOG | Carrier #4541 table: append-only operational log, kept by a reset. |

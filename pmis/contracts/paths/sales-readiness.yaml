@@ -1,0 +1,733 @@
+# arc20-order: 1623
+  /sales-readiness/entitlements/settings:
+    get:
+      tags: [settings]
+      operationId: salesEntitlementsSettings
+      summary: Entitlement settings
+      description: |
+        Reads the entitlement settings state for this installation, including the current values and their layers.
+      x-db-path: sales_entitlements_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesEntitlementsSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: salesEntitlementsSettingsSave
+      summary: Save entitlement settings (audited, step-up)
+      description: |
+        Saves the entitlement settings for this installation; the write is audited and requires step-up confirmation.
+      x-db-path: admin_set_sales_entitlements_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesEntitlementsSettingsInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesEntitlementsSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1624
+  /sales-readiness/entitlements:
+    get:
+      tags: [settings]
+      operationId: licenseEntitlements
+      summary: Seat/module/expiry entitlements, support contracts and offline packages
+      description: |
+        Reads seat, module and expiry entitlements together with support contracts and offline packages for this installation.
+      x-db-path: license_entitlements_json
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesEntitlementsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1625
+  /sales-readiness/entitlements/{kind}:
+    post:
+      tags: [settings]
+      operationId: salesEntitlementsSave
+      summary: Save entitlements, a support contract, a diagnostics or offline package (audited, step-up)
+      description: |
+        Saves entitlements, a support contract, a diagnostics package or an offline package, by kind; the write is audited and requires step-up confirmation.
+      x-db-path: sales_entitlements_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [license_entitlements, support_contract, diagnostics_package, offline_package, support_case_vendor]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesEntitlementsSaveInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesEntitlementsSaveResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1626
+  /sales-readiness/entitlements/module/{module}:
+    get:
+      tags: [settings]
+      operationId: licenseModuleAllowed
+      summary: Whether a module is licensed
+      description: |
+        Reports whether the named module is licensed for this installation under the current signed license.
+      x-db-path: license_module_allowed
+      parameters:
+      - {name: module, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesModuleAllowed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1627
+  /sales-readiness/update-trust/settings:
+    get:
+      tags: [settings]
+      operationId: salesUpdateTrustSettings
+      summary: Signed-update trust settings
+      description: |
+        Reads the signed-update trust settings state for this installation, including the current values and their layers.
+      x-db-path: sales_update_trust_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesUpdateTrustSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: salesUpdateTrustSettingsSave
+      summary: Save signed-update trust settings (audited, step-up)
+      description: |
+        Saves the signed-update trust settings for this installation; the write is audited and requires step-up confirmation.
+      x-db-path: admin_set_sales_update_trust_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesUpdateTrustSettingsInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesUpdateTrustSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1628
+  /sales-readiness/protection:
+    get:
+      tags: [settings]
+      operationId: salesProtection
+      summary: Protection screen state (version, key fingerprint, license, integrity, log)
+      description: |
+        Reads the protection screen state, covering version, key fingerprint, license, integrity and the protection log.
+      x-db-path: protection_status_json
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesProtectionStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1629
+  /sales-readiness/protection/settings:
+    get:
+      tags: [settings]
+      operationId: salesProtectionSettings
+      summary: Signed-license protection settings
+      description: |
+        Reads the signed-license protection settings state for this installation, including the current values and their layers.
+      x-db-path: sales_protection_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesProtectionSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: salesProtectionSettingsSave
+      summary: Save signed-license protection settings (audited, step-up)
+      description: |
+        Saves the signed-license protection settings for this installation; the write is audited and requires step-up confirmation.
+      x-db-path: admin_set_sales_protection_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesProtectionSettingsInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesProtectionSettingsState'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1630
+  /sales-readiness/license/import-signed:
+    post:
+      tags: [settings]
+      operationId: salesLicenseImportSigned
+      summary: Import a vendor-signed license (Ed25519 verified offline, audited, step-up)
+      description: |
+        Imports a vendor-signed license, verified offline with Ed25519 before it is stored; the write is audited and requires step-up confirmation.
+      x-db-path: license_import_signed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesImportSignedLicenseInput'}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesImportSignedLicenseResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1631
+  /sales-readiness/status:
+    get:
+      tags: [settings]
+      operationId: getSalesReadinessStatus
+      summary: The sales-readiness status of this installation (0.15.9960)
+      description: |
+        0.15.9960-0.15.9965. One read of the whole sales-readiness page: the installed version, the license state, the setup wizard, the last successful backup, the audit export and seal counts, the default SLA plan, and the seven `sales` settings (license reminder days, show wizard, backup retention, require a fresh backup before restore, audit export retention, seal interval). Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessStatus'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1632
+  /sales-readiness/installation/runs:
+    get:
+      tags: [settings]
+      operationId: listInstallerRuns
+      summary: The recorded installer runs (0.15.9960)
+      description: |
+        0.15.9960. The journal of upgrades and rollbacks recorded for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/SalesReadinessInstallerRun'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: recordInstallerRun
+      summary: Record an installer run (0.15.9960)
+      description: |
+        0.15.9960. Records an upgrade or rollback that ran on the server (`installer_record_run`; kind `upgrade` or `rollback`; from and to versions; status `ok`, `failed`, `rolled_back` or `running`; the pre-update backup reference; reason 3 to 500 characters, audited `installer_run_record`). A successful upgrade moves the installed version to the new version; a successful rollback moves it back; a failed run moves nothing. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: installer_record_run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessRecordRunInput'}
+      responses:
+        '200':
+          description: The recorded run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessInstallerRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1633
+  /sales-readiness/license:
+    get:
+      tags: [settings]
+      operationId: getSalesLicense
+      summary: The license of this installation (0.15.9961)
+      description: |
+        0.15.9961. The license state (not activated, active, expired, revoked or superseded). Only the SHA-256 fingerprint of the key is ever stored or returned; the key itself never leaves the caller. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The license.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessLicense'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1634
+  /sales-readiness/license/activate:
+    post:
+      tags: [settings]
+      operationId: activateSalesLicense
+      summary: Activate the license key (0.15.9961)
+      description: |
+        0.15.9961. Activates the license key of this installation (`license_activate`; key `WORKSPACE-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored. An earlier active license is superseded. There is no subscription, no billing and no usage metering; the license does not limit projects, sites or users. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: license_activate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessActivateLicenseInput'}
+      responses:
+        '200':
+          description: The activated license.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessLicense'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1635
+  /sales-readiness/license/revoke:
+    post:
+      tags: [settings]
+      operationId: revokeSalesLicense
+      summary: Revoke the license (0.15.9961)
+      description: |
+        0.15.9961. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`).
+      x-db-path: license_revoke
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
+      responses:
+        '200':
+          description: The revoked license.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessLicense'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1636
+  /sales-readiness/setup:
+    get:
+      tags: [settings]
+      operationId: getSalesSetup
+      summary: The setup wizard state (0.15.9962)
+      description: |
+        0.15.9962. The six setup steps (domain, branding, identity, MFA, license, backup) and whether the wizard is complete. The wizard never asks for a project count: the system works with any number of projects, with no fixed limit. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The setup state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1637
+  /sales-readiness/setup/step:
+    post:
+      tags: [settings]
+      operationId: recordSalesSetupStep
+      summary: Record one setup step (0.15.9962)
+      description: |
+        0.15.9962. Records a setup step as `done`, `skipped` or `pending` (`setup_record_step`; the step; the choice made, for example the identity provider or the MFA mode; a detail; reason 3 to 500 characters, audited `setup_step_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: setup_record_step
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessSetupStepInput'}
+      responses:
+        '200':
+          description: The recorded step.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSetupStep'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1638
+  /sales-readiness/setup/complete:
+    post:
+      tags: [settings]
+      operationId: completeSalesSetup
+      summary: Complete the setup wizard (0.15.9962)
+      description: |
+        0.15.9962. Completes the setup wizard (`setup_complete`; reason 3 to 500 characters, audited `setup_complete`). Refused 422 `validation_failed` `required_missing` while any required step (domain, branding, identity, MFA) is not done, naming the missing steps. Needs `admin.settings` edit (403 `action_forbidden`).
+      x-db-path: setup_complete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
+      responses:
+        '200':
+          description: The setup state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1639
+  /sales-readiness/backups:
+    get:
+      tags: [settings]
+      operationId: getSalesBackups
+      summary: The backup and restore journal (0.15.9963)
+      description: |
+        0.15.9963. The backup runs, restore drills and restore requests recorded for this installation, and the last successful backup (the same System Log predicate as the backup page). Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The journal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessBackups'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1640
+  /sales-readiness/backups/record:
+    post:
+      tags: [settings]
+      operationId: recordSalesBackup
+      summary: Record a backup run (0.15.9963)
+      description: |
+        0.15.9963. Records a backup run (`backup_record_run`; kind `full` or `incremental`; the location; size in bytes; SHA-256 checksum; status `ok` or `failed`; reason 3 to 500 characters, audited `backup_run_record`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: backup_record_run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessRecordBackupInput'}
+      responses:
+        '200':
+          description: The recorded backup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessBackup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1641
+  /sales-readiness/backups/{id}/drill:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: recordSalesBackupDrill
+      summary: Record a restore drill (0.15.9963)
+      description: |
+        0.15.9963. Records a restore drill against a backup (`backup_record_drill`; the drill result; a note; reason 3 to 500 characters, audited `backup_drill_record`). A drill reads the backup back; it never touches live data. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup; field errors (422 `validation_failed`).
+      x-db-path: backup_record_drill
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessRecordDrillInput'}
+      responses:
+        '200':
+          description: The recorded drill.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessRestore'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1642
+  /sales-readiness/backups/{id}/restore-request:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: requestSalesBackupRestore
+      summary: Request a restore (0.15.9963)
+      description: |
+        0.15.9963. Requests a restore of a backup (`backup_request_restore`; reason 3 to 500 characters, audited `backup_restore_request`). Refused 422 `validation_failed` `no_fresh_backup` while `sales.backup.require_before_restore` is on and no successful backup exists within the last 24 hours. The restore itself runs from the server script. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown backup.
+      x-db-path: backup_request_restore
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
+      responses:
+        '200':
+          description: The recorded restore request.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessRestore'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1643
+  /sales-readiness/audit/exports:
+    get:
+      tags: [settings]
+      operationId: listSalesAuditExports
+      summary: The sealed audit exports and seals (0.15.9964)
+      description: |
+        0.15.9964. The journal of sealed audit exports and seals for this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The journal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessAuditExports'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1644
+  /sales-readiness/audit/export:
+    post:
+      tags: [settings]
+      operationId: exportSalesAudit
+      summary: Export a sealed slice of the audit log (0.15.9964)
+      description: |
+        0.15.9964. Exports a sealed slice of the append-only audit log (`audit_log_export`; the range, at most 31 days; `json` or `csv`; reason 3 to 500 characters, audited `audit_log_export`). At most 5000 rows per export. Returns the rows with a SHA-256 checksum over the row range; the export's own audit row is written after the hash, so it is not part of the hashed range. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: audit_log_export
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessAuditExportInput'}
+      responses:
+        '200':
+          description: The export with its rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessAuditExportResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1645
+  /sales-readiness/audit/exports/{id}/verify:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [settings]
+      operationId: verifySalesAuditExport
+      summary: Verify a sealed audit export (0.15.9964)
+      description: |
+        0.15.9964. Recomputes the SHA-256 checksum of a sealed audit export over its row range (`audit_log_export_verify`; reason 3 to 500 characters, audited `audit_log_export_verify`). A mismatch means the export no longer matches the log and must be investigated. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown export.
+      x-db-path: audit_log_export_verify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
+      responses:
+        '200':
+          description: The verification result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessAuditExportVerify'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1646
+  /sales-readiness/audit/seal:
+    post:
+      tags: [settings]
+      operationId: sealSalesAudit
+      summary: Seal the audit log since the previous seal (0.15.9964)
+      description: |
+        0.15.9964. Seals every audit row since the previous seal with a SHA-256 checksum (`audit_log_seal`; reason 3 to 500 characters, audited `audit_log_seal`). Runs every `sales.audit.seal_interval_hours` (default 24) once the schedule-job system is activated; until then it is run by hand from the page. Needs `admin.settings` edit (403 `action_forbidden`).
+      x-db-path: audit_log_seal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SalesReadinessReasonInput'}
+      responses:
+        '200':
+          description: The seal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessAuditSeal'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1647
+  /sales-readiness/support/sla:
+    get:
+      tags: [settings]
+      operationId: getSalesSla
+      summary: The support SLA plans (0.15.9965)
+      description: |
+        0.15.9965. The two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and which plan is the default for new cases. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The plans.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSla'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 1648
+  /sales-readiness/support/sla/{plan}:
+    parameters:
+    - {name: plan, in: path, required: true, schema: {type: string, enum: [standard, premium]}}
+    put:
+      tags: [settings]
+      operationId: saveSalesSla
+      summary: Save one SLA plan (0.15.9965)
+      description: |
+        0.15.9965. Saves one SLA plan (`support_sla_save`; response and resolution hours per severity, 1 to 720; business hours; channels; whether it is the default; reason 3 to 500 characters, audited `support_sla_save`). Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: support_sla_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessSaveSlaInput'}
+      responses:
+        '200':
+          description: The saved plan.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessSlaPolicy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1649
+  /sales-readiness/support/cases:
+    get:
+      tags: [settings]
+      operationId: listSalesCases
+      summary: The support cases (0.15.9965)
+      description: |
+        0.15.9965. The support cases of this installation, newest first. Needs `admin.settings` view (403 `action_forbidden`).
+      responses:
+        '200':
+          description: The cases.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/SalesReadinessCase'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: openSalesCase
+      summary: Open a support case (0.15.9965)
+      description: |
+        0.15.9965. Opens a support case (`support_case_open`; title; severity `critical`, `high`, `medium` or `low`; description; reason 3 to 500 characters, audited `support_case_open`). Response and resolution due times are computed from the default SLA plan. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+      x-db-path: support_case_open
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessOpenCaseInput'}
+      responses:
+        '200':
+          description: The opened case.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessCase'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1650
+  /sales-readiness/support/cases/{id}:
+    parameters:
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [settings]
+      operationId: setSalesCaseStatus
+      summary: Move a support case (0.15.9965)
+      description: |
+        0.15.9965. Moves a support case along the allowed path (`support_case_set_status`; open to in progress, waiting or closed; in progress to waiting, resolved or closed; waiting to in progress, resolved or closed; resolved to closed or back to in progress; closed is final; a note; reason 3 to 500 characters, audited `support_case_set_status`). Resolving stamps the resolution time and whether the resolution breached its due time. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown case; field errors (422 `validation_failed`).
+      x-db-path: support_case_set_status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/SalesReadinessSetCaseStatusInput'}
+      responses:
+        '200':
+          description: The moved case.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SalesReadinessCase'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2638
+  /sales-readiness/license/evaluation:
+    post:
+      tags: [sales-readiness]
+      operationId: postSalesReadinessLicenseEvaluation
+      summary: Start license evaluation (/sales-readiness/license/evaluation)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
