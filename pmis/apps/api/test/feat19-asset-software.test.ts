@@ -55,3 +55,47 @@ describe('FEAT-19 software versions and configuration backup', () => {
     ]) expect(sql).toContain(needle);
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('FEAT-19 execution proof as sham_app', () => {
+  it('software catalogue save when enabled, dashboard, direct empty, anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      await execDb.query(`UPDATE settings SET value = value || '{"enabled":true}'::jsonb WHERE key = 'assets.software'`);
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.software_catalogue_save($1::jsonb, 'feat19 exec test') AS j`,
+        [JSON.stringify({"vendor": "exec-vendor", "model": "exec-model", "version": "1.0", "status": "supported"})])).rows[0].j);
+      expect(JSON.stringify(saved)).toContain('exec-vendor');
+      const dash = await asApp(async () => (await execDb.query(`SELECT public.asset_software_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('exec-vendor');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.software_catalogue WHERE id = $1`, [saved.id])).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      const anon = await asApp(async () => (await execDb.query(`SELECT public.asset_software_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(anon)).not.toContain('exec-vendor');
+      await expectRefused(() => execDb.query(
+        `SELECT public.software_catalogue_save($1::jsonb, 'feat19 anon')`,
+        [JSON.stringify({"vendor": "exec-vendor", "model": "exec-model", "version": "1.0", "status": "supported"})]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
