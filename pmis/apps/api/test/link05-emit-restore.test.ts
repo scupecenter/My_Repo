@@ -58,10 +58,12 @@ describe('LINK-05 emit restore', () => {
           ORDER BY seq DESC LIMIT 1`, [corr])).rows[0];
       expect(ev.subject.hop_depth).toBe(3);
       expect(ev.subject.actor).toBe('automation_flow:link05-chain');
+      await db.query('SET LOCAL ROLE sham_app');
       const over = (await db.query(
         `SELECT automation_emit_event('register', 'created',
            jsonb_build_object('correlation_id', $1::text, 'hop_depth', 99,
              'actor', 'automation_flow:other'), 'link05-over-hop') AS r`, [corr])).rows[0].r;
+      await db.query('RESET ROLE');
       expect(over.status).toBe('suppressed_hop');
     } finally { await db.query('ROLLBACK'); }
   });

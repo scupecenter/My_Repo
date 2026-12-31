@@ -24,8 +24,10 @@ describe('LINK-08 core audit', () => {
            levels_required, data, created_by)
          VALUES (gen_random_uuid(), 'issues', true, true, 'entry', 1, '{}'::jsonb, $1) RETURNING id`,
         [admin.user.id])).rows[0].id;
+      await db.query('SET LOCAL ROLE sham_app');
       await db.query(
         `SELECT automation_flow_fire($1::uuid, 'event:link08', $2::text, '{}'::jsonb)`, [rule, src]);
+      await db.query('RESET ROLE');
       const rows = (await db.query(
         `SELECT after FROM audit_log
           WHERE action = 'automation_action' AND entity_id = $1`, [rule])).rows;

@@ -24,16 +24,19 @@ async function sourceRecord(): Promise<string> {
 }
 
 describe('LINK-07 failed flows', () => {
-  it('a failing create raises to the dispatcher, fire row failed, event pending', async () => {
+  it('a failing create returns -1 to the dispatcher, fire row failed, event pending', async () => {
     await db.query('BEGIN');
     try {
       await beginAs(db, admin.user.id, {});
       const rule = await flow('link07-bad-create', [
         { type: 'create', register_key: 'no_such_register_xyz', fields: {} }]);
       const src = await sourceRecord();
-      await expect(db.query(
-        `SELECT automation_flow_fire($1::uuid, 'event:link07-bad', $2::text, '{}'::jsonb)`,
-        [rule, src])).rejects.toThrow(/core action failed/);
+      await db.query('SET LOCAL ROLE sham_app');
+      const fireN = (await db.query(
+        `SELECT automation_flow_fire($1::uuid, 'event:link07-bad', $2::text, '{}'::jsonb) AS n`,
+        [rule, src])).rows[0].n;
+      expect(fireN).toBe(-1);
+      await db.query('RESET ROLE');
       const fire = (await db.query(
         `SELECT status, error FROM automation_flow_fires WHERE rule_id = $1`, [rule])).rows[0];
       expect(fire.status).toBe('failed');
@@ -60,9 +63,11 @@ describe('LINK-07 failed flows', () => {
         { type: 'create', register_key: 'risks', fields: {} },
         { type: 'task_create', task_def_code: def, site_id: site.id, due_days: 3 }]);
       const src = await sourceRecord();
+      await db.query('SET LOCAL ROLE sham_app');
       const n = (await db.query(
         `SELECT automation_flow_fire($1::uuid, 'event:link07-both', $2::text, '{}'::jsonb) AS n`,
         [rule, src])).rows[0].n;
+      await db.query('RESET ROLE');
       expect(n).toBeGreaterThanOrEqual(2);
       const drafts = (await db.query(
         `SELECT count(*)::int AS n FROM register_records

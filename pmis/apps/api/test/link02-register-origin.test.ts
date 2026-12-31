@@ -19,6 +19,7 @@ describe('LINK-02 register origin', () => {
         `SELECT register_key, site_scoped FROM register_definitions
           WHERE is_active AND enabled ORDER BY register_key`)).rows as { register_key: string; site_scoped: boolean }[];
       expect(regs.length).toBeGreaterThan(10);
+      await db.query('SET LOCAL ROLE sham_app');
       for (const r of regs) {
         const id = (await db.query(
           `SELECT automation_create_draft($1::text, NULL, $2::uuid, $3::int, '{}'::jsonb,
@@ -30,6 +31,7 @@ describe('LINK-02 register origin', () => {
         expect(row.origin.automation.flow_id).toBe('link02-test');
         expect(row.source).toBe('automation');
       }
+      await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
   });
 
@@ -38,6 +40,7 @@ describe('LINK-02 register origin', () => {
     try {
       const site = await makeSite(db, 5, { prefix: 'L02W' });
       await beginAs(db, admin.user.id, {});
+      await db.query('SET LOCAL ROLE sham_app');
       const first = (await db.query(
         `SELECT wh_auto_record_ensure('procurement', $1::uuid, 5, '{}'::jsonb, 'link02-wh') AS id`,
         [site.id])).rows[0].id;
@@ -56,10 +59,12 @@ describe('LINK-02 register origin', () => {
     await db.query('BEGIN');
     try {
       await beginAs(db, admin.user.id, {});
+      await db.query('SET LOCAL ROLE sham_app');
       await expect(db.query(
         `SELECT automation_create_draft('risks', NULL, NULL, NULL, '{}'::jsonb,
            '{"automation":{"flow_id":"x"},"link_rule":{"dedupe":"y"},"wh_auto":{"dedupe":"z"}}'::jsonb,
            $1::uuid, NULL)`, [admin.user.id])).resolves.toBeTruthy();
+      await db.query('RESET ROLE');
       await expect(db.query(
         `UPDATE register_records SET custom = '{"no_such_field_xyz": 1}'::jsonb
           WHERE origin -> 'automation' ->> 'flow_id' = 'x'`))
