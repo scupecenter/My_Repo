@@ -27,6 +27,10 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import {
+  isTeamsForbidden, teamsDelegatedAuthorizeUrl, teamsDelegatedTokenBody,
+  teamsDeliveryPlan, teamsOutgoingReply, teamsWebhookHmacOk,
+} from './teams-channel';
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -126,6 +130,7 @@ const configSchema = z.object({
   oracle_organization_code: z.string().trim().min(1).max(60).optional(),
   oracle_resource: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,80}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
+  channel_delivery: z.enum(['auto', 'webhook', 'delegated']).optional(),
   // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
   client_id: z.string().trim().min(1).max(300).optional(),
   calendar_id: z.string().trim().min(1).max(320).optional(),
@@ -1832,11 +1837,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     }
     const env = this.secretEnvelope(s.secret);
     const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
-    const graphChannel = teamsGraphMissing(s.config, env).length === 0
-      && typeof s.config.team_id === 'string' && typeof s.config.channel_id === 'string';
-    if (!graphChannel && !/^https:\/\/[^/\s]+/.test(webhookUrl)) {
-      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Teams incoming-webhook URL or Graph team/channel ids are required.' }]);
+    const plan = teamsDeliveryPlan(s.config, env, await this.teamsDelegatedConnected());
+    if (plan === 'none') {
+      throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Teams incoming-webhook URL or a connected delegated account with team/channel ids is required.' }]);
     }
+    void webhookUrl;
     const allowed = (s.config.notify_on as string[] | undefined) ?? [...NOTIFY_EVENTS];
     if (!allowed.includes(b.event_type)) {
       throw problems.validation([{ path: '/event_type', code: 'invalid', message: 'This event type is not enabled for Team chat.' }]);
@@ -1846,9 +1851,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       local_id: b.local_id, event_type: b.event_type, title: b.title, text: b.text,
       dedup_key: randomUUID(), payload: {},
     })}::jsonb, ${b.reason}::text) AS r`);
-    const error = graphChannel
-      ? await this.teamsPostChannel(s.config, env, b.title, b.text)
-      : await this.teamsPostWebhook(s.config, env, b);
+    const error = await this.teamsDeliver(s.config, env, b);
     return this.door(Prisma.sql`SELECT teams_message_mark(${created.id as string}::uuid,
       ${error ? 'failed' : 'sent'}::text, ${error ?? 'posted'}::text) AS r`);
   }
@@ -1865,10 +1868,8 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     const env = s.secret ? this.secretEnvelope(s.secret) : {};
     const token = typeof env.security_token === 'string' ? env.security_token : '';
     if (!s.enabled || !token) throw problems.unauthenticated('This integration is off.');
-    const given = (authHeader ?? '').trim().replace(/^HMAC /i, '');
-    const expected = createHmac('sha256', token).update(rawBody ?? Buffer.alloc(0)).digest('base64');
-    const ok = given.length === expected.length
-      && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+    // CON-06: the security token is base64 - decode it before keying HMAC.
+    const ok = teamsWebhookHmacOk(token, rawBody ?? Buffer.alloc(0), authHeader ?? '');
     if (!ok) throw problems.unauthenticated('The webhook signature does not match.');
   }
 
@@ -1922,7 +1923,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       dedup_key: createHash('sha256').update(rawBody ?? Buffer.alloc(0)).digest('hex'),
       payload: body,
     };
-    return this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
+    const recorded = await this.doorJob(Prisma.sql`SELECT teams_event_inbound(${JSON.stringify(payload)}::jsonb) AS r`, 'teams_inbound');
+    // CON-06: Teams expects a message object back, not the ledger row.
+    return { ...recorded, ...teamsOutgoingReply('Received.') };
   }
 
   // ---- Teams Graph (99986): OAuth client-credentials, meetings, recordings, transcripts ----
@@ -1990,17 +1993,154 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     return body;
   }
 
-  /** Post one message to the configured Graph channel; returns an error string or null. */
-  private async teamsPostChannel(config: Json, env: Json, title: string, text: string): Promise<string | null> {
+  /** CON-06 delegated access token from the sealed refresh token.
+   * App-only ChannelMessage.Send is not granted for normal messages. */
+  private async teamsDelegatedToken(config: Json, env: Json, job = false): Promise<string> {
+    const read = job
+      ? await this.doorJob(Prisma.sql`SELECT teams_delegated_read() AS r`, 'teams_dispatch')
+      : await this.door(Prisma.sql`SELECT teams_delegated_read() AS r`);
+    if (read.connected !== true || typeof read.refresh_enc !== 'string') {
+      throw new Error('Teams delegated account is not connected');
+    }
+    const refresh = makeVault(this.config.fileEnc).decrypt('teams', read.refresh_enc);
+    const cloud = this.teamsCloud(config);
+    const url = `${cloud.authority}/${encodeURIComponent(String(config.tenant_id))}/oauth2/v2.0/token`;
+    const bad = await checkWebhookUrl(url);
+    if (bad) throw new Error(`authority URL refused: ${bad}`);
+    const res = await this.pinnedFetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: teamsDelegatedTokenBody(String(config.client_id),
+        String(env.client_secret ?? ''), { refreshToken: refresh }),
+      signal: AbortSignal.timeout(15_000), redirect: 'error',
+    });
+    const body = (await res.json().catch(() => ({}))) as Json;
+    if (!res.ok || typeof body.access_token !== 'string') {
+      throw new Error(`delegated token request answered ${res.status}`);
+    }
+    if (typeof body.refresh_token === 'string' && body.refresh_token !== refresh) {
+      const enc = makeVault(this.config.fileEnc).encrypt('teams', body.refresh_token);
+      await this.doorJob(Prisma.sql`SELECT teams_delegated_store(${enc}::text, ${String(read.account_upn ?? '')}::text, ${'delegated refresh rotation'}::text) AS r`, 'ext_verify')
+        .catch(() => undefined);
+    }
+    return body.access_token;
+  }
+
+  private async teamsDelegatedConnected(job = false): Promise<boolean> {
+    const read = job
+      ? await this.doorJob(Prisma.sql`SELECT teams_delegated_read() AS r`, 'teams_dispatch').catch(() => ({} as Json))
+      : await this.door(Prisma.sql`SELECT teams_delegated_read() AS r`).catch(() => ({} as Json));
+    return read.connected === true;
+  }
+
+  /** Post one message to the configured channel as the consented account. */
+  private async teamsPostChannel(config: Json, env: Json, title: string, text: string, job = false): Promise<string | null> {
     try {
+      const cloud = this.teamsCloud(config);
+      const token = await this.teamsDelegatedToken(config, env, job);
+      const url = `${cloud.graph}/teams/${encodeURIComponent(String(config.team_id))}/channels/${encodeURIComponent(String(config.channel_id))}/messages`;
+      const bad = await checkWebhookUrl(url);
+      if (bad) return `graph URL refused: ${bad}`;
       const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      await this.teamsGraph(config, env, 'POST',
-        `/teams/${encodeURIComponent(String(config.team_id))}/channels/${encodeURIComponent(String(config.channel_id))}/messages`,
-        { body: { contentType: 'html', content: `<b>${esc(title)}</b><br/>${esc(text)}` } });
+      const res = await this.pinnedFetch(url, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: { contentType: 'html', content: `<b>${esc(title)}</b><br/>${esc(text)}` } }),
+        signal: AbortSignal.timeout(20_000), redirect: 'error',
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as Json;
+        const code = (body.error as Json | undefined)?.code;
+        return `graph answered ${res.status}${typeof code === 'string' ? ` (${code})` : ''}`;
+      }
       return null;
     } catch (e) {
       return e instanceof Error ? e.message : 'graph request failed';
     }
+  }
+
+  /** CON-06 one delivery door: webhook preferred, delegated consented
+   * account otherwise (or when chosen), Graph 403 falls back to the
+   * webhook exactly once. Never app-only channel post. */
+  private async teamsDeliver(
+    config: Json, env: Json,
+    b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string },
+    job = false,
+  ): Promise<string | null> {
+    const plan = teamsDeliveryPlan(config, env, await this.teamsDelegatedConnected(job));
+    if (plan === 'webhook') return this.teamsPostWebhook(config, env, b);
+    if (plan === 'delegated') {
+      const error = await this.teamsPostChannel(config, env, b.title, b.text, job);
+      if (error && isTeamsForbidden(error)
+          && typeof env.webhook_url === 'string' && env.webhook_url) {
+        return this.teamsPostWebhook(config, env, b);
+      }
+      return error;
+    }
+    return 'No Teams channel delivery configured: add an incoming webhook or connect a delegated account in Settings.';
+  }
+
+  /** CON-06 connect-account start: delegated consent for ChannelMessage.Send. */
+  async teamsDelegatedStart(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    const s = await this.setting('teams');
+    const env = s.secret ? this.secretEnvelope(s.secret) : {};
+    if (!s.config.tenant_id || !s.config.client_id || !env.client_secret) {
+      throw problems.validation([{ path: '/config', code: 'invalid',
+        message: 'Tenant id, client id and sealed client secret are required first.' }]);
+    }
+    const origin = (this.config.appBaseUrl ?? '').replace(/\/$/, '');
+    if (!/^https:\/\//.test(origin)) {
+      throw problems.validation([{ path: '/config', code: 'invalid',
+        message: 'Set the public URL (system.public_url) first so Microsoft can return to the callback.' }]);
+    }
+    const redirectUri = `${origin}/api/v1/settings/integrations/external/teams/delegated/callback`;
+    const state = randomBytes(32).toString('base64url');
+    const stateHash = createHash('sha256').update(state).digest('hex');
+    await this.door(Prisma.sql`SELECT teams_delegated_state_create(${stateHash}::text, ${b.reason}::text, ${redirectUri}::text) AS r`);
+    const cloud = this.teamsCloud(s.config);
+    return {
+      authorize_url: teamsDelegatedAuthorizeUrl(cloud.authority,
+        String(s.config.tenant_id), String(s.config.client_id), redirectUri, state),
+      redirect_uri: redirectUri,
+    };
+  }
+
+  /** CON-06 delegated callback: code+state only; refresh token sealed. */
+  async teamsDelegatedCallback(code: string, state: string): Promise<boolean> {
+    try {
+      if (!code || !state) return false;
+      const stateHash = createHash('sha256').update(state).digest('hex');
+      const consumed = await this.doorJob(
+        Prisma.sql`SELECT teams_delegated_state_consume(${stateHash}::text) AS r`, 'ext_verify');
+      const s = await this.setting('teams', true);
+      const env = s.secret ? this.secretEnvelope(s.secret) : {};
+      const cloud = this.teamsCloud(s.config);
+      const url = `${cloud.authority}/${encodeURIComponent(String(s.config.tenant_id))}/oauth2/v2.0/token`;
+      if (await checkWebhookUrl(url)) return false;
+      const res = await this.pinnedFetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: teamsDelegatedTokenBody(String(s.config.client_id),
+          String(env.client_secret ?? ''),
+          { code, redirectUri: String(consumed.redirect_uri ?? '') }),
+        signal: AbortSignal.timeout(15_000), redirect: 'error',
+      });
+      const body = (await res.json().catch(() => ({}))) as Json;
+      if (!res.ok || typeof body.refresh_token !== 'string') return false;
+      const enc = makeVault(this.config.fileEnc).encrypt('teams', body.refresh_token);
+      await this.doorJob(Prisma.sql`SELECT teams_delegated_store(${enc}::text, ${String(s.config.organizer_upn ?? '')}::text, ${'delegated consent callback'}::text) AS r`, 'ext_verify');
+      return true;
+    } catch { return false; }
+  }
+
+  async teamsDelegatedStatus(): Promise<Json> {
+    const read = await this.door(Prisma.sql`SELECT teams_delegated_read() AS r`)
+      .catch(() => ({ connected: false } as Json));
+    return { connected: read.connected === true, account_upn: read.account_upn ?? null };
+  }
+
+  async teamsDelegatedDisconnect(raw: unknown): Promise<Json> {
+    const b = parse(reasonBody, raw);
+    return this.door(Prisma.sql`SELECT teams_delegated_clear(${b.reason}::text) AS r`);
   }
 
   /** Post one message to the configured incoming webhook; returns an error string or null.
@@ -2055,7 +2195,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const scopeProbes: { scope: string; path: string }[] = [
         { scope: 'Calendars.ReadWrite', path: `/users/${org}/calendars?$select=id,name&$top=1` },
         { scope: 'OnlineMeetings.ReadWrite.All', path: `/users/${org}/onlineMeetings?$top=1` },
-        { scope: 'ChannelMessage.Send', path: `/teams/${encodeURIComponent(String(s.config.team_id))}/channels/${encodeURIComponent(String(s.config.channel_id))}?$select=id,displayName` },
+        { scope: 'ChannelMessage.Send (delegated)', path: `/teams/${encodeURIComponent(String(s.config.team_id))}/channels/${encodeURIComponent(String(s.config.channel_id))}?$select=id,displayName` },
       ];
       for (const probe of scopeProbes) {
         try {
@@ -2075,6 +2215,16 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       } catch (e) {
         checks.push({ name: 'organizer', ok: false, detail: e instanceof Error ? e.message : 'graph request failed' });
       }
+    }
+    // CON-06: Test Connection posts a real test message through the
+    // delivery plan (webhook or consented account), not only a token read.
+    {
+      const error = await this.teamsDeliver(s.config, env, {
+        event_type: 'test', title: 'Test connection',
+        text: 'Microsoft Teams connection test from Settings.',
+      });
+      checks.push({ name: 'test_message', ok: error === null,
+        detail: error ?? 'test message posted to the channel' });
     }
     const ok = checks.every((c) => c.ok === true);
     const recorded = await this.door(Prisma.sql`SELECT teams_connection_record(${JSON.stringify({
@@ -2316,13 +2466,11 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let failed = 0;
     const s = await this.setting('teams');
     const env = s.secret ? this.secretEnvelope(s.secret) : {};
-    const graphChannel = s.enabled && teamsGraphMissing(s.config, env).length === 0
-      && typeof s.config.team_id === 'string' && typeof s.config.channel_id === 'string';
+    void teamsGraphMissing;
     for (const m of messages) {
       let error: string | null;
       if (!s.enabled) error = 'Team chat is off.';
-      else if (graphChannel) error = await this.teamsPostChannel(s.config, env, String(m.title ?? ''), String(m.text ?? ''));
-      else error = await this.teamsPostWebhook(s.config, env, {
+      else error = await this.teamsDeliver(s.config, env, {
         event_type: String(m.event_type ?? 'meeting_created'),
         title: String(m.title ?? 'Teams event'), text: String(m.text ?? ''),
       });
@@ -2359,15 +2507,13 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       const queued = await this.doorJob(Prisma.sql`SELECT teams_queued(50) AS r`, 'teams_dispatch');
       const messages = (queued.messages as Json[]) ?? [];
       const meetingIds = (queued.meeting_ids as string[]) ?? [];
-      const graphChannel = teamsGraphMissing(s.config, env).length === 0
-        && typeof s.config.team_id === 'string' && typeof s.config.channel_id === 'string';
+      void teamsGraphMissing;
       for (const m of messages) {
         let error: string | null = null;
-        if (graphChannel) error = await this.teamsPostChannel(s.config, env, String(m.title ?? ''), String(m.text ?? ''));
-        else error = await this.teamsPostWebhook(s.config, env, {
+        error = await this.teamsDeliver(s.config, env, {
           event_type: String(m.event_type ?? 'meeting_created'),
           title: String(m.title ?? 'Teams event'), text: String(m.text ?? ''),
-        });
+        }, true);
         await this.doorJob(Prisma.sql`SELECT teams_message_mark_job(${String(m.id)}::uuid,
           ${error === null ? 'sent' : 'failed'}::text, ${error ?? 'dispatched by scheduler'}::text) AS r`, 'teams_dispatch')
           .catch((e: unknown) => {
