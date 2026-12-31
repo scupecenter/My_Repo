@@ -76717,6 +76717,72 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /energy:
+    get:
+      operationId: getEnergyDashboard
+      summary: FEAT-11 sources, deliveries, bills, batteries, anomalies, trips, summary
+      responses:
+        '200': { description: Energy control dashboard. }
+  /energy/deliveries:
+    post:
+      operationId: saveFuelDelivery
+      summary: FEAT-11 fuel delivery matched against level rise and generator hours
+      responses:
+        '200': { description: Saved delivery with anomaly verdict. }
+  /energy/bills:
+    post:
+      operationId: saveUtilityBill
+      summary: FEAT-11 utility bill; double bill flagged, outside tolerance disputed
+      responses:
+        '200': { description: Saved bill with matching state. }
+  /energy/sources:
+    post:
+      operationId: saveEnergySource
+      summary: FEAT-11 save an energy source for a site
+      responses:
+        '200': { description: Saved source. }
+  /energy/tariffs:
+    post:
+      operationId: saveEnergyTariff
+      summary: FEAT-11 save an energy tariff
+      responses:
+        '200': { description: Saved tariff. }
+  /energy/battery-tests:
+    post:
+      operationId: saveBatteryTest
+      summary: FEAT-11 battery test; weak battery opens work order and renewal candidate
+      responses:
+        '200': { description: Saved test with weak verdict. }
+  /energy/summary:
+    get:
+      operationId: getEnergySummary
+      summary: FEAT-11 litres per kWh, fuel loss, cost per site, CO2e
+      parameters:
+        - { name: site, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Energy summary. }
+  /energy/anomalies:
+    get:
+      operationId: getEnergyAnomalies
+      summary: FEAT-11 open energy anomalies
+      responses:
+        '200': { description: Open anomalies. }
+  /energy/low-level-forecast:
+    post:
+      operationId: energyLowLevelForecast
+      summary: FEAT-11 low tank level creates one delivery trip for the dispatcher
+      responses:
+        '200': { description: Created trips. }
+  /energy/esg-period:
+    get:
+      operationId: getEnergyEsgPeriod
+      summary: FEAT-11 ESG period equals the sum of deliveries, bills and meter readings
+      parameters:
+        - { name: site, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200': { description: ESG period totals. }
 components:
   securitySchemes:
     cookieAuth:
