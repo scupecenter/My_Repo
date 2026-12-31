@@ -18,7 +18,7 @@ export const REQUIRED_CONTEXTS = [
   'RLS coverage',
 ] as const;
 
-export const FIRST_INSTALL_GATES = [
+const FIRST_INSTALL_GATES = [
   { job: 'Docker compose stack (build, start, restart)', workflow: 'mounted-docker-migrate.yml', reports_on: 'pull_request+push' },
   { job: 'ARC-05 migrate both ways (fresh vs upgrade)', workflow: 'mounted-docker-migrate.yml', reports_on: 'pull_request+push' },
   { job: 'Regenerate diagrams and fail on drift', workflow: 'architecture-diagrams.yml', reports_on: 'push+schedule' },
