@@ -43,3 +43,22 @@ describe("DOM-05 pmo control working screen", () => {
     expect(src).not.toContain("metric-drill-out">{JSON.stringify");
   });
 });
+// ---- DOM-05 repair: real AR/EN locale labels execute, no snake_case ----
+describe('DOM-05 repair proof', () => {
+  it('field labels resolve from both locale files without snake_case', () => {
+    const load = (lang: string) => JSON.parse(readFileSync(
+      join(__dirname, '..', 'i18n', lang, 'pmoCore.json'), 'utf8')) as Record<string, string>;
+    const ar = load('ar'); const en = load('en');
+    expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
+    const tAr = (k: string, o?: Record<string, unknown>) =>
+      ar[k.replace('pmoCore.', '')] ?? (o?.defaultValue as string | undefined) ?? k;
+    const tEn2 = (k: string, o?: Record<string, unknown>) =>
+      en[k.replace('pmoCore.', '')] ?? (o?.defaultValue as string | undefined) ?? k;
+    for (const field of ['planned_date', 'funding_amount', 'gate_code']) {
+      expect(humanLabel(field, tAr)).not.toMatch(/_/);
+      expect(humanLabel(field, tEn2)).not.toMatch(/_/);
+    }
+    expect(humanValue(true, tAr)).toBe(ar.yes ?? 'Yes');
+    expect(humanValue({ planned_date: '2027-01-04' }, tAr)).not.toMatch(/planned_date|[{}"]/);
+  });
+});

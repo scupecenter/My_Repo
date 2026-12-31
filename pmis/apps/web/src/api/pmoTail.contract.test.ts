@@ -90,3 +90,19 @@ describe('DOM-02 hook bodies match the strict API schemas', () => {
     expect(keys(b)).toEqual(['portfolio_id', 'reason']);
   });
 });
+// ---- DOM-02 repair: AR/EN parity + no swallowed read error ----
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+describe('DOM-02 repair proof', () => {
+  it('pmoTail AR/EN key sets are identical and engine read errors surface', () => {
+    const load = (lang: string) => JSON.parse(readFileSync(
+      join(__dirname, '..', 'i18n', lang, 'pmoTail.json'), 'utf8')) as Record<string, unknown>;
+    const keysOf = (o: Record<string, unknown>, pre = ''): string[] =>
+      Object.entries(o).flatMap(([k, v]) =>
+        v && typeof v === 'object' ? keysOf(v as Record<string, unknown>, `${pre}${k}.`) : [`${pre}${k}`]);
+    expect(keysOf(load('ar')).sort()).toEqual(keysOf(load('en')).sort());
+    const core = readFileSync(join(__dirname, 'pmoCore.ts'), 'utf8');
+    expect(core).not.toContain('.catch(() => null)');
+    expect(core).toContain('version: i.version');
+  });
+});

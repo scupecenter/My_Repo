@@ -52,7 +52,7 @@ export const useEngineSetting = (key: string) =>
   useQuery({
     queryKey: [KEY, "engine", key],
     queryFn: async (): Promise<{ value: Record<string, unknown>; version?: number }> => {
-      const d = await api.get<unknown>("/settings/engine/defaults").catch(() => null);
+      const d = await api.get<unknown>("/settings/engine/defaults");
       const find = (v: unknown): Record<string, unknown> | null => {
         if (Array.isArray(v)) { for (const x of v) { const r = find(x); if (r) return r; } return null; }
         if (v && typeof v === "object") {
