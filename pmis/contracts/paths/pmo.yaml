@@ -9337,3 +9337,40 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /pmo/schedule-exchange/dashboard:
+    get:
+      operationId: getScheduleExchangeDashboard
+      summary: FEAT-24 exchanges, quality checks and KPI
+      responses:
+        '200': { description: Schedule exchange dashboard. }
+# arc20-order: 2681
+  /pmo/schedule-exchange/preview:
+    post:
+      operationId: previewScheduleExchange
+      summary: FEAT-24 import MS Project XML or Primavera XER with quality check
+      responses:
+        '200': { description: Preview with lines, score and findings. }
+# arc20-order: 2682
+  /pmo/schedule-exchange/{id}/decide:
+    post:
+      operationId: decideScheduleExchange
+      summary: FEAT-24 approve and apply into rollout lines and WBS dependencies
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Applied exchange. }
+# arc20-order: 2683
+  /pmo/schedule-exchange/export:
+    post:
+      operationId: exportSchedule
+      summary: FEAT-24 export tasks as MS Project XML or Primavera XER
+      responses:
+        '200': { description: Exported schedule content. }
+# arc20-order: 2684
+  /pmo/schedule-exchange/compare:
+    post:
+      operationId: compareSchedules
+      summary: FEAT-24 compare contractor and internal plans
+      responses:
+        '200': { description: Date and link differences. }

@@ -1,0 +1,17 @@
+{
+  "feat24": {
+    "title": "Schedule exchange and quality",
+    "kpi_line": "Exchanges {{exchanges}} · average quality score {{score}}",
+    "format": "Format (mspdi/xer)",
+    "file_name": "File name",
+    "plan_id": "Rollout plan id",
+    "site_code": "Site code",
+    "contractor_plan": "Contractor plan (MS Project XML or Primavera XER)",
+    "internal_plan": "Internal plan for comparison",
+    "preview_quality": "Preview and quality check",
+    "export": "Export",
+    "compare": "Compare plans",
+    "score": "score",
+    "approve_apply": "Approve and apply"
+  }
+}

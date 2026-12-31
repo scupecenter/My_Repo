@@ -21,4 +21,15 @@ export class RolloutPlanController {
     return this.svc.decide(a, id, b); }
   @Post("pmo/rollout-plans/:id/apply") @HttpCode(200) apply(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) {
     return this.svc.apply(a, id, b); }
+  // FEAT-24 schedule exchange and quality
+  @Get("pmo/schedule-exchange/dashboard") scheduleDashboard(@Auth() a: AuthContext) {
+    return this.svc.scheduleDashboard(a); }
+  @Post("pmo/schedule-exchange/preview") @HttpCode(200) schedulePreview(@Auth() a: AuthContext, @Body() b: unknown) {
+    return this.svc.schedulePreview(a, b); }
+  @Post("pmo/schedule-exchange/export") @HttpCode(200) scheduleExport(@Auth() a: AuthContext, @Body() b: unknown) {
+    return this.svc.scheduleExport(a, b); }
+  @Post("pmo/schedule-exchange/compare") @HttpCode(200) scheduleCompare(@Auth() a: AuthContext, @Body() b: unknown) {
+    return this.svc.scheduleCompare(a, b); }
+  @Post("pmo/schedule-exchange/:id/decide") @HttpCode(200) scheduleDecide(@Auth() a: AuthContext, @Param("id") id: string, @Body() b: unknown) {
+    return this.svc.scheduleDecide(a, id, b); }
 }
