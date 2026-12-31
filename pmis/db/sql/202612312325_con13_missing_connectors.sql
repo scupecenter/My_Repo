@@ -107,6 +107,11 @@ DECLARE
   v_code text := coalesce(p ->> 'code',
     (p ->> 'kind') || '-' || to_char(now(), 'YYYYMMDDHH24MISS'));
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_connector_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF p -> 'config' ? 'password' OR p -> 'config' ? 'secret'
@@ -139,6 +144,11 @@ DECLARE
   v_cfg public.ext_connector_configs%ROWTYPE;
   v_missing text[]; v_ok boolean;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_connector_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO v_cfg FROM public.ext_connector_configs
@@ -173,6 +183,11 @@ DECLARE
   v_records jsonb := coalesce(p -> 'records', '[]'::jsonb);
   v_count bigint;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_connector_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO v_cfg FROM public.ext_connector_configs
@@ -226,7 +241,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -249,6 +264,9 @@ ON CONFLICT (key) DO NOTHING;
 DO $$ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ext_connector_cfg()','ext_connector_gate(boolean)','ext_connector_missing_fields(text,jsonb)','ext_connector_save(jsonb,text)','ext_connector_test(jsonb,text)','ext_connector_sync(jsonb,text)','ext_connector_dashboard_json()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
