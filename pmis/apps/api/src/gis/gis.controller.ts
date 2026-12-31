@@ -14,6 +14,30 @@ import { GisService } from './gis.service';
 export class GisController {
   constructor(private readonly svc: GisService) {}
 
+  // FEAT-20 tower and roof capacity record
+  @Get('structures')
+  @Header('Cache-Control', 'no-store')
+  structures(@Auth() auth: AuthContext) { return this.svc.structuresDashboard(auth); }
+  @Post('structures') @HttpCode(200)
+  structureSave(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.structureSave(auth, 'structure', body);
+  }
+  @Post('structures/assessments') @HttpCode(200)
+  structureAssessment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.structureSave(auth, 'assessments', body);
+  }
+  @Post('structures/loads') @HttpCode(200)
+  structureLoad(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.structureSave(auth, 'loads', body);
+  }
+  @Post('structures/inspection-run') @HttpCode(200)
+  structureInspections(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.structureInspectionRun(auth, body);
+  }
+  @Post('structures/:id/check') @HttpCode(200)
+  structureCheck(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.svc.structureCheck(auth, id, body); }
+
   @Get('gis/overview')
   @Header('Cache-Control', 'no-store')
   overview(@Auth() auth: AuthContext, @Query('project_code') projectCode?: string) {

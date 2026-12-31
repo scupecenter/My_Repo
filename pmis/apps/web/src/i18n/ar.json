@@ -24275,5 +24275,6 @@
     "progress": "تقدم المشروع: {{cur}}% حاليًا و{{next}}% بهذه المجموعة.",
     "recalc": "سيُعاد حساب التقدم.",
     "snapshots": "اللقطات الأسبوعية المحفوظة تبقى بقيمها."
-  }
+  },
+  "feat20": {"title": "قدرة الهيكل", "kpi_line": "هياكل {{total}} · فوق الحد {{over}} · فحوصات متأخرة {{overdue}} · تحليل جديد مطلوب {{analysis}}", "load": "الحمل", "inspection_overdue": "الفحص متأخر", "free": "حر", "occupied": "مشغول", "site_id": "معرف الموقع", "code": "الرمز", "type": "النوع", "height": "الارتفاع م", "max_load": "أقصى وحدات حمل", "inspected_at": "تاريخ الفحص", "save_structure": "حفظ الهيكل", "inspection_run": "خطط صيانة الفحص", "structure_id": "معرف الهيكل", "utilisation": "نسبة الاستخدام ٪", "engineer": "المهندس", "valid_until": "صالح حتى", "save_assessment": "حفظ التقييم", "tenant": "المستأجر", "wind_area": "مساحة الرياح م²", "weight": "الوزن كغ", "check": "فحص القدرة", "add_load": "إضافة حمل", "allowed": "مسموح", "blocked": "محظور"}
 }
