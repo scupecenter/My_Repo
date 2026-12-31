@@ -76653,6 +76653,87 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /contracts/securities/expiring:
+    get:
+      tags: [contracts]
+      operationId: getExpiringSecurities
+      summary: Expiring contract securities for extension letters (FEAT-14)
+      x-db-path: contract_securities_expiring_json
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema: {type: integer}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /contracts/securities:
+    post:
+      tags: [contracts]
+      operationId: postContractSecurity
+      summary: Save a contract security (FEAT-14)
+      x-db-path: contract_security_save
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contracts/{id}/securities:
+    get:
+      tags: [contracts]
+      operationId: getContractSecurities
+      summary: Securities of one contract, tab data (FEAT-14)
+      x-db-path: contract_securities_json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /contracts/{id}/securities/check:
+    post:
+      tags: [contracts]
+      operationId: postContractSecuritiesCheck
+      summary: Required kinds and advance-payment gate (FEAT-14)
+      x-db-path: contract_securities_check
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Check result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contracts/{id}/securities/release-proposal:
+    get:
+      tags: [contracts]
+      operationId: getContractSecuritiesReleaseProposal
+      summary: Release proposal after contract closure (FEAT-14)
+      x-db-path: contract_securities_release_propose
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
 components:
   securitySchemes:
     cookieAuth:
