@@ -71,3 +71,39 @@ describe('DOM-26 claims, EOT, delay recovery and final account', () => {
     expect(sql).toContain('IN (14,7,1)');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('DOM-26 execution proof as sham_app', () => {
+  it('claims final account dashboard/submit doors execute as sham_app; anon submit refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const dash = await asApp(async () => (await execDb.query(
+        `SELECT public.construction_claims_final_account_json() AS j`)).rows[0].j);
+      expect(typeof dash.enabled).toBe('boolean');
+      expect(Array.isArray(dash.final_accounts)).toBe(true);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.construction_final_account_submit($1::jsonb, 'dom26 anon')`,
+        [JSON.stringify({ id: '00000000-0000-4000-8000-000000000001' })]), /admin|actor|privilege|gate|not_found/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
