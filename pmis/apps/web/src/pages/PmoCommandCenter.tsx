@@ -8,7 +8,7 @@ import { useControlTower, usePredictive, usePredictiveSettings } from '@/api/pmo
 import { useSteeringCommittee } from '@/api/steeringCommittee';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryFallback } from '@/components/States';
-import { PMO_COPILOT_TEMPLATES, copilotPrompt, type CopilotTemplate } from '@/lib/pmoCommandCenter';
+import { PMO_COPILOT_TEMPLATES, assistantPrompt, type AssistantTemplate } from '@/lib/pmoCommandCenter';
 import { usePmoCoreList } from '@/api/pmoCore';
 
 function Metric({ label, value, source, action, testid }: {
@@ -48,16 +48,16 @@ export function PmoCommandCenter() {
   const automation = useAutomationTower();
   const ask = useAsk();
   const [focus, setFocus] = useState('');
-  const [active, setActive] = useState<CopilotTemplate['key'] | null>(null);
+  const [active, setActive] = useState<AssistantTemplate['key'] | null>(null);
   const counts = pmoInsightCounts(insight.overview.data);
   const report = steering.data?.report;
-  const run = (template: CopilotTemplate) => {
+  const run = (template: AssistantTemplate) => {
     setActive(template.key);
     ask.mutate({
-      question: copilotPrompt(template, i18n.language, focus),
+      question: assistantPrompt(template, i18n.language, focus),
       context: {
         surface: 'dashboard', selection: [], locale: i18n.language.startsWith('ar') ? 'ar' : 'en',
-        filters: { pmo_copilot_template: template.key, pmo_copilot_mode: template.mode, proposal_only: true },
+        filters: { pmo_assistant_template: template.key, pmo_assistant_mode: template.mode, proposal_only: true },
       },
     });
   };
@@ -114,19 +114,19 @@ export function PmoCommandCenter() {
           </ul>
         ) : <QueryFallback queries={[automation]} testid="pmo-command-automation-loading" />}
       </section>
-      <section className="card space-y-3 p-4" data-testid="pmo-copilot-templates">
-        <h2 className="font-bold">{t('pmoCommandCenter.copilot')}</h2>
-        <p className="text-sm text-mute">{t('pmoCommandCenter.copilot_note')}</p>
-        <label className="block text-sm font-semibold" htmlFor="pmo-copilot-focus">{t('pmoCommandCenter.focus')}
-          <input id="pmo-copilot-focus" className="input mt-1 block w-full" value={focus} onChange={(e) => setFocus(e.target.value)} data-testid="pmo-copilot-focus" />
+      <section className="card space-y-3 p-4" data-testid="pmo-assistant-templates">
+        <h2 className="font-bold">{t('pmoCommandCenter.assistant')}</h2>
+        <p className="text-sm text-mute">{t('pmoCommandCenter.assistant_note')}</p>
+        <label className="block text-sm font-semibold" htmlFor="pmo-assistant-focus">{t('pmoCommandCenter.focus')}
+          <input id="pmo-assistant-focus" className="input mt-1 block w-full" value={focus} onChange={(e) => setFocus(e.target.value)} data-testid="pmo-assistant-focus" />
         </label>
         <ul className="grid gap-3 md:grid-cols-2">
           {PMO_COPILOT_TEMPLATES.map((template) => (
-            <li key={template.key} className="rounded border border-line p-3" data-testid={`pmo-copilot-${template.key}`}>
+            <li key={template.key} className="rounded border border-line p-3" data-testid={`pmo-assistant-${template.key}`}>
               <div className="font-semibold">{t(`pmoCommandCenter.template_${template.key}`)}</div>
               <div className="text-sm text-mute">{t(`pmoCommandCenter.mode_${template.mode}`)}</div>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" className="btn btn-accent" disabled={ask.isPending} onClick={() => run(template)} data-testid={`pmo-copilot-run-${template.key}`}>
+                <button type="button" className="btn btn-accent" disabled={ask.isPending} onClick={() => run(template)} data-testid={`pmo-assistant-run-${template.key}`}>
                   {ask.isPending && active === template.key ? t('pmoCommandCenter.running') : t('pmoCommandCenter.run')}
                 </button>
                 <Link className="btn" to={template.sourceRoute}>{t('pmoCommandCenter.source_record')}</Link>
@@ -135,9 +135,9 @@ export function PmoCommandCenter() {
             </li>
           ))}
         </ul>
-        {ask.isError && <p className="text-sm text-danger" data-testid="pmo-copilot-error">{t('pmoCommandCenter.failed')}</p>}
+        {ask.isError && <p className="text-sm text-danger" data-testid="pmo-assistant-error">{t('pmoCommandCenter.failed')}</p>}
         {answer && (
-          <article className="whitespace-pre-wrap rounded border border-line p-3 text-sm" data-testid="pmo-copilot-answer">
+          <article className="whitespace-pre-wrap rounded border border-line p-3 text-sm" data-testid="pmo-assistant-answer">
             {answer}
             {!!ask.data?.sources?.length && (
               <ul className="mt-3 space-y-1">

@@ -544,6 +544,36 @@ export function validateInitiationPackage(payloadRaw: Json, settingsRaw: Json): 
   for (const [field, label] of [['code', 'project code'], ['nameEn', 'English name'], ['type', 'project type'], ['size', 'project size'], ['risk', 'project risk']] as const) {
     if (!str(identity[field])) add('identity_missing', 'identity', field, 'project_manager', `Missing ${label}.`, `ينقص ${label}.`);
   }
+  // Multi-methodology (97033): the creation selection persists to
+  // projects.delivery_methodology on approval; absent means waterfall.
+  if (identity.deliveryMethodology !== undefined
+    && !['waterfall', 'scrum', 'kanban', 'hybrid'].includes(str(identity.deliveryMethodology))) {
+    add('methodology_invalid', 'identity', 'deliveryMethodology', 'project_manager',
+      'Delivery methodology must be waterfall, scrum, kanban or hybrid.',
+      'منهجية التسليم يجب أن تكون waterfall أو scrum أو kanban أو hybrid.');
+  }
+  const boardCfg = obj(identity.agileBoardConfig);
+  const sprintDays = num(obj(boardCfg.scrum).sprint_length_days);
+  if (obj(boardCfg.scrum).sprint_length_days !== undefined && (sprintDays < 1 || sprintDays > 60)) {
+    add('methodology_config_invalid', 'identity', 'agileBoardConfig.scrum.sprint_length_days',
+      'project_manager', 'Sprint length must be 1-60 days.', 'طول السبرنت يجب أن يكون 1-60 يومًا.');
+  }
+  const wipLimit = num(obj(obj(boardCfg.kanban).wip_limits).in_progress);
+  if (obj(obj(boardCfg.kanban).wip_limits).in_progress !== undefined && (wipLimit < 1 || wipLimit > 1000)) {
+    add('methodology_config_invalid', 'identity', 'agileBoardConfig.kanban.wip_limits.in_progress',
+      'project_manager', 'Kanban WIP limit must be 1-1000.', 'حد WIP يجب أن يكون 1-1000.');
+  }
+  const fixFlex = num(obj(boardCfg.hybrid).fix_flex_tolerance_percent);
+  if (obj(boardCfg.hybrid).fix_flex_tolerance_percent !== undefined && (fixFlex < 0 || fixFlex > 100)) {
+    add('methodology_config_invalid', 'identity', 'agileBoardConfig.hybrid.fix_flex_tolerance_percent',
+      'project_manager', 'Fix/Flex tolerance must be 0-100%.', 'سماحية Fix/Flex يجب أن تكون 0-100%.');
+  }
+  if (identity.handoverMode !== undefined
+    && !['standard', 'agile_release', 'hybrid_stage_gate'].includes(str(identity.handoverMode))) {
+    add('handover_mode_invalid', 'identity', 'handoverMode', 'project_manager',
+      'Handover mode must be standard, agile_release or hybrid_stage_gate.',
+      'وضع التسليم يجب أن يكون standard أو agile_release أو hybrid_stage_gate.');
+  }
   const byRole = (code: string) => assignments.filter((a) => str(a.roleCode) === code && str(a.userId));
   const primarySponsors = assignments.filter((a) => ['executive_sponsor'].includes(str(a.roleCode)) && bool(a.isPrimary) && str(a.userId));
   const sponsors = assignments.filter((a) => ['executive_sponsor', 'sponsor'].includes(str(a.roleCode)) && str(a.userId));

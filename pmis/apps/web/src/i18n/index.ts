@@ -22,15 +22,24 @@ void i18n.use(initReactI18next).init({
 });
 
 const loads = new Map<Locale, Promise<void>>();
+const areaLoaders = {
+  ar: import.meta.glob<Record<string, string | Record<string, unknown>>>('./ar/*.json', { import: 'default' }),
+  en: import.meta.glob<Record<string, string | Record<string, unknown>>>('./en/*.json', { import: 'default' }),
+};
+async function loadAreas(l: Locale): Promise<Record<string, string | Record<string, unknown>>> {
+  const parts = await Promise.all(Object.values(areaLoaders[l]).map((load) => load()));
+  return Object.assign({}, ...parts);
+}
 const fullLoaded = new Set<Locale>();
 function loadFull(l: Locale): Promise<void> {
   if (fullLoaded.has(l)) return Promise.resolve();
   let load = loads.get(l);
   if (!load) {
-    load = (l === 'ar'
-      ? import('./ar.json').then((m) => { i18n.addResourceBundle('ar', 'translation', withArabicPlurals(m.default), true, true); })
-      : import('./en.json').then((m) => { i18n.addResourceBundle('en', 'translation', m.default, true, true); })
-    ).then(() => {
+    // ARC-20: the catalogue ships as per-area files (i18n/<lang>/<area>.json,
+    // generated bundle ar.json/en.json is for tests); merge the areas here.
+    load = loadAreas(l).then((bundle) => {
+      i18n.addResourceBundle(l, 'translation', l === 'ar' ? withArabicPlurals(bundle as Record<string, string>) : bundle, true, true);
+    }).then(() => {
       fullLoaded.add(l);
       // The core painted already; announce the fuller bundle so mounted screens re-render with it.
       if ((i18n.language === 'ar' ? 'ar' : 'en') === l) i18n.emit('languageChanged', l);
@@ -65,10 +74,35 @@ export function scheduleFullLocale(): void {
 
 /** Sets lang + dir on <html>; logical CSS does the rest. Resolves when the language is active. */
 export function applyLocale(l: Locale, full = true): Promise<void> {
+  localStorage.removeItem('workspace.marketplacePackage');
   localStorage.setItem('workspace.locale', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   return ensureLocale(l, full);
+}
+/** An added language pack (FT-32 marketplace package): applied now and saved in workspace.locale, so the next start loads the same pack again (main.tsx). */
+export async function applyLanguagePack(code: string, dir: 'ltr' | 'rtl', translations: Record<string, string>) {
+  i18n.addResourceBundle(code, 'translation', translations, true, true);
+  localStorage.setItem('workspace.locale', code);
+  document.documentElement.lang = code;
+  document.documentElement.dir = dir;
+  await i18n.changeLanguage(code);
+}
+/** The saved added-language code at start, or null for the built-in Arabic/English. */
+export const savedLanguageCode = (): string | null => {
+  const code = localStorage.getItem('workspace.locale') ?? '';
+  return code !== 'en' && code !== 'ar' && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code) ? code : null;
+};
+/** The Marketplace language-package key behind the saved code, so boot reloads its translations. */
+export const savedMarketplacePackage = (): string | null => {
+  const key = localStorage.getItem('workspace.marketplacePackage') ?? '';
+  return /^[a-z][a-z0-9_-]{1,60}$/.test(key) ? key : null;
+};
+export function rememberMarketplacePackage(key: string) {
+  localStorage.setItem('workspace.marketplacePackage', key);
+}
+export function forgetMarketplacePackage() {
+  localStorage.removeItem('workspace.marketplacePackage');
 }
 /** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
 const FOLLOW_KEY = 'workspace.theme.system';

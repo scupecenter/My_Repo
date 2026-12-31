@@ -7,7 +7,7 @@ import { parseIfMatch } from "../common/etag";
 import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbDoorService } from "../platform/db-door";
-import { forecastExposure, portfolioHealth, resolveTowerConfig, towerSummary, type TowerConfig, type TowerException } from "./pmo-predictive.rules";
+import { forecastExposure, portfolioHealth, resolveTowerConfig, towerSummary, type TowerConfig, type TowerException } from "../common/pmo-predictive.rules";
 interface PredictiveSettings { enabled?: boolean; forecast_weeks: number; warn_slope_pct?: number; critical_slope_pct?: number;
   health_weights: { spi: number; cpi?: number; risk_exposure: number; overdue_responses: number; exceptions: number; freshness: number };
   control_tower?: Partial<TowerConfig>;

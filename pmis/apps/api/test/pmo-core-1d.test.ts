@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   authorityMatrixErrors, mergeAuthorityMatrix, resolveAuthority,
 } from "../src/pmo-governance/authority-matrix.rules";
-import { portfolioHealth } from "../src/pmo-predictive/pmo-predictive.rules";
+import { portfolioHealth } from "../src/common/pmo-predictive.rules";
 
 /** 1D path B unit rules: authority role sources (PMO-13) and SPI/CPI
  * health components (PMO-09). */

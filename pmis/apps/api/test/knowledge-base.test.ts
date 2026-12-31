@@ -122,7 +122,7 @@ describe('Knowledge Base (N-135)', () => {
   });
 
   it('the data reset keeps the three tables', async () => {
-    const plan = await q<{ def: string }>(db, `SELECT pg_get_functiondef('data_reset_plan()'::regprocedure) AS def`);
+    const plan = await q<{ def: string }>(db, `SELECT string_agg(quote_literal(tbl), ',') AS def FROM data_reset_plan()`);
     for (const t of ['kb_articles', 'kb_article_revisions', 'kb_article_files']) expect(plan[0]!.def).toContain(t);
   });
 

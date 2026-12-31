@@ -1,12 +1,18 @@
 /**
  * The cell cleaning rules, pure (no database, no file, no import): the ONE
  * source for paste and fill-down into a table (E4, pmis/apps/web). The API
- * keeps its own wizard cleaning in document-engine.rules; there is no second
- * copy of this file.
+ * wizard cleaning reads the same shared date/digit rules
+ * (packages/contracts document-engine.shared); there is no second copy.
  *   cleanCell  suggested cleanup of one value: whitespace, dates, numbers, yes/no, and a label that is a variant of a list value;
  *   closest    the list values nearest to a value that matches none.
  * Nothing here decides a right or a rule: the screen decides what is written.
  */
+
+import { parseDay, toLatinDigits, type FixKind } from '../../../../packages/contracts/src/shared/document-engine.shared';
+
+export { parseDay, toLatinDigits };
+export type { FixKind };
+
 export interface WizCol { code: string; header: string; type: string; kind: string; options?: string[]; derived?: boolean; multiple?: boolean; allow_other?: boolean }
 
 /** Lower case, no accents or tashkeel, punctuation and repeated spaces folded to one space. */
@@ -34,36 +40,11 @@ export function likeness(a: string, b: string): number {
   return (2 * hit) / (nx + ny);
 }
 
-export type FixKind = 'whitespace' | 'date' | 'number' | 'yes_no' | 'list';
 export interface Fix { kind: FixKind; before: string; after: string }
 export interface Cleaned { value: unknown; fixes: Fix[]; unmatched: boolean }
 
-const MONTHS: Record<string, number> = {
-  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
-  sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
-};
-const ARABIC_DIGITS = /[\u0660-\u0669\u06f0-\u06f9]/g;
-export const toLatinDigits = (s: string): string => s.replace(ARABIC_DIGITS, (d) => String((d.charCodeAt(0) - 0x660) % 16 > 9 ? d.charCodeAt(0) - 0x6f0 : d.charCodeAt(0) - 0x660));
 
-const iso = (y: number, m: number, d: number): string | null => {
-  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
-  const t = new Date(Date.UTC(y, m - 1, d));
-  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? t.toISOString().slice(0, 10) : null;
-};
 
-/** A day written in a common way, as yyyy-mm-dd, or null. Day first for 12/03/2026 (the project works day first); 2026/03/12 and 12 Mar 2026 are not ambiguous. */
-export function parseDay(text: string): string | null {
-  const s = toLatinDigits(text).trim().replace(/\s+/g, ' ');
-  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?$/.exec(s);
-  if (m) return iso(Number(m[1]), Number(m[2]), Number(m[3]));
-  m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(s);
-  if (m) return iso(Number(m[3]), Number(m[2]), Number(m[1]));
-  m = /^(\d{1,2})[ -]([A-Za-z]{3,9})[ ,-]+(\d{4})$/.exec(s);
-  if (m && MONTHS[m[2]!.toLowerCase()]) return iso(Number(m[3]), MONTHS[m[2]!.toLowerCase()]!, Number(m[1]));
-  m = /^([A-Za-z]{3,9}) (\d{1,2}),? (\d{4})$/.exec(s);
-  if (m && MONTHS[m[1]!.toLowerCase()]) return iso(Number(m[3]), MONTHS[m[1]!.toLowerCase()]!, Number(m[2]));
-  return null;
-}
 
 const YES = new Set(['yes', 'y', 'true', '1', 'x', 'نعم']);
 const NO = new Set(['no', 'n', 'false', '0', 'لا']);

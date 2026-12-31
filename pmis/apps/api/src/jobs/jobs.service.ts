@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from './unified-scheduler';
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { Prisma } from '../generated/prisma/client';
@@ -21,6 +22,8 @@ export type PolicyTickResult = Record<string, number>;
 const POLICY_TICK_MS = 3_600_000;
 /** FT-42 (migration 9625): the Jira sync tick, every 5 minutes; the stored sync_interval_minutes decides whether a pass is due. */
 const JIRA_SYNC_TICK_MS = 300_000;
+/** AUTO-18: the automation event bus drains every minute (was hourly-only), so an activated flow fires within 2 minutes; the registry switch + orchestration switches still gate it. */
+const EVENT_BUS_TICK_MS = 60_000;
 
 export interface DailyJobResult {
   /** open tasks whose SLA terms changed because a future-dated SLA version took effect */
@@ -48,6 +51,7 @@ export interface DailyJobResult {
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
   expiryNotices?: number;
+  assetDecommissionProposed?: number;
   assignmentLifecycleNotices?: number;
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
@@ -74,6 +78,8 @@ export interface DailyJobResult {
   engineDispatch?: string[];
   /** item 29: engines suppressed by tower settings this run (audited, never executed) */
   engineSuppressed?: string[];
+  /** AUTO-14 (12844): procurement drafts opened by the daily material_replenishment step */
+  materialDrafts?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -110,12 +116,12 @@ export function nextRunAt(now: Date, tz: string = JOB_TIME_ZONE, hour: number = 
 @Injectable()
 export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Jobs');
-  private timer: NodeJS.Timeout | undefined;
-  private policyTimer: NodeJS.Timeout | undefined;
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
   private jiraSyncTimer: NodeJS.Timeout | undefined;
+  private minuteTicks = 0;
   private jiraSyncInflight: Promise<Record<string, unknown> | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
+  private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   private offHours: (() => void) | undefined;
   /** The outcome of the last run (also when it did nothing); null until the first run ends. */
@@ -141,13 +147,31 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async onApplicationBootstrap(): Promise<void> {
     if (!this.config.jobsEnabled) return;
+    // Unified scheduler audit/DLQ: every loop failure writes one audit
+    // row and one deduped outbox event (per code and hour), so a broken
+    // loop is visible in the dead-letter instead of only in logs.
+    unifiedScheduler.setReporter(async (code, outcome, error) => {
+      if (outcome !== 'failed') return;
+      await this.syslog.write('error', `scheduled loop ${code} failed`, { code, error: error ?? 'failed' });
+      const bucket = new Date().toISOString().slice(0, 13);
+      await this.db.client.$queryRaw`
+        SELECT automation_emit_event('scheduler', 'loop_failed',
+          ${JSON.stringify({ code, error: (error ?? 'failed').slice(0, 500) })}::jsonb,
+          ${`scheduler:${code}:${bucket}`})`.catch(() => undefined);
+    });
     await this.scheduleNext();
     this.offHours = onJobHoursChange(() => { if (this.timer) clearTimeout(this.timer); void this.scheduleNext(); });   // 2772: an admin changed the hour
     void this.runScheduled();                               // once at start-up; never blocks the listen
-    this.policyTimer = setInterval(() => void this.runPolicyTick(), POLICY_TICK_MS);   // 0530 (B1): the notification policy, every hour
-    this.policyTimer.unref();
+    unifiedScheduler.register('notification_policy', POLICY_TICK_MS, () => this.runPolicyTick());   // 0530 (B1): the notification policy, every hour
     void this.runPolicyTick();
-    this.jiraSyncTimer = setInterval(() => void this.runJiraSyncTick(), JIRA_SYNC_TICK_MS);   // FT-42 (9625): the Jira sync, every 5 minutes
+    // One minute wheel, no new timer (engines guard 2): the event bus
+    // drains every minute (AUTO-18) and the Jira sync rides every fifth
+    // tick (FT-42, every 5 minutes; its stored interval still gates a pass).
+    this.jiraSyncTimer = setInterval(() => {
+      this.minuteTicks += 1;
+      void this.automationEventBusTick().catch(() => undefined);
+      if (this.minuteTicks % (JIRA_SYNC_TICK_MS / EVENT_BUS_TICK_MS) === 0) void this.runJiraSyncTick();
+    }, EVENT_BUS_TICK_MS);
     this.jiraSyncTimer.unref();
     void this.runJiraSyncTick();
   }
@@ -155,14 +179,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
     this.offHours?.();
-    if (this.policyTimer) clearInterval(this.policyTimer);
-    this.policyTimer = undefined;
+    unifiedScheduler.unregister('notification_policy');
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
-    if (this.jiraSyncTimer) clearInterval(this.jiraSyncTimer);
-    this.jiraSyncTimer = undefined;
+    unifiedScheduler.unregister('jira_sync_tick');
     if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(() => undefined);
     if (this.timer) clearTimeout(this.timer);
-    this.timer = undefined;
     if (this.inflight) await this.inflight.catch(() => undefined);
   }
 
@@ -202,7 +223,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (alerts > 0) result.contractorAlerts = alerts;
         const reset = await this.calendarYearReset();
         if (reset > 0) result.calendarReset = reset;
-        const escalated = await this.slaEscalations();
+        const escalated = await this.escalationEngine();
         if (escalated > 0) result.slaEscalations = escalated;
         // One engine priority at dispatch (item 29, runtime-wired): the
         // daily engine steps are resolved by resolveEngineConflicts (via
@@ -241,6 +262,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
         if (expiring > 0) result.expiryNotices = expiring;
+        const decommission = await this.assetDecommission();
+        if (decommission > 0) result.assetDecommissionProposed = decommission;
         const assignmentLifecycle = await this.fieldAssignmentLifecycle();
         if (assignmentLifecycle > 0) result.assignmentLifecycleNotices = assignmentLifecycle;
         const changed = await this.templateChanges();
@@ -259,6 +282,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (visual > 0) result.aiVisualExpired = visual;
         const tombstoned = await this.semanticTombstones();
         if (tombstoned > 0) result.semanticTombstoned = tombstoned;
+        const material = await this.materialReplenishment();
+        if (material > 0) result.materialDrafts = material;
         const retention = await this.notificationsRetention();
         if (retention.archived > 0) result.notificationsArchived = retention.archived;
         if (retention.purged > 0) result.notificationsPurged = retention.purged;
@@ -332,6 +357,20 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  /** AUTO-14 (12844): daily shortage-to-PR (registry code material_replenishment). */
+  private async materialReplenishment(): Promise<number> {
+    if (!(await this.jobEnabled('material_replenishment'))) return 0;
+    const n = await this.runs.run('material_replenishment', async (tx) => {
+      const r = await tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT wh_shortage_to_pr() AS j`;
+      return Number(r[0]?.j?.drafts ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('material replenishment failed');
+      return 0;
+    }
+    return n;
+  }
+
   private jobEnabled(code: Parameters<typeof jobEnabled>[1]): Promise<boolean> {
     // Migration 9506: job_enabled has a door (signed-in person or signed job), so the loop asks inside a signed job context.
     return this.db.client.$transaction(async (tx) => {
@@ -352,11 +391,18 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // OFF, so this costs one gate read until an admin activates it.
     const sales = await this.salesReadinessTick();
     if (sales > 0) result.salesReadiness = sales;
-    // 99984: approval escalation on the hourly step, independent of the
-    // notification_policy switch; its own registry row (approval_escalation)
-    // is seeded OFF and activates only through its test and prerequisites.
-    const approvalEscalation = await this.approvalEscalationTick();
+    // 9999993: the unified SLA/approval/due-date escalation engine on
+    // the hourly step, independent of the notification_policy switch;
+    // each ladder's registry row still decides inside the SQL door
+    // (approval_escalation seeded OFF). The former separate SLA and
+    // approval ladder calls are gone: this is the one owner door.
+    const approvalEscalation = await this.escalationEngine();
     if (approvalEscalation > 0) result.approvalEscalation = approvalEscalation;
+    // 9999997: attachment retention sweep over the unified store
+    // (legal hold wins; events on the one outbox, nothing deleted here).
+    const retention = await this.runs.run('attachment_retention', async (tx) =>
+      Number((await tx.$queryRaw<{ n: number }[]>`SELECT attachment_retention_sweep() AS n`)[0]?.n ?? 0));
+    if (retention !== null && retention > 0) result.attachmentRetention = retention;
     // 12340: steering committee automation (voting/ack deadlines, reminders,
     // undecided re-present/escalation, safe effect retry) on the hourly step,
     // independent of the notification_policy switch; its own registry row
@@ -401,8 +447,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     const tick = await this.runs.run('notification_policy', async (tx) => {
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.notification_policy')) AS ok`;
       if (!lock[0]?.ok) return 0;
-      const r = await tx.$queryRaw<{ t: Record<string, number> }[]>`SELECT notif_policy_tick() AS t`;
-      counts = r[0]?.t ?? {};
+      const r = await tx.$queryRaw<{ t: { t?: Record<string, number> } }[]>`SELECT engine_steps_run('notif_policy', '{}'::jsonb) AS t`;
+      counts = r[0]?.t?.t ?? {};
       // 0472: photo slots below their minimum (setting media.gallery); the same lock and transaction as the policy tick
       const media = (await tx.$queryRaw<{ n: number }[]>`SELECT media_notify_tick() AS n`)[0]?.n ?? 0;
       if (media > 0) counts = { ...counts, mediaMinPhotos: Number(media) };
@@ -410,6 +456,16 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       const share = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT share_link_tick() AS r`)[0]?.r ?? {};
       const shareTotal = Object.values(share).reduce((x, y) => x + Number(y), 0);
       if (shareTotal > 0) counts = { ...counts, shareLinks: shareTotal };
+      // 202612302015: methodology linkage scan (WIP/aging/sprint/gate/handover)
+      // rides the same hourly step; deduped notices + one Outbox event each.
+      const linkageReady = (await tx.$queryRaw<{ ok: boolean }[]>`
+        SELECT to_regprocedure('public.methodology_linkage_scan(timestamptz)') IS NOT NULL AS ok`)[0]?.ok;
+      if (linkageReady) {
+        const linkage = (await tx.$queryRaw<{ r: Record<string, number> }[]>`SELECT methodology_linkage_scan() AS r`)[0]?.r ?? {};
+        const linkageTotal = ['wip', 'aging', 'sprint', 'gate', 'handover', 'hybrid', 'sla']
+          .reduce((x, k) => x + Number(linkage[k] ?? 0), 0);
+        if (linkageTotal > 0) counts = { ...counts, methodologyLinkage: linkageTotal };
+      }
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
@@ -424,10 +480,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       return null;
     }
     const result: PolicyTickResult = { ...counts };
-    // AUTO (SLA breach within the hour): the escalation notices of 0165 also run in this hourly step, not only at the daily hour. Same function, same job switch
-    // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
-    const escalated = await this.slaEscalations();
-    if (escalated > 0) result.slaEscalations = escalated;
+    // SLA/approval escalation notices run through the unified engine in
+    // policyStep (escalationEngine), not as a separate ladder here.
     const semantic = await this.semanticIngest();
     if (semantic > 0) result.semanticIndexed = semantic;
     if (due) {
@@ -483,29 +537,30 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
    * without running every other hourly loop over the whole database.
    * Never throws; returns the notices written. */
   runApprovalEscalationTick(): Promise<number> {
-    return this.approvalEscalationTick();
+    return this.escalationEngine();
   }
 
-  /** 99984: one pass of the approval-escalation tick (9920) through the
-   * central hourly step; the approval_escalation registry switch is seeded
-   * OFF (fail-closed) and the single-operation lock keeps replicated
-   * workers to one pass. Never throws. */
-  private async approvalEscalationTick(): Promise<number> {
-    let n: number | null = 0;
-    const ran = await gated(this.db, 'approval_escalation', async () => {
-      n = await this.runs.run('approval_escalation', async (tx) => {
-        const r = await tx.$queryRaw<{ n: number }[]>`SELECT approval_escalation_tick() AS n`;
-        return Number(r[0]?.n ?? 0);
-      });
-    }, (code) => this.jobEnabled(code));
-    if (!ran) return 0;
-    if (n === null) {
-      this.log.warn('approval escalation tick failed');
-      await this.syslog.write('error', 'approval escalation tick failed', {});
+  /** 9999993: one pass of the unified SLA/approval/due-date escalation
+   * engine (escalation_engine_tick). The SQL door dedupes per minute
+   * bucket, honours each ladder's registry switch, and records every
+   * ladder outcome in escalation_events. Never throws; returns the
+   * notices written across the three ladders. */
+  private async escalationEngine(): Promise<number> {
+    let total = 0;
+    const ran = await this.runs.run('escalation_engine', async (tx) => {
+      const r = await tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT escalation_engine_tick() AS j`;
+      total = Object.values(r[0]?.j ?? {})
+        .reduce((sum: number, v) => sum + (typeof v === 'number' ? v : 0), 0);
+      return total;
+    });
+    if (ran === null) {
+      this.log.warn('escalation engine tick failed');
+      await this.syslog.write('error', 'escalation engine tick failed', {});
       return 0;
     }
-    return n;
+    return total;
   }
+
 
   /** 12340: one pass of the steering committee automation tick. The SQL door
    *  reads every deadline from the frozen settings snapshot, dedupes notices,
@@ -606,6 +661,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         return;
       }
       n = await this.runs.run('automation_event_bus', async (tx) => {
+        // Items 332+340: shortage scan enqueues warehouse.stock_low (once/item/day)
+        // into the one outbox, then the same pass drains it.
+        await tx.$queryRaw`SELECT warehouse_stock_low_scan() AS n`;
         const r = await tx.$queryRaw<{ j: { done?: number; dead?: number } }[]>`SELECT automation_outbox_drain() AS j`;
         return Number(r[0]?.j?.done ?? 0) + Number(r[0]?.j?.dead ?? 0);
       });
@@ -747,29 +805,6 @@ Open the app or reply to this email to answer.
     }
   }
 
-  /** 0165: the SLA escalation ladder, notify only: one in-app notification per person and task for the escalation role of an overdue task's SLA rule. A failure is logged and leaves the other steps alone. */
-  private async slaEscalations(): Promise<number> {
-    if (!(await this.jobEnabled('sla_escalation'))) return 0;
-    const run = await this.runs.start('sla_escalation');
-    try {
-      const n = await this.db.client.$transaction(async (tx) => {
-        const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('workspace.sla_escalation')) AS ok`;
-        if (!lock[0]?.ok) return null;
-        await this.runs.context(tx, 'sla_escalation');
-        const r = await tx.$queryRaw<{ n: number }[]>`SELECT sla_escalation_notify() AS n`;
-        return Number(r[0]?.n ?? 0);
-      }, { maxWait: 10_000, timeout: 60_000 });
-      await this.runs.finish(run, n === null ? 'skipped' : 'ok', n, null, n === null ? { reason: 'locked' } : null);
-      return n ?? 0;
-    } catch (e) {
-      const message = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      await this.runs.finish(run, 'failed', null, message);
-      this.log.warn(`sla escalation failed: ${message}`);
-      await this.syslog.write('error', 'sla escalation failed', { error: message });
-      return 0;
-    }
-  }
-
   /**
    * Q245 (migration 0067): the setting calendar.official_confirmed goes back to false when a new year began (1 January, Africa/Tripoli), so the "calendar not
    * confirmed" banner returns until the new year's dates are confirmed. A job of its own: its own job_runs row `calendar_year_reset` (rows = 1 when it reset)
@@ -803,7 +838,7 @@ Open the app or reply to this email to answer.
   private async alertRules(): Promise<number> {
     if (!(await this.jobEnabled('alert_rules'))) return 0;
     const n = await this.runs.run('alert_rules', async (tx) => {
-      const base = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_run() AS n`)[0]?.n ?? 0);
+      const base = Number((await tx.$queryRaw<{ n: { n?: number } }[]>`SELECT engine_steps_run('alert_rules', '{}'::jsonb) AS n`)[0]?.n?.n ?? 0);
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
       const values = await this.dash.kpiValuesForJob();
       const kpi = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_kpi_run(${JSON.stringify(values)}::jsonb) AS n`)[0]?.n ?? 0);
@@ -894,6 +929,18 @@ Open the app or reply to this email to answer.
     if (n === null) {
       this.log.warn('expiry radar failed');
       await this.syslog.write('error', 'expiry radar failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 999611 (REL-24): nightly decommission scan; proposes disposal for assets past the age/condition/warranty/failure/cost rules in settings assets.decommission (off by default, job seeded inactive). */
+  private async assetDecommission(): Promise<number> {
+    if (!(await this.jobEnabled('asset_decommission'))) return 0;
+    const n = await this.runs.run('asset_decommission', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT asset_decommission_tick() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('asset decommission scan failed');
+      await this.syslog.write('error', 'asset decommission scan failed', {});
       return 0;
     }
     return n;

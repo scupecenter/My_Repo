@@ -1,9 +1,10 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
-import { createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
-import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { decryptSecret, encryptSecret } from '../common/totp';
 import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
@@ -11,6 +12,7 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { integrationEncKeys } from '../config/enc-keys';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
@@ -62,6 +64,13 @@ export interface ExtSyncTickResult {
 const SYNC_TICK_MS = 60_000;
 /** At most this many due links per system per pass; the next minute's pass picks up the rest. */
 const SYNC_TICK_MAX_LINKS = 50;
+
+/**
+ * INT-01: `jira` is the stored kind (ext_integration_kinds, migration 9999996).
+ * `tracker` was a short-lived rename in the superseded 9612; it is accepted as an
+ * input alias only and normalized to `jira` before anything is stored or sent.
+ */
+const LEGACY_EXT_KIND_ALIASES = { tracker: 'jira' } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -568,22 +577,6 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
   }
 }
 
-/**
- * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
- * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
- * from TOTP_ENC_KEY — never the TOTP key itself. Fallbacks (derived, then the pre-fix TOTP key)
- * exist only so rows written before this fix still read. Null when a configured key is malformed.
- * NOTE: the HKDF label is a key-derivation constant; changing it would orphan stored secrets.
- */
-export function integrationEncKeys(totpEncKey: string, integrationEncKey?: string): Buffer[] | null {
-  const totp = parseEncKey(totpEncKey);
-  if (!totp) return null;
-  const derived = Buffer.from(hkdfSync('sha256', totp, Buffer.alloc(0), 'pmis-external-integrations', 32));
-  if (!integrationEncKey) return [derived, totp];
-  const dedicated = parseEncKey(integrationEncKey);
-  if (!dedicated) return null;
-  return [dedicated, derived, totp];
-}
 
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured
@@ -653,15 +646,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   private readonly log = new Logger('ExternalIntegrations');
-  private teamsTimer: NodeJS.Timeout | undefined;
-  private maintenanceTimer: NodeJS.Timeout | undefined;
   private teamsDispatchInflight = false;
-  private syncTimer: NodeJS.Timeout | undefined;
   private syncBusy: Promise<{ systems: ExtSyncTickResult[] }> | null = null;
-  private zoomTimer: NodeJS.Timeout | undefined;
   private zoomBusy: Promise<unknown> | null = null;
 
-  private slackTimer: NodeJS.Timeout | undefined;
   private slackDispatchInflight = false;
 
   private zoomTokenCache: { token: string; expiresAt: number; key: string; scope?: string } | null = null;
@@ -688,39 +676,25 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
    */
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.zoomTimer = setInterval(() => {
-      void gated(this.db, 'zoom_sync', () => this.zoomQueueTick())
-        .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`));
-    }, 60_000);
-    this.zoomTimer.unref();
+    unifiedScheduler.register('zoom_sync', 60_000, () =>
+      gated(this.db, 'zoom_sync', () => this.zoomQueueTick())
+        .catch((e: unknown) => this.log.warn(`zoom_sync failed: ${e instanceof Error ? e.message : 'error'}`)));
     // 99986 scheduler: queued Teams events and automatic meetings drain every minute once the
     // admin has activated the kind; no button press is part of activation. Off in tests.
-    this.teamsTimer = setInterval(() => void this.teamsDispatchSystem(), 60_000);
-    this.teamsTimer.unref();
-    this.slackTimer = setInterval(() => void this.slackDispatchSystem(), 60_000);
-    this.slackTimer.unref();
-    this.syncTimer = setInterval(() => void gated(this.db, 'ext_sync', () => this.runSyncTickPass()), SYNC_TICK_MS);
-    this.syncTimer.unref();
+    unifiedScheduler.register('teams_dispatch', 60_000, () => this.teamsDispatchSystem());
+    unifiedScheduler.register('slack_dispatch', 60_000, () => this.slackDispatchSystem());
+    unifiedScheduler.register('ext_sync', SYNC_TICK_MS, () => gated(this.db, 'ext_sync', () => this.runSyncTickPass()));
     // 99979 connector maintenance (job_registry connector_maintenance, hourly):
     // webhook subscription renewal, credential expiry alerts, Connect retention.
-    this.maintenanceTimer = setInterval(() => {
-      void gated(this.db, 'connector_maintenance', () => this.connectorMaintenance())
-        .catch((e: unknown) => this.log.warn(`connector_maintenance failed: ${e instanceof Error ? e.message : 'error'}`));
-    }, 3_600_000);
-    this.maintenanceTimer.unref();
+    unifiedScheduler.register('connector_maintenance', 3_600_000, () =>
+      gated(this.db, 'connector_maintenance', () => this.connectorMaintenance())
+        .catch((e: unknown) => this.log.warn(`connector_maintenance failed: ${e instanceof Error ? e.message : 'error'}`)));
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.zoomTimer) clearInterval(this.zoomTimer);
-    this.zoomTimer = undefined;
-    if (this.teamsTimer) clearInterval(this.teamsTimer);
-    this.teamsTimer = undefined;
-    if (this.slackTimer) clearInterval(this.slackTimer);
-    this.slackTimer = undefined;
-    if (this.syncTimer) clearInterval(this.syncTimer);
-    this.syncTimer = undefined;
-    if (this.maintenanceTimer) clearInterval(this.maintenanceTimer);
-    this.maintenanceTimer = undefined;
+    for (const code of ['zoom_sync', 'teams_dispatch', 'slack_dispatch', 'ext_sync', 'connector_maintenance']) {
+      unifiedScheduler.unregister(code);
+    }
     if (this.zoomBusy) await this.zoomBusy.catch(() => undefined);
     if (this.syncBusy) await this.syncBusy.catch(() => undefined);
   }
@@ -799,8 +773,24 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   private kind(raw: string): ExtKind {
-    if (!(EXT_KINDS as readonly string[]).includes(raw)) throw problems.notFound();
-    return raw as ExtKind;
+    const resolved = (LEGACY_EXT_KIND_ALIASES as Record<string, string>)[raw] ?? raw;
+    if (!(EXT_KINDS as readonly string[]).includes(resolved)) throw problems.notFound();
+    return resolved as ExtKind;
+  }
+
+  /**
+   * The secret envelope's AAD is `ext:<kind>`. A jira secret written while the superseded
+   * 9612 rename was live used AAD `ext:tracker`; read `ext:jira` first, then that legacy AAD.
+   */
+  private decryptSettingSecret(kind: ExtKind, envelope: string): string {
+    try {
+      return decryptSecret(this.encKey(), `ext:${kind}`, envelope).toString('utf8');
+    } catch {
+      if (kind === 'jira') {
+        return decryptSecret(this.encKey(), 'ext:tracker', envelope).toString('utf8');
+      }
+      throw new Error('unreadable');
+    }
   }
 
   /**
@@ -921,7 +911,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     let parsed: unknown;
     try { parsed = JSON.parse(incoming); } catch { parsed = null; }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
+      // Legacy plain Jira token (pre-envelope door) becomes the envelope
+      // api_token, mirroring the stored-legacy handling below.
+      if (kind === 'jira' && incoming.trim()) parsed = { api_token: incoming.trim() };
+      else throw problems.validation([{ path: '/secret', code: 'invalid', message: `Enter each ${kind} credential in its own field.` }]);
     }
     const bad = Object.entries(parsed as Json).filter(([k, v]) => !keys.includes(k) || typeof v !== 'string' || v.length > 2000);
     if (bad.length) {
@@ -1417,8 +1410,9 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   // ---- Two-way sync (FT-34 ERP, FT-42 tracker) ----
   private syncKind(raw: string): 'erp' | 'jira' {
-    if (raw !== 'erp' && raw !== 'jira') throw problems.notFound();
-    return raw;
+    const resolved = (LEGACY_EXT_KIND_ALIASES as Record<string, string>)[raw] ?? raw;
+    if (resolved !== 'erp' && resolved !== 'jira') throw problems.notFound();
+    return resolved;
   }
 
   // ---- Jira mapping (migration 9625): the stored issue_type_map / status_map. An empty map
@@ -2454,24 +2448,6 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       throw problems.validation([{ path: '/config/webhook_url', code: 'invalid', message: 'A Slack incoming-webhook URL or bot token is required.' }]);
     }
     return { s, webhookUrl, botToken };
-  }
-
-  /** Posts to the Slack incoming webhook; returns the provider error, or null when Slack accepted the post. */
-  private async slackWebhookPost(webhookUrl: string, body: Json): Promise<string | null> {
-    const bad = await checkWebhookUrl(webhookUrl);
-    if (bad) return `provider URL refused: ${bad}`;
-    try {
-      const res = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-        redirect: 'error',
-      });
-      return res.ok ? null : `provider answered ${res.status}`;
-    } catch {
-      return 'provider request failed';
-    }
   }
 
   async slackDispatchQueued(): Promise<{ sent: number; failed: number }> {

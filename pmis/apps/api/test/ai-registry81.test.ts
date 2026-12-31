@@ -4,7 +4,7 @@ import {
   citationInstruction, citationMarkers, evalVerdict81, normalizeRegistry81,
   rollbackTarget, validateRegistry81, verifyAnswerCitations,
 } from '../src/ai/ai-registry81.rules';
-import { classifyProposal } from '../src/ai/ai-hitl-policy';
+import { classifyProposal } from '../src/common/ai-hitl-policy';
 
 /**
  * Item 81 acceptance (decision 551): AI registry + citations + eval layer.
