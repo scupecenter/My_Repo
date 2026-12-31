@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { render, scanBundles } from './gen-modules.mjs';
 
-test('scan finds area bundles and render collects them in file order', () => {
+test('scan finds area bundles and render re-exports them in file order', () => {
   const src = mkdtempSync(join(tmpdir(), 'gen-modules-'));
   mkdirSync(join(src, 'zeta'));
   mkdirSync(join(src, 'alpha'));
@@ -21,6 +21,5 @@ test('scan finds area bundles and render collects them in file order', () => {
   assert.deepEqual(bundles.map((b) => b.file), ['alpha/alpha.providers', 'mid/mid.module-providers', 'zeta/zeta.providers']);
   const out = render(bundles);
   assert.match(out, /import \{ ALPHA_PROVIDERS \} from '\.\/alpha\/alpha\.providers';/);
-  assert.match(out, /AREA_CONTROLLERS = \[\.\.\.MID_CONTROLLERS, \.\.\.ZETA_CONTROLLERS\]/);
-  assert.match(out, /AREA_PROVIDERS = \[\.\.\.ALPHA_PROVIDERS, \.\.\.MID_PROVIDERS, \.\.\.ZETA_PROVIDERS\]/);
+  assert.doesNotMatch(out, /AREA_(CONTROLLERS|PROVIDERS)/);
 });
