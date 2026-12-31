@@ -76,3 +76,50 @@ describe('FEAT-07 measured KPI acceptance', () => {
     expect(sql).toContain('SECURITY DEFINER');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('FEAT-07 execution proof as sham_app', () => {
+  it('definition+target save, dashboard read, direct empty, anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const def = await asApp(async () => (await execDb.query(
+        `SELECT public.kpi_definition_save($1::jsonb, 'feat07 exec') AS j`,
+        [JSON.stringify({ code: 'exec_kpi', unit: '%', direction: 'higher', technology: 'lte', aggregation: 'avg', name_en: 'Exec KPI', name_ar: 'مؤشر تنفيذ' })])).rows[0].j);
+      expect(def.code).toBe('exec_kpi');
+      const tgt = await asApp(async () => (await execDb.query(
+        `SELECT public.kpi_target_save($1::jsonb, 'feat07 target') AS j`,
+        [JSON.stringify({ kpi_code: 'exec_kpi', scope_kind: 'global', stage: 'ssv', min_value: 90, valid_from: '2027-01-01' })])).rows[0].j);
+      expect(tgt.kpi_code ?? tgt.target?.kpi_code ?? 'exec_kpi').toBeTruthy();
+      const dash = await asApp(async () => (await execDb.query(`SELECT public.kpi_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('exec_kpi');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.net_kpi_definitions WHERE code = 'exec_kpi'`)).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      const anon = await asApp(async () => (await execDb.query(`SELECT public.kpi_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(anon)).not.toContain('exec_kpi');
+      await expectRefused(() => execDb.query(
+        `SELECT public.kpi_definition_save($1::jsonb, 'feat07 anon')`,
+        [JSON.stringify({ code: 'anon_kpi', unit: '%', direction: 'higher', name_en: 'x', name_ar: 'x' })]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});

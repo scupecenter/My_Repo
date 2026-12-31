@@ -87,6 +87,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: internal partition door for KPI import.
 DECLARE v_name text := 'net_kpi_measurements_' || to_char(p_month, 'YYYYMM');
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF to_regclass('public.' || v_name) IS NULL THEN
     EXECUTE format('CREATE TABLE public.%I PARTITION OF public.net_kpi_measurements
       FOR VALUES FROM (%L) TO (%L)', v_name,
@@ -371,7 +376,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -386,7 +391,7 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'net_kpi_measurements' AND policyname = 'net_kpi_measurements_definer') THEN
     CREATE POLICY net_kpi_measurements_definer ON public.net_kpi_measurements
-      TO sham_definer USING (true) WITH CHECK (true);
+      TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL));
   END IF;
 END $$;
 
@@ -406,6 +411,9 @@ ON CONFLICT (key) DO NOTHING;
 DO $$ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['net_kpi_ensure_partition(date)','kpi_definition_save(jsonb,text)','kpi_target_save(jsonb,text)','kpi_evaluate(jsonb,text)','kpi_import(jsonb,text)','kpi_run_approve(uuid,text)','kpi_trend(text,uuid,uuid,timestamptz,timestamptz)','kpi_capacity_watch(jsonb,text)','kpi_dashboard_json()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
