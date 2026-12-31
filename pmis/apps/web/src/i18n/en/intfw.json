@@ -86,6 +86,7 @@
     "subscriptions": "Webhook subscriptions",
     "expiry_check": "Check expiries",
     "expiring": "Expiring within 30 days",
-    "no_subscriptions": "No webhook subscriptions registered yet."
+    "no_subscriptions": "No webhook subscriptions registered yet.",
+    "open_settings": "Open settings"
   }
 }

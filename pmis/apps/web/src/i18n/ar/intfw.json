@@ -86,6 +86,7 @@
     "subscriptions": "اشتراكات webhook",
     "expiry_check": "فحص الانتهاء",
     "expiring": "ينتهي خلال 30 يومًا",
-    "no_subscriptions": "لا اشتراكات webhook مسجلة بعد."
+    "no_subscriptions": "لا اشتراكات webhook مسجلة بعد.",
+    "open_settings": "فتح الإعدادات"
   }
 }
