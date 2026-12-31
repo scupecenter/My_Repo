@@ -1039,4 +1039,57 @@ export class DocumentsService {
       page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.cur_text, last.id]) : null },
     };
   }
+
+  // ---- FEAT-17: controlled drawings, suitability and transmittals ----
+  private async drawingCall(sql: Prisma.Sql): Promise<unknown> {
+    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(sql);
+    return rows[0]?.r;
+  }
+  async drawingRegister(auth: AuthContext, q: Record<string, unknown>) {
+    await this.access.requireModuleView(auth, 'sites');
+    const site = typeof q.site === 'string' && q.site ? q.site : null;
+    const latest = q.latest_only !== 'false';
+    return this.drawingCall(Prisma.sql`SELECT drawing_register_json(
+      ${site}::uuid, ${latest}::boolean) AS r`);
+  }
+  async drawingRevise(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.drawingCall(Prisma.sql`SELECT drawing_revise(
+      ${id}::uuid, ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
+  async drawingIssue(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.drawingCall(Prisma.sql`SELECT drawing_issue(
+      ${id}::uuid, ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
+  async transmittalCreate(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.drawingCall(Prisma.sql`SELECT transmittal_create(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
+  async transmittalAcknowledge(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.drawingCall(Prisma.sql`SELECT transmittal_acknowledge(
+      ${id}::uuid, ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
+  async drawingRfiSave(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.drawingCall(Prisma.sql`SELECT drawing_rfi_save(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
 }

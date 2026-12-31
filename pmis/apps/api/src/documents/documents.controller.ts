@@ -111,6 +111,32 @@ export class DocumentsController {
     return this.docs.withdrawPhoto('status_update', slotId, fileId);
   }
 
+  // FEAT-17 controlled drawings and transmittals
+  @Get('documents/register')
+  drawingRegister(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.docs.drawingRegister(auth, q);
+  }
+  @Post('documents/:id/revise') @HttpCode(200)
+  drawingRevise(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.docs.drawingRevise(auth, id, body); }
+  @Post('documents/:id/issue') @HttpCode(200)
+  drawingIssue(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.docs.drawingIssue(auth, id, body); }
+  @Post('documents/rfis') @HttpCode(200)
+  drawingRfi(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.docs.drawingRfiSave(auth, body);
+  }
+  @Post('transmittals') @HttpCode(200)
+  transmittalCreate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.docs.transmittalCreate(auth, body);
+  }
+  @Post('transmittals/:id/send') @HttpCode(200)
+  transmittalSend(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.docs.transmittalCreate(auth, body); }
+  @Post('transmittals/:id/acknowledge') @HttpCode(200)
+  transmittalAck(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.docs.transmittalAcknowledge(auth, id, body); }
+
   @Get('documents')
   list(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.docs.list(auth, q);
