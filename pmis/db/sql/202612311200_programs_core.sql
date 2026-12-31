@@ -462,6 +462,11 @@ CREATE OR REPLACE FUNCTION public.program_assignment_scope_set(
   p_assignment uuid, p_programs uuid[], p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF NOT EXISTS (SELECT 1 FROM public.user_role_assignments a
@@ -578,3 +583,25 @@ SELECT 'programs_core_applied', 'workflow', NULL,
          'note', 'Programs core completed on pmo_programmes (9690): COMPLETED status, pmo_programme_projects membership, target benefits, PROGRAM_* positions with program-scoped assignments, zero double counting, steering escalation under authority_matrix.'),
        'Programs core (migration 999750).'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'programs_core_applied');
+
+-- MRG-05 repair: definer owner for every door; sham_app EXECUTE only for
+-- entry doors (API/job-called), internal helpers stay owner-only.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY['portfolio_program_rollup','program_actor_roles','program_assignment_scope_set','program_authority_check','program_can','program_escalate','program_json','program_project_attach','program_project_detach','program_save','program_scope_json','programs_json'])
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.args);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.args);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_definer', r.proname, r.args);
+    END IF;
+    IF r.proname = ANY (ARRAY['program_json','programs_json','program_scope_json','portfolio_program_rollup','program_can','program_save','program_project_attach','program_project_detach','program_assignment_scope_set','program_escalate'])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_app', r.proname, r.args);
+    END IF;
+  END LOOP;
+END $$;

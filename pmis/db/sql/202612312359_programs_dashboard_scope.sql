@@ -184,6 +184,11 @@ DECLARE
   nonce text := gen_random_uuid()::text;
   result jsonb; sid uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF a IS NULL OR NOT (public.app_user_is_system_admin(a)
                        OR public.program_can(a, p_program, 'manage')
@@ -252,6 +257,28 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %s', f,
         CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app')
              THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
+    END IF;
+  END LOOP;
+END $$;
+
+-- MRG-05 repair: definer owner for every door; sham_app EXECUTE only for
+-- entry doors (API/job-called), internal helpers stay owner-only.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY['program_dashboard_json','program_dashboard_scope_json','program_scoped_role','program_steering_escalate','programs_portfolio_json'])
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.args);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.args);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_definer', r.proname, r.args);
+    END IF;
+    IF r.proname = ANY (ARRAY['program_dashboard_json','programs_portfolio_json','program_steering_escalate'])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_app', r.proname, r.args);
     END IF;
   END LOOP;
 END $$;

@@ -197,3 +197,37 @@ describe('programs core doors (202612311200)', () => {
     expect(done.body.status).toBe('COMPLETED');
   });
 });
+// ---- MRG-05 execution proof as sham_app (real doors, rolled back) ----
+import { beginAs as execBeginAs, makeAdmin as execMakeAdmin, superDb as execSuperDb } from './helpers';
+let execDb: import('pg').Client; let execAdminId: string;
+beforeAll(async () => { execDb = await execSuperDb(); execAdminId = (await execMakeAdmin(execDb)).id; });
+afterAll(async () => { await execDb.end(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+describe('MRG-05 execution proof as sham_app', () => {
+  it('programs_json executes as sham_app with definer owner; anon save refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      const cat = (await execDb.query(
+        `SELECT r.rolname AS owner,
+                has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app_exec
+           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           JOIN pg_roles r ON r.oid = p.proowner
+          WHERE n.nspname = 'public' AND p.proname = 'programs_json'`)).rows[0];
+      expect(cat.owner).toBe('sham_definer');
+      expect(cat.app_exec).toBe(true);
+      await execBeginAs(execDb, execAdminId, {});
+      const read = await asApp(async () => (await execDb.query(
+        'SELECT public.programs_json($1::uuid) AS j', [execAdminId])).rows[0].j);
+      expect(Array.isArray(read.items)).toBe(true);
+      await execBeginAs(execDb, null, {});
+      await execDb.query('SAVEPOINT exec_refused');
+      await expect(asApp(() => execDb.query(
+        `SELECT public.program_save(NULL,NULL,'MRG05X','x','x',NULL,NULL,NULL,NULL,'draft',NULL,NULL,NULL,'mrg05 anon',NULL) AS j`)))
+        .rejects.toThrow(/actor|privilege|job|forbidden|admin/i);
+      await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+});

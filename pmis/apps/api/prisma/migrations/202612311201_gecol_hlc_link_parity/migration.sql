@@ -565,3 +565,25 @@ BEGIN
   END LOOP;
 END $$;
 
+
+-- MRG-05 repair: definer owner for every door; sham_app EXECUTE only for
+-- entry doors (API/job-called), internal helpers stay owner-only.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY['gecol_approval_guard','gecol_exec_field','gecol_links_of','gecol_pr_gate','gecol_pr_links_copy','gecol_pr_set','gecol_pr_status','gecol_pr_view','gecol_set_pr_links','hlc_pr_links_copy','proc_gecol_ready_notify','reg_gecol_link_pr','reg_gecol_pr','reg_hlc_link_pr','reg_validate_gecol'])
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.args);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.args);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_definer', r.proname, r.args);
+    END IF;
+    IF r.proname = ANY (ARRAY['gecol_pr_set','gecol_pr_view','gecol_set_pr_links','gecol_pr_status'])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_app', r.proname, r.args);
+    END IF;
+  END LOOP;
+END $$;
