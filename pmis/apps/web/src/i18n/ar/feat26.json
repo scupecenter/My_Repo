@@ -1,0 +1,31 @@
+{
+  "feat26": {
+    "title": "الإرسال الميداني التلقائي",
+    "kpi_line": "مقترح {{proposed}} · محظور {{blocked}} · مقبول {{accepted}}",
+    "code": "الرمز",
+    "run_date": "تاريخ التشغيل",
+    "region": "المنطقة",
+    "work": "العمل",
+    "required_skill": "المهارة المطلوبة",
+    "tower_work": "عمل برج (true/false)",
+    "team": "الفريق",
+    "person": "الشخص",
+    "skill_valid_until": "المهارة سارية حتى",
+    "certificate_valid_until": "الشهادة سارية حتى",
+    "permit": "تصريح سارٍ (true/false)",
+    "access": "وصول سارٍ (true/false)",
+    "parts": "قطع محجوزة (true/false)",
+    "vehicle": "المركبة",
+    "vehicle_legal": "مركبة قانونية (true/false)",
+    "weather": "طقس آمن (true/false)",
+    "hours_used": "ساعات مستخدمة",
+    "travel_km": "مسافة السفر كم",
+    "load": "الحمل",
+    "save_run": "حفظ تشغيل الإرسال",
+    "evaluate": "تقييم",
+    "proposals": "المقترحات",
+    "score": "الدرجة",
+    "blocked": "محظور",
+    "accept_all": "قبول (كل الحجوزات)"
+  }
+}
