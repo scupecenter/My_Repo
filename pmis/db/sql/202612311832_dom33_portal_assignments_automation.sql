@@ -59,6 +59,11 @@ CREATE OR REPLACE FUNCTION public.portal_proposal_reminders() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE sla int;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT coalesce((SELECT (value)::int FROM public.settings WHERE key='portal.proposal_sla_hours'),48)
     INTO sla;
   RETURN coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -80,4 +85,26 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
     EXECUTE 'ALTER FUNCTION public.portal_proposal_reminders() OWNER TO sham_definer';
   END IF;
+END $$;
+
+-- DOM-33 repair: definer owner for every door; sham_app EXECUTE only for
+-- entry doors (API/job-called), internal helpers stay owner-only.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY['portal_auto_assignment_trg','portal_proposal_reminders'])
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.args);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.args);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_definer', r.proname, r.args);
+    END IF;
+    IF r.proname = ANY (ARRAY['portal_proposal_reminders'])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_app', r.proname, r.args);
+    END IF;
+  END LOOP;
 END $$;

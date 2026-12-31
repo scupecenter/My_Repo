@@ -58,6 +58,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rec record; lead integer; tier integer; days_left integer;
   v_title text; n integer := 0; rows_n integer; holder uuid; mgr uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   FOR rec IN
     SELECT r.id, r.data ->> 'competency' AS competency,
            (r.data ->> 'expiry_date')::date AS dt, r.data AS data
@@ -312,5 +317,27 @@ BEGIN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;
     END LOOP;
+  END LOOP;
+END $$;
+
+-- DOM-31 repair: definer owner for every door; sham_app EXECUTE only for
+-- entry doors (API/job-called), internal helpers stay owner-only.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY['competency_covers','competency_expiry_notify','competency_field_assignment_guard','competency_holder_user','competency_ptw_guard','competency_training_needs_json'])
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.args);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.args);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_definer', r.proname, r.args);
+    END IF;
+    IF r.proname = ANY (ARRAY['competency_training_needs_json','competency_expiry_notify'])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_app', r.proname, r.args);
+    END IF;
   END LOOP;
 END $$;
