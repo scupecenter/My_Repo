@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "feat29": {"title": "O&M activation: ordered landing set", "kpi_line": "Steps {{total}} · landed {{landed}} · retired {{retired}} · flows costed {{flows}} · pack keys {{pack}}", "alarm_ref": "Alarm", "site_ref": "Site", "cost_amount": "Cost amount", "run_flow": "Alarm to closure flow", "landing": "Ordered landing set", "mark_landed": "Mark landed", "pack": "O&M pack keys (one click)", "flows": "Activation flows"}
 }

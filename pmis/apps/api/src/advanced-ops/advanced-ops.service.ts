@@ -206,4 +206,29 @@ export class AdvancedOpsService {
     const t = to ? parse(date, to) : null;
     return this.call(Prisma.sql`SELECT incident_safety_indicators_json(${f}::date, ${t}::date) AS j`);
   }
+
+  // ---- FEAT-29: O&M ordered landing set and activation pack ----
+  private omBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  omActivationDashboard() {
+    return this.call(Prisma.sql`SELECT om_activation_dashboard_json() AS j`);
+  }
+  omLandingAdvance(raw: unknown) {
+    const b = parse(z.object({
+      pr_number: z.number().int().positive(),
+      state: z.enum(['pending', 'landed', 'retired']),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.call(Prisma.sql`SELECT om_landing_step_advance(
+      ${b.pr_number}::int, ${b.state}::text, ${b.reason}::text) AS j`);
+  }
+  omAlarmFlow(raw: unknown) {
+    const [payload, reason] = this.omBody(raw);
+    return this.call(Prisma.sql`SELECT om_alarm_to_closure(
+      ${payload}::jsonb, ${reason}::text) AS j`);
+  }
 }
