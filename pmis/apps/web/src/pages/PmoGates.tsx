@@ -43,7 +43,7 @@ export function PmoGates() {
   const pendingExec = usePmoCoreList('/pmo/gate-executions?state=pending_manual');
   const [evidenceDocs, setEvidenceDocs] = useState<Record<string, string>>({});
   const [execReason, setExecReason] = useState('');
-  const [deliveries, setDeliveries] = useState<Record<string, string>>({});
+  const [deliveries, setDeliveries] = useState<Record<string, Record<string, unknown>[]>>({});
   const [gateKey, setGateKey] = useState('');
   const [decision, setDecision] = useState<(typeof DECISIONS)[number]>('go');
   const [note, setNote] = useState('');
@@ -263,6 +263,9 @@ export function PmoGates() {
           : <ul className="space-y-2">{(pendingExec.data ?? []).map((r) => (
             <li key={String(r.decision_id ?? r.id)} className="text-sm" data-testid="pmo-gates-pending-row">
               <span className="font-semibold">{String(r.gate_key ?? '')} · {String(r.requested_action ?? r.decision ?? '')}</span>
+              <span className="ms-2" data-testid="pmo-gates-pending-subject">
+                {String(r.subject_code ?? '')} {String((ar && r.subject_name_ar) || r.subject_name_en || r.subject_id || '')}
+              </span>
               <span className="chip ms-2">{String(r.state ?? 'pending_manual')}</span>
               <span className="ms-2 inline-flex gap-1">
                 <button type="button" className="btn" disabled={execReason.trim().length < 3}
@@ -278,12 +281,24 @@ export function PmoGates() {
                 <button type="button" className="btn"
                   onClick={async () => {
                     const { api } = await import('@/api/client');
-                    const d = await api.get<unknown>(`/pmo/gate-decisions/${r.decision_id}/deliveries`);
-                    setDeliveries({ ...deliveries, [String(r.decision_id)]: JSON.stringify(d) });
+                    const d = await api.get<{ items?: Record<string, unknown>[] }>(`/pmo/gate-decisions/${r.decision_id}/deliveries`);
+                    setDeliveries({ ...deliveries, [String(r.decision_id)]: d.items ?? [] });
                   }}>{t('pmoCore.deliveries')}</button>
               </span>
               {deliveries[String(r.decision_id)] && (
-                <span className="block text-mute">{deliveries[String(r.decision_id)]}</span>)}
+                <table className="mt-1 w-full text-start" data-testid="pmo-gates-deliveries-table">
+                  <thead><tr>
+                    <th className="text-start">{t('pmoCore.kind')}</th>
+                    <th className="text-start">{t('pmoCore.state')}</th>
+                    <th className="text-start">{t('pmoCore.note')}</th>
+                  </tr></thead>
+                  <tbody>{deliveries[String(r.decision_id)].map((d, i) => (
+                    <tr key={i}>
+                      <td>{String(d.kind ?? '')}</td>
+                      <td>{String(d.execution_state ?? d.state ?? '')}</td>
+                      <td>{String(d.note ?? '')}</td>
+                    </tr>))}</tbody>
+                </table>)}
             </li>))}</ul>}
         {coreAct.isError && <p role="alert" className="text-sm text-lateInk">{errText(coreAct.error, t)}</p>}
       </section>

@@ -246,6 +246,8 @@
     "action_move": "Move",
     "action_suggest": "Suggest",
     "action_accept": "Accept",
-    "action_seal": "Seal"
+    "action_seal": "Seal",
+    "state": "State",
+    "note": "Note"
   }
 }
