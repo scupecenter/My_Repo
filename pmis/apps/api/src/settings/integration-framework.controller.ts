@@ -31,6 +31,21 @@ export class IntegrationFrameworkController {
   @Put('public-url')
   setPublicUrl(@Body() body: unknown) { return this.svc.setPublicUrl(body); }
 
+  @Get('activation-overview')
+  @Header('Cache-Control', 'no-store')
+  activationOverview() { return this.svc.activationOverview(); }
+
+  @Post(':key/dead-letter-replay')
+  @HttpCode(200)
+  deadLetterReplay(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.deadLetterReplay(key, body);
+  }
+
+  @Put(':key/secret-expiry')
+  secretExpiry(@Param('key') key: string, @Body() body: unknown) {
+    return this.svc.secretExpirySave(key, body);
+  }
+
   @Get('templates')
   @Header('Cache-Control', 'no-store')
   templates() {
