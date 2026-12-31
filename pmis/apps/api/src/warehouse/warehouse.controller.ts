@@ -33,6 +33,26 @@ export class WarehouseController {
   ) {}
 
   /** FINAL-H4: BOQ, received, issued, returned and installed per item with the differences, derived and read only. */
+  // FEAT-13 one price source: rate cards
+  @Get("rate-cards")
+  rateCards(@Auth() auth: AuthContext) { return this.wh.rateCardsDashboard(auth); }
+  @Post("rate-cards") @HttpCode(200)
+  rateCardSave(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.rateCardSave(auth, body);
+  }
+  @Get("rate-cards/price-for")
+  rateCardPriceFor(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.wh.rateCardPriceFor(auth, q);
+  }
+  @Post("rate-cards/po-line-check") @HttpCode(200)
+  rateCardPoCheck(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.rateCardPriceCheck(auth, body);
+  }
+  @Post("rate-cards/sync-auto-pr") @HttpCode(200)
+  rateCardSync(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.rateCardSyncAutoPr(auth, body);
+  }
+
   @Get("materials-flow")
   materialsFlow() {
     return this.flow.flow();
