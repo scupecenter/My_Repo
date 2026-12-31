@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { restoreAutomationOrchestrationOff, startApp, superDb } from './helpers';
-import { PROC, createRec, post, team } from './reg-helpers';
+import { PROC, createRec, post, team, withHolders } from './reg-helpers';
 import { makeTask } from './wf-helpers';
 
 /**
@@ -46,10 +46,10 @@ async function approveSubmitted(t: Awaited<ReturnType<typeof team>>, id: string,
   let res = { status: 200, body: { state: 'in_approval', version } as Record<string, any> };
   for (let i = 0; i < 4 && res.body.state !== 'approved'; i++) {
     if (res.body.state === 'in_review') {
-      res = await post(t.review.api, t.key, id, 'review', res.body.version);
+      res = await withHolders(db, t, () => post(t.review.api, t.key, id, 'review', res.body.version));
     } else {
       await t.approve.api.stepUp(t.approve.user.password);
-      res = await post(t.approve.api, t.key, id, 'approve', res.body.version);
+      res = await withHolders(db, t, () => post(t.approve.api, t.key, id, 'approve', res.body.version));
     }
     expect(res.status, JSON.stringify(res.body)).toBe(200);
   }
@@ -58,9 +58,10 @@ async function approveSubmitted(t: Awaited<ReturnType<typeof team>>, id: string,
 
 describe('LINK-04 approval links and closes the source task', () => {
   it('procurement approval links the open B1 task and closes it through the door', async () => {
-    const t = await team(app, db, 'procurement', 'procurement', 9);
+    const t = await team(app, db, 'procurement', 'procurement', 7);
+    await withHolders(db, t, async () => ({ status: 0 }));
     const rec = await createRec(t, { ...PROC, pr_no: `PR-LINK04-${Date.now()}` });
-    const submitted = await post(t.entry.api, t.key, rec.id, 'submit', rec.version);
+    const submitted = await withHolders(db, t, () => post(t.entry.api, t.key, rec.id, 'submit', rec.version));
     expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
     expect(submitted.body.state).not.toBe('approved');
     const before = await db.query('SELECT task_id FROM register_records WHERE id = $1', [rec.id]);
@@ -84,9 +85,10 @@ describe('LINK-04 approval links and closes the source task', () => {
   });
 
   it('no open matching task: approval succeeds without linking', async () => {
-    const t = await team(app, db, 'procurement', 'procurement', 9);
+    const t = await team(app, db, 'procurement', 'procurement', 7);
+    await withHolders(db, t, async () => ({ status: 0 }));
     const rec = await createRec(t, { ...PROC, pr_no: `PR-LINK04-NEG-${Date.now()}` });
-    const submitted = await post(t.entry.api, t.key, rec.id, 'submit', rec.version);
+    const submitted = await withHolders(db, t, () => post(t.entry.api, t.key, rec.id, 'submit', rec.version));
     expect(submitted.status, JSON.stringify(submitted.body)).toBe(200);
     const taskId = await makeTask(db, t.site, 'B1', 'approved', { levels: 1 });
     const approved = await approveSubmitted(t, rec.id, submitted.body.version);
