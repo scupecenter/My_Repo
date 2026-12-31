@@ -37,7 +37,7 @@ BEGIN
   IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
     PERFORM public.cat_reset_table_upsert('itsm_sync_state', 'keep', NULL, NULL, 0, NULL,
       'Carrier #4544 table: configuration/state, kept by a reset');
-    PERFORM public.cat_reset_table_upsert('audit_anchor_settings', 'keep', NULL, NULL, 0, NULL,
+    PERFORM public.cat_reset_table_upsert('audit_anchor_state', 'keep', NULL, NULL, 0, NULL,
       'Carrier #4544 table: configuration/state, kept by a reset');
     PERFORM public.cat_reset_table_upsert('calendar_links', 'keep', NULL, NULL, 0, NULL,
       'Carrier #4544 table: configuration/state, kept by a reset');
@@ -58,7 +58,7 @@ END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.connector_acceptance_runs TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.itsm_sync_state TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.itsm_webhook_nonces TO sham_reset_owner'; END IF; END $$;
-DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.audit_anchor_settings TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.audit_anchor_state TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.calendar_links TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.om_connector_sources TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.om_agent_state TO sham_reset_owner'; END IF; END $$;

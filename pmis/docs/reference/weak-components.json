@@ -1551,7 +1551,7 @@
   },
   {
    "tables": [
-    "audit_anchor_settings"
+    "audit_anchor_state"
    ],
    "disposition": "intentional-standalone-domain",
    "reason": "single-row audit-anchor sealed settings (INT-13); no FK parent, read/written only by its definer doors"

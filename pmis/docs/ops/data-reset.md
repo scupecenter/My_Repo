@@ -385,7 +385,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | om_agent_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | om_connector_sources | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | calendar_links | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
-| audit_anchor_settings | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
+| audit_anchor_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | itsm_sync_state | KEEP | Carrier #4544 table: configuration/state, kept by a reset. |
 | pmo_gate_presets | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
 | pmo_content_library | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
