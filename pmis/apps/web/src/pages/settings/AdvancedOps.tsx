@@ -5,6 +5,7 @@ import { useAdvancedOps, useSaveAdvancedOps, type AdvancedOpsSettings } from '@/
 import { StageGatesSettings } from './StageGatesSettings';
 import { QueryFallback } from '@/components/States';
 import { QuorumPolicies } from './QuorumPolicies';
+import { IncidentCapaPanel } from '@/components/IncidentCapaPanel'; // DOM-28
 
 const AREAS = ['approval_quorum', 'vendor_sla', 'document_review', 'incident_investigation'] as const;
 
@@ -33,6 +34,7 @@ export function AdvancedOpsScreen() {
   };
   return (
     <section className="card space-y-4 p-4" data-testid="page-advanced-ops">
+      <IncidentCapaPanel />
       <div>
         <h2 className="flex items-center gap-2 font-bold">
           <ShieldCheck size={16} aria-hidden />{t('advancedOps.title')}
