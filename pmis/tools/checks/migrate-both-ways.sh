@@ -135,6 +135,11 @@ SQL
   catalogue_counts "$FRESH_DB" > "$TMP/fresh.counts"
   catalogue_counts "$UPGRADE_DB" > "$TMP/upgrade.counts"
   diff -u "$TMP/fresh.counts" "$TMP/upgrade.counts" >&2 || true
+  for db in "$FRESH_DB" "$UPGRADE_DB"; do
+    echo "--- $db audit_log tail / template_versions tail" >&2
+    psql -qAt -d "$db" -c "SELECT action, entity_type, entity_id FROM public.audit_log ORDER BY id DESC LIMIT 8" >&2 || true
+    psql -qAt -d "$db" -c "SELECT d.code, v.version, v.reason FROM public.template_versions v JOIN public.template_definitions d ON d.id = v.template_def_id ORDER BY v.id DESC LIMIT 8" >&2 || true
+  done
   fail=1
 fi
 [[ $fresh_prosrc == "$upgrade_prosrc" ]] || { echo "::error::md5(prosrc) differs between fresh and upgrade" >&2; fail=1; }
