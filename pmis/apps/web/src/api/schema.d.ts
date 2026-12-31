@@ -55076,12 +55076,12 @@ export interface paths {
         };
         /**
          * SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
-         * @description SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+         * @description CON-11 screen state: preset custom|splunk_hec|elastic|qradar_syslog|arcsight_syslog, transport, format, endpoint, header_name, ca_pem, streams, has_token (sealed, write-only), cursor with lag_seconds and last_error.
          */
         get: operations["getSiemExport"];
         /**
          * Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
-         * @description Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+         * @description CON-11: save preset/transport/format/endpoint/header_name/ca_pem/streams; token sealed write-only, clear_token removes it; cursor advances only after receiver acceptance.
          */
         put: operations["setSiemExport"];
         post?: never;
@@ -57874,6 +57874,26 @@ export interface paths {
         put?: never;
         /** Acceptance (/settings/integrations/connections/{key}/acceptance) */
         post: operations["postSettingsIntegrationsConnectionsKeyAcceptance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/siem-export/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay one SIEM stream from an event id (System Admin, reason, step-up) (CORE-09)
+         * @description Rewinds the stream cursor so events from from_id are resent on the next 30 second drain; audited as siem_export.replay. Streams are disjoint: sign_in and security read security_log, audit and admin read audit_log split by the admin class; min_severity filters in siem_events_json and lag_alert_seconds raises the siem_lag admin alert.
+         */
+        post: operations["replaySiemExport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -189404,6 +189424,40 @@ export interface operations {
         };
         responses: {
             /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    replaySiemExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    stream: "audit" | "security" | "sign_in" | "admin";
+                    from_id: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Cursor rewound and current SIEM state. */
             200: {
                 headers: {
                     [name: string]: unknown;
