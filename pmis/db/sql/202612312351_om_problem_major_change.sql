@@ -121,7 +121,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_definer', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.%I', t || '_signed_in', t);
@@ -165,6 +165,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: O&M problem write, audited, reason required.
 DECLARE v_id uuid := nullif(p ->> 'id','')::uuid; a uuid := public.app_actor();
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF a IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   INSERT INTO public.om_problems (id, code, title, root_cause, workaround, known_error,
@@ -200,6 +205,11 @@ DECLARE
   cfg jsonb := public.om_problem_change_settings();
   n int; prob uuid; major uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF a IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   INSERT INTO public.om_fault_occurrences (ticket_ref, ticket_id, asset_ref, cause,
@@ -260,6 +270,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: major incident declare/update/resolve, audited.
 DECLARE v_id uuid := nullif(p ->> 'id','')::uuid; a uuid := public.app_actor();
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF a IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF v_id IS NULL THEN
@@ -298,6 +313,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: impact record, audited.
 DECLARE v_id uuid; a uuid := public.app_actor();
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF a IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   INSERT INTO public.om_impacts (ticket_ref, ticket_id, site_id, circuit_ref,
@@ -331,6 +351,11 @@ DECLARE
   v_id uuid := nullif(p ->> 'id','')::uuid; a uuid := public.app_actor();
   cur record; conflicts int;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.calc_require_reason(p_reason);
   IF a IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF (p ->> 'state') = 'approved' THEN
@@ -437,6 +462,9 @@ BEGIN
     'om_major_save(jsonb,text)', 'om_impact_record(jsonb,text)',
     'om_impact_json(text)', 'network_change_save(jsonb,text)',
     'om_change_window_json(timestamptz)', 'om_problem_change_kpi_json()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_app, pmis_app', f);

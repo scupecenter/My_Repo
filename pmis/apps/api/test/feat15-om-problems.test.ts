@@ -81,3 +81,47 @@ describe('FEAT-15 problem, major incident and network change', () => {
     expect(sql).not.toContain('CREATE TABLE IF NOT EXISTS public.om_tickets');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('FEAT-15 execution proof as sham_app', () => {
+  it('om problem save, dashboard, direct empty, anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.om_problem_save($1::jsonb, 'feat15 exec test') AS j`,
+        [JSON.stringify({"code": "EXEC-PRB-1", "title": "exec problem", "state": "open"})])).rows[0].j);
+      expect(JSON.stringify(saved)).toContain('EXEC-PRB-1');
+      const dash = await asApp(async () => (await execDb.query(`SELECT public.om_problems_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('EXEC-PRB-1');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.om_problems WHERE id = $1`, [saved.id])).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      const anon = await asApp(async () => (await execDb.query(`SELECT public.om_problems_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(anon)).not.toContain('EXEC-PRB-1');
+      await expectRefused(() => execDb.query(
+        `SELECT public.om_problem_save($1::jsonb, 'feat15 anon')`,
+        [JSON.stringify({"code": "EXEC-PRB-1", "title": "exec problem", "state": "open"})]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
