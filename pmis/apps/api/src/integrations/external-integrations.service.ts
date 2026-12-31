@@ -2020,15 +2020,19 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     if (typeof body.refresh_token === 'string' && body.refresh_token !== refresh) {
       const enc = makeVault(this.config.fileEnc).encrypt('teams', body.refresh_token);
       await this.doorJob(Prisma.sql`SELECT teams_delegated_store(${enc}::text, ${String(read.account_upn ?? '')}::text, ${'delegated refresh rotation'}::text) AS r`, 'ext_verify')
-        .catch(() => undefined);
+        .catch((e: unknown) => this.log.warn(`teams delegated refresh rotation store failed: ${e instanceof Error ? e.message : 'error'}`));
     }
     return body.access_token;
   }
 
   private async teamsDelegatedConnected(job = false): Promise<boolean> {
-    const read = job
-      ? await this.doorJob(Prisma.sql`SELECT teams_delegated_read() AS r`, 'teams_dispatch').catch(() => ({} as Json))
-      : await this.door(Prisma.sql`SELECT teams_delegated_read() AS r`).catch(() => ({} as Json));
+    const read = await (job
+      ? this.doorJob(Prisma.sql`SELECT teams_delegated_read() AS r`, 'teams_dispatch')
+      : this.door(Prisma.sql`SELECT teams_delegated_read() AS r`))
+      .catch((e: unknown) => {
+        this.log.warn(`teams delegated read failed, treating as not connected: ${e instanceof Error ? e.message : 'error'}`);
+        return {} as Json;
+      });
     return read.connected === true;
   }
 
@@ -2134,8 +2138,12 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
 
   async teamsDelegatedStatus(): Promise<Json> {
     const read = await this.door(Prisma.sql`SELECT teams_delegated_read() AS r`)
-      .catch(() => ({ connected: false } as Json));
-    return { connected: read.connected === true, account_upn: read.account_upn ?? null };
+      .catch((e: unknown) => {
+        this.log.warn(`teams delegated status read failed: ${e instanceof Error ? e.message : 'error'}`);
+        return { connected: false, error: 'delegated status read failed' } as Json;
+      });
+    return { connected: read.connected === true, account_upn: read.account_upn ?? null,
+      ...(typeof read.error === 'string' ? { error: read.error } : {}) };
   }
 
   async teamsDelegatedDisconnect(raw: unknown): Promise<Json> {
