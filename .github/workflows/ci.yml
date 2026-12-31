@@ -323,6 +323,7 @@ jobs:
           docker exec ci-postgres sh -c 'apt-get update -qq && apt-get install -y -qq postgresql-16-plpgsql-check' >/dev/null
           node pmis/tools/checks/check-api-sql-contract.mjs
       # On main (push/dispatch) the same suite runs with lcov coverage and
+      # On main (push/dispatch) the same suite runs with lcov coverage and
       # uploads it as a per-commit artifact, so the SonarQube workflow
       # consumes that artifact instead of re-running both suites. Pull
       # requests and merge groups keep the plain run: the 8 required checks
