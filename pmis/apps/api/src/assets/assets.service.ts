@@ -337,6 +337,59 @@ export class AssetsService {
       ${id}::uuid, ${action}::text, ${JSON.stringify(body)}::jsonb, ${why}::text) AS j`);
   }
 
+
+  // ---- FEAT-16: asset health, risk and multi-year renewal plan ----
+  async assetHealth(auth: AuthContext) {
+    await this.requireGrant(auth, 'view');
+    return this.one(Prisma.sql`SELECT asset_health_dashboard_json() AS j`);
+  }
+  async assetHealthRun(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.one(Prisma.sql`SELECT asset_health_run(${b.reason}::text) AS j`);
+  }
+  async assetHealthModelSave(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.one(Prisma.sql`SELECT asset_health_model_save(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS j`);
+  }
+  async assetReplacementCostSave(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.one(Prisma.sql`SELECT asset_replacement_cost_save(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS j`);
+  }
+  async renewalPlanBuild(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'create');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.one(Prisma.sql`SELECT renewal_plan_build(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS j`);
+  }
+  async renewalPlanSimulate(auth: AuthContext, id: string, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    this.assertUuid(id);
+    const b = parse(z.object({
+      budget_limit: z.number().min(0).optional(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.one(Prisma.sql`SELECT renewal_plan_simulate(
+      ${id}::uuid, ${b.budget_limit ?? null}::numeric, ${b.reason}::text) AS j`);
+  }
+  async renewalPlanApprove(auth: AuthContext, id: string, raw: unknown) {
+    await this.requireGrant(auth, 'approve');
+    this.assertUuid(id);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.one(Prisma.sql`SELECT renewal_plan_approve(
+      ${id}::uuid, ${b.reason}::text) AS j`);
+  }
+
   /** Excel template: the import headers with one example row, identity row first. */
   async template(auth: AuthContext): Promise<{ buffer: Buffer; fileName: string }> {
     await authorizeExcelSurface(this.access, auth, 'assets-register-template');

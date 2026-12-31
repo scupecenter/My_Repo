@@ -76717,6 +76717,52 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /assets/health:
+    get:
+      operationId: getAssetHealth
+      summary: FEAT-16 health map (criticality against health), models, costs, renewal plans and KPI
+      responses:
+        '200': { description: Asset health dashboard. }
+  /assets/health/run:
+    post:
+      operationId: runAssetHealth
+      summary: FEAT-16 monthly scoring from age, failures, meter, battery test and support end
+      responses:
+        '200': { description: Scored asset count. }
+  /assets/health/models:
+    post:
+      operationId: saveAssetHealthModel
+      summary: FEAT-16 health model per asset class with factors, weights and thresholds
+      responses:
+        '200': { description: Saved model. }
+  /assets/health/replacement-costs:
+    post:
+      operationId: saveAssetReplacementCost
+      summary: FEAT-16 replacement cost per asset class and year
+      responses:
+        '200': { description: Saved cost. }
+  /assets/renewal-plans:
+    post:
+      operationId: buildRenewalPlan
+      summary: FEAT-16 build a multi-year renewal plan from the latest health scores
+      responses:
+        '200': { description: Plan with lines. }
+  /assets/renewal-plans/{id}/simulate:
+    post:
+      operationId: simulateRenewalPlan
+      summary: FEAT-16 budget simulation; a lower budget moves lines later and shows higher risk
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Simulated plan. }
+  /assets/renewal-plans/{id}/approve:
+    post:
+      operationId: approveRenewalPlan
+      summary: FEAT-16 approve a plan; one PMO demand per approved line linked to its asset
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Approved plan with demands created. }
 components:
   securitySchemes:
     cookieAuth:

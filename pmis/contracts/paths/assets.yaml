@@ -300,3 +300,56 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /assets/health:
+    get:
+      operationId: getAssetHealth
+      summary: FEAT-16 health map (criticality against health), models, costs, renewal plans and KPI
+      responses:
+        '200': { description: Asset health dashboard. }
+# arc20-order: 2681
+  /assets/health/run:
+    post:
+      operationId: runAssetHealth
+      summary: FEAT-16 monthly scoring from age, failures, meter, battery test and support end
+      responses:
+        '200': { description: Scored asset count. }
+# arc20-order: 2682
+  /assets/health/models:
+    post:
+      operationId: saveAssetHealthModel
+      summary: FEAT-16 health model per asset class with factors, weights and thresholds
+      responses:
+        '200': { description: Saved model. }
+# arc20-order: 2683
+  /assets/health/replacement-costs:
+    post:
+      operationId: saveAssetReplacementCost
+      summary: FEAT-16 replacement cost per asset class and year
+      responses:
+        '200': { description: Saved cost. }
+# arc20-order: 2684
+  /assets/renewal-plans:
+    post:
+      operationId: buildRenewalPlan
+      summary: FEAT-16 build a multi-year renewal plan from the latest health scores
+      responses:
+        '200': { description: Plan with lines. }
+# arc20-order: 2685
+  /assets/renewal-plans/{id}/simulate:
+    post:
+      operationId: simulateRenewalPlan
+      summary: FEAT-16 budget simulation; a lower budget moves lines later and shows higher risk
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Simulated plan. }
+# arc20-order: 2686
+  /assets/renewal-plans/{id}/approve:
+    post:
+      operationId: approveRenewalPlan
+      summary: FEAT-16 approve a plan; one PMO demand per approved line linked to its asset
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Approved plan with demands created. }

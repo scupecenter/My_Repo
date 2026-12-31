@@ -9,6 +9,7 @@ import {
   type AssetStatus,
 } from '@/api/assets';
 import { errText } from '@/components/FormDialog';
+import { AssetHealthPanel } from '@/components/AssetHealthPanel'; // FEAT-16
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
@@ -97,6 +98,7 @@ export function Assets() {
 
   return (
     <div className="space-y-4" data-testid="page-assets">
+      <AssetHealthPanel />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-bold">{L('Assets', 'الأصول')}</h1>
