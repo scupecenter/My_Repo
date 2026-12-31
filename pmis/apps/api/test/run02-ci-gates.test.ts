@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { gateVerdict, REQUIRED_CONTEXTS } from '../src/settings/ci-gates';
 
 const root = join(__dirname, '..', '..', '..');
-const sql = readFileSync(join(root, 'db/sql/202612312504_run02_ci_gates.sql'), 'utf8');
+const sql = readFileSync(join(root, 'db/sql/202612312100_run02_ci_gates.sql'), 'utf8');
 const mirror = readFileSync(
-  join(root, 'apps/api/prisma/migrations/202612312504_run02_ci_gates/migration.sql'), 'utf8');
+  join(root, 'apps/api/prisma/migrations/202612312100_run02_ci_gates/migration.sql'), 'utf8');
 
 describe('RUN-02 CI gates', () => {
   it('the required set is exactly the owner eight; extras and gaps are named', () => {

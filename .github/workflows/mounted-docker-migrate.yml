@@ -32,6 +32,7 @@ on:
     - cron: '11 3 * * *'
   workflow_dispatch:
     inputs:
+      # checkov:skip=CKV_GHA_7: previous_ref is an intentional, documented input: it only selects which already-merged commit's migrations the ARC-05 upgrade path starts from. The validate step below fails closed unless it is a full 40-hex commit SHA that is an ancestor of HEAD, so it cannot inject shell, flags or foreign content; blank falls back to the push before-SHA or HEAD^. Removing it would remove the previous-release upgrade proof.
       previous_ref:
         description: 'Previous-release ref for migrate-both-ways (default: parent of HEAD)'
         required: false
@@ -89,6 +90,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # previous-release migrations are read from git history
+      - name: Validate previous_ref input (fail closed)
+        env:
+          PREVIOUS_REF: ${{ inputs.previous_ref }}
+        run: |
+          ref="${PREVIOUS_REF:-}"
+          if [ -n "$ref" ]; then
+            case "$ref" in
+              *[!0-9a-f]*|'') echo "::error::previous_ref must be a full lowercase 40-hex commit SHA"; exit 1 ;;
+            esac
+            test "${#ref}" -eq 40 || { echo "::error::previous_ref must be a full 40-hex commit SHA"; exit 1; }
+            git cat-file -e "${ref}^{commit}" || { echo "::error::previous_ref is not a commit in this repository"; exit 1; }
+            git merge-base --is-ancestor "$ref" HEAD || { echo "::error::previous_ref must be an ancestor of HEAD"; exit 1; }
+          fi
       - name: Extract previous-release migrations
         env:
           PREVIOUS_REF: ${{ inputs.previous_ref }}

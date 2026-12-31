@@ -434,15 +434,3 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
 
-/** SET-18: the environment list is generated from the schema above, so System
- *  health can never drift from what the server actually reads. Bootstrap-only
- *  values stay in the environment; operating values live in Settings. */
-export const ENV_SCHEMA_KEYS: string[] = Object.keys(schema.shape).sort();
-export const BOOTSTRAP_ENV_KEYS = [
-  'DATABASE_URL', 'PMIS_CONTEXT_KEY', 'FILE_ENC_KEY', 'STORAGE_PATH', 'PROCESS_ROLE',
-] as const;
-/** system.public_url (Settings) wins; the server value is the fallback. */
-export function resolvePublicUrl(settingsValue: unknown, config: AppConfig): string | undefined {
-  const fromSettings = typeof settingsValue === 'string' ? settingsValue.trim().replace(/\/+$/, '') : '';
-  return fromSettings || config.appBaseUrl;
-}

@@ -22,7 +22,7 @@ export class SettingsSidebarService {
 
   private async current(auth: AuthContext): Promise<{ version: number; ui_prefs: Record<string, unknown> }> {
     const rows = await this.db.rows<{ version: number; ui_prefs: Record<string, unknown> }>(
-      Prisma.sql`SELECT version, ui_prefs FROM users WHERE id = ${auth.user.id}::uuid`,
+      Prisma.sql`SELECT coalesce((ui_prefs ->> '_version')::int, 1) AS version, ui_prefs FROM users WHERE id = ${auth.user.id}::uuid`,
     );
     const row = rows[0];
     if (!row) throw problems.unauthenticated();
