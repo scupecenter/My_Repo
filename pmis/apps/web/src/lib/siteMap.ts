@@ -145,6 +145,8 @@ interface MapContext {
   cityName: (key: string) => string;
   /** colours by token name (the active theme) */
   colour?: (tokenName: string) => string;
+  /** FEAT-04: the registered territory map name; the shipped outline stays the default. */
+  mapName?: string;
 }
 
 /** DAY1-3 (owner 2026-11-26): the On-Air sites also pulse, softly and slowly; above this many the map keeps them steady so it stays light. */
@@ -209,7 +211,7 @@ export function buildMapOption(ms: MapMark[], ctx: MapContext): Record<string, u
     textStyle: { fontFamily: 'IBM Plex Sans, IBM Plex Sans Arabic, system-ui, sans-serif' },
     tooltip: { trigger: 'item', formatter: (p: { data?: { tip?: string } }) => (p.data?.tip ? esc(p.data.tip).replace(/\n/g, '<br/>') : '') },
     geo: {
-      map: 'libya', roam: true, scaleLimit: { min: 1, max: 16 }, aspectScale: 0.9, silent: true, layoutCenter: ['50%', '50%'], layoutSize: '95%',
+      map: ctx.mapName ?? 'libya', roam: true, scaleLimit: { min: 1, max: 16 }, aspectScale: 0.9, silent: true, layoutCenter: ['50%', '50%'], layoutSize: '95%',
       itemStyle: { areaColor: col('map-land'), borderColor: col('map-line'), borderWidth: 1 }, emphasis: { disabled: true }, label: { show: false },
     },
     series,

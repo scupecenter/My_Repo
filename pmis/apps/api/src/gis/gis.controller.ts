@@ -20,6 +20,35 @@ export class GisController {
     return this.svc.overview(auth, projectCode || undefined);
   }
 
+  @Get('gis/territory')
+  @Header('Cache-Control', 'no-store')
+  territory(@Auth() auth: AuthContext) {
+    return this.svc.territory(auth);
+  }
+
+  @Put('gis/territory')
+  saveTerritory(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveTerritory(auth, body);
+  }
+
+  @Post('gis/import/preview')
+  @HttpCode(200)
+  importPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.importPreview(auth, body);
+  }
+
+  @Post('gis/import')
+  @HttpCode(201)
+  importCommit(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.importCommit(auth, body);
+  }
+
+  @Post('gis/import/:batch/rollback')
+  @HttpCode(200)
+  importRollback(@Auth() auth: AuthContext, @Param('batch') batch: string, @Body() body: unknown) {
+    return this.svc.importRollback(auth, batch, body);
+  }
+
   @Post('gis/networks')
   @HttpCode(201)
   createNetwork(@Auth() auth: AuthContext, @Body() body: unknown) {

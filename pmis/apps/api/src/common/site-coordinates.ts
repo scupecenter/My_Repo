@@ -1,7 +1,9 @@
 import { Prisma } from '../generated/prisma/client';
 
-/** Valid coordinates of a site on the map (OV-12, docs/spec/dashboard-kpis.md): inside these bounds, exclusive. */
-const MAP_BOUNDS = { latMin: 18, latMax: 34.5, lonMin: 8, lonMax: 26 } as const;
-
-/** SQL test of valid coordinates on the columns of `sites` aliased `s` (the same rule as the map and `GET /sites?coordinates=`). */
-export const HAS_COORDINATES = Prisma.sql`(s.latitude > ${MAP_BOUNDS.latMin} AND s.latitude < ${MAP_BOUNDS.latMax} AND s.longitude > ${MAP_BOUNDS.lonMin} AND s.longitude < ${MAP_BOUNDS.lonMax})`;
+/**
+ * FEAT-04: valid coordinates are decided by the map.territory setting through
+ * the SQL helper site_has_coordinates(lat, lon) — the same rule the map, the
+ * sites list filter and the missing-coordinates filter use. Changing the
+ * territory in Settings > Screens > Map changes this rule with no code change.
+ */
+export const HAS_COORDINATES = Prisma.sql`public.site_has_coordinates(s.latitude::double precision, s.longitude::double precision)`;

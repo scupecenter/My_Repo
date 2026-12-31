@@ -240,3 +240,42 @@
               schema: { type: object, additionalProperties: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+# arc20-order: 2680
+  /gis/territory:
+    get:
+      operationId: getMapTerritory
+      summary: FEAT-04 configured territory, import batches and features
+      responses:
+        '200': { description: Territory state. }
+    put:
+      operationId: saveMapTerritory
+      summary: FEAT-04 save territory name, bounds, outline, projection note, centre
+      responses:
+        '200': { description: Saved territory. }
+        '422': { description: Invalid bounds or outline. }
+# arc20-order: 2681
+  /gis/import/preview:
+    post:
+      operationId: previewGisImport
+      summary: FEAT-04 parse KML/KMZ, GeoJSON, Shapefile zip or GPX and coordinate-check
+      responses:
+        '200': { description: Preview counts. }
+# arc20-order: 2682
+  /gis/import:
+    post:
+      operationId: commitGisImport
+      summary: FEAT-04 commit network features as one batch
+      responses:
+        '201': { description: Batch id and feature count. }
+# arc20-order: 2683
+  /gis/import/{batch}/rollback:
+    post:
+      operationId: rollbackGisImport
+      summary: FEAT-04 roll back one import batch
+      parameters:
+        - name: batch
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': { description: Removed feature count. }

@@ -10,6 +10,7 @@ import {
   gisFieldReviewSchema, gisLayersSchema, gisNetworkSchema,
 } from './gis.schema';
 import { buildAiDraft, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
+import { parseNetworkFile, previewFeatures, validateTerritory, type Territory } from './territory';
 
 interface GisOverview {
   settings: Record<string, unknown> & { gis_provider?: string; gis_route_max_stops?: number; route_link_url?: string };
@@ -42,6 +43,46 @@ export class GisService {
   async overview(auth: AuthContext, projectCode?: string) {
     await this.access.requireAnyModuleView(auth, ['sites', 'dashboard']);
     return this.one<GisOverview>(auth, Prisma.sql`SELECT gis_overview(${projectCode ?? null}::text) AS r`);
+  }
+
+  /** FEAT-04 GET /gis/territory — the configured map territory and import state. */
+  async territory(auth: AuthContext) {
+    await this.access.requireAnyModuleView(auth, ['sites', 'dashboard']);
+    return this.one(auth, Prisma.sql`SELECT gis_features_json() AS r`);
+  }
+
+  /** FEAT-04 PUT /gis/territory — save name, bounds, outline, projection note, centre. */
+  async saveTerritory(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const body = (raw ?? {}) as { territory?: unknown; reason?: string };
+    const checked = validateTerritory(body.territory);
+    if ('errors' in checked) throw new ProblemException(422, 'validation_failed', { detail: checked.errors.join('; ') });
+    return this.one(auth, Prisma.sql`SELECT map_territory_save(${JSON.stringify(checked.territory)}::jsonb, ${body.reason ?? ''}::text) AS r`);
+  }
+
+  /** FEAT-04 POST /gis/import/preview — parse and coordinate-check, nothing is stored. */
+  async importPreview(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const body = (raw ?? {}) as { filename?: string; content_base64?: string };
+    const state = await this.one<{ territory: Territory }>(auth, Prisma.sql`SELECT gis_features_json() AS r`);
+    const parsed = parseNetworkFile(body.filename ?? '', Buffer.from(body.content_base64 ?? '', 'base64'));
+    return previewFeatures(parsed.format, parsed.features, state.territory);
+  }
+
+  /** FEAT-04 POST /gis/import — commit the previewed features as one batch. */
+  async importCommit(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const body = (raw ?? {}) as { filename?: string; content_base64?: string; layer_id?: string; reason?: string };
+    const parsed = parseNetworkFile(body.filename ?? '', Buffer.from(body.content_base64 ?? '', 'base64'));
+    const payload = { filename: body.filename ?? '', format: parsed.format, layer_id: body.layer_id ?? null, features: parsed.features };
+    return this.one(auth, Prisma.sql`SELECT gis_import_commit(${JSON.stringify(payload)}::jsonb, ${body.reason ?? ''}::text) AS r`);
+  }
+
+  /** FEAT-04 POST /gis/import/:batch/rollback — remove exactly one batch. */
+  async importRollback(auth: AuthContext, batch: string, raw: unknown) {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const body = (raw ?? {}) as { reason?: string };
+    return this.one(auth, Prisma.sql`SELECT gis_import_rollback(${batch}::uuid, ${body.reason ?? ''}::text) AS r`);
   }
 
   /** POST /gis/networks and PUT /gis/networks/:id — create or edit one network. */
