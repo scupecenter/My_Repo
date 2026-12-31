@@ -19,6 +19,8 @@ export class PmoTailController {
 
   @Get('pmo-finance/payment-milestones')
   milestones() { return this.svc.milestones(); }
+  @Get('pmo-finance/payment-milestones/ledger-reconciliation')
+  milestoneLedgerReconciliation() { return this.svc.milestoneLedgerReconciliation(); }
   @Post('pmo-finance/payment-milestones/:nodeId/:action') @HttpCode(200)
   milestone(@Param('nodeId') id: string, @Param('action') action: string, @Body() body: unknown) {
     return this.svc.milestoneTransition(id, action, body);

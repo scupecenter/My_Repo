@@ -7,6 +7,7 @@ import { errText } from '@/components/FormDialog';
 import { EmptyState, LoadingSkeleton } from '@/components/States';
 import { FINANCE_HUB_IDS, HubGrid, HubWidget, type HubWidgetDef } from '@/components/HubWidget';
 import { PaymentMilestonesPanel, RetentionPanel } from '@/pages/PmoTailPages';
+import { MilestoneLedgerPanel } from '@/components/MilestoneLedgerPanel'; // FEAT-01
 
 function Stat({ label, value, testid, tone }: { label: string; value: ReactNode; testid: string; tone?: 'late' }) {
   return (
@@ -201,6 +202,7 @@ export function FinanceHubPage() {
       {/* PMO-21: payment milestones + FAC retention live with finance, not Settings. */}
       <section className="card space-y-3 p-4" data-testid="finance-milestones-retention">
         <PaymentMilestonesPanel />
+        <MilestoneLedgerPanel />
         <RetentionPanel />
         <h3 className="font-semibold">{t('pmoTail.retention')}</h3>
         <p className="text-sm text-mute">{t('pmoTail.milestones')} · FAC</p>

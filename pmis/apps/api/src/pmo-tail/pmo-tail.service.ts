@@ -58,7 +58,10 @@ export class PmoTailService {
       SELECT n.id AS node_id, n.name_en, n.name_ar, n.payment_status, n.payment_amount,
              n.payment_currency, n.site_id, s.project_id,
              payment_milestone_validate(n.id) AS validation,
-             l.ledger_ref
+             l.ledger_ref,
+             EXISTS (SELECT 1 FROM pmo_ledger_entries e
+                      WHERE e.source = 'payment_milestone'
+                        AND e.entry_ref = l.ledger_ref) AS ledger_posted
         FROM pmo_wbs_nodes n JOIN sites s ON s.id = n.site_id
         LEFT JOIN pmo_milestone_ledger_links l ON l.node_id = n.id
        WHERE n.payment_milestone AND n.removed_at IS NULL
@@ -69,10 +72,14 @@ export class PmoTailService {
     const id = parse(uuidSchema, rawId);
     const b = parse(z.object({ reason }).strict(), raw);
     const act = parse(z.enum(['approve', 'pay', 'close']), action);
-    const r = await this.one(Prisma.sql`SELECT payment_milestone_transition(${id}::uuid, ${act}::text, ${b.reason}::text) AS j`);
-    const ledger = act === 'pay'
-      ? await this.one(Prisma.sql`SELECT pmo_milestone_post_ledger(${id}::uuid) AS j`) : null;
-    return { ...r, ledger };
+    // FEAT-01: one door — pay and ledger posting commit or roll back
+    // together; a posting failure returns the real error, never posted:true.
+    return this.one(Prisma.sql`SELECT pmo_milestone_transition_and_post(${id}::uuid, ${act}::text, ${b.reason}::text) AS j`);
+  }
+
+  // FEAT-01 daily/on-demand reconciliation of links vs ledger rows
+  async milestoneLedgerReconciliation() {
+    return this.one(Prisma.sql`SELECT pmo_milestone_ledger_reconcile() AS j`);
   }
 
   // SET-13 launch scenarios + orchestration readiness
