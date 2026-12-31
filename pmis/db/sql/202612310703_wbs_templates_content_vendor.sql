@@ -23,16 +23,18 @@ CREATE TABLE IF NOT EXISTS public.pmo_content_library (
   is_archived boolean NOT NULL DEFAULT false,
   created_by uuid, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   row_version integer NOT NULL DEFAULT 1);
-DO $$
-DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['wbs_templates','wbs_template_nodes','pmo_content_library'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
-  END LOOP;
-END $$;
+ALTER TABLE public.wbs_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wbs_templates FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON public.wbs_templates;
+CREATE POLICY rls_seed_write ON public.wbs_templates FOR ALL TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+ALTER TABLE public.wbs_template_nodes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wbs_template_nodes FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON public.wbs_template_nodes;
+CREATE POLICY rls_seed_write ON public.wbs_template_nodes FOR ALL TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+ALTER TABLE public.pmo_content_library ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pmo_content_library FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_seed_write ON public.pmo_content_library;
+CREATE POLICY rls_seed_write ON public.pmo_content_library FOR ALL TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 INSERT INTO public.wbs_templates (code, name_en, name_ar) VALUES
  ('greenfield_tower','Greenfield tower','برج جديد'),('rooftop','Rooftop','سطح مبنى'),

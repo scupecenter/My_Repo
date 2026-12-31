@@ -159,6 +159,24 @@ BEGIN
       'Carrier #4542 table: project data, deleted with the sites part');
   END IF;
 END $$;
+-- data_reset_core still reads its ord/cascaded arrays from stored text, so
+-- the delete-classified pmo_milestone_ledger_links (no FK, deleted by the
+-- core itself) also takes the first place in the delete order beside its
+-- cat_reset_table row (202612302101 pattern; reviewed exception in
+-- catalogue-patch-exceptions.txt).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''pmo_milestone_ledger_links''' IN def) = 0 THEN
+    IF position('''task_delay_periods'', ''ps_manual_values''' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found';
+    END IF;
+    def := replace(def, '''task_delay_periods'', ''ps_manual_values''',
+      '''pmo_milestone_ledger_links'', ''task_delay_periods'', ''ps_manual_values''');
+    EXECUTE def;
+  END IF;
+END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.activation_packs TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.activation_pack_items TO sham_reset_owner'; END IF; END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.activation_pack_runs TO sham_reset_owner'; END IF; END $$;
