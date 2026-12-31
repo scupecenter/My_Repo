@@ -60,3 +60,46 @@ describe('FEAT-11 energy and fuel control', () => {
     expect(sql).toContain('SECURITY DEFINER');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('FEAT-11 execution proof as sham_app', () => {
+  it('tariff save, dashboard, direct empty, anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.energy_tariff_save($1::jsonb, 'feat11 exec test') AS j`,
+        [JSON.stringify({"name": "exec-tariff", "kind": "grid", "price_per_kwh": 0.5, "currency": "LYD", "valid_from": "2027-01-01"})])).rows[0].j);
+      expect(JSON.stringify(saved)).toContain('exec-tariff');
+      const dash = await asApp(async () => (await execDb.query(`SELECT public.energy_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('exec-tariff');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.energy_tariffs WHERE id = $1`, [saved.id])).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      const anon = await asApp(async () => (await execDb.query(`SELECT public.energy_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(anon)).not.toContain('exec-tariff');
+      await expectRefused(() => execDb.query(
+        `SELECT public.energy_tariff_save($1::jsonb, 'feat11 anon')`,
+        [JSON.stringify({"name": "exec-tariff", "kind": "grid", "price_per_kwh": 0.5, "currency": "LYD", "valid_from": "2027-01-01"})]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
