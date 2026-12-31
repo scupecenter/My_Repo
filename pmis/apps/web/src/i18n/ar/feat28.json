@@ -1,0 +1,25 @@
+{
+  "feat28": {
+    "title": "التنبؤ: الأعطال والطاقة والتشغيل",
+    "kpi_line": "نماذج {{models}} · مفعّلة {{enabled}} · مقترحة {{proposed}} · عالية/حرجة {{high}}",
+    "code": "رمز النموذج",
+    "kind": "النوع (failure/energy/onair)",
+    "version": "الإصدار",
+    "status": "الحالة (draft/backtested/enabled/disabled)",
+    "features": "الخصائص JSON [{key,weight,label_en,label_ar}]",
+    "subject_kind": "نوع الموضوع",
+    "subject_ref": "الموضوع",
+    "inputs": "المدخلات JSON {key:value}",
+    "proposal": "المقترح",
+    "save_model": "حفظ النموذج",
+    "backtest": "تشغيل الاختبار الرجعي",
+    "run_score": "تشغيل الدرجة",
+    "models": "النماذج",
+    "scores": "الدرجات (مقترحات فقط)",
+    "backtest_metric": "الاختبار الرجعي",
+    "baseline": "الأساس",
+    "reasons": "أهم الأسباب",
+    "accept": "قبول المقترح",
+    "dismiss": "رفض"
+  }
+}
