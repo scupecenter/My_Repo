@@ -76717,6 +76717,41 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /continuity/dashboard:
+    get:
+      operationId: getContinuityDashboard
+      summary: FEAT-22 plans, exercises, overdue plans, emergency cards and KPI
+      parameters:
+        - { name: service, in: query, schema: { type: string } }
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Continuity dashboard with matching plans for a major incident. }
+  /continuity/plans:
+    post:
+      operationId: saveContinuityPlan
+      summary: FEAT-22 continuity plan with impact, recovery targets, steps and contacts
+      responses:
+        '200': { description: Saved plan. }
+  /continuity/plans/{id}/activate:
+    post:
+      operationId: activateContinuityPlan
+      summary: FEAT-22 activate an active plan for an incident
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Activation with its plan. }
+  /continuity/exercises:
+    post:
+      operationId: saveContinuityExercise
+      summary: FEAT-22 exercise or drill with achieved times, gaps and actions
+      responses:
+        '200': { description: Saved exercise; plan test dates move. }
+  /continuity/restore-drills:
+    post:
+      operationId: recordRestoreDrill
+      summary: FEAT-22 ARC-12 restore test measured times recorded as an exercise
+      responses:
+        '200': { description: Restore drill exercise, idempotent by drill reference. }
 components:
   securitySchemes:
     cookieAuth:

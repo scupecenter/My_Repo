@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -651,5 +652,31 @@ export class PmoRiskResponseController {
   ) {
     const b = parse(responsePatchBody, raw);
     return this.service.updateResponse(auth, parse(uuid, responseId), b);
+  }
+}
+
+/** FEAT-22: business continuity at /continuity (register engine doors). */
+@Controller("continuity")
+export class ContinuityController {
+  constructor(private readonly service: PmoRiskService) {}
+  @Get("dashboard")
+  async dashboard(@Auth() auth: AuthContext,
+    @Query("service") service?: string, @Query("site_id") siteId?: string) {
+    return this.service.continuityDashboard(auth, service, siteId);
+  }
+  @Post("plans") @HttpCode(200)
+  async plan(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    return this.service.continuitySave(auth, "plans", raw);
+  }
+  @Post("plans/:id/activate") @HttpCode(200)
+  async activate(@Auth() auth: AuthContext, @Param("id") id: string,
+    @Body() raw: unknown) { return this.service.continuityActivate(auth, id, raw); }
+  @Post("exercises") @HttpCode(200)
+  async exercise(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    return this.service.continuitySave(auth, "exercises", raw);
+  }
+  @Post("restore-drills") @HttpCode(200)
+  async restoreDrill(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    return this.service.continuitySave(auth, "restore-drills", raw);
   }
 }

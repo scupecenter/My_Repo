@@ -56,6 +56,7 @@ import {
   signed,
 } from "./dashboardBits";
 import { OpsProcurementCard } from "./dashboardOps";
+import { ContinuityPanel } from '@/components/ContinuityPanel'; // FEAT-22
 import { PsDetailTable } from "./dashboardPsTable";
 import { WarehouseStockCard } from "./dashboardStock";
 import { SiteHealthCard } from "./dashboardSiteHealth";
@@ -1165,6 +1166,7 @@ export function Dashboard() {
                 <>
                   {/* 0.15.98 (owner approval 2026-11-26, item 1): open PR/PO aging, receive rate and shortage per contractor */}
                   <OpsProcurementCard ops={ops.data} />
+                  <ContinuityPanel />
                 </>
               ),
 

@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "feat22": {"title": "Business continuity", "kpi_line": "Critical services with a tested plan {{pct}}% · overdue plans {{overdue}}", "code": "Code", "service": "Service", "site_group": "Site group", "criticality": "Criticality", "rto": "Target recovery minutes", "rpo": "Target data-loss minutes", "steps": "Steps", "contacts": "Contacts", "save_plan": "Save plan", "next_test": "next test", "activate": "Activate", "exercises": "Exercises and drills", "kind": "Type", "performed_at": "Performed date", "achieved_rto": "Achieved recovery minutes", "achieved_rpo": "Achieved data-loss minutes", "result": "Result", "gaps": "Gaps", "incident_ref": "Incident reference", "save_exercise": "Save exercise", "overdue": "Overdue plans (risk dashboard)", "emergency_cards": "Site emergency cards"}
 }
