@@ -591,7 +591,7 @@ BEGIN
     'public.trust_outbox_emit_json(text,jsonb,text)',
     'public.gateway_outbox_summary_json()',
     'public.intfw_connections_job_json(boolean,int)',
-    'public.report_subscription_count_json(uuid[])',
+    'public.report_subscription_count_json(uuid[])'
   ] LOOP
     IF to_regprocedure(f) IS NOT NULL THEN
       EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
