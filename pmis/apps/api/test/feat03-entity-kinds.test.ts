@@ -17,11 +17,13 @@ describe('FEAT-03 entity kinds', () => {
       const asset = (await db.query(
         `INSERT INTO asset_lifecycle (code, asset_ref, title_en, status)
          VALUES ('FEAT03-1', 'FEAT03-1', 'Tower asset', 'in_service') RETURNING id`)).rows[0].id;
+      await db.query('SET LOCAL ROLE sham_app');
       const ref = (await db.query(`SELECT * FROM entity_ref('asset', $1)`, [asset])).rows;
       expect(ref).toHaveLength(1);
       expect(ref[0].label).toContain('FEAT03-1');
       expect(ref[0].href).toBe(`/assets/${asset}`);
       expect((await db.query(`SELECT entity_ref_valid('asset', $1::text) AS ok`, [asset])).rows[0].ok).toBe(true);
+      await db.query('RESET ROLE');
       await db.query(
         `INSERT INTO link_types (code, name_en, name_ar, from_kind, to_kind, source) VALUES
            ('feat03_doc', 'Documented by', 'موثّق بـ', 'asset', 'document', 'manual'),
@@ -32,6 +34,7 @@ describe('FEAT-03 entity kinds', () => {
           `INSERT INTO record_links (link_type, from_kind, from_id, to_kind, to_id, source_ref)
            VALUES ($1, 'asset', $2, $3, gen_random_uuid(), 'feat03')`, [type, asset, kind]);
       }
+      await db.query('SET LOCAL ROLE sham_app');
       const graph = (await db.query(`SELECT entity_graph('asset', $1) AS j`, [asset])).rows[0].j;
       expect(graph.present).toBe(true);
       expect(graph.edges).toHaveLength(3);
@@ -41,9 +44,12 @@ describe('FEAT-03 entity kinds', () => {
       const valid = await db.query(
         `SELECT entity_ref_valid('om_ticket', gen_random_uuid()::text) AS ok`);
       expect(valid.rows[0].ok).toBe(false);
+      await db.query('RESET ROLE');
       const plan = (await db.query(
         `INSERT INTO om_pm_plans (code, title_en, status) VALUES ('FEAT03-PM', 'PM', 'active') RETURNING id`)).rows[0].id;
+      await db.query('SET LOCAL ROLE sham_app');
       expect((await db.query(`SELECT * FROM entity_ref('pm_plan', $1)`, [plan])).rows).toHaveLength(1);
+      await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
   });
 });

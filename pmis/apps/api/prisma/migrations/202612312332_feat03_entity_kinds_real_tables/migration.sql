@@ -53,9 +53,17 @@ WHERE kind = 'om_ticket';
 -- Resolver: same contract as 921, plus the missing-table guard.
 CREATE OR REPLACE FUNCTION public.entity_ref(p_kind text, p_id uuid)
 RETURNS TABLE (kind text, id uuid, label text, state text, site_id uuid, region_id integer, href text)
-LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = pg_catalog, public AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE k public.entity_kinds%ROWTYPE; r record; sql text;
 BEGIN
+  -- Definer door (sham_app holds no SELECT on asset_lifecycle /
+  -- om_pm_plans: those tables are definer-door only), so the caller
+  -- must be an authenticated actor or a named background job.
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RETURN;
+  END IF;
   SELECT * INTO k FROM public.entity_kinds e WHERE e.kind = p_kind AND e.is_active;
   IF NOT FOUND THEN RETURN; END IF;
   IF to_regclass('public.' || k.source_table) IS NULL THEN RETURN; END IF;
@@ -73,6 +81,11 @@ CREATE OR REPLACE FUNCTION public.entity_ref_valid(p_kind text, p_id text) RETUR
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE k record; ok boolean;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RETURN false;
+  END IF;
   SELECT * INTO k FROM public.entity_kinds
    WHERE is_active AND (kind = p_kind OR source_table = p_kind) LIMIT 1;
   IF NOT FOUND OR p_id IS NULL OR btrim(p_id) = '' THEN RETURN false; END IF;
@@ -86,6 +99,7 @@ DO $$ DECLARE f text; BEGIN
   REVOKE ALL ON FUNCTION public.entity_ref(text, uuid) FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.entity_ref_valid(text, text) FROM PUBLIC;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    ALTER FUNCTION public.entity_ref(text, uuid) OWNER TO sham_definer;
     ALTER FUNCTION public.entity_ref_valid(text, text) OWNER TO sham_definer;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
