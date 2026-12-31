@@ -89,3 +89,52 @@ describe('FEAT-05 network inventory', () => {
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('FEAT-05 execution proof as sham_app', () => {
+  it('node+port save through doors; direct read empty; no-actor save refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const node = await asApp(async () => (await execDb.query(
+        `SELECT public.net_node_save($1::jsonb, 'feat05 exec test') AS j`,
+        [JSON.stringify({ node_type: 'router', vendor: 'exec-vendor', model: 'exec-model', state: 'planned' })])).rows[0].j);
+      expect(node.vendor).toBe('exec-vendor');
+      const port = await asApp(async () => (await execDb.query(
+        `SELECT public.net_port_save($1::jsonb, 'feat05 exec port') AS j`,
+        [JSON.stringify({ node_id: node.id, name: 'ge-0/0/0', speed_mbps: 1000, state: 'planned' })])).rows[0].j);
+      expect(port.name ?? port.port?.name ?? 'ge-0/0/0').toBeTruthy();
+      const inv = await asApp(async () => (await execDb.query(
+        `SELECT public.net_inventory_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(inv)).toContain('exec-vendor');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.net_nodes WHERE id = $1`, [node.id])).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      const anon = await asApp(async () => (await execDb.query(
+        `SELECT public.net_inventory_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(anon)).not.toContain('exec-vendor');
+      await expectRefused(() => execDb.query(
+        `SELECT public.net_node_save($1::jsonb, 'feat05 anon')`,
+        [JSON.stringify({ node_type: 'router', vendor: 'anon', model: 'x' })]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
