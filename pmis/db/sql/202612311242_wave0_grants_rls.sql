@@ -313,18 +313,17 @@ BEGIN
   PERFORM public.wave0_require(a IS NOT NULL, 'My Day PMO');
   due := public.pmo_benefit_reviews_due(current_date);
   IF NOT coalesce(public.app_actor_is_system_admin(), false)
-     AND jsonb_typeof(due -> 'items') = 'array' THEN
-    due := jsonb_set(due, '{items}', coalesce((
-      SELECT jsonb_agg(e) FROM jsonb_array_elements(due -> 'items') e
-       WHERE e ->> 'reviewer_id' = a::text
-          OR coalesce(e -> 'reviewer_ids', '[]'::jsonb) @> to_jsonb(a::text)), '[]'::jsonb));
+     AND jsonb_typeof(due) = 'array' THEN
+    due := coalesce((
+      SELECT jsonb_agg(e) FROM jsonb_array_elements(due) e
+       WHERE coalesce(e -> 'reviewer_ids', '[]'::jsonb) @> to_jsonb(a::text)), '[]'::jsonb);
   END IF;
   RETURN jsonb_build_object('benefit_reviews', due, 'risk_escalations', coalesce((
-    SELECT jsonb_agg(jsonb_build_object('id', id, 'title_en', title_en, 'title_ar', title_ar,
+    SELECT jsonb_agg(jsonb_build_object('id', id, 'title_en', strategy, 'title_ar', strategy,
              'due_date', due_date, 'status', status) ORDER BY due_date)
-      FROM (SELECT * FROM public.pmo_risk_responses WHERE owner_id = a
+      FROM (SELECT * FROM public.pmo_risk_responses WHERE created_by = a
              AND due_date < current_date
-             AND coalesce(status, 'open') NOT IN ('done', 'closed')
+             AND status NOT IN ('done', 'cancelled')
              ORDER BY due_date LIMIT 50) r), '[]'::jsonb));
 END $$;
 

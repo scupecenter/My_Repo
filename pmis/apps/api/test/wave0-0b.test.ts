@@ -65,7 +65,9 @@ describe('wave0 0B definer doors (sham_app evidence)', () => {
     expect(denied.status).toBe(403);
     await asApp(async (c) => {
       await beginAs(c, admin.id);
+      await c.query('SAVEPOINT wave0_probe');
       await expect(c.query('SELECT * FROM activation_packs')).rejects.toThrow(/permission denied/);
+      await c.query('ROLLBACK TO SAVEPOINT wave0_probe');
       const door = await c.query('SELECT activation_packs_json() AS j');
       expect(door.rows[0].j.items).toHaveLength(8);
     });
@@ -147,9 +149,11 @@ describe('wave0 0B definer doors (sham_app evidence)', () => {
     });
     await asApp(async (c) => {
       await beginAs(c, null, { via: 'job', jobName: 'some_other_job' });
+      await c.query('SAVEPOINT wave0_probe');
       await expect(c.query(
         `SELECT log_audit_write_job('wave0_probe', 'job', 'x', NULL, '{}'::jsonb, 'wave0 test')`))
         .rejects.toThrow(/four signed jobs/);
+      await c.query('ROLLBACK TO SAVEPOINT wave0_probe');
       await expect(c.query('SELECT notifications_retention_tick()')).rejects.toThrow(/signed job or System Admin/);
     });
     await asApp(async (c) => {

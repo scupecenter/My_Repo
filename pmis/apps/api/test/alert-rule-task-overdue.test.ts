@@ -56,6 +56,7 @@ describe('task_overdue alert rule (8202)', () => {
     await db.query(`UPDATE task_instances SET planned_date = '2031-03-01' WHERE id = $1`, [late]);
     await db.query(`UPDATE task_instances SET planned_date = '2031-03-20' WHERE id = $1`, [early]);
     await db.query(`UPDATE task_instances SET planned_date = '2031-03-01' WHERE id = $1`, [reviewing]);
+    await beginAs(db, adminId);
     await save(rule(`${PREFIX}-od`, { days_late: 2, repeat_days: 7 }), 'late task reminder');
     await db.query(`UPDATE alert_rules SET enabled = false WHERE code <> $1`, [`${PREFIX}-od`]);
 
