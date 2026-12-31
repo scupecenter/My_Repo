@@ -73,22 +73,70 @@ CREATE TABLE IF NOT EXISTS public.lease_renewal_tasks (
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','cancelled')),
   created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (lease_id, kind));
 
-DO $$ DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['site_leases','lease_schedule_lines','site_sharing_agreements','sharing_recharges','lease_renewal_tasks'] LOOP
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
-       AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
-         AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer '
-        'USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get(''job_name''), '''') IS NOT NULL) '
-        'WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get(''job_name''), '''') IS NOT NULL)',
-        t || '_definer', t);
-    END IF;
-    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
-  END LOOP;
+ALTER TABLE public.site_leases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_leases FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'site_leases' AND policyname = 'site_leases_definer') THEN
+    CREATE POLICY site_leases_definer ON public.site_leases TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
 END $$;
+REVOKE ALL ON public.site_leases FROM PUBLIC;
+
+ALTER TABLE public.lease_schedule_lines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lease_schedule_lines FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'lease_schedule_lines' AND policyname = 'lease_schedule_lines_definer') THEN
+    CREATE POLICY lease_schedule_lines_definer ON public.lease_schedule_lines TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.lease_schedule_lines FROM PUBLIC;
+
+ALTER TABLE public.site_sharing_agreements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.site_sharing_agreements FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'site_sharing_agreements' AND policyname = 'site_sharing_agreements_definer') THEN
+    CREATE POLICY site_sharing_agreements_definer ON public.site_sharing_agreements TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.site_sharing_agreements FROM PUBLIC;
+
+ALTER TABLE public.sharing_recharges ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sharing_recharges FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'sharing_recharges' AND policyname = 'sharing_recharges_definer') THEN
+    CREATE POLICY sharing_recharges_definer ON public.sharing_recharges TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.sharing_recharges FROM PUBLIC;
+
+ALTER TABLE public.lease_renewal_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.lease_renewal_tasks FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'lease_renewal_tasks' AND policyname = 'lease_renewal_tasks_definer') THEN
+    CREATE POLICY lease_renewal_tasks_definer ON public.lease_renewal_tasks TO sham_definer
+      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
+      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+  END IF;
+END $$;
+REVOKE ALL ON public.lease_renewal_tasks FROM PUBLIC;
 
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
