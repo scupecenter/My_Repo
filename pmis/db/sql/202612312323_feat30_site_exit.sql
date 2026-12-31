@@ -79,6 +79,11 @@ DECLARE
   v_features jsonb := coalesce(p -> 'features_on', '["spectrum","waste"]'::jsonb);
   v_kind text;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.site_exit_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF NOT coalesce((p ->> 'rfd_approved')::boolean, false) THEN
@@ -144,6 +149,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: item close door, audited; evidence required.
 DECLARE v_exit uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.site_exit_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF coalesce(p ->> 'evidence','') = '' THEN
@@ -170,6 +180,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: linked-record end door, audited.
 DECLARE v_closed bigint;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.site_exit_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   UPDATE public.site_exit_items SET state = 'done', done_at = now(),
@@ -188,6 +203,11 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: exit close door, audited.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.site_exit_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF EXISTS (SELECT 1 FROM public.site_exit_items
@@ -206,6 +226,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: cost line door, audited; cost after exit raises alert.
 DECLARE v_exit public.site_exits%ROWTYPE; v_after boolean; v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.site_exit_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO v_exit FROM public.site_exits
@@ -262,7 +287,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -285,6 +310,9 @@ ON CONFLICT (key) DO NOTHING;
 DO $$ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['site_exit_cfg()','site_exit_gate(boolean)','site_exit_create(jsonb,text)','site_exit_json(uuid)','site_exit_item_close(uuid,jsonb,text)','site_exit_linked_ended(text,text,text)','site_exit_close(uuid,text)','site_exit_cost_record(jsonb,text)','site_exit_dashboard_json()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN

@@ -47,3 +47,47 @@ describe('FEAT-30 site exit', () => {
     ]) expect(sql).toContain(needle);
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('FEAT-30 execution proof as sham_app', () => {
+  it('site exit create when enabled, dashboard, direct empty, anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      await execDb.query(`UPDATE settings SET value = value || '{"enabled":true}'::jsonb WHERE key = 'sites.exit'`);
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.site_exit_create($1::jsonb, 'feat30 exec test') AS j`,
+        [JSON.stringify({"site_ref": "EXEC-SITE-1", "reason": "exec exit", "ownership_type": "leased", "rfd_approved": true})])).rows[0].j);
+      expect(JSON.stringify(saved)).toContain('EXEC-SITE-1');
+      const dash = await asApp(async () => (await execDb.query(`SELECT public.site_exit_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('EXEC-SITE-1');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.site_exits WHERE id = $1`, [saved.id])).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      const anon = await asApp(async () => (await execDb.query(`SELECT public.site_exit_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(anon)).not.toContain('EXEC-SITE-1');
+      await expectRefused(() => execDb.query(
+        `SELECT public.site_exit_create($1::jsonb, 'feat30 anon')`,
+        [JSON.stringify({"site_ref": "EXEC-SITE-1", "reason": "exec exit", "ownership_type": "leased", "rfd_approved": true})]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
