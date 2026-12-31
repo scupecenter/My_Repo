@@ -45,6 +45,14 @@ BEGIN
         coalesce(value -> 'control_tower', '{}'::jsonb) || (vc -> 'control_tower'), true)
       WHERE key = 'pmo.predictive_control';
     END IF;
+    IF to_regclass('public.settings_registry') IS NOT NULL THEN
+      UPDATE public.settings_registry
+         SET validation = coalesce(validation, '{}'::jsonb)
+               || '{"required_keys":["enabled","health_index","infra_readiness"]}'::jsonb,
+             default_value = default_value - 'control_tower' - 'early_warning' - 'reprioritization',
+             description = 'Value economics, health index and infra readiness gate, off by default (early warning, control tower and reprioritization retired to their live owners by 202612310604).'
+       WHERE key = 'pmo.value_control';
+    END IF;
     UPDATE public.settings
     SET value = (vc - 'control_tower' - 'early_warning' - 'reprioritization')
     WHERE key = 'pmo.value_control';

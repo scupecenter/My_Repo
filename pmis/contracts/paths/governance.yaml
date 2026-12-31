@@ -1,4 +1,4 @@
-# arc20-order: 2598
+# arc20-order: 2601
   /governance/scopes/{scopeType}/{scopeId}/policy:
     get:
       tags: [governance]
@@ -54,7 +54,7 @@
         '200': {description: Inherited policy state, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: Not a settings admin}
         '422': {description: Validation failed}
-# arc20-order: 2599
+# arc20-order: 2602
   /governance/simulate:
     post:
       tags: [governance]
@@ -70,7 +70,7 @@
         '200': {description: Simulation result, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: No settings view}
         '422': {description: Validation failed}
-# arc20-order: 2600
+# arc20-order: 2603
   /governance/evaluate-authority:
     post:
       tags: [governance]
@@ -91,7 +91,7 @@
         '200': {description: Routing result, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: No PMO view}
         '422': {description: Validation failed}
-# arc20-order: 2601
+# arc20-order: 2604
   /governance/decisions/unified:
     get:
       tags: [governance]

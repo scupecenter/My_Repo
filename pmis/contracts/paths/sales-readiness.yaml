@@ -717,7 +717,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2638
+# arc20-order: 2641
   /sales-readiness/license/evaluation:
     post:
       tags: [sales-readiness]

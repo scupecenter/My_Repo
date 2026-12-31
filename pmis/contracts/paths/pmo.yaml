@@ -9245,3 +9245,36 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+# arc20-order: 2508
+  /pmo/gate-executions:
+    get:
+      tags: [pmo]
+      operationId: getPmoGateExecutions
+      summary: Gate executions (/pmo/gate-executions)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2509
+  /pmo/governance/authority-route:
+    get:
+      tags: [pmo]
+      operationId: getPmoGovernanceAuthorityRoute
+      summary: Authority route (/pmo/governance/authority-route)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2510 blank-after: 1
+  /pmo/governance/owner-map:
+    get:
+      tags: [pmo]
+      operationId: getPmoGovernanceOwnerMap
+      summary: Owner map (/pmo/governance/owner-map)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
