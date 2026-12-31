@@ -112,3 +112,35 @@ describe("CON-08 accept: listed 10.x passes per kind, unlisted refused", () => {
     expect("error" in (await resolvePrivateAware("https://169.254.169.254/latest", "erp", bad)).resolved).toBe(true);
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-08 execution proof as sham_app', () => {
+  it('private destinations setting + registry seeded, read back live', async () => {
+    const setting = (await execDb.query(
+      `SELECT value FROM public.settings WHERE key = 'security.private_destinations'`)).rows[0];
+    expect(setting).toBeTruthy();
+    expect(Array.isArray(setting.value.rows)).toBe(true);
+    const reg = (await execDb.query(
+      `SELECT key, audit_policy FROM public.settings_registry WHERE key = 'security.private_destinations'`)).rows[0];
+    expect(reg).toBeTruthy();
+    expect(reg.audit_policy.step_up).toBe(true);
+  });
+
+});

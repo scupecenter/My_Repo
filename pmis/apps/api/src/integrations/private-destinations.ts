@@ -1,5 +1,8 @@
 import { inCidr, parseAllowlistEntry, resolveWebhookUrl, type PinnedTransportOptions, type ResolvedWebhookUrl } from "./pinned-https";
 import { isIP } from "node:net";
+import { Logger } from "@nestjs/common";
+
+const privateDestLog = new Logger("PrivateDestinations");
 
 /**
  * INT-04 private destinations (Settings > Security, key
@@ -79,7 +82,11 @@ export async function loadPrivateDestinationTransport(
   source: PrivateDestinationSource | undefined, rawUrl: string, kind: string,
 ): Promise<PinnedTransportOptions | undefined> {
   if (!source) return undefined;
-  const value = await source.read().catch(() => undefined);
+  const value = await source.read().catch((e: unknown) => {
+    // Fail closed (no private opening) but never silent: the operator sees why.
+    privateDestLog.warn(`private destinations read failed, staying public-only: ${e instanceof Error ? e.message : "error"}`);
+    return undefined;
+  });
   return privateDestinationTransport(value, rawUrl, kind, new Date(), source.openSealedKey);
 }
 
