@@ -15,6 +15,7 @@ import { fieldErrors, fieldAria } from '@/lib/fields';
 import { isGoogleApiKeyShape } from '@/lib/googleMaps';
 import { isSafeTileTemplate } from '@/lib/tileMap';
 import { CoordsCheck } from '@/components/CoordsCheck';
+import { TerritoryImportPanel } from '@/components/TerritoryImportPanel';
 import { FieldErr } from './Calendar';
 import { Select } from '@/components/ui/Select';
 
@@ -63,6 +64,7 @@ export function MapSettings() {
   return (
     <div className="space-y-4" data-testid="page-map-settings">
       <CoordsCheck />
+      <TerritoryImportPanel />
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('maps.title')}</h2><p className="text-sm text-mute">{t('maps.note')}</p></div>
         <SaveModelNote model="button" />

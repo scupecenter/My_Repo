@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "feat04": {"title": "Map territory and network-file import", "note": "The territory (name, bounds, outline) is a setting: a site inside the bounds has coordinates, with no code change for another territory. KML/KMZ, GeoJSON, Shapefile zip and GPX import with preview and rollback by batch; the import switch ships OFF.", "name": "Territory name", "bounds": "Bounds lat_min,lat_max,lon_min,lon_max", "outline": "Outline GeoJSON", "save": "Save territory", "file": "Network file", "preview": "Preview", "import": "Import", "rollback": "Roll back batch", "done": "Saved.", "state": "{{name}} · bounds {{bounds}} · features {{features}} · batches {{batches}} · import {{enabled}}", "on": "on", "off": "off", "preview_line": "{{format}}: {{total}} features, {{inside}} inside the territory, {{outside}} outside."}
 }
