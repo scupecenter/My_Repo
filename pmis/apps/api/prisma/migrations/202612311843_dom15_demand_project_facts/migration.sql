@@ -26,6 +26,11 @@ RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_cat
 DECLARE d public.pmo_demands%ROWTYPE; pid uuid; code text; auto_create boolean; n int;
   site_region int; owner_id uuid; amount numeric;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO d FROM public.pmo_demands WHERE id = p_demand_id FOR UPDATE;
   IF NOT FOUND THEN RETURN NULL; END IF;
   SELECT project_id INTO pid FROM public.pmo_demand_projects WHERE demand_id = p_demand_id;
@@ -94,6 +99,11 @@ CREATE OR REPLACE FUNCTION public.pmo_demand_decide(p_id uuid, p_decision text,
   p_governance_decision_id uuid, p_project jsonb) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF p_project IS NOT NULL AND p_project <> '{}'::jsonb THEN
     IF nullif(p_project ->> 'project_manager_id', '') IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM public.users WHERE id = (p_project ->> 'project_manager_id')::uuid) THEN
@@ -150,6 +160,28 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.pmo_demand_create_project(uuid, uuid, boolean) TO %I', r);
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.pmo_demand_decide(uuid,text,numeric,text,integer,uuid,jsonb) TO %I', r);
+    END IF;
+  END LOOP;
+END $$;
+
+-- DOM-15 repair: definer owner for every door; sham_app EXECUTE only for
+-- entry doors (API/job-called), internal helpers stay owner-only.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY['pmo_demand_create_project','pmo_demand_decide','pmo_demand_dedupe_check'])
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.args);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.args);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_definer', r.proname, r.args);
+    END IF;
+    IF r.proname = ANY (ARRAY['pmo_demand_create_project','pmo_demand_decide','pmo_demand_dedupe_check'])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_app', r.proname, r.args);
     END IF;
   END LOOP;
 END $$;

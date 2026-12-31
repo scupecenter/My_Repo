@@ -51,3 +51,35 @@ describe("DOM-14 authority matrix guard", () => {
     }
   });
 });
+
+// ---- DOM-14 execution proof as sham_app (real doors, rolled back) ----
+import { beginAs as execBeginAs, makeAdmin as execMakeAdmin, superDb as execSuperDb } from './helpers';
+let execDb: import('pg').Client; let execAdminId: string;
+beforeAll(async () => { execDb = await execSuperDb(); execAdminId = (await execMakeAdmin(execDb)).id; });
+afterAll(async () => { await execDb.end(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+describe('DOM-14 execution proof as sham_app', () => {
+  it('entry door executes as sham_app with definer owner; anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      const cat = (await execDb.query(
+        `SELECT r.rolname AS owner,
+                has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app_exec
+           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+           JOIN pg_roles r ON r.oid = p.proowner
+          WHERE n.nspname = 'public' AND p.proname = $1`, ['authority_matrix_json'])).rows[0];
+      expect(cat.owner).toBe('sham_definer');
+      expect(cat.app_exec).toBe(true);
+      await execBeginAs(execDb, execAdminId, {});
+      const read = await asApp(async () => (await execDb.query("SELECT public.authority_matrix_json() AS j")).rows);
+      expect(read).toBeDefined();
+      await execBeginAs(execDb, null, {});
+      await execDb.query('SAVEPOINT exec_refused');
+      await expect(asApp(() => execDb.query("SELECT public.authority_matrix_json() AS j"))).rejects.toThrow(/actor|privilege/i);
+      await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+});
