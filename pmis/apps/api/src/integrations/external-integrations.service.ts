@@ -2013,7 +2013,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         String(env.client_secret ?? ''), { refreshToken: refresh }),
       signal: AbortSignal.timeout(15_000), redirect: 'error',
     });
-    const body = (await res.json().catch(() => ({}))) as Json;
+    const body = (await res.json().catch((e: unknown) => {
+      this.log.warn(`teams delegated token body was not JSON: ${e instanceof Error ? e.message : 'error'}`);
+      return {};
+    })) as Json;
     if (!res.ok || typeof body.access_token !== 'string') {
       throw new Error(`delegated token request answered ${res.status}`);
     }
@@ -2052,7 +2055,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         signal: AbortSignal.timeout(20_000), redirect: 'error',
       });
       if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as Json;
+        const body = (await res.json().catch((e: unknown) => {
+          this.log.warn(`teams channel post error body was not JSON: ${e instanceof Error ? e.message : 'error'}`);
+          return {};
+        })) as Json;
         const code = (body.error as Json | undefined)?.code;
         return `graph answered ${res.status}${typeof code === 'string' ? ` (${code})` : ''}`;
       }
@@ -2128,7 +2134,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
           { code, redirectUri: String(consumed.redirect_uri ?? '') }),
         signal: AbortSignal.timeout(15_000), redirect: 'error',
       });
-      const body = (await res.json().catch(() => ({}))) as Json;
+      const body = (await res.json().catch((e: unknown) => {
+        this.log.warn(`teams delegated consent body was not JSON: ${e instanceof Error ? e.message : 'error'}`);
+        return {};
+      })) as Json;
       if (!res.ok || typeof body.refresh_token !== 'string') return false;
       const enc = makeVault(this.config.fileEnc).encrypt('teams', body.refresh_token);
       await this.doorJob(Prisma.sql`SELECT teams_delegated_store(${enc}::text, ${String(s.config.organizer_upn ?? '')}::text, ${'delegated consent callback'}::text) AS r`, 'ext_verify');
