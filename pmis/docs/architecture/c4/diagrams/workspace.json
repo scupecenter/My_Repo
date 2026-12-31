@@ -174,7 +174,7 @@
           "tags" : "Element,Component",
           "technology" : "React"
         }, {
-          "description" : "src/api (239 files) + generated schema.d.ts from OpenAPI",
+          "description" : "src/api (242 files) + generated schema.d.ts from OpenAPI",
           "documentation" : { },
           "id" : "16",
           "name" : "API Clients",
