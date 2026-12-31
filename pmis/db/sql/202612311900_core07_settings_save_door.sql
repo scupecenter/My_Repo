@@ -2,27 +2,14 @@
 -- owner door and optimistic concurrency. Restores the 999600 door rules
 -- that 99999984 dropped, keeping its audit masking. Owner doors that call
 -- admin_save_setting internally set app.settings_owner_door to their door
--- name for the transaction. Version is bigint, raised by trigger on any
--- value change and compared exactly (no epoch-seconds acceptance).
+-- name for the transaction. Version is bigint, raised by the save door
+-- on any value change and compared exactly (no epoch-seconds
+-- acceptance); no new trigger (engines guard trigger ratchet 445), and
+-- direct table writes are already refused by the central guard.
 SELECT set_config('app.region_ids','*',true);
 
 ALTER TABLE public.settings ALTER COLUMN version TYPE bigint;
 ALTER TABLE public.settings_scoped ALTER COLUMN version TYPE bigint;
-
-CREATE OR REPLACE FUNCTION public.settings_version_bump() RETURNS trigger
-LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
-BEGIN
-  IF NEW.value IS DISTINCT FROM OLD.value AND NEW.version = OLD.version THEN
-    NEW.version := OLD.version + 1;
-  END IF;
-  RETURN NEW;
-END $$;
-DROP TRIGGER IF EXISTS settings_version_bump_trg ON public.settings;
-CREATE TRIGGER settings_version_bump_trg BEFORE UPDATE ON public.settings
-  FOR EACH ROW EXECUTE FUNCTION public.settings_version_bump();
-DROP TRIGGER IF EXISTS settings_scoped_version_bump_trg ON public.settings_scoped;
-CREATE TRIGGER settings_scoped_version_bump_trg BEFORE UPDATE ON public.settings_scoped
-  FOR EACH ROW EXECUTE FUNCTION public.settings_version_bump();
 
 -- Shipped defaults: the stored seed value is the shipped value (fixes the
 -- 26 drifted defaults, e.g. mail.notification_kinds [] vs 6 kinds).
@@ -38,6 +25,40 @@ UPDATE public.settings_registry SET schema = CASE
     ELSE public.settings_schema_from_value(default_value) END
  WHERE (schema IS NULL OR schema = '{}'::jsonb)
    AND default_value IS NOT NULL AND default_value <> 'null'::jsonb;
+
+
+-- A schema refusal must name the field: the raw checker returns an
+-- empty path for a root-level mismatch, which the API surfaced as a
+-- field-less error. Wrap it once, normalising '' to '/value'.
+DO $$ BEGIN
+  IF to_regprocedure('public.settings_schema_check(text,jsonb)') IS NOT NULL
+     AND to_regprocedure('public.settings_schema_check_raw(text,jsonb)') IS NULL THEN
+    ALTER FUNCTION public.settings_schema_check(text, jsonb)
+      RENAME TO settings_schema_check_raw;
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.settings_schema_check(p_key text, p_value jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public AS $$
+DECLARE err jsonb;
+BEGIN
+  err := public.settings_schema_check_raw(p_key, p_value);
+  IF err IS NOT NULL AND jsonb_typeof(err) = 'object'
+     AND coalesce(err ->> 'path', '') = '' THEN
+    err := err || jsonb_build_object('path', '/value');
+  END IF;
+  RETURN err;
+END $$;
+DO $$ BEGIN
+  REVOKE ALL ON FUNCTION public.settings_schema_check(text, jsonb) FROM PUBLIC;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    ALTER FUNCTION public.settings_schema_check(text, jsonb) OWNER TO sham_definer;
+    GRANT EXECUTE ON FUNCTION public.settings_schema_check_raw(text, jsonb) TO sham_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.settings_schema_check(text, jsonb) TO sham_app;
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_save_setting(p_key text,p_scope text,p_project text,p_user uuid,p_device text,p_value jsonb,p_reason text,p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
@@ -63,6 +84,9 @@ BEGIN
     PERFORM public.wf_err('validation_failed',jsonb_build_object('errors',public.reg_err_item('/scope','invalid','this key may not be set at the '||p_scope||' layer; its declared scopes are '||array_to_string(reg.scopes,', ')||'.')));
   END IF;
   err := coalesce(public.settings_validate_value(key_,p_value), public.settings_schema_check(key_,p_value));
+  IF err IS NOT NULL AND coalesce(err ->> 'path', '') = '' THEN
+    err := err || jsonb_build_object('path', '/value');
+  END IF;
   IF err IS NOT NULL THEN
     PERFORM public.wf_err('validation_failed',jsonb_build_object('errors',err));
   END IF;
