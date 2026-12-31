@@ -70,4 +70,15 @@ export class SiteHealthService {
     const b = parse(siteHealthWeightsPutSchema, raw);
     return this.sites.saveSiteHealthWeights(b, version);
   }
+
+  // FEAT-09 coverage obligations (optional from Settings)
+  coverageProgress() { return this.sites.coverageProgress(); }
+  coverageAreaSave(raw: unknown) { return this.sites.coverageAreaSave(raw); }
+  coverageObligationSave(raw: unknown) { return this.sites.coverageObligationSave(raw); }
+  coverageMeasurementSave(raw: unknown) { return this.sites.coverageMeasurementSave(raw); }
+  regulatorReturnGenerate(raw: unknown) { return this.sites.regulatorReturnGenerate(raw); }
+  regulatorReturnTransition(id: string, action: string, raw: unknown) {
+    return this.sites.regulatorReturnTransition(id, action, raw);
+  }
+
 }

@@ -76717,6 +76717,54 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+
+  /coverage/progress:
+    get:
+      operationId: getCoverageProgress
+      summary: FEAT-09 obligation progress (target, reached, forecast, gap, risk) and KPI; disabled state while the optional module is off
+      responses:
+        '200': { description: Progress items, areas and KPI. }
+  /coverage/areas:
+    post:
+      operationId: saveCoverageArea
+      summary: FEAT-09 import or update a geo area with population
+      responses:
+        '200': { description: Saved area. }
+        '422': { description: Module disabled in Settings. }
+  /coverage/obligations:
+    post:
+      operationId: saveCoverageObligation
+      summary: FEAT-09 create or update a licence coverage obligation
+      responses:
+        '200': { description: Saved obligation. }
+  /coverage/measurements:
+    post:
+      operationId: saveCoverageMeasurement
+      summary: FEAT-09 record a coverage measurement; radius results are labelled estimates
+      responses:
+        '200': { description: Saved measurement with computed population percent. }
+  /regulatory/returns/generate:
+    post:
+      operationId: generateRegulatorReturn
+      summary: FEAT-09 generate the regulator return for a period from live progress
+      responses:
+        '200': { description: Generated return with payload snapshot. }
+  /regulatory/returns/{id}/approve:
+    post:
+      operationId: approveRegulatorReturn
+      summary: FEAT-09 approve a generated return by a second person
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Approved return. }
+  /regulatory/returns/{id}/submit:
+    post:
+      operationId: submitRegulatorReturn
+      summary: FEAT-09 submit an approved return and store the receipt
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Submitted return. }
 components:
   securitySchemes:
     cookieAuth:

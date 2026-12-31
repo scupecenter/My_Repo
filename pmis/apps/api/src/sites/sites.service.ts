@@ -982,4 +982,72 @@ export class SitesService {
       ),
     );
   }
+
+  // FEAT-09 coverage obligations and regulator reporting (optional, Settings)
+  async coverageProgress() {
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.coverage_progress_json() AS j`);
+    return r[0]!.j;
+  }
+  async coverageAreaSave(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      code: z.string().trim().min(1).max(80), name_en: z.string().trim().min(1).max(200),
+      name_ar: z.string().max(200).optional(),
+      kind: z.enum(['country', 'region', 'district', 'city', 'custom']).default('region'),
+      parent_id: z.string().uuid().optional(),
+      population: z.number().int().min(0).max(10_000_000_000).default(0),
+      area_km2: z.number().positive().optional(), source_date: z.string().optional(),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.coverage_area_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async coverageObligationSave(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      id: z.string().uuid().optional(), licence_id: z.string().uuid().optional(),
+      licence_ref: z.string().max(120).optional(), area_id: z.string().uuid(),
+      metric: z.enum(['population_pct', 'area_pct']).default('population_pct'),
+      technology: z.enum(['2g', '3g', '4g', '5g']).default('4g'),
+      target_pct: z.number().gt(0).max(100),
+      due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      penalty: z.string().max(500).optional(), penalty_amount: z.number().min(0).optional(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.coverage_obligation_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async coverageMeasurementSave(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      area_id: z.string().uuid(),
+      technology: z.enum(['2g', '3g', '4g', '5g']).default('4g'),
+      measured_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      population_pct: z.number().min(0).max(100).optional(),
+      area_pct: z.number().min(0).max(100).optional(),
+      covered_population: z.number().int().min(0).optional(),
+      method: z.enum(['radius', 'prediction_polygons', 'drive_test', 'imported']).optional(),
+      evidence: z.string().max(1000).optional(),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.coverage_measurement_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async regulatorReturnGenerate(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      period_label: z.string().trim().min(4).max(20) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.regulator_return_generate(${b.period_label}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async regulatorReturnTransition(id: string, action: string, raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      receipt: z.string().max(200).optional() }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.regulator_return_transition(${id}::uuid, ${action}::text, ${b.reason}::text, ${b.receipt ?? null}::text) AS j`);
+    return r[0]!.j;
+  }
+
 }
