@@ -71,7 +71,7 @@ export class CacheBusService implements OnModuleInit, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
-    if (this.listener) await this.listener.end().catch(() => undefined);
+    if (this.listener) await this.listener.end().catch((e: unknown) => { this.log.error(`cache bus listener close failed: ${e instanceof Error ? e.message : String(e)}`); });
     this.listener = undefined;
     this.listening = false;
   }
@@ -92,7 +92,7 @@ export class CacheBusService implements OnModuleInit, OnModuleDestroy {
         if (this.listener === client) this.listener = undefined;
         if (this.stopped) return;
         const delay = Math.min(30000, 1000 * 2 ** Math.min(attempt, 5));
-        this.reconnectTimer = setTimeout(() => { void this.listen(attempt + 1).catch(() => undefined); }, delay);
+        this.reconnectTimer = setTimeout(() => { void this.listen(attempt + 1).catch((e: unknown) => { this.log.error(`cache bus reconnect failed: ${e instanceof Error ? e.message : String(e)}`); }); }, delay);
         this.reconnectTimer.unref?.();
       };
       client.on('error', reconnect);
@@ -106,7 +106,7 @@ export class CacheBusService implements OnModuleInit, OnModuleDestroy {
       this.log.error(`cache bus connect failed: ${e instanceof Error ? e.message : String(e)}`);
       if (!this.stopped) {
         const delay = Math.min(30000, 1000 * 2 ** Math.min(attempt, 5));
-        this.reconnectTimer = setTimeout(() => { void this.listen(attempt + 1).catch(() => undefined); }, delay);
+        this.reconnectTimer = setTimeout(() => { void this.listen(attempt + 1).catch((e: unknown) => { this.log.error(`cache bus reconnect failed: ${e instanceof Error ? e.message : String(e)}`); }); }, delay);
         this.reconnectTimer.unref?.();
       }
     }

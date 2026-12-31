@@ -38,6 +38,12 @@ DECLARE
   ];
   spec text[];
 BEGIN
+  -- grant-gate: architecture_ops poll job or System Admin only; stamps
+  -- disclose user/role/permission row movement to nobody else.
+  IF NOT (public.app_is_seeding() OR public.app_actor_is_system_admin()
+          OR public.app_ctx_get('job_name') = 'architecture_ops') THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE='insufficient_privilege';
+  END IF;
   FOREACH spec SLICE 1 IN ARRAY groups LOOP
     grp := spec[1]; tbl := spec[2];
     IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace
@@ -56,6 +62,9 @@ BEGIN
 END $$;
 
 DO $$ DECLARE r text; BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer') THEN
+    EXECUTE 'ALTER FUNCTION public.cache_stamp_json() OWNER TO sham_definer';
+  END IF;
   EXECUTE 'REVOKE ALL ON FUNCTION public.cache_stamp_json() FROM PUBLIC';
   FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=r) THEN

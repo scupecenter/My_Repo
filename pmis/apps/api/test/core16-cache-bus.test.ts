@@ -53,3 +53,40 @@ describe('CORE-16 cache bus', () => {
     expect(read('apps/api/src/app.factory.ts')).toContain('pre:large-body:');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CORE-16 execution proof as sham_app', () => {
+  it('cache stamp door executes as sham_app admin with all groups; anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const stamps = await asApp(async () => (await execDb.query(
+        `SELECT public.cache_stamp_json() AS j`)).rows[0].j);
+      for (const g of ['settings', 'users', 'roles', 'permissions']) {
+        expect(typeof stamps[g]).toBe('string');
+        expect(stamps[g].length).toBeGreaterThan(0);
+      }
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(`SELECT public.cache_stamp_json()`),
+        /permission denied|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
