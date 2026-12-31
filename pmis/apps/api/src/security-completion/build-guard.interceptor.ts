@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto';
 import { Observable, catchError, from, mergeMap, throwError } from 'rxjs';
 import { ProblemException } from '../common/problem';
 import {
-  BUILD_LIMITS_DEFAULT, SlidingWindowLimiter, buildDoorOf, limitFor, type BuildLimits,
+  BUILD_LIMITS_DEFAULT, buildDoorOf, limitFor, type BuildLimits,
 } from './build-guard';
 import { checkServerUrl, parseServerUrlAllowlist } from './build-dispatch-policy';
 import { SecurityCompletionService } from './security-completion.service';
+import { RateLimiter } from '../auth/rate-limiter';
 
 /**
  * Rate limit + attempt audit for the mobile build doors (99985). Runs inside
@@ -17,10 +18,9 @@ import { SecurityCompletionService } from './security-completion.service';
  */
 @Injectable()
 export class BuildGuardInterceptor implements NestInterceptor {
-  private readonly limiter = new SlidingWindowLimiter();
   private cached: { at: number; limits: BuildLimits; allowlist: string[] } | undefined;
 
-  constructor(private readonly svc: SecurityCompletionService) {}
+  constructor(private readonly svc: SecurityCompletionService, private readonly rateLimiter: RateLimiter) {}
 
   private async limits(): Promise<{ limits: BuildLimits; allowlist: string[] }> {
     if (this.cached && Date.now() - this.cached.at < 60_000) return this.cached;
@@ -72,21 +72,25 @@ export class BuildGuardInterceptor implements NestInterceptor {
           }
         }
         const { limit, windowMs } = limitFor(door, limits);
-        const key = `${door}:${actorId ?? sourceHash}`;
-        if (!this.limiter.allow(key, limit, windowMs)) {
-          return from(audit('rate_limited', 'rate_limit')).pipe(
-            mergeMap(() => throwError(() => new ProblemException(429, 'rate_limited', {
-              detail: 'Too many build attempts. Wait, then try again.',
-            }))),
-          );
-        }
-        return next.handle().pipe(
+        const key = `build:${door}:${actorId ?? sourceHash}`;
+        return from(this.rateLimiter.hit(key, limit, windowMs)).pipe(
+          mergeMap((wait) => {
+            if (wait > 0) {
+              return from(audit('rate_limited', 'rate_limit')).pipe(
+                mergeMap(() => throwError(() => new ProblemException(429, 'rate_limited', {
+                  detail: 'Too many build attempts. Wait, then try again.',
+                }))),
+              );
+            }
+            return next.handle().pipe(
           mergeMap((value) => from(audit('ok', 'completed')).pipe(mergeMap(() => from([value])))),
           catchError((err: unknown) => {
             const status = err instanceof ProblemException ? err.getStatus() : 500;
             const outcome = status === 429 ? 'rate_limited' : 'refused';
             return from(audit(outcome, `http_${status}`)).pipe(
               mergeMap(() => throwError(() => err)),
+            );
+              }),
             );
           }),
         );

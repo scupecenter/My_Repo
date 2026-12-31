@@ -215,6 +215,7 @@ import { DashboardController } from './dashboard/dashboard.controller';
 import { DashboardService } from './dashboard/dashboard.service';
 import { DashboardAlertsStripService } from './dashboard/dashboard-alerts-strip.service';
 import { DashboardCacheInvalidator, DashboardCacheService } from './dashboard/dashboard-cache.service';
+import { CacheBusService } from './platform/cache-bus.service';
 import { DashboardSharesController } from './dashboard/dashboard-shares.controller';
 import { DashboardSharesService } from './dashboard/dashboard-shares.service';
 import { DashboardSettingsService } from './dashboard/dashboard-settings.service';
@@ -865,6 +866,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       PmoFinanceService, // 0.15.9613 (9613)
       PmoTailService, // 1D-C (202612310701-202612310705)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
+      CacheBusService, // CORE-16: LISTEN cache_invalidate, clears registered caches per group
       ApiPerfService, // 9612 measurement buffer and flush
       Perf57MeasureService, // PERF-05/PERF-07 persisted measurement surface
       { provide: APP_GUARD, useClass: SessionGuard },

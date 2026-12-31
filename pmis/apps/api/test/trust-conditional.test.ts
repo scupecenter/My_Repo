@@ -7,7 +7,7 @@ import { KEY_PROVIDER_DEFAULTS, pinnedExternalSigner, signWithProvider, verifyWi
 import { configurePurposeSigningDoor, signForPurpose, verifyForPurpose } from '../src/trust/signing-consumer';
 import { signTemplateIdentityRouted, verifyTemplateIdentity, verifyTemplateIdentityRouted, type TemplateIdentity } from '../src/imports/excel-identity';
 import { issueCredential, verifyCredential, normalizeVcSettings, VC_DEFAULTS, type Credential, type VcSettings } from '../src/trust/verifiable-credential';
-import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion, type SvcSettings, type ServiceClient } from '../src/trust/oauth-service';
+import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, verifySvcAssertion, type SvcSettings, type ServiceClient } from '../src/trust/oauth-service';
 import { signPackRouted, verifyPackRouted } from '../src/automation-suite/pack-signing';
 import { configureVendorPublicKeys, loadLicensePublicKey } from '../src/sales-readiness/signed-license';
 
@@ -54,8 +54,7 @@ describe('conditional trust slices (items 4,6,7,21)', () => {
     const on = normalizeSvcSettings({ enabled: true });
     expect(checkVerifiedSvcClient(on, client, 'reports:read')).toMatchObject({ ok: true });
     expect(checkVerifiedSvcClient(on, client, 'reports:write')).toMatchObject({ ok: false, reason: 'scope_not_granted' });
-    const q = new QuotaWindow();
-    expect([q.hit('c1', 2, 0), q.hit('c1', 2, 1000), q.hit('c1', 2, 2000)]).toEqual([0, 0, 58]);
+    // CORE-16: the per-client quota window lives in PostgreSQL (rl_hit).
   });
 
   it('defaults stay off/inert and the licence key purpose is its own (items 16,17 defaults)', () => {
@@ -223,7 +222,7 @@ describe('trust direct-activation audit repair (test before/after, pinned signer
     expect(svc).toContain("issuer_did: ''");
     // OAuth: actual access_token, per-client quota, revoke door.
     expect(svc).toContain('access_token: issueSvcAssertion');
-    expect(svc).toContain('this.svcQuota.hit(b.client_id, c!.quota_per_minute)');
+    expect(svc).toContain('rateLimiter.hit(`oauth:${b.client_id}`, c!.quota_per_minute, 60_000)');
     expect(svc).toContain('UPDATE oauth_service_clients SET revoked_at = now()');
     const migration = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '12524_trust_conditional.sql'), 'utf8');
     expect(migration).toContain('CREATE POLICY rls_update ON oauth_service_clients');

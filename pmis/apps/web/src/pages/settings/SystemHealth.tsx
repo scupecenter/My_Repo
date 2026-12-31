@@ -261,6 +261,16 @@ function OpsCards() {
           ))}
         </div>
       </div>
+      <div className="rounded-md bg-card2 p-3 text-sm" data-testid="ops-cache-bus">
+        <p className="font-semibold">{t('health.ops_cache_bus')}</p>
+        <p className="mt-1 text-xs">
+          <span className={`chip ${q.data.cache_bus?.listening ? TONE.ok : TONE.down}`}>
+            {q.data.cache_bus?.listening ? t('health.ops_cache_listening') : t('health.ops_cache_polling')}
+          </span>
+          {' · '}{t('health.ops_cache_events', { count: q.data.cache_bus?.events ?? 0 })}
+          {q.data.cache_bus?.last_group ? ` · ${q.data.cache_bus.last_group}` : ''}
+        </p>
+      </div>
       <p className="flex flex-wrap gap-3 text-sm">
         <a className="underline" data-testid="ops-link-siem" href="/admin/settings/security/siem-export">{t('health.ops_siem')}</a>
         <a className="underline" data-testid="ops-link-privacy" href="/admin/settings/privacy">{t('health.ops_privacy')}</a>

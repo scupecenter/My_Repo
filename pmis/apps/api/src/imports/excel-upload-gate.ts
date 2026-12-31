@@ -36,59 +36,57 @@ class ExcelGateError extends Error {
   }
 }
 
-/** Sliding-window counters per person and surface; bounded so the map itself cannot grow forever. */
+/** CORE-16: the per-person window lives in PostgreSQL (rl_hit door via
+ * RateLimiter), shared by every process. Bootstrap installs the door;
+ * tests install a counting door. No door = fail closed when a limit is set. */
+export type ExcelRateDoor = (key: string, limit: number, windowMs: number) => Promise<number>;
+let rateDoor: ExcelRateDoor | null = null;
+export function configureExcelRateLimitDoor(door: ExcelRateDoor | null): void { rateDoor = door; }
 const WINDOW_MS = 60_000;
-const MAX_KEYS = 10_000;
-const hits = new Map<string, number[]>();
 
 export function resetExcelRateLimit(): void {
-  hits.clear();
+  // CORE-16: counters are in PostgreSQL (rl_reset via RateLimiter.reset);
+  // nothing per-process remains to clear.
 }
 
 /** Records one upload against the per-person limit; returns the remaining allowance (null = no limit). */
-export function checkExcelRateLimit(
+export async function checkExcelRateLimit(
   userId: string,
   source: string,
   settings: ExcelSecuritySettings = excelSecuritySettings(),
-  now: number = Date.now(),
-): number | null {
-  return checkDirectionRateLimit('upload', userId, source, settings, now);
+): Promise<number | null> {
+  return checkDirectionRateLimit('upload', userId, source, settings);
 }
 
 /** Records one Excel download against the per-person download limit of the Excel settings
  * (EXCEL-07); returns the remaining allowance (null = no limit). Uploads and downloads count
  * separately, so filling templates never eats the download allowance or the reverse. */
-export function checkExcelDownloadRateLimit(
+export async function checkExcelDownloadRateLimit(
   userId: string,
   source: string,
   settings: ExcelSecuritySettings = excelSecuritySettings(),
-  now: number = Date.now(),
-): number | null {
-  return checkDirectionRateLimit('download', userId, source, settings, now);
+): Promise<number | null> {
+  return checkDirectionRateLimit('download', userId, source, settings);
 }
 
-function checkDirectionRateLimit(
+async function checkDirectionRateLimit(
   direction: 'upload' | 'download',
   userId: string,
   source: string,
   settings: ExcelSecuritySettings,
-  now: number,
-): number | null {
+): Promise<number | null> {
   const limit = direction === 'upload' ? settings.rate_limit_per_minute : settings.download_rate_limit_per_minute;
   if (!settings.enabled || limit <= 0) return null;
-  const key = direction === 'upload' ? `${source}:${userId}` : `download:${source}:${userId}`;
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= limit) {
-    const retry = Math.max(1, Math.ceil((WINDOW_MS - (now - recent[0]!)) / 1000));
-    hits.set(key, recent);
-    throw new ExcelGateError('rate_limited', `Too many Excel ${direction}s: at most ${limit} per minute (Settings > Data > Imports > Excel security). Try again in ${retry} seconds.`, retry);
+  if (!rateDoor) {
+    throw new ExcelGateError('rate_limited',
+      `Excel ${direction} rate limiter is not configured (Settings > Data > Imports > Excel security). Try again shortly.`, 60);
   }
-  recent.push(now);
-  if (hits.size >= MAX_KEYS && !hits.has(key)) {
-    for (const [k, v] of hits) if (v.every((t) => now - t >= WINDOW_MS)) hits.delete(k);
+  const key = direction === 'upload' ? `excel:${source}:${userId}` : `excel:download:${source}:${userId}`;
+  const wait = await rateDoor(key, limit, WINDOW_MS);
+  if (wait > 0) {
+    throw new ExcelGateError('rate_limited', `Too many Excel ${direction}s: at most ${limit} per minute (Settings > Data > Imports > Excel security). Try again in ${wait} seconds.`, wait);
   }
-  hits.set(key, recent);
-  return limit - recent.length;
+  return null;
 }
 
 /** The existing clamd scanner, built from the configured scan connection document storage uses (loadConfig, installed at bootstrap). */
@@ -114,7 +112,7 @@ export async function runExcelUploadGate(
 ): Promise<ExcelGateVerdict> {
   // skipRateLimit is only for a surface that already counts this upload in the database limiter
   // (Master import, 0913): one upload, one counter, never two.
-  const rateRemaining = input.skipRateLimit ? null : checkExcelRateLimit(input.userId, input.source, settings);
+  const rateRemaining = input.skipRateLimit ? null : await checkExcelRateLimit(input.userId, input.source, settings);
   if (!settings.enabled || !settings.virus_scan_required) {
     return { scan_status: 'not_required', rate_remaining: rateRemaining };
   }
@@ -203,13 +201,13 @@ export async function gateExcelUploadOrReject(
  * `rate_limited` with Retry-After. The caller keeps its own permission checks; this only limits
  * the rate, and a refused download produces no file.
  */
-export function enforceExcelDownloadRateLimit(
+export async function enforceExcelDownloadRateLimit(
   userId: string,
   source: string,
   settings: ExcelSecuritySettings = excelSecuritySettings(),
-): number | null {
+): Promise<number | null> {
   try {
-    return checkExcelDownloadRateLimit(userId, source, settings);
+    return await checkExcelDownloadRateLimit(userId, source, settings);
   } catch (e) {
     if (e instanceof ExcelGateError && e.code === 'rate_limited') {
       throw new ProblemException(429, 'rate_limited', {

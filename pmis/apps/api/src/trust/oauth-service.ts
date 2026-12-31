@@ -41,17 +41,6 @@ export function checkVerifiedSvcClient(cfg: SvcSettings, client: (ServiceClient 
   if (!client.scopes.includes(scope)) return { ok: false, reason: 'scope_not_granted' };
   return { ok: true, scopes: client.scopes, expires_in: cfg.token_ttl_seconds };
 }
-/** Fixed-window quota per client; returns seconds to wait, or 0 when the call may proceed. */
-export class QuotaWindow {
-  private hits = new Map<string, { window: number; count: number }>();
-  hit(clientId: string, quotaPerMinute: number, now = Date.now()): number {
-    const window = Math.floor(now / 60000);
-    const cur = this.hits.get(clientId);
-    if (!cur || cur.window !== window) { this.hits.set(clientId, { window, count: 1 }); return 0; }
-    if (cur.count >= quotaPerMinute) return 60 - Math.floor((now % 60000) / 1000);
-    cur.count += 1; return 0;
-  }
-}
 /**
  * The access token the token door actually issues: a short-lived HS256 JWT signed with HKDF-derived material
  * derived server-side from the platform secret key (never entered or returned). Claims name

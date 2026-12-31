@@ -7,6 +7,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbDoorService } from '../platform/db-door';
+import { RateLimiter } from '../auth/rate-limiter';
 import { isSigningPurpose, keyAlerts, maySignNew, mayVerifyOld, normalizeRotationSettings, type KeyPurpose, type KeyRecord } from './key-rotation';
 import { KeyProviderUnavailable, normalizeKeyProviderSettings, pinnedExternalSigner, signWithProvider, verifyWithProvider, type ExternalSigner, type KeyProviderSettings } from './key-provider';
 import { nativeKeySigner, nativeKeyWrapper, NATIVE_KEY_PROVIDERS } from './kms-adapters';
@@ -21,7 +22,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { decryptSecretEnvelope, encryptSecretEnvelope, envelopeMetadata, isSecretEnvelope, rewrapSecretEnvelope } from './envelope';
 import { KekProvider, normalizeKekSettings, restoreKekBlockers, type KekSettings, type VaultTransitDoor } from './kek-provider';
 import { readFileSync, statSync } from 'node:fs';
-import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, QuotaWindow, verifySvcAssertion } from './oauth-service';
+import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret, normalizeSvcSettings, SVC_DEFAULTS, verifySvcAssertion } from './oauth-service';
 
 /**
  * Conditional trust slices (items 4,6,7,20,21): one settings/status door. Every slice is off or
@@ -30,8 +31,7 @@ import { checkVerifiedSvcClient, hashSecret, issueSvcAssertion, newClientSecret,
  */
 @Injectable()
 export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
-  private readonly svcQuota = new QuotaWindow();
-  constructor(private readonly db: DbDoorService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly db: DbDoorService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly rateLimiter: RateLimiter) {}
 
   /** Register the routed signing door so consumers outside this slice reach the imposed provider. */
   private sealListener: PgClient | undefined;
@@ -915,7 +915,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       c ? { id: c.id, scopes: c.scopes, quota_per_minute: c.quota_per_minute, revoked_at: c.revoked_at?.toISOString() ?? null, secret_ok: c.secret_ok } : null,
       b.scope);
     if (!verdict.ok) throw problems.forbidden('action_forbidden', `OAuth grant refused: ${verdict.reason}.`);
-    const wait = this.svcQuota.hit(b.client_id, c!.quota_per_minute);
+    const wait = await this.rateLimiter.hit(`oauth:${b.client_id}`, c!.quota_per_minute, 60_000);
     if (wait > 0) throw problems.forbidden('action_forbidden', `OAuth grant refused: quota_exceeded, retry in ${wait} seconds.`);
     return { access_token: issueSvcAssertion(this.svcMacMaterial(), b.client_id, b.scope, verdict.expires_in),
       token_type: 'Bearer', scope: b.scope, expires_in: verdict.expires_in, client_id: b.client_id };

@@ -13,6 +13,8 @@ export interface OpsHealth {
   siem: { items?: { stream: string; last_id: number; last_error: string | null }[] };
   perf_triggers: Record<string, unknown>;
   standby: { enabled: boolean; max_lag_seconds: number };
+  cache_bus?: { channel: string; listening: boolean; groups: Record<string, number>;
+    events: number; last_group: string | null; last_event_at: string | null };
 }
 
 export const useOpsHealth = () =>

@@ -53,19 +53,3 @@ export function inboundFilePrecheck(headers: Record<string, string | string[] | 
   return null;
 }
 
-/** A small per-address counter used before the body is read (the service keeps its own, after). */
-export function createPreLimiter(perMinute: number, now: () => number = Date.now): (key: string) => boolean {
-  const hits = new Map<string, number[]>();
-  return (key) => {
-    const t = now();
-    const recent = (hits.get(key) ?? []).filter((x) => t - x < 60_000);
-    if (recent.length >= perMinute) {
-      hits.set(key, recent);
-      return false;
-    }
-    recent.push(t);
-    hits.set(key, recent);
-    if (hits.size > 5000) for (const [k, v] of hits) if (v.every((x) => t - x >= 60_000)) hits.delete(k);
-    return true;
-  };
-}

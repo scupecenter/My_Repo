@@ -1,7 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { json, raw, urlencoded } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import { createPreLimiter, inboundFilePrecheck } from './integrations/inbound.signing';
+import { inboundFilePrecheck } from './integrations/inbound.signing';
+import { RateLimiter } from './auth/rate-limiter';
+import { configureExcelRateLimitDoor } from './imports/excel-upload-gate';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
@@ -97,12 +99,18 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   // TEST2-20261218-01: the two large parsers below run before the session guard, so a cheap
   // credential-presence + per-address pre-limit check runs first (same pattern as inbound files):
   // a request with no cookie and no bearer token never makes the server buffer megabytes.
-  const largeBodyPreLimit = createPreLimiter(30);
+  const rateLimiter = app.get(RateLimiter);
+  configureExcelRateLimitDoor((key, limit, windowMs) => rateLimiter.hit(key, limit, windowMs));
   const largeBodyPrecheck = (req: Request, res: Response, next: NextFunction): void => {
     const hasCredential = Boolean(req.headers.cookie) || /^Bearer \S+$/.test(req.headers.authorization ?? '');
     if (!hasCredential) { res.status(401).json({ code: 'unauthenticated', detail: 'Not accepted.' }); return; }
-    if (!largeBodyPreLimit(req.ip ?? 'unknown')) { res.status(429).json({ code: 'rate_limited', detail: 'Not accepted.' }); return; }
-    next();
+    // CORE-16: per-address window in PostgreSQL, shared across processes.
+    rateLimiter.hit(`pre:large-body:${req.ip ?? 'unknown'}`, 30, 60_000)
+      .then((wait) => {
+        if (wait > 0) { res.status(429).json({ code: 'rate_limited', detail: 'Not accepted.' }); return; }
+        next();
+      })
+      .catch(() => { res.status(429).json({ code: 'rate_limited', detail: 'Not accepted.' }); });
   };
   app.use(`/${API_PREFIX}/ai/doc-reading`, largeBodyPrecheck, (req: Request, res: Response, next: NextFunction) =>
     json({ limit: parserLimitBytes(limit('upload.ai_doc_json_max_mb'), 1024 * 1024, OPS_LIMIT_DEFAULTS['upload.ai_doc_json_max_mb']) })(req, res, next));
@@ -135,12 +143,19 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.useBodyParser('json', { limit: parserLimitBytes(limit('upload.json_max_kb'), 1024, OPS_LIMIT_DEFAULTS['upload.json_max_kb']) });
   // 4086: one file of an inbound push is sent as raw bytes to /inbound/:code/files only (8 MB); every other route keeps JSON only
   // The cheap checks (declared size, headers, per-address count) run before the body is read; the parser limit still stops an undeclared oversize while streaming (413).
-  const filePreLimit = createPreLimiter(60);
   app.use(`/${API_PREFIX}/inbound`, (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== 'POST' || !/^\/[^/]+\/files\/?$/.test(req.path)) return next();
-    const bad = inboundFilePrecheck(req.headers, Date.now()) ?? (filePreLimit(req.ip ?? 'unknown') ? null : 429);
-    if (bad === null) return next();
-    res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : bad === 429 ? 'rate_limited' : 'unauthenticated', detail: 'Not accepted.' });
+    const bad = inboundFilePrecheck(req.headers, Date.now());
+    if (bad !== null) {
+      res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : 'unauthenticated', detail: 'Not accepted.' });
+      return;
+    }
+    rateLimiter.hit(`pre:inbound-file:${req.ip ?? 'unknown'}`, 60, 60_000)
+      .then((wait) => {
+        if (wait > 0) { res.status(429).json({ code: 'rate_limited', detail: 'Not accepted.' }); return; }
+        next();
+      })
+      .catch(() => { res.status(429).json({ code: 'rate_limited', detail: 'Not accepted.' }); });
   });
   app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
   // 9632 SAML: the IdP posts the assertion as a form to the ACS and the LogoutRequest to the SLO
