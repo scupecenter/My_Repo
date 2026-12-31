@@ -105,9 +105,10 @@ export class PmoTailService {
   // SET-08 / SET-21 activation packs + health
   async activationPacks(auth: AuthContext) {
     await this.admin(auth);
-    const items = await this.rows(Prisma.sql`SELECT code, name_en, name_ar, description_en, description_ar FROM activation_packs WHERE is_active ORDER BY code`);
-    const runs = await this.rows(Prisma.sql`SELECT id, pack_code, action, reason, created_at, undone_at FROM activation_pack_runs ORDER BY created_at DESC LIMIT 50`);
-    return { items, runs };
+    // DOM-04: seed-only tables are read through SECURITY DEFINER doors.
+    const packs = await this.one(Prisma.sql`SELECT activation_packs_json() AS j`) as { items?: unknown[] };
+    const runRows = await this.one(Prisma.sql`SELECT activation_pack_runs_json() AS j`) as { items?: unknown[] };
+    return { items: packs.items ?? [], runs: (runRows.items ?? []).slice(0, 50) };
   }
   async activationPreview(auth: AuthContext, code: string) {
     await this.admin(auth);
@@ -178,30 +179,21 @@ export class PmoTailService {
       variables: z.array(z.string().max(40)).max(20).default([]),
       is_archived: z.boolean().default(false), reason,
     }).strict(), raw);
-    if (b.id) {
-      const items = await this.rows(Prisma.sql`
-        UPDATE pmo_content_library SET kind=${b.kind}::text, title_en=${b.title_en}::text, title_ar=${b.title_ar}::text,
-          body_en=${b.body_en}::text, body_ar=${b.body_ar}::text, variables=${b.variables}::text[],
-          is_archived=${b.is_archived}::boolean, updated_at=now(), row_version=row_version+1
-         WHERE id=${b.id}::uuid RETURNING *`);
-      return items[0] ?? {};
-    }
-    const items = await this.rows(Prisma.sql`
-      INSERT INTO pmo_content_library (kind,title_en,title_ar,body_en,body_ar,variables,created_by)
-      VALUES (${b.kind}::text,${b.title_en}::text,${b.title_ar}::text,${b.body_en}::text,${b.body_ar}::text,
-        ${b.variables}::text[],${auth.user.id}::uuid) RETURNING *`);
-    return items[0] ?? {};
+    void auth;
+    // DOM-04: admin + version check + audit live in pmo_content_save.
+    return this.one(Prisma.sql`SELECT pmo_content_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS j`);
   }
 
   // PMO-17 vendor SLA + gate presets
   async vendorSla() {
-    const rules = await this.rows(Prisma.sql`SELECT * FROM vendor_sla_rules ORDER BY created_at DESC LIMIT 200`);
-    const scorecards = await this.rows(Prisma.sql`SELECT * FROM vendor_scorecards ORDER BY generated_at DESC LIMIT 200`);
-    return { rules, scorecards };
+    // DOM-04: rules through the new door, scorecards through the existing one.
+    const rules = await this.one(Prisma.sql`SELECT vendor_sla_rules_json() AS j`) as { items?: unknown[] };
+    const cards = await this.one(Prisma.sql`SELECT vendor_scorecards_json(NULL::uuid, NULL::date) AS j`) as { items?: unknown[] };
+    return { rules: rules.items ?? [], scorecards: cards.items ?? [] };
   }
   async gatePresets() {
-    const items = await this.rows(Prisma.sql`SELECT code, name_en, name_ar, gates FROM pmo_gate_presets ORDER BY code`);
-    return { items };
+    const r = await this.one(Prisma.sql`SELECT pmo_gate_presets_json() AS j`) as { items?: unknown[] };
+    return { items: r.items ?? [] };
   }
 
   // PMO-18 EVM + register fold (settings-backed doors)
