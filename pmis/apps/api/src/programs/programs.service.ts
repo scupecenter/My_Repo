@@ -15,7 +15,7 @@ import {
 type Json = Record<string, unknown>;
 
 /**
- * Programs core (Master item 189, decision 605, migration 999649): the optional
+ * Programs core (Master item 189, decision 605, migration 202612311200): the optional
  * grouping/oversight layer over projects, completing pmo_programmes (9690)
  * beside portfolios, portfolio-insight and pmo-benefits. Every rule is decided
  * again in the database doors: program-scoped PROGRAM_* positions under FORCE

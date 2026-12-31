@@ -13,7 +13,7 @@
  *  2. Scheduler: no new setInterval outside the Unified Job Scheduler
  *     wheel and the measured legacy files (34 calls / 27 files).
  *     New loops register on unifiedScheduler with a job-gate code.
- *  3. Contracts single source: the 15 shared modules live once in
+ *  3. Contracts single source: the 16 shared modules live once in
  *     packages/contracts; api copies are generated at install/build time
  *     and gitignored (sync-contracts-shared.mjs). A missing canonical
  *     module, a drifted generated copy, or a generated copy that stops
@@ -64,6 +64,7 @@ export const BASELINES = {
     ['pmis/apps/api/src/automation-suite/automation-suite.types.ts', 'pmis/packages/contracts/src/shared/automation-suite.types.ts'],
     ['pmis/apps/api/src/common/system-identifier.ts', 'pmis/packages/contracts/src/shared/system-identifier.ts'],
     ['pmis/apps/api/src/contract-lifecycle/contract-lifecycle.types.ts', 'pmis/packages/contracts/src/shared/contract-lifecycle.types.ts'],
+    ['pmis/apps/api/src/document-lifecycle/document-engine.shared.ts', 'pmis/packages/contracts/src/shared/document-engine.shared.ts'],
     ['pmis/apps/api/src/engines/graph.ts', 'pmis/packages/contracts/src/shared/graph.ts'],
     ['pmis/apps/api/src/exports/report-calendar.types.ts', 'pmis/packages/contracts/src/shared/report-calendar.types.ts'],
     ['pmis/apps/api/src/meetings/meetings.types.ts', 'pmis/packages/contracts/src/shared/meetings.types.ts'],
@@ -78,9 +79,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 9, // measured live *settings* tables on the #4529 union with main 2cbcc43baa7a (18 on main; 99999981 drops 10 domain tables, adds settings_history)
-  distinctTriggers: 427, // union with main b8e90e5b: main 423 + carrier #4546 delta; measured on union tree, shrink-only // measured live triggers on the #4529 union with main 89b71f260e8c (420 on the union with main ae2aea54c73e: 99999981 drops the 375 per-key settings guard triggers and adds the 1 central guard, merged 9999998 recreates its 3 ui.product_name triggers on the same function, merged #4522 99999987 adds zz_automation_settings_changed_scoped; +3 from merged #4526 zz_register_domain_emit, zz_warehouse_emit, wh_receipt_invoice_trg, measured 793 on main by RLS heavy job 162026989145)
-  controllerRoutes: 3083, // union with main b8e90e5b: main 3067 + carrier #4546 doors; measured on union tree, shrink-only // measured 3065 on main 2cbcc43baa7a (3061 on 6da8fde545bb + 4 in #4528) + 2 in #4529 (items 336+345): GET /settings/engine/keys and GET /settings/engine/coverage, the registry completeness doors of 99999981; shrink-only from here
+  settingsTables: 11, // union of carrier #4544 with main dc865b99: main measured 11, carrier adds no *settings* table (audit_anchor_state is sealed state, INT-13); exact union count, shrink-only from here
+  distinctTriggers: 449, // union of carrier #4546 with main 431b9d42a7dd: main measured 445, carrier adds b_reg_gecol_link_pr, gecol_pr_links_new_version, b_gecol_approval_guard, z_proc_gecol_ready_notify (202612311201); a_reg_backstop already live on main and the three b_settings_om_metrics* guard triggers (202612311202) are settings_guarded_keys family, dropped by 9999996 in this count; exact union count, shrink-only from here
+  controllerRoutes: 3275, // union of carrier #4546 with main 431b9d42a7dd: main measured 3259, carrier adds 16 doors (programs, om-metrics settings, gecol purchase-requests); exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

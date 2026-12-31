@@ -1,5 +1,5 @@
 /**
- * Programs core rules (Master item 189, decision 605, migration 999649).
+ * Programs core rules (Master item 189, decision 605, migration 202612311200).
  *
  * Programs are an OPTIONAL grouping/oversight layer over projects: a project
  * works under its Portfolio with no program, and joining a program grants
@@ -67,7 +67,7 @@ export interface PortfolioProgramTotals {
  * Portfolio totals aggregate projects exactly once. A program is a grouping
  * view over its projects, never an extra row in the sum, so a project inside
  * a program and a standalone project each count once and double_count is 0
- * by construction (the SQL twin is portfolio_program_rollup, 999649).
+ * by construction (the SQL twin is portfolio_program_rollup, 202612311200).
  */
 export function portfolioProgramTotals(rows: readonly PortfolioProjectRow[]): PortfolioProgramTotals {
   const byProject = new Map<string, PortfolioProjectRow>();

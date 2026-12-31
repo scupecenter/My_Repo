@@ -15,17 +15,17 @@ import { startApp, superDb } from './helpers';
 import { actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * Programs core (Master item 189, decision 605, migration 999649): the optional
+ * Programs core (Master item 189, decision 605, migration 202612311200): the optional
  * layer over projects, completed on pmo_programmes (9690). Negatives first:
  * a program manager sees/attaches/edits nothing outside their program, detach
  * deletes nothing, portfolio totals never double count, and joining a program
  * grants no RLS bypass, hold release, FAC close or contract_owner change.
  */
-const sql = readFileSync(resolve(__dirname, '../../../db/sql/999649_programs_core.sql'), 'utf8');
+const sql = readFileSync(resolve(__dirname, '../../../db/sql/202612311200_programs_core.sql'), 'utf8');
 const mirror = readFileSync(
-  resolve(__dirname, '../prisma/migrations/999649_programs_core/migration.sql'), 'utf8');
+  resolve(__dirname, '../prisma/migrations/202612311200_programs_core/migration.sql'), 'utf8');
 
-describe('programs core migration text (999649)', () => {
+describe('programs core migration text (202612311200)', () => {
   it('the Prisma copy is byte-identical to the db/sql mirror', () => {
     expect(mirror).toBe(sql);
   });
@@ -88,7 +88,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('programs core doors (999649)', () => {
+describe('programs core doors (202612311200)', () => {
   it('optional layer, scoped managers, detach deletes nothing, zero double count', async () => {
     const admin = await plainAdmin(app, db);
     const mgrA = await actor(app, db, { level: 'entry', regions: [7], modules: null });

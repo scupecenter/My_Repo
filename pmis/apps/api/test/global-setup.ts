@@ -89,13 +89,25 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
   try {
     if (!prebuilt) {
     const migrationsDir = join(API_ROOT, 'prisma', 'migrations');
-    const dirs = readdirSync(migrationsDir, { withFileTypes: true })
+    // ARC-05 two-phase order, same as lib-migrate.sh: legacy folders in
+    // byte order, then YYYYMMDDHHMM timestamp folders chronologically.
+    // 000000_baseline never loads here (the template replays legacy).
+    const all = readdirSync(migrationsDir, { withFileTypes: true })
       .filter((d) => d.isDirectory() && /^\d/.test(d.name))
       .map((d) => d.name)
       .sort();
+    const dirs = [
+      ...all.filter((n) => !/^\d{12}_/.test(n) && n !== '000000_baseline'),
+      ...all.filter((n) => /^\d{12}_/.test(n)),
+    ];
     for (const d of dirs) {
       try {
-        await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
+        const sql = readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8');
+        await db.query(sql);
+        // ARC-04: same per-migration alias repair as lib-migrate.sh, inside the migration step.
+        if (/pmis_(definer|identity_owner|reset_owner|migrator)/.test(sql)) {
+          await db.query(`DO $$ BEGIN IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF; END $$`);
+        }
       } catch (e) {
         throw new Error(`migration ${d} failed: ${(e as Error).message}`, { cause: e });
       }

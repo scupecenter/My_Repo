@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOmMetrics, useOmMetricsSnapshot, type OmMetricsReport } from '@/api/omMetrics';
 
-/** O&M metrics (999652): uptime/MTTR/MTBF/SLA/DLP aging for one project
+/** O&M metrics (202612311202): uptime/MTTR/MTBF/SLA/DLP aging for one project
  *  and period, with an explicit snapshot save. Off by default server-side;
  *  the panel only reads until an admin enables om.metrics in Settings. */
 export function OmMetricsPanel() {

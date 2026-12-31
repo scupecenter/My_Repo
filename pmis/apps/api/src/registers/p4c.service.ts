@@ -36,7 +36,7 @@ export class P4cService {
     return this.registers.get(auth, 'hlc', id);
   }
 
-  /** PUT /registers/gecol/records/{id}/purchase-requests (If-Match): MRG-05 999650, the GECOL twin of the HLC panel. */
+  /** PUT /registers/gecol/records/{id}/purchase-requests (If-Match): MRG-05 202612311201, the GECOL twin of the HLC panel. */
   async setGecolPurchaseRequests(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown): Promise<Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const body = parse(linksSchema, raw);

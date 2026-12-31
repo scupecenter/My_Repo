@@ -34,6 +34,7 @@ import { RAG_CLASS } from '@/lib/progressRag';
 import { useDashPrefs } from '@/lib/dashPrefs';
 import { DashboardDensityToggle } from './dashboardDensity';
 import { Select } from '@/components/ui/Select';
+import { PmoPortfolioManager } from '@/components/PmoPortfolioManager';
 
 const pct = (v: number | null) => (v == null ? '–' : `${v.toFixed(1)}%`);
 const idx = (v: number | null) => (v == null ? '–' : v.toFixed(3));
@@ -87,6 +88,7 @@ function PmoFoundationSection() {
           <PmoFoundation />
         </Suspense>
       </PmoFoundationBoundary>
+      <PmoPortfolioManager />
     </section>
   );
 }

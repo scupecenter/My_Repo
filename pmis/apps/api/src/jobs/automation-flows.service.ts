@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -12,6 +12,8 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { EVENT_COVERAGE_SOURCES, resolveEngineConflicts } from './event-coverage-registry';
 import { QUEUE_CHANNELS, QUEUE_OUTCOMES, backoffSeconds, classifyOutcome, dedupeKey, normalizeEventName, type QueueChannel, type QueueOutcome } from '../engines/queue';
 import type { AuthContext } from '../auth/auth.types';
+import { conditionErrors, convertLegacyRule } from './automation-core.rules';
+import { CHAIN_PACKS, buildChainPackFlows, chainPackById } from '../common/day0-blueprints.catalogue';
 import {
   analyzeWorkflowRuns,
   safeReplayPlan,
@@ -67,7 +69,21 @@ interface PendingRow {
 }
 
 @Injectable()
-export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
+export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> implements OnModuleInit {
+  /** Bind on boot once every migration has landed (fresh install replays
+   * 999606/999607/999610 before the 4297 tables): 999606 claim/outbox
+   * triggers + extended validator, 999607 unwired-action drop, 999610
+   * legacy save door to save_v2 (task_create/task_complete). */
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.db.tx.$queryRaw`SELECT automation_core_bind() AS j`;
+      await this.db.tx.$queryRaw`SELECT automation_tail_bind() AS j`;
+      await this.db.tx.$queryRaw`SELECT automation_task_bind() AS j`;
+    } catch {
+      // Migrations not applied yet in this boot; the next boot binds.
+    }
+  }
+
   constructor(
     db: DbService,
     access: AccessService,
@@ -77,7 +93,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
       schema: bodySchema,
       adminDetail: 'Only a System Admin manages the automation rules.',
       saveSql: (rule, r, id, version) => Prisma.sql`
-        SELECT admin_automation_flow_save(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`,
+        SELECT admin_automation_flow_save_v2(${JSON.stringify(rule)}::jsonb, ${r}::text, ${id}::uuid, ${version}::int) AS j`,
       validate: (b) => this.validateConditions(b as never),
     });
   }
@@ -132,7 +148,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
         states: ['submitted', 'in_review', 'approved', 'returned'],
         record_states: ['entry', 'in_review', 'in_approval', 'approved'],
         audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'entry_holders', 'explicit'],
-        action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
+        action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft', 'task_create', 'task_complete'],
         engine_sources: EVENT_COVERAGE_SOURCES,
         registers,
         date_fields,
@@ -146,15 +162,45 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     };
   }
 
-  /** The conditions tree, validated against the register whitelist of the trigger (the database checks only its shape). */
+  /** The conditions tree (AUTO-01/22, 999606): the operator whitelist is
+   * enforced at save for every trigger kind -- register, cross-register,
+   * PMO and engine events (subject.<field> leaves) -- so an operator the
+   * SQL evaluator does not support answers 422 and never fires. Register
+   * fields are checked against the live field catalogue. */
   private async validateConditions(rule: z.infer<typeof ruleSchema>): Promise<void> {
-    const trigger = rule.trigger as Record<string, unknown>;
     if (rule.conditions === undefined || rule.conditions === null) return;
+    const errors = conditionErrors(rule.conditions);
+    if (errors.length > 0) throw problems.validation(errors);
+    const trigger = rule.trigger as Record<string, unknown>;
     const registerKey = trigger.register_key;
-    if (typeof registerKey !== 'string' || !registerKey) {
-      throw problems.validation([{ path: '/conditions', code: 'invalid', message: 'Conditions need a trigger with a register_key; a cross-register rule takes no conditions.' }]);
+    if (typeof registerKey === 'string' && registerKey) {
+      const leaves: Record<string, unknown>[] = [];
+      const walk = (node: unknown): void => {
+        if (!node || typeof node !== 'object') return;
+        const n = node as Record<string, unknown>;
+        if (Array.isArray(n.items)) { n.items.forEach(walk); return; }
+        leaves.push(n);
+      };
+      walk(rule.conditions);
+      const known = new Set(['state', 'record_type', 'register_key', 'entity_id', 'record_id', 'site_id', 'region_id', 'version_no']);
+      const codes = leaves.map((l) => String(l.field ?? ''))
+        .filter((f) => !f.startsWith('subject.'))
+        .map((f) => (f.startsWith('f:') || f.startsWith('c:') ? f.slice(2) : f))
+        .filter((f) => !known.has(f));
+      if (codes.length > 0) {
+        const rows = await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`
+          SELECT code FROM register_fields
+           WHERE register_key = ${registerKey} AND is_active AND code = ANY(${codes}::text[])`);
+        const found = new Set(rows.map((r) => r.code));
+        const missing = codes.filter((c) => !found.has(c));
+        if (missing.length > 0) {
+          throw problems.validation(missing.map((c) => ({
+            path: '/conditions', code: 'unknown_field',
+            message: `${c} is not an active field of ${registerKey}.`,
+          })));
+        }
+      }
     }
-    await this.filters.validate(`register-${registerKey}`, rule.conditions, '/conditions');
   }
 
   /** PUT /settings/automation-flows/orchestration-settings: master + per-action + event-intake switches (all OFF by default, reason, audited). */
@@ -276,8 +322,17 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     const pending = (await this.db.tx.$queryRaw<{ period_key: string; target: string; target_kind: string }[]>(Prisma.sql`
       SELECT period_key, target, target_kind FROM automation_flow_pending(${id}::uuid, NULL, true)`));
     let targets = pending;
-    if (rule.conditions && typeof rule.trigger.register_key !== 'string') targets = [];
-    else if (rule.conditions) {
+    if (rule.conditions && (typeof rule.trigger.register_key !== 'string'
+        || JSON.stringify(rule.conditions).includes('subject.'))) {
+      // AUTO-01/22: cross-register and subject.* conditions evaluate in SQL,
+      // exactly as the claim guard will; never silently zeroed.
+      const kept = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+        SELECT r.id::text AS id FROM register_records r
+        WHERE r.id = ANY(${targets.filter((t) => t.target_kind === 'record').map((t) => t.target)}::uuid[])
+          AND automation_flow_conditions_match(${id}::uuid, r.id)`);
+      const keep = new Set(kept.map((k) => k.id));
+      targets = targets.filter((t) => t.target_kind !== 'record' || keep.has(t.target));
+    } else if (rule.conditions) {
       const where = await this.filters.compileSystem(`register-${String(rule.trigger.register_key)}`, rule.conditions);
       if (where) {
         const kept = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -309,6 +364,9 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
       total: targets.length,
       targets: shown.map((t) => ({ period_key: t.period_key, target: t.target, target_kind: t.target_kind, label: labels.get(t.target) ?? null })),
       actions: rule.actions,
+      // AUTO-12 dry run: task actions are listed, never executed here.
+      task_actions: rule.actions.filter(
+        (a) => a.type === 'task_create' || a.type === 'task_complete'),
     };
   }
 
@@ -316,7 +374,137 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
   async log(id: string) {
     await this.requireAdmin();
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_flow_log_json(${id}::uuid, 50) AS j`))[0]!.j;
+    const j = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT automation_flow_log_json(${id}::uuid, 50) AS j`))[0]!.j;
+    const skips = await this.db.tx.$queryRaw<{ n: number; rows: unknown }[]>(Prisma.sql`
+      SELECT count(*) FILTER (WHERE reason = 'conditions')::int AS n,
+             coalesce(jsonb_agg(jsonb_build_object('period_key', period_key, 'target', target,
+               'reason', reason, 'detail', detail, 'at', created_at) ORDER BY created_at DESC), '[]'::jsonb) AS rows
+        FROM automation_flow_skips WHERE rule_id = ${id}::uuid`);
+    return { ...j, skipped_conditions: skips[0]?.n ?? 0, skips: skips[0]?.rows ?? [] };
+  }
+
+  /** AUTO-21: every automation in one list (flows, alert rules, link triggers, recipes when present). */
+  async allRules() {
+    await this.requireAdmin();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_all_rules_json() AS j`))[0]!.j;
+  }
+
+  /** AUTO-21: the unified run log (fires, core runs, skips, outbox) with skipped_conditions. */
+  async runLog(limit = 100) {
+    await this.requireAdmin();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT automation_run_log_json(${limit}::int) AS j`))[0]!.j;
+  }
+
+  /** AUTO-21: retry one failed/skipped occurrence by correlation id (reason, audited in SQL). */
+  async retryRun(raw: unknown) {
+    await this.requireAdmin();
+    const b = parse(z.object({ correlation_id: z.string().trim().min(1).max(400), reason }).strict(), raw);
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT automation_run_retry(${b.correlation_id}::text, ${b.reason}::text) AS j`))[0]!.j;
+  }
+
+  /** AUTO-21: convert a legacy alert rule / recipe body to an ordinary flow body (read-only source). */
+  async convertLegacy(raw: unknown) {
+    await this.requireAdmin();
+    const b = parse(z.object({
+      kind: z.enum(['alert_rule', 'recipe']),
+      row: z.record(z.string(), z.unknown()),
+    }).strict(), raw);
+    return convertLegacyRule(b.kind, b.row);
+  }
+
+  /** AUTO-22: test a rule against one record (match/no-match + actions that would run). */
+  async testWithRecord(id: string, raw: unknown) {
+    await this.requireAdmin();
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
+    const b = parse(z.object({
+      record_id: z.string().regex(/^[0-9a-f-]{36}$/i).nullable().default(null),
+      subject: z.record(z.string(), z.unknown()).default({}),
+    }).strict(), raw ?? {});
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT automation_test_with_record(${id}::uuid, ${b.record_id}::uuid,
+        ${JSON.stringify(b.subject)}::jsonb) AS j`))[0]!.j;
+  }
+
+  /** AUTO-13: the six chain packs with live readiness. */
+  async chainPacks() {
+    await this.requireAdmin();
+    const packs = [];
+    for (const pack of CHAIN_PACKS) {
+      const readiness = (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+        SELECT automation_chain_pack_readiness(${JSON.stringify(pack)}::jsonb) AS j`))[0]!.j;
+      packs.push({ ...pack, readiness });
+    }
+    return { packs };
+  }
+
+  private chainPackParams(raw: unknown) {
+    const b = parse(z.object({
+      pack_id: z.string().min(1).max(80),
+      instance_code: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/),
+      source_register: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/).nullable().default(null),
+      target_register: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/).nullable().default(null),
+      link_field: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/).nullable().default(null),
+      enabled_on_apply: z.boolean().default(false),
+      reason: reason.optional(),
+    }).strict(), raw);
+    const pack = chainPackById(b.pack_id);
+    if (!pack) {
+      throw problems.validation([{ path: '/pack_id', code: 'invalid', message: 'A known chain pack id.' }]);
+    }
+    return { b, pack, flows: buildChainPackFlows(pack, b) };
+  }
+
+  /** AUTO-13 preview on live data: readiness + exactly the flows activation creates; writes nothing. */
+  async chainPackPreview(raw: unknown) {
+    await this.requireAdmin();
+    const { b, pack, flows } = this.chainPackParams(raw);
+    const readiness = (await this.db.tx.$queryRaw<{ j: { ready: boolean; missing: unknown[] } }[]>(Prisma.sql`
+      SELECT automation_chain_pack_readiness(${JSON.stringify(pack)}::jsonb) AS j`))[0]!.j;
+    // AUTO-13 readiness also names a create link that is not declared from
+    // the picked target register to the picked source register.
+    const missing = [...(readiness.missing ?? [])];
+    for (const flow of flows) {
+      for (const a of flow.actions as Record<string, unknown>[]) {
+        if (a.type !== 'create') continue;
+        if (typeof a.register_key !== 'string' || !a.register_key) {
+          missing.push({ kind: 'target_register', key: pack.id });
+        } else if (typeof a.link_field === 'string' && b.source_register) {
+          const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
+            SELECT EXISTS (SELECT 1 FROM register_links l
+              WHERE l.register_key = ${a.register_key} AND l.field_code = ${a.link_field}
+                AND l.target_register = ${b.source_register}) AS ok`);
+          if (!rows[0]?.ok) missing.push({ kind: 'link', key: a.link_field });
+        }
+      }
+    }
+    return { pack_id: pack.id, readiness: { ...readiness, ready: missing.length === 0, missing }, flows };
+  }
+
+  /** AUTO-13 activate/deactivate: create missing flows as ordinary rules,
+   * then flip them in one audited SQL door that stores the previous state
+   * so deactivation restores it exactly. */
+  async chainPackSetActive(raw: unknown, active: boolean) {
+    await this.requireAdmin();
+    const { b, pack, flows } = this.chainPackParams(raw);
+    if (!b.reason) {
+      throw problems.validation([{ path: '/reason', code: 'required', message: 'A reason is required.' }]);
+    }
+    if (active) {
+      for (const flow of flows) {
+        const existing = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT id::text AS id FROM automation_flows WHERE code = ${flow.code}`);
+        if (existing.length === 0) {
+          await this.db.tx.$queryRaw(Prisma.sql`
+            SELECT admin_automation_flow_save(${JSON.stringify(flow)}::jsonb, ${b.reason}::text,
+              ${null}::uuid, ${null}::int) AS j`);
+        }
+      }
+    }
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT automation_chain_pack_set_active(${pack.id}::text,
+        ${JSON.stringify(flows.map((f) => f.code))}::jsonb, ${active}::boolean,
+        ${b.reason}::text, ${JSON.stringify(pack.required_switches)}::jsonb) AS j`))[0]!.j;
   }
 
   /**
@@ -348,8 +536,15 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
     for (const rows of byRule.values()) {
       const first = rows[0]!;
       let targets = rows;
-      if (first.conditions && typeof first.trigger.register_key !== 'string') targets = [];
-      else if (first.conditions) {
+      if (first.conditions && (typeof first.trigger.register_key !== 'string'
+          || JSON.stringify(first.conditions).includes('subject.'))) {
+        const kept = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT r.id::text AS id FROM register_records r
+          WHERE r.id = ANY(${targets.filter((t) => t.target_kind === 'record').map((t) => t.target)}::uuid[])
+            AND automation_flow_conditions_match(${first.rule_id}::uuid, r.id)`);
+        const keep = new Set(kept.map((k) => k.id));
+        targets = targets.filter((t) => t.target_kind !== 'record' || keep.has(t.target));
+      } else if (first.conditions) {
         const where = await this.filters.compileSystem(`register-${String(first.trigger.register_key)}`, first.conditions);
         if (where) {
           const kept = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -361,6 +556,10 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
       }
       for (const t of targets) {
         total += Number((await tx.$queryRaw<{ n: number }[]>`SELECT automation_flow_fire(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS n`)[0]?.n ?? 0);
+        // AUTO-12 (999608): task_create/task_complete of the fired rule.
+        const taskRun = await tx.$queryRaw<{ j: { done?: number } }[]>(
+          Prisma.sql`SELECT automation_flow_task_actions(${t.rule_id}::uuid, ${t.period_key}::text, ${t.target}::text) AS j`);
+        total += Number(taskRun[0]?.j?.done ?? 0);
       }
       if (targets.length > 0) {
         for (const a of first.actions) {
@@ -370,6 +569,9 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> {
         }
       }
     }
+    // AUTO-12 (999608): event-trigger fires execute their task actions here.
+    const taskDrain = await tx.$queryRaw<{ j: { done?: number } }[]>`SELECT automation_flow_task_actions_drain() AS j`;
+    total += Number(taskDrain[0]?.j?.done ?? 0);
     return total;
   }
 

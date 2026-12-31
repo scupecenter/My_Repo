@@ -7,7 +7,7 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { OmMetricsService } from '../om/om-metrics.service';
 
-/** O&M metrics (999652, PR6): Uptime/MTTR/MTBF/SLA/DLP aging reports. Off by default. */
+/** O&M metrics (202612311202, PR6): Uptime/MTTR/MTBF/SLA/DLP aging reports. Off by default. */
 @Controller()
 export class OmMetricsController {
   constructor(private readonly svc: OmMetricsService) {}

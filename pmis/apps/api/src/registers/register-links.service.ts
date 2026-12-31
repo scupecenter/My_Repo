@@ -15,7 +15,8 @@ const linkBody = z.object({
   from_register: key, field: key, to_register: key,
   enforce: z.boolean().optional(), same_site: z.boolean().optional(), enabled: z.boolean().optional(),
   // 0.15.9580: the ERP columns of the catalogue (optional; a 0713 body stays valid).
-  link_type: z.enum(['one_many', 'many_one', 'parent_child']).nullable().optional(),
+  link_type: z.enum(['one_many', 'many_one', 'parent_child', 'references', 'belongs_to', 'issued_under', 'supplied_by', 'assigned_to', 'located_at', 'supersedes', 'corrects', 'covered_by']).nullable().optional(),
+  target_kind: key.nullable().optional(),
   erp_entity: z.string().trim().min(1).max(120).nullable().optional(),
   erp_relation: z.string().trim().min(1).max(120).nullable().optional(),
   direction: z.enum(['in', 'out', 'both']).optional(),
@@ -55,6 +56,30 @@ export class RegisterLinksService extends DoorService {
     const out = await this.door(Prisma.sql`SELECT register_link_enforce_check(${r.data}::text, ${f.data}::text) AS r`);
     if (!out || Object.keys(out).length === 0) throw problems.notFound();
     return out;
+  }
+
+  /** REL-18 (999629): unresolved reference values with exact-code candidates. */
+  async mappingQueue(): Promise<Json> {
+    await this.access.requireAdmin('settings', 'view');
+    return this.door(Prisma.sql`SELECT rel_link_mapping_queue(100) AS r`);
+  }
+
+  /** REL-18 (999630): apply one admin-chosen mapping for an exact value. */
+  async mappingApply(raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({
+      register: key, field: key,
+      value: z.string().trim().min(1).max(500),
+      target: z.string().uuid(),
+      reason: z.string().trim().min(3).max(500),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT rel_link_mapping_apply_json(${b.register}::text, ${b.field}::text, ${b.value}::text, ${b.target}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /** REL-18 (999629): re-run the orphan-free enforce switch after mapping. */
+  async reenforce(): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
+    return this.door(Prisma.sql`SELECT rel_register_links_reenforce() AS r`);
   }
 
   async save(ifMatch: string | undefined, raw: unknown): Promise<Json> {
