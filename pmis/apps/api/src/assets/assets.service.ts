@@ -314,6 +314,46 @@ export class AssetsService {
       ${id}::uuid, ${b.metric}::text, ${b.value}::numeric, ${b.reason}::text) AS j`);
   }
 
+
+  // ---- FEAT-19: software versions, support end and configuration backup ----
+  async assetSoftware(auth: AuthContext) {
+    await this.requireGrant(auth, 'view');
+    return this.one(Prisma.sql`SELECT asset_software_dashboard_json() AS j`);
+  }
+  private softwareBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  async softwareCatalogueSave(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const [payload, reason] = this.softwareBody(raw);
+    return this.one(Prisma.sql`SELECT software_catalogue_save(
+      ${payload}::jsonb, ${reason}::text) AS j`);
+  }
+  async assetSoftwareAssign(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const [payload, reason] = this.softwareBody(raw);
+    return this.one(Prisma.sql`SELECT asset_software_assign(
+      ${payload}::jsonb, ${reason}::text) AS j`);
+  }
+  async assetConfigSave(auth: AuthContext, id: string, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    this.assertUuid(id);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.one(Prisma.sql`SELECT asset_config_save(
+      ${JSON.stringify({ ...payload, asset_id: id })}::jsonb, ${String(reason)}::text) AS j`);
+  }
+  async supportContractAssetLink(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const [payload, reason] = this.softwareBody(raw);
+    return this.one(Prisma.sql`SELECT support_contract_asset_link(
+      ${payload}::jsonb, ${reason}::text) AS j`);
+  }
+
   async disposalList(auth: AuthContext) {
     await this.requireGrant(auth, 'view');
     return this.one(Prisma.sql`SELECT asset_disposal_list_json() AS j`);

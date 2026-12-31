@@ -113,6 +113,29 @@ export class AssetsController {
     return this.svc.completePmPlan(auth, id, body);
   }
 
+  // FEAT-19 software compliance and configuration backup
+  @Get('software')
+  assetSoftware(@Auth() auth: AuthContext) { return this.svc.assetSoftware(auth); }
+  @HttpCode(200)
+  @Post('software/catalogue')
+  softwareCatalogue(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.softwareCatalogueSave(auth, body);
+  }
+  @HttpCode(200)
+  @Post('software/assign')
+  assetSoftwareAssign(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.assetSoftwareAssign(auth, body);
+  }
+  @HttpCode(200)
+  @Post('software/support-contract-assets')
+  supportContractAsset(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.supportContractAssetLink(auth, body);
+  }
+  @HttpCode(200)
+  @Post(':id/configs')
+  assetConfig(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.svc.assetConfigSave(auth, id, body); }
+
   @Get('disposal-requests')
   disposalList(@Auth() auth: AuthContext) {
     return this.svc.disposalList(auth);

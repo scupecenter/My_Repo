@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "feat19": {"title": "Software compliance and configuration backup", "kpi_line": "On approved version {{approved}}% · out of support {{out}} · radar 90/180/365: {{r90}}/{{r180}}/{{r365}}", "support_end": "support end", "radar": "radar days", "assets": "assets", "approved": "approved", "unapproved": "unapproved", "vendor": "Vendor", "model": "Model", "version": "Version", "status": "Status", "save_catalogue": "Save catalogue version", "asset_id": "Asset id", "catalogue_id": "Catalogue id", "assign": "Assign to asset", "configuration": "Configuration", "file_name": "File name", "hash": "Hash", "network_change": "Approved network change ref", "save_config": "Save config backup"}
 }

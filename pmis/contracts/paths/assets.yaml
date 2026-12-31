@@ -300,3 +300,40 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /assets/software:
+    get:
+      operationId: getAssetSoftware
+      summary: FEAT-19 software compliance, support radar, configs, jobs and KPI
+      responses:
+        '200': { description: Software compliance dashboard. }
+# arc20-order: 2681
+  /assets/software/catalogue:
+    post:
+      operationId: saveSoftwareCatalogue
+      summary: FEAT-19 save a catalogue version; unsupported lists assets and opens one planned job per site
+      responses:
+        '200': { description: Catalogue version with assets and planned jobs. }
+# arc20-order: 2682
+  /assets/software/assign:
+    post:
+      operationId: assignAssetSoftware
+      summary: FEAT-19 assign a version to an asset; unapproved opens a work order
+      responses:
+        '200': { description: Assignment with approval verdict. }
+# arc20-order: 2683
+  /assets/{id}/configs:
+    post:
+      operationId: saveAssetConfig
+      summary: FEAT-19 configuration backup with difference; change outside approved network change alerts
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Saved config backup with difference. }
+# arc20-order: 2684
+  /assets/software/support-contract-assets:
+    post:
+      operationId: linkSupportContractAsset
+      summary: FEAT-19 link a vendor support contract to an asset
+      responses:
+        '200': { description: Linked contract and asset. }
