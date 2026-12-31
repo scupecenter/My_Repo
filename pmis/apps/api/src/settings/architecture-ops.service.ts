@@ -1,5 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createHash, createHmac } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { strToU8, zipSync } from 'fflate';
 import { hostname } from 'node:os';
 import { connect as tlsConnect } from 'node:tls';
 import { Prisma } from '../generated/prisma/client';
@@ -18,7 +21,7 @@ import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { siemAuthHeaders, siemCaProblem } from './siem-presets';
-import { containsPrivateKeyMaterial, isCacheGroup, pseudonymFor, siemLagExceeded, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
+import { containsPrivateKeyMaterial, isCacheGroup, siemLagExceeded, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -100,6 +103,14 @@ export class ArchitectureOpsService extends TickingJobService {
     this.tickCount += 1;
     void this.heartbeat().catch((e: unknown) => { this.log.error(`worker heartbeat failed: ${e instanceof Error ? e.message : String(e)}`); });
     void this.cachePoll().catch((e: unknown) => { this.log.error(`cache poll failed: ${e instanceof Error ? e.message : String(e)}`); });
+    if (!this.config.jobsEnabled) {
+      // CORE-13: the API watches the worker. 3 missed 30 s beats raise
+      // the admin alert; after 5 minutes stale one API process takes
+      // over governance dispatch + SIEM drain through the advisory lock.
+      void this.workerWatch().catch((e: unknown) => {
+        this.log.error(`worker watch failed: ${e instanceof Error ? e.message : String(e)}`);
+      });
+    }
     if (this.config.jobsEnabled) {
       // CORE-09: drain every 30 s tick, so a failed sign-in reaches the
       // receiver within 60 seconds; governance dispatch stays every 60 s.
@@ -113,6 +124,20 @@ export class ArchitectureOpsService extends TickingJobService {
           });
       }
     }
+  }
+
+  async workerWatch(): Promise<Json> {
+    const stale = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT worker_stale_check() AS r`);
+    const claim = await this.door.rows<{ r: { claimed: boolean } }>(
+      Prisma.sql`SELECT worker_takeover_claim() AS r`);
+    let tookOver = false;
+    if (claim[0]?.r.claimed) {
+      tookOver = true;
+      this.log.warn('worker stale over 5 minutes: API takeover of governance dispatch + SIEM drain');
+      await this.door.rows(Prisma.sql`SELECT plc_governance_dispatch(100) AS r`);
+      await this.siemDrain();
+    }
+    return { ...(stale[0]?.r ?? {}), took_over: tookOver };
   }
 
   private async requireAdmin(): Promise<void> {
@@ -354,28 +379,46 @@ export class ArchitectureOpsService extends TickingJobService {
     return rows[0]?.r ?? {};
   }
 
-  /** Approve/run/finish a request. Erase anonymises the mapped identity
-   * columns with a stable pseudonym; the audit chain is never touched. */
+  /** Approve/reject via the state-machine door; running/done execute for
+   * real: erase walks personal_data_map in dsr_execute, access writes a
+   * ZIP through the durable export job. Nothing is marked done here. */
   async dsrTransition(auth: AuthContext, id: string, raw: unknown): Promise<Json> {
     await this.requireAdmin();
     await this.stepUp.require(auth);
     const b = parse(dsrTransitionBody, raw);
-    let exportSha: string | null = null;
-    if (b.state === 'done') {
-      const list = await this.dsrList();
-      const items = (list.items as Json[] | undefined) ?? [];
-      const req = items.find((i) => i.id === id);
-      if (req?.kind === 'erase' && req.subject_user_id) {
-        const pseudo = pseudonymFor(createHmac('sha256', 'dsar').update(String(req.subject_user_id)).digest('hex'));
-        await this.door.rows(Prisma.sql`
-          UPDATE users SET email = ${pseudo}, full_name = 'Anonymised subject'
-           WHERE id = ${String(req.subject_user_id)}::uuid`);
-      }
-      exportSha = createHash('sha256').update(JSON.stringify(req ?? { id })).digest('hex');
+    if (b.state === 'approved' || b.state === 'rejected') {
+      const rows = await this.door.rows<{ r: Json }>(Prisma.sql`
+        SELECT dsr_transition(${id}::uuid, ${b.state}::text, ${auth.user.id}::uuid, NULL::text, NULL::text) AS r`);
+      return rows[0]?.r ?? {};
     }
-    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`
-      SELECT dsr_transition(${id}::uuid, ${b.state}::text, ${auth.user.id}::uuid, NULL::text, ${exportSha}::text) AS r`);
-    return rows[0]?.r ?? {};
+    const list = await this.dsrList();
+    const req = ((list.items as Json[] | undefined) ?? []).find((i) => i.id === id);
+    if (!req) throw problems.notFound('Data subject request not found.');
+    if (req.kind !== 'access') {
+      const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT dsr_execute(${id}::uuid) AS r`);
+      return rows[0]?.r ?? {};
+    }
+    const begun = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT dsr_export_begin(${id}::uuid) AS r`);
+    const job = begun[0]?.r ?? {};
+    const jobId = String(job.job_id ?? '');
+    try {
+      const zip = zipSync({
+        'request.json': strToU8(JSON.stringify(job.request ?? {}, null, 2)),
+        'data.json': strToU8(JSON.stringify(job.data ?? {}, null, 2)),
+      }, { level: 6 });
+      const dir = join(this.config.storage.localDir, 'privacy-exports');
+      await mkdir(dir, { recursive: true });
+      const file = join(dir, `${id}.zip`);
+      await writeFile(file, zip, { mode: 0o600 });
+      const sha = createHash('sha256').update(zip).digest('hex');
+      const done = await this.door.rows<{ r: Json }>(Prisma.sql`
+        SELECT dsr_export_complete(${jobId}::uuid, ${file}::text, ${sha}::text) AS r`);
+      return done[0]?.r ?? {};
+    } catch (e) {
+      const failed = await this.door.rows<{ r: Json }>(Prisma.sql`
+        SELECT dsr_export_fail(${jobId}::uuid, ${e instanceof Error ? e.message : 'export failed'}::text) AS r`);
+      return failed[0]?.r ?? {};
+    }
   }
 
   async partitionMaintain(auth: AuthContext): Promise<Json> {

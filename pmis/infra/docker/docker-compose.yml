@@ -98,10 +98,13 @@ services:
       - storage:/var/lib/sham/storage
       - anchors:/var/lib/sham/log-anchors
     healthcheck:
-      test: ["CMD", "node", "-e", "process.exit(0)"]
+      # CORE-13: healthy only while this host's worker heartbeat row is
+      # fresh (3 missed 30 s beats = unhealthy), never a dummy exit 0.
+      test: ["CMD", "node", "-e", "const {Client}=require('pg');const os=require('node:os');const c=new Client({connectionString:process.env.DATABASE_URL});c.connect().then(()=>c.query(\"SELECT 1 FROM worker_instances WHERE host=$1 AND role IN ('worker','all') AND last_seen>=now()-interval '90 seconds'\",[os.hostname()])).then(r=>c.end().then(()=>process.exit(r.rowCount?0:1))).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 60s
 
   collector:
     # INT-10/REL-22: SNMP/syslog collector (same image, worker role, single replica).
