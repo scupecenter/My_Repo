@@ -10,6 +10,7 @@ import { useHealthCheckSettings, useSaveHealthCheckSettings, useReleaseSigningSe
 import { Tip } from '@/components/Tip';
 import { fmtDateTime } from '@/lib/time';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
+import { useGovernanceDispatch, useOpsHealth, usePartitionMaintain, useReplication } from '@/api/systemHealthOps';
 
 const TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', degraded: 'bg-warnSoft text-warnText', down: 'bg-dangerSoft text-dangerText' };
 const toneOf = (v: string): string => (v === 'ok' ? TONE.ok : v === 'down' || v === 'failing' || v === 'broken' ? TONE.down : v === 'unknown' || v === 'disabled' ? 'bg-card2 text-mute' : TONE.degraded);
@@ -91,6 +92,7 @@ export function SystemHealth() {
           </div>
         )}
       </div>
+      <OpsCards />
       <HealthCheckSettingsSlice />
       <ReleaseSigningSlice />
     </section>
@@ -192,6 +194,77 @@ function ReleaseSigningSlice() {
         onSubmit={(reason) => save.mutate({ mode: row.mode, key_custody: 'offline_vault', rotation_days: row.rotation_days, public_key_fingerprint: row.public_key_fingerprint, embedded_public_key: row.embedded_public_key, trust_bundle_version: row.trust_bundle_version, active_key_id: row.active_key_id, reason }, { onSuccess: () => { toast(t('health.rs_saved')); setOpen(false); setDraft(null); } })}>
         <p className="text-sm">{t('health.rs_confirm')}</p>
       </FormDialog>
+    </div>
+  );
+}
+
+/** CORE-13: Processes, Queues and Standby cards plus the two maintenance
+ * actions and links to the SIEM and Privacy pages. A stopped worker shows
+ * stale here and raises the admin notice from the API watch. */
+function OpsCards() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'ar' ? 'ar' : 'en';
+  const toast = useToast();
+  const q = useOpsHealth();
+  const repl = useReplication();
+  const dispatch = useGovernanceDispatch();
+  const partition = usePartitionMaintain();
+  if (!q.data) return <div data-testid="ops-cards"><QueryFallback queries={[q]} testid="ops-loading" /></div>;
+  const workers = q.data.workers.items ?? [];
+  const queues = q.data.queues.queues ?? [];
+  const standby = repl.data?.standby ?? q.data.standby;
+  const replication = repl.data?.replication ?? q.data.replication;
+  return (
+    <div className="space-y-3 border-t border-line pt-3" data-testid="ops-cards">
+      <h3 className="font-bold">{t('health.ops_title')}</h3>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-md bg-card2 p-3 text-sm" data-testid="ops-processes">
+          <p className="font-semibold">{t('health.ops_processes')}</p>
+          <p data-testid="ops-worker-alive">
+            <span className={`chip ${q.data.workers.worker_alive ? TONE.ok : TONE.down}`}>
+              {q.data.workers.worker_alive ? t('health.ops_worker_alive') : t('health.ops_worker_stale')}
+            </span>
+          </p>
+          {workers.map((w) => (
+            <p key={`${w.host}-${w.role}-${w.pid}`} className="mt-1 text-xs" data-testid={`ops-worker-${w.role}`}>
+              {w.host} · {w.role} · {w.pid} · {fmtDateTime(w.last_seen, lang)}
+              {w.stale ? ` · ${t('health.ops_stale')}` : ''}
+            </p>
+          ))}
+        </div>
+        <div className="rounded-md bg-card2 p-3 text-sm" data-testid="ops-queues">
+          <p className="font-semibold">{t('health.ops_queues')}</p>
+          {queues.map((row) => (
+            <p key={row.table} className="mt-1 text-xs">{row.table}: {row.rows}</p>
+          ))}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="btn" data-testid="ops-governance-dispatch"
+              disabled={dispatch.isPending}
+              onClick={() => dispatch.mutate(undefined, {
+                onError: (e) => toast(e.problem.detail ?? e.problem.code),
+                onSuccess: () => toast(t('health.ops_dispatched')),
+              })}>{t('health.ops_dispatch')}</button>
+            <button type="button" className="btn" data-testid="ops-partition-maintain"
+              disabled={partition.isPending}
+              onClick={() => partition.mutate(undefined, {
+                onError: (e) => toast(e.problem.detail ?? e.problem.code),
+                onSuccess: () => toast(t('health.ops_partition_done')),
+              })}>{t('health.ops_partition')}</button>
+          </div>
+        </div>
+        <div className="rounded-md bg-card2 p-3 text-sm" data-testid="ops-standby">
+          <p className="font-semibold">{t('health.ops_standby')}</p>
+          <p className="mt-1 text-xs">{standby.enabled ? t('health.ops_standby_on') : t('health.ops_standby_off')}
+            {' · '}{t('health.ops_max_lag', { seconds: standby.max_lag_seconds })}</p>
+          {Object.entries(replication).slice(0, 6).map(([k, v]) => (
+            <p key={k} className="mt-1 text-xs">{k}: {typeof v === 'object' ? JSON.stringify(v) : String(v)}</p>
+          ))}
+        </div>
+      </div>
+      <p className="flex flex-wrap gap-3 text-sm">
+        <a className="underline" data-testid="ops-link-siem" href="/admin/settings/security/siem-export">{t('health.ops_siem')}</a>
+        <a className="underline" data-testid="ops-link-privacy" href="/admin/settings/privacy">{t('health.ops_privacy')}</a>
+      </p>
     </div>
   );
 }

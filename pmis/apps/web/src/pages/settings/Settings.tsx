@@ -139,6 +139,7 @@ import { SsoSettings } from './SsoSettings';
 import { ApiTokens } from './ApiTokens';
 import { ExternalIntegrations } from './ExternalIntegrations';
 import { SiemExportSettings } from './SiemExportSettings';
+import { PrivacyRequestsPage } from './PrivacyRequests';
 import { GithubRepos } from './GithubRepos';
 import { IntegrationGlobalSettings } from './integration/GlobalSettings';
 import { IntegrationLinkPolicies } from './integration/LinkPolicies';
@@ -607,6 +608,7 @@ export function SettingsRoutes() {
       <Route element={<Layout />}>
         <Route index element={<SettingsHomeRedirect />} />
         <Route path="all" element={<SettingsIndex />} />
+        <Route path="privacy" element={<PrivacyRequestsPage />} />
         <Route path="integration" element={<TabFrame tab="integration" />}>
           <Route index element={<Navigate to="global" replace />} />
           <Route path="global" element={<IntegrationGlobalSettings />} />

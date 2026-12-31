@@ -921,8 +921,7 @@
       "reason": "embedded: the PMO allocation screen reads workforce state from GET /pmo/workforce and writes through the wired PUT; this standalone read is the contract door."
     },
     "GET /settings/privacy/requests": {
-      "fate": "api-only",
-      "reason": "operational: personal-data (DSAR) request register door for the System Admin / privacy officer; no Settings screen lists requests, intake and handling run through this audited door."
+      "fate": "ui"
     },
     "GET /settings/project-register-links": {
       "fate": "ui"
@@ -1085,12 +1084,10 @@
       "fate": "ui"
     },
     "GET /settings/system-health/processes": {
-      "fate": "api-only",
-      "reason": "operational: System Admin process diagnostic door; the System health screen reads the public health, mail and job doors, not per-process detail."
+      "fate": "ui"
     },
     "GET /settings/system-health/replication": {
-      "fate": "api-only",
-      "reason": "operational: System Admin replication/standby diagnostic door; no Settings screen reads replication detail, standby operations consume it."
+      "fate": "ui"
     },
     "GET /settings/system-values/engines": {
       "fate": "ui"
@@ -1849,12 +1846,10 @@
       "fate": "ui"
     },
     "POST /settings/privacy/requests": {
-      "fate": "api-only",
-      "reason": "operational: personal-data (DSAR) request intake door with step-up for the System Admin / privacy officer; no Settings screen creates requests."
+      "fate": "ui"
     },
     "POST /settings/privacy/requests/{}/transition": {
-      "fate": "api-only",
-      "reason": "operational: personal-data (DSAR) request transition door with step-up for the System Admin / privacy officer; no Settings screen transitions requests."
+      "fate": "ui"
     },
     "POST /settings/register-links/mapping-apply": {
       "fate": "ui"
@@ -1907,12 +1902,10 @@
       "fate": "ui"
     },
     "POST /settings/system-health/governance-dispatch": {
-      "fate": "api-only",
-      "reason": "operational: governance dispatch maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen dispatches it."
+      "fate": "ui"
     },
     "POST /settings/system-health/partition-maintain": {
-      "fate": "api-only",
-      "reason": "operational: partition maintenance door with step-up, run by System Admin operations / scheduler; no Settings screen runs it."
+      "fate": "ui"
     },
     "POST /settings/system-values/signing-key": {
       "fate": "ui"

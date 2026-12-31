@@ -70,6 +70,22 @@
     "rs_rotation": "أيام التدوير",
     "rs_fingerprint": "بصمة SHA-256 للمفتاح العام",
     "rs_saved": "حُفظ توقيع الإصدار",
-    "rs_confirm": "حفظ حالة توقيع الإصدار العامة؟ يُرفض الوضع الموقّع ما دام المفتاح REPLACE أو الحزمة فارغة."
+    "rs_confirm": "حفظ حالة توقيع الإصدار العامة؟ يُرفض الوضع الموقّع ما دام المفتاح REPLACE أو الحزمة فارغة.",
+    "ops_title": "العمليات",
+    "ops_processes": "العمليات الجارية",
+    "ops_queues": "قوائم الانتظار",
+    "ops_standby": "الاحتياطي",
+    "ops_worker_alive": "العامل يعمل",
+    "ops_worker_stale": "العامل متوقف",
+    "ops_stale": "متوقف",
+    "ops_dispatch": "إرسال قائمة الحوكمة",
+    "ops_dispatched": "تم إرسال قائمة الحوكمة",
+    "ops_partition": "صيانة الأقسام",
+    "ops_partition_done": "تمت صيانة الأقسام",
+    "ops_standby_on": "الاحتياطي مفعّل",
+    "ops_standby_off": "الاحتياطي معطّل",
+    "ops_max_lag": "أقصى تأخر {{seconds}} ثانية",
+    "ops_siem": "تصدير SIEM",
+    "ops_privacy": "طلبات الخصوصية"
   }
 }

@@ -70,6 +70,22 @@
     "rs_rotation": "Rotation days",
     "rs_fingerprint": "Public key SHA-256 fingerprint",
     "rs_saved": "Release signing saved",
-    "rs_confirm": "Save the public release-signing state? Signed mode is refused while the key is REPLACE or the bundle is empty."
+    "rs_confirm": "Save the public release-signing state? Signed mode is refused while the key is REPLACE or the bundle is empty.",
+    "ops_title": "Operations",
+    "ops_processes": "Processes",
+    "ops_queues": "Queues",
+    "ops_standby": "Standby",
+    "ops_worker_alive": "Worker alive",
+    "ops_worker_stale": "Worker stale",
+    "ops_stale": "stale",
+    "ops_dispatch": "Dispatch governance queue",
+    "ops_dispatched": "Governance queue dispatched",
+    "ops_partition": "Maintain partitions",
+    "ops_partition_done": "Partitions maintained",
+    "ops_standby_on": "Standby enabled",
+    "ops_standby_off": "Standby disabled",
+    "ops_max_lag": "max lag {{seconds}}s",
+    "ops_siem": "SIEM export",
+    "ops_privacy": "Privacy requests"
   }
 }
