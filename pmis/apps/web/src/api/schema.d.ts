@@ -57880,6 +57880,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/provider-urls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server-provided provider redirect and webhook URLs (CON-05)
+         * @description System Admin. URLs are built by the server from system.public_url (Settings, environment fallback) under /api/v1 for Teams, Jira, Slack, Zoom, Google Meet, M365 and e-sign; the screen only displays and copies them. OAuth callbacks accept code+state only and redirect back to the integrations card. `Cache-Control: no-store`.
+         */
+        get: operations["getProviderUrls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -189417,6 +189437,30 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProviderUrls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provider URLs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }
