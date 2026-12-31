@@ -580,7 +580,7 @@ describe('the run', () => {
     await settle();
     const runner = won === a ? admin1 : admin2;
     const got = await runner.api.call('get', `/settings/data-reset/requests/${id}`);
-    expect(got.body).toMatchObject({ status: 'files_pending', files: { total: 4, pending: 4, moved: 0 } });
+    expect(got.body, `reset run error: ${got.body.error ?? 'none'}`).toMatchObject({ status: 'files_pending', files: { total: 4, pending: 4, moved: 0 } });
     expect(Number((await q<{ n: string }>(db, 'SELECT count(*) n FROM sites'))[0]!.n)).toBe(0);
     const st = await runner.api.call('get', '/settings/data-reset');
     expect(st.body.can).toMatchObject({ retry_files: true, request: false });
