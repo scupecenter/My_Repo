@@ -650,3 +650,12 @@ DO $$ BEGIN
     EXECUTE 'CREATE TRIGGER zz_automation_settings_changed_scoped AFTER INSERT OR UPDATE OF value OR DELETE ON public.settings_scoped FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg()';
   END IF;
 END $$;
+
+-- CORE-14 (202612312350): re-assert the RLS closure after grants on every
+-- deployment; lexicographic order runs the timestamp before some legacy
+-- folders that create former allow-list tables, this call closes those.
+DO $$ BEGIN
+  IF to_regprocedure('public.core14_rls_sweep()') IS NOT NULL THEN
+    PERFORM public.core14_rls_sweep();
+  END IF;
+END $$;
