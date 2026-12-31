@@ -385,9 +385,9 @@ BEGIN
   -- The wrapped reg_validate is the submit door every register calls as the
   -- app role: it must stay executable by sham_app/pmis_app or every submit
   -- fails permission denied (403). The pre-4178 body stays definer-only.
-  -- Definer submit doors call reg_validate as sham_definer/pmis_definer too:
+  -- Definer submit doors call reg_validate as sham_definer too:
   -- without the grant every register submit fails permission denied (403).
-  FOREACH f IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer'] LOOP
+  FOREACH f IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = f) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.reg_validate(uuid) TO %I', f);
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.reg_validate_pre_4178(uuid) TO %I', f);
@@ -408,8 +408,8 @@ END $$;
 
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, UPDATE ON public.gecol_pr_links TO pmis_reset_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    GRANT SELECT, DELETE ON public.gecol_pr_links TO sham_reset_owner;
   END IF;
 
 END $$;

@@ -104,8 +104,8 @@ BEGIN
       EXECUTE format('REVOKE ALL ON public.om_metric_snapshots FROM %I', r);
     END IF;
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    GRANT SELECT, DELETE ON public.om_metric_snapshots TO pmis_reset_owner;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN
+    GRANT SELECT, DELETE ON public.om_metric_snapshots TO sham_reset_owner;
   END IF;
 END $$;
 
@@ -320,55 +320,39 @@ SELECT 'om_metrics_applied', 'setting', 'om.metrics',
         'Migration 202612311202: O&M Uptime/MTTR/MTBF/SLA compliance/DLP aging with approved formulas and reports; off by default.'
 WHERE NOT EXISTS (SELECT 1 FROM public.audit_log WHERE action = 'om_metrics_applied');
 
--- data_reset classification (union repair): every table this carrier creates
--- has a decision in data_reset_plan() and docs/ops/data-reset.md, patched in
--- place (0361/99965 pattern), never redefined from an old base. Delete tables
--- take the first places in data_reset_core's delete order (children first).
+-- data_reset classification (ARC-03 catalogue rows; data_reset_plan reads
+-- cat_reset_table since 202612282201): every table this carrier creates is
+-- classified here and in docs/ops/data-reset.md.
 DO $$
-DECLARE def text; t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['user_role_assignment_programs'] LOOP
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('''automation_flows''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flows anchor was not found'; END IF;
-      def := replace(def, '''automation_flows''', '''automation_flows'', ''' || t || '''');
-      EXECUTE def;
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('user_role_assignment_programs', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4546 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('program_target_benefits', 'delete', 'sites',
+      'ARRAY[''sites'']', 0, NULL,
+      'Carrier #4546 table: project data, deleted with the sites part');
+    PERFORM public.cat_reset_table_upsert('gecol_pr_links', 'delete', 'gecol',
+      'ARRAY[''gecol'']', 0, NULL,
+      'Carrier #4546 table: project data, deleted with the gecol part');
+    PERFORM public.cat_reset_table_upsert('om_metric_snapshots', 'delete', 'kpi',
+      'ARRAY[''kpi'']', 0, NULL,
+      'Carrier #4546 table: project data, deleted with the kpi part');
+  END IF;
+END $$;
+-- data_reset_core still reads its ord/cascaded arrays from stored text, so
+-- the three delete-classified tables also take the first places in the
+-- delete order beside their cat_reset_table rows (202612310706 pattern;
+-- reviewed exception in catalogue-patch-exceptions.txt).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''om_metric_snapshots''' IN def) = 0 THEN
+    IF position('ord text[] := ARRAY[' IN def) = 0 THEN
+      RAISE EXCEPTION 'data_reset_core: the delete-order anchor was not found';
     END IF;
-  END LOOP;
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''program_target_benefits''' IN def) = 0 THEN
-    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
-    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''program_target_benefits'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
-    EXECUTE def;
-  END IF;
-  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
-  IF position('''program_target_benefits''' IN def) = 0 THEN
-    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
-    def := replace(def, '''task_delay_periods''', '''program_target_benefits'', ''task_delay_periods''');
-    EXECUTE def;
-  END IF;
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''gecol_pr_links''' IN def) = 0 THEN
-    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
-    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''gecol_pr_links'', ''delete'', ''gecol'', ''ARRAY[''''gecol'''']''),');
-    EXECUTE def;
-  END IF;
-  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
-  IF position('''gecol_pr_links''' IN def) = 0 THEN
-    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
-    def := replace(def, '''task_delay_periods''', '''gecol_pr_links'', ''task_delay_periods''');
-    EXECUTE def;
-  END IF;
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''om_metric_snapshots''' IN def) = 0 THEN
-    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
-    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''om_metric_snapshots'', ''delete'', ''kpi'', ''ARRAY[''''kpi'''']''),');
-    EXECUTE def;
-  END IF;
-  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
-  IF position('''om_metric_snapshots''' IN def) = 0 THEN
-    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
-    def := replace(def, '''task_delay_periods''', '''om_metric_snapshots'', ''task_delay_periods''');
+    def := replace(def, 'ord text[] := ARRAY[',
+      'ord text[] := ARRAY[''om_metric_snapshots'', ''gecol_pr_links'', ''program_target_benefits'', ');
     EXECUTE def;
   END IF;
 END $$;

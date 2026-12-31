@@ -529,7 +529,7 @@ BEGIN
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
       EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
@@ -537,8 +537,8 @@ BEGIN
              THEN 'sham_app, pmis_app' ELSE 'pmis_app' END);
     END IF;
   END LOOP;
-  EXECUTE 'GRANT SELECT, DELETE ON public.program_target_benefits TO pmis_reset_owner';
-  EXECUTE 'GRANT SELECT, DELETE ON public.user_role_assignment_programs TO pmis_reset_owner';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN EXECUTE 'GRANT SELECT, DELETE ON public.program_target_benefits TO sham_reset_owner'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.user_role_assignment_programs TO sham_reset_owner'; END IF;
 END $$;
 
 DO $$
