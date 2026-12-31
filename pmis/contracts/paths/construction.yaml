@@ -114,6 +114,7 @@
         '422': {$ref: '#/components/responses/Unprocessable'}
 
 # DOM-26 claims and final account (202612312601)
+# arc20-order: 2680
   /construction/claims-final-account:
     get:
       tags: [contract-lifecycle]
@@ -123,6 +124,7 @@
         '200': { description: The claims and final account pack; enabled=false with empty lists while the construction pack is off. }
         '401': { description: A signed-in user is required. }
         '403': { description: Forbidden by permission. }
+# arc20-order: 2681
   /construction/claims-final-account/action:
     post:
       tags: [contract-lifecycle]

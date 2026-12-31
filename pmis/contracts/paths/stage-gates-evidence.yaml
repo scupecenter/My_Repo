@@ -1,4 +1,4 @@
-# DOM-07 gate evidence per key (202612312604)
+# arc20-order: 2685
   /pmo/stage-gates/evidence:
     get:
       tags: [pmo]

@@ -81,6 +81,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
 
 # DOM-28 incident investigation, CAPA and HSE indicators (202612312602)
+# arc20-order: 2683
   /settings/hse-incident/dashboard:
     get:
       tags: [incident-investigations]
@@ -90,6 +91,7 @@
         '200': { description: The HSE incident dashboard; enabled=false with empty lists while the area is off. }
         '401': { description: A signed-in user is required. }
         '403': { description: Forbidden by permission. }
+# arc20-order: 2684
   /settings/hse-incident/action:
     post:
       tags: [incident-investigations]

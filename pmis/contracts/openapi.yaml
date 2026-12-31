@@ -76653,6 +76653,71 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /construction/claims-final-account:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getClaimsFinalAccount
+      summary: Claims, EOT, delay recovery, HSE, final accounts, deadline notices and contract claim totals
+      responses:
+        '200': { description: The claims and final account pack; enabled=false with empty lists while the construction pack is off. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+  /construction/claims-final-account/action:
+    post:
+      tags: [contract-lifecycle]
+      operationId: claimsFinalAccountAction
+      summary: Approve EOT (time amendment), approve claim (value amendment), submit final account (handover checklist), or run the 14/7/1-day deadline tick
+      responses:
+        '200': { description: Action result. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+        '422': { description: Checklist incomplete or already approved. }
+  /document-engine/route-fates:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineRouteFates
+      summary: Every engine route has a UI caller or is removed; single master import proof
+      responses:
+        '200': { description: Route fates with without_use count. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+  /settings/hse-incident/dashboard:
+    get:
+      tags: [incident-investigations]
+      operationId: getHseIncidentDashboard
+      summary: Investigations, open CAPA, escalations, monthly indicators and paused stop-work
+      responses:
+        '200': { description: The HSE incident dashboard; enabled=false with empty lists while the area is off. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+  /settings/hse-incident/action:
+    post:
+      tags: [incident-investigations]
+      operationId: hseIncidentAction
+      summary: Auto-open investigation, overdue CAPA tick, compute monthly indicators, or PTW stop-work
+      responses:
+        '200': { description: Action result. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+        '422': { description: A named owner or a valid period is required. }
+  /pmo/stage-gates/evidence:
+    get:
+      tags: [pmo]
+      operationId: getGateEvidenceState
+      summary: Required, covered and exact missing evidence keys for one gate and subject
+      responses:
+        '200': { description: Evidence state with missing_keys. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+    post:
+      tags: [pmo]
+      operationId: saveGateEvidence
+      summary: Attach a document to one named evidence key, unique per gate subject key document
+      responses:
+        '200': { description: Saved evidence with remaining missing_keys. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+        '422': { description: evidence_key is required. }
 components:
   securitySchemes:
     cookieAuth:
