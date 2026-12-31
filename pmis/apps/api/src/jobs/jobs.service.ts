@@ -1043,16 +1043,25 @@ Open the app or reply to this email to answer.
 
   private async semanticIngestDocuments(): Promise<number> {
     if (!(await this.jobEnabled('ai_semantic_ingest_documents'))) return 0;
-    const cfgRows = await this.db.tx.$queryRaw<{ c: { features?: Record<string, boolean>; redact?: string[]; provider?: string; providers?: Record<string, { embeddings_model?: string }> } }[]>`SELECT ai_cfg() AS c`;
-    const cfg = cfgRows[0]?.c;
-    if (!cfg?.features?.semantic_index) return 0;
-    const semRows = await this.db.tx.$queryRaw<{ s: { sources?: Record<string, boolean>; chunk_chars?: number; chunk_overlap?: number } }[]>`SELECT ai_semantic_cfg() AS s`;
-    const sem = semRows[0]?.s;
-    if (!sem?.sources?.documents || (sem as { emergency_stop?: boolean }).emergency_stop) return 0;
-    if (!(cfg.providers?.[cfg.provider ?? 'local']?.embeddings_model)) {
-      await this.db.tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'not_configured'::text, ${null}::int, ${null}::timestamptz)`;
-      return 0;
-    }
+    // ai_cfg/ai_semantic_cfg/ai_semantic_mark require a signed session or job
+    // context (CORE-05): the readiness pre-check runs inside this job's own
+    // signed transaction, never on the bare pool connection.
+    const ready = await this.db.client.$transaction(async (tx) => {
+      await this.runs.context(tx, 'ai_semantic_ingest_documents');
+      const cfgRows = await tx.$queryRaw<{ c: { features?: Record<string, boolean>; redact?: string[]; provider?: string; providers?: Record<string, { embeddings_model?: string }> } }[]>`SELECT ai_cfg() AS c`;
+      const cfg = cfgRows[0]?.c;
+      if (!cfg?.features?.semantic_index) return null;
+      const semRows = await tx.$queryRaw<{ s: { sources?: Record<string, boolean>; chunk_chars?: number; chunk_overlap?: number } }[]>`SELECT ai_semantic_cfg() AS s`;
+      const sem = semRows[0]?.s;
+      if (!sem?.sources?.documents || (sem as { emergency_stop?: boolean }).emergency_stop) return null;
+      if (!(cfg.providers?.[cfg.provider ?? 'local']?.embeddings_model)) {
+        await tx.$executeRaw`SELECT ai_semantic_mark('document'::text, 'not_configured'::text, ${null}::int, ${null}::timestamptz)`;
+        return null;
+      }
+      return { cfg, sem };
+    });
+    if (!ready) return 0;
+    const { cfg, sem } = ready;
     const chunkChars = sem.chunk_chars ?? 1200;
     const overlap = sem.chunk_overlap ?? 120;
     const n = await this.runs.run('ai_semantic_ingest_documents', async (tx) => {
