@@ -144,6 +144,7 @@
       tags: [entities]
       operationId: getEntitiesAssetIdDetail
       summary: Asset detail (/entities/asset/{id}/detail)
+      description: "Asset detail (/entities/asset/{id}/detail)"
       parameters:
         - name: id
           in: path
@@ -160,6 +161,7 @@
       tags: [entities]
       operationId: getEntitiesDeleteImpact
       summary: Delete impact (/entities/delete-impact)
+      description: "Delete impact (/entities/delete-impact)"
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -171,6 +173,7 @@
       tags: [entities]
       operationId: getEntitiesEngineParity
       summary: Engine parity (/entities/engine/parity)
+      description: "Engine parity (/entities/engine/parity)"
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -182,6 +185,7 @@
       tags: [entities]
       operationId: postEntitiesEngineMergeStep
       summary: Engine merge step (/entities/engine/merge-step)
+      description: "Engine merge step (/entities/engine/merge-step)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}

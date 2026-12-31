@@ -198,6 +198,34 @@ function identityFromKv(kv: Map<string, string>): TemplateIdentity | null {
 }
 
 /**
+ * The structural checks both verification doors share (v1 local, v2 routed):
+ * the plain `_tpl` aliases are bound to the signed identity (ARCH46-26, so
+ * editing register_key/stream or data_sheet cannot redirect a signed file),
+ * the signed sheet set is exact, and the part checksums are the issued ones.
+ * Null when the structure holds; the invalid verdict otherwise.
+ */
+function structuralVerdict(
+  kv: Map<string, string>, actualSheets: string[], claimed: TemplateIdentity, keyId: string | undefined,
+): IdentityVerdict | null {
+  const aliasScope = [kv.get('register_key') ?? '', kv.get('stream') ?? ''].filter((s) => s !== '');
+  const dataSheet = kv.get('data_sheet') ?? '';
+  if (aliasScope.some((s) => s !== claimed.project_scope)
+    || (dataSheet !== '' && !claimed.sheets.includes(dataSheet))) {
+    return { status: 'invalid', detail: 'The identity rows of this template do not match its signed identity. Download the template again from the system.', key_id: keyId };
+  }
+  const actual = new Set(actualSheets);
+  if (actual.size !== claimed.sheets.length || claimed.sheets.some((s) => !actual.has(s))) {
+    return { status: 'invalid', detail: 'The sheets of this file are not the issued template sheets. Download the template again and fill it without adding, removing or renaming its sheets.', key_id: keyId };
+  }
+  const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort((a, b) => a.localeCompare(b));
+  const signedParts = [...(claimed.parts ?? [])].sort((a, b) => a.localeCompare(b));
+  if (claimedParts.length !== signedParts.length || claimedParts.some((x, i) => x !== signedParts[i])) {
+    return { status: 'invalid', detail: 'The part checksums of this file are not the issued ones. Download the template again from the system.', key_id: keyId };
+  }
+  return null;
+}
+
+/**
  * Verifies an uploaded workbook's identity: the signature must match the claimed identity and the
  * actual sheet set must be the signed one. An unsigned file is `legacy_unsigned` (issued before
  * signing) — the settings decide whether that is still accepted; a present-but-wrong signature is
@@ -229,27 +257,8 @@ export function verifyTemplateIdentity(
     || !claimed.kind || !claimed.source || !claimed.header_checksum || !claimed.sheets.includes('_tpl')) {
     return { status: 'invalid', detail: 'The signed identity of this template is not readable. Download the template again from the system.' };
   }
-  // ARCH46-26: the plain `_tpl` aliases a surface acts on are bound to the signed identity, so
-  // editing register_key/stream (the structure upload's target) or data_sheet (the sheet the
-  // template importer reads) cannot redirect a genuinely signed file to another register or
-  // sheet while its signature still verifies.
-  const aliasScope = [kv.get('register_key') ?? '', kv.get('stream') ?? ''].filter((s) => s !== '');
-  const dataSheet = kv.get('data_sheet') ?? '';
-  if (aliasScope.some((s) => s !== claimed.project_scope)
-    || (dataSheet !== '' && !claimed.sheets.includes(dataSheet))) {
-    return { status: 'invalid', detail: 'The identity rows of this template do not match its signed identity. Download the template again from the system.', key_id: parts[1] };
-  }
-  // The signed sheet set is exact (item 4): adding, removing or renaming a sheet breaks the
-  // identity, so no unsigned sheet can ride beside the issued ones into the importer.
-  const actual = new Set(actualSheets);
-  if (actual.size !== claimed.sheets.length || claimed.sheets.some((s) => !actual.has(s))) {
-    return { status: 'invalid', detail: 'The sheets of this file are not the issued template sheets. Download the template again and fill it without adding, removing or renaming its sheets.', key_id: parts[1] };
-  }
-  const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort((a, b) => a.localeCompare(b));
-  const signedParts = [...(claimed.parts ?? [])].sort((a, b) => a.localeCompare(b));
-  if (claimedParts.length !== signedParts.length || claimedParts.some((x, i) => x !== signedParts[i])) {
-    return { status: 'invalid', detail: 'The part checksums of this file are not the issued ones. Download the template again from the system.', key_id: parts[1] };
-  }
+  const structural = structuralVerdict(kv, actualSheets, claimed, parts[1]);
+  if (structural) return structural;
   const canonical = canonicalIdentity(claimed);
   for (const entry of verifyKeys()) {
     if (entry.id !== parts[1]) continue;
@@ -284,21 +293,8 @@ export async function verifyTemplateIdentityRouted(
     || !claimed.kind || !claimed.source || !claimed.header_checksum || !claimed.sheets.includes('_tpl')) {
     return { status: 'invalid', detail: 'The signed identity of this template is not readable. Download the template again from the system.' };
   }
-  const aliasScope = [kv.get('register_key') ?? '', kv.get('stream') ?? ''].filter((x) => x !== '');
-  const dataSheet = kv.get('data_sheet') ?? '';
-  if (aliasScope.some((x) => x !== claimed.project_scope)
-    || (dataSheet !== '' && !claimed.sheets.includes(dataSheet))) {
-    return { status: 'invalid', detail: 'The identity rows of this template do not match its signed identity. Download the template again from the system.', key_id: parts[1] };
-  }
-  const actual = new Set(actualSheets);
-  if (actual.size !== claimed.sheets.length || claimed.sheets.some((x) => !actual.has(x))) {
-    return { status: 'invalid', detail: 'The sheets of this file are not the issued template sheets. Download the template again and fill it without adding, removing or renaming its sheets.', key_id: parts[1] };
-  }
-  const claimedParts = [...kv.entries()].filter(([k]) => k.startsWith('part:')).map(([k, v]) => `${k.slice(5)}=${v}`).sort((a, b) => a.localeCompare(b));
-  const signedParts = [...(claimed.parts ?? [])].sort((a, b) => a.localeCompare(b));
-  if (claimedParts.length !== signedParts.length || claimedParts.some((x, i) => x !== signedParts[i])) {
-    return { status: 'invalid', detail: 'The part checksums of this file are not the issued ones. Download the template again from the system.', key_id: parts[1] };
-  }
+  const structural = structuralVerdict(kv, actualSheets, claimed, parts[1]);
+  if (structural) return structural;
   let given: Buffer;
   try { given = Buffer.from(parts[3], 'base64url'); } catch { given = Buffer.alloc(0); }
   if (given.length === 0) {

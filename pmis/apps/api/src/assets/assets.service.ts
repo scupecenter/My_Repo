@@ -4,7 +4,7 @@ import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
-import { parse, uuidSchema } from '../common/zod';
+import { calendarDate, parse, uuidSchema } from '../common/zod';
 import {
   auditExcelSurface, authorizeExcelSurface, createExcelWorkbook,
   loadExcelWorkbook, writeExcelWorkbookBuffer,
@@ -16,13 +16,7 @@ import { ASSET_EXCEL_COLUMNS, ASSET_STATUSES, assetTransitionAllowed } from './a
 export const ASSETS_XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-const dateRe = /^\d{4}-\d{2}-\d{2}$/;
-const dateStr = z.string().regex(dateRe, 'Use YYYY-MM-DD.').refine((v) => {
-  const [y, m, d] = v.split('-').map(Number);
-  const dt = new Date(Date.UTC(y!, m! - 1, d!));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d;
-}, 'Use a real calendar date (YYYY-MM-DD).');
-const optDate = dateStr.nullable().optional();
+const optDate = calendarDate.nullable().optional();
 const optUuid = uuidSchema.nullable().optional();
 const optText = (max: number) => z.string().trim().max(max).nullable().optional();
 const money = z.number().finite().min(0).max(999999999999999).nullable().optional();

@@ -15,7 +15,7 @@ export interface AiOperatorLock {
   circuit_open: boolean;
 }
 
-export const AI_OPERATOR_LOCK_DEFAULTS: AiOperatorLock = {
+const AI_OPERATOR_LOCK_DEFAULTS: AiOperatorLock = {
   restricted: false,
   cost_cap_per_day: null,
   circuit_open: false,
@@ -24,7 +24,7 @@ export const AI_OPERATOR_LOCK_DEFAULTS: AiOperatorLock = {
 const COST_CAP_MAX = 1_000_000_000;
 
 /** Validates a stored registry value; anything malformed falls back to the safe default for that field. */
-export function parseAiOperatorLockSettings(raw: unknown): AiOperatorLock {
+function parseAiOperatorLockSettings(raw: unknown): AiOperatorLock {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const cap = r.cost_cap_per_day;
   return {
@@ -63,7 +63,3 @@ export function aiOperatorLock(): AiOperatorLock {
   };
 }
 
-export function resetAiOperatorLock(): void {
-  stored = { ...AI_OPERATOR_LOCK_DEFAULTS };
-  envOverride = { ...AI_OPERATOR_LOCK_DEFAULTS };
-}

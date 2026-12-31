@@ -1092,6 +1092,16 @@ tags:
     description: "ISDP-08 GIS network layer (migration 12308) and Google Maps settings option (migration 9635): project, then network, then site; OpenStreetMap base, Google only with the admin write-only key."
   - name: qr-labels
     description: QR labels for sites, warehouse lots/serials, tools and equipment, vehicles and as-built/deliverables registers (999685, off by default; the token grants nothing by itself).
+  - name: entities
+    description: "Unified entity detail, delete impact and engine parity readings."
+  - name: governance
+    description: "Governance tailoring by hierarchy scope: policy, simulation, authority evaluation and unified decisions."
+  - name: methodology
+    description: "Delivery methodology per project (Waterfall, Scrum, Kanban, Hybrid): effective settings, agile board, ceremonies, linkage and handover."
+  - name: assets
+    description: "Asset register: list, detail, transitions, tree, history, import/export, reconciliation, PM plans, meter readings and disposal."
+  - name: trust
+    description: "Trust seal, key custody and rotation, device and secret wipe, OAuth clients and verifiable credentials."
 paths:
   /portal/workspace:
     get:
@@ -73735,12 +73745,16 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/updater/config:
     get:
+      tags: [settings]
       operationId: updaterRemoteConfig
       summary: Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+      description: "Updater feed config (OFF by default, no secret values; the remote catalog has its own door)"
       responses: { '200': { description: The updater feed config with its fingerprint }, '403': { $ref: '#/components/responses/Forbidden' } }
     put:
+      tags: [settings]
       operationId: saveUpdaterRemoteConfig
       summary: Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
+      description: "Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)"
       requestBody:
         required: true
         content:
@@ -73749,13 +73763,17 @@ paths:
       responses: { '200': { description: The saved config }, '422': { description: 'Refused, including a failed enable probe' } }
   /settings/updater/feed/test:
     post:
+      tags: [settings]
       operationId: updaterFeedTest
       summary: Test update feed (pinned host from Settings, fingerprint-bound)
+      description: "Test update feed (pinned host from Settings, fingerprint-bound)"
       responses: { '200': { description: Feed test result }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/feed/check:
     post:
+      tags: [settings]
       operationId: updaterFeedCheck
       summary: Remote update check (anti-rollback)
+      description: "Remote update check (anti-rollback)"
       requestBody:
         required: true
         content:
@@ -73764,8 +73782,10 @@ paths:
       responses: { '200': { description: Update verdict and feed }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/feed/apply:
     post:
+      tags: [settings]
       operationId: updaterFeedApply
       summary: Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)
+      description: "Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)"
       requestBody:
         required: true
         content:
@@ -73774,11 +73794,14 @@ paths:
       responses: { '200': { description: Approved version and sha256 }, '422': { description: 'Refused, including an unsigned or tampered feed' } }
   /settings/updater/support-link:
     get:
+      tags: [settings]
       operationId: updaterSupportLink
       summary: The validated support-centre link from updater.feed
+      description: "The validated support-centre link from updater.feed"
       responses: { '200': { description: Enabled flag and usable https support link }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/mobile-summary:
     get:
+      tags: [settings]
       operationId: getUpdaterMobileSummary
       summary: Updater/Support Mobile summary (package 34 point 9, read-only whitelist, System Admin)
       description: |
@@ -73811,6 +73834,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/updater/report-center:
     get:
+      tags: [settings]
       operationId: getUpdaterReportCenter
       summary: Updater/Support Report Center aggregate (package 34 point 9, read-only whitelist, System Admin)
       description: |
@@ -73861,36 +73885,50 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/marketplace/remote:
     get:
+      tags: [settings]
       operationId: marketplaceRemoteGet
       summary: Remote catalog config summary (secret presence and fingerprint only)
+      description: "Remote catalog config summary (secret presence and fingerprint only)"
       responses: { '200': { description: Remote catalog config }, '403': { $ref: '#/components/responses/Forbidden' } }
     put:
+      tags: [settings]
       operationId: marketplaceRemoteSave
       summary: Save remote catalog config; enabling probes the catalog in the same save
+      description: "Save remote catalog config; enabling probes the catalog in the same save"
       responses: { '200': { description: Saved config }, '403': { $ref: '#/components/responses/Forbidden' } }
     delete:
+      tags: [settings]
       operationId: marketplaceRemoteDelete
       summary: Full delete of the remote catalog config row
+      description: "Full delete of the remote catalog config row"
       responses: { '200': { description: Deleted }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace/remote/test:
     post:
+      tags: [settings]
       operationId: marketplaceRemoteTest
       summary: Test the remote catalog without enabling it
+      description: "Test the remote catalog without enabling it"
       responses: { '200': { description: Probe result }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace/remote/browse:
     post:
+      tags: [settings]
       operationId: marketplaceRemoteBrowse
       summary: Browse the signed remote catalog, cursor-paged, with update flags
+      description: "Browse the signed remote catalog, cursor-paged, with update flags"
       responses: { '200': { description: Catalog page }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/marketplace/remote/install:
     post:
+      tags: [settings]
       operationId: marketplaceRemoteInstall
       summary: Download, checksum-verify and install one remote catalog package
+      description: "Download, checksum-verify and install one remote catalog package"
       responses: { '200': { description: Installed package }, '403': { $ref: '#/components/responses/Forbidden' } }
   /settings/updater/wipe:
     post:
+      tags: [settings]
       operationId: updaterWipe
       summary: Full delete of the updater feed config
+      description: "Full delete of the updater feed config"
       requestBody:
         required: true
         content:
@@ -74141,6 +74179,7 @@ paths:
       tags: [settings]
       operationId: getSystemHealthProcesses
       summary: Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+      description: "Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)"
       x-db-path: worker_instances_json
       responses:
         '200': {description: The system-health census., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74151,6 +74190,7 @@ paths:
       tags: [settings]
       operationId: getSystemHealthReplication
       summary: Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+      description: "Standby replication lag and slots (System Admin only) (ARC-11, 999643)"
       x-db-path: replication_status_json
       responses:
         '200': {description: Replication status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74161,6 +74201,7 @@ paths:
       tags: [settings]
       operationId: getReleaseSigning
       summary: Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+      description: "Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)"
       x-db-path: admin_save_setting
       responses:
         '200': {description: Release-signing settings and verdict., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74170,6 +74211,7 @@ paths:
       tags: [settings]
       operationId: setReleaseSigning
       summary: Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+      description: "Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)"
       x-step-up: true
       x-db-path: admin_save_setting
       requestBody:
@@ -74184,6 +74226,7 @@ paths:
       tags: [settings]
       operationId: getSiemExport
       summary: SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+      description: "SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)"
       x-db-path: siem_cursor_json
       responses:
         '200': {description: SIEM state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74193,6 +74236,7 @@ paths:
       tags: [settings]
       operationId: setSiemExport
       summary: Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+      description: "Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)"
       x-step-up: true
       x-db-path: admin_save_setting
       requestBody:
@@ -74207,6 +74251,7 @@ paths:
       tags: [settings]
       operationId: listPrivacyRequests
       summary: Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+      description: "Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)"
       x-db-path: dsr_list_json
       responses:
         '200': {description: Requests and map., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -74216,6 +74261,7 @@ paths:
       tags: [settings]
       operationId: createPrivacyRequest
       summary: Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+      description: "Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)"
       x-step-up: true
       x-db-path: dsr_create
       requestBody:
@@ -74230,6 +74276,7 @@ paths:
       tags: [settings]
       operationId: postSettingsPrivacyRequestsIdTransition
       summary: Dsr transition (/settings/privacy/requests/{id}/transition)
+      description: "Dsr transition (/settings/privacy/requests/{id}/transition)"
       parameters:
         - name: id
           in: path
@@ -74248,6 +74295,7 @@ paths:
       tags: [settings]
       operationId: postSettingsSiemExportTest
       summary: Siem test (/settings/siem-export/test)
+      description: "Siem test (/settings/siem-export/test)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74261,6 +74309,7 @@ paths:
       tags: [settings]
       operationId: postSettingsSystemHealthGovernanceDispatch
       summary: Governance dispatch (/settings/system-health/governance-dispatch)
+      description: "Governance dispatch (/settings/system-health/governance-dispatch)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74274,6 +74323,7 @@ paths:
       tags: [settings]
       operationId: postSettingsSystemHealthPartitionMaintain
       summary: Partition maintain (/settings/system-health/partition-maintain)
+      description: "Partition maintain (/settings/system-health/partition-maintain)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74298,6 +74348,7 @@ paths:
       tags: [settings]
       operationId: trustRegisterKey
       summary: Register a trust key by purpose (System Admin)
+      description: "Register a trust key by purpose (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRegisterInput'}}}
@@ -74325,6 +74376,7 @@ paths:
       tags: [settings]
       operationId: trustRevokeKey
       summary: Revoke a trust key (System Admin)
+      description: "Revoke a trust key (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustKeyRevokeInput'}}}
@@ -74338,6 +74390,7 @@ paths:
       tags: [settings]
       operationId: trustCreateOAuthClient
       summary: Create an OAuth service client (System Admin)
+      description: "Create an OAuth service client (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientInput'}}}
@@ -74351,6 +74404,7 @@ paths:
       tags: [settings]
       operationId: trustRevokeOAuthClient
       summary: Revoke an OAuth service client (System Admin)
+      description: "Revoke an OAuth service client (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthClientRevokeInput'}}}
@@ -74364,6 +74418,7 @@ paths:
       tags: [settings]
       operationId: trustOAuthToken
       summary: OAuth client-credentials token
+      description: "OAuth client-credentials token"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTokenInput'}}}
@@ -74377,6 +74432,7 @@ paths:
       tags: [settings]
       operationId: testTrustOAuth
       summary: Live OAuth token-signing test (System Admin)
+      description: "Live OAuth token-signing test (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustOAuthTestInput'}}}
@@ -74390,6 +74446,7 @@ paths:
       tags: [settings]
       operationId: trustRevokeDevice
       summary: Revoke a mobile device (System Admin)
+      description: "Revoke a mobile device (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceRevokeInput'}}}
@@ -74403,6 +74460,7 @@ paths:
       tags: [settings]
       operationId: trustDeviceWipeReport
       summary: Report a revoked device wipe
+      description: "Report a revoked device wipe"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustDeviceWipeReportInput'}}}
@@ -74441,8 +74499,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/seal/setup:
     post:
+      tags: [trust]
       operationId: trustSealSetup
       summary: Create the one screen-passphrase seal vault
+      description: "Create the one screen-passphrase seal vault"
       responses:
         '200': {description: Vault created}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74450,8 +74510,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/seal/unlock:
     post:
+      tags: [trust]
       operationId: trustSealUnlock
       summary: Unlock the seal vault (key held in memory only)
+      description: "Unlock the seal vault (key held in memory only)"
       responses:
         '200': {description: Unlocked}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74459,8 +74521,10 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
   /trust/seal/lock:
     post:
+      tags: [trust]
       operationId: trustSealLock
       summary: Lock the seal vault
+      description: "Lock the seal vault"
       responses:
         '200': {description: Locked}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74471,6 +74535,7 @@ paths:
       tags: [settings]
       operationId: trustSealRewrap
       summary: Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)
+      description: "Re-wrap every stored secret DEK under the current KEK version (ARC-06 rotation, no secret re-entry)"
       requestBody:
         required: true
         content:
@@ -74485,6 +74550,7 @@ paths:
       tags: [settings]
       operationId: wipeTrustSecret
       summary: Wipe a sealed trust secret and deactivate its slice (System Admin)
+      description: "Wipe a sealed trust secret and deactivate its slice (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustSecretWipeInput'}}}
@@ -74498,6 +74564,7 @@ paths:
       tags: [settings]
       operationId: issueTrustVc
       summary: Issue a verifiable credential (System Admin)
+      description: "Issue a verifiable credential (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcIssueInput'}}}
@@ -74511,6 +74578,7 @@ paths:
       tags: [settings]
       operationId: verifyTrustVc
       summary: Verify a verifiable credential
+      description: "Verify a verifiable credential"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcVerifyInput'}}}
@@ -74524,6 +74592,7 @@ paths:
       tags: [settings]
       operationId: testTrustVc
       summary: Live verifiable-credential test (System Admin)
+      description: "Live verifiable-credential test (System Admin)"
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TrustVcTestInput'}}}
@@ -74626,6 +74695,7 @@ paths:
       tags: [settings]
       operationId: settingsSecurityPreflight
       summary: Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
+      description: "Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)"
       responses:
         '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74683,6 +74753,7 @@ paths:
       tags: [entities]
       operationId: getEntitiesAssetIdDetail
       summary: Asset detail (/entities/asset/{id}/detail)
+      description: "Asset detail (/entities/asset/{id}/detail)"
       parameters:
         - name: id
           in: path
@@ -74698,6 +74769,7 @@ paths:
       tags: [entities]
       operationId: getEntitiesDeleteImpact
       summary: Delete impact (/entities/delete-impact)
+      description: "Delete impact (/entities/delete-impact)"
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74708,6 +74780,7 @@ paths:
       tags: [entities]
       operationId: getEntitiesEngineParity
       summary: Engine parity (/entities/engine/parity)
+      description: "Engine parity (/entities/engine/parity)"
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74718,6 +74791,7 @@ paths:
       tags: [settings]
       operationId: getSettingsRegisterLinksMappingQueue
       summary: Mapping queue (/settings/register-links/mapping-queue)
+      description: "Mapping queue (/settings/register-links/mapping-queue)"
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -74728,6 +74802,7 @@ paths:
       tags: [entities]
       operationId: postEntitiesEngineMergeStep
       summary: Engine merge step (/entities/engine/merge-step)
+      description: "Engine merge step (/entities/engine/merge-step)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74741,6 +74816,7 @@ paths:
       tags: [settings]
       operationId: postSettingsRegisterLinksMappingApply
       summary: Mapping apply (/settings/register-links/mapping-apply)
+      description: "Mapping apply (/settings/register-links/mapping-apply)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -74754,6 +74830,7 @@ paths:
       tags: [settings]
       operationId: postSettingsRegisterLinksReenforce
       summary: Reenforce (/settings/register-links/reenforce)
+      description: "Reenforce (/settings/register-links/reenforce)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -75216,6 +75293,7 @@ paths:
       tags: [settings]
       operationId: postSettingsLinkRules
       summary: Save rule (/settings/link-rules)
+      description: "Save rule (/settings/link-rules)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -75229,6 +75307,7 @@ paths:
       tags: [settings]
       operationId: postSettingsLinkRulesConvertChain
       summary: Convert chain (/settings/link-rules/convert-chain)
+      description: "Convert chain (/settings/link-rules/convert-chain)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -76134,18 +76213,6 @@ components:
       required: true
       description: Import batch.
       schema: {type: string, format: uuid}
-    FormId:
-      name: form_id
-      in: path
-      required: true
-      description: Generated form.
-      schema: {type: string, format: uuid}
-    FormKindPath:
-      name: form_kind
-      in: path
-      required: true
-      description: Form kind.
-      schema: {$ref: '#/components/schemas/FormKind'}
     SequenceKey:
       name: sequence_key
       in: path
@@ -84689,15 +84756,6 @@ components:
         chain_seq: { type: [integer, 'null'], format: int64, description: 'Position in the hash chain (null only for a row that bypassed sealing).' }
 
     # ---------------------------------------------------------- settings
-    Setting:
-      type: object
-      required: [key, value]
-      properties:
-        key: { type: string, examples: [require_mfa, stepup_max_age_seconds, geofence_radius_m, parallel_run_start, legacy_master_import_until] }
-        value: {}
-        description: { type: [string, 'null'] }
-        updated_by: { $ref: '#/components/schemas/UserRef' }
-        updated_at: { type: string, format: date-time }
     SlaStartEvent:
       type: string
       minLength: 1
@@ -98835,116 +98893,6 @@ components:
         published_version: { type: integer }
         affected_open_tasks: { type: integer, description: 'For the confirmation dialog; approved tasks are never touched.' }
     # ---------------------------------------------------------- generated forms
-    FormLine:
-      type: object
-      required: [item_id, qty]
-      properties:
-        item_id: { type: string, format: uuid }
-        description: { type: string }
-        uom: { type: string }
-        qty_approved: { type: [number, 'null'] }
-        qty: { type: number, description: 'Dispatched (DN) or returned (RN) quantity.' }
-        serials: { type: array, items: { type: string } }
-        remarks: { type: [string, 'null'] }
-    GeneratedFormFields:
-      type: object
-      properties:
-        contractor_id: { type: [string, 'null'], format: uuid }
-        po_wo_ref: { type: [string, 'null'] }
-        warehouse: { type: [string, 'null'] }
-        lines: { type: array, items: { $ref: '#/components/schemas/FormLine' }, description: 'DN and RN. Only lines with a quantity are printed.' }
-        blank_rows: { type: integer, minimum: 0, description: 'Defaults to the form template setting.' }
-        reference_form_id: { type: [string, 'null'], format: uuid, description: 'FAC references its PAC; filled automatically when omitted.' }
-        notes: { type: [string, 'null'] }
-    GeneratedFormInput:
-      allOf:
-        - $ref: '#/components/schemas/GeneratedFormFields'
-        - type: object
-          required: [form_kind, site_id]
-          properties:
-            form_kind: { $ref: '#/components/schemas/FormKind' }
-            site_id: { type: string, format: uuid }
-    GeneratedFormPatch:
-      allOf:
-        - $ref: '#/components/schemas/GeneratedFormFields'
-        - type: object
-          minProperties: 1
-    GeneratedForm:
-      allOf:
-        - $ref: '#/components/schemas/GeneratedFormFields'
-        - type: object
-          required: [id, form_kind, site_id, site_code, status, version]
-          properties:
-            id: { type: string, format: uuid }
-            form_kind: { $ref: '#/components/schemas/FormKind' }
-            site_id: { type: string, format: uuid }
-            site_code: { type: string }
-            region_id: { $ref: '#/components/schemas/RegionId' }
-            status: { type: string, enum: [prepared, generated, voided] }
-            number: { type: [string, 'null'], examples: ['DN-CW-TR-2026-0001'] }
-            template_version: { type: [integer, 'null'] }
-            contractor: { $ref: '#/components/schemas/ExternalPartyRef' }
-            boq_lines: { type: array, items: { $ref: '#/components/schemas/FormLine' }, description: 'PAC only: net quantities on site (DN minus RN).' }
-            snags: { type: array, items: { $ref: '#/components/schemas/Snag' }, description: 'PAC and snag list.' }
-            signatories:
-              type: array
-              description: Names and positions from the Responsibility Matrix. Signatures stay blank.
-              items:
-                type: object
-                properties:
-                  label: { type: string }
-                  user: { $ref: '#/components/schemas/UserRef' }
-                  position: { type: [string, 'null'] }
-            guard:
-              type: object
-              description: Why generation is blocked, if it is.
-              properties:
-                can_generate: { type: boolean }
-                open_snag_count: { type: integer }
-                code: { oneOf: [{ $ref: '#/components/schemas/ErrorCode' }, { type: 'null' }] }
-            qr_url: { type: [string, 'null'] }
-            pdf_file_id: { type: [string, 'null'], format: uuid }
-            slot_id: { type: [string, 'null'], format: uuid, description: 'Slot that receives the signed scan.' }
-            generated_at: { type: [string, 'null'], format: date-time }
-            generated_by: { $ref: '#/components/schemas/UserRef' }
-            voided_at: { type: [string, 'null'], format: date-time }
-            void_reason: { type: [string, 'null'] }
-            replaced_by_id: { type: [string, 'null'], format: uuid }
-            replaces_id: { type: [string, 'null'], format: uuid }
-            stock_movement_id: { type: [string, 'null'], format: uuid }
-            version: { type: integer }
-    VoidFormRequest:
-      allOf:
-        - $ref: '#/components/schemas/WithReason'
-        - type: object
-          properties:
-            reissue: { type: boolean, default: false, description: 'Also generate a replacement with a new number from the same data.' }
-    VoidFormResult:
-      type: object
-      required: [voided]
-      properties:
-        voided: { $ref: '#/components/schemas/GeneratedForm' }
-        reissued: { oneOf: [{ $ref: '#/components/schemas/GeneratedForm' }, { type: 'null' }] }
-    FormTemplate:
-      type: object
-      required: [form_kind, current_version, versions]
-      properties:
-        form_kind: { $ref: '#/components/schemas/FormKind' }
-        name_en: { type: string }
-        current_version: { type: integer }
-        blank_rows_default: { type: integer }
-        placeholders: { type: array, items: { type: string }, description: 'Bindings the HTML template may use.' }
-        versions:
-          type: array
-          items:
-            type: object
-            required: [version, uploaded_at]
-            properties:
-              version: { type: integer }
-              uploaded_at: { type: string, format: date-time }
-              uploaded_by: { $ref: '#/components/schemas/UserRef' }
-              reason: { type: [string, 'null'] }
-              file_id: { type: string, format: uuid }
     NumberSequence:
       type: object
       required: [key, pattern, reset, next_value, version]
@@ -101537,14 +101485,6 @@ components:
         category: {type: string}
         blocker_reason: {type: [string, 'null']}
         open_blocking_tasks: {type: integer}
-    NotificationPreference:
-      type: object
-      required: [kind, in_app, email]
-      properties:
-        kind: { $ref: '#/components/schemas/NotificationKind' }
-        in_app: { type: boolean }
-        email: { type: boolean }
-        locked: { type: boolean, description: 'true = mandatory for security or workflow; cannot be switched off.' }
     SystemLogEntry:
       type: object
       required: [id, at, level, source, message]
@@ -101606,68 +101546,6 @@ components:
         weight_group: { type: [string, 'null'] }
         task_weight_sum: { type: [number, 'null'], description: '0.15.10570: sum of the weights of its counting tasks, shown next to the milestone weight.' }
         task_weight_tasks: { type: [integer, 'null'] }
-    MilestonePipeline:
-      type: object
-      required: [meta, nodes]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        nodes: { type: array, items: { $ref: '#/components/schemas/MilestonePipelineNode' } }
-    RegionKpi:
-      type: object
-      required: [region_id, sites_total, completed, in_progress, late, progress_pct]
-      properties:
-        region_id: { $ref: '#/components/schemas/RegionId' }
-        region_name: { type: string }
-        sites_total: { type: integer }
-        completed: { type: integer }
-        in_progress: { type: integer }
-        late: { type: integer }
-        no_holder: { type: integer, description: 'Tasks with no eligible holder.' }
-        progress_pct: { type: number }
-        health_score: { type: [number, 'null'] }
-        site_health: { type: [string, 'null'], enum: [green, amber, red, 'null'], description: '0.15.4918. The worst site health of the region (the same health the sites board shows; null while every site-health context is off).' }
-        by_milestone: { type: object, additionalProperties: { type: integer }, description: 'Sites that reached each milestone, by code.' }
-        by_milestone_detail: { type: object, additionalProperties: { type: object, properties: { done: { type: integer }, counts_in_weight: { type: boolean }, weight_value: { type: [number, 'null'] }, weight_group: { type: [string, 'null'] }, task_weight_sum: { type: [number, 'null'] }, task_weight_tasks: { type: [integer, 'null'] } } }, description: '0.15.10570: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights.' }
-    KpiByRegion:
-      type: object
-      required: [meta, items]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        items: { type: array, items: { $ref: '#/components/schemas/RegionKpi' } }
-    DelayAttributionRow:
-      type: object
-      required: [party, late_tasks, late_working_days, share_pct]
-      properties:
-        party: { type: string, description: 'Responsible party (for example A&T Global, GECOL, HLC, Workspace CW).' }
-        external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
-        late_tasks: { type: integer }
-        late_working_days: { type: integer }
-        share_pct: { type: number }
-    DelayAttribution:
-      type: object
-      required: [meta, items]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        items: { type: array, items: { $ref: '#/components/schemas/DelayAttributionRow' } }
-    HealthIndex:
-      type: object
-      required: [meta, score, band, components]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        score: { type: number, minimum: 0, maximum: 100 }
-        band: { type: string, enum: [green, amber, red] }
-        components:
-          type: array
-          items:
-            type: object
-            required: [code, name_en, weight, value, contribution]
-            properties:
-              code: { type: string }
-              name_en: { type: string }
-              weight: { type: number }
-              value: { type: number }
-              contribution: { type: number }
-        by_region: { type: array, items: { type: object, properties: { region_id: { $ref: '#/components/schemas/RegionId' }, score: { type: number }, band: { type: string, enum: [green, amber, red] } } } }
     FinalClosureAging:
       type: object
       required: [count]
@@ -101683,16 +101561,6 @@ components:
               site_id: { type: string, format: uuid }
               site_code: { type: string }
               age_days: { type: integer }
-    FinalClosureKpi:
-      type: object
-      required: [meta, sites_total, sites_closed, closed_pct, pending_cw_fac, pending_te_fac]
-      properties:
-        meta: { $ref: '#/components/schemas/KpiMeta' }
-        sites_total: { type: integer }
-        sites_closed: { type: integer }
-        closed_pct: { type: number }
-        pending_cw_fac: { $ref: '#/components/schemas/FinalClosureAging' }
-        pending_te_fac: { $ref: '#/components/schemas/FinalClosureAging' }
     ProjectStatusActivity:
       type: object
       required: [code, name_en, weight, progress_pct]

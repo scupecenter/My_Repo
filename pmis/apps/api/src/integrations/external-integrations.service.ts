@@ -1,10 +1,10 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { unifiedScheduler } from '../jobs/unified-scheduler';
-import { createHash, createHmac, hkdfSync, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limiter';
-import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { decryptSecret, encryptSecret } from '../common/totp';
 import { makeVault } from './framework/secret-vault'; // 9991: one vault for every connector secret (own line)
 import { adoptedConfigShape } from './framework/integration-framework.service';
 import { runDbDoor } from '../platform/db-door';
@@ -12,6 +12,7 @@ import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
+import { integrationEncKeys } from '../config/enc-keys';
 import { DbService } from '../db/db.service';
 import { applyContext, jobContext } from '../common/context';
 import { DEFAULT_DISPLAY_NAME } from '../common/system-identifier';
@@ -28,7 +29,7 @@ import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/c
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
 
 type Json = Record<string, unknown>;
-export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
+const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
 /** Kinds whose sealed secret is a JSON envelope entered part by part in Settings. */
 const ENVELOPE_SECRET_KEYS: Partial<Record<ExtKind, string[]>> = {
   jira: ['api_token', 'webhook_secret'],
@@ -69,7 +70,7 @@ const SYNC_TICK_MAX_LINKS = 50;
  * `tracker` was a short-lived rename in the superseded 9612; it is accepted as an
  * input alias only and normalized to `jira` before anything is stored or sent.
  */
-export const LEGACY_EXT_KIND_ALIASES = { tracker: 'jira' } as const;
+const LEGACY_EXT_KIND_ALIASES = { tracker: 'jira' } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -576,22 +577,6 @@ async function jiraRestPush(config: Json, secret: string | null, body: Json): Pr
   }
 }
 
-/**
- * TEST2-09 (B09) key order for integration secrets: [active, ...read-only fallbacks]. The active
- * key is the dedicated INTEGRATION_ENC_KEY when set, else an HKDF domain-separated derivation
- * from TOTP_ENC_KEY — never the TOTP key itself. Fallbacks (derived, then the pre-fix TOTP key)
- * exist only so rows written before this fix still read. Null when a configured key is malformed.
- * NOTE: the HKDF label is a key-derivation constant; changing it would orphan stored secrets.
- */
-export function integrationEncKeys(totpEncKey: string, integrationEncKey?: string): Buffer[] | null {
-  const totp = parseEncKey(totpEncKey);
-  if (!totp) return null;
-  const derived = Buffer.from(hkdfSync('sha256', totp, Buffer.alloc(0), 'pmis-external-integrations', 32));
-  if (!integrationEncKey) return [derived, totp];
-  const dedicated = parseEncKey(integrationEncKey);
-  if (!dedicated) return null;
-  return [dedicated, derived, totp];
-}
 
 /**
  * FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): SCIM provisioning, e-signature through a configured

@@ -6,7 +6,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { DoorService } from '../platform/db-door';
 import { AccessService } from '../access/access.service';
-import { ATTACHMENT_OWNER_PATTERNS } from '../documents/attachment-engine';
+import { ATTACHMENT_OWNER_PATTERNS } from './attachment-engine';
 import {
   attachmentDownloadAuditSchema,
   attachmentProfileSaveSchema,

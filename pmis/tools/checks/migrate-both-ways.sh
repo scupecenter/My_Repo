@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # ARC-05 migrate-both-ways: fresh install and upgrade must end in the same schema.
 #
-#   (a) fresh:   empty database + every current migration, lexicographic order
-#                (the official order, lib-migrate.sh / CI fresh gate), then grants.
+#   (a) fresh:   empty database + every current migration in the official
+#                ARC-05 two-phase order (lib-migrate.sh / CI fresh gate:
+#                legacy byte order, then timestamp folders), then grants.
 #   (b) upgrade: empty database + every PREVIOUS-release migration, then only
 #                the current migrations the previous release did not have
 #                (what lib-migrate.sh applies on an existing customer), then grants.
@@ -33,12 +34,21 @@ done
 psql_admin() { psql -v ON_ERROR_STOP=1 -qAt -d postgres "$@"; }
 apply_dir() { # db dir [skip-list-file]
   local db=$1 dir=$2 skip=${3:-} d name
+  # ARC-05 two-phase order, the same as lib-migrate.sh and the CI fresh
+  # gate: legacy folders in LC_ALL=C byte order first, then the
+  # YYYYMMDDHHMM timestamp folders chronologically. Plain lexicographic
+  # order would run a timestamp migration (e.g. the catalogue fill)
+  # before the legacy 9999999x tail that creates its tables, which is
+  # not the order any install path applies.
   while IFS= read -r name; do
     [[ -f $dir/$name/migration.sql ]] || continue
     if [[ -n $skip ]] && grep -qx "$name" "$skip"; then continue; fi
     psql -v ON_ERROR_STOP=1 -q -1 -d "$db" -f "$dir/$name/migration.sql" >/dev/null \
       || { echo "::error::migration $name failed on $db" >&2; return 1; }
-  done < <(ls "$dir" | grep -E '^[0-9]' | LC_ALL=C sort)
+  done < <(
+    ls "$dir" | grep -E '^[0-9]' | grep -vE '^[0-9]{12}_' | grep -v '^000000_baseline$' | LC_ALL=C sort
+    ls "$dir" | grep -E '^[0-9]{12}_' | LC_ALL=C sort || true
+  )
 }
 apply_grants() {
   [[ -f $GRANTS_SQL ]] || return 0

@@ -18810,12 +18810,16 @@
 # arc20-order: 2510
   /settings/updater/config:
     get:
+      tags: [settings]
       operationId: updaterRemoteConfig
       summary: Updater feed config (OFF by default, no secret values; the remote catalog has its own door)
+      description: "Updater feed config (OFF by default, no secret values; the remote catalog has its own door)"
       responses: { '200': { description: The updater feed config with its fingerprint }, '403': { $ref: '#/components/responses/Forbidden' } }
     put:
+      tags: [settings]
       operationId: saveUpdaterRemoteConfig
       summary: Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)
+      description: "Save updater feed config (enabling requires the binding Test fingerprint and probes the exact config in the same save; a remote_catalog payload is refused, admin, reason, audited)"
       requestBody:
         required: true
         content:
@@ -18825,14 +18829,18 @@
 # arc20-order: 2511
   /settings/updater/feed/test:
     post:
+      tags: [settings]
       operationId: updaterFeedTest
       summary: Test update feed (pinned host from Settings, fingerprint-bound)
+      description: "Test update feed (pinned host from Settings, fingerprint-bound)"
       responses: { '200': { description: Feed test result }, '403': { $ref: '#/components/responses/Forbidden' } }
 # arc20-order: 2512
   /settings/updater/feed/check:
     post:
+      tags: [settings]
       operationId: updaterFeedCheck
       summary: Remote update check (anti-rollback)
+      description: "Remote update check (anti-rollback)"
       requestBody:
         required: true
         content:
@@ -18842,8 +18850,10 @@
 # arc20-order: 2513
   /settings/updater/feed/apply:
     post:
+      tags: [settings]
       operationId: updaterFeedApply
       summary: Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)
+      description: "Approve a vendor-signed update manifest (download verified against its sha256/size; unsigned refused)"
       requestBody:
         required: true
         content:
@@ -18853,12 +18863,15 @@
 # arc20-order: 2514
   /settings/updater/support-link:
     get:
+      tags: [settings]
       operationId: updaterSupportLink
       summary: The validated support-centre link from updater.feed
+      description: "The validated support-centre link from updater.feed"
       responses: { '200': { description: Enabled flag and usable https support link }, '403': { $ref: '#/components/responses/Forbidden' } }
 # arc20-order: 2515
   /settings/updater/mobile-summary:
     get:
+      tags: [settings]
       operationId: getUpdaterMobileSummary
       summary: Updater/Support Mobile summary (package 34 point 9, read-only whitelist, System Admin)
       description: |
@@ -18892,6 +18905,7 @@
 # arc20-order: 2516
   /settings/updater/report-center:
     get:
+      tags: [settings]
       operationId: getUpdaterReportCenter
       summary: Updater/Support Report Center aggregate (package 34 point 9, read-only whitelist, System Admin)
       description: |
@@ -18943,40 +18957,54 @@
 # arc20-order: 2517
   /settings/marketplace/remote:
     get:
+      tags: [settings]
       operationId: marketplaceRemoteGet
       summary: Remote catalog config summary (secret presence and fingerprint only)
+      description: "Remote catalog config summary (secret presence and fingerprint only)"
       responses: { '200': { description: Remote catalog config }, '403': { $ref: '#/components/responses/Forbidden' } }
     put:
+      tags: [settings]
       operationId: marketplaceRemoteSave
       summary: Save remote catalog config; enabling probes the catalog in the same save
+      description: "Save remote catalog config; enabling probes the catalog in the same save"
       responses: { '200': { description: Saved config }, '403': { $ref: '#/components/responses/Forbidden' } }
     delete:
+      tags: [settings]
       operationId: marketplaceRemoteDelete
       summary: Full delete of the remote catalog config row
+      description: "Full delete of the remote catalog config row"
       responses: { '200': { description: Deleted }, '403': { $ref: '#/components/responses/Forbidden' } }
 # arc20-order: 2518
   /settings/marketplace/remote/test:
     post:
+      tags: [settings]
       operationId: marketplaceRemoteTest
       summary: Test the remote catalog without enabling it
+      description: "Test the remote catalog without enabling it"
       responses: { '200': { description: Probe result }, '403': { $ref: '#/components/responses/Forbidden' } }
 # arc20-order: 2519
   /settings/marketplace/remote/browse:
     post:
+      tags: [settings]
       operationId: marketplaceRemoteBrowse
       summary: Browse the signed remote catalog, cursor-paged, with update flags
+      description: "Browse the signed remote catalog, cursor-paged, with update flags"
       responses: { '200': { description: Catalog page }, '403': { $ref: '#/components/responses/Forbidden' } }
 # arc20-order: 2520
   /settings/marketplace/remote/install:
     post:
+      tags: [settings]
       operationId: marketplaceRemoteInstall
       summary: Download, checksum-verify and install one remote catalog package
+      description: "Download, checksum-verify and install one remote catalog package"
       responses: { '200': { description: Installed package }, '403': { $ref: '#/components/responses/Forbidden' } }
 # arc20-order: 2521
   /settings/updater/wipe:
     post:
+      tags: [settings]
       operationId: updaterWipe
       summary: Full delete of the updater feed config
+      description: "Full delete of the updater feed config"
       requestBody:
         required: true
         content:
@@ -19236,6 +19264,7 @@
       tags: [settings]
       operationId: getSystemHealthProcesses
       summary: Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)
+      description: "Worker instances, queue census, replication, SIEM cursor and trigger census (System Admin only) (ARC-10/11/13/15/23, 999642)"
       x-db-path: worker_instances_json
       responses:
         '200': {description: The system-health census., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -19247,6 +19276,7 @@
       tags: [settings]
       operationId: getSystemHealthReplication
       summary: Standby replication lag and slots (System Admin only) (ARC-11, 999643)
+      description: "Standby replication lag and slots (System Admin only) (ARC-11, 999643)"
       x-db-path: replication_status_json
       responses:
         '200': {description: Replication status., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -19258,6 +19288,7 @@
       tags: [settings]
       operationId: getReleaseSigning
       summary: Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)
+      description: "Release-signing mode, offline vault custody, rotation and public fingerprint (System Admin only) (ARC-21, 999648)"
       x-db-path: admin_save_setting
       responses:
         '200': {description: Release-signing settings and verdict., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -19267,6 +19298,7 @@
       tags: [settings]
       operationId: setReleaseSigning
       summary: Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)
+      description: "Save release-signing settings (System Admin, reason, step-up; private key material refused) (ARC-21, 999648)"
       x-step-up: true
       x-db-path: admin_save_setting
       requestBody:
@@ -19282,6 +19314,7 @@
       tags: [settings]
       operationId: getSiemExport
       summary: SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+      description: "SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)"
       x-db-path: siem_cursor_json
       responses:
         '200': {description: SIEM state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -19291,6 +19324,7 @@
       tags: [settings]
       operationId: setSiemExport
       summary: Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+      description: "Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)"
       x-step-up: true
       x-db-path: admin_save_setting
       requestBody:
@@ -19306,6 +19340,7 @@
       tags: [settings]
       operationId: listPrivacyRequests
       summary: Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)
+      description: "Data-subject requests and the personal-data map (System Admin only) (ARC-16, 999646)"
       x-db-path: dsr_list_json
       responses:
         '200': {description: Requests and map., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
@@ -19315,6 +19350,7 @@
       tags: [settings]
       operationId: createPrivacyRequest
       summary: Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)
+      description: "Open a data-subject request (System Admin, reason, step-up) (ARC-16, 999646)"
       x-step-up: true
       x-db-path: dsr_create
       requestBody:
@@ -19330,6 +19366,7 @@
       tags: [settings]
       operationId: postSettingsPrivacyRequestsIdTransition
       summary: Dsr transition (/settings/privacy/requests/{id}/transition)
+      description: "Dsr transition (/settings/privacy/requests/{id}/transition)"
       parameters:
         - name: id
           in: path
@@ -19349,6 +19386,7 @@
       tags: [settings]
       operationId: postSettingsSiemExportTest
       summary: Siem test (/settings/siem-export/test)
+      description: "Siem test (/settings/siem-export/test)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19363,6 +19401,7 @@
       tags: [settings]
       operationId: postSettingsSystemHealthGovernanceDispatch
       summary: Governance dispatch (/settings/system-health/governance-dispatch)
+      description: "Governance dispatch (/settings/system-health/governance-dispatch)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19377,6 +19416,7 @@
       tags: [settings]
       operationId: postSettingsSystemHealthPartitionMaintain
       summary: Partition maintain (/settings/system-health/partition-maintain)
+      description: "Partition maintain (/settings/system-health/partition-maintain)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19482,6 +19522,7 @@
       tags: [settings]
       operationId: settingsSecurityPreflight
       summary: Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)
+      description: "Security preflight metadata (KEK presence/permissions, trust-bundle integrity, encrypt/decrypt cycle)"
       responses:
         '200': {description: 'Preflight report, metadata only, strictly redacted.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -19492,6 +19533,7 @@
       tags: [settings]
       operationId: getSettingsRegisterLinksMappingQueue
       summary: Mapping queue (/settings/register-links/mapping-queue)
+      description: "Mapping queue (/settings/register-links/mapping-queue)"
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -19503,6 +19545,7 @@
       tags: [settings]
       operationId: postSettingsRegisterLinksMappingApply
       summary: Mapping apply (/settings/register-links/mapping-apply)
+      description: "Mapping apply (/settings/register-links/mapping-apply)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19517,6 +19560,7 @@
       tags: [settings]
       operationId: postSettingsRegisterLinksReenforce
       summary: Reenforce (/settings/register-links/reenforce)
+      description: "Reenforce (/settings/register-links/reenforce)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19704,6 +19748,7 @@
       tags: [settings]
       operationId: postSettingsLinkRules
       summary: Save rule (/settings/link-rules)
+      description: "Save rule (/settings/link-rules)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19718,6 +19763,7 @@
       tags: [settings]
       operationId: postSettingsLinkRulesConvertChain
       summary: Convert chain (/settings/link-rules/convert-chain)
+      description: "Convert chain (/settings/link-rules/convert-chain)"
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}

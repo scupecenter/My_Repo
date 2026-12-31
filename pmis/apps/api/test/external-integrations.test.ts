@@ -8,7 +8,8 @@ import {
   releaseExternalIntegrationsLock, releaseSsoSettingsLock, resetExternalIntegrations,
   ssoSettingsLock, startApp, superDb, Api, TEST_TOTP_ENC_KEY,
 } from './helpers';
-import { integrationEncKeys, jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { jiraActivationProof, JIRA_ACTIVATION_PROOF_KEY, JIRA_ACTIVATION_PROOF_TTL_MS } from '../src/integrations/external-integrations.service';
+import { integrationEncKeys } from '../src/config/enc-keys';
 import { ExternalIntegrationsService } from '../src/integrations/external-integrations.service';
 
 /** FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296): external integrations off by default, plus releases. */

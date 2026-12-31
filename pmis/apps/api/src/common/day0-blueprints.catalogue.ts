@@ -276,7 +276,7 @@ export function buildBlueprintFlows(b: SectorBlueprint, p: BlueprintParams) {
  * pack has no proven default; readiness reports an inactive register
  * instead of inventing one.
  */
-export interface ChainPackRule {
+interface ChainPackRule {
   suffix: string;
   name_en: string;
   name_ar: string;
