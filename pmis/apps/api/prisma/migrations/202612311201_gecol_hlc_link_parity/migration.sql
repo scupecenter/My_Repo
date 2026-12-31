@@ -191,6 +191,7 @@ END $$;
 -- A new GECOL version names the same requests as the version it replaces (it can change them while in entry).
 CREATE OR REPLACE FUNCTION gecol_pr_links_copy() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- grant-gate: trigger-only internal function on register_records; no direct caller, copies only the gecol_pr_links rows of the superseded version.
 BEGIN
   INSERT INTO public.gecol_pr_links (gecol_record_id, procurement_entity_id, site_id, region_id, created_by)
   SELECT NEW.id, l.procurement_entity_id, NEW.site_id, NEW.region_id, NEW.created_by FROM public.gecol_pr_links l WHERE l.gecol_record_id = NEW.supersedes_id
@@ -374,6 +375,7 @@ BEGIN
   -- is always true and the notice never sends. Own it by sham_definer --
   -- bypassrls, not a migrator -- like reg_notify / reg_entry_holders.
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.gecol_exec_field(jsonb) TO sham_definer';
     EXECUTE 'ALTER FUNCTION public.proc_gecol_ready_notify() OWNER TO sham_definer';
     EXECUTE 'GRANT SELECT ON public.gecol_pr_links TO sham_definer';
   END IF;
@@ -485,6 +487,7 @@ END $$;
 -- A new HLC version names the same requests as the version it replaces -- unless it already names some (an adopted pick wins).
 CREATE OR REPLACE FUNCTION hlc_pr_links_copy() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- grant-gate: trigger-only internal function on register_records; no direct caller, copies only the hlc_pr_links rows of the superseded version.
 BEGIN
   IF EXISTS (SELECT 1 FROM public.hlc_pr_links l WHERE l.hlc_record_id = NEW.id) THEN RETURN NULL; END IF;
   INSERT INTO public.hlc_pr_links (hlc_record_id, procurement_entity_id, site_id, region_id, created_by)
@@ -538,6 +541,7 @@ END $$;
 -- A new GECOL version names the same requests as the version it replaces -- unless it already names some (an adopted pick wins).
 CREATE OR REPLACE FUNCTION gecol_pr_links_copy() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- grant-gate: trigger-only internal function on register_records; no direct caller, copies only the gecol_pr_links rows of the superseded version.
 BEGIN
   IF EXISTS (SELECT 1 FROM public.gecol_pr_links l WHERE l.gecol_record_id = NEW.id) THEN RETURN NULL; END IF;
   INSERT INTO public.gecol_pr_links (gecol_record_id, procurement_entity_id, site_id, region_id, created_by)
