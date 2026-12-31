@@ -52,3 +52,45 @@ describe('CON-15 voice provider', () => {
     ]) expect(sql).toContain(needle);
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-15 execution proof as sham_app', () => {
+  it('voice run record/dashboard, direct empty, anon refused as sham_app', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const rec = await asApp(async () => (await execDb.query(
+        `SELECT public.voice_transcribe_run_record($1::jsonb, 'con15 exec test') AS j`,
+        [JSON.stringify({ provider: 'exec-voice', model: 'exec-model', action: 'test', state: 'ok', detail: 'exec run' })])).rows[0].j);
+      expect(rec.state).toBe('ok');
+      const dash = await asApp(async () => (await execDb.query(
+        `SELECT public.voice_provider_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('exec-voice');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.voice_transcribe_runs WHERE provider = 'exec-voice'`)).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.voice_transcribe_run_record($1::jsonb, 'con15 anon')`,
+        [JSON.stringify({ provider: 'anon', action: 'test', state: 'ok' })]), /actor|privilege|reason/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
