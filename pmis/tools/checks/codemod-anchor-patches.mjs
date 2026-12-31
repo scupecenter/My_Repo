@@ -25,6 +25,8 @@ import { pathToFileURL } from 'node:url';
 const BLOCK = /DO \$\$[\s\S]*?pg_get_functiondef\('public\.data_reset_plan\(\)'::regprocedure\)[\s\S]*?END \$\$;/g;
 const ADDED = /replace\(\s*def\s*,\s*'''(\w+)'''\s*,\s*'(.+)'\s*\)/g;
 
+const TABLE_NAME = /^[a-z][a-z0-9_]*$/;
+
 export function convertAnchorPatches(sql) {
   const converted = [];
   const unconverted = [];
@@ -33,13 +35,18 @@ export function convertAnchorPatches(sql) {
     for (const m of block.matchAll(ADDED)) {
       // replacement text is ''anchor'', ''new1'', ''new2''... (SQL-escaped)
       const names = [...m[2].matchAll(/''(\w+)'/g)].map((t) => t[1]);
-      tables.push(...names.filter((n) => n !== m[1]));
+      for (const n of names.filter((x) => x !== m[1])) {
+        // One catalogue row per table, however often the patch repeats it;
+        // anything that is not a plain table name is reported, never emitted.
+        if (!TABLE_NAME.test(n)) { unconverted.push(`not a table name: ${n}`); continue; }
+        if (!tables.includes(n)) tables.push(n);
+      }
     }
     if (tables.length === 0) {
       unconverted.push(block.slice(0, 120));
       return block;
     }
-    converted.push(...tables);
+    for (const t of tables) if (!converted.includes(t)) converted.push(t);
     return tables
       .map((t) => `SELECT public.cat_reset_table_upsert('${t}', 'keep', NULL, NULL, 0, NULL, 'CON-01 codemod: was a data_reset_plan anchor patch');`)
       .join('\n');
@@ -53,6 +60,11 @@ export function convertAnchorPatches(sql) {
 function main(argv) {
   const write = argv.includes('--write');
   const files = argv.filter((a) => a !== '--write');
+  const unknown = files.filter((a) => a.startsWith('--'));
+  if (unknown.length) {
+    console.error(`unknown option: ${unknown.join(' ')} (only --write)`);
+    return 2;
+  }
   if (files.length === 0) {
     console.error('usage: codemod-anchor-patches.mjs [--write] <migration.sql>...');
     return 2;
@@ -62,7 +74,9 @@ function main(argv) {
     const { sql, converted, unconverted } = convertAnchorPatches(readFileSync(file, 'utf8'));
     console.log(`${file}: converted [${converted.join(', ')}]${unconverted.length ? ` UNCONVERTED ${unconverted.length}` : ''}`);
     if (unconverted.length) bad += 1;
-    if (write && converted.length) writeFileSync(file, sql);
+    // Never write a half-converted file: a file with anything unrecognised
+    // stays exactly as it was until a human resolves the reported part.
+    if (write && converted.length && unconverted.length === 0) writeFileSync(file, sql);
   }
   return bad ? 1 : 0;
 }

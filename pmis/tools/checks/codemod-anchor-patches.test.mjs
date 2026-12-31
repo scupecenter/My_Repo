@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { convertAnchorPatches } from './codemod-anchor-patches.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PATCH = `DO $$
 DECLARE def text;
@@ -38,4 +43,40 @@ test('unrecognised functiondef patch is reported, never guessed', () => {
 test('clean migration is untouched', () => {
   const sql = "SELECT public.cat_reset_table_upsert('t', 'keep', NULL, NULL, 0, NULL, 'x');";
   assert.deepEqual(convertAnchorPatches(sql), { sql, converted: [], unconverted: [] });
+});
+
+test('a table repeated by the patch becomes exactly one catalogue row', () => {
+  const sql = PATCH.replace("''job_registry''", "''job_registry'', ''job_registry''");
+  const r = convertAnchorPatches(sql);
+  assert.deepEqual(r.converted, ['job_registry']);
+  assert.equal(r.sql.split('cat_reset_table_upsert').length - 1, 1);
+});
+
+test('a non-table name is reported, never emitted as a catalogue row', () => {
+  const sql = PATCH.replace("''job_registry''", "''Job_Registry''");
+  const r = convertAnchorPatches(sql);
+  assert.deepEqual(r.converted, []);
+  assert.ok(r.unconverted.length >= 1);
+  assert.doesNotMatch(r.sql, /cat_reset_table_upsert\('Job_Registry'/);
+});
+
+test('--write never writes a half-converted file', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'codemod-anchor-'));
+  const file = join(dir, 'migration.sql');
+  const mixed = PATCH + "\nDO $$ BEGIN EXECUTE replace(pg_get_functiondef('public.ext_settings_json()'::regprocedure), 'a', 'b'); END $$;\n";
+  writeFileSync(file, mixed);
+  const script = fileURLToPath(new URL('./codemod-anchor-patches.mjs', import.meta.url));
+  assert.throws(() => execFileSync(process.execPath, [script, '--write', file], { stdio: 'pipe' }));
+  assert.equal(readFileSync(file, 'utf8'), mixed);
+});
+
+test('--write converts a fully recognised file in place', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'codemod-anchor-'));
+  const file = join(dir, 'migration.sql');
+  writeFileSync(file, PATCH);
+  const script = fileURLToPath(new URL('./codemod-anchor-patches.mjs', import.meta.url));
+  execFileSync(process.execPath, [script, '--write', file], { stdio: 'pipe' });
+  const out = readFileSync(file, 'utf8');
+  assert.match(out, /cat_reset_table_upsert\('job_registry', 'keep'/);
+  assert.doesNotMatch(out, /pg_get_functiondef/);
 });
