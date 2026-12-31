@@ -851,6 +851,63 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 # arc20-order: 1735
+  /warehouse/stocktakes:
+    get:
+      tags: [warehouse]
+      operationId: listStocktakes
+      summary: Stocktake sessions (DOM-22)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: startStocktake
+      summary: Start a stocktake session - frozen book quantity, blind count, recount tolerance (DOM-22)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stocktakes/{id}/counts:
+    post:
+      tags: [warehouse]
+      operationId: recordStocktakeCounts
+      summary: Record counted quantities (recount above tolerance) (DOM-22)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stocktakes/{id}/approve:
+    post:
+      tags: [warehouse]
+      operationId: approveStocktake
+      summary: Approve a count - creates one pending adjustment with adjust_reason (DOM-22)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/movements:
     get:
       tags: [warehouse]

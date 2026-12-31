@@ -1,7 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCreateMovement, useWhItems, type MovementType, type NewMovementBody } from '@/api/warehouse';
+import { ADJUST_REASONS, RETURN_REASONS, useCreateMovement, useWhItems, type AdjustReason, type MovementType, type NewMovementBody } from '@/api/warehouse';
 import { DateInput } from '@/components/DateInput';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { SitePicker } from '@/components/RegisterFields';
@@ -25,7 +25,11 @@ export function buildMovementBody(type: MovementType, site: string | null, f: { 
     ...(f.condition ? { condition: f.condition } : {}),
     ...(f.remark.trim() ? { remark: f.remark.trim() } : {}),
     ...(f.po.trim() ? { procurement_order_id: f.po.trim() } : {}),
-    ...(f.reason.trim() ? { reason: f.reason.trim() } : {}),
+    // DOM-22: adj/open carry adjust_reason (AdjustmentReason list); return
+    // documents carry reason (ReturnReason list). Never the wrong list.
+    ...(f.reason.trim() && (type === 'adj' || type === 'open')
+      ? { adjust_reason: f.reason.trim() as AdjustReason } : {}),
+    ...(f.reason.trim() && (type === 'te_rn' || type === 'cw_rn') ? { reason: f.reason.trim() } : {}),
     lines: lines.filter((l) => l.item_id && l.qty.trim() !== '').map((l) => {
       const serials = l.serials.split('\n').map((x) => x.trim()).filter(Boolean);
       return { item_id: l.item_id, qty: Number(l.qty), ...(l.approved.trim() ? { qty_approved: Number(l.approved) } : {}), ...(l.condition ? { condition: l.condition } : {}), ...(serials.length ? { serials } : {}) };
@@ -72,8 +76,21 @@ export function NewMovement({ onClose }: { onClose: () => void }) {
           <input className="input mt-1 w-full font-normal" data-testid="wh-nm-po" value={f.po} maxLength={64} onChange={(e) => setF({ ...f, po: e.target.value })} />
         </label>
         {(type === 'adj' || type === 'open') && (
-          <label className="block text-sm font-semibold">{t('wh.nm_reason')}
-            <input className="input mt-1 w-full font-normal" data-testid="wh-nm-reason-text" value={f.reason} maxLength={200} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+          <label className="block text-sm font-semibold">{t('wh.adjust_reason')}
+            <Select className="input mt-1 w-full font-normal" data-testid="wh-nm-adjust-reason" value={f.reason}
+              onChange={(e) => setF({ ...f, reason: e.target.value })}>
+              <option value="">{t('wh.pick_reason')}</option>
+              {ADJUST_REASONS.map((r) => <option key={r} value={r}>{t(`wh.adjust_reason_${r.replace(/ /g, '_')}`)}</option>)}
+            </Select>
+          </label>
+        )}
+        {(type === 'te_rn' || type === 'cw_rn') && (
+          <label className="block text-sm font-semibold">{t('wh.return_reason')}
+            <Select className="input mt-1 w-full font-normal" data-testid="wh-nm-return-reason" value={f.reason}
+              onChange={(e) => setF({ ...f, reason: e.target.value })}>
+              <option value="">{t('wh.pick_reason')}</option>
+              {RETURN_REASONS.map((r) => <option key={r} value={r}>{t(`wh.return_reason_${r.replace(/ /g, '_')}`)}</option>)}
+            </Select>
           </label>
         )}
       </div>

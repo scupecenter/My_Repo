@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '@/api/client';
 import { useMe } from '@/api/hooks';
 import type { Page, SiteListItem, StockLevel } from '@/api/types';
-import { useCreateMovement, useStock } from '@/api/warehouse';
+import { ADJUST_REASONS, useApproveStocktake, useCreateMovement, useRecordStocktake, useStartStocktake, useStock, useStocktakes, type AdjustReason } from '@/api/warehouse';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -39,23 +39,31 @@ export function Stocktake() {
   const [scope, setScope] = useState<string>(''); // '' = central warehouse
   const scoped = useMemo(() => rows.filter((s) => (s.site_id ?? '') === scope), [rows, scope]);
   const [counts, setCounts] = useState<Record<string, string>>({});
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState<AdjustReason>('count difference');
+  const [remark, setRemark] = useState('');
+  const [blind, setBlind] = useState(false);
+  const [tolerance, setTolerance] = useState('0');
+  const sessions = useStocktakes();
+  const startSession = useStartStocktake();
+  const recordSession = useRecordStocktake();
+  const approveSession = useApproveStocktake();
   const [err, setErr] = useState<string | null>(null);
   const create = useCreateMovement();
   const counted = scoped.filter((s) => (counts[rowKey(s)] ?? '').trim() !== '');
   const variances = counted.filter((s) => Number(counts[rowKey(s)]) !== s.on_hand);
   const invalid = counted.some((s) => { const n = Number(counts[rowKey(s)]); return !Number.isFinite(n) || n < 0; });
-  const ready = canPost && variances.length > 0 && !invalid && reason.trim().length >= 3;
+  const ready = canPost && variances.length > 0 && !invalid && !!reason;
 
   async function post() {
     setErr(null);
     try {
       const m = await create.mutateAsync({
-        record_type: 'adj', ...(scope ? { site_id: scope } : {}), reason: reason.trim(),
+        record_type: 'adj', ...(scope ? { site_id: scope } : {}), adjust_reason: reason,
+        ...(remark.trim() ? { remark: remark.trim() } : {}),
         lines: variances.map((s) => ({ item_id: s.item_id, qty: Number(counts[rowKey(s)]) - s.on_hand })),
       });
       toast(t('wh.st_sent', { doc: m.doc_no ?? '' }));
-      setCounts({}); setReason('');
+      setCounts({}); setRemark('');
     } catch (e) {
       setErr(e instanceof ApiError ? registerErrorMessage(t, e) : t('wh.st_failed'));
     }
@@ -115,8 +123,47 @@ export function Stocktake() {
         <div className="card flex flex-wrap items-center gap-2 p-3" data-testid="wh-st-submit-bar">
           <ClipboardCheck size={16} aria-hidden />
           <span className="text-sm" data-testid="wh-st-summary">{t('wh.st_summary', { count: variances.length })}</span>
-          <input className="input min-w-56 flex-1" data-testid="wh-st-reason" placeholder={t('wh.st_reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <Select className="input" aria-label={t('wh.adjust_reason')} data-testid="wh-st-reason" value={reason}
+            onChange={(e) => setReason(e.target.value as AdjustReason)}>
+            {ADJUST_REASONS.map((r) => <option key={r} value={r}>{t(`wh.adjust_reason_${r.replace(/ /g, '_')}`)}</option>)}
+          </Select>
+          <input className="input min-w-56 flex-1" data-testid="wh-st-remark" placeholder={t('wh.st_remark')} value={remark} onChange={(e) => setRemark(e.target.value)} />
           <button type="button" className="btn btn-primary" data-testid="wh-st-post" disabled={!ready || create.isPending} onClick={() => void post()}>{t('wh.st_post')}</button>
+        </div>
+      )}
+      {canPost && (
+        <div className="card space-y-2 p-3" data-testid="wh-st-session">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1 text-sm">
+              <input type="checkbox" data-testid="wh-st-blind" checked={blind} onChange={(e) => setBlind(e.target.checked)} />
+              {t('wh.st_blind')}</label>
+            <label className="text-sm">{t('wh.st_tolerance')}
+              <input className="input ms-1 w-24" inputMode="decimal" data-testid="wh-st-tolerance" value={tolerance}
+                onChange={(e) => setTolerance(e.target.value)} /></label>
+            <button type="button" className="btn" data-testid="wh-st-start" disabled={startSession.isPending}
+              onClick={() => startSession.mutate({ ...(scope ? { site_id: scope } : {}), blind,
+                tolerance: Math.max(0, Number(tolerance) || 0), adjust_reason: reason,
+                remark: remark.trim() || undefined, reason: remark.trim().length >= 3 ? remark.trim() : 'stocktake session' })}>
+              {t('wh.st_start')}</button>
+          </div>
+          {(sessions.data?.items ?? []).map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`wh-st-session-${s.id}`}>
+              <span className="chip bg-card text-ink">{t(`wh.st_state_${s.state}`)}</span>
+              <span>{s.lines.length} {t('wh.st_lines')}</span>
+              {s.lines.some((l) => l.needs_recount) && <span className="text-lateInk">{t('wh.st_recount')}</span>}
+              {(s.state === 'counting' || s.state === 'recount_required' || s.state === 'counted') && (
+                <button type="button" className="btn" data-testid={`wh-st-record-${s.id}`}
+                  disabled={recordSession.isPending || counted.length === 0}
+                  onClick={() => recordSession.mutate({ id: s.id,
+                    lines: counted.map((x) => ({ item_id: x.item_id, counted_qty: Number(counts[rowKey(x)]) })) })}>
+                  {t('wh.st_record')}</button>)}
+              {s.state === 'counted' && (
+                <button type="button" className="btn btn-primary" data-testid={`wh-st-approve-${s.id}`}
+                  disabled={approveSession.isPending}
+                  onClick={() => approveSession.mutate({ id: s.id,
+                    reason: remark.trim().length >= 3 ? remark.trim() : 'stocktake approval' })}>
+                  {t('wh.st_approve')}</button>)}
+            </div>))}
         </div>
       )}
       {err && <p role="alert" className="text-lateInk" data-testid="wh-st-error">{err}</p>}

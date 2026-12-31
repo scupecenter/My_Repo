@@ -268,6 +268,27 @@ export class WarehouseController {
     return r;
   }
 
+  @Get("stocktakes")
+  stocktakes(@Auth() auth: AuthContext) { return this.wh.listStocktakes(auth); }
+
+  @Post("stocktakes")
+  @HttpCode(201)
+  startStocktake(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.startStocktake(auth, body);
+  }
+
+  @Post("stocktakes/:id/counts")
+  @HttpCode(200)
+  recordStocktake(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.wh.recordStocktake(auth, id, body);
+  }
+
+  @Post("stocktakes/:id/approve")
+  @HttpCode(200)
+  approveStocktake(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.wh.approveStocktake(auth, id, body);
+  }
+
   // Q270 (migration 0067): the three movements that take quarantined stock out again.
   @Post("quarantine-exits")
   @HttpCode(201)

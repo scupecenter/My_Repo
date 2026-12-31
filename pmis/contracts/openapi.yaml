@@ -4,6 +4,7 @@ info:
   version: 0.15.9999999
   summary: Enterprise Project Management (EPM) platform combining PMO governance and PMIS project execution for telecom delivery. Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - DOM-22 (2026-12-31, migration 202612311831 + mirror): AdjustmentReason list + adjust_reason field for adj/open, ReturnReason kept on returns, free text to remark; wh_counts stocktake session (frozen book, blind, recount above tolerance, one pending adjustment on approval) at /warehouse/stocktakes; UI selects the right list per document type AR/EN.
     - DOM-21 (2026-12-31, migration 202612311830 + mirror): wbs_template_apply door creates a dated parent+children WBS tree with predecessors from distinct per-type templates (greenfield/rooftop/fibre/upgrade/dismantle/O&M), second apply refused, created:0 an error; PUT /pmo-wbs/templates/{code} admin template editor; Apply-template button with preview in PmoWbsPanel AR/EN.
     - 0.15.9999999 (2026-12-28, migration 9999999, mirror `db/sql/9999999_orphan_settings_wired.sql`, items 334+335): orphan settings wired to production readers and env closure. New paths: `GET /engines/switches` (kill-switch, dry-run, background-tick and AI operator-lock state from settings_registry, all off by default), `GET /engines/search/coverage` and `POST /engines/search/expand` (the stored `search.unified_completion` applied: required-corpus coverage and admin synonym expansion; identity while off), `POST /engines/platform/test-matrix/evaluate` (the stored `platform.integration_test_matrix` entry/exit decision over a reported run and its exact head; runs nothing). The three stored-setting doors require `admin.settings` view. Additive.
     - 0.15.12524 (2026-12-21, migration 12524, carrier #4051): conditional trust slices, each settings-gated and fail-closed: key registry/rotation by purpose, optional HSM/KMS/PKCS11 provider with no silent local fallback, verifiable credentials only for a named external consumer, licence/update vendor-key separation, Excel legacy-template deadline under the signed-template identity policy, mobile device revocation with sealed-queue wipe report, and OAuth client-credentials with scopes/quota. Additive: 16 trust paths/operations (including key rotation by key_version); no private key material and no client secret or hash is ever returned.
@@ -51015,6 +51016,63 @@ paths:
               schema: { $ref: '#/components/schemas/WarehouseDemand' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /warehouse/stocktakes:
+    get:
+      tags: [warehouse]
+      operationId: listStocktakes
+      summary: Stocktake sessions (DOM-22)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [warehouse]
+      operationId: startStocktake
+      summary: Start a stocktake session - frozen book quantity, blind count, recount tolerance (DOM-22)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stocktakes/{id}/counts:
+    post:
+      tags: [warehouse]
+      operationId: recordStocktakeCounts
+      summary: Record counted quantities (recount above tolerance) (DOM-22)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /warehouse/stocktakes/{id}/approve:
+    post:
+      tags: [warehouse]
+      operationId: approveStocktake
+      summary: Approve a count - creates one pending adjustment with adjust_reason (DOM-22)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /warehouse/movements:
     get:
       tags: [warehouse]
