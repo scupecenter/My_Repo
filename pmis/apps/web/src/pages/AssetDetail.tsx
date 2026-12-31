@@ -7,6 +7,7 @@ import {
 } from '@/api/assets';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { EntityRelated } from '@/components/EntityRelated';
 import { useToast } from '@/components/Toast';
 
 const NEXT: Record<string, AssetStatus[]> = {
@@ -113,6 +114,7 @@ export function AssetDetail() {
             </div>
           </div>
 
+          <EntityRelated kind="asset" id={a.id} />
           <input
             className="input w-full" data-testid="asset-detail-reason" value={reason}
             onChange={(e) => setReason(e.target.value)}
