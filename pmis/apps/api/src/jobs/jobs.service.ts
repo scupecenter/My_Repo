@@ -154,10 +154,19 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (outcome !== 'failed') return;
       await this.syslog.write('error', `scheduled loop ${code} failed`, { code, error: error ?? 'failed' });
       const bucket = new Date().toISOString().slice(0, 13);
-      await this.db.client.$queryRaw`
-        SELECT automation_emit_event('scheduler', 'loop_failed',
-          ${JSON.stringify({ code, error: (error ?? 'failed').slice(0, 500) })}::jsonb,
-          ${`scheduler:${code}:${bucket}`})`.catch(() => undefined);
+      // LINK-09: emit under a signed job context; without it the intake
+      // refuses and the failure never reached the outbox.
+      try {
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('scheduler_loop_failed'));
+          await tx.$queryRaw`
+            SELECT automation_emit_event('scheduler', 'loop_failed',
+              ${JSON.stringify({ code, error: (error ?? 'failed').slice(0, 500) })}::jsonb,
+              ${`scheduler:${code}:${bucket}`})`;
+        });
+      } catch (e) {
+        this.log.error(`scheduler loop_failed emit failed for ${code}: ${(e as Error).message}`);
+      }
     });
     await this.scheduleNext();
     this.offHours = onJobHoursChange(() => { if (this.timer) clearTimeout(this.timer); void this.scheduleNext(); });   // 2772: an admin changed the hour
@@ -169,7 +178,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // tick (FT-42, every 5 minutes; its stored interval still gates a pass).
     this.jiraSyncTimer = setInterval(() => {
       this.minuteTicks += 1;
-      void this.automationEventBusTick().catch(() => undefined);
+      void this.automationEventBusTick().catch((e: unknown) => { this.log.error(`automation event bus tick failed: ${e instanceof Error ? e.message : String(e)}`); });
       if (this.minuteTicks % (JIRA_SYNC_TICK_MS / EVENT_BUS_TICK_MS) === 0) void this.runJiraSyncTick();
     }, EVENT_BUS_TICK_MS);
     this.jiraSyncTimer.unref();
@@ -180,11 +189,11 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     this.stopped = true;
     this.offHours?.();
     unifiedScheduler.unregister('notification_policy');
-    if (this.policyInflight) await this.policyInflight.catch(() => undefined);
+    if (this.policyInflight) await this.policyInflight.catch((e: unknown) => { this.log.warn(`policy tick still failing at shutdown: ${e instanceof Error ? e.message : String(e)}`); });
     unifiedScheduler.unregister('jira_sync_tick');
-    if (this.jiraSyncInflight) await this.jiraSyncInflight.catch(() => undefined);
+    if (this.jiraSyncInflight) await this.jiraSyncInflight.catch((e: unknown) => { this.log.warn(`jira sync still failing at shutdown: ${e instanceof Error ? e.message : String(e)}`); });
     if (this.timer) clearTimeout(this.timer);
-    if (this.inflight) await this.inflight.catch(() => undefined);
+    if (this.inflight) await this.inflight.catch((e: unknown) => { this.log.warn(`scheduled pass still failing at shutdown: ${e instanceof Error ? e.message : String(e)}`); });
   }
 
   /** The timer's door: the registry switch `daily` (8040) pauses the scheduled pass; the audited run-now door calls runOnce directly. */

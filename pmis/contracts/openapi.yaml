@@ -90215,7 +90215,7 @@ components:
           $ref: '#/components/schemas/AutomationEventBus'
         catalogue:
           type: object
-          required: [triggers, pmo_events, record_events, engine_sources, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]
+          required: [triggers, pmo_events, record_events, engine_sources, engine_events, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]
           properties:
             triggers:
               type: array
@@ -90226,9 +90226,21 @@ components:
                   kind: { type: string }
                   params: { type: array, items: { type: string } }
             pmo_events: { type: array, items: { type: string, enum: [gate_decided, demand_accepted] } }
-            record_events: { type: array, items: { type: string, enum: [created, updated, field_changed] } }
+            record_events: { type: array, items: { type: string, enum: [created, updated, deleted, approved, voided, submitted, rejected, triaged, field_changed] } }
             engine_sources: { type: array, items: { type: string } }
-            states: { type: array, items: { type: string, enum: [submitted, in_review, approved, returned] } }
+            engine_events:
+              type: array
+              description: LINK-09 the one event registry; Source and Event selects are dependent on it and unknown pairs are refused at save.
+              items:
+                type: object
+                required: [source, event, label_en, label_ar, subject_fields]
+                properties:
+                  source: { type: string }
+                  event: { type: string }
+                  label_en: { type: string }
+                  label_ar: { type: string }
+                  subject_fields: { type: array, items: { type: string } }
+            states: { type: array, items: { type: string, enum: [submitted, in_review, approved, rejected] } }
             record_states: { type: array, items: { type: string, enum: [entry, in_review, in_approval, approved] } }
             audiences: { type: array, items: { type: string, enum: [system_admin, module, group, role, ball_holder, entry_holders, explicit] } }
             action_types: { type: array, items: { type: string, enum: [notify, escalate, email, webhook, assign, transition, create, fill, comment, link_proposal, pm_draft] } }
@@ -91925,7 +91937,6 @@ components:
         data: { type: object, additionalProperties: true, description: 'Base fields keyed by `RegisterField.code`.' }
         refs: { $ref: '#/components/schemas/RecordRefs' }
         custom: { $ref: '#/components/schemas/CustomValues' }
-        origin: { type: object, additionalProperties: true, description: 'LINK-02 provenance of a generated record ({automation|link_rule|wh_auto: {...}}); empty for a manual record. Read only, never a custom field.' }
         external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
         return_count: { type: integer }
         last_return_note: { type: [string, 'null'] }
@@ -101324,12 +101335,6 @@ components:
       type: object
       required: [links, triggers]
       properties:
-        link_rules:
-          type: array
-          description: 'LINK-03 open-draft link rules: on source approval one target draft is queued and opened by the bus drain; a broken rule never blocks approval.'
-          items:
-            type: object
-            additionalProperties: true
         links:
           type: array
           items:

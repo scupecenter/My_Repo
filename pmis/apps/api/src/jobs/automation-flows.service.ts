@@ -9,7 +9,7 @@ import { RuleSaveService } from '../platform/rule-save.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
-import { EVENT_COVERAGE_SOURCES, resolveEngineConflicts } from './event-coverage-registry';
+import { EVENT_COVERAGE_SOURCES, EVENT_REGISTRY, RECORD_EVENTS, canonicalEvent, resolveEngineConflicts } from './event-coverage-registry';
 import { QUEUE_CHANNELS, QUEUE_OUTCOMES, backoffSeconds, classifyOutcome, dedupeKey, normalizeEventName, type QueueChannel, type QueueOutcome } from '../engines/queue';
 import type { AuthContext } from '../auth/auth.types';
 import { conditionErrors, convertLegacyRule } from './automation-core.rules';
@@ -120,6 +120,11 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
     const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
       SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
        WHERE d.is_active AND d.enabled AND f.is_active AND NOT f.derived ORDER BY d.sort_order, f.sort_order`);
+    const registry = (await this.db.tx.$queryRaw<{ j: { items: unknown[]; sources: string[] } }[]>(
+      Prisma.sql`SELECT automation_event_registry_refresh() AS j`))[0]!.j;
+    void registry;
+    const eventRegistry = (await this.db.tx.$queryRaw<{ j: { items: { source: string; event: string; label_en: string; label_ar: string; subject_fields: string[] }[]; sources: string[] } }[]>(
+      Prisma.sql`SELECT automation_event_registry_json() AS j`))[0]!.j;
     return {
       ...data,
       queue_contract: {
@@ -144,12 +149,13 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
           { kind: 'settings_changed', params: ['setting_key', 'key_prefix'] },
         ],
         pmo_events: ['gate_decided', 'demand_accepted'],
-        record_events: ['created', 'updated', 'field_changed'],
-        states: ['submitted', 'in_review', 'approved', 'returned'],
+        record_events: [...RECORD_EVENTS],
+        states: ['submitted', 'in_review', 'approved', 'rejected'],
         record_states: ['entry', 'in_review', 'in_approval', 'approved'],
         audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'entry_holders', 'explicit'],
         action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft', 'task_create', 'task_complete'],
-        engine_sources: EVENT_COVERAGE_SOURCES,
+        engine_sources: eventRegistry.sources.length ? eventRegistry.sources : EVENT_COVERAGE_SOURCES,
+        engine_events: eventRegistry.items.length ? eventRegistry.items : EVENT_REGISTRY,
         registers,
         date_fields,
         fields,
@@ -168,6 +174,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
    * SQL evaluator does not support answers 422 and never fires. Register
    * fields are checked against the live field catalogue. */
   private async validateConditions(rule: z.infer<typeof ruleSchema>): Promise<void> {
+    await this.validateTriggerEvent(rule);
     if (rule.conditions === undefined || rule.conditions === null) return;
     const errors = conditionErrors(rule.conditions);
     if (errors.length > 0) throw problems.validation(errors);
@@ -200,6 +207,43 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
           })));
         }
       }
+    }
+  }
+
+  /** LINK-09: refuse unknown (source,event) pairs at save and normalise
+   * aliases (register.created = created, returned = rejected) so a saved
+   * rule always names an event an emitter really sends. */
+  private async validateTriggerEvent(rule: z.infer<typeof ruleSchema>): Promise<void> {
+    const trigger = rule.trigger as Record<string, unknown>;
+    const kind = String(trigger.kind ?? '');
+    const bad = (message: string) => problems.validation([{ path: '/trigger/event', code: 'unknown_event', message }]);
+    if (kind === 'engine_event') {
+      const source = String(trigger.source ?? '');
+      const event = String(trigger.event ?? '');
+      const rows = await this.db.tx.$queryRaw<{ c: string | null }[]>(
+        Prisma.sql`SELECT automation_event_canonical(${source}::text, ${event}::text) AS c`);
+      const canonical = rows[0]?.c ?? canonicalEvent(source, event);
+      if (!canonical) throw bad(`${source}/${event} is not in the event registry.`);
+      trigger.event = canonical;
+    } else if (kind === 'record_event') {
+      const canonical = canonicalEvent('register', String(trigger.event ?? ''));
+      if (!canonical || !(RECORD_EVENTS as readonly string[]).includes(canonical)) {
+        throw bad(`${String(trigger.event ?? '')} is not a register record event.`);
+      }
+      trigger.event = canonical;
+      if (canonical === 'field_changed' && !String(trigger.field ?? '')) {
+        throw problems.validation([{ path: '/trigger/field', code: 'required', message: 'field_changed needs a field.' }]);
+      }
+    } else if (kind === 'pmo_event') {
+      const event = String(trigger.event ?? '');
+      const canonical = canonicalEvent('pmo', event) ?? canonicalEvent('pmo', `pmo.${event}`);
+      if (!canonical && !['gate_decided', 'demand_accepted'].includes(event)) {
+        throw bad(`${event} is not a PMO event.`);
+      }
+    } else if (kind === 'state_changed') {
+      const to = trigger.to;
+      const states = Array.isArray(to) ? to.map(String) : [String(to ?? '')];
+      trigger.to = states.map((st) => (st === 'returned' ? 'rejected' : st));
     }
   }
 
