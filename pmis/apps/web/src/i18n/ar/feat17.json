@@ -1,1 +1,21 @@
-{"title": "الرسومات المضبوطة والإرساليات", "kpi_line": "إجابات متأخرة {{overdue}} · أعمال على نسخة ملغاة {{superseded}} · طلبات معلومات مفتوحة {{rfis}}", "superseded": "ملغاة", "revision": "الإصدار", "suitability": "الملاءمة", "discipline": "التخصص", "qr": "فحص QR", "file_id": "معرف الملف", "originator": "معرف جهة الإصدار", "revise": "حفظ الإصدار", "issue": "اعتماد وإصدار", "transmittal_code": "رمز الإرسالية", "party_id": "معرف الجهة", "party_name": "اسم الجهة", "send": "إرسال الإرسالية", "overdue": "متأخرة", "acknowledge": "تأكيد الاستلام"}
+{
+  "feat17": {
+    "title": "الرسومات المضبوطة والإرساليات",
+    "kpi_line": "إجابات متأخرة {{overdue}} · أعمال على نسخة ملغاة {{superseded}} · طلبات معلومات مفتوحة {{rfis}}",
+    "superseded": "ملغاة",
+    "revision": "الإصدار",
+    "suitability": "الملاءمة",
+    "discipline": "التخصص",
+    "qr": "فحص QR",
+    "file_id": "معرف الملف",
+    "originator": "معرف جهة الإصدار",
+    "revise": "حفظ الإصدار",
+    "issue": "اعتماد وإصدار",
+    "transmittal_code": "رمز الإرسالية",
+    "party_id": "معرف الجهة",
+    "party_name": "اسم الجهة",
+    "send": "إرسال الإرسالية",
+    "overdue": "متأخرة",
+    "acknowledge": "تأكيد الاستلام"
+  }
+}
