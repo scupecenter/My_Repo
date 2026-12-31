@@ -10,6 +10,8 @@ import {
   gisFieldReviewSchema, gisLayersSchema, gisNetworkSchema,
 } from './gis.schema';
 import { buildAiDraft, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
+import { z } from 'zod';
+import { parseKpiImport } from './kpi-acceptance'; // FEAT-07
 
 interface GisOverview {
   settings: Record<string, unknown> & { gis_provider?: string; gis_route_max_stops?: number; route_link_url?: string };
@@ -150,4 +152,77 @@ export class GisService {
     const b = parse(gisAiDecideSchema, raw);
     return this.one(auth, Prisma.sql`SELECT gis_ai_draft_decide(${id}::uuid, ${b.state}::text) AS r`);
   }
+
+  // ---- FEAT-07: measured KPI acceptance (SSV, cluster, post-launch) ----
+  async kpiDashboard(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'sites');
+    return this.one(auth, Prisma.sql`SELECT kpi_dashboard_json() AS r`);
+  }
+  async kpiTargetSave(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.one(auth, Prisma.sql`SELECT kpi_target_save(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
+  async kpiImport(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({
+      text: z.string().max(500000).optional(),
+      rows: z.array(z.record(z.unknown())).max(10000).optional(),
+      scope_kind: z.enum(['site', 'cluster']).optional(),
+      scope_ref: z.string().uuid().optional(),
+      stage: z.enum(['ssv', 'cluster', 'post_launch']).optional(),
+      vendor_party_id: z.string().uuid().optional(),
+      contract_id: z.string().uuid().optional(),
+      window_days: z.number().int().min(1).max(365).optional(),
+      minimum_sample: z.number().int().min(0).max(1000000).optional(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const rows = b.rows ?? parseKpiImport(b.text ?? '');
+    const { text: _text, rows: _rows, reason, ...scope } = b;
+    return this.one(auth, Prisma.sql`SELECT kpi_import(
+      ${JSON.stringify({ ...scope, rows })}::jsonb, ${reason}::text) AS r`);
+  }
+  async kpiEvaluate(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({
+      scope_kind: z.enum(['site', 'cluster']),
+      scope_ref: z.string().uuid(),
+      stage: z.enum(['ssv', 'cluster', 'post_launch']),
+      vendor_party_id: z.string().uuid().optional(),
+      contract_id: z.string().uuid().optional(),
+      window_days: z.number().int().min(1).max(365).optional(),
+      minimum_sample: z.number().int().min(0).max(1000000).optional(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const { reason, ...payload } = b;
+    return this.one(auth, Prisma.sql`SELECT kpi_evaluate(
+      ${JSON.stringify(payload)}::jsonb, ${reason}::text) AS r`);
+  }
+  async kpiTrend(auth: AuthContext, kpi: string, site?: string, cluster?: string) {
+    await this.access.requireModuleView(auth, 'sites');
+    return this.one(auth, Prisma.sql`SELECT kpi_trend(${kpi}::text,
+      ${site ?? null}::uuid, ${cluster ?? null}::uuid, NULL::timestamptz,
+      NULL::timestamptz) AS r`);
+  }
+  async kpiRunApprove(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.one(auth, Prisma.sql`SELECT kpi_run_approve(${id}::uuid, ${b.reason}::text) AS r`);
+  }
+  async kpiCapacityWatch(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({
+      kpi_code: z.string().trim().min(1).max(60).optional(),
+      limit: z.number().optional(),
+      weeks: z.number().int().min(1).max(52).optional(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const { reason, ...payload } = b;
+    return this.one(auth, Prisma.sql`SELECT kpi_capacity_watch(
+      ${JSON.stringify(payload)}::jsonb, ${reason}::text) AS r`);
+  }
 }
+
