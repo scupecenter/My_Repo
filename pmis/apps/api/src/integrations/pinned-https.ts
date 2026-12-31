@@ -207,7 +207,7 @@ export function pinnedLookup(addresses: readonly PinnedAddress[]) {
  */
 export function requestPinnedHttps(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; ca?: string },
 ): Promise<number> {
   return pinnedHttps(target, opts, null).then((r) => r.status);
 }
@@ -241,7 +241,7 @@ export function retryAfterOf(headers: Record<string, string> | undefined): numbe
 
 function pinnedHttps(
   target: ResolvedWebhookUrl,
-  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number },
+  opts: { method: string; headers: Record<string, string>; body?: string | Buffer; timeoutMs?: number; ca?: string },
   maxResponseBytes: number | null,
 ): Promise<{ status: number; body: Buffer; headers: Record<string, string> }> {
   const { url: u, host, addresses } = target;
@@ -265,6 +265,7 @@ function pinnedHttps(
         agent: false,
         servername: isIP(host) ? undefined : host,
         rejectUnauthorized: true,
+        ...(opts.ca ? { ca: opts.ca } : {}),
         lookup: pinnedLookup(addresses) as unknown as LookupFunction,
         signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
         headers: {

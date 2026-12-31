@@ -16,15 +16,22 @@ import { TickingJobService } from '../platform/ticking-job.service';
 import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
+import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
+import { siemAuthHeaders, siemCaProblem, siemLagSeconds } from './siem-presets';
 import { containsPrivateKeyMaterial, isCacheGroup, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
 const siemBody = z.object({
   enabled: z.boolean(),
+  preset: z.enum(['custom', 'splunk_hec', 'elastic', 'qradar_syslog', 'arcsight_syslog']).default('custom'),
   transport: z.enum(['https_json', 'syslog_tls']),
   format: z.enum(['ecs', 'cef']),
   endpoint: z.string().trim().max(500),
+  header_name: z.string().trim().max(64).default('Authorization'),
+  ca_pem: z.string().max(20000).default(''),
+  token: z.string().trim().min(1).max(2000).optional(),
+  clear_token: z.boolean().optional(),
   streams: z.array(z.enum(['audit', 'security', 'sign_in', 'admin'])).max(4),
   min_severity: z.enum(['info', 'warning', 'critical']),
   lag_alert_seconds: z.number().int().min(30).max(86_400),
@@ -161,7 +168,25 @@ export class ArchitectureOpsService extends TickingJobService {
   async siemState(): Promise<Json> {
     await this.requireAdmin();
     const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_cursor_json() AS r`);
-    return { config: (await this.setting('security.siem_export')) ?? { enabled: false }, cursor: rows[0]?.r ?? {} };
+    const config = ((await this.setting('security.siem_export')) ?? { enabled: false }) as Json;
+    const tokenRows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`);
+    const cursor = (rows[0]?.r ?? {}) as { items?: Json[] };
+    const now = Date.now();
+    return {
+      config: { ...config, has_token: typeof tokenRows[0]?.r?.secret_enc === 'string' },
+      cursor: { items: (cursor.items ?? []).map((c) => ({
+        ...c, lag_seconds: siemLagSeconds(typeof c.last_sent_at === 'string' ? c.last_sent_at : null, now),
+      })) },
+    };
+  }
+
+  private async siemToken(): Promise<string | null> {
+    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`);
+    const enc = rows[0]?.r?.secret_enc;
+    if (typeof enc !== 'string' || enc === '') return null;
+    const key = parseEncKey(this.config.totpEncKey ?? '');
+    if (!key) throw problems.badRequest('The secret store key is not configured.');
+    return decryptSecret(key, 'siem-token', enc).toString('utf8');
   }
 
   async saveSiem(auth: AuthContext, raw: unknown): Promise<Json> {
@@ -169,7 +194,15 @@ export class ArchitectureOpsService extends TickingJobService {
     await this.stepUp.require(auth);
     const b = parse(siemBody, raw);
     if (b.enabled && !b.endpoint) throw problems.badRequest('An endpoint is required while SIEM export is on.');
-    const { reason: why, ...config } = b;
+    const caProblem = siemCaProblem(b.ca_pem);
+    if (caProblem) throw problems.badRequest(caProblem);
+    const { reason: why, token, clear_token: clearToken, ...config } = b;
+    if (token || clearToken) {
+      const key = parseEncKey(this.config.totpEncKey ?? '');
+      if (!key) throw problems.badRequest('The secret store key is not configured.');
+      const enc = token ? encryptSecret(key, 'siem-token', Buffer.from(token, 'utf8')) : null;
+      await this.door.rows(Prisma.sql`SELECT siem_token_save(${enc}::text, ${clearToken === true}::boolean) AS r`);
+    }
     await this.saveSetting('security.siem_export', config, why);
     return this.siemState();
   }
@@ -214,13 +247,13 @@ export class ArchitectureOpsService extends TickingJobService {
     }));
   }
 
-  private async siemSend(cfg: { transport?: string; format?: string; endpoint?: string }, events: SiemEvent[]): Promise<void> {
+  private async siemSend(cfg: { transport?: string; format?: string; endpoint?: string; preset?: string; header_name?: string; ca_pem?: string }, events: SiemEvent[]): Promise<void> {
     const endpoint = cfg.endpoint ?? '';
     if (cfg.transport === 'syslog_tls') {
       const url = new URL(endpoint.startsWith('syslog') ? endpoint.replace(/^syslog[^:]*:/, 'https:') : `https://${endpoint}`);
       const lines = events.map((e) => siemSyslogLine(e, hostname())).join('\n') + '\n';
       await new Promise<void>((resolve, reject) => {
-        const sock = tlsConnect({ host: url.hostname, port: Number(url.port || 6514), servername: url.hostname }, () => {
+        const sock = tlsConnect({ host: url.hostname, port: Number(url.port || 6514), servername: url.hostname, rejectUnauthorized: true, ...(cfg.ca_pem ? { ca: cfg.ca_pem } : {}) }, () => {
           sock.end(lines, () => resolve());
         });
         sock.setTimeout(10_000, () => { sock.destroy(); reject(new Error('siem syslog timeout')); });
@@ -233,8 +266,11 @@ export class ArchitectureOpsService extends TickingJobService {
     const body = cfg.format === 'cef'
       ? events.map((e) => siemSyslogLine(e, hostname())).join('\n')
       : JSON.stringify(events.map(siemEcsDocument));
+    const token = await this.siemToken();
     const status = await requestPinnedHttps(resolved.target, {
-      method: 'POST', headers: { 'content-type': cfg.format === 'cef' ? 'text/plain' : 'application/json' }, body,
+      method: 'POST',
+      headers: { 'content-type': cfg.format === 'cef' ? 'text/plain' : 'application/json', ...siemAuthHeaders(cfg, token) },
+      body, ...(cfg.ca_pem ? { ca: cfg.ca_pem } : {}),
     });
     if (status < 200 || status >= 300) throw new Error(`SIEM receiver answered ${status}`);
   }

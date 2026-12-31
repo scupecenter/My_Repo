@@ -67,8 +67,9 @@ export class GithubService {
 
   /** GET /settings/integrations/github/repos (System Admin): every repository, with its link count. */
   async listRepos(): Promise<Json> {
-    const rows = await this.db.tx.$queryRaw<{ r: Json[] }[]>(Prisma.sql`SELECT github_repos_json() AS r`);
-    return { items: rows[0]?.r ?? [] };
+    const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT github_repos_screen_json() AS r`);
+    const screen = rows[0]?.r ?? {};
+    return { items: screen.items ?? [], webhook_url: '/api/v1/integrations/github/webhook' };
   }
 
   /** POST /settings/integrations/github/repos: creates or updates a repository (the secret is stored encrypted). */
