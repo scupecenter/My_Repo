@@ -22,6 +22,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 import { AskAboutRecordButton } from '@/components/AskAboutRecord';
+import { RecordOriginBadge } from "@/components/RecordOriginBadge";
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
 import { useRagThresholds } from "@/api/ragThresholds";
@@ -1534,6 +1535,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                             testid={`reg-select-${r.id}`}
                           />
                         )}
+                        {!tmp && <RecordOriginBadge record={r} />}
                       </div>
                       {tbl.cols.map((c) => {
                         const p = pin(c, true, tbl.cols);

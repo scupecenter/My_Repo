@@ -926,7 +926,7 @@ export const getAutomationFlowPreview = (id: string) => api.get<AutomationFlowPr
 export const getAutomationFlowLog = (id: string) => api.get<AutomationFlowLog>(`/settings/automation-flows/${id}/log`);
 
 /** 999606 automation core (AUTO-13/21/22): unified list/log, converter, test-with-record, chain packs. */
-export interface AutomationCoreRun { kind: string; code?: string; period_key?: string; target?: string; status?: string; reason?: string; detail?: string; correlation_id?: string; at?: string }
+export interface AutomationCoreRun { kind: string; code?: string; period_key?: string; target?: string; status?: string; reason?: string; detail?: string; correlation_id?: string; at?: string; retryable?: boolean; actions_done?: number; hop_depth?: number }
 export interface AutomationChainPack { id: string; name_en: string; name_ar: string; description_en: string; description_ar: string; required_switches: string[]; registers: string[]; roles: string[]; jobs: string[]; links: string[]; readiness?: { ready: boolean; missing: { kind: string; key: string }[] } }
 interface ChainPackParams { pack_id: string; instance_code: string; source_register: string | null; target_register: string | null; link_field: string | null; enabled_on_apply: boolean; reason?: string }
 export const getAutomationAllRules = () => api.get<{ flows: unknown[]; alert_rules: unknown; link_triggers: unknown[]; recipes: unknown[] }>('/settings/automation-flows/core/all-rules');
@@ -996,6 +996,14 @@ export const useSaveLinkTrigger = () => {
   return useMutation<{ id: string }, ApiError, { id: string | null; body: LinkTriggerInput }>({
     mutationFn: ({ id, body }) => (id ? api.put(`/settings/link-triggers/${id}`, { body }) : api.post('/settings/link-triggers', { body })),
     onSettled: () => refresh(qc, 'linkTriggers'),
+  });
+};
+export interface LinkRule { id: string; register_key: string; target_register: string; record_type?: string; action_kind: string; link_field?: string | null; prefill?: Record<string, string>; sort_order?: number; enabled: boolean }
+export const useSaveLinkRule = () => {
+  const qc = useQueryClient();
+  return useMutation<{ id: string }, ApiError, { rule: LinkRule; reason: string }>({
+    mutationFn: ({ rule, reason }) => api.post('/settings/link-rules', { body: { ...rule, reason } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['linkTriggers'] }),
   });
 };
 export const usePreviewLinkTrigger = () => useMutation<LinkTriggerPreview, ApiError, string>({ mutationFn: (id) => api.post(`/settings/link-triggers/${id}/preview`, { body: {} }) });

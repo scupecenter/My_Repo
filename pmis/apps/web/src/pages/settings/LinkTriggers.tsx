@@ -2,7 +2,7 @@ import { SwitchRow } from '@/components/SwitchRow';
 import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkTrigger, type LinkTriggerPreview } from '@/api/settings';
+import { useLinkTriggers, usePreviewLinkTrigger, useSaveLinkRule, useSaveLinkTrigger, type LinkRule, type LinkTriggerPreview } from '@/api/settings';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { errText } from '@/components/FormDialog';
@@ -19,6 +19,7 @@ export function LinkTriggers() {
   const toast = useToast();
   const q = useLinkTriggers();
   const save = useSaveLinkTrigger();
+  const saveRule = useSaveLinkRule();
   const preview = usePreviewLinkTrigger();
   const [linkKey, setLinkKey] = useState('');
   const [src, setSrc] = useState('');
@@ -67,6 +68,26 @@ export function LinkTriggers() {
           ))}
         </ul>
       )}
+      <div className="space-y-2" data-testid="lt-open-draft-rules">
+        <h3 className="font-semibold">{t('linkTriggers.open_draft_title')}</h3>
+        <p className="text-sm text-mute">{t('linkTriggers.open_draft_intro')}</p>
+        {(((q.data as { link_rules?: LinkRule[] }).link_rules) ?? []).length === 0
+          ? <p className="text-sm text-mute" data-testid="lt-rules-empty">{t('linkTriggers.open_draft_empty')}</p>
+          : (
+            <ul className="space-y-2">
+              {(((q.data as { link_rules?: LinkRule[] }).link_rules) ?? []).map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-3 rounded border border-line p-3 text-sm" data-testid={`lt-rule-${r.id}`}>
+                  <span className="font-semibold" dir="ltr">{r.register_key} → {r.target_register}</span>
+                  <span className="text-mute">{t('linkTriggers.open_draft_kind')}</span>
+                  <SwitchRow label={t('linkTriggers.enabled')} checked={r.enabled} disabled={saveRule.isPending} testid={`lt-rule-enabled-${r.id}`} onChange={(on) => {
+                    const reason = window.prompt(t('linkTriggers.reason'));
+                    if (reason && reason.trim().length >= 3) saveRule.mutate({ rule: { ...r, enabled: on }, reason: reason.trim() }, { onError: fail });
+                  }} />
+                </li>
+              ))}
+            </ul>
+          )}
+      </div>
       <form className="flex flex-wrap items-end gap-3 rounded border border-line p-3 text-sm" data-testid="lt-form"
         onSubmit={(e) => { e.preventDefault(); if (canAdd && link) save.mutate({ id: null, body: { register_key: link.register_key, field_code: link.field_code, source_field: src, target_field: dst, enabled: false, reason: reason.trim() } }, { onSuccess: () => { setSrc(''); setDst(''); setReason(''); }, onError: fail }); }}>
         <label className="flex flex-col gap-0.5"><span className="text-xs text-mute">{t('linkTriggers.link')}</span>

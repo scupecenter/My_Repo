@@ -91989,6 +91989,7 @@ components:
         data: { type: object, additionalProperties: true, description: 'Base fields keyed by `RegisterField.code`.' }
         refs: { $ref: '#/components/schemas/RecordRefs' }
         custom: { $ref: '#/components/schemas/CustomValues' }
+        origin: { type: object, additionalProperties: true, description: 'LINK-02 provenance of a generated record ({automation|link_rule|wh_auto: {...}}); empty for a manual record. Read only, never a custom field.' }
         external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
         return_count: { type: integer }
         last_return_note: { type: [string, 'null'] }
@@ -101387,6 +101388,12 @@ components:
       type: object
       required: [links, triggers]
       properties:
+        link_rules:
+          type: array
+          description: 'LINK-03 open-draft link rules: on source approval one target draft is queued and opened by the bus drain; a broken rule never blocks approval.'
+          items:
+            type: object
+            additionalProperties: true
         links:
           type: array
           items:
