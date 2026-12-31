@@ -76717,6 +76717,30 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /settings/integrations/connections/extended/dashboard:
+    get:
+      operationId: getExtendedConnectors
+      summary: CON-13 catalogue cards, configs, runs and KPI, same form and gate
+      responses:
+        '200': { description: Extended connectors dashboard. }
+  /settings/integrations/connections/extended/configs:
+    post:
+      operationId: saveExtendedConnector
+      summary: CON-13 save connector config, secrets by reference, enable after test
+      responses:
+        '200': { description: Saved connector config. }
+  /settings/integrations/connections/extended/test:
+    post:
+      operationId: testExtendedConnector
+      summary: CON-13 protocol test per kind with required-field gate
+      responses:
+        '200': { description: Protocol test result. }
+  /settings/integrations/connections/extended/sync:
+    post:
+      operationId: syncExtendedConnector
+      summary: CON-13 sync import export poll or print records for an enabled connector
+      responses:
+        '200': { description: Synced record count. }
 components:
   securitySchemes:
     cookieAuth:

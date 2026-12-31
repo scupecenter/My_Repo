@@ -1214,5 +1214,30 @@ export class IntegrationFrameworkService extends TickingJobService {
     }
     return probed;
   }
-}
 
+  // ---- CON-13: extended telecom connectors, same form and gate ----
+  private extBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  extDashboard() {
+    return this.door(Prisma.sql`SELECT ext_connector_dashboard_json() AS j`);
+  }
+  extSave(raw: unknown) {
+    const [payload, reason] = this.extBody(raw);
+    return this.door(Prisma.sql`SELECT ext_connector_save(
+      ${payload}::jsonb, ${reason}::text) AS j`);
+  }
+  extTest(raw: unknown) {
+    const [payload, reason] = this.extBody(raw);
+    return this.door(Prisma.sql`SELECT ext_connector_test(
+      ${payload}::jsonb, ${reason}::text) AS j`);
+  }
+  extSync(raw: unknown) {
+    const [payload, reason] = this.extBody(raw);
+    return this.door(Prisma.sql`SELECT ext_connector_sync(
+      ${payload}::jsonb, ${reason}::text) AS j`);
+  }
+}

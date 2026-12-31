@@ -8,6 +8,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
+import { ExtendedConnectorsPanel } from '@/components/ExtendedConnectorsPanel'; // CON-13
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -1408,6 +1409,7 @@ export function ExternalIntegrations() {
   const ar = i18n.language === 'ar';
   return (
     <section className="card space-y-5 p-4" data-testid="page-external-integrations">
+      <ExtendedConnectorsPanel />
       <div>
         <h2 className="flex items-center gap-2 font-bold"><PlugZap size={16} aria-hidden />{t('extint.title')}</h2>
         <p className="text-sm text-mute">{t('extint.note')}</p>

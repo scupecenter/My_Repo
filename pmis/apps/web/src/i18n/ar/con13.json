@@ -1,0 +1,19 @@
+{
+  "con13": {
+    "title": "موصلات الاتصالات الموسعة",
+    "kpi_line": "أنواع {{kinds}} · إعدادات {{configs}} · مفعّلة {{enabled}} · سجلات {{records}}",
+    "kind": "النوع",
+    "code": "الرمز",
+    "name": "الاسم",
+    "config": "الإعداد JSON (بلا سر صريح)",
+    "secret_ref": "مرجع السر",
+    "state": "الحالة (draft/tested/enabled/disabled)",
+    "probe_ok": "نجاح الفحص (true/false)",
+    "probe_detail": "تفصيل الفحص",
+    "save": "حفظ الموصل",
+    "catalogue": "الكتالوج: بطاقة لكل نوع",
+    "configs": "الموصلات المعدّة",
+    "last_test": "آخر اختبار",
+    "test": "اختبار البروتوكول"
+  }
+}
