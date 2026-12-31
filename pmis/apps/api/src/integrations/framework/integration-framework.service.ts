@@ -24,6 +24,10 @@ import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
+import {
+  buildItsmRequest, itsmExternalIdOf, itsmNextCursor, itsmPushAction,
+  normaliseItsmConfig, parseItsmPage, type ItsmConfig,
+} from './itsm-adapters';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -131,6 +135,11 @@ export function previewFieldMap(fieldMap: ConnectorFieldMapEntry[], rows: Record
 
 const configSchema = z.object({
   base_url: httpsUrl.optional(),
+  // CON-03 ITSM native adapter fields (Settings only, secret sealed).
+  username: z.string().trim().max(320).optional(),
+  auth_type: z.enum(['basic', 'oauth', 'bearer']).optional(),
+  table_name: z.string().trim().regex(/^[a-z][a-z0-9_]{0,60}$/).optional(),
+  page_size: z.number().int().min(1).max(500).optional(),
   field_map: z.array(fieldMapEntry).max(100).optional(),
   test_path: z.string().trim().regex(/^\/[A-Za-z0-9/_?=&.-]{0,300}$/).optional(),
   auth_header: z.string().trim().regex(/^[A-Za-z0-9-]{1,60}$/).optional(),
@@ -260,39 +269,89 @@ export class IntegrationFrameworkService extends TickingJobService {
       .catch((e: unknown) => this.itsmLog.warn(`itsm_sync failed: ${e instanceof Error ? e.message : 'error'}`));
   }
 
-  /** Claim consumer='itsm' deliveries exactly once and push each to its provider. */
-  async itsmSyncTick(): Promise<{ claimed: number; sent: number; failed: number }> {
-    const out = { claimed: 0, sent: 0, failed: 0 };
+  /** CON-03: claim consumer='itsm' deliveries and push each through the
+   * native adapter (create once, then update/close the linked record),
+   * then pull incrementally per enabled connection. */
+  async itsmSyncTick(): Promise<{ claimed: number; sent: number; failed: number; pulled: number }> {
+    const out = { claimed: 0, sent: 0, failed: 0, pulled: 0 };
     const claimed = await this.door(Prisma.sql`SELECT itsm_claim(${20}::int) AS j`).catch(() => ({} as Json));
     const rows = Array.isArray(claimed.items) ? claimed.items as Json[] : [];
     for (const row of rows) {
       out.claimed += 1;
-      const key = String(row.connection_key ?? 'servicenow');
+      const key = String(row.connection_key ?? '');
       try {
-        const c = await this.connectionFor(key, true);
-        const cfg = (c.config as Json | null) ?? {};
-        const base = String(cfg.base_url ?? '').replace(/\/$/, '');
-        if (!base || c.enabled !== true) throw new Error('ITSM connection is not enabled/configured');
-        const path = typeof cfg.push_path === 'string' ? cfg.push_path
-          : key === 'zendesk' ? '/api/v2/tickets.json' : '/api/now/table/incident';
-        const resolved = await resolveWebhookUrl(`${base}${path}`);
-        if ('error' in resolved) throw new Error('ITSM endpoint refused');
-        const secret = this.decrypt(key, c.secret_enc);
-        const r = await requestPinnedHttpsBody(resolved.target, {
-          method: 'POST', timeoutMs: 15_000, maxResponseBytes: 65_536,
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json',
-            ...(secret ? { Authorization: `Bearer ${secret}` } : {}) },
-          body: JSON.stringify(row.payload ?? {}),
+        if (key !== 'servicenow' && key !== 'zendesk') throw new Error('Unknown ITSM connection');
+        const payload = (row.payload as Json | null) ?? {};
+        const ticketId = String(payload.ticket_id ?? '');
+        if (!ticketId) throw new Error('ITSM payload has no ticket_id');
+        const { cfg, secret } = await this.itsmConnection(key);
+        const link = await this.door(Prisma.sql`SELECT itsm_link_get(${key}::text, ${ticketId}::uuid) AS j`);
+        const externalId = typeof link.external_id === 'string' && link.external_id ? link.external_id : null;
+        const action = itsmPushAction(externalId, String(payload.state ?? ''));
+        const req = buildItsmRequest(cfg, secret, action, {
+          external_id: externalId ?? undefined,
+          title: String(payload.title ?? ''), body: String(payload.body ?? ''),
+          state: String(payload.state ?? ''),
+          custom: { ref: payload.ref, priority: payload.priority, category: payload.category },
         });
-        if (r.status < 200 || r.status >= 300) throw new Error(`provider answered ${r.status}`);
-        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${true}::boolean, ${null}::text) AS j`);
+        const answer = await this.itsmCall(req);
+        const remoteId = itsmExternalIdOf(cfg.provider, answer) || externalId;
+        if (!remoteId) throw new Error('Provider answer has no external id');
+        const hash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+        await this.door(Prisma.sql`SELECT itsm_link_put(${key}::text, ${ticketId}::uuid, ${remoteId}::text, ${String(payload.updated_at ?? '')}::text, ${hash}::text) AS j`);
+        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${true}::boolean, ${null}::text, ${key}::text) AS j`);
         out.sent += 1;
       } catch (e) {
         out.failed += 1;
-        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${false}::boolean, ${e instanceof Error ? e.message.slice(0, 500) : 'failed'}::text) AS j`).catch(() => undefined);
+        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${false}::boolean, ${e instanceof Error ? e.message.slice(0, 500) : 'failed'}::text, ${key || 'servicenow'}::text) AS j`).catch(() => undefined);
       }
     }
+    for (const key of ['servicenow', 'zendesk'] as const) {
+      out.pulled += await this.itsmPull(key).catch(() => 0);
+    }
     return out;
+  }
+
+  private async itsmConnection(key: 'servicenow' | 'zendesk'):
+    Promise<{ cfg: ItsmConfig; secret: string }> {
+    const c = await this.connectionFor(key, true);
+    if (c.enabled !== true) throw new Error('ITSM connection is not enabled');
+    const cfg = normaliseItsmConfig(key, (c.config as Json | null) ?? {});
+    const secret = this.decrypt(key, c.secret_enc);
+    if (!secret) throw new Error('ITSM sealed secret is missing');
+    return { cfg, secret };
+  }
+
+  private async itsmCall(req: { url: string; method: string; headers: Record<string, string>; body?: string }): Promise<Json> {
+    const resolved = await resolveWebhookUrl(req.url);
+    if ('error' in resolved) throw new Error('ITSM endpoint refused');
+    const r = await requestPinnedHttpsBody(resolved.target, {
+      method: req.method, timeoutMs: 15_000, maxResponseBytes: 1_048_576,
+      headers: req.headers, body: req.body,
+    });
+    if (r.status < 200 || r.status >= 300) throw new Error(`provider answered ${r.status}`);
+    try { return JSON.parse(r.body.toString('utf8')) as Json; } catch { return {}; }
+  }
+
+  /** CON-03 incremental pull: sys_updated_on cursor (ServiceNow) /
+   * after_cursor (Zendesk), applied to linked tickets only. */
+  private async itsmPull(key: 'servicenow' | 'zendesk'): Promise<number> {
+    const { cfg, secret } = await this.itsmConnection(key);
+    if (cfg.direction === 'outbound') return 0;
+    const cur = await this.door(Prisma.sql`SELECT itsm_cursor_get(${key}::text) AS j`);
+    const cursor = typeof cur.cursor === 'string' && cur.cursor ? cur.cursor : null;
+    const answer = await this.itsmCall(buildItsmRequest(cfg, secret, 'list', { cursor: cursor ?? undefined }));
+    const page = parseItsmPage(cfg.provider, answer, cfg.page_size);
+    let applied = 0;
+    for (const t of page.items) {
+      const r = await this.door(Prisma.sql`SELECT itsm_pull_apply(${key}::text, ${t.external_id}::text, ${t.title}::text, ${t.body}::text, ${t.state}::text, ${String(t.raw.sys_updated_on ?? t.raw.updated_at ?? '')}::text) AS j`);
+      if (r.applied === true) applied += 1;
+    }
+    const next = itsmNextCursor(cfg.provider, answer, cursor);
+    if (next && next !== cursor) {
+      await this.door(Prisma.sql`SELECT itsm_cursor_set(${key}::text, ${next}::text) AS j`);
+    }
+    return applied;
   }
 
   /** INT-06 signed inbound webhook: HMAC over nonce+body with the sealed secret; replay refused in DB. */
