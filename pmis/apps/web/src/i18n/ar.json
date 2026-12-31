@@ -4044,6 +4044,21 @@
     "m_avg_days_access_to_start": "الأيام من الوصول إلى بدء العمل",
     "m_avg_days_assigned_to_access": "الأيام من الإسناد إلى الوصول"
   },
+  "con09": {
+    "auth_method": "طريقة المصادقة",
+    "auth_none": "بلا مصادقة",
+    "auth_oauth2": "OAuth2 (XOAUTH2)",
+    "auth_password": "كلمة المرور",
+    "ca_pem": "شهادة CA الخاصة (PEM، اختيارية)",
+    "client_id": "معرّف العميل",
+    "mailbox": "صندوق البريد",
+    "note": "توقف Microsoft مصادقة SMTP بكلمة المرور افتراضيًا؛ لا يحتاج OAuth2 إلى كلمة مرور ويُجدَّد الرمز تلقائيًا.",
+    "oauth_provider": "مزوّد OAuth",
+    "provider_gmail_api": "Gmail API",
+    "provider_microsoft_graph": "Microsoft Graph sendMail",
+    "secret_hint": "في OAuth2 يكون السر هو سر العميل، أو مظروف JSON ‏{\"client_secret\": \"...\", \"refresh_token\": \"...\"}‏ لـGoogle.",
+    "tenant_id": "معرّف المستأجر (Microsoft)"
+  },
   "configChanges": {
     "title": "تغييرات الإعدادات",
     "note": "قائمة للقراءة فقط بالتغييرات التي جرت على الإعدادات: من غيّر ماذا ومتى ولماذا، مع القيمة قبل التغيير وبعده. لا يتغير شيء من هنا.",
@@ -24275,6 +24290,5 @@
     "progress": "تقدم المشروع: {{cur}}% حاليًا و{{next}}% بهذه المجموعة.",
     "recalc": "سيُعاد حساب التقدم.",
     "snapshots": "اللقطات الأسبوعية المحفوظة تبقى بقيمها."
-  },
-  "con09": {"auth_method": "طريقة المصادقة", "auth_password": "كلمة المرور", "auth_oauth2": "OAuth2 (XOAUTH2)", "auth_none": "بلا مصادقة", "oauth_provider": "مزوّد OAuth", "tenant_id": "معرّف المستأجر (Microsoft)", "client_id": "معرّف العميل", "mailbox": "صندوق البريد", "ca_pem": "شهادة CA الخاصة (PEM، اختيارية)", "provider_microsoft_graph": "Microsoft Graph sendMail", "provider_gmail_api": "Gmail API", "secret_hint": "في OAuth2 يكون السر هو سر العميل، أو مظروف JSON {\"client_secret\": \"...\", \"refresh_token\": \"...\"} لـGoogle.", "note": "توقف Microsoft مصادقة SMTP بكلمة المرور افتراضيًا؛ لا يحتاج OAuth2 إلى كلمة مرور ويُجدَّد الرمز تلقائيًا."}
+  }
 }

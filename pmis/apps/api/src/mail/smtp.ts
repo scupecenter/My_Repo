@@ -295,7 +295,13 @@ export async function smtpSend(cfg: MailConfig, m: OutgoingMail): Promise<{ mess
         } catch (e) {
           // XOAUTH2 error challenge: a 334 asks for an empty line before 535.
           if (!force && e instanceof SmtpError && e.code === 334) {
-            await c.cmd('', [235], 'AUTH').catch(() => undefined);
+            try {
+              await c.cmd('', [235], 'AUTH');
+            } catch (e2) {
+              // The empty line closes the 334 challenge with 535; any other
+              // answer is a real failure and must not be swallowed.
+              if (!(e2 instanceof SmtpError && e2.code === 535)) throw e2;
+            }
             return attempt(true);
           }
           if (!force && e instanceof SmtpError && e.code === 535) return attempt(true);

@@ -16003,7 +16003,7 @@ export interface paths {
         get: operations["getMailTransportSetting"];
         /**
          * Save the stored SMTP settings (admin.settings, reason, audited)
-         * @description 0.15.9636. The secret is sealed write-only; clear_secret removes it. The stored choice is dormant until the activation gate is lifted.
+         * @description 0.15.9636 + CON-09. The secret is sealed write-only; clear_secret removes it. Config carries provider smtp|resend|sendgrid|mailgun|microsoft_graph|gmail_api, auth_method password|oauth2|none (XOAUTH2 for SMTP/IMAP, token renewed once on refusal), oauth_provider, tenant_id, client_id, mailbox and ca_pem (private CA certificate from Settings, never a key). The stored choice is dormant until the activation gate is lifted.
          */
         put: operations["saveMailTransportSetting"];
         post?: never;
