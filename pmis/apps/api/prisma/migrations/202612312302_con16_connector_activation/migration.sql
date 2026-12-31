@@ -29,7 +29,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -216,6 +216,9 @@ BEGIN
     'connector_secret_expiry_save(text,date,text)',
     'connector_activation_overview()',
     'connector_dead_letter_replay(text,text)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN

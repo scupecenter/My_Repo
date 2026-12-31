@@ -88,3 +88,43 @@ describe('CON-16 one activation path for all connectors', () => {
     expect(sql).toContain('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-16 execution proof as sham_app', () => {
+  it('connector secret expiry save/overview, direct empty, anon refused as sham_app', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.connector_secret_expiry_save('exec-connector', (current_date + 90)::date, 'con16 exec test') AS j`)).rows[0].j);
+      expect(saved.key).toBe('exec-connector');
+      const overview = await asApp(async () => (await execDb.query(
+        `SELECT public.connector_activation_overview() AS j`)).rows[0].j);
+      expect(JSON.stringify(overview)).toContain('exec-connector');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.connector_secret_expiry WHERE connector_key = 'exec-connector'`)).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.connector_secret_expiry_save('exec-connector', current_date, 'con16 anon')`), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
