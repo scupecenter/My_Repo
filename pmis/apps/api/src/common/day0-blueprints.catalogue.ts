@@ -293,6 +293,9 @@ export interface ChainPack {
   description_en: string;
   description_ar: string;
   required_switches: string[];
+  /** LINK-10: proven default registers the pack runs on with no picking. */
+  default_source: string;
+  default_target: string;
   registers: string[];
   roles: string[];
   jobs: string[];
@@ -322,12 +325,13 @@ export const CHAIN_PACKS: readonly ChainPack[] = [
     description_en: 'An approved acquisition opens one linked permit draft with an owner.',
     description_ar: 'الاستحواذ المعتمد يفتح مسودة تصريح واحدة مرتبطة وبها مسؤول.',
     required_switches: ['enabled', 'event_intake', 'create'],
-    registers: [], roles: [], jobs: ['automation_flows'], links: ['link_field'],
+    default_source: 'acquisition', default_target: 'permits_hse',
+    registers: ['acquisition', 'permits_hse'], roles: [], jobs: ['automation_flows'], links: ['acquisition_record_id'],
     rules: [{
       suffix: 'acq-permit', name_en: 'Acquisition to permit', name_ar: 'الاستحواذ إلى التصريح',
       trigger: { kind: 'record_event', event: 'approved' },
       conditions: null,
-      actions: [{ type: 'create', fields: { due_date: '{{today+14}}' } }, notifyAdmins('Permit draft created', 'أُنشئت مسودة التصريح')],
+      actions: [{ type: 'create', register_key: 'permits_hse', fields: { status: 'Applied', valid_from: '{{today}}', valid_to: '{{today+14}}' } }, notifyAdmins('Permit draft created', 'أُنشئت مسودة التصريح')],
       link_rule: { link_field: 'acquisition_record_id', from: 'target' },
     }],
   },
@@ -338,13 +342,14 @@ export const CHAIN_PACKS: readonly ChainPack[] = [
     description_en: 'A site reaching the ready state opens a linked PM plan draft and assigns the site team.',
     description_ar: 'الموقع الجاهز يفتح مسودة خطة مرتبطة ويُسند لفريق الموقع.',
     required_switches: ['enabled', 'event_intake', 'create', 'assign'],
-    registers: [], roles: [], jobs: ['automation_flows'], links: ['link_field'],
+    default_source: 'readiness_handover', default_target: 'field_assignments',
+    registers: ['readiness_handover', 'field_assignments'], roles: [], jobs: ['automation_flows'], links: ['readiness_record_id'],
     rules: [{
       suffix: 'site-plan', name_en: 'Site ready to plan', name_ar: 'الموقع الجاهز إلى الخطة',
       trigger: { kind: 'state_changed', to: ['approved'] },
       conditions: null,
-      actions: [{ type: 'create', fields: { start_date: '{{today}}' } }, { type: 'assign', site_team: true }],
-      link_rule: { link_field: 'site_record_id', from: 'target' },
+      actions: [{ type: 'create', register_key: 'field_assignments', fields: { assignment_type: 'Installation', assignment_state: 'open', scope: 'PM plan draft for the ready site' } }, { type: 'assign', site_team: true }],
+      link_rule: { link_field: 'readiness_record_id', from: 'target' },
     }],
   },
   {
@@ -354,12 +359,13 @@ export const CHAIN_PACKS: readonly ChainPack[] = [
     description_en: 'Approved acceptance opens one linked handover ticket due in seven days.',
     description_ar: 'القبول المعتمد يفتح تذكرة تسليم واحدة مرتبطة تستحق بعد سبعة أيام.',
     required_switches: ['enabled', 'event_intake', 'create'],
-    registers: [], roles: [], jobs: ['automation_flows'], links: ['link_field'],
+    default_source: 'acceptance_tests', default_target: 'readiness_handover',
+    registers: ['acceptance_tests', 'readiness_handover'], roles: [], jobs: ['automation_flows'], links: ['acceptance_record_id'],
     rules: [{
       suffix: 'acc-handover', name_en: 'Acceptance to handover', name_ar: 'القبول إلى التسليم',
       trigger: { kind: 'record_event', event: 'approved' },
       conditions: null,
-      actions: [{ type: 'create', fields: { due_date: '{{today+7}}' } }, notifyAdmins('Handover ticket created', 'أُنشئت تذكرة التسليم')],
+      actions: [{ type: 'create', register_key: 'readiness_handover', fields: { access_keys_handover_date: '{{today+7}}' } }, notifyAdmins('Handover ticket created', 'أُنشئت تذكرة التسليم')],
       link_rule: { link_field: 'acceptance_record_id', from: 'target' },
     }],
   },
@@ -370,12 +376,13 @@ export const CHAIN_PACKS: readonly ChainPack[] = [
     description_en: 'A critical issue creates exactly one linked risk; a low issue creates none.',
     description_ar: 'المشكلة الحرجة تنشئ خطرًا واحدًا مرتبطًا؛ والمنخفضة لا تنشئ شيئًا.',
     required_switches: ['enabled', 'event_intake', 'create'],
-    registers: ['issues', 'risks'], roles: [], jobs: ['automation_flows'], links: ['link_field'],
+    default_source: 'issues', default_target: 'risks',
+    registers: ['issues', 'risks'], roles: [], jobs: ['automation_flows'], links: ['issue_record_id'],
     rules: [{
       suffix: 'issue-risk', name_en: 'Critical issue to risk', name_ar: 'المشكلة الحرجة إلى الخطر',
       trigger: { kind: 'record_event', register_key: 'issues', event: 'created' },
       conditions: { op: 'and', items: [{ field: 'severity', operator: 'eq', value: 'Critical' }] },
-      actions: [{ type: 'create', register_key: 'risks', fields: { severity: '{{source.severity}}' } }],
+      actions: [{ type: 'create', register_key: 'risks', fields: { risk_statement: '{{source.pending_issue}}', category: 'Quality', probability: 3, impact: 5, target_date: '{{today+14}}', status: 'Open' } }],
       link_rule: { link_field: 'issue_record_id', from: 'target' },
     }],
   },
@@ -386,12 +393,13 @@ export const CHAIN_PACKS: readonly ChainPack[] = [
     description_en: 'A gate decision creates the follow-up record and notifies; every action runs, not only notify.',
     description_ar: 'قرار البوابة ينشئ سجل المتابعة ويُشعر؛ كل الإجراءات تعمل لا الإشعار فقط.',
     required_switches: ['enabled', 'event_intake', 'create'],
-    registers: [], roles: [], jobs: ['automation_flows'], links: [],
+    default_source: 'pmo_stage_gate_decisions', default_target: 'issues',
+    registers: ['issues'], roles: [], jobs: ['automation_flows'], links: [],
     rules: [{
       suffix: 'gate-followup', name_en: 'Gate decided follow-up', name_ar: 'متابعة قرار البوابة',
       trigger: { kind: 'pmo_event', event: 'gate_decided' },
       conditions: { op: 'and', items: [{ field: 'subject.decision', operator: 'not_empty' }] },
-      actions: [{ type: 'create', fields: { decision: '{{subject.decision}}', due_date: '{{today+7}}' } },
+      actions: [{ type: 'create', register_key: 'issues', fields: { pending_issue: 'Gate follow-up: {{subject.gate_key}}', decision: '{{subject.decision}}', raised_date: '{{today}}', due_date: '{{today+7}}', issue_status: 'Open' } },
         notifyAdmins('Gate follow-up created', 'أُنشئت متابعة البوابة')],
     }],
   },
@@ -402,12 +410,13 @@ export const CHAIN_PACKS: readonly ChainPack[] = [
     description_en: 'An accepted demand creates the delivery record and notifies the requester.',
     description_ar: 'الطلب المقبول ينشئ سجل التنفيذ ويُشعر مقدم الطلب.',
     required_switches: ['enabled', 'event_intake', 'create'],
-    registers: [], roles: [], jobs: ['automation_flows'], links: [],
+    default_source: 'pmo_demands', default_target: 'field_assignments',
+    registers: ['field_assignments'], roles: [], jobs: ['automation_flows'], links: [],
     rules: [{
       suffix: 'demand-delivery', name_en: 'Demand accepted delivery', name_ar: 'تنفيذ الطلب المقبول',
       trigger: { kind: 'pmo_event', event: 'demand_accepted' },
       conditions: null,
-      actions: [{ type: 'create', fields: { start_date: '{{today}}' } },
+      actions: [{ type: 'create', register_key: 'field_assignments', fields: { assignment_type: 'Installation', assignment_state: 'open', scope: 'Delivery for the accepted demand' } },
         { type: 'notify', audience: { type: 'explicit' },
           title_en: 'Demand accepted', title_ar: 'قُبل الطلب',
           body_en: 'Your demand was accepted and delivery started.',
@@ -423,15 +432,17 @@ export const chainPackById = (id: string): ChainPack | undefined =>
 export function buildChainPackFlows(pack: ChainPack, p: ChainPackParams) {
   return pack.rules.map((r) => {
     const trigger = { ...r.trigger };
-    if (p.source_register && !trigger.register_key
+    const sourceRegister = p.source_register ?? pack.default_source;
+    const targetRegister = p.target_register ?? pack.default_target;
+    if (sourceRegister && !trigger.register_key
         && ['record_event', 'state_changed', 'record_idle', 'version_created'].includes(String(trigger.kind))) {
-      trigger.register_key = p.source_register;
+      trigger.register_key = sourceRegister;
     }
     const actions = r.actions.map((a) => {
       if (a.type !== 'create') return a;
       return {
         ...a,
-        register_key: (a.register_key as string | undefined) ?? p.target_register,
+        register_key: (a.register_key as string | undefined) ?? targetRegister,
         ...((p.link_field ?? r.link_rule?.link_field)
           ? { link_field: p.link_field ?? r.link_rule!.link_field } : {}),
       };
