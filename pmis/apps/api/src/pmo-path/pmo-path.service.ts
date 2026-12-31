@@ -66,15 +66,11 @@ import { PLC28_DEFAULTS, PLC28_SETTINGS_KEY } from "./plc-foundation28/foundatio
 
 const subjectKindSchema = z.enum(["project", "site", "demand", "gate_decision", "allocation", "contract"]);
 const scopeSchema = z.enum(["site", "portfolio"]);
-const tickCodeSchema = z.enum([
-  "risk_snapshot",
-  "contract_expiry",
-  "allocation_expiry",
-  "finance_overrun",
-  "benefit_review_due",
-  "gate_due",
-  "portfolio_review",
-]);
+// DOM-13: the pmo_ticks table is the registry; the API only checks the
+// code shape and the database door refuses codes with no tick row, so a
+// tick added by migration (telecom_metrics, delegation_expiry, ...) is
+// switchable with no API change.
+const tickCodeSchema = z.string().regex(/^[a-z_]{3,30}$/);
 
 /**
  * PMO path and automation (contract 0.15.9670, migrations 9670-9677): the demand path that creates
@@ -310,6 +306,16 @@ export class PmoPathService extends PmoJsonDoorService {
     return this.one<Record<string, unknown>>(
       this.door.queryRows<{ j: Record<string, unknown> }[]>`
         SELECT pmo_tick_set_enabled(${parse(tickCodeSchema, code)}::text, ${b.enabled}::boolean, ${b.reason}::text) AS j`,
+    );
+  }
+
+  /** POST /pmo/ticks/job/enable */
+  async setTicksJobEnabled(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(tickEnableSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.door.queryRows<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_ticks_job_set_enabled(${b.enabled}::boolean, ${b.reason}::text) AS j`,
     );
   }
 

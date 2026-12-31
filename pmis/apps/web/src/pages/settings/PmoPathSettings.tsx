@@ -21,6 +21,7 @@ import {
   useSavePmoPathSettings,
   useSetPmoAutomationFlowEnabled,
   useSetPmoTickEnabled,
+  useSetPmoTicksJobEnabled,
   useSettlePmoSettlement,
   type PmoPathSettings,
 } from "@/api/pmoPath";
@@ -284,6 +285,12 @@ export function PmoPathSettings() {
           <button type="button" data-testid="pmo-path-run-all" onClick={() => runAll.mutate({})} className="rounded-md border border-line bg-card px-2 py-1 text-sm">{t("pmoPath.run_all")}</button>
         </div>
         <p className="text-sm text-mute">{t("pmoPath.ticks_note")}</p>
+        {(ticksQ.data as { job_active?: boolean } | undefined)?.job_active === false ? (
+          <p data-testid="pmo-path-ticks-job-off" className="mt-2 flex items-center justify-between gap-2 rounded-md border border-line bg-warnSoft px-2 py-1 text-sm text-warnText">
+            <span>{t("pmoPath.ticks_job_off")}</span>
+            <TicksJobOnButton />
+          </p>
+        ) : null}
         <ul className="mt-2 space-y-1">
           {ticks.map((tick) => (
             <li key={tick.code} data-testid={`pmo-path-tick-${tick.code}`} className="flex items-center justify-between gap-2 rounded-md border border-line px-2 py-1 text-sm">
@@ -429,6 +436,21 @@ export function PmoPathSettings() {
         <SettleForm settleId={settleId} setSettleId={setSettleId} />
       </section>
     </div>
+  );
+}
+
+function TicksJobOnButton() {
+  const { t } = useTranslation();
+  const m = useSetPmoTicksJobEnabled();
+  return (
+    <button
+      type="button"
+      data-testid="pmo-path-ticks-job-on"
+      onClick={() => m.mutate({ reason: t("pmoPath.toggle_reason"), enabled: true })}
+      className="rounded-md border border-line bg-card px-2 py-0.5 text-xs"
+    >
+      {t("pmoPath.ticks_job_on")}
+    </button>
   );
 }
 

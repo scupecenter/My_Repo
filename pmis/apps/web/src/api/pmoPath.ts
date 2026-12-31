@@ -97,7 +97,11 @@ export function useRunPmoTick(code: string) {
 }
 
 export function useSetPmoTickEnabled(code: string) {
-  return usePmoMutation<{ code: string; enabled: boolean }, PmoEnableInput>((body) => api.post(`/pmo/ticks/${code}/enable`, { body }));
+  return usePmoMutation<{ code: string; enabled: boolean; job_active: boolean; job_activated: boolean }, PmoEnableInput>((body) => api.post(`/pmo/ticks/${code}/enable`, { body }));
+}
+
+export function useSetPmoTicksJobEnabled() {
+  return usePmoMutation<{ job_code: string; job_active: boolean; enabled_ticks: number }, PmoEnableInput>((body) => api.post("/pmo/ticks/job/enable", { body }));
 }
 
 export function useSettlePmoSettlement(settlementId: string) {

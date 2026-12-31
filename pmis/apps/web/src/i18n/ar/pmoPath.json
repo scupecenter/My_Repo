@@ -86,6 +86,8 @@
     "review_deferred": "مؤجلة",
     "review_rationale": "المبرر",
     "review_conditions": "الشروط",
-    "review_decide": "تسجيل القرار"
+    "review_decide": "تسجيل القرار",
+    "ticks_job_off": "وظيفة المهام اليومية متوقفة: المهام المفعّلة لن تعمل حتى تُشغَّل. تشغيل أي مهمة يُشغّل الوظيفة أيضًا.",
+    "ticks_job_on": "تشغيل الوظيفة"
   }
 }

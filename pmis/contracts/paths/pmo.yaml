@@ -2365,6 +2365,23 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 # arc20-order: 1415
+  /pmo/ticks/job/enable:
+    post:
+      operationId: enablePmoTicksJob
+      summary: Switch the daily PMO ticks job on or off (DOM-13).
+      description: Switch the daily PMO ticks job on or off (DOM-13). Enabling any tick also activates the job in the same transaction; the enable response says job_activated.
+      tags: [pmo]
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PmoEnableInput'}}}
+      responses:
+        '200':
+          description: Job state after the switch.
+          content: {application/json: {schema: {type: object, required: [job_code, job_active], properties: {job_code: {type: string}, job_active: {type: boolean}, enabled_ticks: {type: integer}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/ticks/{code}/run:
     post:
       operationId: runPmoTick
@@ -2373,7 +2390,7 @@
       tags: [pmo]
       security: [{bearerAuth: []}]
       parameters:
-        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due, portfolio_review]}}
+        - {name: code, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{3,30}$', description: 'A code from the pmo_ticks table (DOM-13); unknown codes are refused by the database door.'}}
       responses:
         '200':
           description: The run result.
@@ -2390,7 +2407,7 @@
       tags: [pmo]
       security: [{bearerAuth: []}]
       parameters:
-        - {name: code, in: path, required: true, schema: {type: string, enum: [risk_snapshot, contract_expiry, allocation_expiry, finance_overrun, benefit_review_due, gate_due, portfolio_review]}}
+        - {name: code, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{3,30}$', description: 'A code from the pmo_ticks table (DOM-13); unknown codes are refused by the database door.'}}
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PmoEnableInput'}}}
