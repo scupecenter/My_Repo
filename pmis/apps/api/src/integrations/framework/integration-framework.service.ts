@@ -611,7 +611,9 @@ export class IntegrationFrameworkService extends TickingJobService {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const out = await this.stopOrClear(key, b.reason, false);
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+        // CON-02: a loop that fails to stop is a real failure, never swallowed:
+    // the admin sees it and retries the (idempotent) disable.
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`);
     return { ...out, loop };
   }
 
@@ -1044,7 +1046,9 @@ export class IntegrationFrameworkService extends TickingJobService {
       ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
     const health = await this.health(key);
     // INT-16: one guided switch — Enable also tests+activates the matching loop; disable stops it (below).
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+        // CON-02: a loop that fails to activate is a real failure, never
+    // swallowed as success: the admin sees it and retries enable.
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`);
     return { key, enabled: true, effective: 'immediate', connection: saved, health, loop };
   }
 

@@ -41,9 +41,16 @@ END $$;
 -- seed. Stamp rev/updated_at/updated_by exactly like admin_save_job_registry.
 CREATE OR REPLACE FUNCTION public.connector_loop_activate(p_key text, p_active boolean, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: admin Settings connection save/activation door in the API (admin.settings + reason checked there); EXECUTE revoked from PUBLIC below, granted to sham_app/sham_definer only; writes only the job_registry switch for the named connector loop.
+  -- grant-gate: admin Settings connection save/activation door; the admin.settings
+  -- right and the reason are checked again inside this definer door (never only
+  -- in the API), EXECUTE is revoked from PUBLIC below and granted to
+  -- sham_app/sham_definer only, and the write is only the job_registry switch
+  -- for the named connector loop, audited below.
 DECLARE v_code text := public.connector_loop_code(p_key); v_test jsonb; v_set jsonb;
+        v_before jsonb; v_after jsonb;
 BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
   IF v_code IS NULL THEN RETURN jsonb_build_object('key', p_key, 'loop', NULL, 'active', p_active); END IF;
   IF p_active AND v_code IN ('ext_sync','jira_sync') THEN
     v_test := public.admin_test_loop_activation(v_code, p_reason);
@@ -52,9 +59,15 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
              WHERE n.nspname='public' AND c.relname='job_registry' AND c.relkind IN ('r','p')) THEN
+    SELECT to_jsonb(j) INTO v_before FROM public.job_registry j WHERE j.code = v_code;
     UPDATE public.job_registry
        SET is_active = p_active, rev = rev + 1, updated_at = now(), updated_by = public.app_actor()
      WHERE code = v_code;
+    IF FOUND THEN
+      SELECT to_jsonb(j) INTO v_after FROM public.job_registry j WHERE j.code = v_code;
+      PERFORM public.log_audit_write('connector_loop_activate', 'setting', v_code,
+                                     v_before, v_after, btrim(p_reason));
+    END IF;
   END IF;
   RETURN jsonb_build_object('key', p_key, 'loop', v_code, 'active', p_active);
 END $$;
