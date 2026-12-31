@@ -157,3 +157,94 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2692
+  /programs/portfolio:
+    get:
+      tags: [programs]
+      operationId: getProgramsPortfolio
+      summary: Leadership portfolio view, projects counted once (MRG-05, 202612312410)
+      x-db-path: programs_portfolio_json
+      responses:
+        '200': {description: Portfolio view., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+# arc20-order: 2693
+  /programs/{id}/dashboard:
+    get:
+      tags: [programs]
+      operationId: getProgramDashboard
+      summary: Programme dashboard, own programme only (MRG-05, 202612312410)
+      x-db-path: program_dashboard_json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: Dashboard., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2694
+  /programs/{id}/platform-scope:
+    get:
+      tags: [programs]
+      operationId: getProgramPlatformScope
+      summary: Programme platform scope descriptor (MRG-05, 202612312410)
+      x-db-path: program_scope_json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: Scope., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+# arc20-order: 2695
+  /programs/{id}/escalations:
+    post:
+      tags: [programs]
+      operationId: postProgramEscalation
+      summary: Steering escalation stamped scope_type program (MRG-05, 202612312410)
+      x-db-path: program_steering_escalate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Escalated., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2696
+  /programs/{id}/projects/{projectId}/unlink:
+    post:
+      tags: [programs]
+      operationId: postProgramProjectUnlink
+      summary: Unlink project, link row only (MRG-05, 202612312410)
+      x-db-path: program_project_detach
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: projectId
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Unlinked., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

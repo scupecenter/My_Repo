@@ -1,0 +1,15 @@
+{
+  "programs": {
+    "portfolio_title": "Programmes portfolio",
+    "portfolio_subtitle": "Programmes you can view, with every project counted once.",
+    "totals": "Totals",
+    "totals_line": "{{programmes}} programme(s) · {{projects}} project(s) · double count {{double}}",
+    "none": "No programme in your scope",
+    "status": "Status",
+    "my_role": "My role",
+    "projects": "Projects",
+    "open_dashboard": "Dashboard",
+    "target_benefits": "Target benefits",
+    "escalations": "Steering escalations"
+  }
+}

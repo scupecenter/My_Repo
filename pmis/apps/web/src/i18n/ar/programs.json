@@ -1,0 +1,15 @@
+{
+  "programs": {
+    "portfolio_title": "محفظة البرامج",
+    "portfolio_subtitle": "البرامج التي يمكنك عرضها، مع عدّ كل مشروع مرة واحدة.",
+    "totals": "الإجماليات",
+    "totals_line": "{{programmes}} برنامج · {{projects}} مشروع · العدّ المزدوج {{double}}",
+    "none": "لا برنامج ضمن نطاقك",
+    "status": "الحالة",
+    "my_role": "دوري",
+    "projects": "المشاريع",
+    "open_dashboard": "لوحة البرنامج",
+    "target_benefits": "المنافع المستهدفة",
+    "escalations": "تصعيدات لجنة التوجيه"
+  }
+}

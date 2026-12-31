@@ -50,3 +50,35 @@ export const useDetachProgramProject = () => {
     onSettled: () => invalidate(qc),
   });
 };
+
+// MRG-05 dashboard scope (202612312410): leadership portfolio view and
+// per-programme dashboard over the same programme core.
+export interface ProgramDashboardScope {
+  id: string; code: string; name_en: string; name_ar: string | null;
+  status: string; portfolio_id: string; my_role: string | null; my_roles: string[];
+}
+export interface ProgramsPortfolio {
+  programmes: ProgramDashboardScope[];
+  links: { programme_id: string; project_id: string; code: string; name_en: string; name_ar: string | null; status: string }[];
+  hidden_project_ids: string[];
+  linked_benefit_ids: string[];
+  totals: { programme_count: number; project_count: number; double_count: number; counting_rule: string };
+  model: string;
+}
+export const useProgramsPortfolio = () => useQuery({
+  queryKey: ['programs', 'portfolio'],
+  queryFn: () => api.get<ProgramsPortfolio>('/programs/portfolio'),
+});
+export interface ProgramDashboard {
+  program: Program;
+  projects_by_status: Record<string, number>;
+  project_count: number;
+  target_benefit_count: number;
+  escalations: { id: string; stage: string; due_at: string | null; scope_type: string }[];
+  my_role: string | null;
+}
+export const useProgramDashboard = (id: string | null) => useQuery({
+  queryKey: ['programs', id, 'dashboard'],
+  queryFn: () => api.get<ProgramDashboard>(`/programs/${id}/dashboard`),
+  enabled: Boolean(id),
+});
