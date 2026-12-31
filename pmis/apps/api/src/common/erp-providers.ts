@@ -12,7 +12,7 @@ export interface ErpItem {
 export type ErpDirection = "two_way" | "inbound" | "outbound";
 export type ErpConflictPolicy = "manual" | "external_wins" | "local_wins";
 /** How the sealed secret is presented to the ERP. `none` sends no credential (the admin chose it). */
-export type ErpAuthType = "bearer" | "api_key" | "basic" | "none";
+export type ErpAuthType = "bearer" | "api_key" | "basic" | "none" | "oauth2";
 export type ErpReadMethod = "GET" | "POST";
 
 /**
@@ -69,7 +69,7 @@ export function erpMappingFromConfig(config: Record<string, unknown>): ErpFieldM
 }
 
 function erpAuthType(v: unknown): ErpAuthType {
-  return v === "api_key" || v === "basic" || v === "none" ? v : "bearer";
+  return v === "api_key" || v === "basic" || v === "none" || v === "oauth2" ? v : "bearer";
 }
 
 export function erpReadMethod(v: unknown): ErpReadMethod {
@@ -298,18 +298,19 @@ export function parseErpItems(j: unknown, mapping?: ErpFieldMapping): ErpItem[] 
 
 /** Named ERP providers: same packs 9616 seeds (sap_s4hana/oracle_fusion/dynamics365_fno/odoo/
  *  generic) as read-mapping defaults + company identity; admin mapping overrides preset. */
-export type ErpProvider = "sap" | "oracle" | "dynamics" | "odoo" | "generic";
+export type ErpProvider = "sap" | "oracle" | "dynamics" | "odoo" | "netsuite" | "generic";
 export interface ErpProviderPreset { pack: string; companyField: string; mapping: ErpFieldMapping }
 export const ERP_PROVIDER_PRESETS: Record<ErpProvider, ErpProviderPreset> = {
   sap: { pack: "sap_s4hana", companyField: "CompanyCode", mapping: { items_path: "value", item_code: "Product", name: "ProductDescription", unit: "BaseUnit", quantity_on_hand: null, erp_updated_at: "LastChangeDateTime" } },
   oracle: { pack: "oracle_fusion", companyField: "BusinessUnitId", mapping: { items_path: "items", item_code: "ItemNumber", name: "ItemDescription", unit: "PrimaryUOMValue", quantity_on_hand: null, erp_updated_at: "LastUpdateDate" } },
   dynamics: { pack: "dynamics365_fno", companyField: "dataAreaId", mapping: { items_path: "value", item_code: "ItemNumber", name: "ProductName", unit: "UnitSymbol", quantity_on_hand: null, erp_updated_at: "ModifiedDateTime" } },
   odoo: { pack: "odoo", companyField: "company_id", mapping: { items_path: "result", item_code: "default_code", name: "name", unit: null, quantity_on_hand: null, erp_updated_at: "write_date" } },
+  netsuite: { pack: "netsuite_suitetalk", companyField: "subsidiary", mapping: { items_path: "items", item_code: "itemId", name: "displayName", unit: null, quantity_on_hand: null, erp_updated_at: "lastModifiedDate" } },
   generic: { pack: "generic_rest_json", companyField: "company_code", mapping: { items_path: null, item_code: null, name: null, unit: null, quantity_on_hand: null, erp_updated_at: null } },
 };
 export function erpProviderFromConfig(config: Record<string, unknown>): ErpProvider {
   const v = config.erp_provider;
-  return v === "sap" || v === "oracle" || v === "dynamics" || v === "odoo" ? v : "generic";
+  return v === "sap" || v === "oracle" || v === "dynamics" || v === "odoo" || v === "netsuite" ? v : "generic";
 }
 export function erpEffectiveMapping(config: Record<string, unknown>): ErpFieldMapping {
   const preset = ERP_PROVIDER_PRESETS[erpProviderFromConfig(config)].mapping;

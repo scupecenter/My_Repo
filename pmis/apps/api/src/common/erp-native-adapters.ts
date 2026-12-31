@@ -23,8 +23,20 @@ type SapOdataVersion = "v2" | "v4";
 
 export interface ErpNativeConfig {
   provider: ErpProvider;
-  /** Wire protocol actually used; generic/dynamics/odoo keep the generic REST contract. */
-  protocol: "sap_odata_v2" | "sap_odata_v4" | "oracle_fusion_rest" | "generic_rest";
+  /** Wire protocol actually used; only generic keeps the generic REST contract. */
+  protocol: "sap_odata_v2" | "sap_odata_v4" | "oracle_fusion_rest" | "dynamics_odata" | "odoo_jsonrpc" | "netsuite_rest" | "generic_rest";
+  dynamicsTenantId: string | null;
+  dynamicsClientId: string | null;
+  dynamicsResource: string | null;
+  odooDb: string | null;
+  odooUser: string | null;
+  netsuiteAccountId: string | null;
+  netsuiteConsumerKey: string | null;
+  oauthTokenUrl: string | null;
+  oauthClientId: string | null;
+  oauthScope: string | null;
+  companyCode: string | null;
+  rawConfig: Record<string, unknown>;
   syncMode: ErpSyncMode;
   sapClient: string | null;
   sapLanguage: string;
@@ -55,7 +67,22 @@ export function erpNativeConfig(config: Record<string, unknown>, provider: ErpPr
   return {
     provider,
     protocol: provider === "sap" ? (sapOdataVersion === "v4" ? "sap_odata_v4" : "sap_odata_v2")
-      : provider === "oracle" ? "oracle_fusion_rest" : "generic_rest",
+      : provider === "oracle" ? "oracle_fusion_rest"
+      : provider === "dynamics" ? "dynamics_odata"
+      : provider === "odoo" ? "odoo_jsonrpc"
+      : provider === "netsuite" ? "netsuite_rest" : "generic_rest",
+    dynamicsTenantId: text(config.dynamics_tenant_id) ?? text(config.tenant_id),
+    dynamicsClientId: text(config.dynamics_client_id) ?? text(config.client_id),
+    dynamicsResource: text(config.dynamics_resource),
+    odooDb: text(config.odoo_db),
+    odooUser: text(config.odoo_user),
+    netsuiteAccountId: text(config.netsuite_account_id) ?? text(config.account_id),
+    netsuiteConsumerKey: text(config.netsuite_consumer_key),
+    oauthTokenUrl: text(config.oauth_token_url),
+    oauthClientId: text(config.oauth_client_id) ?? text(config.client_id),
+    oauthScope: text(config.oauth_scope),
+    companyCode: text(config.company_code),
+    rawConfig: config,
     syncMode: config.sync_mode === "delta" ? "delta" : "full",
     sapClient: sapClientRaw && /^[0-9]{3}$/.test(sapClientRaw) ? sapClientRaw : null,
     sapLanguage: sapLanguageRaw && /^[A-Za-z]{2}(-[A-Za-z]{2})?$/.test(sapLanguageRaw) ? sapLanguageRaw.toUpperCase() : "EN",
@@ -70,8 +97,11 @@ export function erpNativeConfig(config: Record<string, unknown>, provider: ErpPr
   };
 }
 
-export function isNativeErpProvider(provider: ErpProvider): provider is "sap" | "oracle" {
-  return provider === "sap" || provider === "oracle";
+export function isNativeErpProvider(
+  provider: ErpProvider,
+): provider is "sap" | "oracle" | "dynamics" | "odoo" | "netsuite" {
+  return provider === "sap" || provider === "oracle" || provider === "dynamics"
+    || provider === "odoo" || provider === "netsuite";
 }
 
 function httpsBase(baseUrl: string): string | null {
