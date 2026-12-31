@@ -125,3 +125,27 @@ export function useAcceptCustody(projectId: string) {
       `/projects/${projectId}/methodology/custody/${custody.id}/accept`,
       { version: custody.version, body: { human_confirmed: true, reason } }));
 }
+
+/** DOM-36 creation doors: the panel could confirm/convert/hand over/accept
+ * but nothing created ceremonies, outputs, batches or custody rows. */
+export function useLinkCeremony(projectId: string) {
+  return useLinkageMutation<{ meeting_id: string; ceremony_kind: string; reason: string }>(projectId,
+    (body) => api.post(`/projects/${projectId}/methodology/ceremonies`, { body }));
+}
+export function useProposeOutput(projectId: string) {
+  return useLinkageMutation<{ link_id: string; output_kind: string; title: string;
+    owner_id: string; due_at: string; reason: string }>(projectId,
+    ({ link_id, ...body }) => api.post(
+      `/projects/${projectId}/methodology/ceremonies/${link_id}/outputs`, { body }));
+}
+export function useCreateHandoverBatch(projectId: string) {
+  return useLinkageMutation<{ batch_code: string; acceptance_stage: string;
+    owner_id: string; due_at: string; reason: string }>(projectId,
+    (body) => api.post(`/projects/${projectId}/methodology/handover-batches`, { body }));
+}
+export function useCreateCustody(projectId: string) {
+  return useLinkageMutation<{ batch_id: string; from_user_id: string;
+    to_user_id: string; asset_ref: string; reason: string }>(projectId,
+    ({ batch_id, ...body }) => api.post(
+      `/projects/${projectId}/methodology/handover-batches/${batch_id}/custody`, { body }));
+}

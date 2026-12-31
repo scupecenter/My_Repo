@@ -260,6 +260,15 @@
     "present": "حاضر",
     "covered": "مغطى",
     "not_covered": "غير مغطى",
-    "delegate": "المفوض"
+    "delegate": "المفوض",
+    "linkage_link_meeting": "ربط اجتماع",
+    "linkage_add_output": "إضافة مخرج",
+    "linkage_create_batch": "إنشاء دفعة تسليم",
+    "linkage_add_custody": "إضافة عهدة",
+    "linkage_meeting_id": "معرف الاجتماع",
+    "linkage_batch_code": "رمز الدفعة",
+    "linkage_asset_ref": "مرجع الأصل",
+    "linkage_owner_id": "معرف المالك",
+    "linkage_due": "الاستحقاق"
   }
 }
