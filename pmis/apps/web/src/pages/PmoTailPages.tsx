@@ -240,17 +240,19 @@ export function VendorSlaPanel() {
   const [name, setName] = useState(''); const [vendor, setVendor] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="vendor-sla-loading" />;
   return <div data-testid="vendor-sla"><h3 className="font-semibold">{t('pmoTail.vendor_sla')}</h3>
-    <ul className="space-y-1">{q.data.rules.map((r) => <li key={s(r.id)} className="text-sm">{i18n.language === 'ar' ? s(r.name_ar) : s(r.name_en)} · {s(r.metric)} · {s(r.threshold)} · {s(r.deduction_pct)}%</li>)}</ul>
+    <ul className="space-y-1">{q.data.rules.map((r) => <li key={s(r.id)} className="text-sm">{i18n.language === 'ar' ? s(r.name_ar) : s(r.name_en)} · {s(r.metric)} · {s(r.target_value)} · {s(r.penalty_per_unit)}</li>)}</ul>
     <div className="flex flex-wrap gap-2">
       <input className="input" data-testid="sla-name" value={name} onChange={(e) => setName(e.target.value)} aria-label={t('pmoTail.vendor_sla')} />
       <button type="button" className="btn" disabled={!name.trim()} onClick={() => save.mutate(
-        { name_en: name, name_ar: name, metric: 'response_hours', threshold: 24, deduction_pct: 5, period: 'monthly', is_active: true, reason: 'Vendor SLA rule' },
+        { name_en: name, name_ar: name, metric: 'response_hours', target_value: 24, penalty_per_unit: 5, period_type: 'monthly', is_active: true, reason: 'Vendor SLA rule' },
         { onSuccess: () => toast(t('pmoTail.save')) })}>{t('pmoTail.add')}</button>
       <input className="input" data-testid="scorecard-vendor" value={vendor} onChange={(e) => setVendor(e.target.value)} aria-label={t('pmoTail.scorecards')} />
-      <button type="button" className="btn" disabled={!vendor.trim()} onClick={() => gen.mutate(
-        { vendor_name: vendor, period_label: new Date().toISOString().slice(0, 7), reason: 'Generate scorecard' })}>{t('pmoTail.scorecards')}</button>
+      <button type="button" className="btn" disabled={!vendor.trim()} onClick={() => { const now = new Date();
+        const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+        const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+        gen.mutate({ party_id: vendor.trim(), period_start: start, period_end: end, period_type: 'monthly', reason: 'Generate scorecard' }); }}>{t('pmoTail.scorecards')}</button>
     </div>
-    <ul className="space-y-1">{q.data.scorecards.map((c) => <li key={s(c.id)} className="text-sm">{s(c.vendor_name)} · {s(c.period_label)} · {s(c.score)}</li>)}</ul>
+    <ul className="space-y-1">{q.data.scorecards.map((c) => <li key={s(c.id)} className="text-sm">{s(c.party_id)} · {s(c.period_start)} · {s(c.score)}</li>)}</ul>
   </div>;
 }
 function WbsTemplatesPanel() {

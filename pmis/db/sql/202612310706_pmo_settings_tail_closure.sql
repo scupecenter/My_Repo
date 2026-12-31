@@ -134,40 +134,29 @@ BEGIN
   END LOOP;
 END $$;
 
--- data_reset classification (union repair): every table this carrier creates
--- has a decision in data_reset_plan() and docs/ops/data-reset.md, patched in
--- place (0361/99965 pattern), never redefined from an old base. Delete tables
--- take the first places in data_reset_core's delete order (children first).
+-- data_reset classification (ARC-03 catalogue rows; data_reset_plan reads
+-- cat_reset_table since 202612282201): every table this carrier creates is
+-- classified here and in docs/ops/data-reset.md.
 DO $$
-DECLARE def text; t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['activation_packs','activation_pack_items','wbs_templates','wbs_template_nodes','pmo_content_library','pmo_gate_presets'] LOOP
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('''automation_flows''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flows anchor was not found'; END IF;
-      def := replace(def, '''automation_flows''', '''automation_flows'', ''' || t || '''');
-      EXECUTE def;
-    END IF;
-  END LOOP;
-  FOREACH t IN ARRAY ARRAY['activation_pack_runs'] LOOP
-    def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-    IF position('''' || t || '''' IN def) = 0 THEN
-      IF position('''automation_flow_fires''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: automation_flow_fires anchor was not found'; END IF;
-      def := replace(def, '''automation_flow_fires''', '''automation_flow_fires'', ''' || t || '''');
-      EXECUTE def;
-    END IF;
-  END LOOP;
-  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''pmo_milestone_ledger_links''' IN def) = 0 THEN
-    IF position('(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: site_weather anchor was not found'; END IF;
-    def := replace(def, '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),', '(''site_weather'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_milestone_ledger_links'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
-    EXECUTE def;
-  END IF;
-  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
-  IF position('''pmo_milestone_ledger_links''' IN def) = 0 THEN
-    IF position('''task_delay_periods''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: task_delay_periods anchor was not found'; END IF;
-    def := replace(def, '''task_delay_periods''', '''pmo_milestone_ledger_links'', ''task_delay_periods''');
-    EXECUTE def;
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('activation_packs', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4542 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('activation_pack_items', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4542 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('activation_pack_runs', 'log', NULL, NULL, 0, NULL,
+      'Carrier #4542 table: append-only operational log, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('wbs_templates', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4542 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('wbs_template_nodes', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4542 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('pmo_content_library', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4542 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('pmo_gate_presets', 'keep', NULL, NULL, 0, NULL,
+      'Carrier #4542 table: configuration/state, kept by a reset');
+    PERFORM public.cat_reset_table_upsert('pmo_milestone_ledger_links', 'delete', 'sites',
+      'ARRAY[''sites'']', 0, NULL,
+      'Carrier #4542 table: project data, deleted with the sites part');
   END IF;
 END $$;
 DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.activation_packs TO sham_reset_owner'; END IF; END $$;
@@ -191,10 +180,10 @@ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['activation_pack_apply(text,text,text)','activation_pack_preview(text)',
     'activation_pack_undo(uuid,text)','pmo_content_library_json(text)',
-    'pmo_demand_funding_quorum(uuid)','pmo_milestone_post_ledger(uuid)',
+    'pmo_milestone_post_ledger(uuid)',
     'setting_activation_check(text)','settings_health_json()','wbs_templates_json()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+    FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;

@@ -68,7 +68,7 @@ export const BASELINE = {
   follow: 5,
   forward: 1,
   freeze: 1,
-  generate: 5,
+  generate: 4,
   grant: 2,
   hide: 3,
   import: 13,

@@ -10,16 +10,10 @@ import { PmoTailService } from '../pmo-tail/pmo-tail.service';
 export class PmoTailController {
   constructor(private readonly svc: PmoTailService) {}
 
-  @Post('pmo/demands/project-drain') @HttpCode(200)
-  drain(@Auth() auth: AuthContext) { return this.svc.demandDrain(auth); }
   @Post('pmo/demands/:id/create-project') @HttpCode(200)
   createNow(@Auth() auth: AuthContext, @Param('id') id: string) { return this.svc.demandCreateNow(auth, id); }
-  @Get('pmo/demands/dedupe-check')
-  dedupe(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) { return this.svc.demandDedupe(auth, q); }
   @Get('pmo/demands/intake-capacity')
   capacity(@Query() q: Record<string, unknown>) { return this.svc.demandCapacity(q); }
-  @Get('pmo/demands/:id/funding-quorum')
-  fundingQuorum(@Param('id') id: string) { return this.svc.demandFundingQuorum(id); }
   @Get('pmo/demands/project-queue')
   queue(@Auth() auth: AuthContext) { return this.svc.demandQueue(auth); }
 
@@ -74,10 +68,6 @@ export class PmoTailController {
 
   @Get('vendor-sla/rules')
   vendorRules() { return this.svc.vendorSla(); }
-  @Post('vendor-sla/rules') @HttpCode(200)
-  vendorRuleSave(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.vendorSlaSave(auth, body); }
-  @Post('vendor-sla/scorecards/generate') @HttpCode(200)
-  scorecard(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.vendorScorecardGenerate(auth, body); }
   @Get('pmo/stage-gates/presets')
   presets() { return this.svc.gatePresets(); }
 

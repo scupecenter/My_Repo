@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS public.pmo_milestone_ledger_links (
 ALTER TABLE public.pmo_milestone_ledger_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pmo_milestone_ledger_links FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_seed_write ON public.pmo_milestone_ledger_links;
-CREATE POLICY rls_seed_write ON public.pmo_milestone_ledger_links FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.pmo_milestone_ledger_links FOR ALL  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 CREATE OR REPLACE FUNCTION public.pmo_milestone_post_ledger(p_node uuid) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$

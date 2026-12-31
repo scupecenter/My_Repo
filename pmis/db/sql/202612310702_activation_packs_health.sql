@@ -37,11 +37,11 @@ ALTER TABLE public.activation_pack_items FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.activation_pack_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.activation_pack_runs FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_seed_write ON public.activation_packs;
-CREATE POLICY rls_seed_write ON public.activation_packs FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.activation_packs FOR ALL  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 DROP POLICY IF EXISTS rls_seed_write ON public.activation_pack_items;
-CREATE POLICY rls_seed_write ON public.activation_pack_items FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.activation_pack_items FOR ALL  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 DROP POLICY IF EXISTS rls_seed_write ON public.activation_pack_runs;
-CREATE POLICY rls_seed_write ON public.activation_pack_runs FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.activation_pack_runs FOR ALL  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 
 INSERT INTO public.activation_packs (code, name_en, name_ar, description_en, description_ar) VALUES
  ('core_pmo','Core PMO','مكتب إدارة المشاريع الأساسي','Demands, gates and reports on.','تفعيل الطلبات والبوابات والتقارير.'),

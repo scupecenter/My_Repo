@@ -30,10 +30,6 @@ export class PmoTailService {
   private async admin(auth: AuthContext) { await this.access.requireModuleView(auth, 'admin.settings'); }
 
   // PMO-15 demand -> project
-  async demandDrain(auth: AuthContext) {
-    await this.access.requireAdmin('settings', 'edit'); void auth;
-    return this.one(Prisma.sql`SELECT pmo_demand_project_drain() AS j`);
-  }
   async demandCreateNow(auth: AuthContext, rawId: string) {
     await this.access.requireAdmin('settings', 'edit');
     const id = parse(uuidSchema, rawId);
@@ -41,20 +37,10 @@ export class PmoTailService {
       Prisma.sql`SELECT pmo_demand_create_project(${id}::uuid, ${auth.user.id}::uuid, true) AS pid`);
     return { demand_id: id, project_id: r[0]?.pid ?? null, queued: !r[0]?.pid };
   }
-  async demandDedupe(auth: AuthContext, q: Record<string, unknown>) {
-    void auth;
-    const b = parse(z.object({ site_id: uuidSchema, title: z.string().trim().min(1).max(200) }).strict(),
-      { site_id: q.site_id, title: q.title });
-    return this.one(Prisma.sql`SELECT pmo_demand_dedupe_check(${b.site_id}::uuid, ${b.title}::text, ${auth.user.id}::uuid) AS j`);
-  }
   async demandCapacity(q: Record<string, unknown>) {
     const b = parse(z.object({ site_id: uuidSchema, amount: z.coerce.number().min(0).optional() }).strict(),
       { site_id: q.site_id, amount: q.amount });
     return this.one(Prisma.sql`SELECT pmo_demand_intake_capacity(${b.site_id}::uuid, ${b.amount ?? null}::numeric) AS j`);
-  }
-  async demandFundingQuorum(rawId: string) {
-    const id = parse(uuidSchema, rawId);
-    return this.one(Prisma.sql`SELECT pmo_demand_funding_quorum(${id}::uuid) AS j`);
   }
   async demandQueue(auth: AuthContext) {
     await this.admin(auth);
@@ -212,33 +198,6 @@ export class PmoTailService {
     const rules = await this.rows(Prisma.sql`SELECT * FROM vendor_sla_rules ORDER BY created_at DESC LIMIT 200`);
     const scorecards = await this.rows(Prisma.sql`SELECT * FROM vendor_scorecards ORDER BY generated_at DESC LIMIT 200`);
     return { rules, scorecards };
-  }
-  async vendorSlaSave(auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin('settings', 'edit');
-    const b = parse(z.object({
-      name_en: z.string().trim().min(1).max(160), name_ar: z.string().trim().min(1).max(160),
-      metric: z.string().trim().min(1).max(80), threshold: z.number(),
-      deduction_pct: z.number().min(0).max(100), period: z.enum(['weekly', 'monthly', 'quarterly']),
-      is_active: z.boolean().default(true), reason,
-    }).strict(), raw);
-    const items = await this.rows(Prisma.sql`
-      INSERT INTO vendor_sla_rules (name_en,name_ar,metric,threshold,deduction_pct,period,is_active,created_by)
-      VALUES (${b.name_en}::text,${b.name_ar}::text,${b.metric}::text,${b.threshold}::numeric,
-        ${b.deduction_pct}::numeric,${b.period}::text,${b.is_active}::boolean,${auth.user.id}::uuid) RETURNING *`);
-    return items[0] ?? {};
-  }
-  async vendorScorecardGenerate(auth: AuthContext, raw: unknown) {
-    await this.access.requireAdmin('settings', 'edit'); void auth;
-    const b = parse(z.object({ vendor_name: z.string().trim().min(1).max(160), period_label: z.string().trim().min(1).max(40), reason }).strict(), raw);
-    const rules = await this.rows(Prisma.sql`SELECT count(*)::int AS n FROM vendor_sla_rules WHERE is_active`);
-    const score = Number(rules[0]?.n ?? 0) > 0 ? 100 : 0;
-    const items = await this.rows(Prisma.sql`
-      INSERT INTO vendor_scorecards (vendor_name, period_label, score, detail)
-      VALUES (${b.vendor_name}::text, ${b.period_label}::text, ${score}::numeric,
-        ${JSON.stringify({ active_rules: rules[0]?.n ?? 0 })}::jsonb)
-      ON CONFLICT (vendor_name, period_label) DO UPDATE SET score = EXCLUDED.score, generated_at = now()
-      RETURNING *`);
-    return items[0] ?? {};
   }
   async gatePresets() {
     const items = await this.rows(Prisma.sql`SELECT code, name_en, name_ar, gates FROM pmo_gate_presets ORDER BY code`);

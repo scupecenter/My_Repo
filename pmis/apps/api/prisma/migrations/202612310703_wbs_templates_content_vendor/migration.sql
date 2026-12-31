@@ -23,29 +23,14 @@ CREATE TABLE IF NOT EXISTS public.pmo_content_library (
   is_archived boolean NOT NULL DEFAULT false,
   created_by uuid, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   row_version integer NOT NULL DEFAULT 1);
-CREATE TABLE IF NOT EXISTS public.vendor_sla_rules (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  name_en text NOT NULL, name_ar text NOT NULL,
-  metric text NOT NULL, threshold numeric NOT NULL,
-  deduction_pct numeric NOT NULL DEFAULT 0 CHECK (deduction_pct BETWEEN 0 AND 100),
-  period text NOT NULL DEFAULT 'monthly' CHECK (period IN ('weekly','monthly','quarterly')),
-  is_active boolean NOT NULL DEFAULT true,
-  created_by uuid, created_at timestamptz NOT NULL DEFAULT now(), row_version integer NOT NULL DEFAULT 1);
-CREATE TABLE IF NOT EXISTS public.vendor_scorecards (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  vendor_name text NOT NULL, period_label text NOT NULL,
-  score numeric NOT NULL CHECK (score BETWEEN 0 AND 100),
-  detail jsonb NOT NULL DEFAULT '{}'::jsonb,
-  generated_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (vendor_name, period_label));
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['wbs_templates','wbs_template_nodes','pmo_content_library','vendor_sla_rules','vendor_scorecards'] LOOP
+  FOREACH t IN ARRAY ARRAY['wbs_templates','wbs_template_nodes','pmo_content_library'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
-    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL  TO sham_app, pmis_app, sham_migrator, pmis_migrator, sham_reset_owner, pmis_reset_owner, sham_definer, pmis_definer, sham_identity_owner, pmis_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
   END LOOP;
 END $$;
 

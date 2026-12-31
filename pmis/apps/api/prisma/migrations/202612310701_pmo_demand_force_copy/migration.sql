@@ -124,21 +124,6 @@ BEGIN
   RETURN jsonb_build_object('duplicate', false, 'demand_id', NULL::uuid, 'code', NULL::text, 'status', NULL::text, 'window_days', win);
 END $$;
 
--- Funding quorum pre-check for the accept dialog (votes live in the quorum engine).
-CREATE OR REPLACE FUNCTION public.pmo_demand_funding_quorum(p_demand_id uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE d public.pmo_demands%ROWTYPE; ceiling numeric; committed numeric;
-BEGIN
-  SELECT * INTO d FROM public.pmo_demands WHERE id = p_demand_id;
-  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'reason', 'not_found'); END IF;
-  ceiling := (SELECT (value ->> 'funding_ceiling')::numeric FROM public.settings WHERE key = 'pmo.demand');
-  SELECT coalesce(sum(funding_amount),0) INTO committed FROM public.pmo_demands WHERE status = 'accepted';
-  RETURN jsonb_build_object('ok', ceiling IS NULL OR committed + coalesce(d.funding_amount, d.requested_amount) <= ceiling,
-    'funding_ceiling', ceiling, 'committed', committed,
-    'requested', coalesce(d.funding_amount, d.requested_amount),
-    'headroom', CASE WHEN ceiling IS NULL THEN NULL ELSE ceiling - committed END,
-    'decision_source', d.decision_source, 'governance_decision_id', d.governance_decision_id);
-END $$;
 
 -- EXECUTE for the new 3-argument overload: 9998 (legacy phase, replayed before this timestamp migration)
 -- revokes PUBLIC on pmo_demand_create_project, so without named grants the
@@ -149,7 +134,7 @@ DO $$
 DECLARE r text;
 BEGIN
   REVOKE ALL ON FUNCTION public.pmo_demand_create_project(uuid, uuid, boolean) FROM PUBLIC;
-  FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','pmis_definer','sham_definer'] LOOP
+  FOREACH r IN ARRAY ARRAY['pmis_app','sham_app','sham_definer'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.pmo_demand_create_project(uuid, uuid, boolean) TO %I', r);
     END IF;
