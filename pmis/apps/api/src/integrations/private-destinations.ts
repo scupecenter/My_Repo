@@ -152,7 +152,7 @@ export function privateDestinationSource(
 ): PrivateDestinationSource {
   return {
     read: async () => (await rows(
-      "SELECT value FROM settings WHERE key = 'security.private_destinations'").catch(() => []))[0]?.value,
+      "SELECT value FROM settings WHERE key = 'security.private_destinations'"))[0]?.value,
     openSealedKey,
   };
 }

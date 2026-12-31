@@ -57880,6 +57880,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/security/private-destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Private destinations for on-premise connectors (CON-08)
+         * @description Admin rows (host/CIDR, optional port, connector kinds, private CA, sealed mTLS key, owner, expiry) that open exactly that destination through the pinned transport for ERP, Jira, ITSM, integrations, OIDC, mail, storage, SIEM, custom channels, inbound pull, SMPP and SIP. Empty by default; metadata/link-local always refused. The mTLS key is never returned (has_mtls_key only).
+         */
+        get: operations["getPrivateDestinations"];
+        /**
+         * Save private destinations (reason required, audited; mTLS key sealed) (CON-08)
+         * @description Settings edit; reason 3+ characters; writes through the settings-engine door with the registry audit policy (step-up + confirm). Kind-mail rows become the mail host allowlist.
+         */
+        put: operations["setPrivateDestinations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/security/private-destinations/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test one private destination through the pinned transport (CON-08)
+         * @description Resolves the URL with the matching row (kind-scoped) and answers ok/detail/private_row_matched; no address is returned.
+         */
+        post: operations["testPrivateDestination"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -189417,6 +189461,81 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPrivateDestinations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kinds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPrivateDestinations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    rows: Record<string, never>[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved rows and readiness. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testPrivateDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    url: string;
+                    kind?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }
