@@ -69,7 +69,7 @@ export const useScorePmoDemand = () => {
 };
 export const useDecidePmoDemand = () => {
   const qc = useQueryClient();
-  return useMutation<PmoDemand, ApiError, { id: string; version: number; body: { decision: 'accept' | 'defer' | 'reject'; funding_amount?: number | null; reason: string; governance_decision_id?: string | null } }>({
+  return useMutation<PmoDemand, ApiError, { id: string; version: number; body: { decision: 'accept' | 'defer' | 'reject'; funding_amount?: number | null; reason: string; governance_decision_id?: string | null; project_manager_id?: string | null; project_type?: string | null; go_live_date?: string | null; portfolio_id?: string | null; funding_currency?: string | null } }>({
     mutationFn: ({ id, version, body }) => api.post(`/pmo-demands/${id}/decide`, { version, body }),
     onSettled: refresh(qc, 'pmo-demands', 'pmo-demand'),
   });

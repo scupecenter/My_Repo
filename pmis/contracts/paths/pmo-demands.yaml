@@ -111,8 +111,10 @@
         and the cumulative accepted funding may not exceed the funding ceiling when one is set; defer and reject
         carry no funding. A governance/quorum decision attaches by `governance_decision_id` when one exists
         (`decision_source` `governance_quorum`, otherwise `pmo_direct`). The requester is notified in-app. One
-        audit row `pmo_demand_decided`. Acceptance creates no project here: the demand links an existing site, and
-        the demand-to-project conversion belongs to the pipeline bundle.
+        audit row `pmo_demand_decided`. DOM-15: accept may carry project_manager_id, project_type,
+        go_live_date, portfolio_id and funding_currency; the born project carries owner (chosen PM, else
+        requester), go-live date, type and portfolio, with a funding source for the accepted amount
+        linked to the project.
       x-step-up: true
       x-db-path: pmo_demand_decide
       parameters:

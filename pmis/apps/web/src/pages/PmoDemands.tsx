@@ -13,6 +13,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { Select } from '@/components/ui/Select';
 import { useDemandCapacity, useDemandCreateNow, useDemandDedupe, useDemandDrain, useDemandQueue } from '@/api/pmoTail';
+import { PmoPicker } from '@/components/PmoPicker';
 
 const STATUSES = ['submitted', 'scored', 'accepted', 'deferred', 'rejected', 'withdrawn'] as const;
 const num = (s: string) => (s === '' || Number.isNaN(Number(s)) ? 0 : Number(s));
@@ -52,6 +53,11 @@ export function PmoDemands() {
   const [scores, setScores] = useState<Record<string, number>>({});
   const [funding, setFunding] = useState('');
   const [govId, setGovId] = useState('');
+  const [pmId, setPmId] = useState('');
+  const [projType, setProjType] = useState('delivery');
+  const [goLive, setGoLive] = useState('');
+  const [portfolioId, setPortfolioId] = useState('');
+  const [currency, setCurrency] = useState('LYD');
   const isAdmin = me.data?.is_system_admin === true;
   const myId = me.data?.user.id;
   const list = isAdmin ? all : mine;
@@ -70,7 +76,7 @@ export function PmoDemands() {
     setScores(init);
     setDlg({ t: 'score', d });
   };
-  const openDecide = (d: PmoDemand, decision: 'accept' | 'defer' | 'reject') => { setFunding(''); setGovId(''); setDlg({ t: 'decide', d, decision }); };
+  const openDecide = (d: PmoDemand, decision: 'accept' | 'defer' | 'reject') => { setFunding(''); setGovId(''); setPmId(''); setProjType('delivery'); setGoLive(''); setPortfolioId(''); setCurrency('LYD'); setDlg({ t: 'decide', d, decision }); };
 
   return (
     <div className="space-y-3" data-testid="page-pmodemands">
@@ -167,10 +173,23 @@ export function PmoDemands() {
       {dlg?.t === 'decide' && (
         <FormDialog open onClose={close} testid="pmodemands-decide-dialog" title={t(`pmodem.${dlg.decision}`)} busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}
           disabled={dlg.decision === 'accept' && (num(funding) < 0 || num(funding) > dlg.d.requested_amount)}
-          onSubmit={(reason) => decide.mutate({ id: dlg.d.id, version: dlg.d.row_version, body: { decision: dlg.decision, funding_amount: dlg.decision === 'accept' ? num(funding) : null, reason, governance_decision_id: govId.trim() || null } }, { onSuccess: () => done('settings.audited') })}>
+          onSubmit={(reason) => decide.mutate({ id: dlg.d.id, version: dlg.d.row_version, body: { decision: dlg.decision, funding_amount: dlg.decision === 'accept' ? num(funding) : null, reason, governance_decision_id: govId.trim() || null, project_manager_id: dlg.decision === 'accept' ? (pmId || null) : null, project_type: dlg.decision === 'accept' ? projType : null, go_live_date: dlg.decision === 'accept' ? (goLive || null) : null, portfolio_id: dlg.decision === 'accept' ? (portfolioId || null) : null, funding_currency: dlg.decision === 'accept' ? currency : null } }, { onSuccess: () => done('settings.audited') })}>
           <p className="text-sm text-mute">{dlg.d.code} · {dlg.d.title} · {t('pmodem.requested_amount_line', { amount: dlg.d.requested_amount })}</p>
           {dlg.decision === 'accept' && (
-            <label className="block text-sm">{t('pmodem.funding_amount')}<input className="input w-full" type="number" min={0} max={dlg.d.requested_amount} value={funding} onChange={(e) => setFunding(e.target.value)} data-testid="pmodemands-funding" /></label>
+            <>
+              <label className="block text-sm">{t('pmodem.funding_amount')}<input className="input w-full" type="number" min={0} max={dlg.d.requested_amount} value={funding} onChange={(e) => setFunding(e.target.value)} data-testid="pmodemands-funding" /></label>
+              <label className="block text-sm">{t('pmodem.funding_currency')}<input className="input w-full" maxLength={3} value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} data-testid="pmodemands-currency" /></label>
+              <label className="block text-sm">{t('pmodem.project_manager')}
+                <PmoPicker kind="users" value={pmId} onChange={setPmId} testId="pmodemands-pm" ariaLabel={t('pmodem.project_manager')} /></label>
+              <p className="text-xs text-mute">{t('pmodem.project_manager_default')}</p>
+              <label className="block text-sm">{t('pmodem.project_type')}
+                <Select className="input w-full" value={projType} onChange={(e) => setProjType(e.target.value)} data-testid="pmodemands-type">
+                  {(['delivery', 'program', 'operations', 'strategic'] as const).map((v) => <option key={v} value={v}>{t(`pmodem.type_${v}`)}</option>)}
+                </Select></label>
+              <label className="block text-sm">{t('pmodem.go_live_date')}<input className="input w-full" type="date" value={goLive} onChange={(e) => setGoLive(e.target.value)} data-testid="pmodemands-go-live" /></label>
+              <label className="block text-sm">{t('pmodem.portfolio')}
+                <PmoPicker kind="portfolios" value={portfolioId} onChange={setPortfolioId} testId="pmodemands-portfolio" ariaLabel={t('pmodem.portfolio')} /></label>
+            </>
           )}
           <label className="block text-sm">{t('pmodem.governance_id')}<input className="input w-full" value={govId} placeholder={t('pmodem.governance_optional')} onChange={(e) => setGovId(e.target.value)} data-testid="pmodemands-gov" /></label>
           <p className="text-xs text-mute">{t('pmodem.governance_note')}</p>
