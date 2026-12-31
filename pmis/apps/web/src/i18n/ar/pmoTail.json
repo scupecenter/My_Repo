@@ -103,6 +103,11 @@
     "cancel": "إلغاء",
     "not_available": "غير متاح",
     "tower_exceptions": "استثناءات البرج التي أملكها",
-    "new_review": "مراجعة جديدة"
+    "new_review": "مراجعة جديدة",
+    "switch_reason": "سبب المفتاح",
+    "switch_saved": "حُفظ المفتاح.",
+    "folded_records": "{{count}} سجل مغلق مطوي",
+    "show_folded": "إظهار المطوي",
+    "hide_folded": "طي السجلات المغلقة"
   }
 }

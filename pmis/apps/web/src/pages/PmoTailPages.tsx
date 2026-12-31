@@ -18,6 +18,8 @@ import { useSettingsRegistry, useSaveSettingValue } from '@/api/settingsRegistry
 import { QueryFallback } from '@/components/States';
 import { PmoMultiPicker, PmoPicker } from '@/components/PmoPicker';
 import { useToast } from '@/components/Toast';
+import { useEngineSetting, useSaveEngineSetting } from '@/api/pmoCore';
+import { errText } from '@/components/FormDialog';
 
 const s = (v: unknown) => (v == null ? '' : String(v));
 function Shell({ testid, title, children }: { testid: string; title: string; children: React.ReactNode }) {
@@ -235,25 +237,50 @@ export function PaymentMilestonesPanel() {
   </div>;
 }
 
+/** DOM-18: a real switch on the card, through PUT /settings/engine/value. */
+function EngineSwitch({ settingKey, enabled, testId }: { settingKey: string; enabled: boolean; testId: string }) {
+  const { t } = useTranslation(); const toast = useToast();
+  const current = useEngineSetting(settingKey);
+  const save = useSaveEngineSetting();
+  const [reason, setReason] = useState('');
+  return <div className="flex flex-wrap items-end gap-2">
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" data-testid={testId} checked={enabled}
+        disabled={reason.trim().length < 3 || save.isPending}
+        onChange={(e) => save.mutate({
+          key: settingKey,
+          value: { ...(current.data?.value ?? {}), enabled: e.target.checked },
+          reason: reason.trim(), version: current.data?.version,
+        }, { onSuccess: () => toast(t('pmoTail.switch_saved')) })} />
+      {enabled ? t('pmoTail.on') : t('pmoTail.off')}
+    </label>
+    <label className="block text-sm">{t('pmoTail.switch_reason')}
+      <input className="input mt-1 block" data-testid={`${testId}-reason`} value={reason}
+        onChange={(e) => setReason(e.target.value)} /></label>
+    {save.isError && <p role="alert" className="text-sm text-lateInk">{errText(save.error, t)}</p>}
+  </div>;
+}
 export function EvmPanel() {
   const { t } = useTranslation(); const q = useDashboardEvm();
   return <div className="rounded border border-line p-3" data-testid="evm-panel">
     <h3 className="font-semibold">{t('pmoTail.evm')}</h3>
-    <p className="text-sm text-mute">{q.data?.enabled ? t('pmoTail.on') : t('pmoTail.off')} · CPI {s(q.data?.cpi) || '—'} · CV {s(q.data?.cv) || '—'}</p>
+    <p className="text-sm text-mute">CPI {s(q.data?.cpi) || '—'} · CV {s(q.data?.cv) || '—'}</p>
+    <EngineSwitch settingKey="dashboard.evm" enabled={q.data?.enabled === true} testId="evm-switch" />
   </div>;
 }
 export function RegisterFoldPanel() {
   const { t } = useTranslation(); const q = useRegisterFold();
   return <div className="rounded border border-line p-3" data-testid="register-fold-panel">
     <h3 className="font-semibold">{t('pmoTail.fold')}</h3>
-    <p className="text-sm text-mute">{q.data?.enabled ? t('pmoTail.on') : t('pmoTail.off')}</p></div>;
+    <EngineSwitch settingKey="register.fold" enabled={q.data?.enabled === true} testId="register-fold-switch" />
+  </div>;
 }
 export function SpecialistSurfacesPanel() {
   const { t } = useTranslation(); const q = useSpecialistSurfaces();
   const surfaces = Array.isArray(q.data?.surfaces) ? (q.data.surfaces as string[]) : [];
   return <div className="rounded border border-line p-3" data-testid="specialist-panel">
     <h3 className="font-semibold">{t('pmoTail.specialist')}</h3>
-    <p className="text-sm text-mute">{q.data?.enabled ? t('pmoTail.on') : t('pmoTail.off')}</p>
+    <EngineSwitch settingKey="system.specialist_surfaces" enabled={q.data?.enabled === true} testId="specialist-switch" />
     <ul className="text-sm">{surfaces.map((x) => <li key={x} className="mono">{x}</li>)}</ul></div>;
 }
 

@@ -118,6 +118,7 @@ import {
   type RegisterLayout,
 } from "@/components/RegisterViews";
 import { useToast } from "@/components/Toast";
+import { useRegisterFold } from "@/api/pmoTail";
 import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
@@ -325,7 +326,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       ? [{ key: "record_type", label: t("registers.record_type"), group: "fields", kind: "enum" as const, options: def.record_types.map((x) => ({ value: x, label: x.toUpperCase() })), value: f.record_type, set: set("record_type") }]
       : []),
   ];
-  const items = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
+  const allItems = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
+  // DOM-18 register.fold: closed records fold away behind one toggle.
+  const foldQ = useRegisterFold();
+  const [showFolded, setShowFolded] = useState(false);
+  const foldedCount = allItems.filter((r) => ["voided", "closed", "completed", "archived", "rejected"].includes(r.state)).length;
+  const items = foldQ.data?.enabled === true && !showFolded
+    ? allItems.filter((r) => !["voided", "closed", "completed", "archived", "rejected"].includes(r.state))
+    : allItems;
   // the board and the map show every record of the filters (their column counts and sites must not depend on paging), up to ALL_CAP records
   const needAll = view === "vertical" && (layout === "board" || layout === "map" || layout === "gallery" || layout === "timeline" || layout === "feed" || layout === "matrix");
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
@@ -913,6 +921,15 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   return (
     <div data-testid={`page-register-${key}`}>
       <PageHeader title={name} />
+      {foldQ.data?.enabled === true && foldedCount > 0 && (
+        <p className="mb-3 flex items-center gap-2 text-sm text-mute" data-testid="register-fold-bar">
+          {t("pmoTail.folded_records", { count: foldedCount })}
+          <button type="button" className="btn px-2 py-1 text-xs" data-testid="register-fold-toggle"
+            onClick={() => setShowFolded((v) => !v)}>
+            {showFolded ? t("pmoTail.hide_folded") : t("pmoTail.show_folded")}
+          </button>
+        </p>
+      )}
       {OWNER_NOTE[key] && (
         <p className="mb-3 text-mute" data-testid="register-owner-note">
           {t(OWNER_NOTE[key])}

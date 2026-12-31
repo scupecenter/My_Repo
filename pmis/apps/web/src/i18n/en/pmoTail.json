@@ -103,6 +103,11 @@
     "cancel": "Cancel",
     "not_available": "Not available",
     "tower_exceptions": "Tower exceptions I own",
-    "new_review": "New review"
+    "new_review": "New review",
+    "switch_reason": "Reason for the switch",
+    "switch_saved": "Switch saved.",
+    "folded_records": "{{count}} closed records folded",
+    "show_folded": "Show folded",
+    "hide_folded": "Fold closed records"
   }
 }
