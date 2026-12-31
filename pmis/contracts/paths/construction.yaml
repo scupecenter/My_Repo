@@ -112,3 +112,24 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+
+# DOM-26 claims and final account (202612312601)
+  /construction/claims-final-account:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getClaimsFinalAccount
+      summary: Claims, EOT, delay recovery, HSE, final accounts, deadline notices and contract claim totals
+      responses:
+        '200': { description: The claims and final account pack; enabled=false with empty lists while the construction pack is off. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+  /construction/claims-final-account/action:
+    post:
+      tags: [contract-lifecycle]
+      operationId: claimsFinalAccountAction
+      summary: Approve EOT (time amendment), approve claim (value amendment), submit final account (handover checklist), or run the 14/7/1-day deadline tick
+      responses:
+        '200': { description: Action result. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+        '422': { description: Checklist incomplete or already approved. }
