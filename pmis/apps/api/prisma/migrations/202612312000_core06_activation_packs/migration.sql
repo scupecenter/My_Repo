@@ -219,7 +219,12 @@ BEGIN
 END $$;
 
 DO $$ DECLARE r text; f text; BEGIN
-  FOREACH f IN ARRAY ARRAY['activation_coverage_json()','jsonb_deep_merge(jsonb,jsonb)'] LOOP
+  FOREACH f IN ARRAY ARRAY['activation_coverage_json()','jsonb_deep_merge(jsonb,jsonb)',
+    'setting_activation_check(text)','activation_pack_preview(text)',
+    'activation_pack_apply(text,text,text)','activation_pack_undo(uuid,text)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer',f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC',f);
     FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=r) THEN
