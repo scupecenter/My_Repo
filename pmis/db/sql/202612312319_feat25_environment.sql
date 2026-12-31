@@ -103,6 +103,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: HSE door, audited; score is severity times likelihood.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.environment_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.environmental_aspects
@@ -128,6 +133,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: HSE door, audited.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.environment_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.waste_transfers
@@ -164,6 +174,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: HSE door, audited.
 DECLARE v_manifest text; v_received date;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.environment_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT coalesce(p ->> 'manifest_ref', manifest_ref),
@@ -186,6 +201,11 @@ CREATE OR REPLACE FUNCTION public.disposal_manifest_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF coalesce((public.environment_cfg() ->> 'enabled')::boolean, false)
      AND NEW.state = 'disposed' AND OLD.state IS DISTINCT FROM 'disposed'
      AND NOT EXISTS (SELECT 1 FROM public.waste_transfers w
@@ -216,6 +236,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: HSE door, audited.
 DECLARE v_id uuid; v_from date := nullif(p ->> 'valid_from','')::date;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.environment_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF v_from IS NULL THEN
@@ -246,6 +271,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: HSE door, audited; energy and vehicle fuel fill readings.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.environment_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.emission_readings
@@ -268,6 +298,11 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: HSE door, audited.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.environment_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.emission_calculations
@@ -346,7 +381,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -369,6 +404,9 @@ ON CONFLICT (key) DO NOTHING;
 DO $$ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['environment_cfg()','environment_gate(boolean)','environmental_aspect_save(jsonb,text)','waste_transfer_save(jsonb,text)','waste_transfer_close(uuid,jsonb,text)','disposal_manifest_guard()','emission_factor_save(jsonb,text)','emission_reading_save(jsonb,text)','esg_calculate(date,date,text)','esg_dashboard_json(date,date)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
