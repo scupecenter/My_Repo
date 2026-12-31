@@ -267,6 +267,8 @@
     "activated": "Project activated",
     "start_initiation": "Start initiation",
     "missing_item": "Missing",
-    "fix_missing": "Fix"
+    "fix_missing": "Fix",
+    "milestone_code_on_air": "On-Air milestone stage",
+    "milestone_code_hoto": "HOTO milestone stage"
   }
 }

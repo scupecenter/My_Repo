@@ -267,6 +267,8 @@
     "activated": "تم تفعيل المشروع",
     "start_initiation": "بدء حزمة البدء",
     "missing_item": "الناقص",
-    "fix_missing": "معالجة"
+    "fix_missing": "معالجة",
+    "milestone_code_on_air": "مرحلة التشغيل على الهواء",
+    "milestone_code_hoto": "مرحلة التسليم HOTO"
   }
 }

@@ -222,6 +222,15 @@ function TelecomMetricsCard() {
         <label key={k} className="block text-sm">{t(`pmoCore.${k}`)}
           <input type="number" min={1} max={52} className="input mt-1 block" value={Number(v[k] ?? 4)}
             onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value) })} /></label>))}
+      {(['on_air', 'hoto'] as const).map((k) => (
+        <label key={k} className="block text-sm">{t(`pmoCore.milestone_code_${k}`)}
+          <select className="input mt-1 block" data-testid={`milestone-code-${k}`}
+            value={String(((v.milestone_codes as Record<string, unknown> | undefined)?.[k]) ?? (k === 'on_air' ? 'MS6' : 'MS9'))}
+            onChange={(e) => setDraft({ ...draft, milestone_codes: {
+              ...((v.milestone_codes as Record<string, unknown>) ?? {}), [k]: e.target.value } })}>
+            {Array.from({ length: 10 }, (_, i) => `MS${i + 1}`).map((code) =>
+              <option key={code} value={code}>{code}</option>)}
+          </select></label>))}
       <label className="block text-sm">{t('pmoCore.reason')}
         <input className="input mt-1 block w-full" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       <button type="button" className="btn btn-accent" disabled={reason.trim().length < 3 || save.isPending}
