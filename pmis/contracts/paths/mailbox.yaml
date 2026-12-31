@@ -1,4 +1,4 @@
-# arc20-order: 1915
+# arc20-order: 1918
   /mailbox/module:
     get:
       tags: [mailbox]
@@ -40,7 +40,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1916
+# arc20-order: 1919
   /mailbox/account:
     get:
       tags: [mailbox]
@@ -96,7 +96,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
-# arc20-order: 1917
+# arc20-order: 1920
   /mailbox/sync:
     post:
       tags: [mailbox]
@@ -115,7 +115,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1921
+# arc20-order: 1924
   /mailbox/messages:
     get:
       tags: [mailbox]
@@ -137,7 +137,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
-# arc20-order: 1922
+# arc20-order: 1925
   /mailbox/messages/{id}:
     get:
       tags: [mailbox]
@@ -160,7 +160,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
-# arc20-order: 1923
+# arc20-order: 1926
   /mailbox/messages/{id}/read:
     post:
       tags: [mailbox]
@@ -187,7 +187,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1924
+# arc20-order: 1927
   /mailbox/send:
     post:
       tags: [mailbox]
@@ -215,7 +215,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1925
+# arc20-order: 1928
   /mailbox/sync-log:
     get:
       tags: [mailbox]
@@ -235,7 +235,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
-# arc20-order: 1926
+# arc20-order: 1929
   /mailbox/shared:
     get:
       tags: [mailbox]
@@ -279,7 +279,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1927
+# arc20-order: 1930
   /mailbox/shared/{id}/items:
     get:
       tags: [mailbox]
@@ -327,7 +327,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1928
+# arc20-order: 1931
   /mailbox/shared/items/{id}/claim:
     post:
       tags: [mailbox]
@@ -346,7 +346,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1929
+# arc20-order: 1932
   /mailbox/shared/items/{id}/done:
     post:
       tags: [mailbox]

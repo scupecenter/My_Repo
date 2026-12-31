@@ -1,4 +1,4 @@
-# arc20-order: 1142
+# arc20-order: 1145
   /support-centre/config:
     get:
       tags: [settings]
@@ -17,7 +17,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1144
+# arc20-order: 1147
   /support-centre/diagnostics/preview:
     post:
       tags: [settings]
@@ -40,7 +40,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1145
+# arc20-order: 1148
   /support-centre/tickets:
     get:
       tags: [settings]
@@ -81,7 +81,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1146
+# arc20-order: 1149
   /support-centre/tickets/{ticket_id}:
     get:
       tags: [settings]
@@ -102,7 +102,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1147
+# arc20-order: 1150
   /support-centre/tickets/{ticket_id}/attachments:
     post:
       tags: [settings]
@@ -128,7 +128,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1148
+# arc20-order: 1151
   /support-centre/tickets/{ticket_id}/send:
     post:
       tags: [settings]
@@ -154,7 +154,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1149
+# arc20-order: 1152
   /support-centre/tickets/{ticket_id}/transition:
     post:
       tags: [settings]
@@ -180,7 +180,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1150
+# arc20-order: 1153
   /support-centre/tickets/{ticket_id}/file:
     get:
       tags: [settings]

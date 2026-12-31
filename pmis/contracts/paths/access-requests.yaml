@@ -143,7 +143,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2429
+# arc20-order: 2432
   /access-requests/{request_id}/grant:
     post:
       tags: [permissions]

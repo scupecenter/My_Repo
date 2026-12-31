@@ -1,4 +1,4 @@
-# arc20-order: 2037
+# arc20-order: 2040
   /integration/links:
     get:
       tags: [integration]
@@ -9,7 +9,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2038
+# arc20-order: 2041
   /integration/runs:
     get:
       tags: [integration]
@@ -22,7 +22,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2039
+# arc20-order: 2042
   /integration/links/{id}/run-now:
     post:
       tags: [integration]
@@ -36,7 +36,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2040
+# arc20-order: 2043
   /integration/journal:
     get:
       tags: [integration]
@@ -49,7 +49,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2041
+# arc20-order: 2044
   /integration/circuits:
     get:
       tags: [integration]
@@ -60,7 +60,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2042
+# arc20-order: 2045
   /integration/circuits/{key}/reset:
     post:
       tags: [integration]
@@ -75,7 +75,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {description: Unknown circuit key.}
-# arc20-order: 2043
+# arc20-order: 2046
   /integration/dead-letter:
     get:
       tags: [integration]
@@ -88,7 +88,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2044
+# arc20-order: 2047
   /integration/deliveries/{id}/requeue:
     post:
       tags: [integration]
@@ -103,7 +103,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Not dead.}
-# arc20-order: 2045
+# arc20-order: 2048
   /integration/deliveries/{id}/discard:
     post:
       tags: [integration]
@@ -118,7 +118,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Not dead.}
-# arc20-order: 2046
+# arc20-order: 2049
   /integration/outbox/{id}/requeue:
     post:
       tags: [integration]
@@ -133,7 +133,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Not dead.}
-# arc20-order: 2047
+# arc20-order: 2050
   /integration/links/{id}/pause:
     post:
       tags: [integration]
@@ -148,7 +148,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Archived.}
-# arc20-order: 2048
+# arc20-order: 2051
   /integration/links/{id}/silence:
     post:
       tags: [integration]
@@ -163,7 +163,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {description: Until missing or not in the future.}
-# arc20-order: 2049
+# arc20-order: 2052
   /integration/links/{id}/policies:
     get:
       tags: [integration]
@@ -192,7 +192,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Version conflict.}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
-# arc20-order: 2050
+# arc20-order: 2053
   /integration/reconciliation:
     get:
       tags: [integration]
@@ -206,7 +206,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2051
+# arc20-order: 2054
   /integration/graph:
     get:
       tags: [integration]
@@ -217,7 +217,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2052
+# arc20-order: 2055
   /integration/ownership:
     get:
       tags: [integration]
@@ -241,7 +241,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {description: Invalid owner.}
-# arc20-order: 2053
+# arc20-order: 2056
   /integration/conflicts:
     get:
       tags: [integration]
@@ -255,7 +255,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2054
+# arc20-order: 2057
   /integration/conflicts/{id}/resolve:
     post:
       tags: [integration]
@@ -270,7 +270,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Already resolved.}
-# arc20-order: 2055
+# arc20-order: 2058
   /integration/health:
     get:
       tags: [integration]
@@ -285,7 +285,7 @@
               schema: {$ref: '#/components/schemas/IntegrationHealthOverview'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2056
+# arc20-order: 2059
   /integration/links/{id}/health:
     get:
       tags: [integration]
@@ -302,7 +302,7 @@
               schema: {$ref: '#/components/schemas/IntegrationLinkHealth'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2057
+# arc20-order: 2060
   /integration/runs/{id}/rollback-preview:
     get:
       tags: [integration]
@@ -315,7 +315,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2058
+# arc20-order: 2061
   /integration/runs/{id}/rollback:
     post:
       tags: [integration]
@@ -330,7 +330,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {description: Already rolled back.}
-# arc20-order: 2059
+# arc20-order: 2062
   /integration/record-refs:
     get:
       tags: [integration]
@@ -344,7 +344,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2060
+# arc20-order: 2063
   /integration/records/{id}/provenance:
     get:
       tags: [integration]
@@ -357,7 +357,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2061
+# arc20-order: 2064
   /integration/attachments:
     get:
       tags: [integration]
@@ -371,7 +371,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2062
+# arc20-order: 2065
   /integration/links/{id}/reconcile:
     post:
       tags: [integration]
@@ -385,7 +385,7 @@
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2063
+# arc20-order: 2066
   /integration/feeds/delta:
     get:
       tags: [integration]
@@ -399,7 +399,7 @@
       responses:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 2064 blank-after: 1
+# arc20-order: 2067 blank-after: 1
   /integration/feeds/tombstones:
     get:
       tags: [integration]

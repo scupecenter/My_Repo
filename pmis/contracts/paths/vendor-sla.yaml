@@ -1,4 +1,4 @@
-# arc20-order: 1904
+# arc20-order: 1907
   /vendor-sla/rules:
     get:
       tags: [vendor-sla]
@@ -28,7 +28,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1905
+# arc20-order: 1908
   /vendor-sla/assess:
     post:
       tags: [settings]
@@ -49,7 +49,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1906
+# arc20-order: 1909
   /vendor-sla/scorecards/generate:
     post:
       tags: [settings]
@@ -70,7 +70,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1907
+# arc20-order: 1910
   /vendor-sla/scorecards:
     get:
       tags: [settings]

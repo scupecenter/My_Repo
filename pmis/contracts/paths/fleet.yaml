@@ -1,4 +1,4 @@
-# arc20-order: 1288
+# arc20-order: 1291
   /fleet/availability:
     get:
       tags: [registers]

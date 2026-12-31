@@ -1,4 +1,4 @@
-# arc20-order: 2131
+# arc20-order: 2134
   /pmo-features/governance/settings:
     get:
       tags:
@@ -53,7 +53,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2132
+# arc20-order: 2135
   /pmo-features/governance:
     get:
       tags:
@@ -78,7 +78,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2133
+# arc20-order: 2136
   /pmo-features/governance/{kind}:
     post:
       tags:
@@ -121,7 +121,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2134
+# arc20-order: 2137
   /pmo-features/governance/delegation-check:
     get:
       tags:
@@ -146,7 +146,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2135
+# arc20-order: 2138
   /pmo-features/governance/tolerance-check:
     get:
       tags:
@@ -171,7 +171,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2136
+# arc20-order: 2139
   /pmo-features/refs:
     get:
       tags:
@@ -190,7 +190,7 @@
                 $ref: '#/components/schemas/PmoFeaturesRefs'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2137
+# arc20-order: 2140
   /pmo-features/programmes:
     get:
       tags:
@@ -237,7 +237,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2138
+# arc20-order: 2141
   /pmo-features/programmes/{id}:
     get:
       tags:
@@ -310,7 +310,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2139
+# arc20-order: 2142
   /pmo-features/programmes/{id}/projects:
     post:
       tags:
@@ -349,7 +349,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2140
+# arc20-order: 2143
   /pmo-features/programmes/{id}/projects/remove:
     post:
       tags:
@@ -388,7 +388,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2141
+# arc20-order: 2144
   /pmo-features/programmes/{id}/rollup:
     get:
       tags:
@@ -416,7 +416,7 @@
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-# arc20-order: 2142
+# arc20-order: 2145
   /pmo-features/dependencies:
     get:
       tags:
@@ -470,7 +470,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2143
+# arc20-order: 2146
   /pmo-features/dependencies/board:
     get:
       tags:
@@ -496,7 +496,7 @@
                 $ref: '#/components/schemas/PmoDependencyBoard'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2144
+# arc20-order: 2147
   /pmo-features/dependencies/{id}:
     get:
       tags:
@@ -569,7 +569,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2145
+# arc20-order: 2148
   /pmo-features/dependencies/{id}/propagate:
     post:
       tags:
@@ -608,7 +608,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2146
+# arc20-order: 2149
   /pmo-features/dependencies/{id}/closure:
     get:
       tags:
@@ -636,7 +636,7 @@
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-# arc20-order: 2147
+# arc20-order: 2150
   /pmo-features/change-boards:
     get:
       tags:
@@ -690,7 +690,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2148
+# arc20-order: 2151
   /pmo-features/change-boards/{id}/members:
     post:
       tags:
@@ -729,7 +729,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2149
+# arc20-order: 2152
   /pmo-features/changes:
     get:
       tags:
@@ -800,7 +800,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2150
+# arc20-order: 2153
   /pmo-features/changes/{id}:
     get:
       tags:
@@ -873,7 +873,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2151
+# arc20-order: 2154
   /pmo-features/changes/{id}/decide:
     post:
       tags:
@@ -912,7 +912,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2152
+# arc20-order: 2155
   /pmo-features/changes/enforce:
     post:
       tags:
@@ -942,7 +942,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2153
+# arc20-order: 2156
   /pmo-features/changes/refreeze:
     post:
       tags:
@@ -972,7 +972,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2154
+# arc20-order: 2157
   /pmo-features/plc-change/assess:
     post:
       tags: [pmo]
@@ -1007,7 +1007,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2155
+# arc20-order: 2158
   /pmo-features/initiation/context-assess:
     post:
       tags: [pmo]
@@ -1093,7 +1093,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2156
+# arc20-order: 2159
   /pmo-features/initiation/context-apply:
     post:
       tags: [pmo]
@@ -1229,7 +1229,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2157
+# arc20-order: 2160
   /pmo-features/initiation/communications/release:
     post:
       tags: [pmo]
@@ -1279,7 +1279,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2158
+# arc20-order: 2161
   /pmo-features/initiation/context/{id}/undo:
     post:
       tags: [pmo]
@@ -1322,7 +1322,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2159
+# arc20-order: 2162
   /pmo-features/change-log:
     get:
       tags:
@@ -1348,7 +1348,7 @@
                 $ref: '#/components/schemas/PmoChangeLog'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2160
+# arc20-order: 2163
   /pmo-features/monte-carlo/runs:
     post:
       tags:
@@ -1402,7 +1402,7 @@
                 $ref: '#/components/schemas/PmoMonteCarloRunsList'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2161
+# arc20-order: 2164
   /pmo-features/monte-carlo/runs/{id}:
     get:
       tags:
@@ -1430,7 +1430,7 @@
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-# arc20-order: 2162
+# arc20-order: 2165
   /pmo-features/scenarios:
     get:
       tags:
@@ -1484,7 +1484,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2163
+# arc20-order: 2166
   /pmo-features/scenarios/{id}:
     get:
       tags:
@@ -1557,7 +1557,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2164
+# arc20-order: 2167
   /pmo-features/scenarios/{id}/projects:
     post:
       tags:
@@ -1596,7 +1596,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2165
+# arc20-order: 2168
   /pmo-features/scenarios/{id}/optimize:
     post:
       tags:
@@ -1635,7 +1635,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2166
+# arc20-order: 2169
   /pmo-features/optimization-runs/{id}:
     get:
       tags:
@@ -1663,7 +1663,7 @@
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-# arc20-order: 2167
+# arc20-order: 2170
   /pmo-features/capacity/allocations:
     post:
       tags:
@@ -1693,7 +1693,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2168
+# arc20-order: 2171
   /pmo-features/capacity/heatmap:
     get:
       tags:
@@ -1719,7 +1719,7 @@
                 $ref: '#/components/schemas/PmoCapacityHeatmapsList'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2169
+# arc20-order: 2172
   /pmo-features/capacity/heatmap/compute:
     post:
       tags:
@@ -1749,7 +1749,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2170
+# arc20-order: 2173
   /pmo-features/capacity/forecast:
     post:
       tags:
@@ -1779,7 +1779,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2171
+# arc20-order: 2174
   /pmo-features/capacity/forecasts:
     get:
       tags:
@@ -1805,7 +1805,7 @@
                 $ref: '#/components/schemas/PmoResourceForecastsList'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2172
+# arc20-order: 2175
   /pmo-features/ai/forecasts/compute:
     post:
       tags:
@@ -1835,7 +1835,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2173
+# arc20-order: 2176
   /pmo-features/ai/forecasts:
     post:
       tags:
@@ -1900,7 +1900,7 @@
                 $ref: '#/components/schemas/PmoAiForecastsList'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2174
+# arc20-order: 2177
   /pmo-features/ai/next-actions:
     post:
       tags:
@@ -1959,7 +1959,7 @@
                 $ref: '#/components/schemas/PmoAiNextActionsList'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2175
+# arc20-order: 2178
   /pmo-features/ai/next-actions/{id}:
     put:
       tags:
@@ -2006,7 +2006,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2176
+# arc20-order: 2179
   /pmo-features/ai/assistant:
     post:
       tags:
@@ -2036,7 +2036,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2177
+# arc20-order: 2180
   /pmo-features/ai/assist-links:
     post:
       tags:
@@ -2066,7 +2066,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2178
+# arc20-order: 2181
   /pmo-features/stakeholders:
     get:
       tags:
@@ -2126,7 +2126,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2179
+# arc20-order: 2182
   /pmo-features/stakeholders/{id}:
     put:
       tags:
@@ -2173,7 +2173,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2180
+# arc20-order: 2183
   /pmo-features/stakeholder-map:
     get:
       tags:
@@ -2199,7 +2199,7 @@
                 $ref: '#/components/schemas/PmoStakeholderMap'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2181
+# arc20-order: 2184
   /pmo-features/communication-plans:
     get:
       tags:
@@ -2253,7 +2253,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2182
+# arc20-order: 2185
   /pmo-features/communication-plans/{id}:
     put:
       tags:
@@ -2300,7 +2300,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2183
+# arc20-order: 2186
   /pmo-features/communication-plans/{id}/items:
     post:
       tags:
@@ -2339,7 +2339,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2184
+# arc20-order: 2187
   /pmo-features/audit-packages:
     get:
       tags:
@@ -2398,7 +2398,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2185
+# arc20-order: 2188
   /pmo-features/audit-packages/{id}:
     get:
       tags:
@@ -2426,7 +2426,7 @@
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-# arc20-order: 2186
+# arc20-order: 2189
   /pmo-features/audit-packages/{id}/seal:
     post:
       tags:
@@ -2465,7 +2465,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2187
+# arc20-order: 2190
   /pmo-features/gate-evidence:
     get:
       tags:
@@ -2530,7 +2530,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2188
+# arc20-order: 2191
   /pmo-features/controlled-documents:
     get:
       tags:
@@ -2594,7 +2594,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2189
+# arc20-order: 2192
   /pmo-features/controlled-documents/{id}:
     put:
       tags:
@@ -2641,7 +2641,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2190
+# arc20-order: 2193
   /pmo-features/roadmap:
     get:
       tags:
@@ -2667,7 +2667,7 @@
                 $ref: '#/components/schemas/PmoRoadmap'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2191
+# arc20-order: 2194
   /pmo-features/roadmap/items:
     post:
       tags:
@@ -2697,7 +2697,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2192
+# arc20-order: 2195
   /pmo-features/roadmap/items/{id}:
     put:
       tags:
@@ -2744,7 +2744,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2193
+# arc20-order: 2196
   /pmo-features/roadmap/scenarios:
     post:
       tags:
@@ -2774,7 +2774,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2194
+# arc20-order: 2197
   /pmo-features/roadmap/scenarios/{id}/moves:
     post:
       tags:
@@ -2813,7 +2813,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2195
+# arc20-order: 2198
   /pmo-features/roadmap/scenarios/{id}/apply:
     post:
       tags:
@@ -2852,7 +2852,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2196
+# arc20-order: 2199
   /pmo-features/lessons:
     get:
       tags:
@@ -2917,7 +2917,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2197
+# arc20-order: 2200
   /pmo-features/lessons/{id}:
     put:
       tags:
@@ -2964,7 +2964,7 @@
           $ref: '#/components/responses/Unprocessable'
         '428':
           $ref: '#/components/responses/PreconditionRequired'
-# arc20-order: 2198
+# arc20-order: 2201
   /pmo-features/lessons/{id}/suggest:
     post:
       tags:
@@ -3003,7 +3003,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2199
+# arc20-order: 2202
   /pmo-features/lessons/suggestions/{id}/status:
     post:
       tags:
@@ -3042,7 +3042,7 @@
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2200
+# arc20-order: 2203
   /pmo-features/lessons/required:
     get:
       tags:
@@ -3078,7 +3078,7 @@
                 $ref: '#/components/schemas/PmoLessonRequired'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2201
+# arc20-order: 2204
   /pmo-features/benefits/rollup:
     post:
       tags:
@@ -3138,7 +3138,7 @@
                 $ref: '#/components/schemas/PmoBenefitsRollupsList'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2202
+# arc20-order: 2205
   /pmo-features/comments:
     post:
       tags:
@@ -3197,7 +3197,7 @@
                 $ref: '#/components/schemas/PmoCommentLinks'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2203
+# arc20-order: 2206
   /pmo-features/portal/grants:
     post:
       tags:
@@ -3227,7 +3227,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2204
+# arc20-order: 2207
   /pmo-features/portal/view:
     get:
       tags:
@@ -3253,7 +3253,7 @@
                 $ref: '#/components/schemas/PmoPortalView'
         '401':
           $ref: '#/components/responses/Unauthorized'
-# arc20-order: 2374
+# arc20-order: 2377
   /pmo-features/ai-scheduling/assess:
     post:
       tags: [pmo]
@@ -3269,7 +3269,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2375
+# arc20-order: 2378
   /pmo-features/ai-sector/assess:
     post:
       tags: [pmo]
@@ -3285,7 +3285,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2376
+# arc20-order: 2379
   /pmo-features/governance/assess:
     post:
       tags: [pmo]
@@ -3301,7 +3301,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2377
+# arc20-order: 2380
   /pmo-features/plc-change/settings:
     get:
       tags: [pmo]
@@ -3317,7 +3317,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2378
+# arc20-order: 2381
   /pmo-features/settings-defaults/assess:
     post:
       tags: [pmo]
@@ -3333,7 +3333,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2379
+# arc20-order: 2382
   /pmo-features/value-control/assess:
     post:
       tags: [pmo]

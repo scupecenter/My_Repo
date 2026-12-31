@@ -1,4 +1,4 @@
-# arc20-order: 1480
+# arc20-order: 1483
   /inbound/{code}/files:
     post:
       tags: [settings]
@@ -25,7 +25,7 @@
         '413': {description: Too large.}
         '422': {description: Rejected.}
         '429': {description: Limit.}
-# arc20-order: 1481
+# arc20-order: 1484
   /inbound/{code}:
     post:
       tags: [settings]

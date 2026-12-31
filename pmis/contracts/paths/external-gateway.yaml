@@ -1,4 +1,4 @@
-# arc20-order: 1153
+# arc20-order: 1156
   /external-gateway/identities:
     get:
       tags: [users]
@@ -18,7 +18,7 @@
                   items: { type: array, items: { $ref: '#/components/schemas/ExternalIdentity' } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1154
+# arc20-order: 1157
   /external-gateway/identities/{user_id}/status:
     post:
       tags: [users]
@@ -48,7 +48,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1155
+# arc20-order: 1158
   /external-gateway/invitations:
     get:
       tags: [users]
@@ -93,7 +93,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 1156
+# arc20-order: 1159
   /external-gateway/invitations/{id}/revoke:
     post:
       tags: [users]
@@ -123,7 +123,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1157
+# arc20-order: 1160
   /external-gateway/invitations/accept:
     post:
       tags: [users]
@@ -151,7 +151,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/TooManyRequests'}
-# arc20-order: 1158
+# arc20-order: 1161
   /external-gateway/assignments:
     get:
       tags: [users]
@@ -194,7 +194,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1159
+# arc20-order: 1162
   /external-gateway/assignments/{id}/lock:
     post:
       tags: [users]
@@ -224,7 +224,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1160
+# arc20-order: 1163
   /external-gateway/me/tasks:
     get:
       tags: [users]
@@ -240,7 +240,7 @@
               schema: {$ref: '#/components/schemas/ExternalMyTasks'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1161
+# arc20-order: 1164
   /external-gateway/me/tasks/{task_id}:
     get:
       tags: [users]
@@ -262,7 +262,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1162
+# arc20-order: 1165
   /external-gateway/me/tasks/{task_id}/submit:
     post:
       tags: [users]

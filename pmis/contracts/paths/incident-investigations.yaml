@@ -1,4 +1,4 @@
-# arc20-order: 1911
+# arc20-order: 1914
   /incident-investigations:
     post:
       tags: [registers]
@@ -19,7 +19,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1912
+# arc20-order: 1915
   /incident-investigations/capa:
     post:
       tags: [registers]
@@ -40,7 +40,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1913
+# arc20-order: 1916
   /incident-investigations/close:
     post:
       tags: [registers]
@@ -61,7 +61,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1914
+# arc20-order: 1917
   /incident-investigations/indicators:
     get:
       tags: [registers]

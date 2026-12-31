@@ -1,4 +1,4 @@
-# arc20-order: 1884
+# arc20-order: 1887
   /link-proposals/{proposal_id}/apply:
     post:
       tags: [settings]
@@ -24,7 +24,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
-# arc20-order: 1885
+# arc20-order: 1888
   /link-proposals/{proposal_id}/dismiss:
     post:
       tags: [settings]

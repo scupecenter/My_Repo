@@ -23,7 +23,7 @@
                   signature: { type: string }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2259
+# arc20-order: 2262
   /field-forms/{id}/photos/{key}:
     get:
       tags: [sites]
@@ -52,7 +52,7 @@
                   photo: { type: string }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2260
+# arc20-order: 2263
   /field-forms/{id}/qc:
     get:
       tags: [sites]
@@ -73,7 +73,7 @@
               schema: {$ref: '#/components/schemas/FieldFormQcState'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2261
+# arc20-order: 2264
   /field-forms/{id}/qc-decision:
     post:
       tags: [sites]
@@ -101,7 +101,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2263
+# arc20-order: 2266
   /field-forms/{id}/qc-ai-draft:
     post:
       tags: [sites]

@@ -726,7 +726,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 1273
+# arc20-order: 1276
   /engines/catalogue:
     get:
       tags: [engines]
@@ -740,7 +740,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/EngineCatalogue'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1274
+# arc20-order: 1277
   /engines/graph/validate:
     post:
       tags: [engines]
@@ -760,7 +760,7 @@
               schema: {$ref: '#/components/schemas/GraphValidateResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2102
+# arc20-order: 2105
   /engines/import/column-mapping/learn:
     post:
       tags:
@@ -792,7 +792,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2103
+# arc20-order: 2106
   /engines/import/column-mapping/suggest:
     post:
       tags:
@@ -824,7 +824,7 @@
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
-# arc20-order: 2104
+# arc20-order: 2107
   /engines/import/paste-preview:
     post:
       tags: [engines]
@@ -863,7 +863,7 @@
           description: Staged rows, unknown columns and errors.
         '403':
           description: The import engine is switched off in the engines settings.
-# arc20-order: 2105
+# arc20-order: 2108
   /engines/import/profiles:
     get:
       tags: [engines]
@@ -875,7 +875,7 @@
           description: The registry.
         '401':
           description: A signed-in user is required.
-# arc20-order: 2106
+# arc20-order: 2109
   /engines/settings:
     get:
       tags: [engines]
@@ -911,7 +911,7 @@
           description: Stale version.
         '428':
           description: If-Match is required.
-# arc20-order: 2107
+# arc20-order: 2110
   /engines/templates/kinds:
     get:
       tags: [engines]
@@ -923,7 +923,7 @@
           description: The registry.
         '401':
           description: A signed-in user is required.
-# arc20-order: 2108
+# arc20-order: 2111
   /engines/templates/render:
     post:
       tags: [engines]

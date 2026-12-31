@@ -1,4 +1,4 @@
-# arc20-order: 2415
+# arc20-order: 2418
   /site360/columns:
     get:
       tags: [sites]
@@ -28,7 +28,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2416
+# arc20-order: 2419
   /site360/columns/{ord}:
     get:
       tags: [sites]
@@ -78,7 +78,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2417
+# arc20-order: 2420
   /site360/columns/{ord}/deactivate:
     post:
       tags: [sites]
@@ -96,7 +96,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2418
+# arc20-order: 2421
   /site360/columns/{ord}/reactivate:
     post:
       tags: [sites]
@@ -114,7 +114,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2419
+# arc20-order: 2422
   /site360/columns/{ord}/sections:
     patch:
       tags: [sites]
@@ -132,7 +132,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2420
+# arc20-order: 2423
   /site360/columns/{ord}/type-preview:
     post:
       tags: [sites]
@@ -150,7 +150,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2421
+# arc20-order: 2424
   /site360/sections:
     get:
       tags: [sites]
@@ -166,7 +166,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2422
+# arc20-order: 2425
   /site360/sites/{siteId}/sources:
     get:
       tags: [sites]
@@ -184,7 +184,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2423
+# arc20-order: 2426
   /site360/{menu}/rows:
     get:
       tags: [sites]
@@ -203,7 +203,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2424
+# arc20-order: 2427
   /site360/structure-review:
     get:
       tags: [settings]
@@ -218,7 +218,7 @@
               schema: { $ref: '#/components/schemas/SiteHubStructureReviewQueue' }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2425
+# arc20-order: 2428
   /site360/structure-review/{id}/decision:
     post:
       tags: [settings]

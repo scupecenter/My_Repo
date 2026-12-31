@@ -1,4 +1,4 @@
-# arc20-order: 1897
+# arc20-order: 1900
   /approval-engine:
     get:
       tags: [approvals]
@@ -42,7 +42,7 @@
         '412': {description: Stale If-Match}
         '422': {description: Validation failed}
         '428': {description: If-Match missing}
-# arc20-order: 1898
+# arc20-order: 1901
   /approval-engine/decisions:
     get:
       tags: [approvals]
@@ -58,7 +58,7 @@
       responses:
         '200': {description: Decision rows, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: No approvals view}
-# arc20-order: 1899
+# arc20-order: 1902
   /approval-engine/inbox:
     get:
       tags: [approvals]
@@ -68,7 +68,7 @@
       responses:
         '200': {description: Inbox items, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: No approvals view}
-# arc20-order: 1900
+# arc20-order: 1903
   /approval-engine/escalation-tick:
     post:
       tags: [approvals]

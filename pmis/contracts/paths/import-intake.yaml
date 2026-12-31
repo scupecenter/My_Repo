@@ -1,4 +1,4 @@
-# arc20-order: 1678
+# arc20-order: 1681
   /import-intake:
     get:
       tags: [templates]
@@ -20,7 +20,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1679
+# arc20-order: 1682
   /import-intake/stage:
     post:
       tags: [templates]
@@ -42,7 +42,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1680
+# arc20-order: 1683
   /import-intake/decide:
     post:
       tags: [templates]

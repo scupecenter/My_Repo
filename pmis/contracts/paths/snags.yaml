@@ -1,4 +1,4 @@
-# arc20-order: 1742
+# arc20-order: 1745
   /snags/{snag_id}:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -45,7 +45,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1749
+# arc20-order: 1752
   /snags/{snag_id}/photos:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -82,7 +82,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1750
+# arc20-order: 1753
   /snags/{snag_id}/photos/{photo_id}:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -108,7 +108,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
-# arc20-order: 1751
+# arc20-order: 1754
   /snags/{snag_id}/submit:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -136,7 +136,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1752
+# arc20-order: 1755
   /snags/{snag_id}/review:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -164,7 +164,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1753
+# arc20-order: 1756
   /snags/{snag_id}/approve:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -192,7 +192,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1754
+# arc20-order: 1757
   /snags/{snag_id}/reject:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}
@@ -224,7 +224,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1755
+# arc20-order: 1758
   /snags/{snag_id}/photos/{photo_id}/evidence:
     parameters:
     - {$ref: '#/components/parameters/SnagId'}

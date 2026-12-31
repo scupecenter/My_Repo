@@ -1,4 +1,4 @@
-# arc20-order: 1944
+# arc20-order: 1947
   /pmo-funding-scenarios:
     get:
       tags: [pmo]
@@ -46,7 +46,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1945
+# arc20-order: 1948
   /pmo-funding-scenarios/{id}:
     get:
       tags: [pmo]

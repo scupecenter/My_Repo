@@ -1,4 +1,4 @@
-# arc20-order: 1295
+# arc20-order: 1298
   /site-master/sections:
     x-deprecated-alias: /site360/sections
     get:
@@ -15,7 +15,7 @@
               schema: { $ref: '#/components/schemas/SiteMasterSections' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1296
+# arc20-order: 1299
   /site-master/structure-review:
     x-deprecated-alias: /site360/structure-review
     get:
@@ -33,7 +33,7 @@
               schema: { $ref: '#/components/schemas/SiteHubStructureReviewQueue' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1297
+# arc20-order: 1300
   /site-master/structure-review/{id}/decision:
     x-deprecated-alias: /site360/structure-review/{id}/decision
     post:
@@ -61,7 +61,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1298
+# arc20-order: 1301
   /site-master/{menu}/rows:
     x-deprecated-alias: /site360/{menu}/rows
     get:
@@ -105,7 +105,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1299
+# arc20-order: 1302
   /site-master/sites/{site_id}/sources:
     x-deprecated-alias: /site360/sites/{site_id}/sources
     get:
@@ -134,7 +134,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1300
+# arc20-order: 1303
   /site-master/columns:
     x-deprecated-alias: /site360/columns
     get:
@@ -198,7 +198,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1301
+# arc20-order: 1304
   /site-master/columns/{ord}:
     x-deprecated-alias: /site360/columns/{ord}
     parameters:
@@ -292,7 +292,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1302
+# arc20-order: 1305
   /site-master/columns/{ord}/type-preview:
     x-deprecated-alias: /site360/columns/{ord}/type-preview
     parameters:
@@ -322,7 +322,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1303
+# arc20-order: 1306
   /site-master/columns/{ord}/deactivate:
     x-deprecated-alias: /site360/columns/{ord}/deactivate
     parameters:
@@ -359,7 +359,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1304
+# arc20-order: 1307
   /site-master/columns/{ord}/reactivate:
     x-deprecated-alias: /site360/columns/{ord}/reactivate
     parameters:
@@ -395,7 +395,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1305
+# arc20-order: 1308
   /site-master/columns/{ord}/sections:
     x-deprecated-alias: /site360/columns/{ord}/sections
     patch:

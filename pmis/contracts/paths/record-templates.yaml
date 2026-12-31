@@ -1,4 +1,4 @@
-# arc20-order: 1862
+# arc20-order: 1865
   /record-templates:
     get:
       tags: [record-templates]
@@ -38,7 +38,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1863
+# arc20-order: 1866
   /record-templates/{id}/archive:
     post:
       tags: [record-templates]

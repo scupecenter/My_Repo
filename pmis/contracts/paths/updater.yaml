@@ -1,4 +1,4 @@
-# arc20-order: 1140
+# arc20-order: 1143
   /updater/claim:
     post:
       tags: [settings]
@@ -18,7 +18,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/UpdaterHostClaim'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1141
+# arc20-order: 1144
   /updater/report:
     post:
       tags: [settings]

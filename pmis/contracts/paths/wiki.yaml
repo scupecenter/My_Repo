@@ -1,4 +1,4 @@
-# arc20-order: 1864
+# arc20-order: 1867
   /wiki:
     get:
       tags: [wiki]
@@ -40,7 +40,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1865
+# arc20-order: 1868
   /wiki/stale:
     get:
       tags: [wiki]
@@ -59,7 +59,7 @@
                   items: {type: array, items: {$ref: '#/components/schemas/WikiPage'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1866
+# arc20-order: 1869
   /wiki/{id}:
     get:
       tags: [wiki]
@@ -102,7 +102,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1867
+# arc20-order: 1870
   /wiki/{id}/verify:
     post:
       tags: [wiki]
@@ -130,7 +130,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1868
+# arc20-order: 1871
   /wiki/{id}/hide:
     post:
       tags: [wiki]

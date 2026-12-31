@@ -1,4 +1,4 @@
-# arc20-order: 1834
+# arc20-order: 1837
   /project-status:
     get:
       tags: [project-status]
@@ -40,7 +40,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1835
+# arc20-order: 1838
   /project-status/snapshots:
     get:
       tags: [project-status]
@@ -74,7 +74,7 @@
                       items: {$ref: '#/components/schemas/ProjectStatusSnapshot'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1836
+# arc20-order: 1839
   /project-status/manual-items:
     get:
       tags: [project-status]
@@ -90,7 +90,7 @@
               schema: {$ref: '#/components/schemas/ManualItemList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1837
+# arc20-order: 1840
   /project-status/manual-items/{item_code}/values:
     parameters:
     - {name: item_code, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._-]{1,20}$'}}
@@ -124,7 +124,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1838
+# arc20-order: 1841
   /project-status/manual-items/{item_code}/plan:
     parameters:
     - {name: item_code, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z0-9._-]{1,20}$'}}

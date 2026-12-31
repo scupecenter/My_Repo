@@ -1,4 +1,4 @@
-# arc20-order: 1280
+# arc20-order: 1283
   /qr-labels:
     get:
       tags: [qr-labels]
@@ -12,7 +12,7 @@
             application/json:
               schema: {$ref: '#/components/schemas/QrLabelsView'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1282
+# arc20-order: 1285
   /qr-labels/ensure:
     post:
       tags: [qr-labels]
@@ -34,7 +34,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1283
+# arc20-order: 1286
   /qr-labels/print-batch:
     post:
       tags: [qr-labels]
@@ -55,7 +55,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1284
+# arc20-order: 1287
   /qr-labels/resolve:
     post:
       tags: [qr-labels]
@@ -76,7 +76,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1285
+# arc20-order: 1288
   /qr-labels/{id}/rotate:
     post:
       tags: [qr-labels]
@@ -100,7 +100,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1286
+# arc20-order: 1289
   /qr-labels/{id}/revoke:
     post:
       tags: [qr-labels]
@@ -124,7 +124,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1287
+# arc20-order: 1290
   /qr-labels/{id}/scans:
     get:
       tags: [qr-labels]

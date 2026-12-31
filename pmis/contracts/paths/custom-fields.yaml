@@ -1,4 +1,4 @@
-# arc20-order: 1760
+# arc20-order: 1763
   /custom-fields:
     get:
       tags: [custom-fields]
@@ -55,7 +55,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1761
+# arc20-order: 1764
   /custom-fields/{field_id}:
     parameters:
     - {$ref: '#/components/parameters/FieldId'}

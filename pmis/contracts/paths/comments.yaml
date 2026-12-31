@@ -1,4 +1,4 @@
-# arc20-order: 1857
+# arc20-order: 1860
   /comments/{comment_id}/reactions:
     parameters:
       - $ref: '#/components/parameters/CommentId'
@@ -33,7 +33,7 @@
         '204': {description: Reaction removed (also when it was not there).}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1858
+# arc20-order: 1861
   /comments/{comment_id}/resolved:
     parameters:
       - $ref: '#/components/parameters/CommentId'

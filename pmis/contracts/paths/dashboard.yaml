@@ -1,4 +1,4 @@
-# arc20-order: 1807
+# arc20-order: 1810
   /dashboard/warehouse-stock:
     get:
       tags: [dashboard]
@@ -23,7 +23,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1808
+# arc20-order: 1811
   /dashboard/custom-widgets/{code}:
     get:
       tags: [dashboard]
@@ -44,7 +44,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1809
+# arc20-order: 1812
   /dashboard/flow:
     get:
       tags: [dashboard]
@@ -70,7 +70,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1811
+# arc20-order: 1814
   /dashboard/progress-curve:
     get:
       tags: [dashboard]
@@ -90,7 +90,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1812
+# arc20-order: 1815
   /dashboard/issues-trend:
     get:
       tags: [dashboard]
@@ -112,7 +112,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1813
+# arc20-order: 1816
   /dashboard/on-air-board:
     get:
       tags: [dashboard]
@@ -129,7 +129,7 @@
               schema: {$ref: '#/components/schemas/OnAirBoard'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1814
+# arc20-order: 1817
   /dashboard/ops:
     get:
       tags: [dashboard]
@@ -169,7 +169,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1815
+# arc20-order: 1818
   /dashboard/share-links:
     get:
       tags: [dashboard]
@@ -231,7 +231,7 @@
                   path: { type: string, description: 'The web path of the shared view: /dashboard/shared/<token>.' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1816
+# arc20-order: 1819
   /dashboard/share-links/{id}/revoke:
     post:
       tags: [dashboard]
@@ -254,7 +254,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'Already revoked (conflict).' }
-# arc20-order: 1817
+# arc20-order: 1820
   /dashboard/shared/{token}:
     get:
       tags: [dashboard]
@@ -271,7 +271,7 @@
               schema: { $ref: '#/components/schemas/DashboardShareResolve' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { description: 'gone: the link expired or was revoked.' }
-# arc20-order: 1818
+# arc20-order: 1821
   /dashboard/share-links/settings:
     get:
       tags: [dashboard]
@@ -303,7 +303,7 @@
               schema: { $ref: '#/components/schemas/ShareLinkSettings' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1819
+# arc20-order: 1822
   /dashboard/share-links/kill-switch:
     post:
       tags: [dashboard]
@@ -327,7 +327,7 @@
             application/json:
               schema: { $ref: '#/components/schemas/ShareLinkSettings' }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 1821
+# arc20-order: 1824
   /dashboard:
     get:
       tags: [dashboard]
@@ -378,7 +378,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1822
+# arc20-order: 1825
   /dashboard/site-map:
     get:
       tags: [dashboard]
@@ -410,7 +410,7 @@
               schema: {$ref: '#/components/schemas/SiteMap'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1823
+# arc20-order: 1826
   /dashboard/activity-calendar:
     get:
       tags: [dashboard]
@@ -429,7 +429,7 @@
               schema: {$ref: '#/components/schemas/ActivityCalendar'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1824
+# arc20-order: 1827
   /dashboard/sparklines:
     get:
       tags: [dashboard]
@@ -447,7 +447,7 @@
               schema: {$ref: '#/components/schemas/Sparklines'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1825
+# arc20-order: 1828
   /dashboard/alerts-strip:
     get:
       tags: [dashboard]
@@ -464,7 +464,7 @@
               schema: {$ref: '#/components/schemas/AlertsStrip'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1826
+# arc20-order: 1829
   /dashboard/extras:
     get:
       tags: [dashboard]
@@ -508,7 +508,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1827
+# arc20-order: 1830
   /dashboard/export:
     get:
       tags: [dashboard]
@@ -539,7 +539,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1828
+# arc20-order: 1831
   /dashboard/pipeline-variant:
     put:
       tags: [dashboard]
@@ -571,7 +571,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2279
+# arc20-order: 2282
   /dashboard/ehs-ptw:
     get:
       tags: [dashboard]
@@ -594,7 +594,7 @@
               schema: {$ref: '#/components/schemas/DashboardEhsPtw'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2280
+# arc20-order: 2283
   /dashboard/ehs-ptw/ai-draft/{record_id}:
     get:
       tags: [dashboard]
@@ -622,7 +622,7 @@
   # Contract completion (2026-12-18): operations present in the API code but missing from this
   # contract, added from the controllers (method, path, parameters, body presence). The shapes
   # are the generic door shapes; refine a schema here when its surface is next changed.
-# arc20-order: 2462
+# arc20-order: 2465
   /dashboard/site-health:
     get:
       tags: [dashboard]
@@ -650,7 +650,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2463
+# arc20-order: 2466
   /dashboard/site-health/{site_id}:
     get:
       tags: [dashboard]

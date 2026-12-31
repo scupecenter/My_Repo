@@ -1,4 +1,4 @@
-# arc20-order: 1908
+# arc20-order: 1911
   /document-review/compare:
     post:
       tags: [documents]
@@ -19,7 +19,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1909
+# arc20-order: 1912
   /document-review/stamps:
     post:
       tags: [documents]
@@ -40,7 +40,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1910
+# arc20-order: 1913
   /document-review/files/{file_id}/stamps:
     get:
       tags: [documents]

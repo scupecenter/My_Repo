@@ -213,7 +213,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2565
+# arc20-order: 2568
   /bi/odata/$metadata:
     get:
       tags: [reports]

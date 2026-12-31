@@ -1,4 +1,4 @@
-# arc20-order: 1659
+# arc20-order: 1662
   /import-batches:
     get:
       tags: [templates]
@@ -79,7 +79,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1660
+# arc20-order: 1663
   /import-batches/limits:
     get:
       tags: [templates]
@@ -98,7 +98,7 @@
                   max_bytes: {type: integer}
                   max_rows: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1661
+# arc20-order: 1664
   /import-batches/{batch_id}:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -118,7 +118,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1662
+# arc20-order: 1665
   /import-batches/{batch_id}/sites:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -147,7 +147,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1663
+# arc20-order: 1666
   /import-batches/{batch_id}/rows:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -185,7 +185,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1664
+# arc20-order: 1667
   /import-batches/{batch_id}/error-report:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -206,7 +206,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1665
+# arc20-order: 1668
   /import-batches/{batch_id}/submit:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -250,7 +250,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1666
+# arc20-order: 1669
   /import-batches/{batch_id}/decisions:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}
@@ -303,7 +303,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1667
+# arc20-order: 1670
   /import-batches/{batch_id}/undo:
     parameters:
     - {$ref: '#/components/parameters/BatchId'}

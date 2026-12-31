@@ -474,7 +474,7 @@
         '200': { description: The deleted source., content: { application/json: { schema: { type: object } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 2109
+# arc20-order: 2112
   /exports:
     post:
       tags: [exports]
@@ -528,7 +528,7 @@
           description: Own jobs only.
         '401':
           description: A signed-in user is required.
-# arc20-order: 2110
+# arc20-order: 2113
   /exports/kinds:
     get:
       tags: [exports]
@@ -540,7 +540,7 @@
           description: The registry.
         '401':
           description: A signed-in user is required.
-# arc20-order: 2111
+# arc20-order: 2114
   /exports/{id}/download:
     get:
       tags: [exports]
@@ -561,7 +561,7 @@
           description: Export is locked (disable_export).
         '404':
           description: No such export for the caller.
-# arc20-order: 2431
+# arc20-order: 2434
   /exports/drill/{kind}/{id}:
     get:
       tags: [exports]
@@ -580,7 +580,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2432
+# arc20-order: 2435
   /exports/layouts/by-key/{report_key}:
     get:
       tags: [exports]

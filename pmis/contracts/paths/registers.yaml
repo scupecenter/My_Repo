@@ -1,4 +1,4 @@
-# arc20-order: 1200
+# arc20-order: 1203
   /registers/meetings/records/{record_id}/carry-state:
     parameters:
     - {$ref: '#/components/parameters/RegisterRecordId'}
@@ -17,7 +17,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1201
+# arc20-order: 1204
   /registers/meetings/records/{record_id}/carry-actions:
     parameters:
     - {$ref: '#/components/parameters/RegisterRecordId'}
@@ -39,7 +39,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1216
+# arc20-order: 1219
   /registers/hlc/records/{record_id}/purchase-requests:
     parameters:
     - {$ref: '#/components/parameters/RegisterRecordId'}
@@ -80,7 +80,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1217
+# arc20-order: 1220
   /registers/hlc/legacy-migration:
     post:
       tags: [registers]
@@ -112,7 +112,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1218
+# arc20-order: 1221
   /registers/dismantle/rn-options:
     get:
       tags: [registers]
@@ -136,7 +136,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1219
+# arc20-order: 1222
   /registers/dismantle/order-options:
     get:
       tags: [registers]
@@ -162,7 +162,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1220
+# arc20-order: 1223
   /registers/warehouse/order-options:
     get:
       tags: [registers]
@@ -186,7 +186,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1248
+# arc20-order: 1251
   /registers/car_dispatcher/order-options:
     get:
       tags: [registers]
@@ -210,7 +210,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1249
+# arc20-order: 1252
   /registers/financial_advances/order-options:
     get:
       tags: [registers]
@@ -235,7 +235,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1253
+# arc20-order: 1256
   /registers/issues/order-options:
     get:
       tags: [registers]
@@ -258,7 +258,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1254
+# arc20-order: 1257
   /registers/change_control/order-options:
     get:
       tags: [registers]
@@ -281,7 +281,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1255
+# arc20-order: 1258
   /registers/site-linked/{site_id}:
     get:
       tags: [registers]
@@ -315,7 +315,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1256
+# arc20-order: 1259
   /registers/site-relations/{site_id}:
     get:
       tags: [registers]
@@ -360,7 +360,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1257
+# arc20-order: 1260
   /registers/links/health:
     get:
       tags: [registers]
@@ -394,7 +394,7 @@
                         empties: {type: array, items: {type: object, additionalProperties: true}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1258
+# arc20-order: 1261
   /registers/links/orphans:
     get:
       tags: [registers]
@@ -424,7 +424,7 @@
                         orphan_rows: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1259
+# arc20-order: 1262
   /registers/{key}/links:
     get:
       tags: [registers]
@@ -458,7 +458,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1260
+# arc20-order: 1263
   /registers/{key}/link-derive/{field}:
     get:
       tags: [registers]
@@ -491,7 +491,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1261
+# arc20-order: 1264
   /registers/{key}/link-suggest/{field}:
     get:
       tags: [registers]
@@ -527,7 +527,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1262
+# arc20-order: 1265
   /registers/{key}/save-warnings:
     get:
       tags: [registers]
@@ -559,7 +559,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1263
+# arc20-order: 1266
   /registers/{key}/link-options/{field}:
     get:
       tags: [registers]
@@ -586,7 +586,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1264
+# arc20-order: 1267
   /registers/financial_advances/advance-options:
     get:
       tags: [registers]
@@ -609,7 +609,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1265
+# arc20-order: 1268
   /registers/invoices/order-options:
     get:
       tags: [registers]
@@ -632,7 +632,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1266
+# arc20-order: 1269
   /registers/invoices/supplier-options:
     get:
       tags: [registers]
@@ -653,7 +653,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1267
+# arc20-order: 1270
   /registers/quality/order-options:
     get:
       tags: [registers]
@@ -676,7 +676,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1268
+# arc20-order: 1271
   /registers/issues/risk-options:
     get:
       tags: [registers]
@@ -696,7 +696,7 @@
                   items: { type: array, items: { $ref: '#/components/schemas/IssueRiskOption' } }
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1269
+# arc20-order: 1272
   /registers/risks/{entity_id}/issues:
     get:
       tags: [registers]
@@ -719,7 +719,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1270
+# arc20-order: 1273
   /registers/risks/{entity_id}/create-issues:
     post:
       tags: [registers]
@@ -748,7 +748,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1271
+# arc20-order: 1274
   /registers/procurement/{entity_id}/receipts:
     get:
       tags: [registers]
@@ -772,7 +772,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1272
+# arc20-order: 1275
   /registers/{register_key}/{entity_id}/related:
     get:
       tags: [registers]
@@ -801,7 +801,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1278
+# arc20-order: 1281
   /registers/car_dispatcher/records/{record_id}/extend:
     post:
       tags: [registers]
@@ -840,7 +840,7 @@
         '428': {$ref: '#/components/responses/PreconditionRequired'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1279
+# arc20-order: 1282
   /registers/financial_advances/records/{record_id}/top-up:
     post:
       tags: [registers]
@@ -879,7 +879,7 @@
         '428': {$ref: '#/components/responses/PreconditionRequired'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1293
+# arc20-order: 1296
   /registers/procurement/records/{record_id}/readiness:
     get:
       tags: [registers]
@@ -900,7 +900,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1294
+# arc20-order: 1297
   /registers/field_assignments/records/{record_id}/readiness:
     get:
       tags: [registers]
@@ -922,7 +922,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1549
+# arc20-order: 1552
   /registers:
     get:
       tags: [registers]
@@ -942,7 +942,7 @@
                     type: array
                     items: {$ref: '#/components/schemas/RegisterDefinition'}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1550
+# arc20-order: 1553
   /registers/perspectives:
     get:
       tags: [registers]
@@ -1017,7 +1017,7 @@
                         writes: {type: boolean}
                         project_id: {type: [string, 'null']}
         '401': {$ref: '#/components/responses/Unauthorized'}
-# arc20-order: 1551
+# arc20-order: 1554
   /registers/{register_key}/fields:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -1062,7 +1062,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1552
+# arc20-order: 1555
   /registers/{register_key}/fields/{code}:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -1136,7 +1136,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1553
+# arc20-order: 1556
   /registers/{register_key}/fields/{code}/impact:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -1161,7 +1161,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1554
+# arc20-order: 1557
   /registers/{register_key}/fields/{code}/default:
     put:
       tags: [registers]
@@ -1198,7 +1198,7 @@
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-# arc20-order: 1555
+# arc20-order: 1558
   /registers/{register_key}/fields/{code}/prefill-from-last:
     put:
       tags: [registers]
@@ -1237,7 +1237,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1556
+# arc20-order: 1559
   /registers/{register_key}/fields/{code}/warn-duplicates:
     put:
       tags: [registers]
@@ -1276,7 +1276,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1557
+# arc20-order: 1560
   /registers/{register_key}/fields-order:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -1310,7 +1310,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1584
+# arc20-order: 1587
   /registers/{register_key}/sections:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -1348,7 +1348,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1585
+# arc20-order: 1588
   /registers/{register_key}/sections/{section_id}:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -1419,7 +1419,7 @@
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-# arc20-order: 1586
+# arc20-order: 1589
   /registers/{register_key}:
     parameters:
       - $ref: '#/components/parameters/RegisterKeyAny'
@@ -1460,7 +1460,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
-# arc20-order: 1587
+# arc20-order: 1590
   /registers/contractor-companies:
     get:
       tags: [registers]
@@ -1476,7 +1476,7 @@
               schema: {$ref: '#/components/schemas/ContractorCompanyList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1588
+# arc20-order: 1591
   /registers/{register_key}/duplicate-check:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1502,7 +1502,7 @@
                   count: {type: integer}
                   sites: {type: array, maxItems: 5, items: {type: string}, description: 'Site IDs of up to five of those records.'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1589
+# arc20-order: 1592
   /registers/{register_key}/records:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1584,7 +1584,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1590
+# arc20-order: 1593
   /registers/{register_key}/records/totals:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1630,7 +1630,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1591
+# arc20-order: 1594
   /registers/{register_key}/records/{record_id}:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1679,7 +1679,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1592
+# arc20-order: 1595
   /registers/{register_key}/records/{record_id}/submit:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1711,7 +1711,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1593
+# arc20-order: 1596
   /registers/{register_key}/records/{record_id}/review:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1743,7 +1743,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1594
+# arc20-order: 1597
   /registers/{register_key}/records/{record_id}/approve:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1776,7 +1776,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1595
+# arc20-order: 1598
   /registers/{register_key}/records/{record_id}/reject:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1809,7 +1809,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1596
+# arc20-order: 1599
   /registers/{register_key}/records/{record_id}/slots:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1859,7 +1859,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1597
+# arc20-order: 1600
   /registers/{register_key}/records/{record_id}/slots/{slot_id}/files:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1898,7 +1898,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '413': {$ref: '#/components/responses/PayloadTooLarge'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1598
+# arc20-order: 1601
   /registers/{register_key}/records/{record_id}/slots/{slot_id}/files/{file_id}:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1927,7 +1927,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
-# arc20-order: 1599
+# arc20-order: 1602
   /registers/{register_key}/records/{record_id}/transfer:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -1969,7 +1969,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1600
+# arc20-order: 1603
   /registers/{register_key}/records/{record_id}/void:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2003,7 +2003,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1601
+# arc20-order: 1604
   /registers/{register_key}/records/{record_id}/lock:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2071,7 +2071,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1602
+# arc20-order: 1605
   /registers/quality/records/{record_id}/reinspect:
     parameters:
     - {$ref: '#/components/parameters/RegisterRecordId'}
@@ -2090,7 +2090,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1603
+# arc20-order: 1606
   /registers/quality/records/{record_id}/ncr:
     parameters:
     - {$ref: '#/components/parameters/RegisterRecordId'}
@@ -2109,7 +2109,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1604
+# arc20-order: 1607
   /registers/quality/records/{record_id}/capa-close:
     parameters:
     - {$ref: '#/components/parameters/RegisterRecordId'}
@@ -2128,7 +2128,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1605
+# arc20-order: 1608
   /registers/quality/initiation-assessment:
     post:
       tags: [registers]
@@ -2145,7 +2145,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1606
+# arc20-order: 1609
   /registers/quality/ncr-report:
     get:
       tags: [registers]
@@ -2157,7 +2157,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1607
+# arc20-order: 1610
   /registers/corrective_work_orders/summary:
     get:
       tags: [registers]
@@ -2168,7 +2168,7 @@
         '200': {description: Summary figures; writes nothing., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1608
+# arc20-order: 1611
   /registers/corrective_work_orders/records/{id}/ai-draft:
     post:
       tags: [registers]
@@ -2182,7 +2182,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1609
+# arc20-order: 1612
   /registers/quality/initiation-ai-draft:
     post:
       tags: [registers]
@@ -2199,7 +2199,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1610
+# arc20-order: 1613
   /registers/quality/initiation-ai-drafts:
     post:
       tags: [registers]
@@ -2224,7 +2224,7 @@
         '200': {description: 'Drafts visible to the caller (own, or review/approve scope).', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 1611
+# arc20-order: 1614
   /registers/quality/initiation-ai-drafts/{id}:
     get:
       tags: [registers]
@@ -2238,7 +2238,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1612
+# arc20-order: 1615
   /registers/quality/initiation-ai-drafts/{id}/transition:
     post:
       tags: [registers]
@@ -2265,7 +2265,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1613
+# arc20-order: 1616
   /registers/quality/roles:
     post:
       tags: [registers]
@@ -2282,7 +2282,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1614
+# arc20-order: 1617
   /registers/{register_key}/records/{record_id}/triage:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2325,7 +2325,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1615
+# arc20-order: 1618
   /registers/{register_key}/columns/{field_code}/lock:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2390,7 +2390,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1616
+# arc20-order: 1619
   /registers/quality/records/{record_id}/cancel-snag:
     parameters:
     - {$ref: '#/components/parameters/RegisterRecordId'}
@@ -2435,7 +2435,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1617
+# arc20-order: 1620
   /registers/{register_key}/records/{record_id}/claim:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2462,7 +2462,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1618
+# arc20-order: 1621
   /registers/{register_key}/records/{record_id}/release:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2489,7 +2489,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1619
+# arc20-order: 1622
   /registers/{register_key}/records/{record_id}/history:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2518,7 +2518,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1620
+# arc20-order: 1623
   /registers/{register_key}/records/{record_id}/versions:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2568,7 +2568,7 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1719
+# arc20-order: 1722
   /registers/{register_key}/records/{record_id}/legacy-conversion:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2615,7 +2615,7 @@
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
-# arc20-order: 1767
+# arc20-order: 1770
   /registers/{register_key}/records/{record_id}/follow:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2645,7 +2645,7 @@
         '204': {description: Not following.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1769
+# arc20-order: 1772
   /registers/{register_key}/records/{record_id}/comments:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2704,7 +2704,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1771
+# arc20-order: 1774
   /registers/{register_key}/records/{record_id}/time-in-state:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -2723,7 +2723,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2468
+# arc20-order: 2471
   /registers/{key}/records/{id}/projects:
     get:
       tags: [registers]
@@ -2738,3 +2738,19 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 1138 blank-after: 1
+  /registers/gecol/records/{record_id}/purchase-requests:
+    put:
+      tags: [registers]
+      operationId: setGecolPurchaseRequests
+      summary: Name the purchase requests a Grid Power record covers (MRG-05, 202612311201)
+      x-db-path: gecol_set_pr_links
+      parameters:
+        - {name: record_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: Updated record., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}

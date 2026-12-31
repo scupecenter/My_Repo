@@ -1,4 +1,4 @@
-# arc20-order: 2001
+# arc20-order: 2004
   /construction:
     get:
       tags: [contract-lifecycle]
@@ -15,7 +15,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2002
+# arc20-order: 2005
   /construction/deadlines:
     get:
       tags: [contract-lifecycle]
@@ -32,7 +32,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 2003
+# arc20-order: 2006
   /construction/settings:
     get:
       tags: [contract-lifecycle]
@@ -70,7 +70,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2004
+# arc20-order: 2007
   /construction/{kind}:
     post:
       tags: [contract-lifecycle]
@@ -96,7 +96,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2371
+# arc20-order: 2374
   /construction/assess:
     post:
       tags: [contract-lifecycle]

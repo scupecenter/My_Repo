@@ -558,7 +558,7 @@
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
-# arc20-order: 1770
+# arc20-order: 1773
   /tasks/{task_id}/time-in-state:
     parameters:
     - {$ref: '#/components/parameters/TaskId'}
@@ -576,7 +576,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1791
+# arc20-order: 1794
   /tasks/{task_id}/blocked-by:
     parameters:
     - {$ref: '#/components/parameters/TaskId'}
@@ -594,7 +594,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1839
+# arc20-order: 1842
   /tasks/{task_id}/checklist:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -639,7 +639,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1840
+# arc20-order: 1843
   /tasks/{task_id}/checklist/{item_id}:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -681,7 +681,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
-# arc20-order: 1841
+# arc20-order: 1844
   /tasks/{task_id}/delay-periods:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -731,7 +731,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1842
+# arc20-order: 1845
   /tasks/{task_id}/delay-periods/{period_id}/decision:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}
@@ -766,7 +766,7 @@
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 1843 blank-after: 1
+# arc20-order: 1846 blank-after: 1
   /tasks/{task_id}/delay-periods/{period_id}/void:
     parameters:
     - {name: task_id, in: path, required: true, schema: {type: string, format: uuid}}

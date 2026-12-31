@@ -52,7 +52,7 @@
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
-# arc20-order: 1820
+# arc20-order: 1823
   /public/share/{token}:
     get:
       tags: [dashboard]
