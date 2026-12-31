@@ -25,11 +25,17 @@ describe('LINK-13 asset disposal candidate', () => {
         `INSERT INTO asset_lifecycle (code, asset_ref, title_en, condition, status, commissioned_at, warranty_end)
          VALUES ('LINK13-1', 'LINK13-1', 'Old BTS', 'poor', 'in_service',
                  current_date - interval '16 years', current_date - 1) RETURNING id`)).rows[0].id;
+      // Execute as sham_app, the role the API and the nightly job connect
+      // as; the superuser connection alone would mask a missing grant.
+      await db.query('SET LOCAL ROLE sham_app');
       const cand = (await db.query(`SELECT asset_disposal_candidate($1) AS j`, [asset])).rows[0].j;
+      await db.query('RESET ROLE');
       expect(cand.candidate).toBe(true);
       expect(cand.reasons).toEqual(expect.arrayContaining(['age', 'condition', 'warranty_ended']));
       await beginAs(db, null, { via: 'job', jobName: 'asset_decommission' });
+      await db.query('SET LOCAL ROLE sham_app');
       const n = (await db.query(`SELECT asset_decommission_tick() AS n`)).rows[0].n;
+      await db.query('RESET ROLE');
       expect(n).toBe(1);
       const req = await db.query(
         `SELECT steering_submission_id FROM asset_disposal_requests WHERE asset_id = $1 AND removed_at IS NULL`, [asset]);

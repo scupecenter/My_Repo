@@ -50,4 +50,9 @@ DO $$ BEGIN
     GRANT EXECUTE ON FUNCTION public.asset_disposal_candidate(uuid) TO sham_definer;
   END IF;
   REVOKE ALL ON FUNCTION public.asset_disposal_candidate(uuid) FROM PUBLIC;
+  -- The API and the nightly job connect as sham_app; without this grant
+  -- every real call is refused (the superuser test masked it).
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    GRANT EXECUTE ON FUNCTION public.asset_disposal_candidate(uuid) TO sham_app;
+  END IF;
 END $$;
