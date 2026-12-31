@@ -76678,7 +76678,6 @@ paths:
       responses:
         '200': { description: Note with transcript. }
         '422': { description: Provider gate refused. }
-
 components:
   securitySchemes:
     cookieAuth:
