@@ -11,6 +11,7 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { sanitizeHtml } from '../library/sanitize';
+import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { mailProviderFor, type MailboxAccountShape, type ProviderMessage } from './providers';
 import {
   isRevokedConsentError, mailboxAddressOf, mailboxAuthorizeUrl, mailboxProfileCall,
@@ -44,7 +45,7 @@ export class MailboxService extends TickingJobService {
       await applyContext(tx, jobContext('mailbox_sync'));
       const r = await tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT mailbox_sync_claim(${20}::int) AS j`);
       return (r[0]?.j ?? []) as Record<string, unknown>[];
-    }).catch(() => [] as Record<string, unknown>[]);
+    }).catch((e: unknown) => { this.log.error(`mailbox_sync claim failed: ${e instanceof Error ? e.message : 'error'}`); throw e; });
     for (const row of rows) {
       out.claimed += 1;
       try {
@@ -67,7 +68,7 @@ export class MailboxService extends TickingJobService {
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext('mailbox_sync'));
           await tx.$queryRaw(Prisma.sql`SELECT mailbox_sync_record(${String((row.account as Record<string, unknown>).id)}::uuid, ${'error'}::text, ${detail}::text, ${null}::jsonb, ${null}::text, ${detail}::text) AS j`);
-        }).catch(() => undefined);
+        }).catch((recErr: unknown) => this.log.error(`mailbox_sync record failed: ${recErr instanceof Error ? recErr.message : 'error'}`));
         if (isRevokedConsentError(detail)) {
           const accRow = row.account as Record<string, unknown>;
           const owner = typeof accRow.user_id === 'string' ? accRow.user_id
@@ -77,7 +78,7 @@ export class MailboxService extends TickingJobService {
             await this.db.client.$transaction(async (tx) => {
               await applyContext(tx, jobContext('mailbox_sync'));
               await tx.$queryRaw(Prisma.sql`SELECT mail_oauth_alert_record(${owner}::uuid, ${prov}::text, ${'revoked'}::text, ${detail}::text) AS j`);
-            }).catch(() => undefined);
+            }).catch((alertErr: unknown) => this.log.error(`mail_oauth_alert_record failed: ${alertErr instanceof Error ? alertErr.message : 'error'}`));
           }
         }
       }
@@ -200,18 +201,15 @@ export class MailboxService extends TickingJobService {
     const app = await this.oauthRuntime(provider);
     const verifier = decryptSecret(this.encKey(), `mail-state:${hash}`, String(st.verifier_enc)).toString('utf8');
     const exchange = mailboxTokenExchange(app, code, String(st.redirect_uri), verifier);
-    const tokenRes = await fetch(exchange.url, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: exchange.body,
+    const token = await this.pinnedJson(exchange.url, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: exchange.body,
     });
-    const token = (await tokenRes.json().catch(() => ({}))) as J;
-    if (!tokenRes.ok || typeof token.access_token !== 'string' || typeof token.refresh_token !== 'string') {
-      const detail = typeof token.error === 'string' ? token.error : `HTTP ${tokenRes.status}`;
+    if (typeof token.access_token !== 'string' || typeof token.refresh_token !== 'string') {
+      const detail = typeof token.error === 'string' ? token.error : 'no tokens in provider answer';
       throw problems.validation([{ path: '/', code: 'mail_connect_failed', message: `The mailbox connect failed: ${detail}` }]);
     }
     const profileCall = mailboxProfileCall(provider, token.access_token);
-    const profileRes = await fetch(profileCall.url, { redirect: 'error', signal: AbortSignal.timeout(15000), headers: profileCall.headers });
-    const profile = (await profileRes.json().catch(() => ({}))) as J;
+    const profile = await this.pinnedJson(profileCall.url, { method: 'GET', headers: profileCall.headers });
     const address = mailboxAddressOf(provider, profile);
     if (!address) throw problems.validation([{ path: '/', code: 'mail_connect_failed', message: 'The provider did not name the mailbox address.' }]);
     const accountProvider = provider === 'microsoft' ? 'graph' : 'gmail';
@@ -222,7 +220,8 @@ export class MailboxService extends TickingJobService {
     const id = str((acc as J).id, '/id', true);
     const enc = encryptSecret(this.encKey(), id, Buffer.from(JSON.stringify({ main: token.refresh_token, smtp: app.clientSecret ?? null }), 'utf8'));
     await this.call<null>(Prisma.sql`SELECT public.mail_secret_put(${id}::uuid, ${enc}::text) AS j`);
-    await this.call<J>(Prisma.sql`SELECT public.mail_oauth_alert_record(${String(st.user_id)}::uuid, ${provider}::text, ${'connected'}::text, ${address}::text) AS j`).catch(() => undefined);
+    await this.call<J>(Prisma.sql`SELECT public.mail_oauth_alert_record(${String(st.user_id)}::uuid, ${provider}::text, ${'connected'}::text, ${address}::text) AS j`)
+      .catch((e: unknown) => this.log.error(`mail_oauth_alert_record(connected) failed: ${e instanceof Error ? e.message : 'error'}`));
     return { connected: true, provider, email_address: address };
   }
 

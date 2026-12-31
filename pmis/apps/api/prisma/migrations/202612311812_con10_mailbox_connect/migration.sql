@@ -43,7 +43,7 @@ DO $$ DECLARE t text; BEGIN
     FOREACH t IN ARRAY ARRAY['mail_oauth_app','mail_oauth_states','mail_oauth_alerts'] LOOP
       IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
           AND tablename=t AND policyname=t || '_definer') THEN
-        EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+        EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
           t || '_definer', t);
       END IF;
     END LOOP;
@@ -188,6 +188,11 @@ CREATE OR REPLACE FUNCTION public.mail_oauth_alert_ack(p_id bigint) RETURNS json
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: the owner acknowledges their own alert.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   UPDATE public.mail_oauth_alerts SET acknowledged_at = now()
    WHERE id = p_id AND user_id = public.app_actor() AND acknowledged_at IS NULL;
   RETURN jsonb_build_object('ok', FOUND);
@@ -203,6 +208,9 @@ BEGIN
     'mail_oauth_state_consume(text)',
     'mail_oauth_alert_record(uuid,text,text,text)',
     'mail_oauth_alerts_json()', 'mail_oauth_alert_ack(bigint)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app', 'sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN

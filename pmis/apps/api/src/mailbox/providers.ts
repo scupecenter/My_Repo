@@ -16,7 +16,7 @@
 import { request as httpsRequest } from 'node:https';
 import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
-import { isBlockedAddress } from '../integrations/pinned-https';
+import { isBlockedAddress, requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { mailHostAllowlisted as mailHostAllowlistedShared } from '../common/host-allowlist';
 
 export interface MailboxAccountShape {
@@ -108,9 +108,16 @@ async function readCapped(res: Response): Promise<string> {
 }
 
 async function httpJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
-  const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(MAIL_TIMEOUT_MS), headers: { ...(init.headers ?? {}), 'User-Agent': UA } });
-  const text = await readCapped(res);
-  if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+  // Pinned HTTPS only (SSRF/rebinding guard), never bare fetch to a provider.
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) throw new Error('mail provider endpoint refused');
+  const res = await requestPinnedHttpsBody(resolved.target, {
+    method: init.method ?? 'GET', timeoutMs: MAIL_TIMEOUT_MS, maxResponseBytes: MAX_RESPONSE_BYTES,
+    headers: { ...((init.headers ?? {}) as Record<string, string>), 'User-Agent': UA },
+    body: typeof init.body === 'string' ? init.body : undefined,
+  });
+  const text = res.body.toString('utf8');
+  if (res.status < 200 || res.status >= 300) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
   return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
 }
 

@@ -69,3 +69,57 @@ describe('CON-10 two-click mailbox connect', () => {
     expect(mig).not.toContain('WHEN OTHERS');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-10 execution proof as sham_app', () => {
+  it('mail oauth app save/state/alert doors execute as sham_app; anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.mail_oauth_app_save('microsoft', 'exec-tenant', 'exec-client', 'sealed-exec', 15, true, 'con10 exec test') AS j`)).rows[0].j);
+      expect(JSON.stringify(saved)).not.toContain('sealed-exec');
+      const app = await asApp(async () => (await execDb.query(
+        `SELECT public.mail_oauth_app_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(app)).toContain('exec-client');
+      expect(JSON.stringify(app)).not.toContain('sealed-exec');
+      const hash = 'e'.repeat(64);
+      await asApp(async () => execDb.query(
+        `SELECT public.mail_oauth_state_create($1, 'microsoft', 'sealed-verifier', 'https://example.com/mailbox/oauth/callback')`, [hash]));
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.mail_oauth_states WHERE state_hash = $1`, [hash])).rows[0].n);
+      expect(direct).toBe(0);
+      const consumed = await asApp(async () => (await execDb.query(
+        `SELECT public.mail_oauth_state_consume($1) AS j`, [hash])).rows[0].j);
+      expect(consumed.provider).toBe('microsoft');
+      await expectRefused(() => execDb.query(
+        `SELECT public.mail_oauth_state_consume($1)`, [hash]), /unknown|used|expired|validation|permission/i);
+      await asApp(async () => execDb.query(
+        `SELECT public.mail_oauth_alert_record($1::uuid, 'microsoft', 'connected', 'exec@example.com')`, [execAdmin.user.id]));
+      const alerts = await asApp(async () => (await execDb.query(
+        `SELECT public.mail_oauth_alerts_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(alerts)).toContain('exec@example.com');
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.mail_oauth_app_save('google', '', 'x', 'y', 15, false, 'con10 anon')`), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
