@@ -1,0 +1,58 @@
+# arc20-order: 2680
+  /spectrum:
+    get:
+      operationId: getSpectrumDashboard
+      summary: FEAT-08 spectrum licences, station licences, emission assessments, fee drafts
+      responses:
+        '200': { description: Regulatory registers with KPI line. }
+# arc20-order: 2681
+  /spectrum/check:
+    get:
+      operationId: checkSpectrumLicence
+      summary: FEAT-08 valid licence and emission check for a site, naming missing records
+      parameters:
+        - { name: site, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Valid flag, missing records, station licences and assessments. }
+# arc20-order: 2682
+  /spectrum/licences:
+    post:
+      operationId: saveSpectrumLicence
+      summary: FEAT-08 save a spectrum licence register record
+      responses:
+        '200': { description: Saved spectrum licence. }
+# arc20-order: 2683
+  /spectrum/station-licences:
+    post:
+      operationId: saveStationLicence
+      summary: FEAT-08 save a station licence; changed power or height asks for reassessment
+      responses:
+        '200': { description: Saved station licence with reassessment flag. }
+# arc20-order: 2684
+  /spectrum/emission-assessments:
+    post:
+      operationId: saveEmissionAssessment
+      summary: FEAT-08 save an emission compliance assessment
+      responses:
+        '200': { description: Saved assessment. }
+# arc20-order: 2685
+  /spectrum/on-air-gate:
+    post:
+      operationId: spectrumOnAirGate
+      summary: FEAT-08 On-Air gate warn or block, naming the missing record; band outside licence refused
+      responses:
+        '200': { description: Allowed with warnings, or refusal naming the missing record. }
+# arc20-order: 2686
+  /spectrum/expiry-radar:
+    get:
+      operationId: getSpectrumExpiryRadar
+      summary: FEAT-08 expiry radar at 180, 90 and 30 days with fees due
+      responses:
+        '200': { description: Expiring licences, emission due and fees due. }
+# arc20-order: 2687
+  /spectrum/fee-drafts:
+    post:
+      operationId: createSpectrumFeeDrafts
+      summary: FEAT-08 due spectrum fees create one invoice draft each
+      responses:
+        '200': { description: Created drafts. }
