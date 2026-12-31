@@ -20276,3 +20276,33 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /settings/integrations/connections/storage-destinations:
+    get:
+      operationId: listStorageDestinations
+      summary: CON-14 storage/scan/backup destinations from Settings (sealed keys never returned)
+      responses:
+        '200': { description: Destinations with last test, restore test and cut-over state. }
+    put:
+      operationId: saveStorageDestination
+      summary: CON-14 save a destination; secret is sealed in the vault
+      responses:
+        '200': { description: Saved destination without any secret. }
+# arc20-order: 2681
+  /settings/integrations/connections/storage-destinations/{id}/test:
+    post:
+      operationId: testStorageDestination
+      summary: CON-14 real Test probe of the destination
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Test verdict recorded on the destination. }
+# arc20-order: 2682
+  /settings/integrations/connections/storage-destinations/{id}/activate:
+    post:
+      operationId: activateStorageDestination
+      summary: CON-14 Activate after a passed Test under 24h and finished cut-over copy
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Activated destination. }
