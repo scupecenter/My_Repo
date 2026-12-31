@@ -41,7 +41,7 @@ describe('secret vault with rotation (9991)', () => {
     const enc = v.encrypt('slack-main', 'x-secret');
     expect(() => v.decrypt('teams-main', enc)).toThrow();
     expect(() => v.decrypt('slack-main', enc.replace('v2:k2:', 'v2:k9:'))).toThrow();
-    expect(() => v.decrypt('slack-main', `${enc.slice(0, -2)}AA`)).toThrow();
+    expect(() => v.decrypt('slack-main', enc.slice(0, -10) + (enc.at(-10) === 'A' ? 'B' : 'A') + enc.slice(-9))).toThrow();
     expect(() => v.decrypt('slack-main', 'plain-text')).toThrow();
   });
 });
