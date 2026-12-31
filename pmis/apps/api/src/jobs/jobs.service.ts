@@ -154,10 +154,19 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       if (outcome !== 'failed') return;
       await this.syslog.write('error', `scheduled loop ${code} failed`, { code, error: error ?? 'failed' });
       const bucket = new Date().toISOString().slice(0, 13);
-      await this.db.client.$queryRaw`
-        SELECT automation_emit_event('scheduler', 'loop_failed',
-          ${JSON.stringify({ code, error: (error ?? 'failed').slice(0, 500) })}::jsonb,
-          ${`scheduler:${code}:${bucket}`})`.catch(() => undefined);
+      // LINK-09: emit under a signed job context; without it the intake
+      // refuses and the failure never reached the outbox.
+      try {
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext('scheduler_loop_failed'));
+          await tx.$queryRaw`
+            SELECT automation_emit_event('scheduler', 'loop_failed',
+              ${JSON.stringify({ code, error: (error ?? 'failed').slice(0, 500) })}::jsonb,
+              ${`scheduler:${code}:${bucket}`})`;
+        });
+      } catch (e) {
+        this.log.error(`scheduler loop_failed emit failed for ${code}: ${(e as Error).message}`);
+      }
     });
     await this.scheduleNext();
     this.offHours = onJobHoursChange(() => { if (this.timer) clearTimeout(this.timer); void this.scheduleNext(); });   // 2772: an admin changed the hour

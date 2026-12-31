@@ -814,11 +814,17 @@ export function AutomationFlows() {
           {v.kind === 'engine_event' && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold">{t('automationFlows.source')}
-                <Select className="input mt-1 font-normal" data-testid="am-source" value={v.source} onChange={(e) => setF({ ...v, source: e.target.value })}>
+                <Select className="input mt-1 font-normal" data-testid="am-source" value={v.source}
+                  onChange={(e) => setF({ ...v, source: e.target.value,
+                    event: catalogue.engine_events.find((x) => x.source === e.target.value)?.event ?? '' })}>
                   {catalogue.engine_sources.map((x) => <option key={x} value={x}>{x}</option>)}
                 </Select></label>
               <label className="text-sm font-semibold">{t('automationFlows.event')}
-                <input className="input mt-1 font-normal" data-testid="am-event" dir="ltr" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })} /></label>
+                <Select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
+                  {catalogue.engine_events.filter((x) => x.source === v.source).map((x) => (
+                    <option key={x.event} value={x.event}>{ar ? x.label_ar : x.label_en}</option>
+                  ))}
+                </Select></label>
             </div>
           )}
           {v.kind === 'settings_changed' && (

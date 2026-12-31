@@ -71395,9 +71395,16 @@ export interface components {
                     params: string[];
                 }[];
                 pmo_events: ("gate_decided" | "demand_accepted")[];
-                record_events: ("created" | "updated" | "field_changed")[];
+                record_events: ("created" | "updated" | "deleted" | "approved" | "voided" | "submitted" | "rejected" | "triaged" | "field_changed")[];
                 engine_sources: string[];
-                states: ("submitted" | "in_review" | "approved" | "returned")[];
+                engine_events: {
+                    source: string;
+                    event: string;
+                    label_en: string;
+                    label_ar: string;
+                    subject_fields: string[];
+                }[];
+                states: ("submitted" | "in_review" | "approved" | "rejected")[];
                 record_states: ("entry" | "in_review" | "in_approval" | "approved")[];
                 audiences: ("system_admin" | "module" | "group" | "role" | "ball_holder" | "entry_holders" | "explicit")[];
                 action_types: ("notify" | "escalate" | "email" | "webhook" | "assign" | "transition" | "create" | "fill" | "comment" | "link_proposal" | "pm_draft")[];
@@ -73193,9 +73200,6 @@ export interface components {
             };
             refs?: components["schemas"]["RecordRefs"];
             custom?: components["schemas"]["CustomValues"];
-            origin?: {
-                [key: string]: unknown;
-            };
             external_party?: components["schemas"]["ExternalPartyRef"];
             return_count?: number;
             last_return_note?: string | null;
