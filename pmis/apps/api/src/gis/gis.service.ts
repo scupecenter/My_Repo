@@ -9,6 +9,7 @@ import {
   gisAiDecideSchema, gisAiDraftSchema, gisAssignSchema, gisFieldCollectSchema,
   gisFieldReviewSchema, gisLayersSchema, gisNetworkSchema,
 } from './gis.schema';
+import { z } from 'zod'; // FEAT-08
 import { buildAiDraft, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
 
 interface GisOverview {
@@ -142,6 +143,44 @@ export class GisService {
     const ov = await this.overview(auth, b.project_code);
     const draft = buildAiDraft(b.prompt, ov.summary, ov.settings.gis_provider ?? 'osm');
     return this.one(auth, Prisma.sql`SELECT gis_ai_draft_create(${JSON.stringify({ ...b, draft })}::jsonb) AS r`);
+  }
+
+
+  // ---- FEAT-08: spectrum, station licences, emission, fees ----
+  async spectrumDashboard(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'sites');
+    return this.one(auth, Prisma.sql`SELECT spectrum_dashboard_json() AS r`);
+  }
+  async spectrumCheck(auth: AuthContext, site: string) {
+    await this.access.requireModuleView(auth, 'sites');
+    return this.one(auth, Prisma.sql`SELECT spectrum_check(${site}::uuid) AS r`);
+  }
+  async spectrumSave(auth: AuthContext, kind: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const fn = { licences: 'spectrum_licence_save',
+      'station-licences': 'station_licence_save',
+      'emission-assessments': 'emission_assessment_save',
+      'on-air-gate': 'spectrum_on_air_gate' }[kind];
+    if (!fn) throw new ProblemException(404, 'not_found', { detail: 'Unknown spectrum kind.' });
+    const { reason, ...payload } = b;
+    return this.one(auth, Prisma.sql`SELECT ${Prisma.raw(fn)}(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
+  async spectrumRadar(auth: AuthContext, leadDays?: string) {
+    await this.access.requireModuleView(auth, 'sites');
+    const lead = leadDays ? Number(leadDays) : 180;
+    return this.one(auth, Prisma.sql`SELECT spectrum_expiry_radar(${lead}::int) AS r`);
+  }
+  async spectrumFeeDrafts(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({
+      lead_days: z.number().int().min(0).max(365).optional(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.one(auth, Prisma.sql`SELECT spectrum_fee_drafts_create(
+      ${b.lead_days ?? 90}::int, ${b.reason}::text) AS r`);
   }
 
   /** POST /gis/ai-drafts/:id/decide — human verdict only; approval applies nothing. */

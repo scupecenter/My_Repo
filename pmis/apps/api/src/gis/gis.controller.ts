@@ -20,6 +20,39 @@ export class GisController {
     return this.svc.overview(auth, projectCode || undefined);
   }
 
+  // FEAT-08 spectrum, station licences, emission, fees
+  @Get('spectrum')
+  @Header('Cache-Control', 'no-store')
+  spectrumDashboard(@Auth() auth: AuthContext) { return this.svc.spectrumDashboard(auth); }
+  @Get('spectrum/check')
+  spectrumCheck(@Auth() auth: AuthContext, @Query('site') site: string) {
+    return this.svc.spectrumCheck(auth, site);
+  }
+  @Post('spectrum/licences') @HttpCode(200)
+  spectrumLicence(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.spectrumSave(auth, 'licences', body);
+  }
+  @Post('spectrum/station-licences') @HttpCode(200)
+  stationLicence(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.spectrumSave(auth, 'station-licences', body);
+  }
+  @Post('spectrum/emission-assessments') @HttpCode(200)
+  emissionAssessment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.spectrumSave(auth, 'emission-assessments', body);
+  }
+  @Post('spectrum/on-air-gate') @HttpCode(200)
+  spectrumGate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.spectrumSave(auth, 'on-air-gate', body);
+  }
+  @Get('spectrum/expiry-radar')
+  spectrumRadar(@Auth() auth: AuthContext, @Query('lead_days') leadDays?: string) {
+    return this.svc.spectrumRadar(auth, leadDays);
+  }
+  @Post('spectrum/fee-drafts') @HttpCode(200)
+  spectrumFees(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.spectrumFeeDrafts(auth, body);
+  }
+
   @Post('gis/networks')
   @HttpCode(201)
   createNetwork(@Auth() auth: AuthContext, @Body() body: unknown) {
