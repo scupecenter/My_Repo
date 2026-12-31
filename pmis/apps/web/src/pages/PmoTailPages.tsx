@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StructuredValue } from '@/components/StructuredValue';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -60,7 +61,7 @@ export function PmoReportsPage() {
     <div className="flex flex-wrap gap-2">
       <input className="input" data-testid="metric-drill-key" value={metricKey}
         onChange={(e) => setMetricKey(e.target.value)} aria-label={t('pmoTail.metric_drill', { defaultValue: 'Metric drill' })} />
-      {drill.data && <span className="mono text-xs" data-testid="metric-drill-out">{JSON.stringify(drill.data).slice(0, 300)}</span>}
+      {drill.data && <StructuredValue value={drill.data} testid="metric-drill-out" />}
     </div>
     <h3 className="font-semibold">{t('pmoTail.runs')}</h3>
     <ul className="space-y-2">{(runs.data?.items ?? []).map((r) => <li key={s(r.id)} className="flex flex-wrap gap-2 rounded border border-line p-2" data-testid={`run-${s(r.id)}`}>
@@ -86,7 +87,7 @@ export function ActivationCentrePage() {
         <button type="button" className="btn btn-accent" data-testid={`pack-apply-${s(p.code)}`}
           onClick={() => apply.mutate({ code: s(p.code), reason }, { onSuccess: () => toast(t('pmoTail.apply')) })}>{t('pmoTail.apply')}</button>
       </div></div>)}</div>
-    {code && preview.data && <pre className="overflow-auto rounded bg-surface p-2 text-xs" data-testid="pack-preview">{JSON.stringify(preview.data, null, 2)}</pre>}
+    {code && preview.data && <div className="rounded bg-surface p-2" data-testid="pack-preview"><StructuredValue value={preview.data} /></div>}
     <ActivationWizardPanel />
     <WbsTemplatesPanel />
     <SystemValuesPanel />
@@ -182,9 +183,9 @@ export function LaunchScenariosPage() {
   const [code, setCode] = useState('');
   if (!scenarios.data) return <QueryFallback queries={[scenarios]} testid="launch-loading" />;
   return <Shell testid="page-launch-scenarios" title={t('pmoTail.launch')}>
-    <pre className="max-h-80 overflow-auto rounded bg-surface p-2 text-xs" data-testid="launch-json">{JSON.stringify(scenarios.data, null, 2)}</pre>
+    <div className="max-h-80 overflow-auto rounded bg-surface p-2" data-testid="launch-json"><StructuredValue value={scenarios.data} /></div>
     <h3 className="font-semibold">{t('pmoTail.launch')}</h3>
-    <pre className="max-h-60 overflow-auto rounded bg-surface p-2 text-xs" data-testid="wave-readiness">{JSON.stringify(waves.data ?? {}, null, 2)}</pre>
+    <div className="max-h-60 overflow-auto rounded bg-surface p-2" data-testid="wave-readiness"><StructuredValue value={waves.data ?? {}} /></div>
     <div className="flex flex-wrap gap-2">
       <input className="input" data-testid="launch-code" value={code} onChange={(e) => setCode(e.target.value)} aria-label="code" />
       <button type="button" className="btn" disabled={!code.trim()}
@@ -369,9 +370,9 @@ export function QuorumVotePanel() {
         disabled={!area.trim() || !subject.trim() || !subjectType.trim()}
         onClick={() => evaluate.mutate(
           { area, subject_type: subjectType, subject_id: subject },
-          { onSuccess: (d) => setResult(JSON.stringify(d)) })}>{t('pmoTail.preview')}</button>
+          { onSuccess: (d) => setResult(d as unknown as string) })}>{t('pmoTail.preview')}</button>
     </div>
-    {result && <pre className="overflow-auto rounded bg-surface p-2 text-xs" data-testid="quorum-result">{result}</pre>}
+    {result && <div className="overflow-auto rounded bg-surface p-2" data-testid="quorum-result"><StructuredValue value={result} /></div>}
     <div className="grid gap-2 sm:grid-cols-3">
       <label className="block text-sm">{t('pmoTail.subject_type')}
         <select className="input mt-1 block w-full" data-testid="maturity-subject-kind" value={subjectKind}
