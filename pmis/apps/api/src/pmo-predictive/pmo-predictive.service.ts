@@ -77,7 +77,9 @@ export class PmoPredictiveService {
     // PMO-09: live portfolio SPI/CPI from approved baselines (202612310604 door);
     // null only when PV/AC is 0, with the exclusion reason kept then.
     const evm = !inScope ? null : await this.one<{ spi: number | null; cpi: number | null;
-      ev: number; pv: number; ac: number; coverage_pct: number | null } | null>(
+      ev: number; pv: number; ac: number; coverage_pct: number | null;
+      covered_accounts?: number; total_accounts?: number;
+      excluded_no_baseline?: number; reason?: string | null } | null>(
       Prisma.sql`SELECT pmo_evm_portfolio_spi(${regions}) AS result`).catch(() => null);
     // The exceptions component counts only inside the caller's risks regions,
     // or for a GLOBAL admin.settings editor (the save/act door test: a
@@ -94,7 +96,9 @@ export class PmoPredictiveService {
         cpi: evm?.cpi ?? null,
         spi_coverage_pct: evm?.coverage_pct ?? null,
         spi_unavailable_reason: evm?.spi == null
-          ? "SPI not computed: no approved baseline with earned/planned value (EV/PV) in scope, so this component is excluded from the index (not proxied)"
+          ? `SPI not computed (${evm?.reason ?? "no_approved_baseline_in_region"}): ` +
+            `${evm?.excluded_no_baseline ?? 0} of ${evm?.total_accounts ?? 0} control accounts in your regions ` +
+            "have no approved baseline, so this component is excluded from the index (not proxied)"
           : undefined,
         critical_risks: num(agg?.portfolio?.by_band?.critical),
         total_risks: num(agg?.portfolio?.open_total),
