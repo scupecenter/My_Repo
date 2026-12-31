@@ -10,6 +10,8 @@ import {
   gisFieldReviewSchema, gisLayersSchema, gisNetworkSchema,
 } from './gis.schema';
 import { buildAiDraft, gisCsv, navigationLink, orderStops, type GisStop, type GisSummary } from './gis.rules';
+import { z } from 'zod';
+import { parseCellImport } from './network-inventory'; // FEAT-05
 
 interface GisOverview {
   settings: Record<string, unknown> & { gis_provider?: string; gis_route_max_stops?: number; route_link_url?: string };
@@ -150,4 +152,54 @@ export class GisService {
     const b = parse(gisAiDecideSchema, raw);
     return this.one(auth, Prisma.sql`SELECT gis_ai_draft_decide(${id}::uuid, ${b.state}::text) AS r`);
   }
+
+  // ---- FEAT-05: network inventory (nodes/ports/links/circuits/cells/IP) ----
+  async netInventory(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'sites');
+    return this.one(auth, Prisma.sql`SELECT net_inventory_json() AS r`);
+  }
+  async netSave(auth: AuthContext, kind: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const fn = { nodes: 'net_node_save', ports: 'net_port_save',
+      links: 'net_link_save', cells: 'net_cell_save',
+      'ip-allocations': 'ip_allocation_save' }[kind];
+    if (!fn) throw new ProblemException(404, 'not_found', { detail: 'Unknown network kind.' });
+    const { reason, ...payload } = b;
+    return this.one(auth, Prisma.sql`SELECT ${Prisma.raw(fn)}(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
+  async netCellImport(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({
+      text: z.string().min(1).max(500000),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const rows = parseCellImport(b.text);
+    return this.one(auth, Prisma.sql`SELECT net_cell_import(
+      ${JSON.stringify(rows)}::jsonb, ${b.reason}::text) AS r`);
+  }
+  async netImpact(auth: AuthContext, id: string) {
+    await this.access.requireModuleView(auth, 'sites');
+    return this.one(auth, Prisma.sql`SELECT net_impact(${id}::uuid) AS r`);
+  }
+  async netTrace(auth: AuthContext, from: string, to: string) {
+    await this.access.requireModuleView(auth, 'sites');
+    return this.one(auth, Prisma.sql`SELECT net_trace(${from}::uuid, ${to}::uuid) AS r`);
+  }
+  async netReconcile(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'sites');
+    return this.one(auth, Prisma.sql`SELECT net_reconcile() AS r`);
+  }
+  async netSiteState(auth: AuthContext, siteId: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'sites');
+    const b = parse(z.object({
+      state: z.enum(['planned', 'installed', 'in_service', 'retired']),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.one(auth, Prisma.sql`SELECT net_site_state(
+      ${siteId}::uuid, ${b.state}::text, ${b.reason}::text) AS r`);
+  }
 }
+

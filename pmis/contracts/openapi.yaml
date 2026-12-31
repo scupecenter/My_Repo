@@ -76653,6 +76653,72 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /network/inventory:
+    get:
+      operationId: getNetworkInventory
+      summary: FEAT-05 nodes, ports, links, circuits, cells, IP plan, open snags
+      responses:
+        '200': { description: Full network inventory. }
+  /network/nodes:
+    post:
+      operationId: saveNetNode
+      summary: FEAT-05 save a network node
+      responses:
+        '200': { description: Saved node. }
+  /network/ports:
+    post:
+      operationId: saveNetPort
+      summary: FEAT-05 save a node port
+      responses:
+        '200': { description: Saved port. }
+  /network/links:
+    post:
+      operationId: saveNetLink
+      summary: FEAT-05 save a fibre/microwave link between ports
+      responses:
+        '200': { description: Saved link. }
+  /network/cells:
+    post:
+      operationId: saveNetCell
+      summary: FEAT-05 save a cell; as-built azimuth beyond tolerance opens one snag
+      responses:
+        '200': { description: Saved cell with snag verdict. }
+  /network/cells/import:
+    post:
+      operationId: importNetCells
+      summary: FEAT-05 planning-tool import creates cells for known sites
+      responses:
+        '200': { description: Created count and unknown sites. }
+  /network/ip-allocations:
+    post:
+      operationId: saveIpAllocation
+      summary: FEAT-05 allocate an IP; duplicate live IP is refused
+      responses:
+        '200': { description: Saved allocation. }
+  /network/impact/{kind}/{id}:
+    get:
+      operationId: getNetworkImpact
+      summary: FEAT-05 impact of a hub lists all sites behind it
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Impacted node and site ids. }
+  /network/trace:
+    get:
+      operationId: getNetworkTrace
+      summary: FEAT-05 trace path between two nodes
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: to, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Shortest path by links. }
+  /network/reconcile:
+    get:
+      operationId: getNetworkReconcile
+      summary: FEAT-05 reconcile snags and inventory gaps
+      responses:
+        '200': { description: Open snags and gap counts. }
 components:
   securitySchemes:
     cookieAuth:

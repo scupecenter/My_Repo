@@ -14,6 +14,48 @@ import { GisService } from './gis.service';
 export class GisController {
   constructor(private readonly svc: GisService) {}
 
+  // FEAT-05 network inventory
+  @Get('network/inventory')
+  @Header('Cache-Control', 'no-store')
+  netInventory(@Auth() auth: AuthContext) { return this.svc.netInventory(auth); }
+  @Post('network/nodes') @HttpCode(200)
+  netNode(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.netSave(auth, 'nodes', body);
+  }
+  @Post('network/ports') @HttpCode(200)
+  netPort(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.netSave(auth, 'ports', body);
+  }
+  @Post('network/links') @HttpCode(200)
+  netLink(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.netSave(auth, 'links', body);
+  }
+  @Post('network/cells') @HttpCode(200)
+  netCell(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.netSave(auth, 'cells', body);
+  }
+  @Post('network/cells/import') @HttpCode(200)
+  netCellImport(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.netCellImport(auth, body);
+  }
+  @Post('network/ip-allocations') @HttpCode(200)
+  netIp(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.netSave(auth, 'ip-allocations', body);
+  }
+  @Get('network/impact/:kind/:id')
+  netImpact(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.netImpact(auth, id);
+  }
+  @Get('network/trace')
+  netTrace(@Auth() auth: AuthContext, @Query('from') from: string, @Query('to') to: string) {
+    return this.svc.netTrace(auth, from, to);
+  }
+  @Get('network/reconcile')
+  netReconcile(@Auth() auth: AuthContext) { return this.svc.netReconcile(auth); }
+  @Post('network/sites/:siteId/state') @HttpCode(200)
+  netSiteState(@Auth() auth: AuthContext, @Param('siteId') siteId: string,
+    @Body() body: unknown) { return this.svc.netSiteState(auth, siteId, body); }
+
   @Get('gis/overview')
   @Header('Cache-Control', 'no-store')
   overview(@Auth() auth: AuthContext, @Query('project_code') projectCode?: string) {
