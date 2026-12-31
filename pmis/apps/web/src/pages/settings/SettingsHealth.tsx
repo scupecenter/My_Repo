@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useCredentialRotationHealth, useRecordCredentialRotation, useSecurityPreflight, useSettingsRegistry, useSettingsRegistryCompleteness } from '@/api/settingsRegistry';
 import { QueryFallback } from '@/components/States';
+import { useSettingsHealthRun, useSettingsHealthStates } from '@/api/pmoTail';
 
 /**
  * Settings > Data > Settings health: completeness of the settings registry at a glance —
@@ -11,6 +12,7 @@ export function SettingsHealth() {
   const { t } = useTranslation();
   const q = useSettingsRegistry();
   const c = useSettingsRegistryCompleteness();
+  const states = useSettingsHealthStates(); const runHealth = useSettingsHealthRun();
   const rot = useCredentialRotationHealth();
   const recordRotation = useRecordCredentialRotation();
   const preflight = useSecurityPreflight();
@@ -92,6 +94,12 @@ export function SettingsHealth() {
           ? <p className="text-sm text-mute" data-testid="settings-health-none">{t('settingsHealthSet.none')}</p>
           : <ul className="mt-1 space-y-1 text-sm" data-testid="settings-health-screen-less">{screenLess.map((k) => <li key={k} className="mono">{k}</li>)}</ul>}
       </div>
+      {/* SET-21: per-key on/blocked/never-used/failing + run now. */}
+      <button type="button" className="btn" data-testid="settings-health-run" onClick={() => runHealth.mutate(undefined)}>{t('pmoTail.run_health')}</button>
+      <ul className="max-h-64 space-y-1 overflow-auto text-sm" data-testid="settings-health-states">
+        {(states.data?.items ?? []).filter((i) => i.state !== 'off').map((i) => (
+          <li key={String(i.key)} className="mono">{String(i.key)} — {String(i.state)}{i.last_check_error ? ` · ${String(i.last_check_error)}` : ''}</li>))}
+      </ul>
     </section>
   );
 }

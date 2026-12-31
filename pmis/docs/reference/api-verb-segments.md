@@ -1,5 +1,8 @@
 # API verb segments — inventory and classification
 
+Re-measured 2026-12-31 on carrier #4542 unioned with main c309e88e: the grown segments (`accept` 3 -> 4, `apply` 9 -> 10, `approve` 8 -> 9, `compare` 4 -> 5, `preview` 12 -> 13, `promote` new at 1 on `POST /launch-scenarios/:code/promote`, `run` 27 -> 28, `undo` 2 -> 3) keep the classification of their existing rows below — the same workflow-transition, job and file-transfer actions on the carrier resources, no CRUD resource to rename them to.
+Re-measured 2026-12-28 on carrier #4542 unioned with main 2cbcc43baa7a: the grown segments `accept` 2 -> 3, `apply` 9 -> 10, `approve` 8 -> 9, `compare` 4 -> 5, `generate` 4 -> 5, `preview` 11 -> 12, `run` 27 -> 28, `undo` 2 -> 3 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
+
 Re-measured 2026-12-30 on carrier #4557 (all-methodologies ceremonies/linkage): the grown segments (`accept` 2 -> 3 on `POST /projects/:id/methodology/custody/:custodyId/accept`, `confirm` 5 -> 6 on `POST /projects/:id/methodology/outputs/:outputId/confirm`, `convert` 1 -> 2 on `POST /projects/:id/methodology/outputs/:outputId/convert`) keep the classification of their existing rows below — workflow-transition actions on the ceremony-output and custody resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
 Re-measured 2026-12-30 on carrier #4538 unioned with main 01797658a3: the grown segment `transition` 29 -> 30 (carrier asset-register transition plus main privacy-request transition) keeps the classification of its existing rows below, and the gate baseline was raised to the measured count in the same change, as the gate prescribes.
 Re-measured 2026-12-28 on carrier #4538 unioned with main 2cbcc43baa7a: the grown segments `complete` 1 -> 2, `decide` 14 -> 15, `export` 31 -> 32, `import` 12 -> 13, `transition` 28 -> 29 keep the classification of their existing rows below — the same workflow-transition and job/operation actions on this carrier's resources — and the gate baseline was raised to the measured counts in the same change, as the gate prescribes.
@@ -56,6 +59,7 @@ Verdict: every segment below is a legitimate action endpoint — a workflow tran
 | `scan` | 1 | `POST /media/geo/scan` |
 | `schedule` | 1 | `PUT /reports/custom/:id/schedule` |
 | `dispatch` | 3 | `POST /notifications/pmi-communications/dispatch`, `POST /settings/connect-mobile-build/dispatch` (mobile build job) |
+| `promote` | 1 | `POST /launch-scenarios/:code/promote` (workflow-transition action on this carrier resource, classified 2026-12-28) |
 | `reconcile` | 1 | `GET /assets/reconcile` (jobs/operations action on this carrier resource, classified 2026-12-28) |
 | `retry` | 1 | `POST /admin/mail/outbox/:id/retry` |
 | `refresh` | 2 | `POST /reports/source-index/:sourceKey/refresh` |

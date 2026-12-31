@@ -13,3 +13,8 @@
 # beside their cat_reset_table delete rows. Remove when the core reads
 # delete order from cat_reset_table.
 202612302101_all_methodologies_ceremonies_guard
+# 202612310706_pmo_settings_tail_closure: data_reset_core still reads its
+# ord/cascaded arrays from stored text, so pmo_milestone_ledger_links needs
+# the idempotent delete-order anchor patch beside its cat_reset_table
+# delete row. Remove when the core reads delete order from cat_reset_table.
+202612310706_pmo_settings_tail_closure

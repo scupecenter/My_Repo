@@ -344,6 +344,7 @@ import { StructuralFreezeService } from './settings/structural-freeze.service';
 import { UiAssetsController, UiIdentityController, UiPublicController } from './settings/ui-identity.controller';
 import { TrainingModeService } from './ops/training-mode.service';
 import { FileLimitsService } from './file-limits/file-limits.service';
+import { AskModelHostsService } from './ask/ask-model-hosts.service'; // SET-18 (202612310702)
 import { MeetingCarryController } from './meeting-carry/meeting-carry.controller';
 import { MeetingCarryService } from './meeting-carry/meeting-carry.service';
 import { OpsLimitsService } from './ops/ops-limits.service';
@@ -551,6 +552,8 @@ import { FinanceBudgetController } from './finance-hub/finance-budget.controller
 import { PmoFinanceController } from './finance-hub/pmo-finance.controller';
 import { FinanceBudgetService } from './finance-hub/finance-budget.service';
 import { PmoFinanceService } from './finance-hub/pmo-finance.service';
+import { PmoTailController } from './settings/pmo-tail.controller';
+import { PmoTailService } from './pmo-tail/pmo-tail.service';
 import { FinanceHubController } from './finance-hub/finance-hub.controller';
 import { DataHubService } from './data-hub/data-hub.service';
 import { FinanceHubService } from './finance-hub/finance-hub.service';
@@ -723,6 +726,7 @@ GuestAccessController,
       ContractLifecycleController, // PMO-12 (9636): contract lifecycle
       AssetsController, // 999611: asset register, automatic creation, asset PM, disposal
       PmoFinanceController, // 0.15.9613 (9613): PMO finance (funding, currencies, CapEx/OpEx, ledger reconciliation)
+      PmoTailController, // 1D-C (202612310701-202612310705): PMO/settings tail doors
     ],
     providers: [
       TrustConditionalService, // trust conditional 4,6,7,20,21
@@ -818,6 +822,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ...GIS_AREA_PROVIDERS, WeatherService, MapsGoogleService, // 2770 + 9635 + 12308
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
+      AskModelHostsService, // SET-18 (202612310702): security.ask_model_host_allowlist consumer
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
@@ -858,6 +863,7 @@ GuestAccessService, PmoAllocationService, HealthChecks,
       ContractLifecycleService, // PMO-12 (9636)
       AssetsService, // 999611
       PmoFinanceService, // 0.15.9613 (9613)
+      PmoTailService, // 1D-C (202612310701-202612310705)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
       ApiPerfService, // 9612 measurement buffer and flush
       Perf57MeasureService, // PERF-05/PERF-07 persisted measurement surface

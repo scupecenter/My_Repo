@@ -258,3 +258,37 @@
               schema: {$ref: '#/components/schemas/PmoReconciliation'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2651
+  /pmo-finance/payment-milestones:
+    get:
+      tags: [pmo-finance]
+      operationId: getPmoFinancePaymentMilestones
+      summary: Milestones (/pmo-finance/payment-milestones)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2670
+  /pmo-finance/payment-milestones/{nodeId}/{action}:
+    post:
+      tags: [pmo-finance]
+      operationId: postPmoFinancePaymentMilestonesNodeidAction
+      summary: Milestone (/pmo-finance/payment-milestones/{nodeId}/{action})
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema: {type: string}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

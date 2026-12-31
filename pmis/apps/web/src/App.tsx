@@ -6,6 +6,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-do
 import { setPasswordChangeHandler } from '@/api/client';
 import { currentLocale, ensureLocale } from '@/i18n';
 import { loadPerfSettingsOnce } from '@/api/perfSettings';
+import { useSpecialistSurfaces } from '@/api/pmoTail';
 import { useMe, useSession } from '@/api/hooks';
 import type { Me, Session } from '@/api/types';
 import { safeNext } from '@/lib/nextPath';
@@ -93,6 +94,11 @@ const PmoWbsPage = lazy(() => import('@/pages/PmoWbs').then((m) => ({ default: m
 const PmoWbsComplete = lazy(() => import('@/pages/PmoWbsComplete').then((m) => ({ default: m.PmoWbsComplete })));
 const Capacity = lazy(() => import('@/pages/Capacity').then((m) => ({ default: m.Capacity })));
 const PmoDemands = lazy(() => import('@/pages/PmoDemands').then((m) => ({ default: m.PmoDemands })));
+const PmoReportsPage = lazy(() => import('@/pages/PmoTailPages').then((m) => ({ default: m.PmoReportsPage })));
+const ActivationCentrePage = lazy(() => import('@/pages/PmoTailPages').then((m) => ({ default: m.ActivationCentrePage })));
+const SettingsTailPage = lazy(() => import('@/pages/PmoTailPages').then((m) => ({ default: m.SettingsTailPage })));
+const ContentLibraryPage = lazy(() => import('@/pages/PmoTailPages').then((m) => ({ default: m.ContentLibraryPage })));
+const LaunchScenariosPage = lazy(() => import('@/pages/PmoTailPages').then((m) => ({ default: m.LaunchScenariosPage })));
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
 const Ask = lazy(() => import('@/pages/Ask').then((m) => ({ default: m.Ask })));
 const Pmo = lazy(() => import('@/pages/Pmo').then((m) => ({ default: m.Pmo })));
@@ -218,7 +224,11 @@ function SteeringCommitteeAlias() {
  */
 function SpecialistGate({ to, children }: { to: string; children: ReactNode }) {
   const me = useMe(true);
+  const specialist = useSpecialistSurfaces();
   if (me.isLoading || !me.data) return <ScreenSkeleton />;
+  // PMO-25: system.specialist_surfaces defaults off — routes redirect for all
+  // users until an admin enables them; then System Admins only, as before.
+  if (specialist.data && specialist.data.enabled !== true) return <Navigate to={to} replace />;
   if (!me.data.is_system_admin) return <Navigate to={to} replace />;
   return <>{children}</>;
 }
@@ -372,6 +382,11 @@ function staffRoutes(me: Me) {
         <Route path="dashboard/pmo-settings-digest" element={<PmoSettingsDigest />} />
         <Route path="pmo/dashboards" element={<PmoDashboardsPage />} />
         <Route path="pmo/risks" element={<PmoRiskPage />} />
+        <Route path="pmo/reports" element={<PmoReportsPage />} />
+        <Route path="pmo/library" element={<ContentLibraryPage />} />
+        <Route path="pmo/launch-scenarios" element={<LaunchScenariosPage />} />
+        <Route path="admin/settings/activation-centre" element={<ActivationCentrePage />} />
+        <Route path="admin/settings/module-settings" element={<SettingsTailPage />} />
         <Route path="ask" element={<Ask />} />
         <Route path="ai/governance" element={<AiGovernance52 />} />
         <Route path="ai/search-knowledge" element={<AiSearch14 />} />

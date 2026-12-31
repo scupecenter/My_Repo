@@ -380,6 +380,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| pmo_gate_presets | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| pmo_content_library | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| wbs_template_nodes | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| wbs_templates | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| activation_pack_items | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
+| activation_packs | KEEP | Carrier #4542 table: configuration/state, kept by a reset. |
 | entity_link_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
 | polymorphic_ref_registry | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
 | register_field_targets | KEEP | Carrier #4537 table: configuration/state, kept by a reset. |
@@ -695,6 +701,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
 | engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
 | rel_cascade_conversions | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
 | perf_budget_runs | LOG | Carrier #4545 table: append-only operational log, kept by a reset. |
@@ -759,6 +766,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Reason |
 |---|---|
+| pmo_milestone_ledger_links | DELETE | Carrier #4542 table: project data, deleted with the sites part. |
 | engine_records | DELETE | Carrier #4537 table: project data, deleted with the sites part. |
 | asset_disposal_requests | DELETE | Carrier #4538 table: project data, deleted with the sites part. |
 | asset_meter_readings | DELETE | Carrier #4538 table: project data, deleted with the sites part. |

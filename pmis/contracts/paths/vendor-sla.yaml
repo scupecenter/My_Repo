@@ -1,5 +1,14 @@
 # arc20-order: 1904
   /vendor-sla/rules:
+    get:
+      tags: [vendor-sla]
+      operationId: getVendorSlaRules
+      summary: Vendor rules (/vendor-sla/rules)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
     post:
       tags: [settings]
       operationId: saveVendorSlaRule
