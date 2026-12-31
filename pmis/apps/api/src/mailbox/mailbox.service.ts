@@ -12,6 +12,11 @@ import { ProblemException, problems } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { sanitizeHtml } from '../library/sanitize';
 import { mailProviderFor, type MailboxAccountShape, type ProviderMessage } from './providers';
+import {
+  isRevokedConsentError, mailboxAddressOf, mailboxAuthorizeUrl, mailboxProfileCall,
+  mailboxTokenExchange, newOAuthState, oauthStateHash, pkcePair, redirectUriProblem,
+  syncIntervalProblem, type MailboxOAuthApp, type MailboxOAuthProvider,
+} from './mailbox-oauth';
 
 type Query = Record<string, unknown>;
 type J = Record<string, unknown>;
@@ -63,6 +68,18 @@ export class MailboxService extends TickingJobService {
           await applyContext(tx, jobContext('mailbox_sync'));
           await tx.$queryRaw(Prisma.sql`SELECT mailbox_sync_record(${String((row.account as Record<string, unknown>).id)}::uuid, ${'error'}::text, ${detail}::text, ${null}::jsonb, ${null}::text, ${detail}::text) AS j`);
         }).catch(() => undefined);
+        if (isRevokedConsentError(detail)) {
+          const accRow = row.account as Record<string, unknown>;
+          const owner = typeof accRow.user_id === 'string' ? accRow.user_id
+            : typeof accRow.owner_id === 'string' ? accRow.owner_id : null;
+          const prov = accRow.provider === 'gmail' ? 'google' : 'microsoft';
+          if (owner) {
+            await this.db.client.$transaction(async (tx) => {
+              await applyContext(tx, jobContext('mailbox_sync'));
+              await tx.$queryRaw(Prisma.sql`SELECT mail_oauth_alert_record(${owner}::uuid, ${prov}::text, ${'revoked'}::text, ${detail}::text) AS j`);
+            }).catch(() => undefined);
+          }
+        }
       }
     }
     return out;
@@ -105,7 +122,7 @@ export class MailboxService extends TickingJobService {
   /** Connect or reconnect the caller's mailbox. `secret` (token or password) is encrypted here and lands in the definer-only store. */
   async connect(raw: unknown) {
     const b = body(raw);
-    const provider = oneOf(b.provider, ['graph', 'ews', 'imap'], '/provider');
+    const provider = oneOf(b.provider, ['graph', 'ews', 'imap', 'gmail'], '/provider');
     const address = str(b.email_address, '/email_address', true);
     const display = str(b.display_name, '/display_name', false) ?? '';
     const config = obj(b.config, '/config');
@@ -117,6 +134,105 @@ export class MailboxService extends TickingJobService {
     const enc = encryptSecret(this.encKey(), id, Buffer.from(JSON.stringify({ main: secret, smtp: smtpSecret }), 'utf8'));
     await this.call<null>(Prisma.sql`SELECT public.mail_secret_put(${id}::uuid, ${enc}::text) AS j`);
     return acc;
+  }
+
+  /** CON-10: the admin-saved mail apps (masked; the secret never leaves the server). */
+  oauthApps() {
+    return this.call<J>(Prisma.sql`SELECT public.mail_oauth_app_json() AS j`);
+  }
+
+  async saveOauthApp(raw: unknown) {
+    const b = body(raw);
+    const provider = oneOf(b.provider, ['microsoft', 'google'], '/provider');
+    const tenant = str(b.tenant_id, '/tenant_id', false);
+    const client = str(b.client_id, '/client_id', true);
+    const secret = str(b.client_secret, '/client_secret', false);
+    const interval = b.sync_interval_minutes;
+    const problem = syncIntervalProblem(interval);
+    if (problem) throw problems.validation([{ path: '/sync_interval_minutes', code: 'invalid', message: problem }]);
+    if (typeof b.enabled !== 'boolean') throw problems.validation([{ path: '/enabled', code: 'invalid', message: 'true or false.' }]);
+    const reason = str(b.reason, '/reason', true);
+    const enc = secret ? encryptSecret(this.encKey(), `mail-app:${provider}`, Buffer.from(secret, 'utf8')) : null;
+    return this.call<J>(Prisma.sql`SELECT public.mail_oauth_app_save(${provider}::text, ${tenant}::text, ${client}::text, ${enc}::text, ${interval as number}::int, ${b.enabled}::boolean, ${reason}::text) AS j`);
+  }
+
+  private async oauthRuntime(provider: MailboxOAuthProvider): Promise<MailboxOAuthApp> {
+    const r = await this.call<J>(Prisma.sql`SELECT public.mail_oauth_app_runtime(${provider}::text) AS j`);
+    if (r.enabled !== true || typeof r.client_id !== 'string' || r.client_id === '') {
+      throw problems.validation([{ path: '/provider', code: 'mail_connect_off', message: 'Mailbox connect is not enabled for this provider (Settings > Mail > Module).' }]);
+    }
+    const secret = typeof r.secret_enc === 'string' && r.secret_enc !== ''
+      ? decryptSecret(this.encKey(), `mail-app:${provider}`, r.secret_enc).toString('utf8') : undefined;
+    return {
+      provider, tenantId: typeof r.tenant_id === 'string' ? r.tenant_id : undefined,
+      clientId: r.client_id, clientSecret: secret,
+      syncIntervalMinutes: typeof r.sync_interval_minutes === 'number' ? r.sync_interval_minutes : 15,
+      enabled: true,
+    };
+  }
+
+  /** CON-10 step 1: Connect button -> consent URL (authorization code + PKCE, single-use state). */
+  async oauthStart(raw: unknown) {
+    const b = body(raw);
+    const provider = oneOf(b.provider, ['microsoft', 'google'], '/provider') as MailboxOAuthProvider;
+    const redirect = str(b.redirect_uri, '/redirect_uri', true);
+    const problem = redirectUriProblem(redirect);
+    if (problem) throw problems.validation([{ path: '/redirect_uri', code: 'invalid', message: problem }]);
+    const app = await this.oauthRuntime(provider);
+    const { verifier, challenge } = pkcePair();
+    const state = newOAuthState();
+    const hash = oauthStateHash(state);
+    const verifierEnc = encryptSecret(this.encKey(), `mail-state:${hash}`, Buffer.from(verifier, 'utf8'));
+    await this.call<J>(Prisma.sql`SELECT public.mail_oauth_state_create(${hash}::text, ${provider}::text, ${verifierEnc}::text, ${redirect}::text) AS j`);
+    return { authorize_url: mailboxAuthorizeUrl(app, redirect, state, challenge) };
+  }
+
+  /** CON-10 step 2: provider callback -> exchange, profile, seal the refresh token per account. */
+  async oauthCallback(q: Query) {
+    const code = qStr(q, 'code');
+    const state = qStr(q, 'state');
+    const error = qStr(q, 'error');
+    if (error) throw problems.validation([{ path: '/', code: 'mail_connect_refused', message: `The provider refused the connect: ${error}` }]);
+    if (!code || !state) throw problems.validation([{ path: '/', code: 'invalid', message: 'code and state are required.' }]);
+    const hash = oauthStateHash(state);
+    const st = await this.call<J>(Prisma.sql`SELECT public.mail_oauth_state_consume(${hash}::text) AS j`);
+    const provider = st.provider as MailboxOAuthProvider;
+    const app = await this.oauthRuntime(provider);
+    const verifier = decryptSecret(this.encKey(), `mail-state:${hash}`, String(st.verifier_enc)).toString('utf8');
+    const exchange = mailboxTokenExchange(app, code, String(st.redirect_uri), verifier);
+    const tokenRes = await fetch(exchange.url, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: exchange.body,
+    });
+    const token = (await tokenRes.json().catch(() => ({}))) as J;
+    if (!tokenRes.ok || typeof token.access_token !== 'string' || typeof token.refresh_token !== 'string') {
+      const detail = typeof token.error === 'string' ? token.error : `HTTP ${tokenRes.status}`;
+      throw problems.validation([{ path: '/', code: 'mail_connect_failed', message: `The mailbox connect failed: ${detail}` }]);
+    }
+    const profileCall = mailboxProfileCall(provider, token.access_token);
+    const profileRes = await fetch(profileCall.url, { redirect: 'error', signal: AbortSignal.timeout(15000), headers: profileCall.headers });
+    const profile = (await profileRes.json().catch(() => ({}))) as J;
+    const address = mailboxAddressOf(provider, profile);
+    if (!address) throw problems.validation([{ path: '/', code: 'mail_connect_failed', message: 'The provider did not name the mailbox address.' }]);
+    const accountProvider = provider === 'microsoft' ? 'graph' : 'gmail';
+    const config = provider === 'microsoft'
+      ? { tenant_id: app.tenantId ?? '', client_id: app.clientId, oauth_connect: true }
+      : { client_id: app.clientId, oauth_connect: true };
+    const acc = await this.call<J>(Prisma.sql`SELECT public.mail_account_save(${accountProvider}::text, ${address}::text, ${''}::text, ${JSON.stringify(config)}::jsonb) AS j`);
+    const id = str((acc as J).id, '/id', true);
+    const enc = encryptSecret(this.encKey(), id, Buffer.from(JSON.stringify({ main: token.refresh_token, smtp: app.clientSecret ?? null }), 'utf8'));
+    await this.call<null>(Prisma.sql`SELECT public.mail_secret_put(${id}::uuid, ${enc}::text) AS j`);
+    await this.call<J>(Prisma.sql`SELECT public.mail_oauth_alert_record(${String(st.user_id)}::uuid, ${provider}::text, ${'connected'}::text, ${address}::text) AS j`).catch(() => undefined);
+    return { connected: true, provider, email_address: address };
+  }
+
+  oauthAlerts() {
+    return this.call<J>(Prisma.sql`SELECT public.mail_oauth_alerts_json() AS j`);
+  }
+
+  oauthAlertAck(id: string) {
+    if (!/^[0-9]{1,18}$/.test(id)) throw problems.notFound('The item does not exist or is not visible to you.');
+    return this.call<J>(Prisma.sql`SELECT public.mail_oauth_alert_ack(${Number(id)}::bigint) AS j`);
   }
 
   disconnect() {

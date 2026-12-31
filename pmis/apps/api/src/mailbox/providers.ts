@@ -117,7 +117,7 @@ async function httpJson(url: string, init: RequestInit): Promise<Record<string, 
 /** graph: exchange the refresh token for an access token, then call the Graph v1.0 endpoints. */
 class GraphProvider implements MailProvider {
   private token: string | null = null;
-  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string) {}
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly clientSecret: string | null = null) {}
 
   private cfg(key: string): string {
     const v = this.acc.config[key];
@@ -133,6 +133,7 @@ class GraphProvider implements MailProvider {
       grant_type: 'refresh_token',
       refresh_token: this.secret,
       scope: 'https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/Mail.Send offline_access',
+      ...(this.clientSecret ? { client_secret: this.clientSecret } : {}),
     });
     const r = await httpJson(`https://login.microsoftonline.com/${encodeURIComponent(tenant)}/oauth2/v2.0/token`, {
       method: 'POST',
@@ -518,10 +519,93 @@ class ImapProvider implements MailProvider {
   }
 }
 
+
+/** gmail: CON-10 Google connect. Refresh-token exchange (client secret from the sealed envelope), Gmail API list/get/send. */
+class GmailProvider implements MailProvider {
+  private token: string | null = null;
+  constructor(private readonly acc: MailboxAccountShape, private readonly secret: string, private readonly clientSecret: string | null = null) {}
+
+  private async accessToken(): Promise<string> {
+    if (this.token) return this.token;
+    const clientId = this.acc.config.client_id;
+    if (typeof clientId !== 'string' || clientId === '') throw new Error('gmail config is missing client_id');
+    const body = new URLSearchParams({
+      client_id: clientId, grant_type: 'refresh_token', refresh_token: this.secret,
+      ...(this.clientSecret ? { client_secret: this.clientSecret } : {}),
+    });
+    const r = await httpJson('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body.toString(),
+    });
+    if (typeof r.access_token !== 'string') throw new Error('gmail: no access token in the answer');
+    this.token = r.access_token;
+    return this.token;
+  }
+
+  private async api(path: string, init: RequestInit = {}): Promise<Record<string, unknown>> {
+    const t = await this.accessToken();
+    return httpJson(`https://gmail.googleapis.com/gmail/v1${path}`, { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${t}` } });
+  }
+
+  async check(): Promise<void> {
+    await this.api('/users/me/profile');
+  }
+
+  async fetch(_cursor: string | null, limit: number): Promise<ProviderFetch> {
+    const n = Math.min(Math.max(limit, 1), 50);
+    const list = await this.api(`/users/me/messages?maxResults=${n}&labelIds=INBOX`);
+    const ids = (Array.isArray(list.messages) ? list.messages as Record<string, unknown>[] : [])
+      .map((m) => String(m.id ?? '')).filter((x) => x !== '');
+    const messages: ProviderMessage[] = [];
+    for (const id of ids) {
+      const m = await this.api(`/users/me/messages/${encodeURIComponent(id)}?format=full`);
+      const payload = (m.payload ?? {}) as Record<string, unknown>;
+      const headers = new Map<string, string>();
+      for (const h of (Array.isArray(payload.headers) ? payload.headers as Record<string, unknown>[] : [])) {
+        headers.set(String(h.name ?? '').toLowerCase(), String(h.value ?? ''));
+      }
+      const decode = (v: unknown): string => typeof v === 'string' ? Buffer.from(v, 'base64url').toString('utf8') : '';
+      let text = '';
+      let html: string | null = null;
+      const walk = (part: Record<string, unknown>): void => {
+        const data = (part.body as Record<string, unknown> | undefined)?.data;
+        if (part.mimeType === 'text/plain' && text === '') text = decode(data);
+        if (part.mimeType === 'text/html' && html === null) html = decode(data);
+        for (const p of (Array.isArray(part.parts) ? part.parts as Record<string, unknown>[] : [])) walk(p);
+      };
+      walk(payload);
+      const internal = typeof m.internalDate === 'string' ? Number(m.internalDate) : NaN;
+      messages.push({
+        id: `gmail:${id}`, folder: 'inbox',
+        subject: headers.get('subject') ?? '', from: headers.get('from') ?? '',
+        to: (headers.get('to') ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+        cc: (headers.get('cc') ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+        snippet: typeof m.snippet === 'string' ? m.snippet.slice(0, 500) : '',
+        body_text: text, body_html: html,
+        received_at: Number.isFinite(internal) ? new Date(internal).toISOString() : undefined,
+        is_read: !(Array.isArray(m.labelIds) && (m.labelIds as string[]).includes('UNREAD')),
+        has_attachments: false,
+      });
+    }
+    return { messages, cursor: null };
+  }
+
+  async send(to: string, subject: string, bodyText: string): Promise<string> {
+    const raw = Buffer.from(
+      `To: ${to}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${bodyText}`, 'utf8',
+    ).toString('base64url');
+    await this.api('/users/me/messages/send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raw }),
+    });
+    return 'queued by gmail';
+  }
+}
+
 export function mailProviderFor(acc: MailboxAccountShape, secret: string, smtpSecret: string | null = null): MailProvider {
   switch (acc.provider) {
     case 'graph':
-      return new GraphProvider(acc, secret);
+      return new GraphProvider(acc, secret, smtpSecret);
+    case 'gmail':
+      return new GmailProvider(acc, secret, smtpSecret);
     case 'ews':
       return new EwsProvider(acc, secret);
     case 'imap':

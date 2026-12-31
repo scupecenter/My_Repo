@@ -20,6 +20,40 @@ export class MailboxController {
     return this.svc.setModule(ifMatch, body);
   }
 
+  @Get('oauth/app')
+  oauthApps() {
+    return this.svc.oauthApps();
+  }
+
+  @Put('oauth/app')
+  saveOauthApp(@Body() body: unknown) {
+    return this.svc.saveOauthApp(body);
+  }
+
+  @ExternalCall()
+  @Post('oauth/start')
+  @HttpCode(200)
+  oauthStart(@Body() body: unknown) {
+    return this.svc.oauthStart(body);
+  }
+
+  @ExternalCall()
+  @Get('oauth/callback')
+  oauthCallback(@Query() q: Record<string, unknown>) {
+    return this.svc.oauthCallback(q);
+  }
+
+  @Get('oauth/alerts')
+  oauthAlerts() {
+    return this.svc.oauthAlerts();
+  }
+
+  @Post('oauth/alerts/:id/ack')
+  @HttpCode(200)
+  oauthAlertAck(@Param('id') id: string) {
+    return this.svc.oauthAlertAck(id);
+  }
+
   @Get('account')
   account() {
     return this.svc.myAccount();
