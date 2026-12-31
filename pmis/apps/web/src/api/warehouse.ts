@@ -22,6 +22,18 @@ export function useReceive() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-stock'] }); void qc.invalidateQueries({ queryKey: ['wh-movements'] }); void qc.invalidateQueries({ queryKey: ['wh-lots'] }); },
   });
 }
+export interface WhLocations { items: Record<string, unknown>[]; levels: Record<string, unknown>[]; transfers: Record<string, unknown>[]; reservations: Record<string, unknown>[] }
+export const useWhLocations = () => useQuery({ queryKey: ['wh-locations'], queryFn: () => api.get<WhLocations>('/warehouse/locations') });
+function useWhMutation<V>(fn: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['wh-locations'] }); void qc.invalidateQueries({ queryKey: ['wh-stock'] }); } });
+}
+export const useSaveWhLocation = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/locations', { body: v }));
+export const useCreateTransfer = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/transfers', { body: v }));
+export const useTransferTransition = () => useWhMutation((v: { id: string; to: string; reason: string }) =>
+  api.post(`/warehouse/transfers/${v.id}/transition`, { body: { to: v.to, reason: v.reason } }));
+export const useCreateReservation = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/reservations', { body: v }));
+export const useSetReorder = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/reorder-levels', { body: v }));
 export const useMovements = (status: string, filter?: string) =>
   useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
 /** GET /warehouse/materials-flow (contract 0.15.1067): BOQ, received, issued, returned, installed per item, read only. */

@@ -316,6 +316,39 @@ export class WarehouseController {
     return r;
   }
 
+  @Get("locations")
+  locations(@Auth() auth: AuthContext) { return this.wh.listLocations(auth); }
+
+  @Post("locations")
+  @HttpCode(200)
+  saveLocation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.saveLocation(auth, body);
+  }
+
+  @Post("transfers")
+  @HttpCode(201)
+  createTransfer(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.createTransfer(auth, body);
+  }
+
+  @Post("transfers/:id/transition")
+  @HttpCode(200)
+  transitionTransfer(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.wh.transitionTransfer(auth, id, body);
+  }
+
+  @Post("reservations")
+  @HttpCode(201)
+  createReservation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.createReservation(auth, body);
+  }
+
+  @Post("reorder-levels")
+  @HttpCode(200)
+  setReorder(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.wh.setReorder(auth, body);
+  }
+
   @Post("movements/:id/cancel")
   @HttpCode(200)
   async cancel(

@@ -76773,6 +76773,47 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /warehouse/locations:
+    get:
+      tags: [warehouse]
+      operationId: listWarehouseLocations
+      summary: Stock locations, per-location levels with in-transit, transfers and reservations (DOM-23)
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}}
+    post:
+      tags: [warehouse]
+      operationId: saveWarehouseLocation
+      summary: Save a stock location (store/van/site/region, keeper) (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/transfers:
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseTransfer
+      summary: Create a stock transfer with serial lines (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/transfers/{id}/transition:
+    post:
+      tags: [warehouse]
+      operationId: transitionWarehouseTransfer
+      summary: Send or receive a stock transfer; serials follow (DOM-23)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/reservations:
+    post:
+      tags: [warehouse]
+      operationId: createWarehouseReservation
+      summary: Reserve stock at a location for a site plan or work order (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'201': {description: Created., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /warehouse/reorder-levels:
+    post:
+      tags: [warehouse]
+      operationId: setWarehouseReorderLevel
+      summary: Set the reorder level of an item at one location (DOM-23)
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
 components:
   securitySchemes:
     cookieAuth:

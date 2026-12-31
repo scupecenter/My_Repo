@@ -944,6 +944,57 @@ export class WarehouseService {
     return this.call(auth, Prisma.sql`SELECT wh_count_approve(${rawId}::uuid, ${b.reason}::text) AS r`);
   }
 
+  // DOM-23 locations, transfers, reservations, reorder per location.
+  async listLocations(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "warehouse");
+    return this.call(auth, Prisma.sql`SELECT wh_locations_json() AS r`);
+  }
+  async saveLocation(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({
+      id: z.guid().optional(), code: z.string().trim().min(1).max(40),
+      name_en: z.string().trim().min(1).max(200), name_ar: z.string().trim().min(1).max(200),
+      kind: z.enum(["store", "van", "site", "region"]).default("store"),
+      site_id: z.guid().nullish(), region_id: z.number().int().nullish(),
+      keeper_id: z.guid().nullish(), is_active: z.boolean().default(true), reason,
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_location_save(${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS r`);
+  }
+  async createTransfer(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({
+      from_location_id: z.guid(), to_location_id: z.guid(), reason,
+      lines: z.array(z.object({
+        item_id: z.guid(), qty: z.number().positive(),
+        serials: z.array(z.string().trim().min(1).max(120)).max(1000).default([]),
+      }).strict()).min(1).max(500),
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_transfer_create(${JSON.stringify(b)}::jsonb) AS r`);
+  }
+  async transitionTransfer(auth: AuthContext, rawId: string, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    if (!uuidSchema.safeParse(rawId).success) throw problems.notFound();
+    const b = parse(z.object({ to: z.enum(["sent", "received", "cancelled"]), reason }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_transfer_transition(${rawId}::uuid, ${b.to}::text, ${b.reason}::text) AS r`);
+  }
+  async createReservation(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({
+      item_id: z.guid(), location_id: z.guid(), qty: z.number().positive(),
+      site_id: z.guid().nullish(), site_plan_ref: z.string().trim().max(200).nullish(),
+      work_order_ref: z.string().trim().max(200).nullish(),
+      expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(), reason,
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_reservation_create(${JSON.stringify(b)}::jsonb) AS r`);
+  }
+  async setReorder(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({
+      location_id: z.guid(), item_id: z.guid(), reorder_level: z.number().min(0),
+    }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT wh_reorder_set(${JSON.stringify(b)}::jsonb) AS r`);
+  }
+
   async cancelMovement(
     auth: AuthContext,
     rawId: string,
