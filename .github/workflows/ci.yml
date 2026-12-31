@@ -57,6 +57,25 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0, pinned by commit (S-5)
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Merge-result deletion guard (MRG-02): the checkout above is the pull
+      # request merge commit, so diffing the base against HEAD lists exactly
+      # the files the merge would remove from the base branch. More than 5
+      # deletions the PR body does not list by exact path fail here, before
+      # the docs-only output exists, so no aggregator can skip past it. The
+      # 8 required check names are unchanged; this job already gates them.
+      - name: Merge-result deletions declared in the PR body (MRG-02)
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          node --test pmis/tools/checks/check-pr-deletions.test.mjs
+          node pmis/tools/checks/check-pr-deletions.mjs --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA"
       # Docs-only = every changed file is Markdown outside src/test/fixture
       # trees, or a documentation asset under a docs/ directory. JSON/YAML
       # under docs/ still runs the full CI (tests may consume it), and any
@@ -589,8 +608,10 @@ jobs:
         working-directory: pmis
         run: npx -y @redocly/cli@1 lint contracts/openapi.yaml --config contracts/redocly.yaml --format=stylish
 
-      # Every route a controller serves is in the contract, and every contract
-      # operation is served or documented contract-only (shrink-only baseline).
+      # Every route a controller serves is in the contract, every contract
+      # operation is served or documented contract-only (shrink-only baseline),
+      # and no method+path is declared by two controllers beyond the
+      # duplicate-routes baseline ratchet (MRG-04, measured 0 on main).
       # The generated web client must also carry exactly the contract paths
       # and operations (parity), so a contract edit without gen:api fails
       # here in the required checks, not only in nightly quality-tools.
@@ -691,7 +712,9 @@ jobs:
         run: node tools/checks/check-dead-web-exports.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
-      - name: Migration reservations (one number one owner, canonical PMO settings)
+      # One number one owner, canonical PMO settings, and the duplicate
+      # migration number/name shrink-only ratchet (MRG-04).
+      - name: Migration reservations and duplicate ratchet (one number one owner)
         run: |
           node pmis/tools/checks/check-migration-reservations.mjs
           node --test pmis/tools/checks/check-migration-reservations.test.mjs

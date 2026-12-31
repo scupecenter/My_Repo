@@ -20,6 +20,15 @@
 //      admin_save_pmo_settings) have exactly one definition text: every
 //      migration that defines them carries the identical canonical block
 //      whose home is migration 9677 (#3916).
+//   7. Duplicate migration numbers and duplicate migration names (the part
+//      after the number) across the whole tree, every range included, are
+//      a shrink-only ratchet against
+//      pmis/tools/checks/migration-duplicates-baseline.txt (MRG-04): the
+//      historical duplicates already on main are recorded there with their
+//      counts, and a new duplicate, a count above the baseline, or a stale
+//      baseline line fails. Applied migrations are never renamed, so the
+//      baseline records history; it must never grow to let a new carrier
+//      reuse a number or a name.
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -55,6 +64,53 @@ for (const [num, names] of [...byNumber].sort((a, b) => a[0] - b[0])) {
   const exc = HISTORICAL_EXCEPTIONS.get(num);
   if (num >= FIRST_RESERVED && names.length > 1 && !(exc && names.every((n) => exc.has(n))))
     err(`migration number collision: ${num} claimed by ${names.join(', ')}`);
+}
+
+// --- duplicate numbers and names: shrink-only ratchet (rule 7) ---------------
+{
+  // Scan with an unbounded digit count: the reservation rules above only
+  // govern 4-6 digit numbers, but a 7-digit migration can still collide.
+  const numbers = new Map(); // "8040" -> [names]
+  const suffixes = new Map(); // "msg_open" -> [names]
+  for (const name of readdirSync(MIG_DIR)) {
+    const m = name.match(/^(\d+)_(.+)$/);
+    if (!m) continue;
+    if (!numbers.has(m[1])) numbers.set(m[1], []);
+    numbers.get(m[1]).push(name);
+    if (!suffixes.has(m[2])) suffixes.set(m[2], []);
+    suffixes.get(m[2]).push(name);
+  }
+  const actual = new Map(); // "number 8040" | "name msg_open" -> [names]
+  for (const [num, names] of numbers) if (names.length > 1) actual.set(`number ${num}`, names);
+  for (const [suffix, names] of suffixes) if (names.length > 1) actual.set(`name ${suffix}`, names);
+
+  const baselinePath = join(ROOT, 'pmis/tools/checks/migration-duplicates-baseline.txt');
+  const baseline = new Map(); // key -> allowed count
+  if (!existsSync(baselinePath)) {
+    err('missing pmis/tools/checks/migration-duplicates-baseline.txt — the duplicate-migration ratchet baseline must exist (comments only when there are no duplicates)');
+  } else {
+    for (const line of readFileSync(baselinePath, 'utf8').split('\n')) {
+      const text = line.replace(/#.*/, '').trim();
+      if (!text) continue;
+      const m = text.match(/^(number|name) (\S+) (\d+)$/);
+      if (!m) { err(`migration-duplicates-baseline.txt line is not "number|name <value> <count>": ${line.trim()}`); continue; }
+      baseline.set(`${m[1]} ${m[2]}`, Number(m[3]));
+    }
+  }
+  for (const [key, names] of [...actual].sort()) {
+    const allowed = baseline.get(key);
+    if (allowed === undefined) {
+      err(`duplicate migration ${key}: ${names.join(', ')} — a number and a name each belong to one migration; renumber or rename the new one, never baseline a new duplicate`);
+    } else if (names.length > allowed) {
+      err(`duplicate migration ${key} now has ${names.length} claimants, above the baseline count ${allowed}: ${names.join(', ')} — the baseline only shrinks`);
+    }
+  }
+  for (const [key, allowed] of [...baseline].sort()) {
+    const count = actual.get(key)?.length ?? 0;
+    if (count < allowed) {
+      err(`stale migration-duplicates-baseline.txt line: ${key} ${allowed} but only ${count} claimant(s) remain — lower or delete the line in the same change`);
+    }
+  }
 }
 
 // --- registry rows ------------------------------------------------------------
