@@ -1585,6 +1585,7 @@
       tags: [me]
       operationId: getMeDayPmo
       summary: My day (/me/day/pmo)
+      description: "Returns the caller's PMO day reading: the PMO items needing their attention today, alongside the My day counts."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}

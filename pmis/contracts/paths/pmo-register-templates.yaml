@@ -4,6 +4,7 @@
       tags: [pmo-register-templates]
       operationId: getPmoRegisterTemplatesContent
       summary: Content (/pmo-register-templates/content)
+      description: "Returns the PMO register template content: the fields and structure a register is seeded with."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -13,6 +14,7 @@
       tags: [pmo-register-templates]
       operationId: postPmoRegisterTemplatesContent
       summary: Content save (/pmo-register-templates/content)
+      description: "Saves PMO register template content, creating or updating the template a register is seeded from."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}

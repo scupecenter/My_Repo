@@ -4,6 +4,7 @@
       tags: [vendor-sla]
       operationId: getVendorSlaRules
       summary: Vendor rules (/vendor-sla/rules)
+      description: "Lists the contractor/vendor SLA rules used when assessing penalties and deductions and generating vendor scorecards."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
