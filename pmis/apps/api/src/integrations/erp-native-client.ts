@@ -87,8 +87,12 @@ export async function probeNativeErp(
 /** Paged native read of the item master (SAP $top/$skip, Oracle limit/offset), delta-filtered in delta mode. */
 export async function fetchNativeErpItems(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>,
-  maxItems: number, sinceIso?: string | null,
+  maxItems: number, sinceIso?: string | null, cred?: ErpCredential,
 ): Promise<ErpItem[] | null> {
+  if (cfg.provider === "dynamics" || cfg.provider === "odoo" || cfg.provider === "netsuite") {
+    return fetchNewProvider(cfg, baseUrl, maxItems, cred);
+  }
+  if (cred?.authType === "oauth2") authHeaders = await oauthHeaders(cfg, baseUrl, cred);
   const out: ErpItem[] = [];
   for (let offset = 0; offset < maxItems; offset += PAGE_SIZE) {
     const pageSize = Math.min(PAGE_SIZE, maxItems - offset);
@@ -339,7 +343,12 @@ async function pushNewProvider(cfg: ErpNativeConfig, baseUrl: string, items: Erp
 /** Native upsert of mirror items, one entity call per item; failures are named, never swallowed. */
 export async function pushNativeErpItems(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>, items: ErpItem[],
+  cred?: ErpCredential,
 ): Promise<NativePushResult> {
+  if (cfg.provider === "dynamics" || cfg.provider === "odoo" || cfg.provider === "netsuite") {
+    return pushNewProvider(cfg, baseUrl, items, cred);
+  }
+  if (cred?.authType === "oauth2") authHeaders = await oauthHeaders(cfg, baseUrl, cred);
   const out: NativePushResult = { pushed: 0, failed: 0, errors: [] };
   const session = cfg.provider === "sap" ? await sapSession(cfg, baseUrl, authHeaders) : null;
   for (const item of items) {
