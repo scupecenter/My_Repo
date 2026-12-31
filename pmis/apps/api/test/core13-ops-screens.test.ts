@@ -51,3 +51,43 @@ describe('CORE-13 operations screens', () => {
     }
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CORE-13 execution proof as sham_app', () => {
+  it('worker stale/takeover doors execute as sham_app admin; anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const stale = await asApp(async () => (await execDb.query(
+        `SELECT public.worker_stale_check() AS j`)).rows[0].j);
+      expect(typeof stale.worker_alive).toBe('boolean');
+      const claim = await asApp(async () => (await execDb.query(
+        `SELECT public.worker_takeover_claim() AS j`)).rows[0].j);
+      expect(typeof claim.claimed).toBe('boolean');
+      expect(claim.takeover_after_seconds).toBe(300);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(`SELECT public.worker_stale_check()`),
+        /permission denied|privilege/i);
+      await expectRefused(() => execDb.query(`SELECT public.worker_takeover_claim()`),
+        /permission denied|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});

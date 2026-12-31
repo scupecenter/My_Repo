@@ -35,6 +35,11 @@ DECLARE
   v_newest timestamptz;
   v_alerted boolean := false;
 BEGIN
+  -- grant-gate: architecture_ops job tick or System Admin only.
+  IF NOT (public.app_actor_is_system_admin()
+          OR public.app_ctx_get('job_name') = 'architecture_ops') THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE='insufficient_privilege';
+  END IF;
   SELECT EXISTS(SELECT 1 FROM public.worker_instances
                  WHERE role IN ('worker','all') AND last_seen>=now()-interval '90 seconds'),
          max(last_seen) FILTER (WHERE role IN ('worker','all'))
@@ -53,6 +58,11 @@ CREATE OR REPLACE FUNCTION public.worker_takeover_claim()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE v_newest timestamptz; v_claimed boolean := false;
 BEGIN
+  -- grant-gate: architecture_ops job tick or System Admin only.
+  IF NOT (public.app_actor_is_system_admin()
+          OR public.app_ctx_get('job_name') = 'architecture_ops') THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE='insufficient_privilege';
+  END IF;
   SELECT max(last_seen) INTO v_newest FROM public.worker_instances WHERE role IN ('worker','all');
   IF v_newest IS NOT NULL AND v_newest < now()-interval '5 minutes' THEN
     v_claimed := pg_try_advisory_xact_lock(hashtext('architecture_ops_worker_takeover'));
@@ -64,6 +74,9 @@ END $$;
 DO $$ DECLARE r text; f text; BEGIN
   FOREACH f IN ARRAY ARRAY['worker_stale_check()','worker_takeover_claim()'] LOOP
     IF to_regprocedure('public.'||f) IS NULL THEN CONTINUE; END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=r) THEN
