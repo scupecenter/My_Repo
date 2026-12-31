@@ -46,3 +46,47 @@ describe('CON-11 SIEM + GitHub screens', () => {
     expect(mig).toContain('last_delivery');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-11 execution proof as sham_app', () => {
+  it('siem token save/clear write-only, github screen, anon refused as sham_app', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.siem_token_save('sealed-exec-siem', false) AS j`)).rows[0].j);
+      expect(saved.has_token).toBe(true);
+      expect(JSON.stringify(saved)).not.toContain('sealed-exec-siem');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.siem_token_store WHERE secret_enc = 'sealed-exec-siem'`)).rows[0].n);
+      expect(direct).toBe(0);
+      const screen = await asApp(async () => (await execDb.query(
+        `SELECT public.github_repos_screen_json() AS j`)).rows[0].j);
+      expect(Array.isArray(screen.items)).toBe(true);
+      const cleared = await asApp(async () => (await execDb.query(
+        `SELECT public.siem_token_save(NULL, true) AS j`)).rows[0].j);
+      expect(cleared.has_token).toBe(false);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(`SELECT public.github_repos_screen_json()`), /admin|actor|privilege|forbidden/i);
+      await expectRefused(() => execDb.query(`SELECT public.siem_token_save('x', false)`), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});

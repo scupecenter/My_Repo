@@ -15,7 +15,7 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
        AND tablename='siem_token_store' AND policyname='siem_token_store_definer') THEN
     CREATE POLICY siem_token_store_definer ON public.siem_token_store
-      TO sham_definer USING (true) WITH CHECK (true);
+      TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL));
   END IF;
 END $$;
 REVOKE ALL ON public.siem_token_store FROM PUBLIC;
@@ -74,6 +74,9 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'siem_token_save(text,boolean)', 'siem_token_runtime()',
     'github_repos_screen_json()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app', 'sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
