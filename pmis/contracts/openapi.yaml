@@ -76653,6 +76653,38 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /warehouse/rate-cards:
+    get:
+      operationId: getRateCards
+      summary: FEAT-13 rate cards and flagged price lines
+      responses:
+        '200': { description: Rate cards dashboard. }
+    post:
+      operationId: saveRateCard
+      summary: FEAT-13 save a rate card with item, currency, region and minimum quantity
+      responses:
+        '200': { description: Saved rate card. }
+  /warehouse/rate-cards/price-for:
+    get:
+      operationId: getPriceFor
+      summary: FEAT-13 price_for item, supplier, region, date and quantity from the cards
+      parameters:
+        - { name: item_code, in: query, required: false, schema: { type: string } }
+        - { name: qty, in: query, required: false, schema: { type: number } }
+      responses:
+        '200': { description: Card price or not found. }
+  /warehouse/rate-cards/po-line-check:
+    post:
+      operationId: checkPoLinePrice
+      summary: FEAT-13 PO line, variation or work-order price checked against the card, 10 percent over flagged
+      responses:
+        '200': { description: Card rate, over percent and flag verdict. }
+  /warehouse/rate-cards/sync-auto-pr:
+    post:
+      operationId: syncRateCardsAutoPr
+      summary: FEAT-13 automatic purchase request unit prices synced from rate cards
+      responses:
+        '200': { description: Synced item prices. }
 components:
   securitySchemes:
     cookieAuth:

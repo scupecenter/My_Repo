@@ -911,4 +911,42 @@ export class WarehouseService {
     );
     return this.getMovement(auth, rawId);
   }
+
+  // ---- FEAT-13: one price source (rate cards) ----
+  async rateCardsDashboard(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "warehouse");
+    return this.call(auth, Prisma.sql`SELECT rate_cards_dashboard_json() AS r`);
+  }
+  async rateCardSave(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.call(auth, Prisma.sql`SELECT rate_card_save(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
+  async rateCardPriceFor(auth: AuthContext, q: Record<string, unknown>) {
+    await this.access.requireModuleView(auth, "warehouse");
+    return this.call(auth, Prisma.sql`SELECT price_for(
+      ${typeof q.warehouse_item_id === "string" ? q.warehouse_item_id : null}::uuid,
+      ${typeof q.item_code === "string" ? q.item_code : null}::text,
+      ${typeof q.supplier_party_id === "string" ? q.supplier_party_id : null}::uuid,
+      ${typeof q.region === "string" ? q.region : null}::text,
+      ${typeof q.date === "string" ? q.date : null}::date,
+      ${q.qty ? Number(q.qty) : null}::numeric) AS r`);
+  }
+  async rateCardPriceCheck(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return this.call(auth, Prisma.sql`SELECT rate_card_price_check(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS r`);
+  }
+  async rateCardSyncAutoPr(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "warehouse");
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.call(auth, Prisma.sql`SELECT rate_card_sync_auto_pr(${b.reason}::text) AS r`);
+  }
 }
+
