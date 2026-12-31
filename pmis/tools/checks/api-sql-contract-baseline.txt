@@ -32,7 +32,7 @@ silent:apps/api/src/integrations/framework/integration-framework.service.ts:11
 silent:apps/api/src/integrations/inbound.service.ts:5
 silent:apps/api/src/integrations/m365-files.service.ts:7
 silent:apps/api/src/integrations/outbound.service.ts:2
-silent:apps/api/src/integrations/self-healing/self-healing.service.ts:5
+silent:apps/api/src/integrations/self-healing/self-healing.service.ts:4
 silent:apps/api/src/integrations/slack.service.ts:2
 silent:apps/api/src/jira-sync/jira-sync.service.ts:2
 silent:apps/api/src/jobs/durable-jobs.service.ts:5
@@ -68,5 +68,5 @@ silent:apps/api/src/settings/updater-marketplace-remote.service.ts:1
 silent:apps/api/src/settings/updater.service.ts:1
 silent:apps/api/src/sso/sso.service.ts:2
 silent:apps/api/src/trust/kek-provider.ts:1
-silent:apps/api/src/trust/trust-conditional.service.ts:32
+silent:apps/api/src/trust/trust-conditional.service.ts:31
 silent:apps/api/src/voice/voice.service.ts:1
