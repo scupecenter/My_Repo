@@ -40,9 +40,9 @@ export interface AuthorityMatrix { enabled: boolean; rows: AuthorityMatrixRow[] 
  * committee member roles gain committee:, pmo_manager becomes the real
  * system role PMO_MANAGER. Unknown codes are refused by
  * authorityMatrixErrors with their row kind. */
-export const COMMITTEE_MEMBER_ROLES = ["chair", "vice_chair", "member", "sponsor", "pmo_secretary", "presenter", "observer"] as const;
-export const SYSTEM_ROLE_CODES = ["PMO_MANAGER", "SYSTEM_ADMIN", "PROJECT_MANAGER", "PROGRAMME_MANAGER"] as const;
-export function normalizeAuthorityRole(role: string): string {
+const COMMITTEE_MEMBER_ROLES = ["chair", "vice_chair", "member", "sponsor", "pmo_secretary", "presenter", "observer"] as const;
+const SYSTEM_ROLE_CODES = ["PMO_MANAGER", "SYSTEM_ADMIN", "PROJECT_MANAGER", "PROGRAMME_MANAGER"] as const;
+function normalizeAuthorityRole(role: string): string {
   const r = role.trim();
   if (r.startsWith("committee:") || r.startsWith("system:")) return r;
   if ((COMMITTEE_MEMBER_ROLES as readonly string[]).includes(r)) return `committee:${r}`;
@@ -50,7 +50,7 @@ export function normalizeAuthorityRole(role: string): string {
   if ((SYSTEM_ROLE_CODES as readonly string[]).includes(r)) return `system:${r}`;
   return r;
 }
-export function authorityRoleKnown(role: string): boolean {
+function authorityRoleKnown(role: string): boolean {
   const r = normalizeAuthorityRole(role);
   if (r.startsWith("committee:")) return (COMMITTEE_MEMBER_ROLES as readonly string[]).includes(r.slice(10));
   if (r.startsWith("system:")) return (SYSTEM_ROLE_CODES as readonly string[]).includes(r.slice(7));

@@ -22,9 +22,6 @@ export async function readVendorKeyPem(
   door: DbDoorService,
   config: AppConfig | undefined,
 ): Promise<string | null> {
-  const doorRows = await door.queryRows<{ ok: boolean }[]>`
-    SELECT to_regprocedure('public.activation_setting_json(text)') IS NOT NULL AS ok`;
-  if (!doorRows[0]?.ok) return null;
   const rows = await door.queryRows<
     { j: { value?: { enabled?: unknown; public_key_enc?: unknown; public_key_pem?: unknown } } }[]>(
     Prisma.sql`SELECT activation_setting_json('license.vendor_key'::text) AS j`);
