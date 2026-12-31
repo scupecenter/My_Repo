@@ -27,6 +27,7 @@ UPGRADE_DB=${UPGRADE_DB:-mig_both_upgrade}
 [[ -n ${PREVIOUS_MIGRATIONS_DIR:-} && -d $PREVIOUS_MIGRATIONS_DIR ]] || {
   echo "PREVIOUS_MIGRATIONS_DIR must name the previous release migrations folder" >&2; exit 2; }
 [[ -d $MIGRATIONS_DIR ]] || { echo "no migrations at $MIGRATIONS_DIR" >&2; exit 2; }
+CURRENT_MIGRATIONS_DIR=$MIGRATIONS_DIR
 for db in "$FRESH_DB" "$UPGRADE_DB"; do
   [[ $db =~ ^[A-Za-z0-9_]+$ ]] || { echo "unsafe database name: $db" >&2; exit 2; }
 done
@@ -61,7 +62,7 @@ for db in "$FRESH_DB" "$UPGRADE_DB"; do
 done
 
 echo "fresh: all current migrations on $FRESH_DB"
-apply_via_lib "$FRESH_DB" "$MIGRATIONS_DIR"
+apply_via_lib "$FRESH_DB" "$CURRENT_MIGRATIONS_DIR"
 apply_grants "$FRESH_DB"
 
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
@@ -77,7 +78,7 @@ echo "upgrade: $(wc -l < "$TMP/previous.txt") previous migrations, then the new 
 # corrections from the current tree onto a copy of the previous tree.
 cp -a "$PREVIOUS_MIGRATIONS_DIR" "$TMP/previous-overlay"
 while IFS= read -r name; do
-  cur="$MIGRATIONS_DIR/$name/migration.sql"
+  cur="$CURRENT_MIGRATIONS_DIR/$name/migration.sql"
   prev="$TMP/previous-overlay/$name/migration.sql"
   [[ -f $cur && -f $prev ]] || continue
   old_sum=$(sha256sum "$prev" | cut -d' ' -f1)
@@ -92,7 +93,7 @@ apply_via_lib "$UPGRADE_DB" "$TMP/previous-overlay"
 # Second run is the real customer upgrade: tracking skips applied names and
 # checksum verification stops on any edited applied file outside the exact
 # allowlist in migration-checksums.sh.
-apply_via_lib "$UPGRADE_DB" "$MIGRATIONS_DIR"
+apply_via_lib "$UPGRADE_DB" "$CURRENT_MIGRATIONS_DIR"
 apply_grants "$UPGRADE_DB"
 
 normalise() { # db -> normalised schema-only dump on stdout
