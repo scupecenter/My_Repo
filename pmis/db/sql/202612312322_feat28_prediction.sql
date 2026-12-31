@@ -71,6 +71,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: model registry door, audited; enable needs back-test.
 DECLARE v_id uuid; v_status text := coalesce(p ->> 'status','draft');
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ml_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF v_status = 'enabled' AND NOT EXISTS (
@@ -103,6 +108,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: back-test evidence door, audited.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ml_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.ml_backtest_cases
@@ -128,6 +138,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   v_cases bigint; v_mae numeric; v_base numeric; v_min int;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ml_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   v_min := coalesce((public.ml_cfg() ->> 'min_backtest_cases')::int, 20);
@@ -159,6 +174,11 @@ DECLARE
   v_z numeric := coalesce((p ->> 'intercept')::numeric, -2);
   v_score numeric; v_band text; v_reasons jsonb; v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ml_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO v_model FROM public.ml_models
@@ -205,6 +225,11 @@ RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: human decision door, audited.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ml_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_decision NOT IN ('accepted','dismissed') THEN
@@ -245,7 +270,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -268,6 +293,9 @@ ON CONFLICT (key) DO NOTHING;
 DO $$ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['ml_cfg()','ml_gate(boolean)','ml_model_save(jsonb,text)','ml_backtest_case_save(jsonb,text)','ml_backtest_run(text,text)','ml_score_run(jsonb,text)','ml_score_decide(uuid,text,text)','ml_dashboard_json()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN

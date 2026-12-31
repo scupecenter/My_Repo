@@ -47,3 +47,47 @@ describe('FEAT-28 prediction', () => {
     ]) expect(sql).toContain(needle);
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('FEAT-28 execution proof as sham_app', () => {
+  it('ml model save when enabled, dashboard, direct empty, anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      await execDb.query(`UPDATE settings SET value = value || '{"enabled":true}'::jsonb WHERE key = 'ai.prediction'`);
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.ml_model_save($1::jsonb, 'feat28 exec test') AS j`,
+        [JSON.stringify({"code": "EXEC-ML-1", "version": 1, "kind": "failure", "status": "draft"})])).rows[0].j);
+      expect(JSON.stringify(saved)).toContain('EXEC-ML-1');
+      const dash = await asApp(async () => (await execDb.query(`SELECT public.ml_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('EXEC-ML-1');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.ml_models WHERE id = $1`, [saved.id])).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      const anon = await asApp(async () => (await execDb.query(`SELECT public.ml_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(anon)).not.toContain('EXEC-ML-1');
+      await expectRefused(() => execDb.query(
+        `SELECT public.ml_model_save($1::jsonb, 'feat28 anon')`,
+        [JSON.stringify({"code": "EXEC-ML-1", "version": 1, "kind": "failure", "status": "draft"})]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
