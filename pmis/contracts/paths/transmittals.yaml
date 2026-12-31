@@ -1,0 +1,25 @@
+# arc20-order: 2683
+  /transmittals:
+    post:
+      operationId: createTransmittal
+      summary: FEAT-17 send a transmittal of files and revisions to parties
+      responses:
+        '200': { description: Transmittal with items and receipts. }
+# arc20-order: 2684
+  /transmittals/{id}/send:
+    post:
+      operationId: sendTransmittal
+      summary: FEAT-17 send or resend a transmittal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Sent transmittal. }
+# arc20-order: 2685
+  /transmittals/{id}/acknowledge:
+    post:
+      operationId: acknowledgeTransmittal
+      summary: FEAT-17 party confirms receipt of the revision
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Transmittal with receipt answer. }

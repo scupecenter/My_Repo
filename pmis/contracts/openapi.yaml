@@ -76717,6 +76717,59 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /documents/register:
+    get:
+      operationId: getDrawingRegister
+      summary: FEAT-17 drawing register latest approved only, transmittals, RFIs and KPI
+      parameters:
+        - { name: site, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: latest_only, in: query, required: false, schema: { type: boolean } }
+      responses:
+        '200': { description: Drawing register. }
+  /documents/{id}/revise:
+    post:
+      operationId: reviseDrawing
+      summary: FEAT-17 set revision letter, suitability, discipline and originator
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Revised drawing with superseded flag and QR check. }
+  /documents/{id}/issue:
+    post:
+      operationId: issueDrawing
+      summary: FEAT-17 approve and issue; open RFI blocks for construction; older holders get a transmittal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Issued drawing and automatic transmittal. }
+  /transmittals:
+    post:
+      operationId: createTransmittal
+      summary: FEAT-17 send a transmittal of files and revisions to parties
+      responses:
+        '200': { description: Transmittal with items and receipts. }
+  /transmittals/{id}/send:
+    post:
+      operationId: sendTransmittal
+      summary: FEAT-17 send or resend a transmittal
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Sent transmittal. }
+  /transmittals/{id}/acknowledge:
+    post:
+      operationId: acknowledgeTransmittal
+      summary: FEAT-17 party confirms receipt of the revision
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Transmittal with receipt answer. }
+  /documents/rfis:
+    post:
+      operationId: saveDrawingRfi
+      summary: FEAT-17 raise or close an RFI on a drawing
+      responses:
+        '200': { description: Saved RFI. }
 components:
   securitySchemes:
     cookieAuth:

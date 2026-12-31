@@ -10,6 +10,7 @@ import { useDocuments } from '@/api/documents';
 import { allArchiveRows, archiveZip, useArchive, useArchiveRows, useArchiveSetting, type ArchiveQuery, type LibraryArchiveRow } from '@/api/library';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import { LibraryTabs } from './LibraryTabs';
+import { ControlledDrawingsPanel } from '@/components/ControlledDrawingsPanel'; // FEAT-17
 import { LegalHoldAction } from './LegalHoldAction';
 import { useMe } from '@/api/hooks';
 import { PageHeader } from '@/components/PageHeader';
@@ -35,6 +36,7 @@ export function LibraryArchive() {
       <PageHeader title={t('lib.archive_title')} subtitle={t('lib.archive_sub')} settings="library_archive" context={q.data?.can_configure ? (
         <span className="ms-auto"><Link className="btn px-2 py-1 text-xs" to="/admin/settings/documents/archive" data-testid="lib-archive-settings">{t('lib.link_archive')}</Link></span>) : undefined} />
       <LibraryTabs />
+      <ControlledDrawingsPanel />
       {!q.data ? <QueryFallback queries={[q]} /> : !q.data.groups.length ? <EmptyState testid="lib-archive-empty" title={t('lib.no_cards')} /> : (
         <div className="space-y-5">
           {q.data.groups.map((g) => (
