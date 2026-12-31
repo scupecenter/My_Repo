@@ -15906,7 +15906,14 @@
     "failing": "Failing",
     "never_used": "Never used",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "setting_key": "Setting",
+    "current": "Current",
+    "target": "After apply",
+    "check": "Prerequisite check",
+    "check_ok": "Ready",
+    "check_blocked": "Blocked",
+    "manual_keys": "Manual keys (not in any pack)"
   },
   "pmoType": {
     "title": "PMO type",
