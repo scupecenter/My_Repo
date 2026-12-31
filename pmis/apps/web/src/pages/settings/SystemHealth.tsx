@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { useHealthCheckSettings, useSaveHealthCheckSettings, useReleaseSigningSettings, useSaveReleaseSigningSettings, type HealthCheckSettings, type ReleaseSigningSettings } from '@/api/settingsCoverage';
 import { Tip } from '@/components/Tip';
+import { PrCarrierPanel } from '@/components/PrCarrierPanel';
 import { fmtDateTime } from '@/lib/time';
 import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
@@ -31,6 +32,7 @@ export function SystemHealth() {
   const refresh = () => { void health.refetch(); void mail.refetch(); void jobs.refetch(); void deps.refetch(); void alerts.refetch(); };
   const checks = ['database', 'mail', 'integrity', 'jobs'] as const;
   return (
+    <>
     <section className="card space-y-4 p-4" data-testid="page-system-health">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -94,6 +96,8 @@ export function SystemHealth() {
       <HealthCheckSettingsSlice />
       <ReleaseSigningSlice />
     </section>
+    <PrCarrierPanel />
+    </>
   );
 }
 

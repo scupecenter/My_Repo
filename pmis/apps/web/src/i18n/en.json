@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "mrg01": {"title": "PR carrier plan", "note": "Classify open PRs, one carrier per feature, areas ordered O&M, connectors, automation, warehouse/procurement, reports, registers, UI. On-main and preservation copies close only with owner approval and a content check; dependency updates merge as one batch; no new feature PR outside a carrier.", "rows": "Measured PR-state rows (JSON)", "preview": "Preview plan", "save": "Save plan", "done": "Plan saved.", "runs": "Saved plan runs: {{n}}", "summary": "{{total}} open PRs project to {{projected}} ({{carriers}} carriers); {{approvals}} closes need owner approval."}
 }
