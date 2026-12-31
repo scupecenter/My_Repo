@@ -50,6 +50,21 @@ export const useWorkOrderSummary = () =>
   useQuery({ queryKey: ['work-order-summary'], retry: false, staleTime: 30_000,
     queryFn: () => api.get<WorkOrderSummary>('/registers/corrective_work_orders/summary') });
 
+/** DOM-31: training need list above the Staff Competencies register. */
+export interface TrainingNeed {
+  record_id: string; competency: string | null; competency_level: string | null;
+  expiry_date: string; days_left: number;
+  holder_user: string | null; holder_name: string | null;
+  manager_user: string | null; manager_name: string | null;
+}
+export interface TrainingNeeds {
+  items: TrainingNeed[];
+  summary: { total: number; expired: number; expiring_7: number; expiring_30: number; expiring_60: number; without_manager: number };
+}
+export const useTrainingNeeds = () =>
+  useQuery({ queryKey: ['training-needs'], retry: false, staleTime: 30_000,
+    queryFn: () => api.get<TrainingNeeds>('/registers/staff_competencies/training-needs') });
+
 export const useRegisterRecord = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-record', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecord>(`/registers/${key}/records/${id}`) });
 

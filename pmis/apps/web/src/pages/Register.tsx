@@ -24,7 +24,7 @@ import {
 import { AskAboutRecordButton } from '@/components/AskAboutRecord';
 import { RegisterRiskMatrix } from "@/components/RegisterRiskMatrix";
 import { InitiationDraftsPanel } from "@/components/InitiationDraftsPanel";
-import { NcrSummaryStrip, WorkOrderSummaryStrip } from "@/components/RegisterSummaryStrip"; // DOM-29
+import { NcrSummaryStrip, TrainingNeedsStrip, WorkOrderSummaryStrip } from "@/components/RegisterSummaryStrip"; // DOM-29/DOM-31
 import { useRagThresholds } from "@/api/ragThresholds";
 import { ragContext } from "@/lib/rag";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -1829,6 +1829,7 @@ export function RegisterPage({ registerKey }: { registerKey?: string } = {}) {
   return (<>
     {key === "quality" ? <div className="mx-auto max-w-5xl p-4 pb-0"><NcrSummaryStrip /></div> : null}
     {key === "corrective_work_orders" ? <div className="mx-auto max-w-5xl p-4 pb-0"><WorkOrderSummaryStrip /></div> : null}
+    {key === "staff_competencies" ? <div className="mx-auto max-w-5xl p-4 pb-0"><TrainingNeedsStrip /></div> : null}
     <RegisterList key={key} def={def} />
     {key === "quality" ? (
       <div className="mx-auto max-w-5xl p-4">

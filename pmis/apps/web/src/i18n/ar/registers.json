@@ -153,6 +153,14 @@
     "wo_sla_breached": "خرق SLA",
     "wo_esar_pending": "ESAR معلق",
     "wo_performance_low": "أداء منخفض",
-    "wo_open_register": "فتح أوامر العمل التصحيحية"
+    "wo_open_register": "فتح أوامر العمل التصحيحية",
+    "training_title": "الاحتياجات التدريبية (كفاءات منتهية / قاربت الانتهاء)",
+    "training_expired": "منتهية",
+    "training_7": "خلال 7 أيام",
+    "training_30": "خلال 30 يومًا",
+    "training_60": "خلال 60 يومًا",
+    "training_none": "لا كفاءة تنتهي خلال 60 يومًا.",
+    "training_days_left": "متبقٍ {{days}} يوم",
+    "training_manager": "المدير"
   }
 }

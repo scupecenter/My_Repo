@@ -76814,6 +76814,15 @@ paths:
       summary: Set the reorder level of an item at one location (DOM-23)
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
       responses: {'200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Unprocessable'}}
+  /registers/staff_competencies/training-needs:
+    get:
+      tags: [registers]
+      operationId: competencyTrainingNeeds
+      summary: DOM-31 training need list - expired and expiring staff competencies with holder and manager
+      responses:
+        '200': {description: Training needs with summary counts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     cookieAuth:

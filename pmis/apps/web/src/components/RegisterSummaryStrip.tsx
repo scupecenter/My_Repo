@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useNcrReport, useWorkOrderSummary } from '@/api/registers';
+import { useNcrReport, useTrainingNeeds, useWorkOrderSummary } from '@/api/registers';
 
 /**
  * DOM-29: the NCR report and the corrective work order summary were
@@ -116,5 +116,37 @@ export function QualityDashboardCards() {
         </section>
       )}
     </div>
+  );
+}
+
+/** DOM-31: training need list above the Staff Competencies register. */
+export function TrainingNeedsStrip() {
+  const { t } = useTranslation();
+  const q = useTrainingNeeds();
+  if (!q.data) return null;
+  const d = q.data;
+  return (
+    <section className="card space-y-2 p-3" data-testid="training-needs-strip" aria-label={t('registers.training_title')}>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+        <b>{t('registers.training_title')}</b>
+        <Stat label={t('registers.training_expired')} value={d.summary.expired} testid="training-expired" />
+        <Stat label={t('registers.training_7')} value={d.summary.expiring_7} testid="training-7" />
+        <Stat label={t('registers.training_30')} value={d.summary.expiring_30} testid="training-30" />
+        <Stat label={t('registers.training_60')} value={d.summary.expiring_60} testid="training-60" />
+      </div>
+      {d.items.length === 0
+        ? <p className="text-sm text-mute" data-testid="training-none">{t('registers.training_none')}</p>
+        : (
+          <ul className="list-disc ps-5 text-sm" data-testid="training-needs-list">
+            {d.items.slice(0, 20).map((i) => (
+              <li key={i.record_id}>
+                <b>{i.competency ?? ''}</b> — {i.holder_name ?? ''} · {i.expiry_date} ·{' '}
+                {t('registers.training_days_left', { days: i.days_left })}
+                {i.manager_name ? ` · ${t('registers.training_manager')}: ${i.manager_name}` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+    </section>
   );
 }

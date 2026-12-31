@@ -32,6 +32,7 @@ import {
   type InitiationQualityPlan, type NcrReportRow,
 } from './initiation-quality.rules';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
+import { trainingNeedsSummary, type TrainingNeed } from './competency.rules';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceControlsService } from '../finance-hub/finance-controls.service';
 import { WorkflowService } from '../workflow/workflow.service';
@@ -296,6 +297,18 @@ export class RegistersService {
     const ruleRows = await this.db.tx.$queryRaw<{ rules: unknown }[]>(Prisma.sql`
       SELECT rules FROM register_definitions WHERE register_key = 'corrective_work_orders'`);
     return { ...workOrderSummary(rows.map((r) => r.data ?? {}), new Date().toISOString().slice(0, 10), workOrderSettings(ruleRows[0]?.rules)) };
+  }
+
+  /** DOM-31: training need list under the caller's staff_competencies
+   * view scope; the definer door applies region visibility per record. */
+  async trainingNeeds(auth: AuthContext): Promise<Record<string, unknown>> {
+    void auth;
+    const def = await this.definition('staff_competencies');
+    await this.access.requireRegions(def.module_key, 'view');
+    const rows = await this.db.tx.$queryRaw<{ r: { items: TrainingNeed[] } }[]>(Prisma.sql`
+      SELECT competency_training_needs_json(60) AS r`);
+    const items = rows[0]?.r.items ?? [];
+    return { items, summary: trainingNeedsSummary(items) };
   }
 
   async workOrderAiDraft(auth: AuthContext, id: string): Promise<Record<string, unknown>> {
