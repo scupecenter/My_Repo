@@ -169,7 +169,7 @@ export class ArchitectureOpsService extends TickingJobService {
     await this.requireAdmin();
     const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_cursor_json() AS r`);
     const config = ((await this.setting('security.siem_export')) ?? { enabled: false }) as Json;
-    const tokenRows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`).catch(() => []);
+    const tokenRows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`);
     const cursor = (rows[0]?.r ?? {}) as { items?: Json[] };
     const now = Date.now();
     return {
@@ -181,7 +181,7 @@ export class ArchitectureOpsService extends TickingJobService {
   }
 
   private async siemToken(): Promise<string | null> {
-    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`).catch(() => []);
+    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`);
     const enc = rows[0]?.r?.secret_enc;
     if (typeof enc !== 'string' || enc === '') return null;
     const key = parseEncKey(this.config.totpEncKey ?? '');

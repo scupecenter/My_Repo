@@ -55076,12 +55076,12 @@ export interface paths {
         };
         /**
          * SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
-         * @description SIEM export configuration and cursor (System Admin only) (ARC-15, 999645)
+         * @description CON-11 screen state: preset custom|splunk_hec|elastic|qradar_syslog|arcsight_syslog, transport, format, endpoint, header_name, ca_pem, streams, has_token (sealed, write-only), cursor with lag_seconds and last_error.
          */
         get: operations["getSiemExport"];
         /**
          * Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
-         * @description Save SIEM export configuration (System Admin, reason, step-up) (ARC-15, 999645)
+         * @description CON-11: save preset/transport/format/endpoint/header_name/ca_pem/streams; token sealed write-only, clear_token removes it; cursor advances only after receiver acceptance.
          */
         put: operations["setSiemExport"];
         post?: never;
