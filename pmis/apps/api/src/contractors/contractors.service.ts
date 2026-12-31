@@ -189,5 +189,30 @@ export class ContractorsService {
         ${String(reason)}::text) AS j`);
     return r[0]?.j;
   }
-}
 
+  // ---- DOM-25: RFQ invites, sealed bids, two-person opening, PO, match ----
+  async tenderDom25(auth: AuthContext, tenderId: string, fn: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    const p = JSON.stringify({ tender_id: tenderId, ...payload });
+    const sql = fn === 'tender_invite'
+      ? Prisma.sql`SELECT tender_invite(${p}::jsonb, ${String(reason)}::text) AS j`
+      : fn === 'tender_bid_submit'
+        ? Prisma.sql`SELECT tender_bid_submit(${p}::jsonb, ${String(reason)}::text) AS j`
+        : fn === 'tender_bids_open'
+          ? Prisma.sql`SELECT tender_bids_open(${p}::jsonb, ${String(reason)}::text) AS j`
+          : fn === 'tender_po_draft_create'
+            ? Prisma.sql`SELECT tender_po_draft_create(${p}::jsonb, ${String(reason)}::text) AS j`
+            : Prisma.sql`SELECT tender_three_way_match(${p}::jsonb, ${String(reason)}::text) AS j`;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
+    return r[0]?.j;
+  }
+  async tenderBidCompare(auth: AuthContext, tenderId: string) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT tender_bid_compare(${tenderId}::uuid) AS j`);
+    return r[0]?.j;
+  }
+}

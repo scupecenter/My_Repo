@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
+import { TenderBidsPanel } from '@/components/TenderBidsPanel'; // DOM-25
 
 interface Dashboard {
   qualifications: Array<Record<string, unknown>>;
@@ -106,6 +107,7 @@ export function TenderingPanel() {
           ))}
         </ul>
       </div>
+      <TenderBidsPanel />
     </section>
   );
 }

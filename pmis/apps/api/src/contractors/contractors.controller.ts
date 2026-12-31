@@ -82,4 +82,29 @@ export class ContractorsController {
   tenderAward(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.tenderAward(auth, id, body);
   }
+  // DOM-25 RFQ, sealed bids, two-person opening, PO draft, 3-way match
+  @Post('tenders/:id/invites') @HttpCode(200)
+  tenderInvite(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.tenderDom25(auth, id, 'tender_invite', body);
+  }
+  @Post('tenders/:id/bids') @HttpCode(200)
+  tenderBid(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.tenderDom25(auth, id, 'tender_bid_submit', body);
+  }
+  @Post('tenders/:id/bids/open') @HttpCode(200)
+  tenderBidsOpen(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.tenderDom25(auth, id, 'tender_bids_open', body);
+  }
+  @Get('tenders/:id/bids/compare')
+  tenderBidCompare(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.svc.tenderBidCompare(auth, id);
+  }
+  @Post('tenders/:id/po-draft') @HttpCode(200)
+  tenderPoDraft(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.tenderDom25(auth, id, 'tender_po_draft_create', body);
+  }
+  @Post('tenders/:id/three-way-match') @HttpCode(200)
+  tenderMatch(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.tenderDom25(auth, id, 'tender_three_way_match', body);
+  }
 }

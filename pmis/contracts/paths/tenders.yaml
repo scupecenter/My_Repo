@@ -1,0 +1,56 @@
+# DOM-25 RFQ, bids, comparison and award (202612312605)
+  /tenders/{id}/invites:
+    post:
+      tags: [procurement]
+      operationId: inviteTenderBidder
+      summary: Invite a party to bid by portal or manually with a closing date
+      responses:
+        '200': { description: Invitation. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+  /tenders/{id}/bids:
+    post:
+      tags: [procurement]
+      operationId: submitTenderBid
+      summary: Submit a sealed bid with BOQ lines linked to contract_boq
+      responses:
+        '200': { description: Sealed bid. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+  /tenders/{id}/bids/open:
+    post:
+      tags: [procurement]
+      operationId: openTenderBids
+      summary: Open bids with two different persons after the closing date
+      responses:
+        '200': { description: Opened count. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+        '422': { description: Two persons and closing date required. }
+  /tenders/{id}/bids/compare:
+    get:
+      tags: [procurement]
+      operationId: compareTenderBids
+      summary: Comparison grid by BOQ line, lowest and outlier marks, scores, scorecard
+      responses:
+        '200': { description: Comparison; sealed bids show no prices. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+  /tenders/{id}/po-draft:
+    post:
+      tags: [procurement]
+      operationId: createTenderPoDraft
+      summary: Award PO draft with supplier amount currency contract dates BOQ prices
+      responses:
+        '200': { description: PO draft. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+  /tenders/{id}/three-way-match:
+    post:
+      tags: [procurement]
+      operationId: tenderThreeWayMatch
+      summary: Order receipt invoice match within tolerance; over-billed refused
+      responses:
+        '200': { description: Match status. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
