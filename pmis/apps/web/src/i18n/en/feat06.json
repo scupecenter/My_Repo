@@ -1,1 +1,22 @@
-{"title": "Budget, commitments and cash forecast", "help": "Versioned budget by period, CAPEX/OPEX, programme and site. PO approval creates a commitment; block mode refuses a PO over the remaining amount.", "group_by": "Group by", "by_period": "By period", "by_site": "By site", "by_project": "By project", "by_programme": "By programme", "group": "Group", "budget": "Budget", "commitment": "Commitment", "actual": "Actual", "forecast": "Forecast", "remaining": "Remaining", "submit": "Submit", "approve": "Approve", "import_help": "Excel import (period, CAPEX/OPEX, category, amount, currency)", "import": "Import lines", "forecast_lines": "Cash forecast lines"}
+{
+  "feat06": {
+    "title": "Budget, commitments and cash forecast",
+    "help": "Versioned budget by period, CAPEX/OPEX, programme and site. PO approval creates a commitment; block mode refuses a PO over the remaining amount.",
+    "group_by": "Group by",
+    "by_period": "By period",
+    "by_site": "By site",
+    "by_project": "By project",
+    "by_programme": "By programme",
+    "group": "Group",
+    "budget": "Budget",
+    "commitment": "Commitment",
+    "actual": "Actual",
+    "forecast": "Forecast",
+    "remaining": "Remaining",
+    "submit": "Submit",
+    "approve": "Approve",
+    "import_help": "Excel import (period, CAPEX/OPEX, category, amount, currency)",
+    "import": "Import lines",
+    "forecast_lines": "Cash forecast lines"
+  }
+}
