@@ -49,6 +49,16 @@ describe('DOM-28 incident investigation, CAPA and HSE indicators', () => {
       expect(sql).toContain(s);
     }
   });
+
+  it('stop-work task pause is never swallowed: failure recorded and returned', () => {
+    expect(sql).not.toMatch(/EXCEPTION WHEN others THEN\s+NULL/i);
+    for (const s of [
+      'GET STACKED DIAGNOSTICS', 'RETURNED_SQLSTATE', 'MESSAGE_TEXT',
+      'task_pause_status', 'task_pause_error', 'no_status_column',
+    ]) {
+      expect(sql).toContain(s);
+    }
+  });
 });
 
 // ---- execution proof as sham_app (real doors, rolled back) ----
@@ -88,6 +98,26 @@ describe('DOM-28 execution proof as sham_app', () => {
       await expectRefused(() => execDb.query(
         `SELECT public.hse_indicators_compute($1::jsonb, 'dom28 anon')`,
         [JSON.stringify({ period: '2099-02' })]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+  it('ptw_stop_work as sham_app records a failed task pause, link preserved', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const missingTask = '00000000-0000-4000-8000-000000000028';
+      const r = await asApp(async () => (await execDb.query(
+        `SELECT public.ptw_stop_work($1::jsonb, 'dom28 stop-work exec') AS j`,
+        [JSON.stringify({ ptw_ref: 'DOM28-EXEC-PTW', task_id: missingTask })])).rows[0].j);
+      expect(r.status).toBe('paused');
+      expect(r.task_pause_status).toBe('failed');
+      expect(String(r.task_pause_error)).toContain('not found');
+      const link = (await execDb.query(
+        `SELECT status, task_pause_status, task_pause_error
+           FROM public.ptw_stop_work_links WHERE ptw_ref = 'DOM28-EXEC-PTW'`)).rows[0];
+      expect(link.status).toBe('paused');
+      expect(link.task_pause_status).toBe('failed');
+      expect(String(link.task_pause_error)).toContain('not found');
     } finally { await execDb.query('ROLLBACK'); }
   });
 

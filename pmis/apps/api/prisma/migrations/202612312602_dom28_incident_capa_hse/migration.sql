@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS public.ptw_stop_work_links (
   reason text NOT NULL,
   status text NOT NULL DEFAULT 'paused'
     CHECK (status IN ('paused','resumed')),
+  task_pause_status text NOT NULL DEFAULT 'not_requested'
+    CHECK (task_pause_status IN
+      ('not_requested','paused','failed','no_status_column')),
+  task_pause_error text,
   created_by uuid, created_at timestamptz NOT NULL DEFAULT now(),
   resumed_at timestamptz,
   UNIQUE (ptw_ref, task_id));
@@ -185,27 +189,57 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- task and pauses it (the link row is the durable record; the task row
   -- is paused when the tasks table carries a status column).
 DECLARE v_id uuid; v_task uuid := nullif(p ->> 'task_id','')::uuid;
+        v_pause_status text := 'not_requested';
+        v_pause_error text; v_sqlstate text; v_n int;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.ptw_stop_work_links (ptw_ref, task_id, reason, created_by)
   VALUES (p ->> 'ptw_ref', v_task, p_reason, public.app_actor())
   ON CONFLICT (ptw_ref, task_id) DO UPDATE
-    SET status = 'paused', reason = EXCLUDED.reason, resumed_at = NULL
+    SET status = 'paused', reason = EXCLUDED.reason, resumed_at = NULL,
+        task_pause_status = 'not_requested', task_pause_error = NULL
   RETURNING id INTO v_id;
-  IF v_task IS NOT NULL AND to_regclass('public.tasks') IS NOT NULL
-     AND EXISTS (SELECT 1 FROM information_schema.columns
-                  WHERE table_schema = 'public' AND table_name = 'tasks'
-                    AND column_name = 'status') THEN
-    BEGIN
-      EXECUTE 'UPDATE public.tasks SET status = ''paused'' WHERE id = $1'
-        USING v_task;
-    EXCEPTION WHEN others THEN
-      NULL; -- link row above remains the stop-work record
-    END;
+  IF v_task IS NOT NULL THEN
+    IF to_regclass('public.tasks') IS NOT NULL
+       AND EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'tasks'
+                      AND column_name = 'status') THEN
+      BEGIN
+        EXECUTE 'UPDATE public.tasks SET status = ''paused'' WHERE id = $1'
+          USING v_task;
+        GET DIAGNOSTICS v_n = ROW_COUNT;
+        IF v_n = 0 THEN
+          v_pause_status := 'failed';
+          v_pause_error := 'task ' || v_task::text
+            || ' not found; stop-work link recorded, task not paused';
+        ELSE
+          v_pause_status := 'paused';
+        END IF;
+      EXCEPTION WHEN OTHERS THEN
+        -- Never swallowed: the failure is recorded on the stop-work link
+        -- row below and returned to the caller; the link row itself is
+        -- the durable stop-work record and is not rolled back.
+        GET STACKED DIAGNOSTICS
+          v_sqlstate = RETURNED_SQLSTATE, v_pause_error = MESSAGE_TEXT;
+        v_pause_status := 'failed';
+        v_pause_error := 'task pause failed [' || v_sqlstate || ']: '
+          || v_pause_error;
+      END;
+    ELSE
+      v_pause_status := 'no_status_column';
+      v_pause_error := 'public.tasks has no status column; '
+        || 'stop-work link recorded, task not paused';
+    END IF;
+    UPDATE public.ptw_stop_work_links
+       SET task_pause_status = v_pause_status,
+           task_pause_error = v_pause_error
+     WHERE id = v_id;
   END IF;
   RETURN jsonb_build_object('id', v_id, 'ptw_ref', p ->> 'ptw_ref',
-    'task_id', v_task, 'status', 'paused');
+    'task_id', v_task, 'status', 'paused',
+    'task_pause_status', v_pause_status,
+    'task_pause_error', v_pause_error);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.hse_incident_dashboard_json()
