@@ -38,6 +38,12 @@ export class ArchitectureOpsController {
     return this.svc.saveSiem(auth, body);
   }
 
+  @Post('settings/siem-export/replay')
+  @HttpCode(200)
+  siemReplay(@Auth() auth: AuthContext, @Body() body: unknown): Promise<Record<string, unknown>> {
+    return this.svc.siemReplay(auth, body);
+  }
+
   @Post('settings/siem-export/test')
   @HttpCode(200)
   siemTest(@Auth() auth: AuthContext): Promise<Record<string, unknown>> { return this.svc.siemTest(auth); }

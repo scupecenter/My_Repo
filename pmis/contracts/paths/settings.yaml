@@ -20247,3 +20247,29 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /settings/siem-export/replay:
+    post:
+      tags: [settings]
+      operationId: replaySiemExport
+      summary: Replay one SIEM stream from an event id (System Admin, reason, step-up) (CORE-09)
+      description: "Rewinds the stream cursor so events from from_id are resent on the next 30 second drain; audited as siem_export.replay. Streams are disjoint: sign_in and security read security_log, audit and admin read audit_log split by the admin class; min_severity filters in siem_events_json and lag_alert_seconds raises the siem_lag admin alert."
+      x-step-up: true
+      x-db-path: siem_cursor_replay
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [stream, from_id, reason]
+              properties:
+                stream: {type: string, enum: [audit, security, sign_in, admin]}
+                from_id: {type: integer, minimum: 1}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200': {description: Cursor rewound and current SIEM state., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
-import { useSaveSiem, useSiemState, useSiemTest } from '@/api/siemGithub';
+import { useSaveSiem, useSiemReplay, useSiemState, useSiemTest } from '@/api/siemGithub';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
@@ -16,6 +16,8 @@ export function SiemExportSettings() {
   const q = useSiemState();
   const save = useSaveSiem();
   const test = useSiemTest();
+  const replay = useSiemReplay();
+  const [replayFrom, setReplayFrom] = useState('');
   const [form, setForm] = useState<Record<string, string>>({});
   const [streams, setStreams] = useState<string[] | null>(null);
   const [reason, setReason] = useState('');
@@ -110,11 +112,23 @@ export function SiemExportSettings() {
           })}>{t('con11.test')}</button>
       </div>
       <div className="space-y-1 text-sm" data-testid="siem-cursor">
+        <label className="block text-sm">{t('con11.replay_from')}
+          <input className="input ms-2 w-32" data-testid="siem-replay-from" inputMode="numeric"
+            value={replayFrom} onChange={(e) => setReplayFrom(e.target.value)} />
+        </label>
         {(q.data.cursor.items ?? []).map((c) => (
           <p key={c.stream}>
             {t(`con11.stream_${c.stream}`)} · {t('con11.cursor')} {c.last_id}
             {' · '}{t('con11.lag')} {c.lag_seconds === null || c.lag_seconds === undefined ? '—' : `${c.lag_seconds}s`}
             {c.last_error ? ` · ${t('con11.last_error')}: ${c.last_error}` : ''}
+            <button className="btn ms-2" data-testid={`siem-replay-${c.stream}`}
+              disabled={replay.isPending || reason.trim().length < 3}
+              onClick={() => replay.mutate(
+                { stream: c.stream, from_id: Number(replayFrom) || Math.max(1, c.last_id), reason },
+                { onError: (e) => toast(e.problem.detail ?? e.problem.code),
+                  onSuccess: () => toast(t('con11.replay_done')) })}>
+              {t('con11.replay')}
+            </button>
           </p>
         ))}
       </div>
