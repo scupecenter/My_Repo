@@ -91925,6 +91925,7 @@ components:
         data: { type: object, additionalProperties: true, description: 'Base fields keyed by `RegisterField.code`.' }
         refs: { $ref: '#/components/schemas/RecordRefs' }
         custom: { $ref: '#/components/schemas/CustomValues' }
+        origin: { type: object, additionalProperties: true, description: 'LINK-02 provenance of a generated record ({automation|link_rule|wh_auto: {...}}); empty for a manual record. Read only, never a custom field.' }
         external_party: { $ref: '#/components/schemas/ExternalPartyRef' }
         return_count: { type: integer }
         last_return_note: { type: [string, 'null'] }
