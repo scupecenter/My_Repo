@@ -26,6 +26,9 @@ RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE path_cfg jsonb;
 BEGIN
+  -- grant-gate: trigger-only internal function; it runs under the inserting
+  -- session and the admin door pmo_gate_execution_complete enforces its own
+  -- caller check, so a non-admin decision stays pending with the error recorded.
   SELECT value INTO path_cfg FROM public.settings WHERE key = 'pmo.path';
   IF coalesce((path_cfg -> 'gates' ->> 'kill_requires_manual_execution')::boolean, true) THEN
     RETURN NEW;

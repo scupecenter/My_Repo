@@ -151,6 +151,9 @@ DECLARE r record;
   recips uuid[]; new_recips uuid[]; n int := 0; already int := 0;
   title text; body text; exec_state text; admin_ids uuid[]; automation_error text;
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN
+    RAISE EXCEPTION 'pmo gate decision notify: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.pmo_stage_gate_decisions WHERE id = p_decision_id;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The gate decision does not exist.')); END IF;
   recips := public.pmo_gate_decision_recipients(p_decision_id);

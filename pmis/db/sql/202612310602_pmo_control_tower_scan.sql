@@ -12,6 +12,9 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE cfg jsonb; opened int := 0; resolved int := 0; escalated int := 0; r record;
   ack_hours int; esc_hours int; max_level int; recips uuid[];
 BEGIN
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN
+    RAISE EXCEPTION 'pmo control tower scan: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT (public.pmo_predictive_settings_json() -> 'settings') INTO cfg;
   IF NOT coalesce((cfg ->> 'enabled')::boolean, false) THEN
     RETURN jsonb_build_object('status', 'skipped', 'reason', 'predictive_control_off',
