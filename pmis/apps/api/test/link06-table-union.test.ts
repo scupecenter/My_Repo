@@ -29,11 +29,25 @@ describe('LINK-06 table union (202612311301)', () => {
   });
 
   it('drops only the main-only NOT NULLs carrier inserts cannot satisfy', () => {
-    for (const col of ['title_en', 'batch_code', 'acceptance_stage', 'owner_id', 'due_at',
+    // title_en is dropped directly (column-existence guarded); the handover /
+    // custody columns are dropped by the guarded loop over exactly these names.
+    expect(migration).toContain('ALTER COLUMN title_en DROP NOT NULL');
+    for (const col of ['batch_code', 'acceptance_stage', 'owner_id', 'due_at',
       'handover_batch_id', 'from_user_id', 'to_user_id', 'asset_ref']) {
-      expect(migration).toContain(`ALTER COLUMN ${col} DROP NOT NULL`);
+      expect(migration).toContain(`'${col}'`);
     }
+    expect(migration).toContain("format('ALTER TABLE public.%I ALTER COLUMN %I DROP NOT NULL', t, col)");
     expect(migration).not.toMatch(/DROP COLUMN/);
+  });
+
+  it('status CHECK replacement is keyed on the constrained column, never def text', () => {
+    // Postgres normalises status IN (...) to status = ANY (ARRAY[...]): a
+    // LIKE '%status%IN%' match would drop nothing and leave the narrow check
+    // rejecting carrier statuses beside the union check.
+    expect(migration).not.toContain("LIKE '%status%IN%'");
+    expect(migration).toContain("a.attname = 'status'");
+    expect(migration).toContain("to_regclass('public.handover_batches')");
+    expect(migration).toContain("to_regclass('public.custody_transfers')");
   });
 
   it('status CHECK is the union of both vocabularies', () => {

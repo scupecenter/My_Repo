@@ -28,9 +28,13 @@ DO $$ BEGIN
       ADD COLUMN IF NOT EXISTS runbook_ref text CHECK (runbook_ref IS NULL OR char_length(runbook_ref) <= 120),
       ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
     -- carrier inserts name_en, not title_en: title_en can no longer be NOT NULL
-    ALTER TABLE public.om_pm_plans ALTER COLUMN title_en DROP NOT NULL;
-    UPDATE public.om_pm_plans SET name_en = title_en WHERE name_en IS NULL AND title_en IS NOT NULL;
-    UPDATE public.om_pm_plans SET title_en = name_en WHERE title_en IS NULL AND name_en IS NOT NULL;
+    -- (only where the main-shaped column exists; a carrier-shaped table has none)
+    IF EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.om_pm_plans'::regclass
+               AND a.attname = 'title_en' AND NOT a.attisdropped) THEN
+      ALTER TABLE public.om_pm_plans ALTER COLUMN title_en DROP NOT NULL;
+      UPDATE public.om_pm_plans SET name_en = title_en WHERE name_en IS NULL AND title_en IS NOT NULL;
+      UPDATE public.om_pm_plans SET title_en = name_en WHERE title_en IS NULL AND name_en IS NOT NULL;
+    END IF;
   END IF;
 END $$;
 -- handover_batches: 29 carrier columns missing on main
@@ -109,42 +113,50 @@ ALTER TABLE public.custody_transfers
   ADD COLUMN IF NOT EXISTS recorded_by uuid REFERENCES public.users (id) ON DELETE RESTRICT;
 
 DO $$
-DECLARE c record;
+DECLARE c record; t text; col text;
 BEGIN
-  -- status vocabularies: main planned/ready/accepted/handed_over/rejected and
-  -- pending/accepted/rejected; carrier SUBMITTED_TO_OM/CONFIRMED/CANCELLED.
+  -- Status vocabularies become the union of both sides. Drop every CHECK that
+  -- constrains the status column itself, identified by the constrained column
+  -- (pg_attribute), never by matching the constraint definition text: Postgres
+  -- normalises `status IN (...)` to `status = ANY (ARRAY[...])`, so a text
+  -- match on 'IN' silently drops nothing and the narrow check would keep
+  -- rejecting carrier statuses next to the new union check. Other checks that
+  -- merely mention a *_status column (verification_status, dlp_status) are
+  -- not touched. to_regclass keeps this safe where a table does not exist yet.
   FOR c IN SELECT con.conname, con.conrelid::regclass AS tbl
              FROM pg_constraint con
+             JOIN pg_attribute a ON a.attrelid = con.conrelid
+                                AND a.attnum = ANY (con.conkey)
+                                AND a.attname = 'status'
             WHERE con.contype = 'c'
-              AND con.conrelid IN ('public.handover_batches'::regclass, 'public.custody_transfers'::regclass)
-              AND pg_get_constraintdef(con.oid) LIKE '%status%IN%'
+              AND con.conrelid IN (to_regclass('public.handover_batches'),
+                                   to_regclass('public.custody_transfers'))
   LOOP
     EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', c.tbl, c.conname);
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_class cl JOIN pg_namespace n ON n.oid=cl.relnamespace
-             WHERE n.nspname='public' AND cl.relname='handover_batches' AND cl.relkind IN ('r','p')) THEN
-    ALTER TABLE public.handover_batches
-      ALTER COLUMN project_id DROP NOT NULL,
-      ALTER COLUMN batch_code DROP NOT NULL,
-      ALTER COLUMN acceptance_stage DROP NOT NULL,
-      ALTER COLUMN owner_id DROP NOT NULL,
-      ALTER COLUMN due_at DROP NOT NULL;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='handover_batches_status_union_check') THEN
-      ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_status_union_check
-        CHECK (status IN ('planned','ready','accepted','handed_over','rejected','SUBMITTED_TO_OM','CONFIRMED','CANCELLED'));
+  -- Main-only NOT NULLs carrier inserts cannot satisfy, dropped only where
+  -- the column exists (a carrier-shaped table never had them).
+  FOREACH t IN ARRAY ARRAY['handover_batches', 'custody_transfers'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN
+      FOREACH col IN ARRAY (CASE t
+        WHEN 'handover_batches' THEN ARRAY['project_id','batch_code','acceptance_stage','owner_id','due_at']
+        ELSE ARRAY['handover_batch_id','project_id','from_user_id','to_user_id','asset_ref'] END) LOOP
+        IF EXISTS (SELECT 1 FROM pg_attribute a
+                    WHERE a.attrelid = to_regclass('public.' || t)
+                      AND a.attname = col AND NOT a.attisdropped) THEN
+          EXECUTE format('ALTER TABLE public.%I ALTER COLUMN %I DROP NOT NULL', t, col);
+        END IF;
+      END LOOP;
     END IF;
+  END LOOP;
+  IF to_regclass('public.handover_batches') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'handover_batches_status_union_check') THEN
+    ALTER TABLE public.handover_batches ADD CONSTRAINT handover_batches_status_union_check
+      CHECK (status IN ('planned','ready','accepted','handed_over','rejected','SUBMITTED_TO_OM','CONFIRMED','CANCELLED'));
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_class cl JOIN pg_namespace n ON n.oid=cl.relnamespace
-             WHERE n.nspname='public' AND cl.relname='custody_transfers' AND cl.relkind IN ('r','p')) THEN
-    ALTER TABLE public.custody_transfers
-      ALTER COLUMN handover_batch_id DROP NOT NULL,
-      ALTER COLUMN project_id DROP NOT NULL,
-      ALTER COLUMN from_user_id DROP NOT NULL,
-      ALTER COLUMN to_user_id DROP NOT NULL,
-      ALTER COLUMN asset_ref DROP NOT NULL;
-    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='custody_transfers_status_union_check') THEN
-      ALTER TABLE public.custody_transfers ADD CONSTRAINT custody_transfers_status_union_check
-        CHECK (status IN ('pending','accepted','rejected'));
-    END IF;
+  IF to_regclass('public.custody_transfers') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'custody_transfers_status_union_check') THEN
+    ALTER TABLE public.custody_transfers ADD CONSTRAINT custody_transfers_status_union_check
+      CHECK (status IN ('pending','accepted','rejected'));
   END IF;
 END $$;
