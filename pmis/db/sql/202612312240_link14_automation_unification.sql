@@ -73,6 +73,11 @@ RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE m boolean := coalesce(p_legacy,'{}'::jsonb) = coalesce(p_unified,'{}'::jsonb);
 BEGIN
+  -- grant-gate: signed actor or named job (event-bus drain) only.
+  IF NOT (public.app_is_seeding() OR public.app_actor() IS NOT NULL
+          OR public.app_ctx_get('job_name') IS NOT NULL) THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE='insufficient_privilege';
+  END IF;
   INSERT INTO public.automation_shadow_compare
     (occurrence_key, legacy_result, unified_result, matched)
   VALUES (p_occurrence, coalesce(p_legacy,'{}'::jsonb),
@@ -237,6 +242,10 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE legacy jsonb := '{}'::jsonb; src text; c bigint;
 BEGIN
+  -- grant-gate: System Admin screen/switch only.
+  IF NOT public.app_is_seeding() THEN
+    PERFORM public.calc_require_admin('admin.settings', false);
+  END IF;
   FOREACH src IN ARRAY ARRAY['alert_rules','link_triggers',
       'register_link_fills','automation_link_rules'] LOOP
     IF to_regclass('public.' || src) IS NOT NULL THEN

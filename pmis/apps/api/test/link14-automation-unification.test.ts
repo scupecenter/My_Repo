@@ -53,3 +53,48 @@ describe('LINK-14 automation unification', () => {
     expect(page).toContain('unification-panel');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('LINK-14 execution proof as sham_app', () => {
+  it('unification report/shadow/switch doors execute as sham_app admin; anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const matched = await asApp(async () => (await execDb.query(
+        `SELECT public.automation_shadow_record('exec-occ-1', '{"a":1}'::jsonb, '{"a":1}'::jsonb) AS j`)).rows[0].j);
+      expect(matched).toBe(true);
+      const report = await asApp(async () => (await execDb.query(
+        `SELECT public.automation_unification_report_json() AS j`)).rows[0].j);
+      expect(report.emit_door).toBe(true);
+      expect(report.shadow_compared).toBeGreaterThan(0);
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.automation_shadow_compare WHERE occurrence_key = 'exec-occ-1'`)).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.automation_unification_report_json()`), /admin|actor|privilege/i);
+      await expectRefused(() => execDb.query(
+        `SELECT public.automation_shadow_record('exec-occ-2', '{}'::jsonb, '{}'::jsonb)`), /permission denied|privilege/i);
+      await expectRefused(() => execDb.query(
+        `SELECT public.automation_unification_switch('kill', 'link14 anon')`), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
