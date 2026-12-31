@@ -1,0 +1,14 @@
+{
+  "feat08": {
+    "title": "Regulatory — spectrum and station licences",
+    "kpi_line": "Sites with valid licence {{sites}} · licences expiring in 90 days {{expiring}} · fees due {{fees}}",
+    "tab_spectrum": "Spectrum",
+    "tab_station": "Station licences",
+    "tab_emission": "Emission",
+    "tab_fees": "Fees",
+    "fee_drafts_create": "Create fee invoice drafts",
+    "site_id": "Site id (badge check)",
+    "valid": "Valid licence and emission assessment",
+    "missing": "Missing: {{records}}"
+  }
+}
