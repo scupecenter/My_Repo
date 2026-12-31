@@ -7,15 +7,15 @@ import { parseIfMatch } from "../common/etag";
 import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbDoorService } from "../platform/db-door";
-import { forecastExposure, portfolioHealth, resolveTowerConfig, towerSummary, type TowerConfig, type TowerException } from "./pmo-predictive.rules";
+import { forecastExposure, portfolioHealth, resolveTowerConfig, towerSummary, type TowerConfig, type TowerException } from "../common/pmo-predictive.rules";
 interface PredictiveSettings { enabled?: boolean; forecast_weeks: number; warn_slope_pct?: number; critical_slope_pct?: number;
-  health_weights: { spi: number; risk_exposure: number; overdue_responses: number; exceptions: number; freshness: number };
+  health_weights: { spi: number; cpi?: number; risk_exposure: number; overdue_responses: number; exceptions: number; freshness: number };
   control_tower?: Partial<TowerConfig>;
   [key: string]: unknown }
 const reason = z.string().trim().min(3).max(1000);
 const settingsBody = z.object({ reason, enabled: z.boolean(), forecast_weeks: z.number().int().min(1).max(26),
   warn_slope_pct: z.number().min(0).max(100), critical_slope_pct: z.number().min(0).max(200),
-  health_weights: z.object({ spi: z.number().min(0).max(100), risk_exposure: z.number().min(0).max(100),
+  health_weights: z.object({ spi: z.number().min(0).max(100), cpi: z.number().min(0).max(100).optional(), risk_exposure: z.number().min(0).max(100),
     overdue_responses: z.number().min(0).max(100), exceptions: z.number().min(0).max(100), freshness: z.number().min(0).max(100) }).strict(),
   control_tower: z.object({ ack_sla_hours: z.number().min(1).max(720), escalation_sla_hours: z.number().min(1).max(2160),
     max_escalation_level: z.number().int().min(0).max(10), notify_channels: z.array(z.enum(["in_app", "email", "sms", "whatsapp"])).max(4) }).strict() }).strict();
@@ -74,6 +74,11 @@ export class PmoPredictiveService {
       return Number.isFinite(n) && n >= 0 ? n : null;
     };
     const tower = await this.tower(auth);
+    // PMO-09: live portfolio SPI/CPI from approved baselines (202612310604 door);
+    // null only when PV/AC is 0, with the exclusion reason kept then.
+    const evm = !inScope ? null : await this.one<{ spi: number | null; cpi: number | null;
+      ev: number; pv: number; ac: number; coverage_pct: number | null } | null>(
+      Prisma.sql`SELECT pmo_evm_portfolio_spi(${regions}) AS result`).catch(() => null);
     // The exceptions component counts only inside the caller's risks regions,
     // or for a GLOBAL admin.settings editor (the save/act door test: a
     // region-restricted delegation is refused there and reads no wider here).
@@ -85,8 +90,12 @@ export class PmoPredictiveService {
         // sources used here (exposure trend, risk aggregation, tower), so
         // SPI is not computed and not proxied from overdue responses; the
         // component is excluded and named as such in the output.
-        spi: null,
-        spi_unavailable_reason: "SPI not computed: no earned-value/planned-value (EV/PV) reading is available from the scoped risk trend, aggregation or control-tower sources, so this component is excluded from the index (not proxied)",
+        spi: evm?.spi ?? null,
+        cpi: evm?.cpi ?? null,
+        spi_coverage_pct: evm?.coverage_pct ?? null,
+        spi_unavailable_reason: evm?.spi == null
+          ? "SPI not computed: no approved baseline with earned/planned value (EV/PV) in scope, so this component is excluded from the index (not proxied)"
+          : undefined,
         critical_risks: num(agg?.portfolio?.by_band?.critical),
         total_risks: num(agg?.portfolio?.open_total),
         overdue_responses: num(agg?.responses?.overdue_total),

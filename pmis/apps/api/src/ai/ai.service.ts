@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { TickingJobService } from "../platform/ticking-job.service";
+import { DbDoorService } from "../platform/db-door";
 import { gated } from "../jobs/job-gate";
 import { Prisma } from "../generated/prisma/client";
 import { ProblemException } from "../common/problem";
@@ -241,8 +242,9 @@ export class AiService extends TickingJobService {
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly syslog: SyslogService,
+    dbDoor: DbDoorService,
     @Optional() private readonly registry81?: AiRegistry81Service,
-  ) { super(db, 'AiEval', config, 3_600_000); }
+  ) { super(db, dbDoor, 'AiEval', config, 3_600_000, 'ai_eval_scheduled'); }
 
   /** INT-18: weekly scheduled evaluation (job ai_eval_scheduled, seeded OFF; cost-capped by governance). */
   protected tick(): void {

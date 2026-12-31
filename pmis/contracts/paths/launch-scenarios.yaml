@@ -1,0 +1,83 @@
+# arc20-order: 2647
+  /launch-scenarios:
+    get:
+      tags: [launch-scenarios]
+      operationId: getLaunchScenarios
+      summary: Launch (/launch-scenarios)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [launch-scenarios]
+      operationId: postLaunchScenarios
+      summary: Launch save (/launch-scenarios)
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2648
+  /launch-scenarios/compare:
+    get:
+      tags: [launch-scenarios]
+      operationId: getLaunchScenariosCompare
+      summary: Launch compare (/launch-scenarios/compare)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2649
+  /launch-scenarios/wave-readiness:
+    get:
+      tags: [launch-scenarios]
+      operationId: getLaunchScenariosWaveReadiness
+      summary: Wave (/launch-scenarios/wave-readiness)
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2668
+  /launch-scenarios/{code}/approve:
+    post:
+      tags: [launch-scenarios]
+      operationId: postLaunchScenariosCodeApprove
+      summary: Launch approve (/launch-scenarios/{code}/approve)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2669
+  /launch-scenarios/{code}/promote:
+    post:
+      tags: [launch-scenarios]
+      operationId: postLaunchScenariosCodePromote
+      summary: Launch promote (/launch-scenarios/{code}/promote)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TickingJobService } from '../platform/ticking-job.service';
+import { DbDoorService } from '../platform/db-door';
 import { gated } from '../jobs/job-gate';
 import { applyContext, jobContext } from '../common/context';
 import { Prisma } from '../generated/prisma/client';
@@ -23,7 +24,7 @@ type J = Record<string, unknown>;
  */
 @Injectable()
 export class MailboxService extends TickingJobService {
-  constructor(db: DbService, @Inject(APP_CONFIG) config: AppConfig) { super(db, 'Mailbox', config, 60_000); }
+  constructor(db: DbService, @Inject(APP_CONFIG) config: AppConfig, dbDoor: DbDoorService) { super(db, dbDoor, 'Mailbox', config, 60_000, 'mailbox_sync'); }
 
   /** INT-07: automatic sync for due accounts (job mailbox_sync, seeded OFF until enabled in Settings). */
   protected tick(): void {

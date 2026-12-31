@@ -77,7 +77,7 @@ describe("optional Project Board over steering_committees (99950)", () => {
     expect(boardEventDedupeKey("b1", "project_board_created", "abc")).toBe("project_board:b1:project_board_created:abc");
   });
 
-  it("6. Zero-Code template and Copilot template are optional and proposal-only", () => {
+  it("6. Zero-Code template and Assistant template are optional and proposal-only", () => {
     expect(PROJECT_BOARD_ZERO_CODE_TEMPLATE.optional).toBe(true);
     expect(PROJECT_BOARD_ZERO_CODE_TEMPLATE.seats).toEqual(["executive", "senior_user", "senior_supplier", "pmo_secretary"]);
     expect(PROJECT_BOARD_COPILOT_TEMPLATE.proposal_only).toBe(true);

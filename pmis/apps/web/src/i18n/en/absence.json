@@ -1,0 +1,27 @@
+{
+  "absence": {
+    "title": "Absence & cover",
+    "subtitle": "Nothing moves by itself. The lead decides for each task.",
+    "record": "Record an absence",
+    "kind": "Type",
+    "kind_annual": "Annual leave",
+    "kind_sick": "Sick leave",
+    "kind_emergency": "Emergency",
+    "kind_other": "Other",
+    "person": "Person",
+    "person_hint": "Leave empty to record your own.",
+    "from": "From",
+    "to": "To",
+    "note": "Note",
+    "save": "Record absence",
+    "saved": "Absence recorded.",
+    "list": "Absences",
+    "none": "No absences recorded.",
+    "open_tasks": "{{count}} open tasks",
+    "delegation_created": "Approvals covered by {{name}}",
+    "delegation_cancelled": "Approval delegation cancelled",
+    "delegation_expired": "Approval delegation expired",
+    "delegation_no_delegate": "No approval delegate configured",
+    "delegation_disabled": "Approval delegation off"
+  }
+}

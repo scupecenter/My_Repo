@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evmAnalysis, varianceBreach } from '../src/pmo-baseline/pmo-evm.rules';
+import { evmAnalysis, varianceBreach } from '../src/common/pmo-evm.rules';
 
 describe('EVM control accounts (9923)', () => {
   const input = { bac: 1000, pv: 500, ev: 400, ac: 500 };

@@ -9,7 +9,7 @@ import { MobilePushService } from '../src/connect-mobile/mobile-push.service';
 import { ConnectMobileService } from '../src/connect-mobile/connect-mobile.service';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount, sealPushKey,
-} from '../src/connect-mobile/push-crypto';
+} from '../src/common/push-crypto';
 import { tokenMayCall } from '../src/auth/token-routes';
 
 /**
@@ -294,7 +294,7 @@ describe('connect mobile server (9732)', () => {
       `SELECT group_name, kind, default_value, owner_door, screen FROM settings_registry WHERE key = 'mobile.features'`);
     expect(row.rows).toHaveLength(1);
     expect(row.rows[0]).toMatchObject({
-      group_name: 'mobile', kind: 'object', owner_door: 'admin_set_mobile_features', screen: '/settings/connect/mobile',
+      group_name: 'mobile', kind: 'object', owner_door: 'admin_set_mobile_features', screen: '/admin/settings/connect/mobile',
     });
     expect(row.rows[0].default_value).toEqual({ enabled: false });
   });

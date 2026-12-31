@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { connect as http2Connect } from 'node:http2';
 import { Prisma } from '../generated/prisma/client';
 import { applyContext, jobContext } from '../common/context';
@@ -9,7 +10,7 @@ import { gated } from '../jobs/job-gate';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount,
   type FcmServiceAccount, type MobilePushData,
-} from './push-crypto';
+} from '../common/push-crypto';
 import { emitMobileOutbox } from './mobile-outbox';
 import { sanitizePushPayload } from './mobile-role-companion.rules';
 
@@ -116,7 +117,6 @@ async function defaultFcmSend(args: Parameters<FcmSend>[0]): Promise<MobilePushO
 @Injectable()
 export class MobilePushService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('MobilePush');
-  private timer: NodeJS.Timeout | null = null;
   private busy = false;
   private apnsJwt: { token: string; madeAt: number; keyId: string } | null = null;
   private fcmAccess: { token: string; madeAt: number; clientEmail: string } | null = null;
@@ -133,15 +133,12 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => {
-      void gated(this.db, 'mobile_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`mobile push failed: ${e instanceof Error ? e.message : 'error'}`));
-    }, MOBILE_PUSH_EVERY_MS);
-    this.timer.unref();
+    unifiedScheduler.register('mobile_push', MOBILE_PUSH_EVERY_MS, () =>
+      gated(this.db, 'mobile_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`mobile push failed: ${e instanceof Error ? e.message : 'error'}`)));
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    unifiedScheduler.unregister('mobile_push');
   }
 
   /** The sender configuration and the unsealed provider keys, read as the signed job. Keys never leave this process. */
