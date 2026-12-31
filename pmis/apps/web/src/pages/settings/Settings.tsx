@@ -138,6 +138,8 @@ import { SigninBlockSettings } from './SigninBlock';
 import { SsoSettings } from './SsoSettings';
 import { ApiTokens } from './ApiTokens';
 import { ExternalIntegrations } from './ExternalIntegrations';
+import { SiemExportSettings } from './SiemExportSettings';
+import { GithubRepos } from './GithubRepos';
 import { IntegrationGlobalSettings } from './integration/GlobalSettings';
 import { IntegrationLinkPolicies } from './integration/LinkPolicies';
 import { IntegrationTemplates } from './integration/Templates';
@@ -855,6 +857,8 @@ export function SettingsRoutes() {
           <Route path="viewlog" element={<ViewLogSettingsPage />} />
           <Route path="tokens" element={<ApiTokens />} />
           <Route path="integrations" element={<ExternalIntegrations />} />
+          <Route path="siem-export" element={<RequireSecurity><SiemExportSettings /></RequireSecurity>} />
+          <Route path="github" element={<RequireSecurity><GithubRepos /></RequireSecurity>} />
           <Route path="emailin" element={<EmailInSettingsPage />} />
         </Route>
         {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}

@@ -31,7 +31,7 @@
       "reason": "other-surface: unlinking an M365 file belongs to the document/files surface; Settings manages the connection only."
     },
     "DELETE /settings/integrations/github/repos/{}": {
-      "fate": "api-only",
+      "fate": "ui",
       "reason": "operational: System Admin repository webhook allowlist door; no Settings screen edits repositories, the webhook intake is the consumer."
     },
     "DELETE /settings/integrations/inbound/keys/{}": {
@@ -697,8 +697,7 @@
       "reason": "operational: generic external sync link list for sync tooling; the Jira screen uses its wired provider doors."
     },
     "GET /settings/integrations/github/repos": {
-      "fate": "api-only",
-      "reason": "operational: System Admin repository webhook allowlist read; no Settings screen lists repositories, the webhook intake is the consumer."
+      "fate": "ui"
     },
     "GET /settings/integrations/inbound": {
       "fate": "ui"
@@ -1017,8 +1016,7 @@
       "fate": "ui"
     },
     "GET /settings/siem-export": {
-      "fate": "api-only",
-      "reason": "operational: SIEM export state door for System Admin security-operations integration; no Settings screen reads it, the export worker and its test door are the consumers."
+      "fate": "ui"
     },
     "GET /settings/signin-block": {
       "fate": "ui"
@@ -1707,8 +1705,7 @@
       "reason": "operational: generic external sync link push for sync tooling; the Jira screen uses its wired provider doors."
     },
     "POST /settings/integrations/github/repos": {
-      "fate": "api-only",
-      "reason": "operational: System Admin repository webhook allowlist write (rotates the webhook secret); no Settings screen edits repositories."
+      "fate": "ui"
     },
     "POST /settings/integrations/inbound/files/{}/attach": {
       "fate": "ui"
@@ -1887,8 +1884,7 @@
       "fate": "ui"
     },
     "POST /settings/siem-export/test": {
-      "fate": "api-only",
-      "reason": "operational: SIEM export connectivity test door for System Admin security-operations integration; no Settings screen runs the test."
+      "fate": "ui"
     },
     "POST /settings/site-merge": {
       "fate": "ui"
@@ -2620,8 +2616,7 @@
       "fate": "ui"
     },
     "PUT /settings/siem-export": {
-      "fate": "api-only",
-      "reason": "operational: SIEM export configuration door for System Admin security-operations integration; no Settings screen edits it, configuration is applied through this audited door."
+      "fate": "ui"
     },
     "PUT /settings/signin-block": {
       "fate": "ui"
