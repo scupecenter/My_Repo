@@ -24275,5 +24275,6 @@
     "progress": "تقدم المشروع: {{cur}}% حاليًا و{{next}}% بهذه المجموعة.",
     "recalc": "سيُعاد حساب التقدم.",
     "snapshots": "اللقطات الأسبوعية المحفوظة تبقى بقيمها."
-  }
+  },
+  "feat23": {"title": "أمن المعلومات", "kpi_line": "ثغرات عالية متأخرة {{overdue}} · ضوابط بدليل حديث {{fresh}}%", "assets": "أصول المعلومات", "weaknesses": "الثغرات", "controls": "أدلة الضوابط", "code": "الرمز", "name": "الاسم", "classification": "التصنيف", "location": "الموقع", "personal_data": "رابط البيانات الشخصية", "supplier": "المورد", "save_asset": "حفظ أصل المعلومات", "source": "المصدر", "format": "الصيغة (json/csv/sarif)", "report": "تقرير الفحص", "import": "استيراد التقرير", "due": "الاستحقاق", "verify": "التحقق من الإصلاح", "evidence_source": "مصدر الدليل", "save_control": "حفظ الضابط", "refresh_evidence": "تحديث الأدلة"}
 }

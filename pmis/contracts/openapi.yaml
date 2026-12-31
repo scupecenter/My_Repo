@@ -76717,6 +76717,44 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /settings/isms/dashboard:
+    get:
+      operationId: getIsmsDashboard
+      summary: FEAT-23 information assets, weaknesses, control evidence and KPI
+      responses:
+        '200': { description: Information security dashboard. }
+  /settings/isms/information-assets:
+    post:
+      operationId: saveInformationAsset
+      summary: FEAT-23 information asset with owner, class, location and supplier
+      responses:
+        '200': { description: Saved information asset. }
+  /settings/isms/vulnerabilities/import:
+    post:
+      operationId: importVulnerabilityReport
+      summary: FEAT-23 scan report import JSON CSV SARIF, fingerprint dedup
+      responses:
+        '200': { description: Import result with created and duplicates avoided. }
+  /settings/isms/vulnerabilities/{id}/verify:
+    post:
+      operationId: verifyVulnerability
+      summary: FEAT-23 a fixed weakness closes only after verification
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Verified weakness. }
+  /settings/isms/controls:
+    post:
+      operationId: saveSecurityControl
+      summary: FEAT-23 security control with evidence source
+      responses:
+        '200': { description: Saved control. }
+  /settings/isms/controls/refresh-evidence:
+    post:
+      operationId: refreshControlEvidence
+      summary: FEAT-23 evidence refreshed from settings and logs
+      responses:
+        '200': { description: Refreshed control evidence. }
 components:
   securitySchemes:
     cookieAuth:

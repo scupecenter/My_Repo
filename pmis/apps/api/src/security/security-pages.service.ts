@@ -6,6 +6,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { parseScanReport } from './information-security'; // FEAT-23
 
 const putBody = z.object({
   allowed_role_ids: z.array(z.string().uuid()).max(200),
@@ -53,5 +54,48 @@ export class SecurityPagesService {
     const rows = await this.db.tx.$queryRaw<{ j: SecurityRoleAccessDto }[]>(
       Prisma.sql`SELECT admin_set_security_settings_roles(${b.allowed_role_ids}::uuid[], ${b.reason}::text, ${etag}::int) AS j`);
     return rows[0]!.j;
+  }
+
+  // ---- FEAT-23: information assets, vulnerabilities, control evidence ----
+  private ismsBody(raw: unknown): [Record<string, unknown>, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [payload, String(reason)];
+  }
+  private async ismsCall(sql: Prisma.Sql): Promise<unknown> {
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
+    return rows[0]!.j;
+  }
+  async ismsDashboard(): Promise<unknown> {
+    return this.ismsCall(Prisma.sql`SELECT isms_dashboard_json() AS j`);
+  }
+  async ismsSave(kind: string, raw: unknown): Promise<unknown> {
+    const [payload, reason] = this.ismsBody(raw);
+    const fn = { 'information-assets': 'information_asset_save',
+      controls: 'security_control_save' }[kind];
+    if (!fn) throw new Error('Unknown ISMS register.');
+    return this.ismsCall(Prisma.sql`SELECT ${Prisma.raw(fn)}(
+      ${JSON.stringify(payload)}::jsonb, ${reason}::text) AS j`);
+  }
+  async ismsImport(raw: unknown): Promise<unknown> {
+    const [payload, reason] = this.ismsBody(raw);
+    const format = (['json', 'csv', 'sarif'].includes(String(payload.format))
+      ? String(payload.format) : 'json') as 'json' | 'csv' | 'sarif';
+    const items = parseScanReport(format, String(payload.content ?? '[]'),
+      String(payload.source ?? 'scan'));
+    const body = { source: String(payload.source ?? 'scan'), format, items };
+    return this.ismsCall(Prisma.sql`SELECT vulnerability_import(
+      ${JSON.stringify(body)}::jsonb, ${reason}::text) AS j`);
+  }
+  async ismsVerify(id: string, raw: unknown): Promise<unknown> {
+    const [payload, reason] = this.ismsBody(raw);
+    return this.ismsCall(Prisma.sql`SELECT vulnerability_verify(
+      ${id}::uuid, ${JSON.stringify(payload)}::jsonb, ${reason}::text) AS j`);
+  }
+  async ismsRefreshEvidence(raw: unknown): Promise<unknown> {
+    const [, reason] = this.ismsBody(raw);
+    return this.ismsCall(Prisma.sql`
+      SELECT security_control_evidence_refresh(${reason}::text) AS j`);
   }
 }

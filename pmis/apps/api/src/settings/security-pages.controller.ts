@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -9,6 +9,28 @@ import { SecurityPagesService, SecurityPagesAccessDto, SecurityRoleAccessDto } f
 @Controller('settings')
 export class SecurityPagesController {
   constructor(private readonly svc: SecurityPagesService) {}
+
+  // FEAT-23 information security
+  @Get('isms/dashboard')
+  async ismsDashboard() { return this.svc.ismsDashboard(); }
+  @Post('isms/information-assets') @HttpCode(200)
+  async ismsAsset(@Body() body: unknown) {
+    return this.svc.ismsSave('information-assets', body);
+  }
+  @Post('isms/vulnerabilities/import') @HttpCode(200)
+  async ismsImport(@Body() body: unknown) { return this.svc.ismsImport(body); }
+  @Post('isms/vulnerabilities/:id/verify') @HttpCode(200)
+  async ismsVerify(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.ismsVerify(id, body);
+  }
+  @Post('isms/controls') @HttpCode(200)
+  async ismsControl(@Body() body: unknown) {
+    return this.svc.ismsSave('controls', body);
+  }
+  @Post('isms/controls/refresh-evidence') @HttpCode(200)
+  async ismsRefresh(@Body() body: unknown) {
+    return this.svc.ismsRefreshEvidence(body);
+  }
 
   @Get('security-pages-access')
   async access(): Promise<SecurityPagesAccessDto> {

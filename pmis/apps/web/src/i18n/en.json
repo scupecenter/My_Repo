@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "feat23": {"title": "Information security", "kpi_line": "Overdue high weaknesses {{overdue}} · controls with fresh evidence {{fresh}}%", "assets": "Information assets", "weaknesses": "Weaknesses", "controls": "Control evidence", "code": "Code", "name": "Name", "classification": "Class", "location": "Location", "personal_data": "Personal data link", "supplier": "Supplier", "save_asset": "Save information asset", "source": "Source", "format": "Format (json/csv/sarif)", "report": "Scan report", "import": "Import report", "due": "due", "verify": "Verify fix", "evidence_source": "Evidence source", "save_control": "Save control", "refresh_evidence": "Refresh evidence"}
 }
