@@ -23,6 +23,11 @@ CREATE OR REPLACE FUNCTION public.zoom_oauth_state_create(
   p_state_hash text, p_reason text, p_redirect_uri text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_require_write();
   PERFORM public.calc_require_reason(p_reason);
   IF p_redirect_uri IS NULL OR p_redirect_uri !~ '^https://[^/\s]+' THEN
@@ -59,6 +64,11 @@ CREATE OR REPLACE FUNCTION public.google_meet_oauth_state_create(
   p_state_hash text, p_reason text, p_redirect_uri text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.ext_require_write();
   PERFORM public.calc_require_reason(p_reason);
   IF p_redirect_uri IS NULL OR p_redirect_uri !~ '^https://[^/\s]+' THEN
@@ -98,6 +108,9 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'zoom_oauth_state_create(text,text,text)', 'zoom_oauth_state_consume(text)',
     'google_meet_oauth_state_create(text,text,text)', 'google_meet_oauth_state_consume(text)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app', 'sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN

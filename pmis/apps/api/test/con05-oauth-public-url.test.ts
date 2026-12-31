@@ -64,3 +64,48 @@ describe('CON-05 OAuth public URL', () => {
     expect(migration).toContain('FORCE ROW LEVEL SECURITY');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-05 execution proof as sham_app', () => {
+  it('oauth state create+consume single-use with stored redirect, as sham_app', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const hash = 'a'.repeat(64);
+      const created = await asApp(async () => (await execDb.query(
+        `SELECT public.google_meet_oauth_state_create($1, 'con05 exec test', 'https://example.com/callback') AS j`, [hash])).rows[0].j);
+      expect(created.ok).toBe(true);
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.google_meet_oauth_states WHERE state_hash = $1`, [hash])).rows[0].n);
+      expect(direct).toBe(0);
+      const consumed = await asApp(async () => (await execDb.query(
+        `SELECT public.google_meet_oauth_state_consume($1) AS j`, [hash])).rows[0].j);
+      expect(consumed.redirect_uri).toBe('https://example.com/callback');
+      await expectRefused(() => execDb.query(
+        `SELECT public.google_meet_oauth_state_consume($1)`, [hash]), /unknown|used|expired|validation/i);
+      await expectRefused(() => execDb.query(
+        `SELECT public.google_meet_oauth_state_create($1, 'con05 bad redirect', 'http://insecure.example/cb')`, ['b'.repeat(64)]), /redirect|validation/i);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.google_meet_oauth_state_create($1, 'con05 anon', 'https://example.com/cb')`, ['c'.repeat(64)]), /admin|actor|privilege|permission|not_found/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
