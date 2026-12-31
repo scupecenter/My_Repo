@@ -73193,6 +73193,7 @@ export interface components {
             };
             refs?: components["schemas"]["RecordRefs"];
             custom?: components["schemas"]["CustomValues"];
+            /** @description LINK-02 provenance of a generated record ({automation|link_rule|wh_auto: {...}}); empty for a manual record. Read only, never a custom field. */
             origin?: {
                 [key: string]: unknown;
             };
@@ -82519,6 +82520,10 @@ export interface components {
             field_type: string;
         };
         LinkTriggersResponse: {
+            /** @description LINK-03 open-draft link rules: on source approval one target draft is queued and opened by the bus drain; a broken rule never blocks approval. */
+            link_rules?: {
+                [key: string]: unknown;
+            }[];
             links: {
                 register_key: string;
                 field_code: string;

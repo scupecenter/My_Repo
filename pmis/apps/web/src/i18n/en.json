@@ -10823,7 +10823,11 @@
     "target_field": "To (linked register)",
     "reason": "Reason",
     "add": "Add trigger",
-    "add_help": "Only date and list fields of the same type, never a calculated field. A new trigger is off until you switch it on."
+    "add_help": "Only date and list fields of the same type, never a calculated field. A new trigger is off until you switch it on.",
+    "open_draft_title": "Open-draft rules",
+    "open_draft_intro": "When a source record is approved, one draft opens in the target register. The approval queues the work; a broken rule is retried and logged, never blocks the approver.",
+    "open_draft_empty": "No open-draft rule yet.",
+    "open_draft_kind": "opens one draft on approval"
   },
   "links": {
     "empty": "No register links",
