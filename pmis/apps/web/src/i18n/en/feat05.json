@@ -1,1 +1,15 @@
-{"title": "Network inventory", "counts": "{{nodes}} nodes · {{links}} links · {{cells}} cells · {{snags}} open snags", "tab_inventory": "Inventory", "tab_links": "Links", "tab_cells": "Cells", "tab_ip": "IP plan", "impact": "Impact", "impact_pick": "Impact of a hub…", "impact_sites": "{{count}} site(s) behind this hub", "import_help": "Planning-tool import (site, technology, sector, azimuth, band)", "import": "Import cells"}
+{
+  "feat05": {
+    "title": "Network inventory",
+    "counts": "{{nodes}} nodes · {{links}} links · {{cells}} cells · {{snags}} open snags",
+    "tab_inventory": "Inventory",
+    "tab_links": "Links",
+    "tab_cells": "Cells",
+    "tab_ip": "IP plan",
+    "impact": "Impact",
+    "impact_pick": "Impact of a hub…",
+    "impact_sites": "{{count}} site(s) behind this hub",
+    "import_help": "Planning-tool import (site, technology, sector, azimuth, band)",
+    "import": "Import cells"
+  }
+}
