@@ -79,8 +79,8 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 12, // union of carrier #4544 with main dc865b99: main measured 11, carrier adds audit_anchor_settings (999637); exact union count, shrink-only from here
-  distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (999631), itsm_ticket_enqueue_trg (999634), ai_visual_enqueue_run_trg (999636); exact union count, shrink-only from here
+  settingsTables: 12, // union of carrier #4544 with main dc865b99: main measured 11, carrier adds audit_anchor_settings (202612311106); exact union count, shrink-only from here
+  distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (202612311100), itsm_ticket_enqueue_trg (202612311103), ai_visual_enqueue_run_trg (202612311105); exact union count, shrink-only from here
   controllerRoutes: 3259, // union of carrier #4544 with main dc865b99: main measured 3255, carrier adds 4 doors (GET+PUT connections/public-url, POST connections/itsm/{key}/webhook, POST connections/{key}/acceptance); exact union count, shrink-only from here
 };
 
