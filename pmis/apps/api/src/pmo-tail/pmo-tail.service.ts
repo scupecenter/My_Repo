@@ -55,7 +55,7 @@ export class PmoTailService {
   // PMO-21 payment milestones
   async milestones() {
     const items = await this.rows(Prisma.sql`
-      SELECT n.id AS node_id, n.name_en, n.name_ar, n.payment_status, n.payment_amount,
+      SELECT n.id AS node_id, n.name AS name_en, n.name_ar, n.payment_status, n.payment_amount,
              n.payment_currency, n.site_id, s.project_id,
              payment_milestone_validate(n.id) AS validation,
              l.ledger_ref
@@ -63,16 +63,22 @@ export class PmoTailService {
         LEFT JOIN pmo_milestone_ledger_links l ON l.node_id = n.id
        WHERE n.payment_milestone AND n.removed_at IS NULL
        ORDER BY n.payment_status, n.created_at LIMIT 500`);
-    return { items };
+    const gate = await this.one(Prisma.sql`SELECT jsonb_build_object(
+      'feature_enabled',
+        (coalesce((project_orchestration_settings() ->> 'enabled')::boolean, false)
+         AND coalesce((project_orchestration_settings() #>> '{payment_milestone,enabled}')::boolean, false))
+        OR coalesce((ui_features_json() -> 'sections' -> 'finance_hub' ->> 'payment_milestones')::boolean, false),
+      'settings_link', '/admin/settings/pmo/overview') AS j`);
+    return { items, ...gate };
   }
   async milestoneTransition(rawId: string, action: string, raw: unknown) {
     const id = parse(uuidSchema, rawId);
     const b = parse(z.object({ reason }).strict(), raw);
     const act = parse(z.enum(['approve', 'pay', 'close']), action);
-    const r = await this.one(Prisma.sql`SELECT payment_milestone_transition(${id}::uuid, ${act}::text, ${b.reason}::text) AS j`);
-    const ledger = act === 'pay'
-      ? await this.one(Prisma.sql`SELECT pmo_milestone_post_ledger(${id}::uuid) AS j`) : null;
-    return { ...r, ledger };
+    // DOM-20: one door — transition and ledger posting are atomic inside
+    // payment_milestone_transition; no second call can report posted:true
+    // for a ledger row that does not exist.
+    return this.one(Prisma.sql`SELECT payment_milestone_transition(${id}::uuid, ${act}::text, ${b.reason}::text) AS j`);
   }
 
   // SET-13 launch scenarios + orchestration readiness

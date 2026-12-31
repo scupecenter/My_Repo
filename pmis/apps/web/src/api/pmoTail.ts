@@ -140,7 +140,7 @@ export const useRunReportSchedule = () => useTailMutation((id: string) => api.po
 export const useDeleteReportSchedule = () => useTailMutation((id: string) => api.del(`/pmo-reports/schedules/${id}`), 'reportSchedules');
 export const useMetricDrill = (key: string) => useTailQuery<Row>('metricDrill', `/pmo-reports/metrics/${encodeURIComponent(key)}/drill`, !!key);
 
-export const useMilestones = () => useTailQuery<{ items: Row[] }>('milestones', '/pmo-finance/payment-milestones');
+export const useMilestones = () => useTailQuery<{ items: Row[]; feature_enabled?: boolean; settings_link?: string }>('milestones', '/pmo-finance/payment-milestones');
 export const useMilestoneAction = () =>
   useTailMutation((v: { id: string; action: string; reason: string }) =>
     api.post<Row>(`/pmo-finance/payment-milestones/${v.id}/${v.action}`, { body: { reason: v.reason } }), 'milestones');

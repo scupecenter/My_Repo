@@ -199,17 +199,39 @@ export function LaunchScenariosPage() {
 export function PaymentMilestonesPanel() {
   const { t, i18n } = useTranslation(); const toast = useToast();
   const q = useMilestones(); const act = useMilestoneAction();
+  const [pending, setPending] = useState<{ id: string; action: 'approve' | 'pay' | 'close' } | null>(null);
+  const [reason, setReason] = useState('');
   if (!q.data) return <QueryFallback queries={[q]} testid="milestones-loading" />;
+  const nextAction = (status: string) =>
+    status === 'draft' ? 'approve' as const : status === 'approved' ? 'pay' as const
+    : status === 'paid' ? 'close' as const : null;
   return <div data-testid="payment-milestones"><h3 className="font-semibold">{t('pmoTail.milestones')}</h3>
+    {q.data.feature_enabled === false && <p className="text-sm text-mute" data-testid="milestones-off">
+      {t('pmoTail.milestones_off')} <Link className="underline" to={q.data.settings_link ?? '/admin/settings/pmo/overview'}>
+        {t('pmoTail.milestones_settings_link')}</Link></p>}
     <ul className="space-y-2">{q.data.items.map((m) => {
       const validation = (m.validation ?? {}) as Row;
       const missing = Array.isArray(validation.missing) ? validation.missing.join(', ') : '';
+      const action = nextAction(s(m.payment_status));
       return <li key={s(m.node_id)} className="flex flex-wrap items-center gap-2 rounded border border-line p-2" data-testid={`milestone-${s(m.node_id)}`}>
         <span className="font-semibold">{i18n.language === 'ar' ? s(m.name_ar || m.name_en) : s(m.name_en)}</span>
-        <span className="text-sm text-mute">{s(m.payment_status)} · {s(m.payment_amount)} {s(m.payment_currency)}{missing ? ` · ${missing}` : ''}{m.ledger_ref ? ` · ${s(m.ledger_ref)}` : ''}</span>
-        {(['approve','pay','close'] as const).map((a) => <button key={a} type="button" className="btn" data-testid={`milestone-${a}-${s(m.node_id)}`}
-          onClick={() => act.mutate({ id: s(m.node_id), action: a, reason: `Milestone ${a}` }, { onSuccess: () => toast(t(`pmoTail.${a}`)) })}>{t(`pmoTail.${a}`)}</button>)}
-      </li>; })}</ul></div>;
+        <span className="text-sm text-mute">{s(m.payment_status)} · {s(m.payment_amount)} {s(m.payment_currency)}{missing ? ` · ${t('pmoTail.missing')}: ${missing}` : ''}{m.ledger_ref ? ` · ${s(m.ledger_ref)}` : ''}</span>
+        {action && q.data.feature_enabled !== false && <button type="button" className="btn" data-testid={`milestone-${action}-${s(m.node_id)}`}
+          disabled={action === 'pay' && missing !== ''}
+          onClick={() => { setPending({ id: s(m.node_id), action }); setReason(''); }}>{t(`pmoTail.${action}`)}</button>}
+      </li>; })}</ul>
+    {pending && <div className="mt-2 space-y-2 rounded border border-line p-2" data-testid="milestone-reason-dialog" role="dialog">
+      <label className="block text-sm">{t('pmoTail.reason')} — {t(`pmoTail.${pending.action}`)}
+        <input className="input mt-1 block w-full" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-accent" disabled={reason.trim().length < 3 || act.isPending}
+          onClick={() => act.mutate({ id: pending.id, action: pending.action, reason: reason.trim() },
+            { onSuccess: () => { toast(t(`pmoTail.${pending.action}`)); setPending(null); } })}>{t('pmoTail.confirm')}</button>
+        <button type="button" className="btn" onClick={() => setPending(null)}>{t('pmoTail.cancel')}</button>
+      </div>
+      {act.isError && <p role="alert" className="text-sm text-lateInk">{String((act.error as Error)?.message ?? act.error)}</p>}
+    </div>}
+  </div>;
 }
 
 export function EvmPanel() {

@@ -95,6 +95,11 @@
     "next_review_date": "Next review date",
     "benefit": "Benefit",
     "heatmap_compute": "Compute heatmap",
-    "policy": "Policy"
+    "policy": "Policy",
+    "milestones_off": "Payment milestones are switched off.",
+    "milestones_settings_link": "Open the switch in Settings",
+    "missing": "Missing",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
   }
 }

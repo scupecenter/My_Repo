@@ -95,6 +95,11 @@
     "next_review_date": "تاريخ المراجعة التالية",
     "benefit": "المنفعة",
     "heatmap_compute": "احسب الخريطة الحرارية",
-    "policy": "السياسة"
+    "policy": "السياسة",
+    "milestones_off": "مراحل الدفع متوقفة حاليًا.",
+    "milestones_settings_link": "افتح مفتاح التفعيل في الإعدادات",
+    "missing": "الناقص",
+    "confirm": "تأكيد",
+    "cancel": "إلغاء"
   }
 }
