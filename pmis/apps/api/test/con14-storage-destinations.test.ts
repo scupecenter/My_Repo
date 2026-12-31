@@ -84,3 +84,50 @@ describe('CON-14 storage/scan/backup destinations from Settings', () => {
     expect(sql).toContain('FORCE ROW LEVEL SECURITY');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-14 execution proof as sham_app', () => {
+  it('storage destination save/list, secret-in-config refused, anon refused as sham_app', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const saved = await asApp(async () => (await execDb.query(
+        `SELECT public.storage_destination_save($1::jsonb, 'sealed-exec-storage', 'con14 exec test') AS j`,
+        [JSON.stringify({ kind: 'storage', driver: 's3', name: 'Exec destination', config: { bucket: 'exec-bucket', region: 'eu' } })])).rows[0].j);
+      expect(JSON.stringify(saved)).toContain('Exec destination');
+      expect(JSON.stringify(saved)).not.toContain('sealed-exec-storage');
+      const list = await asApp(async () => (await execDb.query(
+        `SELECT public.storage_destinations_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(list)).toContain('Exec destination');
+      expect(JSON.stringify(list)).not.toContain('sealed-exec-storage');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.storage_destinations WHERE name = 'Exec destination'`)).rows[0].n);
+      expect(direct).toBe(0);
+      await expectRefused(() => execDb.query(
+        `SELECT public.storage_destination_save($1::jsonb, NULL, 'con14 secret')`,
+        [JSON.stringify({ kind: 'storage', driver: 's3', name: 'Bad', config: { secret_key: 'x' } })]), /sealed|validation/i);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.storage_destination_save($1::jsonb, NULL, 'con14 anon')`,
+        [JSON.stringify({ kind: 'storage', driver: 's3', name: 'Anon', config: {} })]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
