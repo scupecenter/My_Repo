@@ -131,6 +131,12 @@ CREATE OR REPLACE FUNCTION public.link_rule_approval_trg() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE dedupe text; subj jsonb;
 BEGIN
+  -- ARC-19 caller check: queue only for a signed-in actor, a signed
+  -- job, or a legacy internal context; the approval itself stands.
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+     AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RETURN NEW;
+  END IF;
   -- LINK-03: queue only. The approval transaction never runs a rule, so
   -- a broken rule cannot block approval; the bus drain executes it and
   -- a failure retries then dead-letters in the run log.
