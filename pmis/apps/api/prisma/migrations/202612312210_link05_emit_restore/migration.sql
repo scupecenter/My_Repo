@@ -325,7 +325,7 @@ BEGIN
   RETURN NULL;
 END $$;
 
-CREATE OR REPLACE FUNCTION reg_emit_change_row(p_op text, p_old public.register_records, p_new public.register_records)
+CREATE OR REPLACE FUNCTION public.reg_emit_change_row(p_op text, p_old public.register_records, p_new public.register_records)
 RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
@@ -618,7 +618,8 @@ BEGIN
     END IF;
   END LOOP;
   FOREACH f IN ARRAY ARRAY['site_hub_source_event_trg()',
-      'reg_lifecycle_event_trg()', 'register_effect_enqueue_trg()'] LOOP
+      'reg_lifecycle_event_trg()', 'register_effect_enqueue_trg()',
+      'reg_emit_change_row(text,public.register_records,public.register_records)'] LOOP
     IF to_regprocedure('public.' || f) IS NULL THEN CONTINUE; END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
