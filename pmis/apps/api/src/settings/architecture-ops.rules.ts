@@ -16,6 +16,21 @@ export interface SiemEvent {
 
 const CEF_SEVERITY = { info: 3, warning: 6, critical: 9 } as const;
 
+/** CORE-09: min_severity ordering shared by the drain and its tests. */
+export type SiemSeverity = SiemEvent['severity'];
+export function siemSeverityRank(v: string): number {
+  return v === 'critical' ? 3 : v === 'warning' ? 2 : 1;
+}
+export function siemMeetsMinSeverity(severity: string, minSeverity: string): boolean {
+  return siemSeverityRank(severity) >= siemSeverityRank(minSeverity);
+}
+/** CORE-09: lag is the age of the oldest unsent event, never last_sent_at. */
+export function siemLagExceeded(oldestAt: string | null, nowMs: number, thresholdSeconds: number): boolean {
+  if (!oldestAt) return false;
+  const t = Date.parse(oldestAt);
+  return Number.isFinite(t) && nowMs - t > thresholdSeconds * 1000;
+}
+
 function cefEscape(v: string): string {
   return v.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 }

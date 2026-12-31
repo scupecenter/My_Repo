@@ -55,6 +55,14 @@ export function useSiemTest() {
   });
 }
 
+export function useSiemReplay() {
+  const qc = useQueryClient();
+  return useMutation<unknown, ApiError, { stream: string; from_id: number; reason: string }>({
+    mutationFn: (body) => api.post('/settings/siem-export/replay', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['settings', 'siem-export'] }),
+  });
+}
+
 export const useGithubRepos = () =>
   useQuery({
     queryKey: ['settings', 'github-repos'], retry: false,

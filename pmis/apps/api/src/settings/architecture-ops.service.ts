@@ -17,8 +17,8 @@ import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-ht
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
-import { siemAuthHeaders, siemCaProblem, siemLagSeconds } from './siem-presets';
-import { containsPrivateKeyMaterial, isCacheGroup, pseudonymFor, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
+import { siemAuthHeaders, siemCaProblem } from './siem-presets';
+import { containsPrivateKeyMaterial, isCacheGroup, pseudonymFor, siemLagExceeded, RELEASE_SIGNING_DEFAULTS, releaseSigningVerdict, siemEcsDocument, siemSyslogLine, type ReleaseSigningSettings, type SiemEvent, type SiemStream } from './architecture-ops.rules';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -51,6 +51,11 @@ const releaseSigningBody = z.object({
   embedded_public_key: z.enum(['REPLACE', 'embedded']),
   trust_bundle_version: z.number().int().min(0),
   active_key_id: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).nullable(),
+  reason,
+}).strict();
+const siemReplayBody = z.object({
+  stream: z.enum(['audit', 'security', 'sign_in', 'admin']),
+  from_id: z.number().int().min(1),
   reason,
 }).strict();
 const dsrTransitionBody = z.object({
@@ -88,16 +93,25 @@ export class ArchitectureOpsService extends TickingJobService {
 
   override onApplicationBootstrap(): void {
     super.onApplicationBootstrap();
-    void this.heartbeat().catch(() => undefined);
+    void this.heartbeat().catch((e: unknown) => { this.log.error(`worker heartbeat failed: ${e instanceof Error ? e.message : String(e)}`); });
   }
 
   protected tick(): void {
     this.tickCount += 1;
-    void this.heartbeat().catch(() => undefined);
-    void this.cachePoll().catch(() => undefined);
-    if (this.config.jobsEnabled && this.tickCount % 2 === 0) {
-      void this.door.rows(Prisma.sql`SELECT plc_governance_dispatch(100) AS r`).catch(() => []);
-      void this.siemDrain().catch(() => undefined);
+    void this.heartbeat().catch((e: unknown) => { this.log.error(`worker heartbeat failed: ${e instanceof Error ? e.message : String(e)}`); });
+    void this.cachePoll().catch((e: unknown) => { this.log.error(`cache poll failed: ${e instanceof Error ? e.message : String(e)}`); });
+    if (this.config.jobsEnabled) {
+      // CORE-09: drain every 30 s tick, so a failed sign-in reaches the
+      // receiver within 60 seconds; governance dispatch stays every 60 s.
+      void this.siemDrain().catch((e: unknown) => {
+        this.log.error(`siem drain failed: ${e instanceof Error ? e.message : String(e)}`);
+      });
+      if (this.tickCount % 2 === 0) {
+        void this.door.rows(Prisma.sql`SELECT plc_governance_dispatch(100) AS r`)
+          .catch((e: unknown) => {
+            this.log.error(`governance dispatch failed: ${e instanceof Error ? e.message : String(e)}`);
+          });
+      }
     }
   }
 
@@ -169,19 +183,26 @@ export class ArchitectureOpsService extends TickingJobService {
     await this.requireAdmin();
     const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_cursor_json() AS r`);
     const config = ((await this.setting('security.siem_export')) ?? { enabled: false }) as Json;
-    const tokenRows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`).catch(() => []);
+    const tokenRows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`);
     const cursor = (rows[0]?.r ?? {}) as { items?: Json[] };
     const now = Date.now();
+    const items = [];
+    for (const c of cursor.items ?? []) {
+      // CORE-09: lag is the age of the oldest unsent event in the stream.
+      const probe = await this.door.rows<{ r: { oldest_at: string | null } }>(
+        Prisma.sql`SELECT siem_events_json(${String(c.stream)}::text, ${Number(c.last_id ?? 0)}::bigint, 'info'::text, 1) AS r`);
+      const oldest = probe[0]?.r.oldest_at ?? null;
+      items.push({ ...c, oldest_unsent_at: oldest,
+        lag_seconds: oldest ? Math.max(0, Math.floor((now - Date.parse(oldest)) / 1000)) : 0 });
+    }
     return {
       config: { ...config, has_token: typeof tokenRows[0]?.r?.secret_enc === 'string' },
-      cursor: { items: (cursor.items ?? []).map((c) => ({
-        ...c, lag_seconds: siemLagSeconds(typeof c.last_sent_at === 'string' ? c.last_sent_at : null, now),
-      })) },
+      cursor: { items },
     };
   }
 
   private async siemToken(): Promise<string | null> {
-    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`).catch(() => []);
+    const rows = await this.door.rows<{ r: Json }>(Prisma.sql`SELECT siem_token_runtime() AS r`);
     const enc = rows[0]?.r?.secret_enc;
     if (typeof enc !== 'string' || enc === '') return null;
     const key = parseEncKey(this.config.totpEncKey ?? '');
@@ -207,12 +228,17 @@ export class ArchitectureOpsService extends TickingJobService {
     return this.siemState();
   }
 
-  /** One SIEM drain pass (ARC-15): at-least-once, cursor advances only
-   * after the receiver accepted the batch; a stopped receiver loses
-   * nothing because last_id never moves past unsent rows. */
+  /** One SIEM drain pass (ARC-15, CORE-09): at-least-once per stream.
+   * Events come from siem_events_json (real columns, one disjoint filter
+   * per stream, min_severity applied in the door). The cursor advances to
+   * scanned_up_to only after the receiver accepted the batch; a query or
+   * send error is recorded through siem_cursor_advance(..., false, error)
+   * and the oldest unsent event older than lag_alert_seconds raises the
+   * admin alert. Nothing is swallowed. */
   async siemDrain(): Promise<Json> {
     const cfg = (await this.setting('security.siem_export')) as {
       enabled?: boolean; transport?: string; format?: string; endpoint?: string; streams?: string[];
+      min_severity?: string; lag_alert_seconds?: number;
     } | null;
     if (!cfg?.enabled || !cfg.endpoint) return { sent: 0, skipped: 'disabled' };
     const cursorRows = await this.door.rows<{ r: { items: { stream: SiemStream; last_id: number }[] } }>(
@@ -220,31 +246,57 @@ export class ArchitectureOpsService extends TickingJobService {
     let sent = 0;
     for (const cur of cursorRows[0]?.r.items ?? []) {
       if (cfg.streams && !cfg.streams.includes(cur.stream)) continue;
-      const events = await this.siemEvents(cur.stream, Number(cur.last_id));
-      if (!events.length) continue;
       try {
-        await this.siemSend(cfg, events);
-        const last = events[events.length - 1]!.id;
-        await this.door.rows(Prisma.sql`SELECT siem_cursor_advance(${cur.stream}::text, ${last}::bigint, true, NULL::text) AS r`);
-        sent += events.length;
+        const batch = await this.siemEvents(cur.stream, Number(cur.last_id), cfg.min_severity ?? 'info');
+        const threshold = Number(cfg.lag_alert_seconds ?? 300);
+        if (siemLagExceeded(batch.oldestAt, Date.now(), threshold)) {
+          const lag = Math.floor((Date.now() - Date.parse(batch.oldestAt!)) / 1000);
+          await this.door.rows(Prisma.sql`SELECT siem_lag_alert(${cur.stream}::text, ${lag}::bigint, ${threshold}::bigint) AS r`);
+        }
+        if (batch.events.length) await this.siemSend(cfg, batch.events);
+        if (batch.scannedUpTo > Number(cur.last_id)) {
+          await this.door.rows(Prisma.sql`SELECT siem_cursor_advance(${cur.stream}::text, ${batch.scannedUpTo}::bigint, true, NULL::text) AS r`);
+          sent += batch.events.length;
+        }
       } catch (e) {
-        await this.door.rows(Prisma.sql`SELECT siem_cursor_advance(${cur.stream}::text, ${Number(cur.last_id)}::bigint, false, ${e instanceof Error ? e.message : String(e)}::text) AS r`)
-          .catch(() => []);
+        const message = e instanceof Error ? e.message : String(e);
+        this.log.error(`siem drain ${cur.stream} failed: ${message}`);
+        await this.door.rows(Prisma.sql`SELECT siem_cursor_advance(${cur.stream}::text, ${Number(cur.last_id)}::bigint, false, ${message}::text) AS r`);
       }
     }
     return { sent };
   }
 
-  private async siemEvents(stream: SiemStream, afterId: number): Promise<SiemEvent[]> {
-    // audit_log is the one security ledger; streams are views over it by
-    // action class. Guarded: a database without the table sends nothing.
-    const rows = await this.door.rows<{ id: number; kind: string; at: string; actor: string | null; detail: string | null }>(Prisma.sql`
-      SELECT id, action AS kind, created_at::text AS at, actor_email AS actor, entity AS detail
-        FROM audit_log WHERE id > ${afterId} ORDER BY id LIMIT 200`).catch(() => []);
-    return rows.map((r) => ({
-      id: Number(r.id), stream, kind: r.kind, severity: 'info' as const,
-      at: r.at, actor: r.actor, detail: r.detail,
-    }));
+  private async siemEvents(stream: SiemStream, afterId: number, minSeverity: string):
+    Promise<{ events: SiemEvent[]; scannedUpTo: number; oldestAt: string | null }> {
+    const rows = await this.door.rows<{ r: {
+      items: { id: number; kind: string; at: string; actor: string | null; detail: string | null;
+        severity: SiemEvent['severity'] }[];
+      scanned_up_to: number; oldest_at: string | null;
+    } }>(Prisma.sql`SELECT siem_events_json(${stream}::text, ${afterId}::bigint, ${minSeverity}::text, 200) AS r`);
+    const r = rows[0]?.r;
+    if (!r) throw new Error(`siem_events_json returned no row for stream ${stream}`);
+    return {
+      events: (r.items ?? []).map((e) => ({
+        id: Number(e.id), stream, kind: e.kind, severity: e.severity,
+        at: e.at, actor: e.actor, detail: e.detail,
+      })),
+      scannedUpTo: Number(r.scanned_up_to ?? afterId),
+      oldestAt: r.oldest_at ?? null,
+    };
+  }
+
+  /** CORE-09 Replay: rewind one stream so events from from_id are resent. */
+  async siemReplay(auth: AuthContext, raw: unknown): Promise<Json> {
+    await this.requireAdmin();
+    await this.stepUp.require(auth);
+    const b = parse(siemReplayBody, raw);
+    await this.door.rows(Prisma.sql`SELECT log_audit_write('siem_export.replay'::text, 'settings'::text,
+      ${b.stream}::text, NULL::jsonb,
+      ${JSON.stringify({ stream: b.stream, from_id: b.from_id })}::jsonb, ${b.reason}::text) AS r`);
+    const rows = await this.door.rows<{ r: Json }>(
+      Prisma.sql`SELECT siem_cursor_replay(${b.stream}::text, ${b.from_id}::bigint) AS r`);
+    return { replayed: rows[0]?.r ?? {}, state: await this.siemState() };
   }
 
   private async siemSend(cfg: { transport?: string; format?: string; endpoint?: string; preset?: string; header_name?: string; ca_pem?: string }, events: SiemEvent[]): Promise<void> {
@@ -317,7 +369,7 @@ export class ArchitectureOpsService extends TickingJobService {
         const pseudo = pseudonymFor(createHmac('sha256', 'dsar').update(String(req.subject_user_id)).digest('hex'));
         await this.door.rows(Prisma.sql`
           UPDATE users SET email = ${pseudo}, full_name = 'Anonymised subject'
-           WHERE id = ${String(req.subject_user_id)}::uuid`).catch(() => []);
+           WHERE id = ${String(req.subject_user_id)}::uuid`);
       }
       exportSha = createHash('sha256').update(JSON.stringify(req ?? { id })).digest('hex');
     }

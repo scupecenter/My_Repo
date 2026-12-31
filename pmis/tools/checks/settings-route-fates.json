@@ -1882,6 +1882,9 @@
     "POST /settings/secrets/{}/rotation": {
       "fate": "ui"
     },
+    "POST /settings/siem-export/replay": {
+      "fate": "ui"
+    },
     "POST /settings/siem-export/test": {
       "fate": "ui"
     },
