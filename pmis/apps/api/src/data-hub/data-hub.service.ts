@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { z } from 'zod'; // FEAT-27
+import { parse } from '../common/zod'; // FEAT-27
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
@@ -132,5 +134,39 @@ export class DataHubService {
     const my_downloads = await this.downloads();
     const [batches, template_changes] = [await this.batches(auth), await this.changes(auth, my_downloads)];
     return { batches, template_changes, my_downloads };
+  }
+
+  // ---- FEAT-27: high-volume time series store ----
+  private tsBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  private async tsCall(sql: Prisma.Sql) {
+    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(sql);
+    return rows[0]?.r;
+  }
+  async tsDashboard(auth: AuthContext) {
+    await this.access.requireAnyModuleView(auth, ['dashboard', 'sites']);
+    return this.tsCall(Prisma.sql`SELECT ts_dashboard_json() AS r`);
+  }
+  async tsSeriesSave(auth: AuthContext, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ['dashboard', 'sites']);
+    const [payload, reason] = this.tsBody(raw);
+    return this.tsCall(Prisma.sql`SELECT ts_series_save(
+      ${payload}::jsonb, ${reason}::text) AS r`);
+  }
+  async tsIngest(auth: AuthContext, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ['dashboard', 'sites']);
+    const [payload, reason] = this.tsBody(raw);
+    return this.tsCall(Prisma.sql`SELECT ts_ingest(
+      ${payload}::jsonb, ${reason}::text) AS r`);
+  }
+  async tsRetention(auth: AuthContext, raw: unknown) {
+    await this.access.requireAnyModuleView(auth, ['dashboard', 'sites']);
+    const [, reason] = this.tsBody(raw);
+    return this.tsCall(Prisma.sql`SELECT ts_retention_apply(
+      ${reason}::text) AS r`);
   }
 }
