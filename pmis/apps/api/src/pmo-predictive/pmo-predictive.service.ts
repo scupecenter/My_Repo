@@ -140,4 +140,46 @@ export class PmoPredictiveService {
     }
     return this.one(Prisma.sql`SELECT pmo_control_tower_act(${pid}::uuid, ${act}::text, ${JSON.stringify(b)}::jsonb) AS result`);
   }
+
+  // ---- FEAT-28: prediction for failures, energy and On-Air dates ----
+  private mlBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  async mlDashboard(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    return this.one(Prisma.sql`SELECT ml_dashboard_json() AS result`);
+  }
+  async mlModelSave(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const [payload, reason] = this.mlBody(raw);
+    return this.one(Prisma.sql`SELECT ml_model_save(
+      ${payload}::jsonb, ${reason}::text) AS result`);
+  }
+  async mlBacktest(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const b = parse(z.object({
+      model_code: z.string().trim().min(1).max(120),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.one(Prisma.sql`SELECT ml_backtest_run(
+      ${b.model_code}::text, ${b.reason}::text) AS result`);
+  }
+  async mlScore(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const [payload, reason] = this.mlBody(raw);
+    return this.one(Prisma.sql`SELECT ml_score_run(
+      ${payload}::jsonb, ${reason}::text) AS result`);
+  }
+  async mlDecide(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const b = parse(z.object({
+      decision: z.enum(["accepted", "dismissed"]),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.one(Prisma.sql`SELECT ml_score_decide(
+      ${id}::uuid, ${b.decision}::text, ${b.reason}::text) AS result`);
+  }
 }
