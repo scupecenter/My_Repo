@@ -1,1 +1,23 @@
-{"title": "Asset health and renewal plan", "kpi_line": "Poor health {{poor}}% · risk value {{risk}} · backlog {{backlog}} · planned {{planned}} · unplanned {{unplanned}}", "score": "score", "risk": "risk", "life_cycle_cost": "life-cycle cost", "run": "Run monthly scoring", "asset_class": "Asset class", "year": "Year", "cost": "Replacement cost", "save_cost": "Save cost", "plan_code": "Plan code", "year_from": "From year", "year_to": "To year", "budget": "Budget per year", "build": "Build plan", "total_cost": "total cost", "simulate": "Simulate budget", "approve": "Approve (creates PMO demands)", "demand": "demand"}
+{
+  "feat16": {
+    "title": "Asset health and renewal plan",
+    "kpi_line": "Poor health {{poor}}% · risk value {{risk}} · backlog {{backlog}} · planned {{planned}} · unplanned {{unplanned}}",
+    "score": "score",
+    "risk": "risk",
+    "life_cycle_cost": "life-cycle cost",
+    "run": "Run monthly scoring",
+    "asset_class": "Asset class",
+    "year": "Year",
+    "cost": "Replacement cost",
+    "save_cost": "Save cost",
+    "plan_code": "Plan code",
+    "year_from": "From year",
+    "year_to": "To year",
+    "budget": "Budget per year",
+    "build": "Build plan",
+    "total_cost": "total cost",
+    "simulate": "Simulate budget",
+    "approve": "Approve (creates PMO demands)",
+    "demand": "demand"
+  }
+}
