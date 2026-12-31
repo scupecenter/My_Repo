@@ -1,1 +1,17 @@
-{"title": "تبادل الجداول وجودتها", "kpi_line": "تبادلات {{exchanges}} · متوسط درجة الجودة {{score}}", "format": "الصيغة (mspdi/xer)", "file_name": "اسم الملف", "plan_id": "معرف خطة النشر", "site_code": "رمز الموقع", "contractor_plan": "خطة المقاول (MS Project XML أو Primavera XER)", "internal_plan": "الخطة الداخلية للمقارنة", "preview_quality": "معاينة وفحص الجودة", "export": "تصدير", "compare": "مقارنة الخطط", "score": "الدرجة", "approve_apply": "اعتماد وتطبيق"}
+{
+  "feat24": {
+    "title": "تبادل الجداول وجودتها",
+    "kpi_line": "تبادلات {{exchanges}} · متوسط درجة الجودة {{score}}",
+    "format": "الصيغة (mspdi/xer)",
+    "file_name": "اسم الملف",
+    "plan_id": "معرف خطة النشر",
+    "site_code": "رمز الموقع",
+    "contractor_plan": "خطة المقاول (MS Project XML أو Primavera XER)",
+    "internal_plan": "الخطة الداخلية للمقارنة",
+    "preview_quality": "معاينة وفحص الجودة",
+    "export": "تصدير",
+    "compare": "مقارنة الخطط",
+    "score": "الدرجة",
+    "approve_apply": "اعتماد وتطبيق"
+  }
+}
