@@ -60,6 +60,19 @@ export class PmoStageGatesController {
   @HttpCode(200)
   gateAssuranceAssess(@Body() body: unknown) { return this.svc.gateAssuranceAssess(body); }
 
+  // DOM-07 gate evidence per key
+  @Get('pmo/stage-gates/evidence')
+  gateEvidence(@Auth() auth: AuthContext, @Query('gate_key') gate: string,
+               @Query('subject_id') subject: string) {
+    return this.svc.gateEvidenceState(auth, gate, subject);
+  }
+
+  @Post('pmo/stage-gates/evidence')
+  @HttpCode(200)
+  saveGateEvidence(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveGateEvidence(auth, body);
+  }
+
   @Post('pmo/stage-gates/maturity/assessments')
   @HttpCode(200)
   assessMaturity(@Body() body: unknown) { return this.svc.assessMaturity(body); }

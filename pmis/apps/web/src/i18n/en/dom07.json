@@ -1,0 +1,1 @@
+{"dom07": {"title": "Gate evidence per key", "open_gates": "Open gates", "gate_key": "Gate key", "evidence_key": "Evidence key", "document_id": "Document id", "reason": "Reason", "save": "Attach evidence", "complete": "All required evidence keys are covered.", "missing": "Missing evidence keys: {{keys}}"}}

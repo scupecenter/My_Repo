@@ -1,0 +1,19 @@
+# DOM-07 gate evidence per key (202612312604)
+  /pmo/stage-gates/evidence:
+    get:
+      tags: [pmo]
+      operationId: getGateEvidenceState
+      summary: Required, covered and exact missing evidence keys for one gate and subject
+      responses:
+        '200': { description: Evidence state with missing_keys. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+    post:
+      tags: [pmo]
+      operationId: saveGateEvidence
+      summary: Attach a document to one named evidence key, unique per gate subject key document
+      responses:
+        '200': { description: Saved evidence with remaining missing_keys. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+        '422': { description: evidence_key is required. }
