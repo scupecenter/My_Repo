@@ -58043,7 +58043,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** RUN-02 required contexts and first-install gates */
+        /**
+         * RUN-02 required contexts and first-install gates
+         * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
+         */
         get: operations["getCiGates"];
         put?: never;
         post?: never;
