@@ -4079,6 +4079,20 @@
     "enabled": "Advanced points on",
     "confirm": "Save the Connect advanced settings? The change applies at once and is audited with your reason."
   },
+  "contractSecurities": {
+    "title": "Contract securities",
+    "subtitle": "Guarantees, bonds and insurance per contract; an advance is paid only against a valid advance guarantee.",
+    "expiring": "Expiring securities",
+    "none": "No security expiring within 60 days",
+    "expires": "Expires",
+    "days": "days",
+    "letter": "extension letter at {{days}} days",
+    "kind_bid": "Bid guarantee",
+    "kind_performance": "Performance guarantee",
+    "kind_advance": "Advance guarantee",
+    "kind_retention": "Retention guarantee",
+    "kind_insurance": "Insurance"
+  },
   "contractorMerge": {
     "title": "Merge duplicate contractors",
     "note": "Name the contractor that stays and the duplicate. Every register row that points at the duplicate moves to the contractor that stays, its aliases follow, and the duplicate is hidden, never deleted. A reason is required and the counts are audited. The same people may merge as for sites.",
