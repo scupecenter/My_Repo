@@ -423,7 +423,7 @@ export function ItemChecks({ board, item, ask, save }: {
   const [dor, setDor] = useState<string[]>(item.dor_checked ?? []);
   const [dod, setDod] = useState<string[]>(item.dod_checked ?? []);
   const sameSet = (a: string[], b: string[]) =>
-    [...a].sort().join('\n') === [...b].sort().join('\n');
+    [...a].sort((x, y) => x.localeCompare(y)).join('\n') === [...b].sort((x, y) => x.localeCompare(y)).join('\n');
   useUnsavedGuard({ scope: 'pages', label: t('methodology.acceptance_criteria'),
     dirty: ac !== (item.acceptance_criteria ?? '')
       || !sameSet(dor, item.dor_checked ?? []) || !sameSet(dod, item.dod_checked ?? []) });

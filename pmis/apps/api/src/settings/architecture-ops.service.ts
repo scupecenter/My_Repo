@@ -129,7 +129,7 @@ export class ArchitectureOpsService extends TickingJobService {
     const stamp = rows[0]?.stamp ?? '';
     if (this.lastSettingsStamp && stamp !== this.lastSettingsStamp) {
       this.dashboardCache.clear();
-      this.log.log(`cache_invalidate poll: group=${isCacheGroup('settings') ? 'settings' : 'settings'} cleared`);
+      this.log.log('cache_invalidate poll: group=settings cleared');
     }
     this.lastSettingsStamp = stamp;
   }
