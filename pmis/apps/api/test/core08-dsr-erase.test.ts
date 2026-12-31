@@ -13,6 +13,19 @@ async function inTx<T>(run: () => Promise<T>): Promise<T> {
   await db.query('BEGIN');
   try { return await run(); } finally { await db.query('ROLLBACK'); }
 }
+
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await db.query('SAVEPOINT refused');
+  await db.query('SET LOCAL ROLE sham_app');
+  await expect(run()).rejects.toThrow(re);
+  await db.query('ROLLBACK TO SAVEPOINT refused');
+  await db.query('RESET ROLE');
+}
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await db.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await db.query('RESET ROLE'); }
+}
+
 describe('CORE-08 dsr erase', () => {
   it('open -> approved (second person) -> execute erases the old email everywhere mapped', async () => {
     await inTx(async () => {
@@ -20,12 +33,12 @@ describe('CORE-08 dsr erase', () => {
       const uid = (await db.query(
         `INSERT INTO users (email, display_name) VALUES ($1,'Dsr Subject') RETURNING id`, [email])).rows[0].id;
       await beginAs(db, admin.user.id, {});
-      const req = (await db.query(`SELECT dsr_create($1::uuid,$2::text,'erase','core08 test') AS r`, [uid, email])).rows[0].r;
-      await expect(db.query(`SELECT dsr_transition($1::uuid,'approved',$2::uuid,NULL,NULL)`, [req.id, admin.user.id]))
-        .rejects.toThrow(/second person/);
-      await expect(db.query(`SELECT dsr_execute($1::uuid)`, [req.id])).rejects.toThrow(/approved/);
-      await db.query(`SELECT dsr_transition($1::uuid,'approved',$2::uuid,NULL,NULL)`, [req.id, other.user.id]);
-      const done = (await db.query(`SELECT dsr_execute($1::uuid) AS r`, [req.id])).rows[0].r;
+      const req = await asApp(async () => (await db.query(`SELECT dsr_create($1::uuid,$2::text,'erase','core08 test') AS r`, [uid, email])).rows[0].r);
+      await expectRefused(() => db.query(`SELECT dsr_transition($1::uuid,'approved',$2::uuid,NULL,NULL)`, [req.id, admin.user.id]), /second person/);
+      await expectRefused(() => db.query(`SELECT dsr_execute($1::uuid)`, [req.id]), /approved/);
+      await beginAs(db, other.user.id, {});
+      await asApp(() => db.query(`SELECT dsr_transition($1::uuid,'approved',$2::uuid,NULL,NULL)`, [req.id, other.user.id]));
+      const done = await asApp(async () => (await db.query(`SELECT dsr_execute($1::uuid) AS r`, [req.id])).rows[0].r);
       expect(done.state).toBe('done');
       expect(done.result.counts['users.email'].rows).toBe(1);
       const left = (await db.query(`SELECT count(*)::int AS n FROM users WHERE email=$1`, [email])).rows[0].n;
@@ -38,14 +51,14 @@ describe('CORE-08 dsr erase', () => {
   it('direct done transition is refused; access export job completes only via complete door', async () => {
     await inTx(async () => {
       await beginAs(db, admin.user.id, {});
-      const req = (await db.query(`SELECT dsr_create($1::uuid,''::text,'access','core08 access') AS r`, [admin.user.id])).rows[0].r;
-      await db.query(`SELECT dsr_transition($1::uuid,'approved',$2::uuid,NULL,NULL)`, [req.id, other.user.id]);
-      await expect(db.query(`SELECT dsr_transition($1::uuid,'done',$2::uuid,NULL,NULL)`, [req.id, other.user.id]))
-        .rejects.toThrow(/dsr_execute/);
-      const begun = (await db.query(`SELECT dsr_export_begin($1::uuid) AS r`, [req.id])).rows[0].r;
+      const req = await asApp(async () => (await db.query(`SELECT dsr_create($1::uuid,''::text,'access','core08 access') AS r`, [admin.user.id])).rows[0].r);
+      await beginAs(db, other.user.id, {});
+      await asApp(() => db.query(`SELECT dsr_transition($1::uuid,'approved',$2::uuid,NULL,NULL)`, [req.id, other.user.id]));
+      await expectRefused(() => db.query(`SELECT dsr_transition($1::uuid,'done',$2::uuid,NULL,NULL)`, [req.id, other.user.id]), /dsr_execute/);
+      const begun = await asApp(async () => (await db.query(`SELECT dsr_export_begin($1::uuid) AS r`, [req.id])).rows[0].r);
       expect(begun.job_id).toBeTruthy();
       expect(begun.data).toHaveProperty('users.email');
-      const failed = (await db.query(`SELECT dsr_export_fail($1::uuid,'disk full') AS r`, [begun.job_id])).rows[0].r;
+      const failed = await asApp(async () => (await db.query(`SELECT dsr_export_fail($1::uuid,'disk full') AS r`, [begun.job_id])).rows[0].r);
       expect(failed.state).toBe('running');
       expect(failed.error).toContain('disk full');
     });

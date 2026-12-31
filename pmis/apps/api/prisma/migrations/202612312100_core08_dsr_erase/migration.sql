@@ -50,6 +50,9 @@ CREATE OR REPLACE FUNCTION public.dsr_create(p_subject uuid,p_email text,p_kind 
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE r public.data_subject_requests; days int := 30;
 BEGIN
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'dsr: a signed-in actor is required' USING ERRCODE='insufficient_privilege';
+  END IF;
   IF p_kind NOT IN ('access','erase','correct','restrict') THEN
     RAISE EXCEPTION 'dsr: kind is access, erase, correct or restrict' USING ERRCODE='check_violation'; END IF;
   IF length(btrim(coalesce(p_reason,''))) < 3 THEN
@@ -68,6 +71,10 @@ CREATE OR REPLACE FUNCTION public.dsr_transition(p_id uuid,p_state text,p_approv
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE r public.data_subject_requests;
 BEGIN
+  -- The approver is the caller, never a trusted parameter.
+  IF public.app_actor() IS NULL OR p_approver IS DISTINCT FROM public.app_actor() THEN
+    RAISE EXCEPTION 'dsr: approver must be the signed-in actor' USING ERRCODE='insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.data_subject_requests WHERE id=p_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'data subject request not found' USING ERRCODE='no_data_found'; END IF;
   IF p_state='approved' THEN
@@ -204,8 +211,12 @@ BEGIN
 END $$;
 
 DO $$ DECLARE r text; f text; BEGIN
-  FOREACH f IN ARRAY ARRAY['dsr_execute(uuid)','dsr_export_begin(uuid)',
+  FOREACH f IN ARRAY ARRAY['dsr_create(uuid,text,text,text)','dsr_transition(uuid,text,uuid,text,text)',
+    'dsr_execute(uuid)','dsr_export_begin(uuid)',
     'dsr_export_complete(uuid,text,text)','dsr_export_fail(uuid,text)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer',f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC',f);
     FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname=r) THEN
