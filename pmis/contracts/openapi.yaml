@@ -76717,6 +76717,31 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+
+  /sites/{id}/interventions:
+    get:
+      operationId: listSiteInterventions
+      summary: FEAT-02 interventions of a site with the Settings cap per discipline
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Interventions, open count and on-air count. }
+    post:
+      operationId: openSiteIntervention
+      summary: FEAT-02 open an independent intervention; one open per discipline by default, configurable in Settings
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201': { description: Opened intervention with its own seq_no and dates. }
+        '422': { description: Discipline cap reached or scenario/discipline not enabled in Settings. }
+  /sites/interventions/{id}/transition:
+    post:
+      operationId: transitionSiteIntervention
+      summary: FEAT-02 move an intervention to planned/open/on_air/handed_over/closed/cancelled; closed rows are immutable
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Intervention after transition. }
 components:
   securitySchemes:
     cookieAuth:

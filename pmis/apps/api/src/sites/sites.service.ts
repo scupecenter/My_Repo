@@ -982,4 +982,36 @@ export class SitesService {
       ),
     );
   }
+
+  // FEAT-02 site interventions (independent rollout model)
+  async interventions(siteId: string) {
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_interventions_json(${siteId}::uuid) AS j`);
+    return r[0]!.j;
+  }
+  async interventionOpen(siteId: string, raw: unknown) {
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(1000),
+      discipline: z.enum(['civil', 'power', 'rf', 'transmission', 'core', 'it', 'other']).default('other'),
+      scenario: z.enum(['new_build', 'expansion', 'hot_swap', 'cold_swap', 'relocation', 'upgrade']).default('new_build'),
+      project_id: z.string().uuid().optional(), programme_id: z.string().uuid().optional(),
+      workflow_version_id: z.string().uuid().optional(), trigger_ref: z.string().max(200).optional(),
+      planned_start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_intervention_open(${siteId}::uuid, ${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async interventionTransition(id: string, raw: unknown) {
+    const b = parse(z.object({
+      reason: z.string().trim().min(3).max(1000),
+      status: z.enum(['planned', 'open', 'on_air', 'handed_over', 'closed', 'cancelled']),
+    }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.site_intervention_transition(${id}::uuid, ${b.status}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
 }

@@ -86,4 +86,17 @@ export class SitesController {
   tasks(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.sites.tasks(auth, id, query);
   }
+
+  // FEAT-02 site interventions
+  @Get(':id/interventions')
+  interventions(@Param('id') id: string) { return this.sites.interventions(id); }
+  @Post(':id/interventions') @HttpCode(201)
+  interventionOpen(@Param('id') id: string, @Body() body: unknown) {
+    return this.sites.interventionOpen(id, body);
+  }
+  @Post('interventions/:id/transition') @HttpCode(200)
+  interventionTransition(@Param('id') id: string, @Body() body: unknown) {
+    return this.sites.interventionTransition(id, body);
+  }
+
 }
