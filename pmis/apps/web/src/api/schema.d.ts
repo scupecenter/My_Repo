@@ -71397,6 +71397,7 @@ export interface components {
                 pmo_events: ("gate_decided" | "demand_accepted")[];
                 record_events: ("created" | "updated" | "deleted" | "approved" | "voided" | "submitted" | "rejected" | "triaged" | "field_changed")[];
                 engine_sources: string[];
+                /** @description LINK-09 the one event registry; Source and Event selects are dependent on it and unknown pairs are refused at save. */
                 engine_events: {
                     source: string;
                     event: string;

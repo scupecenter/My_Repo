@@ -2118,7 +2118,13 @@
     "origin_automation": "Created by automation",
     "origin_link_rule": "Opened by a link rule",
     "origin_wh_auto": "Created by warehouse shortage",
-    "chain_note": "Every saved write emits its own event; a record created by a rule starts the next chain step, bounded by hop depth."
+    "chain_note": "Every saved write emits its own event; a record created by a rule starts the next chain step, bounded by hop depth.",
+    "rec_deleted": "Deleted",
+    "rec_approved": "Approved",
+    "rec_voided": "Voided",
+    "rec_submitted": "Submitted",
+    "rec_rejected": "Rejected (returned)",
+    "rec_triaged": "Triaged"
   },
   "automationReliability": {
     "title": "Automation reliability",
