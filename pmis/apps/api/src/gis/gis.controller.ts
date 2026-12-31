@@ -14,6 +14,36 @@ import { GisService } from './gis.service';
 export class GisController {
   constructor(private readonly svc: GisService) {}
 
+  // FEAT-07 measured KPI acceptance
+  @Get('network/kpis')
+  @Header('Cache-Control', 'no-store')
+  kpiDashboard(@Auth() auth: AuthContext) { return this.svc.kpiDashboard(auth); }
+  @Post('network/kpis/targets') @HttpCode(200)
+  kpiTarget(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.kpiTargetSave(auth, body);
+  }
+  @Post('network/kpis/import') @HttpCode(200)
+  kpiImport(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.kpiImport(auth, body);
+  }
+  @Post('network/kpis/evaluate') @HttpCode(200)
+  kpiEvaluate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.kpiEvaluate(auth, body);
+  }
+  @Get('network/kpis/trend')
+  kpiTrend(@Auth() auth: AuthContext, @Query('kpi') kpi: string,
+    @Query('site') site?: string, @Query('cluster') cluster?: string) {
+    return this.svc.kpiTrend(auth, kpi, site, cluster);
+  }
+  @Post('network/kpis/runs/:id/approve') @HttpCode(200)
+  kpiApprove(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.svc.kpiRunApprove(auth, id, body);
+  }
+  @Post('network/kpis/capacity-watch') @HttpCode(200)
+  kpiCapacity(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.kpiCapacityWatch(auth, body);
+  }
+
   @Get('gis/overview')
   @Header('Cache-Control', 'no-store')
   overview(@Auth() auth: AuthContext, @Query('project_code') projectCode?: string) {

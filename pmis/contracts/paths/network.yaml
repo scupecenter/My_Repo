@@ -1,0 +1,55 @@
+# arc20-order: 2680
+  /network/kpis:
+    get:
+      operationId: getKpiDashboard
+      summary: FEAT-07 KPI definitions, targets, acceptance runs, open snags, capacity watch
+      responses:
+        '200': { description: KPI acceptance dashboard. }
+# arc20-order: 2681
+  /network/kpis/targets:
+    post:
+      operationId: saveKpiTarget
+      summary: FEAT-07 save a KPI target by scope, contract and stage
+      responses:
+        '200': { description: Saved target. }
+# arc20-order: 2682
+  /network/kpis/import:
+    post:
+      operationId: importKpiMeasurements
+      summary: FEAT-07 import OSS or Excel measurements; evaluation runs on import
+      responses:
+        '200': { description: Batch, imported count and acceptance run. }
+# arc20-order: 2683
+  /network/kpis/evaluate:
+    post:
+      operationId: evaluateKpiAcceptance
+      summary: FEAT-07 evaluate SSV or cluster sheet per sector against targets
+      responses:
+        '200': { description: Acceptance run with exceptions, PAC and payment hold. }
+# arc20-order: 2684
+  /network/kpis/trend:
+    get:
+      operationId: getKpiTrend
+      summary: FEAT-07 post-launch KPI trend and whether the site got worse
+      parameters:
+        - { name: kpi, in: query, required: true, schema: { type: string } }
+        - { name: site, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: cluster, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Trend series with first, last and got-worse verdict. }
+# arc20-order: 2685
+  /network/kpis/runs/{id}/approve:
+    post:
+      operationId: approveKpiRun
+      summary: FEAT-07 quality approval of a passing acceptance run
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Approved run. }
+# arc20-order: 2686
+  /network/kpis/capacity-watch:
+    post:
+      operationId: runKpiCapacityWatch
+      summary: FEAT-07 load above limit for N weeks creates one capacity demand
+      responses:
+        '200': { description: Created demands and watch list. }
