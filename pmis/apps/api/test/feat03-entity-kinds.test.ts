@@ -15,8 +15,8 @@ describe('FEAT-03 entity kinds', () => {
     try {
       await beginAs(db, admin.user.id, {});
       const asset = (await db.query(
-        `INSERT INTO asset_lifecycle (code, asset_ref, title_en, status)
-         VALUES ('FEAT03-1', 'FEAT03-1', 'Tower asset', 'in_service') RETURNING id`)).rows[0].id;
+        `INSERT INTO asset_lifecycle (code, asset_ref, title_en, status, created_by)
+         VALUES ('FEAT03-1', 'FEAT03-1', 'Tower asset', 'in_service', $1) RETURNING id`, [admin.user.id])).rows[0].id;
       await db.query('SET LOCAL ROLE sham_app');
       const ref = (await db.query(`SELECT * FROM entity_ref('asset', $1)`, [asset])).rows;
       expect(ref).toHaveLength(1);
@@ -46,7 +46,7 @@ describe('FEAT-03 entity kinds', () => {
       expect(valid.rows[0].ok).toBe(false);
       await db.query('RESET ROLE');
       const plan = (await db.query(
-        `INSERT INTO om_pm_plans (code, title_en, status) VALUES ('FEAT03-PM', 'PM', 'active') RETURNING id`)).rows[0].id;
+        `INSERT INTO om_pm_plans (code, title_en, status, created_by) VALUES ('FEAT03-PM', 'PM', 'active', $1) RETURNING id`, [admin.user.id])).rows[0].id;
       await db.query('SET LOCAL ROLE sham_app');
       expect((await db.query(`SELECT * FROM entity_ref('pm_plan', $1)`, [plan])).rows).toHaveLength(1);
       await db.query('RESET ROLE');
