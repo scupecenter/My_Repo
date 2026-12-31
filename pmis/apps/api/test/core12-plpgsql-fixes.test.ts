@@ -71,9 +71,9 @@ describe('CORE-12 plpgsql fixes', () => {
       const code = `C12-${randomBytes(4).toString('hex').toUpperCase()}`;
       const a = await db.query(
         `INSERT INTO asset_lifecycle
-           (code, asset_ref, title_en, status, site_id, quantity, custom, created_by,
+           (code, asset_ref, title_en, status, site_id, quantity, custom, created_by, updated_by,
             commissioned_at, purchase_cost, useful_life_months, condition)
-         VALUES ($1, $1, 'CORE-12 asset', 'in_service', $2, 1, '{}'::jsonb, $3,
+         VALUES ($1, $1, 'CORE-12 asset', 'in_service', $2, 1, '{}'::jsonb, $3, $3,
             current_date - 3650, 1000, 120, 'poor')
          RETURNING id`,
         [code, site.id, admin.user.id],
