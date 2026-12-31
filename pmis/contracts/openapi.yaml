@@ -76717,6 +76717,55 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /finance/budgets:
+    get:
+      operationId: listFinBudgets
+      summary: FEAT-06 versioned budgets with period/CAPEX-OPEX lines; legacy setting read-only
+      responses:
+        '200': { description: Budget versions and lines. }
+    post:
+      operationId: saveFinBudgetVersion
+      summary: FEAT-06 create or edit a draft budget version
+      responses:
+        '200': { description: Saved draft version. }
+  /finance/budgets/{id}/submit:
+    post:
+      operationId: submitFinBudget
+      summary: FEAT-06 submit a draft budget for approval
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Submitted version. }
+  /finance/budgets/{id}/approve:
+    post:
+      operationId: approveFinBudget
+      summary: FEAT-06 approve by a second person
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Approved version. }
+  /finance/budgets/{id}/transfer:
+    post:
+      operationId: transferFinBudget
+      summary: FEAT-06 budget transfer between approved lines
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Version after transfer. }
+  /finance/position:
+    get:
+      operationId: getFinPosition
+      summary: FEAT-06 budget/commitment/actual/forecast by period, site, project, programme or CAPEX-OPEX
+      parameters:
+        - { name: group_by, in: query, schema: { type: string, enum: [period, site, project, programme, cost_class] } }
+      responses:
+        '200': { description: Position rows; actual totals equal the ledger. }
+  /finance/cash-forecast:
+    get:
+      operationId: getFinCashForecast
+      summary: FEAT-06 cash forecast rebuilt from milestones and commitments
+      responses:
+        '200': { description: Forecast lines. }
 components:
   securitySchemes:
     cookieAuth:
