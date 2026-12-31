@@ -124,7 +124,19 @@ if ! diff -u "$TMP/fresh.schema" "$TMP/upgrade.schema" > "$TMP/schema.diff"; the
   head -200 "$TMP/schema.diff" >&2
   fail=1
 fi
-[[ $fresh_md5 == "$upgrade_md5" ]] || { echo "::error::catalogue md5 differs" >&2; fail=1; }
+if [[ $fresh_md5 != "$upgrade_md5" ]]; then
+  echo "::error::catalogue md5 differs; per-table row-count diff (fresh vs upgrade):" >&2
+  catalogue_counts() {
+    psql -v ON_ERROR_STOP=1 -qAt -d "$1" <<'SQL'
+SELECT format('SELECT %L, count(*) FROM public.%I;', tablename, tablename)
+FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec
+SQL
+  }
+  catalogue_counts "$FRESH_DB" > "$TMP/fresh.counts"
+  catalogue_counts "$UPGRADE_DB" > "$TMP/upgrade.counts"
+  diff -u "$TMP/fresh.counts" "$TMP/upgrade.counts" >&2 || true
+  fail=1
+fi
 [[ $fresh_prosrc == "$upgrade_prosrc" ]] || { echo "::error::md5(prosrc) differs between fresh and upgrade" >&2; fail=1; }
 [[ $fail -eq 0 ]] && echo "migrate-both-ways: ok (0 errors, empty schema diff, catalogue and prosrc md5 equal)"
 exit "$fail"
