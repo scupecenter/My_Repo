@@ -123,6 +123,12 @@ export class ContractLifecycleController {
   @HttpCode(200)
   @Post('construction/assess')
   constructionAssess(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.constructionAssess(auth, body); }
+  // DOM-26 claims and final account tab + deadline tick + amendments
+  @Get('construction/claims-final-account')
+  claimsFinalAccount(@Auth() auth: AuthContext) { return this.svc.claimsFinalAccount(auth); }
+  @HttpCode(200)
+  @Post('construction/claims-final-account/action')
+  claimsFinalAccountAction(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.claimsFinalAccountAction(auth, body); }
   @HttpCode(200)
   @Post('construction/:kind')
   saveConstruction(@Auth() auth: AuthContext, @Param('kind') kind: string, @Body() body: unknown) { return this.svc.saveConstruction(auth, kind, body); }

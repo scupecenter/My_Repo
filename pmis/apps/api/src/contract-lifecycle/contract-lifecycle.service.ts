@@ -823,4 +823,39 @@ export class ContractLifecycleService {
     const b = parse(siteEsgAssetSaveSchema, raw);
     return this.constructionOne(Prisma.sql`SELECT site_esg_asset_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
   }
+
+  // ---- DOM-26: claims and final account tab, deadline tick, amendments ----
+  async claimsFinalAccount(auth: AuthContext) {
+    await this.requirePackView(auth);
+    return this.constructionOne(Prisma.sql`SELECT construction_claims_final_account_json() AS j`);
+  }
+  async claimsFinalAccountAction(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const b = parse(z.object({
+      action: z.enum(['approve_eot', 'approve_claim', 'submit_final_account', 'tick']),
+      id: uuidSchema.optional(),
+      days_granted: z.number().int().min(0).max(3650).optional(),
+      amount_awarded: money.optional(),
+      revised_completion_date: calendarDate.optional(),
+      handover_checklist: z.record(z.string(), z.unknown()).optional(),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const payload = JSON.stringify({
+      id: b.id, days_granted: b.days_granted,
+      amount_awarded: b.amount_awarded,
+      revised_completion_date: b.revised_completion_date,
+      handover_checklist: b.handover_checklist,
+    });
+    if (b.action === 'tick') {
+      return this.constructionOne(Prisma.sql`SELECT construction_deadline_tick() AS j`);
+    }
+    if (!b.id) invalid('A record id is required.', '/id');
+    if (b.action === 'approve_eot') {
+      return this.constructionOne(Prisma.sql`SELECT construction_eot_approve(${payload}::jsonb, ${b.reason}::text) AS j`);
+    }
+    if (b.action === 'approve_claim') {
+      return this.constructionOne(Prisma.sql`SELECT construction_claim_approve(${payload}::jsonb, ${b.reason}::text) AS j`);
+    }
+    return this.constructionOne(Prisma.sql`SELECT construction_final_account_submit(${payload}::jsonb, ${b.reason}::text) AS j`);
+  }
 }

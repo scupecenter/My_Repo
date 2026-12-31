@@ -526,3 +526,13 @@
           description: A signed-in user is required.
         '403':
           description: Forbidden by permission or an engine switch.
+# arc20-order: 2682
+  /document-engine/route-fates:
+    get:
+      tags: [document-engine]
+      operationId: getDocumentEngineRouteFates
+      summary: Every engine route has a UI caller or is removed; single master import proof
+      responses:
+        '200': { description: Route fates with without_use count. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }

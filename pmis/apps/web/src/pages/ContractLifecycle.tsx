@@ -12,6 +12,7 @@ import {
   useSiteEsgAssetSettings, useStartRenewal, useTransitionContract,
 } from '@/api/contractLifecycle';
 import { Select } from '@/components/ui/Select';
+import { ClaimsFinalAccountPanel } from '@/components/ClaimsFinalAccountPanel'; // DOM-26
 
 const EMPTY_CREATE: ContractCreateBody = {
   contract_ref: '', title_en: '', title_ar: '', project_label: '', site_id: '', contractor_record_id: '',
@@ -310,6 +311,7 @@ export function ContractLifecycle() {
           )}
         </section>
       )}
+      {enabled && <ClaimsFinalAccountPanel />}
       {enabled && <SiteEsgAssetSection />}
     </div>
   );

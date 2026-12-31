@@ -201,4 +201,27 @@ export class PmoStageGatesService {
     const b = parse(assessBody, raw);
     return this.call(Prisma.sql`SELECT pmo_maturity_assess(${JSON.stringify(b)}::jsonb) AS j`);
   }
+
+  // ---- DOM-07: gate evidence per key, exact missing keys ----
+  async gateEvidenceState(auth: AuthContext, gateKey: string, subjectId: string) {
+    await this.access.requireModuleView(auth, 'dashboard');
+    const b = parse(z.object({
+      gate_key: z.string().trim().min(1).max(80), subject_id: uuid,
+    }).strict(), { gate_key: gateKey, subject_id: subjectId });
+    return this.call(Prisma.sql`SELECT pmo_gate_evidence_state_json(${b.gate_key}::text, ${b.subject_id}::uuid) AS j`);
+  }
+
+  async saveGateEvidence(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({
+      gate_code: z.string().trim().min(1).max(80),
+      subject_kind: subjectKind,
+      subject_id: uuid,
+      evidence_key: z.string().trim().min(1).max(80),
+      document_file_id: uuid,
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const { reason, ...payload } = b;
+    return this.call(Prisma.sql`SELECT pmo_gate_evidence_save(${JSON.stringify(payload)}::jsonb, ${reason}::text) AS j`);
+  }
 }

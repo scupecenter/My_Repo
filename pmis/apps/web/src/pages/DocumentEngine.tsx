@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/Table';
 import { DocumentEngineWizard } from './DocumentEngineWizard';
+import { DocumentEngineJobsPanel } from '@/components/DocumentEngineJobsPanel'; // DOM-27
 
 /**
  * Unified Document & Template Engine (12703): one screen for the whole cycle —
@@ -154,6 +155,8 @@ export function DocumentEnginePage() {
           </ul>
         )}
       </section>
+
+      <DocumentEngineJobsPanel />
 
       <section className="card p-4" aria-labelledby="de-audit">
         <h2 id="de-audit" className="mb-2 text-lg font-bold">{t('documentEngine.audit')}</h2>

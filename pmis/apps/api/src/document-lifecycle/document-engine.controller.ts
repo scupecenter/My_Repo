@@ -13,6 +13,8 @@ import { downloadHeaders } from '../documents/naming';
 import { UploadInterceptor, type UploadedFile } from '../imports/upload.interceptor';
 import { XLSX_MIME } from '../templates/templates.service';
 import { DocumentEngineService } from './document-engine.service';
+import { Prisma } from '../generated/prisma/client';
+import { DbService } from '../db/db.service';
 
 /**
  * Unified Document & Template Engine (item 05, migration 12703): one lifecycle
@@ -24,7 +26,9 @@ import { DocumentEngineService } from './document-engine.service';
  */
 @Controller('document-engine')
 export class DocumentEngineController {
-  constructor(private readonly engine: DocumentEngineService, private readonly idem: IdempotencyService) {}
+  constructor(private readonly engine: DocumentEngineService,
+              private readonly idem: IdempotencyService,
+              private readonly db: DbService) {}
 
   @Get('catalogue')
   catalogue(@Auth() auth: AuthContext) {
@@ -222,5 +226,13 @@ export class DocumentEngineController {
   @Get('audit')
   listAudit(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.engine.listAudit(auth, q);
+  }
+
+  // DOM-27: route-fate proof, every engine route has a screen or is gone
+  @Get('route-fates')
+  async routeFates() {
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT document_engine_route_fates_json() AS j`);
+    return r[0]?.j;
   }
 }
