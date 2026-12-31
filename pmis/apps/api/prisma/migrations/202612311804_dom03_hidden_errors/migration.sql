@@ -162,6 +162,11 @@ CREATE OR REPLACE FUNCTION public.pmo_delegation_expiry_tick() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE notified int := 0; r record; recips uuid[];
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF to_regclass('public.plc_delegations') IS NULL THEN
     RETURN jsonb_build_object('status', 'skipped', 'reason', 'delegations_not_merged', 'notified', 0);
   END IF;
@@ -268,6 +273,28 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('ALTER FUNCTION %s OWNER TO sham_definer', fn);
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO sham_definer', fn);
+    END IF;
+  END LOOP;
+END $$;
+
+-- DOM-03 repair: definer owner for every door; sham_app EXECUTE only for
+-- entry doors (API/job-called), internal helpers stay owner-only.
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN
+    SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = ANY (ARRAY['pmo_automation_error_log','pmo_control_tower_scan','pmo_delegation_expiry_tick','pmo_milestone_post_ledger'])
+  LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%I(%s) FROM PUBLIC', r.proname, r.args);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%I(%s) OWNER TO sham_definer', r.proname, r.args);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_definer', r.proname, r.args);
+    END IF;
+    IF r.proname = ANY (ARRAY['pmo_control_tower_scan','pmo_delegation_expiry_tick'])
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%I(%s) TO sham_app', r.proname, r.args);
     END IF;
   END LOOP;
 END $$;
