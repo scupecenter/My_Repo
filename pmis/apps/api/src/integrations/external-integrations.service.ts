@@ -27,6 +27,7 @@ import { pushNativeErpPayload } from './erp-native-client';
 import { gated } from '../jobs/job-gate';
 import { connectorTemplate, evaluateSmokeGate, expiryState } from './framework/connector-templates'; // 99979
 import { pmoConnectorSeenKey } from '../automation-tower/engine-adapters';
+import { buildTeamsAdaptiveCard, teamsWebhookWarning } from './teams-adaptive-card'; // CON-07
 
 type Json = Record<string, unknown>;
 const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release', 'teams', 'slack', 'zoom', 'google_meet', 'sharepoint', 'onedrive'] as const;
@@ -153,6 +154,7 @@ const configSchema = z.object({
   // notify_on overrides the adopted shape with the Teams meeting and Slack decision events added.
   notify_on: z.array(z.enum(['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'])).max(20).optional(),
   message_format: z.enum(['card', 'text']).optional(),
+  card_open_url: httpsUrl.optional(),
   graph_enabled: z.boolean().optional(),
   tenant_id: z.string().trim().min(1).max(200).optional(),
   organizer_upn: z.string().trim().email().max(320).optional(),
@@ -320,6 +322,7 @@ const notifyBody = z.object({
   channel: z.string().trim().min(1).max(200).optional(),
   thread_ts: z.string().trim().regex(/^[0-9]{1,20}(\.[0-9]{1,10})?$/).optional(),
   dedup_key: z.string().trim().min(1).max(512).optional(),
+  open_url: httpsUrl.optional(),
   reason,
 }).strict();
 const reasonBody = z.object({ reason }).strict();
@@ -1773,13 +1776,20 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   }
 
   // ---- Team chat (migration 9619) ----
-  private teamsCard(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Json {
+  private teamsCard(config: Json, b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string; open_url?: string }): Json {
     const where = b.entity_type ? `${b.entity_type}${b.local_id ? ` ${b.local_id}` : ''}` : DEFAULT_DISPLAY_NAME;
     if (config.message_format === 'text') return { text: `${b.title}\n${b.text}` };
-    return {
-      '@type': 'MessageCard', '@context': 'https://schema.org/extensions', summary: b.title, themeColor: '0078D4',
-      sections: [{ activityTitle: b.title, activitySubtitle: `${b.event_type} · ${where}`, text: b.text }],
-    };
+    // CON-07: Adaptive Card in the Workflows envelope; the retired
+    // Office 365 connector MessageCard format is never sent again.
+    return buildTeamsAdaptiveCard({
+      title: b.title, text: b.text, subtitle: `${b.event_type} · ${where}`,
+      openUrl: b.open_url ?? (typeof config.card_open_url === 'string' ? config.card_open_url : null),
+    });
+  }
+
+  /** CON-07: warn (never silently accept) a retired-connector webhook host. */
+  teamsWebhookHostWarning(webhookUrl: string): string | null {
+    return teamsWebhookWarning(webhookUrl);
   }
 
   /** Record the Smoke Test Gate outcome on the unified framework (99979):
@@ -2006,8 +2016,10 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
   /** Post one message to the configured incoming webhook; returns an error string or null.
    *  The single webhook door for the notify, manual dispatch and scheduler paths. */
   private async teamsPostWebhook(config: Json, env: Json,
-    b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string }): Promise<string | null> {
+    b: { event_type: string; entity_type?: string; local_id?: string; title: string; text: string; open_url?: string }): Promise<string | null> {
     const webhookUrl = typeof env.webhook_url === 'string' ? env.webhook_url : '';
+    const retired = teamsWebhookWarning(webhookUrl);
+    if (retired) this.log.warn(retired);
     const bad = /^https:\/\/[^/\s]+/.test(webhookUrl) ? await checkWebhookUrl(webhookUrl) : 'no webhook URL configured';
     if (bad) return `provider URL refused: ${bad}`;
     try {

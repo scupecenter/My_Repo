@@ -1016,6 +1016,9 @@
     "GET /settings/security/preflight": {
       "fate": "ui"
     },
+    "GET /settings/integrations/external/teams/card-format": {
+      "fate": "ui"
+    },
     "GET /settings/siem-export": {
       "fate": "api-only",
       "reason": "operational: SIEM export state door for System Admin security-operations integration; no Settings screen reads it, the export worker and its test door are the consumers."
