@@ -817,3 +817,37 @@
       responses:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
+# arc20-order: 2680
+  /sites/exit/dashboard:
+    get:
+      operationId: getSiteExitDashboard
+      summary: FEAT-30 exits with open items, money still running and cost-after-exit alerts
+      responses:
+        '200': { description: Site exit dashboard. }
+# arc20-order: 2681
+  /sites/{id}/exit:
+    post:
+      operationId: createSiteExit
+      summary: FEAT-30 create exit on RFD approval, items per ownership and features on
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Created exit with checklist items. }
+# arc20-order: 2682
+  /sites/exit/items/{id}/close:
+    post:
+      operationId: closeSiteExitItem
+      summary: FEAT-30 close one item with evidence
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Exit after item close. }
+# arc20-order: 2683
+  /sites/exit/{id}/close:
+    post:
+      operationId: closeSiteExit
+      summary: FEAT-30 close exit, refused with any open required item such as active lease
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Closed exit. }

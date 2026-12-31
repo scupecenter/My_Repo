@@ -1,6 +1,7 @@
 import { makeSetParams } from "@/lib/searchParams";
 import type { SiteListItem, SitesExportColumnCode } from '@/api/types';
 import { errText } from '@/components/FormDialog';
+import { SiteExitPanel } from '@/components/SiteExitPanel'; // FEAT-30
 import { SiteMasterGrid, type SiteMasterGridRow } from '@/components/SiteMasterGrid';
 import { SiteMasterSourcePanel } from '@/components/SiteMasterSource';
 import { useRefreshSiteMasterRows, useSaveSiteMasterCell, useSiteMasterRowsPaged, useSiteMasterSections } from '@/api/siteMaster';
@@ -353,6 +354,7 @@ function SitesList() {
 
   return (
     <div data-testid="page-sites">
+      <SiteExitPanel />
       <PageHeader title={subMenu ? `${t('sites.title')}: ${subMenu}` : t('sites.title')} subtitle={t('sites.subtitle')} context={<>{(canCreate || newTpl) && (
         <span className="ms-auto flex flex-wrap gap-1" data-testid="sites-create-actions">
           {canCreate && <Link className="btn btn-primary px-2 py-1 text-xs" to="/sites/new" data-testid="sites-new"><FilePlus2 size={14} />{t('sites.new_site')}</Link>}

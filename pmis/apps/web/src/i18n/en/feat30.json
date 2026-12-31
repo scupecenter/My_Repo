@@ -1,0 +1,18 @@
+{
+  "feat30": {
+    "title": "Site exit checklist",
+    "kpi_line": "Open exits {{open}} · closed {{closed}} · money still running {{running}}/month · cost after exit {{after}}",
+    "site_ref": "Site",
+    "site_id": "Site id (optional)",
+    "ownership_type": "Ownership (leased/owned/shared)",
+    "lease_cost": "Lease monthly cost",
+    "evidence": "Evidence",
+    "linked_record": "Linked record",
+    "create": "Create exit (RFD approved)",
+    "cost_alert": "Cost-after-exit alerts",
+    "open_required": "open required",
+    "money_running": "money still running",
+    "close_item": "Close item",
+    "close_exit": "Close site exit"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "feat30": {
+    "title": "قائمة خروج الموقع",
+    "kpi_line": "خروج مفتوح {{open}} · مغلق {{closed}} · مال ما زال يجري {{running}}/شهر · تكلفة بعد الخروج {{after}}",
+    "site_ref": "الموقع",
+    "site_id": "معرف الموقع (اختياري)",
+    "ownership_type": "الملكية (leased/owned/shared)",
+    "lease_cost": "تكلفة الإيجار الشهرية",
+    "evidence": "الدليل",
+    "linked_record": "السجل المرتبط",
+    "create": "إنشاء الخروج (اعتماد RFD)",
+    "cost_alert": "تنبيهات تكلفة بعد الخروج",
+    "open_required": "مطلوب مفتوح",
+    "money_running": "مال ما زال يجري",
+    "close_item": "إغلاق البند",
+    "close_exit": "إغلاق خروج الموقع"
+  }
+}

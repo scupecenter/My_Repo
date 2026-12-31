@@ -982,4 +982,31 @@ export class SitesService {
       ),
     );
   }
+
+  // ---- FEAT-30: full site exit checklist ----
+  private exitBody(raw: unknown): [string, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [JSON.stringify(payload), String(reason)];
+  }
+  async siteExitDashboard() {
+    return this.siteHealthOne<unknown>(
+      Prisma.sql`SELECT site_exit_dashboard_json() AS r`);
+  }
+  async siteExitCreate(raw: unknown) {
+    const [payload, reason] = this.exitBody(raw);
+    return this.siteHealthOne<unknown>(Prisma.sql`SELECT site_exit_create(
+      ${payload}::jsonb, ${reason}::text) AS r`);
+  }
+  async siteExitItemClose(id: string, raw: unknown) {
+    const [payload, reason] = this.exitBody(raw);
+    return this.siteHealthOne<unknown>(Prisma.sql`SELECT site_exit_item_close(
+      ${id}::uuid, ${payload}::jsonb, ${reason}::text) AS r`);
+  }
+  async siteExitClose(id: string, raw: unknown) {
+    const [, reason] = this.exitBody(raw);
+    return this.siteHealthOne<unknown>(Prisma.sql`SELECT site_exit_close(
+      ${id}::uuid, ${reason}::text) AS r`);
+  }
 }
