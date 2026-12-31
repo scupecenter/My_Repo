@@ -103,6 +103,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: security door, audited.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.isms_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.information_assets
@@ -135,6 +140,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- weakness, due date follows severity, a fixed item needs verification.
 DECLARE v_id uuid; v_asset uuid; v_sev text := coalesce(p ->> 'severity','medium');
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.isms_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT id INTO v_asset FROM public.information_assets
@@ -177,6 +187,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: security door, audited.
 DECLARE v_item jsonb; v_before int; v_after int; v_hash text;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.isms_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   v_hash := coalesce(p ->> 'report_hash', md5(p::text));
@@ -213,6 +228,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: security door, audited; only a fixed item can be verified.
 DECLARE v_state text;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.isms_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT state INTO v_state FROM public.vulnerabilities WHERE id = p_id;
@@ -236,6 +256,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: security door, audited.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.isms_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.security_controls
@@ -259,6 +284,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: security door, audited.
 DECLARE v_settings int := 0; v_alerts int := 0;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.isms_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   IF to_regclass('public.settings_registry') IS NOT NULL THEN
@@ -285,6 +315,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_fresh int := coalesce(
   (public.isms_cfg() ->> 'evidence_fresh_days')::int, 30);
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.isms_gate(false);
   UPDATE public.vulnerabilities SET state = 'open', updated_at = now()
    WHERE state = 'exception' AND exception_until IS NOT NULL
