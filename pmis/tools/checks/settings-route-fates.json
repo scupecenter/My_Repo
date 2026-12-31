@@ -1,5 +1,5 @@
 {
-  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-31 on union of carrier #4542 with main c309e88e: 863 served operations, 762 ui, 101 api-only, 0 unclassified. The contract carries 863 settings operations, equal to the served count.",
+  "note": "Fate of every served /settings operation, enforced by check-settings-route-fates.mjs in CI. ui = a production web caller is computed from apps/web/src (tests and mocks excluded); api-only = no production web caller, with the documented reason. A new served settings route fails CI until its fate is declared here; wiring an api-only route in Settings means reclassifying it to ui in the same change. Measured 2026-12-31 on union of carrier #4544 with main dc865b99: 867 served operations, 762 ui, 105 api-only, 0 unclassified. The contract carries 867 settings operations, equal to the served count.",
   "routes": {
     "DELETE /settings/alert-rules/{}": {
       "fate": "ui"
@@ -613,6 +613,10 @@
     },
     "GET /settings/integrations/connections": {
       "fate": "ui"
+    },
+    "GET /settings/integrations/connections/public-url": {
+      "fate": "api-only",
+      "reason": "operational: public URL read for mail/share links and connector callbacks (INT-13); the value is managed as the system.public_url Settings value, no dedicated web caller yet."
     },
     "GET /settings/integrations/connections/subscriptions": {
       "fate": "ui"
@@ -1503,6 +1507,14 @@
     "POST /settings/integrations/connections/expiry-check": {
       "fate": "ui"
     },
+    "POST /settings/integrations/connections/itsm/{}/webhook": {
+      "fate": "api-only",
+      "reason": "operational: signed ServiceNow/Zendesk webhook receiver (INT-06), called by the provider with HMAC signature and nonce, never by a browser."
+    },
+    "POST /settings/integrations/connections/{}/acceptance": {
+      "fate": "api-only",
+      "reason": "operational: connector acceptance proof run (INT-11) recorded by the acceptance tooling; the IntegrationFramework screen manages the connection through the wired action door."
+    },
     "POST /settings/integrations/connections/{}/activation": {
       "fate": "ui"
     },
@@ -2328,6 +2340,10 @@
     },
     "PUT /settings/integrations/connections": {
       "fate": "ui"
+    },
+    "PUT /settings/integrations/connections/public-url": {
+      "fate": "api-only",
+      "reason": "operational: public URL write for mail/share links and connector callbacks (INT-13); the value is managed as the system.public_url Settings value, no dedicated web caller yet."
     },
     "PUT /settings/integrations/external/{}": {
       "fate": "ui"
