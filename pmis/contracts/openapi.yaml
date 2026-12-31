@@ -76653,6 +76653,30 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /data-hub/timeseries/dashboard:
+    get:
+      operationId: getTimeSeriesDashboard
+      summary: FEAT-27 series, monthly partitions, one-year daily roll-up and retention runs
+      responses:
+        '200': { description: Time series dashboard. }
+  /data-hub/timeseries/series:
+    post:
+      operationId: saveTimeSeries
+      summary: FEAT-27 series registry for telemetry KPI alarm meter energy
+      responses:
+        '200': { description: Saved series. }
+  /data-hub/timeseries/ingest:
+    post:
+      operationId: ingestTimeSeriesPoints
+      summary: FEAT-27 bulk ingest into monthly partitions with hourly and daily roll-up
+      responses:
+        '200': { description: Ingested count and range. }
+  /data-hub/timeseries/retention:
+    post:
+      operationId: applyTimeSeriesRetention
+      summary: FEAT-27 retention by tier, old raw partitions drop on schedule
+      responses:
+        '200': { description: Retention run with dropped partitions. }
 components:
   securitySchemes:
     cookieAuth:
