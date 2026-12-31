@@ -115,7 +115,7 @@ export function erpAuthFromConfig(config: Record<string, unknown>): ErpAuth {
  * `user:password`; `none` sends nothing because the admin chose it.
  */
 export function erpAuthHeaders(auth: ErpAuth, secret: string | null): Record<string, string> {
-  if (auth.type === "none" || !secret) return {};
+  if (auth.type === "none" || auth.type === "oauth2" || !secret) return {}; // oauth2: token fetched by the native client
   if (auth.type === "basic") return { authorization: `Basic ${Buffer.from(secret, "utf8").toString("base64")}` };
   if (auth.type === "api_key") return { [auth.header.toLowerCase()]: auth.prefix ? `${auth.prefix} ${secret}` : secret };
   return { authorization: `${auth.prefix ?? "Bearer"} ${secret}` };
