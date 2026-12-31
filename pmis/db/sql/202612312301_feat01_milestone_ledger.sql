@@ -41,6 +41,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- row, the one ledger row and the audit row for this milestone.
 DECLARE n public.pmo_wbs_nodes%ROWTYPE; ref text; lid uuid; inserted boolean;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO n FROM public.pmo_wbs_nodes WHERE id = p_node;
   IF NOT FOUND OR n.payment_status <> 'paid' THEN
     RETURN jsonb_build_object('posted', false, 'reason', 'not_paid'); END IF;
@@ -89,6 +94,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- reason checked inside it); EXECUTE revoked from PUBLIC below.
 DECLARE t jsonb; l jsonb := NULL;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   t := public.payment_milestone_transition(p_node, p_action, p_reason);
   IF p_action = 'pay' THEN
     l := public.pmo_milestone_post_ledger(p_node);
@@ -179,7 +189,7 @@ DO $$ BEGIN
        AND policyname = 'pmo_milestone_ledger_links_definer') THEN
     CREATE POLICY pmo_milestone_ledger_links_definer
       ON public.pmo_milestone_ledger_links TO sham_definer
-      USING (true) WITH CHECK (true);
+      USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL));
   END IF;
 END $$;
 REVOKE ALL ON public.pmo_milestone_ledger_links FROM PUBLIC;
@@ -190,6 +200,9 @@ BEGIN
     'pmo_milestone_post_ledger(uuid)',
     'pmo_milestone_transition_and_post(uuid,text,text)',
     'pmo_milestone_ledger_reconcile()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
