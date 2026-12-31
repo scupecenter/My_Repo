@@ -1,1 +1,25 @@
-{"title": "Prediction: failures, energy, On-Air", "kpi_line": "Models {{models}} · enabled {{enabled}} · proposed {{proposed}} · high/critical {{high}}", "code": "Model code", "kind": "Kind (failure/energy/onair)", "version": "Version", "status": "Status (draft/backtested/enabled/disabled)", "features": "Features JSON [{key,weight,label_en,label_ar}]", "subject_kind": "Subject kind", "subject_ref": "Subject", "inputs": "Inputs JSON {key:value}", "proposal": "Proposal", "save_model": "Save model", "backtest": "Run back-test", "run_score": "Run score", "models": "Models", "scores": "Scores (proposals only)", "backtest_metric": "back-test", "baseline": "baseline", "reasons": "Top reasons", "accept": "Accept proposal", "dismiss": "Dismiss"}
+{
+  "feat28": {
+    "title": "Prediction: failures, energy, On-Air",
+    "kpi_line": "Models {{models}} · enabled {{enabled}} · proposed {{proposed}} · high/critical {{high}}",
+    "code": "Model code",
+    "kind": "Kind (failure/energy/onair)",
+    "version": "Version",
+    "status": "Status (draft/backtested/enabled/disabled)",
+    "features": "Features JSON [{key,weight,label_en,label_ar}]",
+    "subject_kind": "Subject kind",
+    "subject_ref": "Subject",
+    "inputs": "Inputs JSON {key:value}",
+    "proposal": "Proposal",
+    "save_model": "Save model",
+    "backtest": "Run back-test",
+    "run_score": "Run score",
+    "models": "Models",
+    "scores": "Scores (proposals only)",
+    "backtest_metric": "back-test",
+    "baseline": "baseline",
+    "reasons": "Top reasons",
+    "accept": "Accept proposal",
+    "dismiss": "Dismiss"
+  }
+}

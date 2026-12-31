@@ -1,0 +1,37 @@
+# arc20-order: 2680
+  /prediction/dashboard:
+    get:
+      operationId: getPredictionDashboard
+      summary: FEAT-28 models and scores with top reasons, proposals only
+      responses:
+        '200': { description: Prediction dashboard. }
+# arc20-order: 2681
+  /prediction/models:
+    post:
+      operationId: savePredictionModel
+      summary: FEAT-28 model registry, enable only after back-test better than baseline
+      responses:
+        '200': { description: Saved model. }
+# arc20-order: 2682
+  /prediction/backtest:
+    post:
+      operationId: runPredictionBacktest
+      summary: FEAT-28 back-test MAE against the simple baseline
+      responses:
+        '200': { description: Back-test result. }
+# arc20-order: 2683
+  /prediction/score:
+    post:
+      operationId: runPredictionScore
+      summary: FEAT-28 explainable score with top reasons, proposal only
+      responses:
+        '200': { description: Stored score with reasons. }
+# arc20-order: 2684
+  /prediction/scores/{id}/decide:
+    post:
+      operationId: decidePredictionScore
+      summary: FEAT-28 human accept or dismiss, never automatic action
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Decided score. }
