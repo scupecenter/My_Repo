@@ -5,6 +5,7 @@ import { AccessService } from '../access/access.service';
 import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { parseBudgetImport } from './finance-budget-control'; // FEAT-06
 
 const line = z.object({
   scope: z.enum(['site', 'party']),
@@ -146,4 +147,104 @@ export class FinanceBudgetService {
       cost_class_totals: { capex: classSum('capex'), opex: classSum('opex'), unclassified: classSum(null) },
     };
   }
+
+  // ---- FEAT-06: versioned budget, commitments, cash forecast ----
+  private async door(sql: Prisma.Sql) {
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(sql);
+    return r[0]!.j;
+  }
+  async budgets() {
+    return this.door(Prisma.sql`SELECT fin_budgets_json() AS j`);
+  }
+  async budgetVersionSave(raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({
+      id: z.string().uuid().optional(), fiscal_year: z.number().int().min(2000).max(2100),
+      name: z.string().trim().min(1).max(160),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT fin_budget_version_save(
+      ${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS j`);
+  }
+  async budgetLineSave(raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({
+      version_id: z.string().uuid(), period_label: z.string().trim().min(1).max(20),
+      cost_class: z.enum(['capex', 'opex']),
+      cost_category: z.string().trim().min(1).max(120).default('general'),
+      programme_id: z.string().uuid().optional(), project_id: z.string().uuid().optional(),
+      site_id: z.string().uuid().optional(), intervention_id: z.string().uuid().optional(),
+      funding_source_id: z.string().uuid().optional(),
+      amount: z.number().min(0), currency: z.string().regex(/^[A-Z]{3}$/),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT fin_budget_line_save(
+      ${JSON.stringify(b)}::jsonb, ${b.reason}::text) AS j`);
+  }
+  async budgetImport(versionId: string, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({
+      text: z.string().min(1).max(200000),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    const rows = parseBudgetImport(b.text);
+    for (const r of rows) {
+      await this.budgetLineSave({ version_id: versionId, ...r, reason: b.reason });
+    }
+    return this.budgets();
+  }
+  async budgetTransition(id: string, action: string, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const act = parse(z.enum(['submit', 'approve', 'close']), action);
+    return this.door(Prisma.sql`SELECT fin_budget_transition(
+      ${id}::uuid, ${act}::text, ${b.reason}::text) AS j`);
+  }
+  async budgetTransfer(raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({
+      from_line_id: z.string().uuid(), to_line_id: z.string().uuid(),
+      amount: z.number().positive(), reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT fin_budget_transfer(
+      ${b.from_line_id}::uuid, ${b.to_line_id}::uuid, ${b.amount}::numeric,
+      ${b.reason}::text) AS j`);
+  }
+  async position(groupBy: string) {
+    const g = parse(z.enum(['period', 'site', 'project', 'programme', 'cost_class']), groupBy);
+    return this.door(Prisma.sql`SELECT fin_budget_position(${g}::text) AS j`);
+  }
+  async cashForecast() {
+    return this.door(Prisma.sql`SELECT fin_cash_forecast_rebuild(
+      ${'Cash forecast read from Finance hub'}::text) AS j`);
+  }
+  /** PO approval commitment; mode from Settings finance.budget_control. */
+  async poCommitment(raw: unknown) {
+    const b = parse(z.object({
+      line_id: z.string().uuid(), procurement_entity_id: z.string().uuid().optional(),
+      amount: z.number().positive(), currency: z.string().regex(/^[A-Z]{3}$/),
+      mode: z.enum(['off', 'warn', 'block']).default('off'),
+      reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT fin_po_commitment(
+      ${b.line_id}::uuid, ${b.procurement_entity_id ?? null}::uuid, ${b.amount}::numeric,
+      ${b.currency}::text, ${b.mode}::text, ${b.reason}::text) AS j`);
+  }
+  async commitmentInvoice(id: string, raw: unknown) {
+    const b = parse(z.object({
+      amount: z.number().positive(), reason: z.string().trim().min(3).max(1000),
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT fin_commitment_invoice(
+      ${id}::uuid, ${b.amount}::numeric, ${b.reason}::text) AS j`);
+  }
+  /** Migrate old finance.budgets setting lines; the setting becomes read-only. */
+  async migrateLegacy(raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const cfg = await this.json();
+    const lines = cfg.budgets.lines.map((l) => ({ ...l, currency: cfg.budgets.currency }));
+    return this.door(Prisma.sql`SELECT fin_budget_migrate_legacy(
+      ${JSON.stringify(lines)}::jsonb, ${b.reason}::text) AS j`);
+  }
 }
+
