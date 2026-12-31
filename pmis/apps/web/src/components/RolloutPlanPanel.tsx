@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   useRolloutAction, useRolloutMetrics, useRolloutPlans, useRolloutSettings,
 } from "@/api/rolloutPlan";
+import { ScheduleExchangePanel } from '@/components/ScheduleExchangePanel'; // FEAT-24
 
 /**
  * ISDP-01 Rollout Plan / One Plan panel (9799) on the one PMO page: live metrics,
@@ -42,6 +43,7 @@ export function RolloutPlanPanel() {
           {t("rolloutPlan.error_lines")} {metrics.data.error_lines}
         </p>
       )}
+      <ScheduleExchangePanel />
       <form className="grid gap-3 sm:grid-cols-2" data-testid="rollout-import"
         onSubmit={(e) => {
           e.preventDefault();

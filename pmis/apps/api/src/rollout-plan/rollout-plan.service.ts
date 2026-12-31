@@ -9,6 +9,7 @@ import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbDoorService } from "../platform/db-door";
 import { aiDraftErrors, rolloutLineErrors } from "./rollout-plan.rules";
+import { comparePlans, exportMspdi, exportXer, parseMspdi, parseXer, scheduleQuality } from "./schedule-exchange"; // FEAT-24
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -201,5 +202,60 @@ export class RolloutPlanService {
     await this.requireExecute();
     const body = parse(applyBody, raw ?? {});
     return this.one(Prisma.sql`SELECT rollout_plan_apply(${parse(uuid, id)}::uuid, ${JSON.stringify(body)}::jsonb) AS result`);
+  }
+
+  // ---- FEAT-24: schedule exchange (MSPDI/XER) and quality check ----
+  private scheduleBody(raw: unknown): [Record<string, unknown>, string] {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    return [payload, String(reason)];
+  }
+  private scheduleTasks(format: string, content: string) {
+    return format === 'xer' ? parseXer(content) : parseMspdi(content);
+  }
+  async scheduleDashboard(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
+    return this.one(Prisma.sql`SELECT schedule_dashboard_json() AS result`);
+  }
+  async schedulePreview(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const [payload, reason] = this.scheduleBody(raw);
+    const format = payload.format === 'xer' ? 'xer' : 'mspdi';
+    const content = String(payload.content ?? '');
+    const tasks = this.scheduleTasks(format, content);
+    const quality = scheduleQuality(tasks,
+      new Date().toISOString().slice(0, 10));
+    const body = { format, file_name: String(payload.file_name ?? ''),
+      plan_id: payload.plan_id ?? null,
+      content_hash: createHash('sha256').update(content).digest('hex'),
+      tasks, quality };
+    return this.one(Prisma.sql`SELECT schedule_exchange_preview(
+      ${JSON.stringify(body)}::jsonb, ${reason}::text) AS result`);
+  }
+  async scheduleDecide(auth: AuthContext, id: string, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const [payload, reason] = this.scheduleBody(raw);
+    return this.one(Prisma.sql`SELECT schedule_exchange_decide(
+      ${parse(uuid, id)}::uuid, ${JSON.stringify(payload)}::jsonb,
+      ${reason}::text) AS result`);
+  }
+  async scheduleExport(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const [payload] = this.scheduleBody(raw);
+    const from = payload.format === 'xer' ? 'xer' : 'mspdi';
+    const to = payload.to_format === 'xer' || payload.to_format === 'mspdi'
+      ? payload.to_format : from;
+    const tasks = this.scheduleTasks(from, String(payload.content ?? ''));
+    return { format: to, task_count: tasks.length,
+      content: to === 'xer' ? exportXer(tasks) : exportMspdi(tasks) };
+  }
+  async scheduleCompare(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
+    const [payload] = this.scheduleBody(raw);
+    const format = payload.format === 'xer' ? 'xer' : 'mspdi';
+    return { differences: comparePlans(
+      this.scheduleTasks(format, String(payload.contractor ?? '')),
+      this.scheduleTasks(format, String(payload.internal ?? ''))) };
   }
 }
