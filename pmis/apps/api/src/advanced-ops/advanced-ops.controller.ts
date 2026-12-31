@@ -62,4 +62,30 @@ export class AdvancedOpsController {
   indicators(@Query('from') from?: string, @Query('to') to?: string) {
     return this.svc.indicators(from, to);
   }
+
+  // FEAT-11 energy and fuel control
+  @Get('energy')
+  energyDashboard() { return this.svc.energyDashboard(); }
+  @Post('energy/deliveries') @HttpCode(200)
+  energyDelivery(@Body() body: unknown) { return this.svc.energySave('deliveries', body); }
+  @Post('energy/bills') @HttpCode(200)
+  energyBill(@Body() body: unknown) { return this.svc.energySave('bills', body); }
+  @Post('energy/sources') @HttpCode(200)
+  energySource(@Body() body: unknown) { return this.svc.energySave('sources', body); }
+  @Post('energy/tariffs') @HttpCode(200)
+  energyTariff(@Body() body: unknown) { return this.svc.energySave('tariffs', body); }
+  @Post('energy/battery-tests') @HttpCode(200)
+  energyBattery(@Body() body: unknown) { return this.svc.energySave('battery-tests', body); }
+  @Get('energy/summary')
+  energySummary(@Query('site') site?: string, @Query('from') from?: string,
+    @Query('to') to?: string) { return this.svc.energySummary(site, from, to); }
+  @Get('energy/anomalies')
+  energyAnomalies() { return this.svc.energyDashboard(); }
+  @Post('energy/low-level-forecast') @HttpCode(200)
+  energyForecast(@Body() body: unknown) {
+    return this.svc.energySave('low-level-forecast', body);
+  }
+  @Get('energy/esg-period')
+  energyEsg(@Query('site') site: string, @Query('from') from: string,
+    @Query('to') to: string) { return this.svc.energyEsg(site, from, to); }
 }

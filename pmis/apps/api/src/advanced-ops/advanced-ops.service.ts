@@ -206,4 +206,30 @@ export class AdvancedOpsService {
     const t = to ? parse(date, to) : null;
     return this.call(Prisma.sql`SELECT incident_safety_indicators_json(${f}::date, ${t}::date) AS j`);
   }
+
+  // ---- FEAT-11: energy and fuel control per site ----
+  energyDashboard() {
+    return this.call(Prisma.sql`SELECT energy_dashboard_json() AS j`);
+  }
+  energySave(kind: string, raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const fn = { sources: 'energy_source_save', deliveries: 'fuel_delivery_save',
+      tariffs: 'energy_tariff_save', bills: 'utility_bill_save',
+      'battery-tests': 'battery_test_save',
+      'low-level-forecast': 'energy_low_level_forecast' }[kind];
+    if (!fn) throw new Error('Unknown energy kind.');
+    const { reason, ...payload } = b;
+    return this.call(Prisma.sql`SELECT ${Prisma.raw(fn)}(
+      ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS j`);
+  }
+  energySummary(site?: string, from?: string, to?: string) {
+    return this.call(Prisma.sql`SELECT energy_summary(${site ?? null}::uuid,
+      ${from ?? null}::date, ${to ?? null}::date) AS j`);
+  }
+  energyEsg(site: string, from: string, to: string) {
+    return this.call(Prisma.sql`SELECT energy_esg_period(${site}::uuid,
+      ${from}::date, ${to}::date) AS j`);
+  }
 }
+
