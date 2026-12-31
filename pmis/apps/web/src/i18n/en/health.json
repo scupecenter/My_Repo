@@ -86,6 +86,10 @@
     "ops_standby_off": "Standby disabled",
     "ops_max_lag": "max lag {{seconds}}s",
     "ops_siem": "SIEM export",
-    "ops_privacy": "Privacy requests"
+    "ops_privacy": "Privacy requests",
+    "ops_cache_bus": "Cache invalidation",
+    "ops_cache_listening": "Listening",
+    "ops_cache_polling": "Polling fallback",
+    "ops_cache_events": "{{count}} invalidations"
   }
 }

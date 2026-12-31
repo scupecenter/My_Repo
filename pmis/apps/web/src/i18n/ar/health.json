@@ -86,6 +86,10 @@
     "ops_standby_off": "الاحتياطي معطّل",
     "ops_max_lag": "أقصى تأخر {{seconds}} ثانية",
     "ops_siem": "تصدير SIEM",
-    "ops_privacy": "طلبات الخصوصية"
+    "ops_privacy": "طلبات الخصوصية",
+    "ops_cache_bus": "إبطال الذاكرة المؤقتة",
+    "ops_cache_listening": "يستمع",
+    "ops_cache_polling": "احتياطي بالفحص الدوري",
+    "ops_cache_events": "{{count}} إبطال"
   }
 }

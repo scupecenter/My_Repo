@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPreLimiter, inboundFilePrecheck, INBOUND_FILE_MAX_BYTES, bodySha256, INBOUND_SKEW_SECONDS, nonceOk, signInbound, timestampFresh, verifyInbound } from '../src/integrations/inbound.signing';
+import { inboundFilePrecheck, INBOUND_FILE_MAX_BYTES, bodySha256, INBOUND_SKEW_SECONDS, nonceOk, signInbound, timestampFresh, verifyInbound } from '../src/integrations/inbound.signing';
 
 /** Gap 12 (migration 4084): the pure rules of the inbound signature. */
 describe('inbound signature', () => {
@@ -51,11 +51,5 @@ describe('file push, checks before the body is read', () => {
     expect(inboundFilePrecheck({ ...ok, 'x-inbound-sha256': 'zz' }, now)).toBe(401);
     expect(inboundFilePrecheck({ ...ok, 'x-inbound-request': 'short' }, now)).toBe(401);
   });
-  it('counts per address per minute', () => {
-    let t = 0;
-    const hit = createPreLimiter(2, () => t);
-    expect([hit('a'), hit('a'), hit('a'), hit('b')]).toEqual([true, true, false, true]);
-    t = 61_000;
-    expect(hit('a')).toBe(true);
-  });
+  // CORE-16: the per-address pre-limit window lives in PostgreSQL (rl_hit).
 });

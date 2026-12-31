@@ -94,7 +94,7 @@ export function stepUpRequiredForKey(key: string): boolean {
 }
 
 /** ARC-22 cache groups carried by the cache_invalidate NOTIFY channel. */
-const CACHE_GROUPS = ['settings', 'roles', 'users'] as const;
+const CACHE_GROUPS = ['settings', 'roles', 'users', 'permissions'] as const;
 export type CacheGroup = (typeof CACHE_GROUPS)[number];
 export function isCacheGroup(v: string): v is CacheGroup {
   return (CACHE_GROUPS as readonly string[]).includes(v);

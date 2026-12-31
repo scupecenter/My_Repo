@@ -18,6 +18,8 @@ import { DbDoorService } from '../platform/db-door';
 import { TickingJobService } from '../platform/ticking-job.service';
 import { requestPinnedHttps, resolveWebhookUrl } from '../integrations/pinned-https';
 import { DashboardCacheService } from '../dashboard/dashboard-cache.service';
+import { CacheBusService, CACHE_BUS_GROUPS } from '../platform/cache-bus.service';
+import { UserStateService } from '../auth/user-state.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { decryptSecret, encryptSecret, parseEncKey } from '../common/totp';
 import { siemAuthHeaders, siemCaProblem } from './siem-presets';
@@ -83,6 +85,8 @@ export class ArchitectureOpsService extends TickingJobService {
     private readonly access: AccessService,
     private readonly stepUp: StepUpService,
     private readonly dashboardCache: DashboardCacheService,
+    private readonly cacheBus: CacheBusService,
+    private readonly userState: UserStateService,
     @Inject(APP_CONFIG) config: AppConfig,
     db: DbService,
     dbDoor: DbDoorService,
@@ -91,7 +95,14 @@ export class ArchitectureOpsService extends TickingJobService {
     // heartbeat + cache poll every tick, governance/SIEM drain every
     // second tick in the worker role. alwaysRun: the heartbeat and the
     // cache poll also run in the api role (jobsEnabled false there).
-    super(db, dbDoor, 'ArchitectureOps', config, 30_000, 'architecture_ops', true);
+super(db, dbDoor, 'ArchitectureOps', config, 30_000, 'architecture_ops', true);
+    // CORE-16: every cache registers its clear function for its group.
+    for (const group of CACHE_BUS_GROUPS) {
+      this.cacheBus.register(group, () => this.dashboardCache.clear());
+    }
+    for (const group of ['users', 'roles', 'permissions'] as const) {
+      this.cacheBus.register(group, () => this.userState.invalidateAll());
+    }
   }
 
   override onApplicationBootstrap(): void {
@@ -162,21 +173,22 @@ export class ArchitectureOpsService extends TickingJobService {
     return rows[0]?.r ?? { ok: false };
   }
 
-  private lastSettingsStamp = '';
-  /** ARC-22 poll fallback (30 s): a settings/roles/users change in any
-   * process moves the stamp; the local dashboard cache then clears. The
-   * NOTIFY trigger (999642) is the fast path for listeners that hold a
-   * dedicated connection; this poll bounds staleness without one. */
+  private lastStamps: Record<string, string> = {};
+  /** CORE-16 poll fallback (30 s): per-group stamps include row counts, so
+   * a deleted setting/user/role/permission moves its stamp too. Changed
+   * groups dispatch through the same CacheBus the LISTEN path uses. */
   async cachePoll(): Promise<void> {
-    const rows = await this.door.rows<{ stamp: string }>(Prisma.sql`
-      SELECT md5(coalesce((SELECT max(updated_at)::text FROM settings),'') || '|' ||
-                 coalesce((SELECT count(*)::text FROM worker_instances),'0')) AS stamp`);
-    const stamp = rows[0]?.stamp ?? '';
-    if (this.lastSettingsStamp && stamp !== this.lastSettingsStamp) {
-      this.dashboardCache.clear();
-      this.log.log(`cache_invalidate poll: group=${isCacheGroup('settings') ? 'settings' : 'settings'} cleared`);
+    const rows = await this.door.rows<{ r: Record<string, string> }>(
+      Prisma.sql`SELECT cache_stamp_json() AS r`);
+    const stamps = rows[0]?.r ?? {};
+    for (const group of CACHE_BUS_GROUPS) {
+      const stamp = stamps[group] ?? '';
+      if (this.lastStamps[group] && stamp !== this.lastStamps[group]) {
+        this.cacheBus.dispatch(group);
+        this.log.log(`cache_invalidate poll: group=${group} cleared`);
+      }
+      this.lastStamps[group] = stamp;
     }
-    this.lastSettingsStamp = stamp;
   }
 
   async systemHealth(): Promise<Json> {
@@ -192,6 +204,7 @@ export class ArchitectureOpsService extends TickingJobService {
       workers: workers[0]?.r ?? {}, queues: queues[0]?.r ?? {},
       replication: replication[0]?.r ?? {}, siem: siem[0]?.r ?? {},
       perf_triggers: perf[0]?.r ?? {},
+      cache_bus: this.cacheBus.status(),
       standby: { enabled: (await this.setting('standby.enabled')) === true,
         max_lag_seconds: Number((await this.setting('standby.max_lag_seconds')) ?? 60) },
     };
