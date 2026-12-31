@@ -78,3 +78,51 @@ describe("CON-03 ITSM sync", () => {
     expect(sql).not.toContain("'connection_key','servicenow','ticket_id'");
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('CON-03 execution proof as sham_app', () => {
+  it('link put/get, cursor, pull-apply unlinked, direct empty, anon refused as sham_app', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const ticket = '22222222-2222-4222-8222-222222222222';
+      const put = await asApp(async () => (await execDb.query(
+        `SELECT public.itsm_link_put('servicenow', $1::uuid, 'EXT-1', 'v1', 'hash1') AS j`, [ticket])).rows[0].j);
+      expect(put.external_id).toBe('EXT-1');
+      const got = await asApp(async () => (await execDb.query(
+        `SELECT public.itsm_link_get('servicenow', $1::uuid) AS j`, [ticket])).rows[0].j);
+      expect(got.external_id).toBe('EXT-1');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.itsm_ticket_links WHERE ticket_id = $1`, [ticket])).rows[0].n);
+      expect(direct).toBe(0);
+      await asApp(async () => execDb.query(`SELECT public.itsm_cursor_set('servicenow', 'exec-cursor')`));
+      const cursor = await asApp(async () => (await execDb.query(
+        `SELECT public.itsm_cursor_get('servicenow') AS j`)).rows[0].j);
+      expect(cursor.cursor).toBe('exec-cursor');
+      const unlinked = await asApp(async () => (await execDb.query(
+        `SELECT public.itsm_pull_apply('servicenow', 'EXT-UNKNOWN', 't', 'b', 'sent', 'v2') AS j`)).rows[0].j);
+      expect(unlinked.applied).toBe(false);
+      await beginAs(execDb, null, {});
+      await expectRefused(() => execDb.query(
+        `SELECT public.itsm_link_put('servicenow', $1::uuid, 'EXT-2', 'v1', 'h')`, [ticket]), /actor|job|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});

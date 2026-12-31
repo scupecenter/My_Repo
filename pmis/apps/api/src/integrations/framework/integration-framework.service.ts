@@ -274,7 +274,7 @@ export class IntegrationFrameworkService extends TickingJobService {
    * then pull incrementally per enabled connection. */
   async itsmSyncTick(): Promise<{ claimed: number; sent: number; failed: number; pulled: number }> {
     const out = { claimed: 0, sent: 0, failed: 0, pulled: 0 };
-    const claimed = await this.door(Prisma.sql`SELECT itsm_claim(${20}::int) AS j`).catch(() => ({} as Json));
+    const claimed = await this.door(Prisma.sql`SELECT itsm_claim(${20}::int) AS j`);
     const rows = Array.isArray(claimed.items) ? claimed.items as Json[] : [];
     for (const row of rows) {
       out.claimed += 1;
@@ -303,11 +303,17 @@ export class IntegrationFrameworkService extends TickingJobService {
         out.sent += 1;
       } catch (e) {
         out.failed += 1;
-        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${false}::boolean, ${e instanceof Error ? e.message.slice(0, 500) : 'failed'}::text, ${key || 'servicenow'}::text) AS j`).catch(() => undefined);
+        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${false}::boolean, ${e instanceof Error ? e.message.slice(0, 500) : 'failed'}::text, ${key || 'servicenow'}::text) AS j`)
+          .catch((recErr: unknown) => this.itsmLog.error(`itsm_record failed for ${String(row.id)}: ${recErr instanceof Error ? recErr.message : 'error'}`));
       }
     }
     for (const key of ['servicenow', 'zendesk'] as const) {
-      out.pulled += await this.itsmPull(key).catch(() => 0);
+      try {
+        out.pulled += await this.itsmPull(key);
+      } catch (e) {
+        out.failed += 1;
+        this.itsmLog.error(`itsm pull ${key} failed: ${e instanceof Error ? e.message : 'error'}`);
+      }
     }
     return out;
   }

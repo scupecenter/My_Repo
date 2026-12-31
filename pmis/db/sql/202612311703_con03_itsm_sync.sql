@@ -19,7 +19,7 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public'
        AND tablename='itsm_ticket_links' AND policyname='itsm_links_definer') THEN
     CREATE POLICY itsm_links_definer ON public.itsm_ticket_links
-      TO sham_definer USING (true) WITH CHECK (true);
+      TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL));
   END IF;
 END $$;
 
@@ -40,8 +40,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE c record;
 BEGIN
   IF coalesce(NEW.itsm_origin, '') = 'itsm_sync' THEN RETURN NEW; END IF;
-  BEGIN
-    FOR c IN
+  FOR c IN
       SELECT key FROM public.intfw_connections
       WHERE enabled AND key IN ('servicenow', 'zendesk')
         AND coalesce(config->>'direction', 'two_way') IN ('two_way', 'outbound')
@@ -55,8 +54,7 @@ BEGIN
           'updated_at', NEW.updated_at),
         'itsm:' || c.key || ':' || NEW.id::text, 'itsm')
       ON CONFLICT DO NOTHING;
-    END LOOP;
-  EXCEPTION WHEN OTHERS THEN NULL; END;
+  END LOOP;
   RETURN NEW;
 END $$;
 
@@ -65,6 +63,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: itsm_sync job door; reads only the link row for this connection+ticket.
 DECLARE v jsonb;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT jsonb_build_object('external_id', external_id, 'external_version', external_version,
            'last_pushed_hash', last_pushed_hash)
     INTO v FROM public.itsm_ticket_links
@@ -77,6 +80,11 @@ CREATE OR REPLACE FUNCTION public.itsm_link_put(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: itsm_sync job door; upserts only the link row for this connection+ticket.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.itsm_ticket_links (connection_key, ticket_id, external_id, external_version, last_pushed_hash)
   VALUES (p_key, p_ticket, p_external_id, p_version, p_hash)
   ON CONFLICT (connection_key, ticket_id) DO UPDATE
@@ -90,6 +98,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: itsm_sync job door; reads only this connection's pull cursor.
 DECLARE v text;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT cursor INTO v FROM public.itsm_sync_state WHERE connection_key = p_key;
   RETURN jsonb_build_object('cursor', v);
 END $$;
@@ -98,6 +111,11 @@ CREATE OR REPLACE FUNCTION public.itsm_cursor_set(p_key text, p_cursor text) RET
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: itsm_sync job door; advances only this connection's pull cursor.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   INSERT INTO public.itsm_sync_state (connection_key, cursor, last_sync_at)
   VALUES (p_key, p_cursor, now())
   ON CONFLICT (connection_key) DO UPDATE
@@ -115,6 +133,11 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
   -- grant-gate: itsm_sync job door; updates only the ticket linked to this external id.
 DECLARE v_ticket uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT ticket_id INTO v_ticket FROM public.itsm_ticket_links
    WHERE connection_key = p_key AND external_id = p_external_id;
   IF v_ticket IS NULL THEN
@@ -138,6 +161,11 @@ CREATE OR REPLACE FUNCTION public.itsm_record(p_id uuid, p_ok boolean, p_error t
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: itsm_sync job door; writes only the claimed itsm outbox row and this connection's sync state.
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   UPDATE public.automation_event_outbox SET
     status = CASE WHEN p_ok THEN 'done' WHEN attempts >= 5 THEN 'dead' ELSE 'pending' END,
     last_error = CASE WHEN p_ok THEN NULL ELSE left(p_error,500) END,
@@ -162,6 +190,9 @@ BEGIN
     'itsm_cursor_set(text,text)',
     'itsm_pull_apply(text,text,text,text,text,text)',
     'itsm_record(uuid,boolean,text,text)'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
