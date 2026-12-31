@@ -118,6 +118,13 @@ RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE d record; clean jsonb; rid uuid; levels int; who uuid; org jsonb; cust jsonb;
 BEGIN
+  -- ARC-19 caller check: a writing definer door needs an actor or a
+  -- named background job; sham_app alone is not a caller.
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+     AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'automation door: an actor or a signed job is required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO d FROM public.register_definitions dd
    WHERE dd.register_key = p_register_key AND dd.is_active;
   IF NOT FOUND THEN
@@ -185,6 +192,13 @@ DECLARE
   fields jsonb; k text; v jsonb; who uuid; to_st text; subj jsonb := coalesce(p_subject, '{}'::jsonb);
   region int; lbl text; mod text; reg text; u record; d record; did uuid; lt record; pend record; h record;
 BEGIN
+  -- ARC-19 caller check: a writing definer door needs an actor or a
+  -- named background job; sham_app alone is not a caller.
+  IF public.app_actor() IS NULL AND NOT public.app_ctx_legacy()
+     AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'automation door: an actor or a signed job is required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.automation_flows WHERE id = p_rule AND enabled;
   IF NOT FOUND THEN RETURN 0; END IF;
   SELECT * INTO rec FROM public.register_records WHERE id = p_record;
