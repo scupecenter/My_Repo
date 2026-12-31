@@ -24,6 +24,8 @@ export function PmoAuthorityTab() {
   const act = usePmoCoreAction();
   const saveSetting = useSaveEngineSetting();
   const boardEnabled = useEngineSetting("governance.project_board_enabled");
+  const boardPolicy = useEngineSetting("governance.project_board_default_escalation_policy");
+  const boardHighValue = useEngineSetting("governance.project_board_required_for_high_value");
   const delegations = usePmoCoreList("/pmo-baseline/plc-governance/delegations");
   const alternates = usePmoCoreList("/pmo-baseline/plc-governance/alternates");
   const revocations = usePmoCoreList("/pmo-baseline/plc-governance/revocations");
@@ -31,7 +33,7 @@ export function PmoAuthorityTab() {
     decision_types: "change", valid_from: "", valid_to: "", amount_ceiling: "" });
   const [alt, setAlt] = useState({ principal_id: "", alternate_id: "", scope_ref: "pmo", activation: "manual" });
   const [rev, setRev] = useState({ subject_id: "", kind: "authority", reassigned_to: "" });
-  const [board, setBoard] = useState({ enabled: false, policy: "escalate", badge: true });
+  const [board, setBoard] = useState<{ enabled?: boolean; policy?: string; highValue?: boolean }>({});
   const userSelect = (value: string, onChange: (v: string) => void) => (
     <PmoPicker kind="users" value={value} onChange={onChange} />);
   const list = (rows: BoardRow[] | undefined, action?: (r: BoardRow) => { label: string; path: string }) => (
@@ -127,25 +129,28 @@ export function PmoAuthorityTab() {
       <div className="space-y-2 border-t border-line pt-3" data-testid="steering-project-board-settings">
         <h3 className="font-semibold">{t("pmoCore.project_board")}</h3>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={board.enabled || boardEnabled.data?.value?.enabled === true}
+          <input type="checkbox" checked={board.enabled ?? (boardEnabled.data?.value as unknown) === true}
             onChange={(e) => setBoard({ ...board, enabled: e.target.checked })} />
           {t("pmoCore.project_board_enabled")}</label>
         <label className="block text-sm">{t("pmoCore.escalation_policy")}
-          <select className="input mt-1 block" value={board.policy}
+          <select className="input mt-1 block"
+            value={board.policy ?? (typeof boardPolicy.data?.value === "string" ? (boardPolicy.data.value as unknown as string) : "parent_steering")}
             onChange={(e) => setBoard({ ...board, policy: e.target.value })}>
-            {["escalate", "remind", "none"].map((o) => <option key={o} value={o}>{o}</option>)}
+            {["parent_steering", "pmo_then_parent", "manual"].map((o) =>
+              <option key={o} value={o}>{t(`pmoCore.board_policy_${o}`)}</option>)}
           </select></label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={board.badge}
-            onChange={(e) => setBoard({ ...board, badge: e.target.checked })} />
-          {t("pmoCore.project_board_badge")}</label>
+          <input type="checkbox" checked={board.highValue ?? (boardHighValue.data?.value as unknown) === true}
+            onChange={(e) => setBoard({ ...board, highValue: e.target.checked })} />
+          {t("pmoCore.project_board_required_for_high_value")}</label>
         <button type="button" className="btn btn-accent" onClick={async () => {
           await saveSetting.mutateAsync({ key: "governance.project_board_enabled",
-            value: { enabled: board.enabled }, reason: "Project board settings" });
-          await saveSetting.mutateAsync({ key: "governance.project_board_escalation_policy",
-            value: { policy: board.policy }, reason: "Project board settings" });
-          await saveSetting.mutateAsync({ key: "governance.project_board_badge",
-            value: { enabled: board.badge }, reason: "Project board settings" });
+            value: board.enabled ?? (boardEnabled.data?.value as unknown) === true, reason: "Project board settings" });
+          await saveSetting.mutateAsync({ key: "governance.project_board_default_escalation_policy",
+            value: board.policy ?? (typeof boardPolicy.data?.value === "string" ? (boardPolicy.data.value as unknown as string) : "parent_steering"),
+            reason: "Project board settings" });
+          await saveSetting.mutateAsync({ key: "governance.project_board_required_for_high_value",
+            value: board.highValue ?? (boardHighValue.data?.value as unknown) === true, reason: "Project board settings" });
           toast(t("pmoCore.saved"));
         }}>{t("pmoCore.save")}</button>
       </div>

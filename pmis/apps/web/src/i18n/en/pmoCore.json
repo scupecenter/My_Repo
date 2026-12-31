@@ -248,6 +248,20 @@
     "action_accept": "Accept",
     "action_seal": "Seal",
     "state": "State",
-    "note": "Note"
+    "note": "Note",
+    "require_plc_package": "Require PLC package",
+    "require_initiation_plans": "Require initiation plans",
+    "require_wbs_dictionary": "Require WBS dictionary",
+    "require_stage_gates": "Require stage gates",
+    "initiation_plan_domains": "Initiation plan domains",
+    "payment_require_po": "Payment milestone requires PO",
+    "payment_require_ipc": "Payment milestone requires IPC",
+    "payment_require_approval": "Payment milestone requires approval",
+    "project_board_required_for_high_value": "Project board required for high value",
+    "board_policy_parent_steering": "Parent steering committee",
+    "board_policy_pmo_then_parent": "PMO, then parent steering",
+    "board_policy_manual": "Manual",
+    "ready": "Ready",
+    "not_ready": "Not ready"
   }
 }

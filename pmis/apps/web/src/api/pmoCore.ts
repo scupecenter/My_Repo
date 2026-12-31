@@ -63,8 +63,10 @@ export const useEngineSetting = (key: string) =>
         return null;
       };
       const row = find(d);
-      const value = (row?.current ?? row?.value ?? row?.default_value ?? {}) as Record<string, unknown>;
-      return { value: typeof value === "object" && value !== null ? value : {},
+      // DOM-09: scalar keys (bool/text) keep their scalar value; object
+      // keys keep the object. Callers narrow by key kind.
+      const value = row?.current ?? row?.value ?? row?.default_value ?? {};
+      return { value: value as Record<string, unknown>,
         version: typeof row?.version === "number" ? row.version : undefined };
     },
   });
