@@ -139,6 +139,9 @@
     "incidents": "الحوادث والأمن",
     "mail": "البريد",
     "knowledge_base": "قاعدة المعرفة",
-    "integration": "التكامل"
+    "integration": "التكامل",
+    "pmo_reports": "تقارير مكتب إدارة المشاريع",
+    "pmo_library": "مكتبة محتوى مكتب إدارة المشاريع",
+    "pmo_launch_scenarios": "سيناريوهات الإطلاق"
   }
 }

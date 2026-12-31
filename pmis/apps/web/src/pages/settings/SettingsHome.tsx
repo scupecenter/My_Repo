@@ -49,6 +49,17 @@ export function SettingsHome() {
   return (
     <div className="space-y-6" data-testid="settings-home">
       <div className="max-w-2xl [&_input]:py-3 [&_input]:text-base"><SettingsSearch /></div>
+      {/* DOM-16: activation centre first, module settings beside it. */}
+      <section className="grid gap-3 sm:grid-cols-2" data-testid="settings-first-cards">
+        <div className="card sui-card-link space-y-1 p-3" data-testid="settings-activation-centre-card">
+          <h2 className="font-bold"><Link className="hover:underline" to="/admin/settings/activation-centre" data-testid="settings-activation-centre-link">{t('settings.activation_centre')}</Link></h2>
+          <p className="text-xs text-mute">{t('settings.activation_centre_note')}</p>
+        </div>
+        <div className="card sui-card-link space-y-1 p-3" data-testid="settings-module-settings-card">
+          <h2 className="font-bold"><Link className="hover:underline" to="/admin/settings/module-settings" data-testid="settings-module-settings-link">{t('settings.module_settings')}</Link></h2>
+          <p className="text-xs text-mute">{t('settings.module_settings_note')}</p>
+        </div>
+      </section>
       <section aria-labelledby="sh-hubs" data-testid="settings-hubs">
         <h2 id="sh-hubs" className="mb-2 font-bold">{t('settings.hubs_title')}</h2>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

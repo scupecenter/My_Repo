@@ -232,6 +232,7 @@
     "t_approval_waiting": "Approval waiting",
     "p_expiry_approaching": "Expiry approaching: {{x}}",
     "t_hybrid_tolerance_exceeded": "Hybrid tolerance exceeded: escalate to ",
-    "t_service_class_sla_breached": "Service-class SLA breached"
+    "t_service_class_sla_breached": "Service-class SLA breached",
+    "link_proposals": "Link proposals"
   }
 }
