@@ -192,9 +192,16 @@ BEGIN
     flows_n := flows_n + 1;
     BEGIN
       n := public.automation_flow_fire(f.id, v_period_key, v_target, subj || jsonb_build_object('source', p_source, 'event', p_event));
-      IF n > 0 THEN fired_n := fired_n + 1; actions_n := actions_n + n; END IF;
+      IF n > 0 THEN fired_n := fired_n + 1; actions_n := actions_n + n;
+      ELSIF n < 0 THEN
+        -- LINK-07: recorded core failure returned for drain retry.
+        errs := errs || jsonb_build_object('flow', f.code, 'error',
+          coalesce((SELECT x.error FROM public.automation_flow_fires x
+                     WHERE x.rule_id = f.id AND x.period_key = v_period_key
+                       AND x.status = 'failed'
+                     ORDER BY x.fired_at DESC LIMIT 1), 'core action failed'));
+      END IF;
     EXCEPTION WHEN OTHERS THEN
-      DELETE FROM public.automation_flow_fires WHERE rule_id = f.id AND automation_flow_fires.period_key = v_period_key AND automation_flow_fires.target = v_target;
       errs := errs || jsonb_build_object('flow', f.code, 'error', left(SQLERRM, 500));
     END;
   END LOOP;
