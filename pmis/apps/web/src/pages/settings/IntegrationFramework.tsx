@@ -8,6 +8,7 @@ import { useToast } from '@/components/Toast';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Select } from '@/components/ui/Select';
 import { SelfHealingPanel } from '@/components/SelfHealingPanel';
+import { StorageDestinationsPanel } from '@/components/StorageDestinationsPanel'; // CON-14
 
 /**
  * Generic Connect framework settings (migration 9991): admin data entry +
@@ -417,6 +418,7 @@ export function IntegrationFramework() {
           onClick={() => save.mutate()}>{t('intfw.save')}</button>
       </div>
       <InboundPanel />
+      <StorageDestinationsPanel />
       <SelfHealingPanel />
       {previewResult && (
         <div className="mt-3 rounded border border-border p-2 text-sm" data-testid="intfw-preview-result">

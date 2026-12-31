@@ -12,6 +12,7 @@ import { ProblemException } from '../common/problem';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService } from '../db/db.service';
 import { ClamdScanner, ScannerUnavailable, type Scanner } from './clamav';
+import { makeVault } from '../integrations/framework/secret-vault'; // CON-14
 import { attachmentPattern, retentionDue, scanRefusal } from '../engines/attachment-engine';
 import { GcmEncryptor, MasterKeys, Sha256Tap, gcmDecryptStream, newDataKey, sha256Hex, unwrapDataKey, wrapDataKey } from '../config/file-crypto';
 
@@ -118,6 +119,24 @@ export class S3Storage implements ObjectStorage {
   async remove(key: string): Promise<void> {
     checkKey(key);
     await this.client.send(new DeleteObjectCommand({ Bucket: this.cfg.bucket, Key: key }));
+  }
+}
+
+/** CON-14: the raw driver can switch at runtime to the active Settings
+ * destination (disk -> MinIO) after the background copy + checksum cut-over;
+ * ProtectedStorage above it never changes, so every file stays readable. */
+export class SwitchingObjectStorage implements ObjectStorage {
+  constructor(private current: ObjectStorage) {}
+  get driver(): 's3' | 'local' { return this.current.driver; }
+  switchTo(next: ObjectStorage): void { this.current = next; }
+  put(key: string, body: Buffer): Promise<void> { return this.current.put(key, body); }
+  putFile(key: string, path: string, size: number): Promise<void> {
+    return this.current.putFile(key, path, size);
+  }
+  get(key: string): Promise<Readable> { return this.current.get(key); }
+  remove(key: string): Promise<void> { return this.current.remove(key); }
+  putStream(key: string, body: Readable, size: number, replace?: boolean): Promise<void> {
+    return this.current.putStream(key, body, size, replace);
   }
 }
 
@@ -564,13 +583,43 @@ export class StorageService {
   readonly store: ProtectedStorage;
   readonly meta: MetaStore;
   private readonly logger = new Logger('StorageService');
+  private readonly switching: SwitchingObjectStorage;
+  private readonly db: DbService;
+  private readonly config: AppConfig;
   constructor(@Inject(APP_CONFIG) config: AppConfig, db: DbService, syslog: SyslogService) {
     const scanner = scannerFor(config.scan);
     if (!scanner) this.logger.warn('MALWARE_SCAN is off: uploads are stored without a virus scan');
     this.meta = new DbMetaStore(db);
-    this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
+    this.db = db;
+    this.config = config;
+    // CON-14: env config is only the starting driver; the active Settings
+    // destination takes over on refreshStorageFromSettings().
+    this.switching = new SwitchingObjectStorage(storageFor(config.storage));
+    this.store = new ProtectedStorage(this.switching, this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
     });
+    void this.refreshStorageFromSettings().catch(() => undefined);
+  }
+
+  /** CON-14: read the active storage destination from Settings and switch. */
+  async refreshStorageFromSettings(): Promise<string> {
+    const rows = await this.db.client.$queryRaw<{ j: Record<string, unknown> | null }[]>(
+      Prisma.sql`SELECT storage_destination_active('storage'::text) AS j`);
+    const d = rows[0]?.j;
+    if (!d) return this.switching.driver;
+    const cfg = (d.config as Record<string, unknown>) ?? {};
+    if (d.driver === 's3') {
+      const secret = typeof d.secret_enc === 'string' && d.secret_enc
+        ? makeVault(this.config.fileEnc).decrypt(String(d.id), d.secret_enc) : '';
+      this.switching.switchTo(new S3Storage({
+        endpoint: String(cfg.endpoint ?? ''), bucket: String(cfg.bucket ?? ''),
+        accessKey: String(cfg.access_key_id ?? ''), secretKey: secret,
+        region: String(cfg.region ?? 'us-east-1'),
+      }));
+    } else if (d.driver === 'local') {
+      this.switching.switchTo(new LocalStorage(String(cfg.directory ?? this.config.storage.localDir)));
+    }
+    return this.switching.driver;
   }
 }
 

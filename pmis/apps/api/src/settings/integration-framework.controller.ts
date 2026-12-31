@@ -31,6 +31,51 @@ export class IntegrationFrameworkController {
   @Put('public-url')
   setPublicUrl(@Body() body: unknown) { return this.svc.setPublicUrl(body); }
 
+  @Get('storage-destinations')
+  @Header('Cache-Control', 'no-store')
+  storageDestinations() { return this.svc.storageDestinations(); }
+
+  @Put('storage-destinations')
+  storageDestinationSave(@Body() body: unknown) {
+    return this.svc.storageDestinationSave(body);
+  }
+
+  @Post('storage-destinations/:id/test')
+  @HttpCode(200)
+  storageDestinationTest(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.storageDestinationTest(id, body);
+  }
+
+  @Post('storage-destinations/:id/restore-test')
+  @HttpCode(200)
+  storageDestinationRestoreTest(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.storageDestinationTest(id, body, true);
+  }
+
+  @Post('storage-destinations/:id/activate')
+  @HttpCode(200)
+  storageDestinationActivate(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.storageDestinationActivate(id, body);
+  }
+
+  @Post('storage-destinations/:id/cutover-progress')
+  @HttpCode(200)
+  storageCutoverProgress(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.storageCutoverProgress(id, body);
+  }
+
+  @Post('storage-destinations/:id/host-agent-token')
+  @HttpCode(200)
+  hostAgentTokenIssue(@Param('id') id: string, @Body() body: unknown) {
+    return this.svc.hostAgentTokenIssue(id, body);
+  }
+
+  @Post('host-agent/consume')
+  @HttpCode(200)
+  hostAgentTokenConsume(@Body() body: unknown) {
+    return this.svc.hostAgentTokenConsume(body);
+  }
+
   @Get('templates')
   @Header('Cache-Control', 'no-store')
   templates() {

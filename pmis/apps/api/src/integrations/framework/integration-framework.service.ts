@@ -23,9 +23,21 @@ import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { access as fsAccess, constants as fsConstants } from 'node:fs/promises';
+import { connect as netConnect } from 'node:net';
+import { validateDestination } from '../../documents/storage-destination'; // CON-14
 
 type Json = Record<string, unknown>;
+/** CON-14 real TCP probe for SFTP/ClamAV destination Test. */
+function tcpProbe(host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const sock = netConnect({ host, port, timeout: 5000 });
+    sock.once('connect', () => { sock.destroy(); resolve(true); });
+    sock.once('error', () => resolve(false));
+    sock.once('timeout', () => { sock.destroy(); resolve(false); });
+  });
+}
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
 const keySchema = z.string().trim().regex(/^[a-z][a-z0-9_-]{1,60}$/);
@@ -1046,6 +1058,95 @@ export class IntegrationFrameworkService extends TickingJobService {
     // INT-16: one guided switch — Enable also tests+activates the matching loop; disable stops it (below).
     const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch(() => null);
     return { key, enabled: true, effective: 'immediate', connection: saved, health, loop };
+  }
+
+
+  // ---- CON-14: storage / scan / backup destinations from Settings ----
+  async storageDestinations(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT storage_destinations_json() AS j`);
+  }
+  async storageDestinationSave(raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      id: z.string().uuid().optional(),
+      kind: z.enum(['storage', 'backup', 'scan']),
+      driver: z.enum(['local', 's3', 'sftp', 'clamd']),
+      name: z.string().trim().min(1).max(120),
+      config: z.record(z.string(), z.unknown()).default({}),
+      secret: z.string().min(1).max(4000).optional(),
+      encryption_key_id: z.string().trim().min(1).max(120).optional(),
+      schedule: z.enum(['daily', 'weekly']).optional(),
+      retention_lock_days: z.number().int().min(0).max(36500).optional(),
+      reason,
+    }).strict(), raw);
+    const errors = validateDestination(b);
+    if (errors.length) {
+      throw problems.validation(errors.map((message) => (
+        { path: '/config', code: 'invalid', message })));
+    }
+    const id = b.id ?? randomUUID();
+    const enc = b.secret ? this.vault().encrypt(id, b.secret) : null;
+    return this.door(Prisma.sql`SELECT storage_destination_save(
+      ${JSON.stringify({ ...b, id, secret: undefined, reason: undefined })}::jsonb,
+      ${enc}::text, ${b.reason}::text) AS j`);
+  }
+  /** Real Test probe: S3 endpoint answers, SFTP/ClamAV port accepts, local dir writable. */
+  async storageDestinationTest(rawId: string, raw: unknown, restore = false): Promise<Json> {
+    const id = parse(z.string().uuid(), rawId);
+    const b = parse(reasonBody, raw);
+    const list = await this.storageDestinations();
+    const d = (list.items as Json[]).find((x) => x.id === id);
+    if (!d) throw problems.notFound();
+    const cfg = (d.config as Json) ?? {};
+    let ok = false; let detail = '';
+    try {
+      if (d.driver === 's3') {
+        const res = await fetch(String(cfg.endpoint), { method: 'GET' });
+        ok = res.status < 500; detail = `endpoint answered ${res.status}`;
+      } else if (d.driver === 'local') {
+        await fsAccess(String(cfg.directory), fsConstants.W_OK);
+        ok = true; detail = 'directory writable';
+      } else {
+        const port = d.driver === 'clamd' ? Number(cfg.port ?? 3310) : 22;
+        ok = await tcpProbe(String(cfg.host), port);
+        detail = ok ? `port ${port} accepts connections` : `port ${port} unreachable`;
+      }
+    } catch (e) {
+      detail = e instanceof Error ? e.message : 'test failed';
+    }
+    const saved = await this.door(Prisma.sql`SELECT storage_destination_test_record(
+      ${id}::uuid, ${ok ? 'ok' : 'failed'}::text, ${restore}::boolean, ${b.reason}::text) AS j`);
+    return { ...saved, test: { ok, detail, restore } };
+  }
+  async storageDestinationActivate(rawId: string, raw: unknown): Promise<Json> {
+    const id = parse(z.string().uuid(), rawId);
+    const b = parse(reasonBody, raw);
+    return this.door(Prisma.sql`SELECT storage_destination_activate(${id}::uuid, ${b.reason}::text) AS j`);
+  }
+  async storageCutoverProgress(rawId: string, raw: unknown): Promise<Json> {
+    const id = parse(z.string().uuid(), rawId);
+    const b = parse(z.object({
+      total_objects: z.number().int().min(0), copied_objects: z.number().int().min(0),
+      checksum_mismatches: z.number().int().min(0), failed_objects: z.number().int().min(0),
+      reason,
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT storage_cutover_progress(${id}::uuid,
+      ${b.total_objects}::bigint, ${b.copied_objects}::bigint,
+      ${b.checksum_mismatches}::bigint, ${b.failed_objects}::bigint, ${b.reason}::text) AS j`);
+  }
+  /** Host agent reads its target through a one-time token (shown once). */
+  async hostAgentTokenIssue(rawId: string, raw: unknown): Promise<Json> {
+    const id = parse(z.string().uuid(), rawId);
+    const b = parse(reasonBody, raw);
+    const token = randomBytes(32).toString('hex');
+    const hash = createHash('sha256').update(token).digest('hex');
+    const issued = await this.door(Prisma.sql`SELECT host_agent_token_issue(
+      ${id}::uuid, ${hash}::text, ${b.reason}::text) AS j`);
+    return { ...issued, token };
+  }
+  async hostAgentTokenConsume(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ token: z.string().regex(/^[0-9a-f]{64}$/) }).strict(), raw);
+    const hash = createHash('sha256').update(b.token).digest('hex');
+    return this.door(Prisma.sql`SELECT host_agent_token_consume(${hash}::text) AS j`);
   }
 
   /**
