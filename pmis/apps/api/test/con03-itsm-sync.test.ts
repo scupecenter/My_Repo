@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import {
+  buildItsmRequest, itsmExternalIdOf, itsmNextCursor, itsmPushAction,
+  normaliseItsmConfig,
+} from "../src/integrations/framework/itsm-adapters";
+
+const sn = normaliseItsmConfig("servicenow", {
+  base_url: "https://acme.service-now.com", username: "svc", auth_type: "basic",
+});
+const zd = normaliseItsmConfig("zendesk", {
+  base_url: "https://acme.zendesk.com", username: "ops@acme.example", auth_type: "basic",
+});
+
+describe("CON-03 ITSM sync", () => {
+  it("create then update is one remote incident, two versions", () => {
+    expect(itsmPushAction(null, "sent")).toBe("create");
+    const create = buildItsmRequest(sn, "pw", "create", { title: "Link down", body: "Site A" });
+    expect(create.method).toBe("POST");
+    expect(create.url).toBe("https://acme.service-now.com/api/now/table/incident");
+    expect(JSON.parse(create.body!)).toMatchObject({ short_description: "Link down" });
+    const externalId = itsmExternalIdOf("servicenow", { result: { sys_id: "abc123" } });
+    expect(externalId).toBe("abc123");
+    expect(itsmPushAction(externalId, "in_progress")).toBe("update");
+    const update = buildItsmRequest(sn, "pw", "update", { external_id: externalId, title: "Link down v2" });
+    expect(update.method).toBe("PATCH");
+    expect(update.url).toBe("https://acme.service-now.com/api/now/table/incident/abc123");
+    expect(itsmPushAction(externalId, "closed")).toBe("close");
+    const close = buildItsmRequest(sn, "pw", "close", { external_id: externalId });
+    expect(JSON.parse(close.body!).state).toBe("7");
+  });
+
+  it("zendesk create/update/close keep one ticket id", () => {
+    const create = buildItsmRequest(zd, "tok", "create", { title: "Help", body: "Body" });
+    expect(create.url).toBe("https://acme.zendesk.com/api/v2/tickets");
+    const id = itsmExternalIdOf("zendesk", { ticket: { id: 42 } });
+    expect(id).toBe("42");
+    const update = buildItsmRequest(zd, "tok", "update", { external_id: id, state: "resolved" });
+    expect(update.method).toBe("PUT");
+    expect(update.url).toBe("https://acme.zendesk.com/api/v2/tickets/42");
+    expect(JSON.parse(update.body!).ticket.status).toBe("solved");
+  });
+
+  it("auth types: basic per provider, oauth/bearer sealed token", () => {
+    expect(buildItsmRequest(sn, "pw", "test", {}).headers.Authorization)
+      .toBe(`Basic ${Buffer.from("svc:pw").toString("base64")}`);
+    expect(buildItsmRequest(zd, "tok", "test", {}).headers.Authorization)
+      .toBe(`Basic ${Buffer.from("ops@acme.example/token:tok").toString("base64")}`);
+    const oauth = normaliseItsmConfig("servicenow", {
+      base_url: "https://acme.service-now.com", auth_type: "oauth",
+    });
+    expect(buildItsmRequest(oauth, "access-token", "test", {}).headers.Authorization)
+      .toBe("Bearer access-token");
+  });
+
+  it("incremental pull cursor: sys_updated_on and after_cursor", () => {
+    const list = buildItsmRequest(sn, "pw", "list", { cursor: "2026-12-31 10:00:00" });
+    expect(decodeURIComponent(list.url)).toContain("sys_updated_on>2026-12-31 10:00:00");
+    expect(itsmNextCursor("servicenow",
+      { result: [{ sys_updated_on: "2026-12-31 11:00:00" }, { sys_updated_on: "2026-12-31 12:00:00" }] },
+      "2026-12-31 10:00:00")).toBe("2026-12-31 12:00:00");
+    const zdList = buildItsmRequest(zd, "tok", "list", { cursor: "cur1" });
+    expect(zdList.url).toContain("page%5Bafter%5D=cur1");
+    expect(itsmNextCursor("zendesk", { meta: { has_more: true, after_cursor: "cur2" } }, "cur1")).toBe("cur2");
+  });
+
+  it("migration: per-connection queue, link table, echo skip, mirror identical", () => {
+    const sql = readFileSync(new URL(
+      "../prisma/migrations/202612311703_con03_itsm_sync/migration.sql", import.meta.url), "utf8");
+    const mirror = readFileSync(new URL(
+      "../../../db/sql/202612311703_con03_itsm_sync.sql", import.meta.url), "utf8");
+    expect(mirror).toBe(sql);
+    expect(sql).toContain("itsm_ticket_links");
+    expect(sql).toContain("FORCE ROW LEVEL SECURITY");
+    expect(sql).toContain("key IN ('servicenow', 'zendesk')");
+    expect(sql).toContain("itsm_origin");
+    expect(sql).toContain("'title', NEW.title");
+    expect(sql).not.toContain("'connection_key','servicenow','ticket_id'");
+  });
+});

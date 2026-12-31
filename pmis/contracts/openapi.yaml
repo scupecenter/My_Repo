@@ -76621,6 +76621,7 @@ paths:
       tags: [settings]
       operationId: postSettingsIntegrationsConnectionsItsmKeyWebhook
       summary: Itsm webhook (/settings/integrations/connections/itsm/{key}/webhook)
+      description: CON-03 ServiceNow/Zendesk two-way sync runs on the itsm_sync job - one queued row per enabled ITSM connection with ticket fields, native adapter create once then update/close the linked record (itsm_ticket_links), incremental pull by sys_updated_on/after_cursor applied to linked tickets only with sync-origin echo skip, auth basic or OAuth/bearer from the sealed secret. This webhook is the signed inbound door (HMAC + nonce replay refusal).
       parameters:
         - name: key
           in: path
