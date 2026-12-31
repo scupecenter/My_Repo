@@ -119,4 +119,100 @@ export class ContractorsService {
       SELECT admin_save_contractor_rules(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
     return this.rulesDto(r[0]!.j);
   }
+
+  // ---- FEAT-12: tender evaluation, award, prequalification ----
+  async tenderDashboard(auth: AuthContext) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>`
+      SELECT tender_dashboard_json() AS j`;
+    return r[0]?.j;
+  }
+  async tenderRecord(auth: AuthContext, tenderId: string, kind: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT tender_record_save(${kind}::text,
+        ${JSON.stringify({ tender_id: tenderId, ...payload })}::jsonb,
+        ${String(reason)}::text) AS j`);
+    return r[0]?.j;
+  }
+  async tenderQualification(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT supplier_qualification_save(${JSON.stringify(payload)}::jsonb,
+        ${String(reason)}::text) AS j`);
+    return r[0]?.j;
+  }
+  async tenderInvitationList(auth: AuthContext, q: Record<string, unknown>) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT tender_invitation_list(
+        ${typeof q.category === 'string' ? q.category : null}::text,
+        ${typeof q.region === 'string' ? q.region : null}::text,
+        ${q.value ? Number(q.value) : null}::numeric) AS j`);
+    return r[0]?.j;
+  }
+  async tenderCompare(auth: AuthContext, tenderId: string) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT tender_compare(${tenderId}::uuid) AS j`);
+    return r[0]?.j;
+  }
+  async tenderTechnicalClose(auth: AuthContext, tenderId: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT tender_technical_close(${tenderId}::uuid,
+        ${JSON.stringify(payload)}::jsonb, ${String(reason)}::text) AS j`);
+    return r[0]?.j;
+  }
+  async tenderRecommend(auth: AuthContext, tenderId: string) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT tender_recommend(${tenderId}::uuid) AS j`);
+    return r[0]?.j;
+  }
+  async tenderAward(auth: AuthContext, tenderId: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT tender_award(${JSON.stringify({ tender_id: tenderId, ...payload })}::jsonb,
+        ${String(reason)}::text) AS j`);
+    return r[0]?.j;
+  }
+
+  // ---- DOM-25: RFQ invites, sealed bids, two-person opening, PO, match ----
+  async tenderDom25(auth: AuthContext, tenderId: string, fn: string, raw: unknown) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) })
+      .passthrough(), raw) as Record<string, unknown>;
+    const { reason, ...payload } = b;
+    const p = JSON.stringify({ tender_id: tenderId, ...payload });
+    const sql = fn === 'tender_invite'
+      ? Prisma.sql`SELECT tender_invite(${p}::jsonb, ${String(reason)}::text) AS j`
+      : fn === 'tender_bid_submit'
+        ? Prisma.sql`SELECT tender_bid_submit(${p}::jsonb, ${String(reason)}::text) AS j`
+        : fn === 'tender_bids_open'
+          ? Prisma.sql`SELECT tender_bids_open(${p}::jsonb, ${String(reason)}::text) AS j`
+          : fn === 'tender_po_draft_create'
+            ? Prisma.sql`SELECT tender_po_draft_create(${p}::jsonb, ${String(reason)}::text) AS j`
+            : Prisma.sql`SELECT tender_three_way_match(${p}::jsonb, ${String(reason)}::text) AS j`;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
+    return r[0]?.j;
+  }
+  async tenderBidCompare(auth: AuthContext, tenderId: string) {
+    await this.access.requireModuleView(auth, 'contractors');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT tender_bid_compare(${tenderId}::uuid) AS j`);
+    return r[0]?.j;
+  }
 }

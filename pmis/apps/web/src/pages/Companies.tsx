@@ -4,6 +4,7 @@ import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { ContractorsReports, type CompanySection } from './ContractorsReports';
 import { CompaniesOnboarding } from './CompaniesOnboarding';
 import { RegisterPage } from './Register';
+import { TenderingPanel } from '@/components/TenderingPanel'; // FEAT-12
 
 const TABS = ['list', 'onboarding', 'ranking', 'complete', 'match'] as const;
 type CompanyTab = (typeof TABS)[number];
@@ -34,6 +35,7 @@ export function Companies() {
           </button>
         ))}
       </div>
+      <TenderingPanel />
       {tab === 'list' ? <RegisterPage registerKey="contractors" /> : tab === 'onboarding' ? <CompaniesOnboarding /> : <ContractorsReports section={SECTION[tab]} />}
     </div>
   );

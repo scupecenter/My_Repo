@@ -1,0 +1,158 @@
+# arc20-order: 2691
+  /tenders/{id}/invites:
+    post:
+      tags: [procurement]
+      operationId: inviteTenderBidder
+      summary: Invite a party to bid by portal or manually with a closing date
+      responses:
+        '200': { description: Invitation. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+# arc20-order: 2692
+  /tenders/{id}/bids:
+    post:
+      tags: [procurement]
+      operationId: submitTenderBid
+      summary: Submit a sealed bid with BOQ lines linked to contract_boq
+      responses:
+        '200': { description: Sealed bid. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+# arc20-order: 2693
+  /tenders/{id}/bids/open:
+    post:
+      tags: [procurement]
+      operationId: openTenderBids
+      summary: Open bids with two different persons after the closing date
+      responses:
+        '200': { description: Opened count. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+        '422': { description: Two persons and closing date required. }
+# arc20-order: 2694
+  /tenders/{id}/bids/compare:
+    get:
+      tags: [procurement]
+      operationId: compareTenderBids
+      summary: Comparison grid by BOQ line, lowest and outlier marks, scores, scorecard
+      responses:
+        '200': { description: Comparison; sealed bids show no prices. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+# arc20-order: 2695
+  /tenders/{id}/po-draft:
+    post:
+      tags: [procurement]
+      operationId: createTenderPoDraft
+      summary: Award PO draft with supplier amount currency contract dates BOQ prices
+      responses:
+        '200': { description: PO draft. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+# arc20-order: 2696
+  /tenders/{id}/three-way-match:
+    post:
+      tags: [procurement]
+      operationId: tenderThreeWayMatch
+      summary: Order receipt invoice match within tolerance; over-billed refused
+      responses:
+        '200': { description: Match status. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+# arc20-order: 2680
+  /tenders/dashboard:
+    get:
+      operationId: getTenderDashboard
+      summary: FEAT-12 qualifications, bidders, criteria, clarifications, awards and KPI
+      responses:
+        '200': { description: Tendering dashboard. }
+# arc20-order: 2681
+  /tenders/qualifications:
+    post:
+      operationId: saveSupplierQualification
+      summary: FEAT-12 supplier prequalification by category, region and value limit
+      responses:
+        '200': { description: Saved qualification. }
+# arc20-order: 2682
+  /tenders/invitation-list:
+    get:
+      operationId: getTenderInvitationList
+      summary: FEAT-12 invitation list from valid qualifications
+      parameters:
+        - { name: category, in: query, required: false, schema: { type: string } }
+        - { name: region, in: query, required: false, schema: { type: string } }
+        - { name: value, in: query, required: false, schema: { type: number } }
+      responses:
+        '200': { description: Eligible qualified suppliers. }
+# arc20-order: 2683
+  /tenders/{id}/bidders:
+    post:
+      operationId: saveTenderBidder
+      summary: FEAT-12 save a tender bidder
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Saved bidder. }
+# arc20-order: 2684
+  /tenders/{id}/criteria:
+    post:
+      operationId: saveTenderCriterion
+      summary: FEAT-12 save a tender criterion with weight and minimum score
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Saved criterion. }
+# arc20-order: 2685
+  /tenders/{id}/scores:
+    post:
+      operationId: saveTenderScore
+      summary: FEAT-12 evaluator score with conflict declaration
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Saved score. }
+# arc20-order: 2686
+  /tenders/{id}/prices:
+    post:
+      operationId: submitTenderPrice
+      summary: FEAT-12 sealed price envelope, hidden until technical scores close
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Sealed price receipt. }
+# arc20-order: 2687
+  /tenders/{id}/compare:
+    get:
+      operationId: compareTenderBidders
+      summary: FEAT-12 weighted totals; prices sealed until technical close
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Comparison with sealed or open prices. }
+# arc20-order: 2688
+  /tenders/{id}/technical-close:
+    post:
+      operationId: closeTenderTechnical
+      summary: FEAT-12 close technical scores and open the price envelope
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Comparison with prices open. }
+# arc20-order: 2689
+  /tenders/{id}/recommend:
+    post:
+      operationId: recommendTenderAward
+      summary: FEAT-12 weighted recommendation for the delegation limits engine
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Recommended bidder and comparison. }
+# arc20-order: 2690
+  /tenders/{id}/award:
+    post:
+      operationId: awardTender
+      summary: FEAT-12 award by delegation limit; over limit needs higher approver; outputs and losing notices
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Award with contract, BOQ and rate-card outputs. }
