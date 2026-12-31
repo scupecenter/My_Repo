@@ -13,7 +13,7 @@ import { applyContext, jobContext } from '../../common/context';
 import { kmsProviderForConfig, type KmsProvider } from './secret-vault';
 import { authorizeUrl, exchangeCode, hashState, newPkce, newState, OAuthError, refreshTokens, tokenExpired, OAuthProviderConfig } from './oauth';
 import { runConnectionTest } from './connection-test';
-import { requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
+import { requestPinnedHttps, requestPinnedHttpsBody, resolveWebhookUrl } from '../pinned-https';
 import {
   applyTemplateDefaults, evaluateActivation, templateById, templateCatalogue,
   templateForProvider, webhookRenewalDue,
@@ -1100,8 +1100,15 @@ export class IntegrationFrameworkService extends TickingJobService {
     let ok = false; let detail = '';
     try {
       if (d.driver === 's3') {
-        const res = await fetch(String(cfg.endpoint), { method: 'GET' });
-        ok = res.status < 500; detail = `endpoint answered ${res.status}`;
+        // Pinned https probe only (no bare fetch): a private/http endpoint is
+        // refused explicitly until the private-destinations transport lands.
+        const resolved = await resolveWebhookUrl(String(cfg.endpoint));
+        if ('error' in resolved) {
+          ok = false; detail = `endpoint probe refused: ${resolved.error} (public https endpoint required for Test)`;
+        } else {
+          const status = await requestPinnedHttps(resolved.target, { method: 'GET', headers: {}, timeoutMs: 10_000 });
+          ok = status < 500; detail = `endpoint answered ${status}`;
+        }
       } else if (d.driver === 'local') {
         await fsAccess(String(cfg.directory), fsConstants.W_OK);
         ok = true; detail = 'directory writable';
