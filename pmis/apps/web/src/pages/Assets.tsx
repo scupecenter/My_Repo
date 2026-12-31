@@ -346,6 +346,7 @@ export function Assets() {
       {enabled && disposalEnabled && disposal.data && (
         <section className="card space-y-2 p-4" data-testid="assets-disposal">
           <h2 className="font-bold">{L('Decommission and disposal', 'التقاعد والتخلص')}</h2>
+          <p className="text-xs text-mute">{L('Replacement proposals are computed from age, condition, warranty, failures and repair cost.', 'تُحسب مقترحات الاستبدال من العمر والحالة والضمان والأعطال وتكلفة الإصلاح.')}</p>
           {disposal.data.candidates.map((a) => (
             <div key={a.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`disposal-candidate-${a.code}`}>
               <Link className="hover:underline" to={`/assets/${a.id}`}>{a.code}</Link>
