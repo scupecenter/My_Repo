@@ -37,6 +37,7 @@ const Portal = lazy(() => import('@/pages/Portal').then((m) => ({ default: m.Por
 const ContractorPortal = lazy(() => import('@/pages/ContractorPortal').then((m) => ({ default: m.ContractorPortal })));
 const ChangePassword = lazy(() => import('@/pages/ChangePassword').then((m) => ({ default: m.ChangePassword })));
 const InviteAccept = lazy(() => import('@/pages/InviteAccept').then((m) => ({ default: m.InviteAccept })));
+const ExternalInviteAccept = lazy(() => import('@/pages/ExternalInviteAccept').then((m) => ({ default: m.ExternalInviteAccept })));
 const ConnectExternalAccept = lazy(() => import('@/pages/ConnectExternalAccept').then((m) => ({ default: m.ConnectExternalAccept })));
 const EmployeeId = lazy(() => import('@/pages/EmployeeId').then((m) => ({ default: m.EmployeeId })));
 const ForgotPassword = lazy(() => import('@/pages/ForgotPassword').then((m) => ({ default: m.ForgotPassword })));
@@ -536,6 +537,7 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />
+      <Route path="/external-invite/:token" element={<ExternalInviteAccept />} />
       <Route path="/connect/accept/:token" element={<ConnectExternalAccept />} />
       <Route path="/intake/:token" element={<PublicIntake />} />
       <Route path="/step-up-done" element={<StepUpDone />} />

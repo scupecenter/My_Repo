@@ -33,6 +33,17 @@
     "confirm_invite": "Send a signed one-time invitation to {{who}}. Multi-factor authentication is required.",
     "confirm_status": "Change this external identity to {{status}}. Sessions end at once when it is not active.",
     "on": "on",
-    "off_word": "off"
+    "off_word": "off",
+    "revoke_invite": "Revoke invitation",
+    "confirm_revoke_invite": "Revoke this invitation. The mailed link stops working at once.",
+    "accept_title": "Contractor portal invitation",
+    "accept_intro": "Choose your password to enter the portal for your company. Multi-factor authentication is required.",
+    "accept_submit": "Set password and continue",
+    "accept_done_title": "Password set",
+    "accept_done_text": "Your account is ready.",
+    "accept_mfa": "Sign in and enrol multi-factor authentication; it is required before the portal opens.",
+    "accept_to_portal": "Continue to the portal",
+    "accept_invalid_title": "This invitation link does not work",
+    "accept_invalid_text": "Ask the person who invited you to send a new one."
   }
 }

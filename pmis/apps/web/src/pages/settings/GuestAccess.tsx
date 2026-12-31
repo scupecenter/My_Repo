@@ -3,7 +3,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRegions } from '@/api/sites';
-import { useCreateGuest, useEndGuest, useExtendGuest, useExternalGateway, useExternalIdentities, useExternalInvitations, useGuestAccess, useGuests, useInviteExternal, useSetExternalGateway, useSetExternalIdentity, useSetGuestAccess } from '@/api/settings';
+import { useCreateGuest, useEndGuest, useExtendGuest, useExternalGateway, useExternalIdentities, useExternalInvitations, useGuestAccess, useGuests, useInviteExternal, useRevokeExternalInvitation, useSetExternalGateway, useSetExternalIdentity, useSetGuestAccess } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -168,9 +168,9 @@ function ExternalGatewayPanel() {
   const q = useExternalGateway();
   const identities = useExternalIdentities(q.isSuccess);
   const invitations = useExternalInvitations(q.isSuccess);
-  const set = useSetExternalGateway(), invite = useInviteExternal(), setIdentity = useSetExternalIdentity();
+  const set = useSetExternalGateway(), invite = useInviteExternal(), setIdentity = useSetExternalIdentity(), revokeInvite = useRevokeExternalInvitation();
   const [draft, setDraft] = useState<{ enabled: boolean; ttl: number; def: number; max: number } | null>(null);
-  const [pending, setPending] = useState<{ kind: 'set' } | { kind: 'invite' } | { kind: 'status'; id: string; status: 'active' | 'suspended' | 'revoked' } | null>(null);
+  const [pending, setPending] = useState<{ kind: 'set' } | { kind: 'invite' } | { kind: 'status'; id: string; status: 'active' | 'suspended' | 'revoked' } | { kind: 'revoke-invite'; id: string } | null>(null);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [party, setParty] = useState('');
@@ -250,6 +250,9 @@ function ExternalGatewayPanel() {
               <span className="chip" dir="ltr">{g.role_code}</span>
               <span className="chip">{t(`externalgateway.status_${g.status}`)}</span>
               <span className="text-mute">{t('externalgateway.until', { when: fmtDateTime(g.expires_at, ar ? 'ar' : 'en') })}</span>
+              {g.status === 'pending' && (
+                <button className="btn" data-testid={`external-invite-revoke-${g.id}`}
+                  onClick={() => setPending({ kind: 'revoke-invite', id: g.id })}>{t('externalgateway.revoke_invite')}</button>)}
             </li>
           ))}
         </ul>
@@ -267,6 +270,13 @@ function ExternalGatewayPanel() {
           onSubmit={(reason) => invite.mutate({ email: email.trim(), display_name: name.trim(), party_id: party.trim(), kind, reason },
             { onSuccess: () => { toast(t('settings.audited')); close(); setEmail(''); setName(''); setParty(''); } })}>
           <p className="text-sm text-mute">{t('externalgateway.confirm_invite', { who: name.trim() })}</p>
+        </FormDialog>
+      )}
+      {pending?.kind === 'revoke-invite' && (
+        <FormDialog open onClose={close} testid="external-dialog" title={t('externalgateway.invitations')} busy={revokeInvite.isPending} error={err(revokeInvite)}
+          onSubmit={(reason) => revokeInvite.mutate({ id: pending.id, reason },
+            { onSuccess: () => { toast(t('settings.audited')); close(); } })}>
+          <p className="text-sm text-mute">{t('externalgateway.confirm_revoke_invite')}</p>
         </FormDialog>
       )}
       {pending?.kind === 'status' && (
