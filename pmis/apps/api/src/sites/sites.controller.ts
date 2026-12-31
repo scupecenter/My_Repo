@@ -86,4 +86,19 @@ export class SitesController {
   tasks(@Auth() auth: AuthContext, @Param('id') id: string, @Query() query: Record<string, unknown>) {
     return this.sites.tasks(auth, id, query);
   }
+
+  // FEAT-30 full site exit checklist
+  @Get('exit/dashboard')
+  exitDashboard(@Auth() auth: AuthContext) {
+    return this.sites.siteExitDashboard();
+  }
+  @Post(':id/exit') @HttpCode(200)
+  exitCreate(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.sites.siteExitCreate(body); }
+  @Post('exit/items/:id/close') @HttpCode(200)
+  exitItemClose(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.sites.siteExitItemClose(id, body); }
+  @Post('exit/:id/close') @HttpCode(200)
+  exitClose(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Body() body: unknown) { return this.sites.siteExitClose(id, body); }
 }
