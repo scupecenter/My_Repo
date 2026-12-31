@@ -1,0 +1,32 @@
+# arc20-order: 2680
+  /dispatch/dashboard:
+    get:
+      operationId: getDispatchDashboard
+      summary: FEAT-26 dispatch runs, proposals and KPI
+      responses:
+        '200': { description: Field dispatch dashboard. }
+# arc20-order: 2681
+  /dispatch/runs:
+    post:
+      operationId: saveDispatchRun
+      summary: FEAT-26 dispatch run with candidates and collected facts
+      responses:
+        '200': { description: Saved run with candidates. }
+# arc20-order: 2682
+  /dispatch/runs/{id}/evaluate:
+    post:
+      operationId: evaluateDispatchRun
+      summary: FEAT-26 one rule collects skill stock permit vehicle weather hours blocks
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Proposals with blocked reasons and scores. }
+# arc20-order: 2683
+  /dispatch/proposals/{id}/accept:
+    post:
+      operationId: acceptDispatchProposal
+      summary: FEAT-26 accepting makes team vehicle parts permit bookings or none
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Accepted proposal with all bookings. }
