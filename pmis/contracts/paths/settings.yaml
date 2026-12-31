@@ -20247,3 +20247,24 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /settings/hse-incident/dashboard:
+    get:
+      tags: [incident-investigations]
+      operationId: getHseIncidentDashboard
+      summary: Investigations, open CAPA, escalations, monthly indicators and paused stop-work
+      responses:
+        '200': { description: The HSE incident dashboard; enabled=false with empty lists while the area is off. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+# arc20-order: 2684
+  /settings/hse-incident/action:
+    post:
+      tags: [incident-investigations]
+      operationId: hseIncidentAction
+      summary: Auto-open investigation, overdue CAPA tick, compute monthly indicators, or PTW stop-work
+      responses:
+        '200': { description: Action result. }
+        '401': { description: A signed-in user is required. }
+        '403': { description: Forbidden by permission. }
+        '422': { description: A named owner or a valid period is required. }
