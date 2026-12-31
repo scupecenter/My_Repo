@@ -19,6 +19,8 @@ const TONE: Record<string, string> = { requested: 'bg-waitBg text-waitInk', comm
  * so the conflict is resolved first (move the dates, reduce the hours or percentage, or reassign the person). The simulation runs
  * proposed allocations against the committed ones and never writes, and it is never applied before approval.
  */
+import { PmoQualificationWaivers } from '@/components/PmoQualificationWaivers';
+
 export function PmoAllocation() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -216,6 +218,7 @@ export function PmoAllocation() {
   };
   return (
     <div className="space-y-4" data-testid="page-pmo-allocation">
+      <PmoQualificationWaivers />
       <div>
         <h1 className="text-lg font-bold">{t('pmo_allocation.title')}</h1>
         <p className="text-sm text-mute">{t('pmo_allocation.subtitle')}</p>

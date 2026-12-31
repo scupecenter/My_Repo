@@ -64,6 +64,8 @@ export interface DailyJobResult {
   aiRetentionDeleted?: number;
   /** PMO bundle J-2 (0.15.9673): PMO ticks run by this run (all ticks are OFF when seeded). */
   pmoTicks?: number;
+  plcGovernance?: number;
+  pmoControlTower?: number;
   /** 9734: expired ask sessions deleted by the daily ask-memory sweep (ITEM-ASK-MEMORY) */
   aiAskMemoryDeleted?: number;
   aiVisualExpired?: number;
@@ -424,6 +426,17 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (automation_reliability) is seeded OFF, the activation lock.
     const reliability = await this.automationReliabilityTick();
     if (reliability > 0) result.automationReliability = reliability;
+    // PMO-11 (202612310605): PLC governance escalation on the hourly step; its own
+    // registry row (plc_governance, seeded ON) is the admin switch and the
+    // SQL door returns at once while pmo.plc.governance.enabled=false.
+    // A timeout escalates, never approves.
+    const plcGov = await this.plcGovernanceTick();
+    if (plcGov > 0) result.plcGovernance = plcGov;
+    // PMO-08 (202612310602): control-tower scan + SLA escalation hourly, same
+    // pattern; registry row pmo_control_tower seeded ON, the predictive
+    // settings switch is the second gate inside the SQL door.
+    const tower = await this.controlTowerTick();
+    if (tower > 0) result.pmoControlTower = tower;
     return result;
   }
 
@@ -573,6 +586,35 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       await this.syslog.write('error', 'steering committee tick failed', {});
       return 0;
     }
+    return n;
+  }
+
+  /** PMO-11: one hourly PLC governance escalation pass (202612310605 SQL door). Never throws, never approves. */
+  private async plcGovernanceTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'plc_governance', async () => {
+      n = await this.runs.run('plc_governance', async (tx) => {
+        const r = await tx.$queryRaw<{ t: Record<string, unknown> }[]>`SELECT plc_governance_tick_run() AS t`;
+        return Number(r[0]?.t?.escalated ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) { this.log.warn('plc governance tick failed'); await this.syslog.write('error', 'plc governance tick failed', {}); return 0; }
+    return n;
+  }
+
+  /** PMO-08: one hourly control-tower scan/escalation pass (202612310602 SQL door). Never throws. */
+  private async controlTowerTick(): Promise<number> {
+    let n: number | null = 0;
+    const ran = await gated(this.db, 'pmo_control_tower', async () => {
+      n = await this.runs.run('pmo_control_tower', async (tx) => {
+        const r = await tx.$queryRaw<{ t: Record<string, unknown> }[]>`SELECT pmo_control_tower_scan() AS t`;
+        const t = r[0]?.t ?? {};
+        return Number(t.opened ?? 0) + Number(t.escalated ?? 0) + Number(t.resolved ?? 0);
+      });
+    }, (code) => this.jobEnabled(code));
+    if (!ran) return 0;
+    if (n === null) { this.log.warn('control tower tick failed'); await this.syslog.write('error', 'control tower tick failed', {}); return 0; }
     return n;
   }
 

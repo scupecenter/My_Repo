@@ -32,7 +32,7 @@ export function forecastExposure(points: ExposurePoint[], forecastWeeks: number,
     warning: slopePct >= cfg.critical_slope_pct ? "critical" as const : slopePct >= cfg.warn_slope_pct ? "warning" as const : "none" as const };
 }
 
-export interface HealthInputs { spi: number | null; critical_risks: number | null; total_risks: number | null;
+export interface HealthInputs { spi: number | null; cpi?: number | null; spi_coverage_pct?: number | null; critical_risks: number | null; total_risks: number | null;
   overdue_responses: number | null; open_responses: number | null; open_exceptions: number | null;
   sla_breaches: number | null; freshness_days: number | null;
   /** Why SPI is absent, when the caller knows; stated verbatim in the output. */
@@ -41,13 +41,17 @@ export interface HealthInputs { spi: number | null; critical_risks: number | nul
  * A component with no real reading scores null, is named in
  * excluded_components, and the remaining weights are renormalised — an
  * absent component is never silently scored or proxied by another one. */
-export function portfolioHealth(input: HealthInputs, weights: { spi: number; risk_exposure: number; overdue_responses: number; exceptions: number; freshness: number } = PREDICTIVE_SETTINGS.health_weights) {
+export function portfolioHealth(input: HealthInputs, weights: { spi: number; cpi?: number; risk_exposure: number; overdue_responses: number; exceptions: number; freshness: number } = PREDICTIVE_SETTINGS.health_weights) {
   const spi = input.spi !== null && Number.isFinite(input.spi) && input.spi >= 0 ? input.spi : null;
   const components = [
     { key: "spi", weight: weights.spi, score: spi === null ? null : clamp100(spi * 100),
       basis: spi === null
         ? (input.spi_unavailable_reason ?? "SPI not computed: no earned-value/planned-value (EV/PV) reading was supplied, so this component is excluded from the index")
-        : `live SPI ${spi}` },
+        : `live SPI ${spi}${input.spi_coverage_pct != null ? ` (coverage ${input.spi_coverage_pct}%)` : ""}` },
+    { key: "cpi", weight: weights.cpi ?? 0,
+      score: input.cpi == null || !Number.isFinite(input.cpi) || input.cpi < 0 || !(weights.cpi ?? 0)
+        ? null : clamp100(input.cpi * 100),
+      basis: input.cpi == null ? "no live CPI (EV/AC) reading in scope" : `live CPI ${input.cpi}` },
     { key: "risk_exposure", weight: weights.risk_exposure,
       score: input.critical_risks === null || input.total_risks === null ? null
         : input.total_risks > 0 ? clamp100(100 - (100 * input.critical_risks) / input.total_risks) : 100,

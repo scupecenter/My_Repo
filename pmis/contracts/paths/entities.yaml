@@ -104,7 +104,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2563
+# arc20-order: 2566
   /entities/{kind}/{id}/graph:
     get:
       tags: [registers]
@@ -138,7 +138,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2564
+# arc20-order: 2567
   /entities/asset/{id}/detail:
     get:
       tags: [entities]
@@ -155,7 +155,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2565
+# arc20-order: 2568
   /entities/delete-impact:
     get:
       tags: [entities]
@@ -167,7 +167,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2566
+# arc20-order: 2569
   /entities/engine/parity:
     get:
       tags: [entities]
@@ -179,7 +179,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2568
+# arc20-order: 2571
   /entities/engine/merge-step:
     post:
       tags: [entities]

@@ -1,4 +1,4 @@
-# arc20-order: 2571
+# arc20-order: 2574
   /assets/settings:
     get:
       tags: [assets]
@@ -26,7 +26,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2572
+# arc20-order: 2575
   /assets:
     get:
       tags: [assets]
@@ -54,7 +54,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2573
+# arc20-order: 2576
   /assets/tree:
     get:
       tags: [assets]
@@ -68,7 +68,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2574
+# arc20-order: 2577
   /assets/reconcile:
     get:
       tags: [assets]
@@ -82,7 +82,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2575
+# arc20-order: 2578
   /assets/template:
     get:
       tags: [assets]
@@ -96,7 +96,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2576
+# arc20-order: 2579
   /assets/export:
     get:
       tags: [assets]
@@ -110,7 +110,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2577
+# arc20-order: 2580
   /assets/import:
     post:
       tags: [assets]
@@ -124,7 +124,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2578
+# arc20-order: 2581
   /assets/pm-plans:
     get:
       tags: [assets]
@@ -152,7 +152,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2579
+# arc20-order: 2582
   /assets/pm-plans/{id}/complete:
     post:
       tags: [assets]
@@ -170,7 +170,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2580
+# arc20-order: 2583
   /assets/disposal-requests:
     get:
       tags: [assets]
@@ -198,7 +198,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2581
+# arc20-order: 2584
   /assets/disposal-requests/{id}/decide:
     post:
       tags: [assets]
@@ -216,7 +216,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2582
+# arc20-order: 2585
   /assets/{id}:
     get:
       tags: [assets]
@@ -248,7 +248,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2583
+# arc20-order: 2586
   /assets/{id}/transition:
     post:
       tags: [assets]
@@ -266,7 +266,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2584
+# arc20-order: 2587
   /assets/{id}/history:
     get:
       tags: [assets]
@@ -282,7 +282,7 @@
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2585
+# arc20-order: 2588
   /assets/{id}/meter-readings:
     post:
       tags: [assets]

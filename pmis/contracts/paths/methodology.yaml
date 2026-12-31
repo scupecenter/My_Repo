@@ -1,4 +1,4 @@
-# arc20-order: 2615
+# arc20-order: 2618
   /methodology/portfolio-rollup:
     get:
       tags: [methodology]
@@ -8,7 +8,7 @@
       responses:
         '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: Forbidden}
-# arc20-order: 2631
+# arc20-order: 2634
   /methodology/linkage-report:
     get:
       tags: [methodology]
@@ -22,7 +22,7 @@
         '200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {description: Forbidden}
         '422': {description: Validation failed}
-# arc20-order: 2632
+# arc20-order: 2635
   /methodology/linkage-scan:
     post:
       tags: [methodology]

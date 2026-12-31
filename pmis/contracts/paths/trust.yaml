@@ -1,4 +1,4 @@
-# arc20-order: 2539
+# arc20-order: 2542
   /trust/status:
     get:
       tags: [settings]
@@ -10,7 +10,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2540
+# arc20-order: 2543
   /trust/keys:
     post:
       tags: [settings]
@@ -25,7 +25,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2541
+# arc20-order: 2544
   /trust/keys/rotate:
     post:
       tags: [settings]
@@ -40,7 +40,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2542
+# arc20-order: 2545
   /trust/keys/revoke:
     post:
       tags: [settings]
@@ -55,7 +55,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2543
+# arc20-order: 2546
   /trust/oauth/clients:
     post:
       tags: [settings]
@@ -70,7 +70,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2544
+# arc20-order: 2547
   /trust/oauth/clients/revoke:
     post:
       tags: [settings]
@@ -85,7 +85,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2545
+# arc20-order: 2548
   /trust/oauth/token:
     post:
       tags: [settings]
@@ -100,7 +100,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2546
+# arc20-order: 2549
   /trust/oauth/test:
     post:
       tags: [settings]
@@ -115,7 +115,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2547
+# arc20-order: 2550
   /trust/devices/revoke:
     post:
       tags: [settings]
@@ -130,7 +130,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2548
+# arc20-order: 2551
   /trust/devices/wipe-report:
     post:
       tags: [settings]
@@ -145,7 +145,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2549
+# arc20-order: 2552
   /trust/settings:
     post:
       tags: [settings]
@@ -160,7 +160,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2550
+# arc20-order: 2553
   /trust/key-provider/test:
     post:
       tags: [settings]
@@ -175,7 +175,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2551
+# arc20-order: 2554
   /trust/seal/setup:
     post:
       tags: [trust]
@@ -187,7 +187,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2552
+# arc20-order: 2555
   /trust/seal/unlock:
     post:
       tags: [trust]
@@ -199,7 +199,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2553
+# arc20-order: 2556
   /trust/seal/lock:
     post:
       tags: [trust]
@@ -211,7 +211,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2554
+# arc20-order: 2557
   /trust/seal/rewrap:
     post:
       tags: [settings]
@@ -227,7 +227,7 @@
         '200': {description: 'Re-wrap results with KEK metadata only.', content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-# arc20-order: 2555
+# arc20-order: 2558
   /trust/secrets/wipe:
     post:
       tags: [settings]
@@ -242,7 +242,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2556
+# arc20-order: 2559
   /trust/vc/issue:
     post:
       tags: [settings]
@@ -257,7 +257,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2557
+# arc20-order: 2560
   /trust/vc/verify:
     post:
       tags: [settings]
@@ -272,7 +272,7 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-# arc20-order: 2558
+# arc20-order: 2561
   /trust/vc/test:
     post:
       tags: [settings]

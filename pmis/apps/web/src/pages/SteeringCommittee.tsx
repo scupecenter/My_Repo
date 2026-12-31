@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { Select } from '@/components/ui/Select';
+import { PmoAuthorityTab } from '@/components/PmoAuthorityTab';
 import { ProjectGovernanceTab } from './ProjectGovernanceTab';
 
 const VOTING = ['chair', 'vice_chair', 'member'];
@@ -1142,6 +1143,7 @@ export function SteeringCommittee() {
             </ul>
           </div>
         </section>)}
+      <PmoAuthorityTab />
     </div>
   );
 }
