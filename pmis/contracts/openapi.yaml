@@ -76717,6 +76717,36 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /settings/integrations/connections/activation-overview:
+    get:
+      operationId: getConnectorActivationOverview
+      summary: CON-16 one screen - state, last success, queue, dead letters, secret expiry
+      responses:
+        '200':
+          description: Per-connector activation state with expiry warning and queue counts; no secret is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: object } }
+                  checked_at: { type: string, format: date-time }
+  /settings/integrations/connections/{key}/dead-letter-replay:
+    post:
+      operationId: replayConnectorDeadLetters
+      summary: CON-16 replay dead letters for one connector (audited)
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Count of replayed rows. }
+  /settings/integrations/connections/{key}/secret-expiry:
+    put:
+      operationId: saveConnectorSecretExpiry
+      summary: CON-16 secret_expires_at is a required date; warns 30/7 days ahead
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Saved date with its expiry warning state. }
 components:
   securitySchemes:
     cookieAuth:

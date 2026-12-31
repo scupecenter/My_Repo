@@ -22,6 +22,7 @@ import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
+import { ALL_ACTIVATION_CONTRACTS, configHash, contractFor } from './connector-activation-contract'; // CON-16
 import { createHash } from 'node:crypto';
 
 type Json = Record<string, unknown>;
@@ -609,7 +610,8 @@ export class IntegrationFrameworkService extends TickingJobService {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const out = await this.stopOrClear(key, b.reason, false);
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+    const loop = await this.door(Prisma.sql`SELECT connector_disable_job(${key}::text,
+      ${contractFor(key)?.job_code ?? null}::text, ${b.reason}::text) AS j`);
     return { ...out, loop };
   }
 
@@ -910,6 +912,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     if (cfg.hosting_mode === 'embedded' || (authType === 'none' && !cfg.base_url)) {
       const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, 'ok'::text,
         ${'Embedded connector is configured and ready.'}::text, ${b.reason}::text) AS j`);
+      await this.recordActivationTest(key, cfg, c, 'ok', 'Embedded connector is configured and ready.', b.reason);
       return { status: 'ok', httpStatus: null, latencyMs: 0,
         detail: 'Embedded connector is configured and ready.',
         checkedAt: new Date().toISOString(), connection: saved };
@@ -942,6 +945,7 @@ export class IntegrationFrameworkService extends TickingJobService {
       ${result.status === 'ok' ? null : result.detail}::text) AS j`).catch(() => undefined);
     const saved = await this.door(Prisma.sql`SELECT intfw_test_record(${key}::text, ${result.status}::text,
       ${result.detail}::text, ${b.reason}::text) AS j`);
+    await this.recordActivationTest(key, cfg, c, result.status, result.detail, b.reason);
     if (result.status === 'ok') await this.touchConnectorSeen(key);
     return { ...result, connection: saved };
   }
@@ -1029,6 +1033,14 @@ export class IntegrationFrameworkService extends TickingJobService {
       }]);
     }
     const connection = await this.listedConnection(key);
+    // CON-16: one server rule for every connector — a passed test of the
+    // SAME config hash under 24h old, and the matching job turns on in the
+    // same transaction as the gate re-check inside the door. A refusal here
+    // enables nothing (no second switch, no weaker per-connector gate).
+    const hash = configHash((connection.config as Json) ?? {},
+      this.secretFieldsPresent(key, connection));
+    const loop = await this.door(Prisma.sql`SELECT connector_enable_with_job(${key}::text,
+      ${hash}::text, ${contractFor(key)?.job_code ?? null}::text, ${b.reason}::text) AS j`);
     const ext = await this.extSetting(key);
     if (ext && this.extConfigured(ext)) {
       await this.door(Prisma.sql`SELECT ext_setting_save(${key}::text, ${true}::boolean,
@@ -1041,9 +1053,44 @@ export class IntegrationFrameworkService extends TickingJobService {
       })}::jsonb,
       ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
     const health = await this.health(key);
-    // INT-16: one guided switch — Enable also tests+activates the matching loop; disable stops it (below).
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch(() => null);
     return { key, enabled: true, effective: 'immediate', connection: saved, health, loop };
+  }
+
+  // ---- CON-16: one activation path for all connectors ----
+  private secretFieldsPresent(key: string, c: Json): string[] {
+    const fields = contractFor(key)?.secretFields ?? [];
+    const hasSecret = typeof c.secret_enc === 'string' && !!c.secret_enc;
+    const hasOauth = typeof c.oauth_access_enc === 'string' && !!c.oauth_access_enc;
+    return hasSecret || hasOauth || c.has_secret === true ? fields : [];
+  }
+  private async recordActivationTest(key: string, cfg: Json, c: Json,
+    status: string, detail: string, reasonText: string): Promise<void> {
+    const hash = configHash(cfg, this.secretFieldsPresent(key, c));
+    await this.door(Prisma.sql`SELECT connector_test_record_hash(${key}::text, ${hash}::text,
+      ${status === 'ok' ? 'ok' : 'failed'}::text, ${detail}::text, ${reasonText}::text) AS j`);
+  }
+  /** Common contract for every connector (fields/secretFields/job_code/doors). */
+  activationContracts(): Json {
+    return { items: ALL_ACTIVATION_CONTRACTS as unknown as Json[] };
+  }
+  /** One screen: state, last success, queue, dead letters, expiry, Replay. */
+  async activationOverview(): Promise<Json> {
+    const overview = await this.door(Prisma.sql`SELECT connector_activation_overview() AS j`);
+    return { ...overview, contracts: ALL_ACTIVATION_CONTRACTS };
+  }
+  async deadLetterReplay(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    return this.door(Prisma.sql`SELECT connector_dead_letter_replay(${key}::text, ${b.reason}::text) AS j`);
+  }
+  /** secret_expires_at is a required date field (30/7-day warnings). */
+  async secretExpirySave(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(z.object({
+      secret_expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason,
+    }).strict(), raw);
+    return this.door(Prisma.sql`SELECT connector_secret_expiry_save(${key}::text,
+      ${b.secret_expires_at}::date, ${b.reason}::text) AS j`);
   }
 
   /**
