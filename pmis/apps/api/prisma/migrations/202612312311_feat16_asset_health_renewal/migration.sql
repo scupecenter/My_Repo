@@ -116,6 +116,11 @@ DECLARE a record; v_score numeric; v_prob numeric; v_risk numeric; v_factors jso
   v_age numeric; v_fail int; v_cost numeric; n int := 0;
   v_month date := date_trunc('month', current_date)::date;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.assets_health_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   FOR a IN SELECT * FROM public.asset_lifecycle
@@ -180,6 +185,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: assets door, audited.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.assets_health_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.asset_health_models (asset_class, factors, weights, thresholds, state)
@@ -201,6 +211,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: assets door, audited.
 DECLARE v_id uuid;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.assets_health_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.asset_replacement_costs (asset_class, year, cost, currency)
@@ -223,6 +238,11 @@ DECLARE v_plan uuid; v_from int := coalesce(nullif(p ->> 'year_from','')::int,
   v_to int := coalesce(nullif(p ->> 'year_to','')::int, v_from + 4);
   v_watch numeric := coalesce((public.assets_health_cfg() ->> 'watch_below')::numeric, 70);
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.assets_health_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.renewal_plans
@@ -280,6 +300,11 @@ SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: assets door, audited.
 DECLARE p record; l record; v_year int; v_spent numeric;
 BEGIN
+  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
+     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
+          OR public.app_ctx_get('job_name') IS NULL) THEN
+    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   PERFORM public.assets_health_gate(true);
   PERFORM public.calc_require_reason(p_reason);
   SELECT * INTO p FROM public.renewal_plans WHERE id = p_plan FOR UPDATE;
@@ -409,7 +434,7 @@ BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
        AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
          AND tablename = t AND policyname = t || '_definer') THEN
-      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (true) WITH CHECK (true)',
+      EXECUTE format('CREATE POLICY %I ON public.%I TO sham_definer USING (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL)) WITH CHECK (public.app_actor() IS NOT NULL OR public.app_is_seeding() OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))',
         t || '_definer', t);
     END IF;
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
@@ -432,6 +457,9 @@ ON CONFLICT (key) DO NOTHING;
 DO $$ DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['assets_health_cfg()','assets_health_gate(boolean)','asset_health_run(text)','asset_health_model_save(jsonb,text)','asset_replacement_cost_save(jsonb,text)','renewal_plan_build(jsonb,text)','renewal_plan_json(uuid)','renewal_plan_simulate(uuid,numeric,text)','renewal_plan_approve(uuid,text)','asset_health_dashboard_json()'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
+    END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
