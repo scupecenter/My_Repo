@@ -22,7 +22,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint src test --max-warnings 0",
     "sync:contracts": "node ../../tools/checks/sync-contracts-shared.mjs",
-    "check:seed-only": "node ../../scripts/check-seed-only-direct-reads.mjs ../.."
+    "check:seed-only": "node ../../scripts/check-seed-only-direct-reads.mjs ../..",
+    "check:when-others": "node ../../scripts/check-when-others-null.mjs ../.."
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1193.0",
