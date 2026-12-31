@@ -134,6 +134,11 @@ CREATE OR REPLACE FUNCTION public.automation_event_registry_refresh()
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE n int := 0; m int := 0;
 BEGIN
+  -- grant-gate: System Admin screen or a named job only.
+  IF NOT (public.app_is_seeding() OR public.app_actor_is_system_admin()
+          OR public.app_ctx_get('job_name') IS NOT NULL) THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE='insufficient_privilege';
+  END IF;
   WITH found AS (
     SELECT DISTINCT (regexp_matches(p.prosrc,
       'automation_emit_event\(\s*''([a-z][a-z0-9_]*)''\s*,\s*''([a-z][a-z0-9_.]*)''','g'))[1] AS source,
@@ -167,14 +172,22 @@ RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pub
    WHERE source=p_source AND event=p_event $$;
 
 CREATE OR REPLACE FUNCTION public.automation_event_registry_json()
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+BEGIN
+  -- grant-gate: System Admin screen or a named job only.
+  IF NOT (public.app_is_seeding() OR public.app_actor_is_system_admin()
+          OR public.app_ctx_get('job_name') IS NOT NULL) THEN
+    RAISE EXCEPTION 'permission denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN (
   SELECT jsonb_build_object(
     'items',coalesce(jsonb_agg(to_jsonb(r) ORDER BY r.source,r.event),'[]'::jsonb),
     'sources',coalesce((SELECT jsonb_agg(DISTINCT source ORDER BY source)
                          FROM public.automation_event_registry WHERE alias_of IS NULL),'[]'::jsonb),
     'unknown',coalesce((SELECT jsonb_agg(to_jsonb(u) ORDER BY u.last_seen DESC)
                          FROM public.automation_event_unknown_log u),'[]'::jsonb))
-  FROM public.automation_event_registry r WHERE r.alias_of IS NULL $$;
+  FROM public.automation_event_registry r WHERE r.alias_of IS NULL);
+END $$;
 
 -- Log unknown pairs at emit (outbox intake path), never swallow them.
 CREATE OR REPLACE FUNCTION public.automation_event_unknown_trg()
