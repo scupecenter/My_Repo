@@ -198,8 +198,12 @@ END $$;
 --    may remain), NOT VALID FKs with orphan counts, exemptions, and the
 --    delete rule now standing on the three history tables.
 CREATE OR REPLACE FUNCTION public.link_reference_health_json()
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
+BEGIN
+  -- grant-gate: System Admin (Settings > Links health) only.
+  PERFORM public.calc_require_admin('admin.settings', false);
+  RETURN (
   SELECT jsonb_build_object(
     'gaps', coalesce((SELECT jsonb_agg(to_jsonb(g)) FROM public.link_column_gaps() g), '[]'::jsonb),
     'not_valid', coalesce((SELECT jsonb_agg(jsonb_build_object(
@@ -228,8 +232,8 @@ SET search_path = pg_catalog, public AS $$
       JOIN pg_class pc ON pc.oid = con.confrelid
       JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = con.conkey[1]
      WHERE con.contype = 'f' AND cardinality(con.conkey) = 1
-       AND c.relname IN ('handover_batches','custody_transfers','steering_events')), '[]'::jsonb))
-$$;
+       AND c.relname IN ('handover_batches','custody_transfers','steering_events')), '[]'::jsonb));
+END $$;
 REVOKE ALL ON FUNCTION public.link_reference_health_json() FROM PUBLIC;
 DO $$ DECLARE r text; BEGIN
   FOREACH r IN ARRAY ARRAY['sham_app','pmis_app','sham_definer','pmis_definer'] LOOP
