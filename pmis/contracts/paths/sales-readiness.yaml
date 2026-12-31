@@ -723,6 +723,7 @@
       tags: [sales-readiness]
       operationId: postSalesReadinessLicenseEvaluation
       summary: Start license evaluation (/sales-readiness/license/evaluation)
+      description: "Starts a license evaluation for this installation, opening the time-limited evaluation entitlement."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
