@@ -111,6 +111,7 @@ import { Identity } from './Identity';
 import { ClientBrandingSettings, ClientFooterSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
+import { PrivateDestinations } from './PrivateDestinations';
 import { TrustSettings } from './TrustSettings';
 import { PmoCycleSettings } from './PmoCycleSettings';
 import { EmailInSettingsPage } from './EmailIn';
@@ -855,6 +856,7 @@ export function SettingsRoutes() {
           <Route path="viewlog" element={<ViewLogSettingsPage />} />
           <Route path="tokens" element={<ApiTokens />} />
           <Route path="integrations" element={<ExternalIntegrations />} />
+          <Route path="private-destinations" element={<RequireSecurity><PrivateDestinations /></RequireSecurity>} />
           <Route path="emailin" element={<EmailInSettingsPage />} />
         </Route>
         {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}

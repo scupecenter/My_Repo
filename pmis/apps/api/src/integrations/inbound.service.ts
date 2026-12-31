@@ -17,6 +17,8 @@ import { sniff } from "../documents/sniff";
 import { DocumentsService } from "../documents/documents.service";
 import { bodySha256, nonceOk, signInbound, timestampFresh, verifyInbound } from "./inbound.signing";
 import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
+import { resolvePrivateAware, type PrivateDestinationSource } from "./private-destinations";
+import { makeVault } from "./framework/secret-vault";
 
 const RETRY_EVERY_MS = 60_000;
 const PULL_EVERY_MS = 60_000;
@@ -52,13 +54,13 @@ export interface InboundResult {
  * PULL_MAX_BODY_BYTES while it streams in. Throws on a refused address, a non-2xx status, an
  * oversized body or non-JSON; the caller logs the failure as a rejected request.
  */
-export async function pullJsonBody(url: string, token: string | null): Promise<unknown> {
-  const resolved = await resolveWebhookUrl(url);
+export async function pullJsonBody(url: string, token: string | null, source?: PrivateDestinationSource): Promise<unknown> {
+  const { resolved, transport } = await resolvePrivateAware(url, 'inbound', source);
   if ("error" in resolved) throw new Error(`pull url not allowed: ${resolved.error}`);
   const headers: Record<string, string> = { accept: "application/json", "accept-encoding": "identity" };
   if (token) headers["authorization"] = `Bearer ${token}`;
   const res = await requestPinnedHttpsBody(resolved.target, {
-    method: "GET",
+    method: "GET", ca: transport?.ca, mtls: transport?.mtls,
     headers,
     timeoutMs: PULL_TIMEOUT_MS,
     maxResponseBytes: PULL_MAX_BODY_BYTES,
@@ -85,6 +87,18 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly docs: DocumentsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  private privateSource(): PrivateDestinationSource {
+    return {
+      read: async () => (await this.db.client.$queryRaw<{ value: unknown }[]>(
+        Prisma.sql`SELECT value FROM settings WHERE key = 'security.private_destinations'`)
+        .catch(() => [] as { value: unknown }[]))[0]?.value,
+      openSealedKey: (enc) => {
+        try { return makeVault(this.config.fileEnc).decrypt('security.private_destination_mtls', enc); }
+        catch { return null; }
+      },
+    };
+  }
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
@@ -541,7 +555,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       for (const d of due) {
         try {
           const token = d.token_enc ? decryptSecret(this.key(), d.source_id, d.token_enc).toString("utf8") : null;
-          const body: unknown = await pullJsonBody(d.url, token);
+          const body: unknown = await pullJsonBody(d.url, token, this.privateSource());
           const text = JSON.stringify(body);
           await this.inJob((tx) =>
             tx.$queryRaw(Prisma.sql`SELECT inbound_receive(${d.source_id}::uuid, ${"pull"}::text, ${"pull"}::text, ${bodySha256(text)}::text, ${bodySha256(text)}::text, ${text}::jsonb) AS j`),

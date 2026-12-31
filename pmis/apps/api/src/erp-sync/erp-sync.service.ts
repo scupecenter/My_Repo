@@ -7,6 +7,7 @@ import { DbDoorService } from "../platform/db-door";
 import { JobRunsService } from "../jobs/job-runs.service";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { loadPrivateDestinationTransport, resolvePrivateAware } from "../integrations/private-destinations";
 import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpCompanyMismatch, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "../common/erp-providers";
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 import { erpHealth, isNativeErpProvider } from "../common/erp-native-adapters";
@@ -94,7 +95,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       conflict_policy: cfg.conflictPolicy,
       push_path: cfg.pushPath,
       read_path: cfg.readPath,
-      read_method: cfg.readMethod,
+      read_method: cfg.readMethod, ca: transport?.ca, mtls: transport?.mtls,
       read_limit_param: cfg.readLimitParam,
       auth_type: cfg.authType,
       auth_header: cfg.authHeader,
@@ -231,12 +232,13 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const items = await fetchNativeErpItems(cfg.native, cfg.baseUrl,
         erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-        cfg.maxItemsPerRun, since);
+        cfg.maxItemsPerRun, since,
+        await loadPrivateDestinationTransport(this.ext.privateDestinationSource(), cfg.baseUrl, 'erp'));
       return items ? { items, companyMismatch: false } : null;
     }
     const url = erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam);
     if (!url) return null;
-    const resolved = await resolveWebhookUrl(url);
+    const { resolved, transport } = await resolvePrivateAware(url, 'erp', this.ext.privateDestinationSource());
     if ("error" in resolved) return null;
     try {
       const res = await requestPinnedHttpsBody(resolved.target, {
@@ -271,16 +273,17 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (isNativeErpProvider(cfg.provider)) {
       if (!cfg.secret || cfg.authType === "none") return { ok: false, pushed: 0, errors: ["Native ERP adapter requires a sealed credential"] };
       const r = await pushNativeErpItems(cfg.native, cfg.baseUrl,
-        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items);
+        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items,
+        await loadPrivateDestinationTransport(this.ext.privateDestinationSource(), cfg.baseUrl, 'erp'));
       return { ok: r.failed === 0, pushed: r.pushed, errors: r.errors };
     }
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);
     if (!url) return { ok: false, pushed: 0, errors: ["ERP push URL refused"] };
-    const resolved = await resolveWebhookUrl(url);
+    const { resolved, transport } = await resolvePrivateAware(url, 'erp', this.ext.privateDestinationSource());
     if ("error" in resolved) return { ok: false, pushed: 0, errors: [`provider URL refused: ${resolved.error}`] };
     try {
       const res = await requestPinnedHttpsBody(resolved.target, {
-        method: "POST",
+        method: "POST", ca: transport?.ca, mtls: transport?.mtls,
         timeoutMs: TIMEOUT_MS,
         maxResponseBytes: MAX_BODY_BYTES,
         headers: { accept: "application/json", "content-type": "application/json", ...erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), "user-agent": "workspace-erp-sync/1.0 (item mirror; non-personal)" },
