@@ -76653,6 +76653,23 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /pmo-finance/payment-milestones/ledger-reconciliation:
+    get:
+      operationId: getMilestoneLedgerReconciliation
+      summary: FEAT-01 milestone links vs ledger entries reconciliation
+      responses:
+        '200':
+          description: ok flag plus missing, orphan and amount-mismatch rows; a paid milestone always has exactly one ledger entry.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  missing_ledger_rows: { type: array, items: { type: object } }
+                  orphan_ledger_rows: { type: array, items: { type: object } }
+                  amount_mismatches: { type: array, items: { type: object } }
+                  checked_at: { type: string, format: date-time }
 components:
   securitySchemes:
     cookieAuth:

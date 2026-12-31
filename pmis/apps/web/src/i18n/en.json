@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "feat01": {"title": "Milestone ledger reconciliation", "ok": "Every paid milestone has exactly one ledger entry.", "problems": "{{count}} reconciliation problem(s) need attention.", "missing": "Paid but missing from ledger", "orphan": "Ledger entry without milestone link", "mismatch": "Amount mismatch"}
 }
