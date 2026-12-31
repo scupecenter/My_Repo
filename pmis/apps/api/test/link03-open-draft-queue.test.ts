@@ -33,11 +33,13 @@ describe('LINK-03 open-draft queue', () => {
         `SELECT count(*)::int AS n FROM automation_event_outbox
           WHERE source = 'link_rules' AND event = 'link_rule_approval' AND status = 'pending'`)).rows[0].n;
       expect(queued).toBe(1);
+      await db.query('SET LOCAL ROLE sham_app');
       const res = (await db.query(
         `SELECT automation_emit_dispatch('link_rules', 'link_rule_approval',
            jsonb_build_object('source_entity_id',
              (SELECT entity_id FROM register_records WHERE id = $1)), 'link03-test') AS r`,
         [src])).rows[0].r;
+      await db.query('RESET ROLE');
       expect(res.errors).toEqual([]);
       expect(res.actions).toBe(1);
       const draft = (await db.query(
@@ -62,11 +64,13 @@ describe('LINK-03 open-draft queue', () => {
       const state = (await db.query(
         `SELECT state FROM register_records WHERE id = $1`, [src])).rows[0].state;
       expect(state).toBe('approved');
+      await db.query('SET LOCAL ROLE sham_app');
       const res = (await db.query(
         `SELECT automation_emit_dispatch('link_rules', 'link_rule_approval',
            jsonb_build_object('source_entity_id',
              (SELECT entity_id FROM register_records WHERE id = $1)), 'link03-broken') AS r`,
         [src])).rows[0].r;
+      await db.query('RESET ROLE');
       expect(res.errors.length).toBeGreaterThan(0);
       const skip = (await db.query(
         `SELECT count(*)::int AS n FROM automation_flow_skips WHERE reason = 'link_rule_error'`)).rows[0].n;
