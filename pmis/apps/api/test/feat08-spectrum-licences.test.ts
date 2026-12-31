@@ -59,3 +59,46 @@ describe('FEAT-08 spectrum and station licences', () => {
     expect(sql).toContain('SECURITY DEFINER');
   });
 });
+
+// ---- execution proof as sham_app (real doors, rolled back) ----
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { type Actor, plainAdmin } from './wf-helpers';
+let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
+beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
+afterAll(async () => { await execDb.end(); await execApp.close(); });
+async function asApp<T>(run: () => Promise<T>): Promise<T> {
+  await execDb.query('SET LOCAL ROLE sham_app');
+  try { return await run(); } finally { await execDb.query('RESET ROLE'); }
+}
+async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  await execDb.query('SAVEPOINT exec_refused');
+  await expect(asApp(run)).rejects.toThrow(re);
+  await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+}
+describe('FEAT-08 execution proof as sham_app', () => {
+  it('licence save, dashboard read, direct empty, anon refused', async () => {
+    await execDb.query('BEGIN');
+    try {
+      await beginAs(execDb, execAdmin.user.id, {});
+      const lic = await asApp(async () => (await execDb.query(
+        `SELECT public.spectrum_licence_save($1::jsonb, 'feat08 exec') AS j`,
+        [JSON.stringify({ licence_no: 'EXEC-LIC-1', authority: 'exec-authority', band_low_mhz: 1800, band_high_mhz: 1880, technology: 'lte', holder: 'exec-holder', valid_from: '2027-01-01', valid_to: '2030-01-01', fee: 100, currency: 'LYD', state: 'active' })])).rows[0].j);
+      expect(lic.licence_no).toBe('EXEC-LIC-1');
+      const dash = await asApp(async () => (await execDb.query(`SELECT public.spectrum_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(dash)).toContain('EXEC-LIC-1');
+      const direct = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.spectrum_licences WHERE id = $1`, [lic.id])).rows[0].n);
+      expect(direct).toBe(0);
+      await beginAs(execDb, null, {});
+      const anon = await asApp(async () => (await execDb.query(`SELECT public.spectrum_dashboard_json() AS j`)).rows[0].j);
+      expect(JSON.stringify(anon)).not.toContain('EXEC-LIC-1');
+      await expectRefused(() => execDb.query(
+        `SELECT public.spectrum_licence_save($1::jsonb, 'feat08 anon')`,
+        [JSON.stringify({ licence_no: 'ANON-1', authority: 'x', band_low_mhz: 1, band_high_mhz: 2, holder: 'x', valid_from: '2027-01-01', valid_to: '2028-01-01' })]), /admin|actor|privilege/i);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+});
