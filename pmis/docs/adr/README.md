@@ -31,4 +31,5 @@ it — `pmis/tools/quality/check-architecture-docs.mjs` fails CI otherwise
 | [0016](0016-report-center.md) | Report Center |
 | [0017](0017-companies-page.md) | Companies page |
 | [0018](0018-delivery-process.md) | Delivery process |
+| [12871](12871-specialist-surfaces.md) | Specialist surfaces |
 | [P0 gate](P0-gate-report.md) | P0 gate report: Foundations |

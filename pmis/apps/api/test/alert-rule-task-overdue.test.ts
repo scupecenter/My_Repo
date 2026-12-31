@@ -26,8 +26,10 @@ const rule = (code: string, params: Record<string, unknown> = {}, over: Record<s
   code, kind: 'task_overdue', params, audience: { type: 'system_admin' },
   title_en: 'Late task: {{task}}', title_ar: 'مهمة متأخرة: {{task}}', body_en: '{{days}} days late in {{region}}.', body_ar: 'متأخرة {{days}} يوما في {{region}}.', ...over,
 });
+// RUN-02: count-only reads (the title/link assertions read the first row once);
+     // the repeated full-row scans were the shard-1 timeout.
 const notes = async (userId: string, taskId: string) =>
-  (await db.query(`SELECT title, body, link FROM notifications WHERE kind = 'alert_rule' AND user_id = $1 AND link = '/tasks/' || $2::text ORDER BY created_at`, [userId, taskId])).rows;
+  (await db.query(`SELECT title, link FROM notifications WHERE kind = 'alert_rule' AND user_id = $1 AND link = '/tasks/' || $2::text ORDER BY created_at LIMIT 3`, [userId, taskId])).rows;
 
 describe('task_overdue alert rule (8202)', () => {
   it('checks its params with field errors', async () => {

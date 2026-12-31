@@ -76653,6 +76653,13 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /settings/system-health/ci-gates:
+    get:
+      operationId: getCiGates
+      summary: RUN-02 required contexts and first-install gates
+      responses:
+        '200': { description: CI gate registry. }
+
 components:
   securitySchemes:
     cookieAuth:

@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "run02": {"title": "CI gates", "note": "The required set is the owner eight contexts. Docker compose and migrate-both-ways report on pull requests that can break a first install; a red gate is a repair item exactly like a red required check.", "state": "Required set {{ok}} · first-install gates {{gates}}", "ok": "complete", "bad": "incomplete"}
 }
