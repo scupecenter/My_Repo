@@ -522,7 +522,12 @@ BEGIN
     FROM public.automation_flow_fires
    WHERE rule_id = p_rule AND period_key = p_period AND target = p_target;
   IF fire_status = 'failed' THEN
-    RAISE EXCEPTION 'automation core action failed: %', coalesce(fire_error, 'unknown');
+    -- LINK-07: return the core error to the dispatcher as -1.
+    -- Raising here would abort the caller's transaction (or roll
+    -- back to the dispatcher's subtransaction) and erase the
+    -- failed fire row, its error and the pending outbox row the
+    -- claim trigger just recorded.
+    RETURN -1;
   END IF;
   IF fire_status IN ('done', 'skipped', 'duplicate') THEN
     RETURN coalesce(fire_actions, 0);
@@ -774,9 +779,119 @@ BEGIN
   RETURN jsonb_build_object('released_claims', n, 'correlation_id', p_correlation);
 END $$;
 
+-- LINK-07: dispatcher reads the recorded core failure (above).
+CREATE OR REPLACE FUNCTION public.automation_emit_dispatch(p_source text, p_event text, p_subject jsonb, p_dedupe text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  f public.automation_flows; subj jsonb := coalesce(p_subject, '{}'::jsonb);
+  v_target text; v_period_key text; flows_n int := 0; fired_n int := 0; actions_n int := 0; n int;
+  errs jsonb := '[]'::jsonb; tower_gate jsonb; ev text; lr_res jsonb;
+  prior_emit text := coalesce(current_setting('app.automation_emit', true), '');
+  prior_depth text := coalesce(current_setting('app.automation_emit_depth', true), '');
+  prior_corr text := coalesce(current_setting('app.automation_correlation', true), '');
+BEGIN
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'automation emit: a signed-in actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF coalesce(p_source, '') !~ '^[a-z][a-z0-9_]{1,60}$' OR coalesce(p_event, '') !~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$'
+     OR length(btrim(coalesce(p_dedupe, ''))) NOT BETWEEN 1 AND 200 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(
+      jsonb_build_object('path', '/event', 'code', 'invalid', 'message', 'source and event are codes; dedupe is 1 to 200 chars.'))));
+  END IF;
+  IF NOT public.automation_orchestration_enabled('event_intake') THEN
+    RETURN jsonb_build_object('status', 'off', 'source', p_source, 'event', p_event, 'flows', 0, 'fired', 0, 'actions', 0);
+  END IF;
+  -- AUTO-05: normalise the emitted name once; stored names are normalised
+  -- in the match below, so gate_decided and pmo.gate_decided are one event.
+  ev := coalesce(public.queue_normalize_event(p_event), p_event);
+  -- AUTO-19/AUTO-18 gate: tower + engines kill switch (gate redefined below).
+  tower_gate := public.automation_tower_flows_gate();
+  IF coalesce((tower_gate ->> 'allowed')::boolean, false) IS NOT TRUE THEN
+    RETURN jsonb_build_object('status', 'suppressed', 'suppressed', true,
+      'source', p_source, 'event', ev, 'flows', 0, 'fired', 0, 'actions', 0,
+      'decision', 'suppressed', 'reason', tower_gate ->> 'reason');
+  END IF;
+  PERFORM set_config('app.automation_emit_depth',
+    (coalesce(nullif(current_setting('app.automation_emit_depth', true), ''), '0')::int + 1)::text, true);
+  PERFORM set_config('app.automation_emit', '1', true);
+  PERFORM set_config('app.automation_correlation',
+    coalesce(nullif(subj ->> 'correlation_id', ''), prior_corr), true);
+  -- LINK-03: queued open-draft approvals execute here, in the drain,
+  -- never in the approver's transaction. A rule failure returns in
+  -- errors so the drain retries and finally dead-letters the event.
+  IF p_source = 'link_rules' AND p_event = 'link_rule_approval' THEN
+    BEGIN
+      lr_res := public.link_rule_open_drafts((subj ->> 'source_entity_id')::uuid);
+      PERFORM set_config('app.automation_emit', prior_emit, true);
+      PERFORM set_config('app.automation_emit_depth', prior_depth, true);
+      PERFORM set_config('app.automation_correlation', prior_corr, true);
+      RETURN jsonb_build_object('status', 'ok', 'source', p_source, 'event', p_event,
+        'flows', 1, 'fired', CASE WHEN coalesce((lr_res ->> 'opened')::int, 0) > 0 THEN 1 ELSE 0 END,
+        'actions', coalesce((lr_res ->> 'opened')::int, 0),
+        'errors', coalesce(lr_res -> 'errors', '[]'::jsonb), 'link_rules', lr_res);
+    EXCEPTION WHEN OTHERS THEN
+      PERFORM set_config('app.automation_emit', prior_emit, true);
+      PERFORM set_config('app.automation_emit_depth', prior_depth, true);
+      PERFORM set_config('app.automation_correlation', prior_corr, true);
+      RETURN jsonb_build_object('status', 'ok', 'source', p_source, 'event', p_event,
+        'flows', 1, 'fired', 0, 'actions', 0,
+        'errors', jsonb_build_array(jsonb_build_object('flow', 'link_rules',
+          'error', left(SQLERRM, 500))));
+    END;
+  END IF;
+  v_target := coalesce(nullif(subj ->> 'record_id', ''), nullif(subj ->> 'decision_id', ''), nullif(subj ->> 'demand_id', ''),
+                     nullif(subj ->> 'project_id', ''), nullif(subj ->> 'subject_id', ''), nullif(subj ->> 'target', ''), p_dedupe);
+  -- Canonical, layer-free occurrence identity (P4): occurrence_key wins; source/event never split it.
+  v_period_key := 'event:' || coalesce(nullif(btrim(subj ->> 'occurrence_key'), ''), btrim(p_dedupe));
+  FOR f IN SELECT * FROM public.automation_flows x WHERE x.enabled AND (
+      (x.trigger ->> 'kind' = 'pmo_event' AND p_source = 'pmo' AND coalesce(public.queue_normalize_event(x.trigger ->> 'event'), x.trigger ->> 'event') = ev
+        AND (NOT (x.trigger ? 'project_id') OR x.trigger ->> 'project_id' = subj ->> 'project_id')
+        AND (NOT (x.trigger ? 'portfolio_id') OR x.trigger ->> 'portfolio_id' = subj ->> 'portfolio_id'))
+      OR (x.trigger ->> 'kind' = 'engine_event' AND x.trigger ->> 'source' = p_source AND coalesce(public.queue_normalize_event(x.trigger ->> 'event'), x.trigger ->> 'event') = ev)
+      OR (x.trigger ->> 'kind' = 'settings_changed' AND p_source = 'settings' AND p_event = 'settings_changed'
+          AND (NOT (x.trigger ? 'setting_key') OR x.trigger ->> 'setting_key' = subj ->> 'setting_key')
+          AND (NOT (x.trigger ? 'key_prefix') OR subj ->> 'setting_key' LIKE (x.trigger ->> 'key_prefix') || '%'))
+      OR (x.trigger ->> 'kind' = 'record_event' AND p_source = 'register'
+          AND (NOT (x.trigger ? 'register_key') OR x.trigger ->> 'register_key' = subj ->> 'register_key')
+          AND x.trigger ->> 'event' = p_event
+          AND ((x.trigger ->> 'event') <> 'field_changed' OR x.trigger ->> 'field' = subj ->> 'field'))
+    ) ORDER BY x.code LOOP
+    flows_n := flows_n + 1;
+    BEGIN
+      n := public.automation_flow_fire(f.id, v_period_key, v_target, subj || jsonb_build_object('source', p_source, 'event', p_event));
+      IF n > 0 THEN fired_n := fired_n + 1; actions_n := actions_n + n;
+      ELSIF n < 0 THEN
+        -- LINK-07: core failure recorded on the fire row (status
+        -- failed) and returned here so the drain retries/deads the
+        -- event; raising would roll the record back with it.
+        errs := errs || jsonb_build_object('flow', f.code, 'error',
+          coalesce((SELECT x.error FROM public.automation_flow_fires x
+                     WHERE x.rule_id = f.id AND x.period_key = v_period_key
+                       AND x.status = 'failed'
+                     ORDER BY x.fired_at DESC LIMIT 1), 'core action failed'));
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      errs := errs || jsonb_build_object('flow', f.code, 'error', left(SQLERRM, 500));
+    END;
+  END LOOP;
+  IF flows_n > 0 AND NOT EXISTS (SELECT 1 FROM public.audit_log al WHERE al.action = 'automation_event_emit' AND al.after ->> 'occurrence' = v_period_key AND al.after ->> 'target' = v_target) THEN
+    PERFORM public.automation_audit_write('automation_event_emit', 'automation_flow', NULL, NULL,
+      jsonb_build_object('source', p_source, 'event', ev, 'target', v_target, 'occurrence', v_period_key, 'flows', flows_n, 'fired', fired_n, 'actions', actions_n, 'errors', errs),
+      'orchestration event intake');
+  END IF;
+  -- LINK-05: restore the caller's flag/depth/correlation exactly.
+  PERFORM set_config('app.automation_emit', prior_emit, true);
+  PERFORM set_config('app.automation_emit_depth', prior_depth, true);
+  PERFORM set_config('app.automation_correlation', prior_corr, true);
+  RETURN jsonb_build_object('status', 'ok', 'source', p_source, 'event', p_event, 'target', v_target,
+                            'flows', flows_n, 'fired', fired_n, 'actions', actions_n, 'errors', errs);
+END $$;
+
+
 DO $$ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
+      'automation_emit_dispatch(text,text,jsonb,text)',
       'automation_core_execute(uuid,text,text,uuid,jsonb)',
       'automation_flow_task_actions(uuid,text,text)',
       'automation_flow_fire(uuid,text,text,jsonb)',
