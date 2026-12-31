@@ -74,7 +74,10 @@ export function ActivationCentrePage() {
   const packs = useActivationPacks(); const health = useSettingsHealthStates();
   const apply = useActivationApply(); const undo = useActivationUndo(); const runHealth = useSettingsHealthRun();
   const [code, setCode] = useState(''); const preview = useActivationPreview(code);
-  const reason = 'Activation centre apply';
+  const [reason, setReason] = useState('');
+  const reasonOk = reason.trim().length >= 3;
+  const previewItems = ((preview.data as { items?: Row[] } | undefined)?.items ?? []);
+  const manualItems = ((preview.data as { manual?: Row[] } | undefined)?.manual ?? []);
   if (!packs.data) return <QueryFallback queries={[packs]} testid="activation-loading" />;
   return <Shell testid="page-activation-centre" title={t('pmoTail.activation')}>
     <div className="grid gap-3 md:grid-cols-2">{packs.data.items.map((p) => <div key={s(p.code)} className="rounded border border-line p-3" data-testid={`pack-${s(p.code)}`}>
@@ -83,9 +86,22 @@ export function ActivationCentrePage() {
       <div className="mt-2 flex gap-2">
         <button type="button" className="btn" onClick={() => setCode(s(p.code))}>{t('pmoTail.preview')}</button>
         <button type="button" className="btn btn-accent" data-testid={`pack-apply-${s(p.code)}`}
-          onClick={() => apply.mutate({ code: s(p.code), reason }, { onSuccess: () => toast(t('pmoTail.apply')) })}>{t('pmoTail.apply')}</button>
+          disabled={!reasonOk} onClick={() => apply.mutate({ code: s(p.code), reason: reason.trim() }, { onSuccess: () => toast(t('pmoTail.apply')) })}>{t('pmoTail.apply')}</button>
       </div></div>)}</div>
-    {code && preview.data && <pre className="overflow-auto rounded bg-surface p-2 text-xs" data-testid="pack-preview">{JSON.stringify(preview.data, null, 2)}</pre>}
+    <label className="block text-sm">{t('pmoTail.reason')}
+      <input className="input mt-1 w-full" data-testid="pack-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+    {code && preview.data && <div className="overflow-auto" data-testid="pack-preview"><table className="w-full text-sm">
+      <thead><tr><th className="text-start">{t('pmoTail.setting_key')}</th><th className="text-start">{t('pmoTail.current')}</th><th className="text-start">{t('pmoTail.target')}</th><th className="text-start">{t('pmoTail.check')}</th></tr></thead>
+      <tbody>{previewItems.map((it) => <tr key={s(it.key)} className="border-t border-line">
+        <td className="mono py-1">{s(it.key)}</td>
+        <td className="mono py-1 text-xs">{JSON.stringify(it.current ?? null)}</td>
+        <td className="mono py-1 text-xs">{JSON.stringify(it.target ?? null)}</td>
+        <td className="py-1">{(it.check as Row | undefined)?.ok ? t('pmoTail.check_ok') : t('pmoTail.check_blocked')}</td></tr>)}</tbody>
+    </table>
+    {manualItems.length > 0 && <><h3 className="mt-3 font-semibold">{t('pmoTail.manual_keys')}</h3>
+      <ul className="space-y-1 text-sm" data-testid="manual-keys">{manualItems.map((m) => <li key={s(m.setting_key)}>
+        <span className="mono">{s(m.setting_key)}</span> — {i18n.language === 'ar' ? s(m.reason_ar) : s(m.reason_en)}</li>)}</ul></>}
+    </div>}
     <ActivationWizardPanel />
     <WbsTemplatesPanel />
     <SystemValuesPanel />
@@ -93,7 +109,7 @@ export function ActivationCentrePage() {
     <ul className="space-y-1">{packs.data.runs.map((r) => <li key={s(r.id)} className="flex gap-2 text-sm">
       <span>{s(r.pack_code)} · {s(r.action)} · {s(r.created_at)}</span>
       {r.action === 'apply' && !r.undone_at && <button type="button" className="btn" data-testid={`pack-undo-${s(r.id)}`}
-        onClick={() => undo.mutate({ id: s(r.id), reason: 'Activation centre undo' })}>{t('pmoTail.undo')}</button>}</li>)}</ul>
+        disabled={!reasonOk} onClick={() => undo.mutate({ id: s(r.id), reason: reason.trim() })}>{t('pmoTail.undo')}</button>}</li>)}</ul>
     <h3 className="font-semibold">{t('pmoTail.health')}</h3>
     <button type="button" className="btn" data-testid="health-run" onClick={() => runHealth.mutate(undefined, { onSuccess: () => toast(t('pmoTail.health')) })}>{t('pmoTail.run_health')}</button>
     <ul className="max-h-64 space-y-1 overflow-auto text-sm" data-testid="health-states">

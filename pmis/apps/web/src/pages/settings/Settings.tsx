@@ -317,6 +317,7 @@ function Layout() {
   const tabLinks = (<>
     <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
     {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
+    <NavLink to="/admin/settings/activation-centre" data-testid="settings-tab-activation-centre" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('pmoTail.activation')}</NavLink>
   </>);
   const body = useRef<HTMLDivElement>(null);
   const rec = useRef<ReturnType<typeof createRecorder> | null>(null);
