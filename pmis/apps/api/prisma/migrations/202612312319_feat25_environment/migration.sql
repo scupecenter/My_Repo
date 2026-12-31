@@ -201,11 +201,6 @@ CREATE OR REPLACE FUNCTION public.disposal_manifest_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_actor() IS NULL AND NOT public.app_is_seeding()
-     AND (public.app_ctx_get('via') IS DISTINCT FROM 'job'
-          OR public.app_ctx_get('job_name') IS NULL) THEN
-    RAISE EXCEPTION 'authenticated actor or named job required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   IF coalesce((public.environment_cfg() ->> 'enabled')::boolean, false)
      AND NEW.state = 'disposed' AND OLD.state IS DISTINCT FROM 'disposed'
      AND NOT EXISTS (SELECT 1 FROM public.waste_transfers w
