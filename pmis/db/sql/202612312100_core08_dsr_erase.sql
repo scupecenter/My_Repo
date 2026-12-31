@@ -111,6 +111,11 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,publi
 DECLARE r public.data_subject_requests; m record; sid uuid; pseudo text;
   counts jsonb := '{}'::jsonb; n bigint; link_col text; col_type text; nullable text; stmt text;
 BEGIN
+  -- ARC-19 caller check: a signed-in actor or a signed job only;
+  -- sham_app alone never executes or exports a DSR.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'dsr: a signed-in actor or a signed job is required' USING ERRCODE='insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.data_subject_requests WHERE id=p_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'data subject request not found' USING ERRCODE='no_data_found'; END IF;
   IF r.state NOT IN ('approved','running') THEN
@@ -165,6 +170,11 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,publi
 DECLARE r public.data_subject_requests; job public.privacy_export_jobs; sid uuid;
   m record; rows_j jsonb; data_j jsonb := '{}'::jsonb; link_col text;
 BEGIN
+  -- ARC-19 caller check: a signed-in actor or a signed job only;
+  -- sham_app alone never executes or exports a DSR.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'dsr: a signed-in actor or a signed job is required' USING ERRCODE='insufficient_privilege';
+  END IF;
   SELECT * INTO r FROM public.data_subject_requests WHERE id=p_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'data subject request not found' USING ERRCODE='no_data_found'; END IF;
   IF r.kind <> 'access' THEN RAISE EXCEPTION 'dsr: export job is for access requests' USING ERRCODE='check_violation'; END IF;
@@ -188,6 +198,11 @@ CREATE OR REPLACE FUNCTION public.dsr_export_complete(p_job uuid,p_path text,p_s
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE job public.privacy_export_jobs; r public.data_subject_requests;
 BEGIN
+  -- ARC-19 caller check: a signed-in actor or a signed job only;
+  -- sham_app alone never executes or exports a DSR.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'dsr: a signed-in actor or a signed job is required' USING ERRCODE='insufficient_privilege';
+  END IF;
   UPDATE public.privacy_export_jobs SET state='done',file_path=p_path,sha256=p_sha,error=NULL,updated_at=now()
    WHERE id=p_job RETURNING * INTO job;
   IF NOT FOUND THEN RAISE EXCEPTION 'export job not found' USING ERRCODE='no_data_found'; END IF;
@@ -202,6 +217,11 @@ CREATE OR REPLACE FUNCTION public.dsr_export_fail(p_job uuid,p_error text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE job public.privacy_export_jobs; r public.data_subject_requests;
 BEGIN
+  -- ARC-19 caller check: a signed-in actor or a signed job only;
+  -- sham_app alone never executes or exports a DSR.
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RAISE EXCEPTION 'dsr: a signed-in actor or a signed job is required' USING ERRCODE='insufficient_privilege';
+  END IF;
   UPDATE public.privacy_export_jobs SET state='failed',error=left(coalesce(p_error,'export failed'),500),updated_at=now()
    WHERE id=p_job RETURNING * INTO job;
   IF NOT FOUND THEN RAISE EXCEPTION 'export job not found' USING ERRCODE='no_data_found'; END IF;
