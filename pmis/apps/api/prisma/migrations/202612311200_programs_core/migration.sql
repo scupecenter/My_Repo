@@ -522,6 +522,10 @@ END $$;
 -- ---------------------------------------------------------------- RLS + grants
 -- Definer-only tables, FORCE RLS, no app-role table grant (9690/999685 pattern;
 -- app_grants.sql repeats the revoke on every deploy).
+ALTER TABLE public.program_target_benefits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.program_target_benefits FORCE ROW LEVEL SECURITY;
+ALTER TABLE public.user_role_assignment_programs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_role_assignment_programs FORCE ROW LEVEL SECURITY;
 DO $$
 DECLARE t text;
 BEGIN
