@@ -146,4 +146,101 @@ export class FinanceBudgetService {
       cost_class_totals: { capex: classSum('capex'), opex: classSum('opex'), unclassified: classSum(null) },
     };
   }
+
+  // FEAT-18 fixed assets (erp_feed default, or system book of record)
+  async fixedAssets() {
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fixed_assets_json() AS j`);
+    return r[0]!.j;
+  }
+  async faBookSave(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      code: z.string().trim().min(1).max(60), name_en: z.string().trim().min(1).max(200),
+      name_ar: z.string().max(200).optional(),
+      method: z.enum(['straight_line', 'declining_balance']).default('straight_line'),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional() }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_book_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async assetClassSave(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      code: z.string().trim().min(1).max(60), name_en: z.string().trim().min(1).max(200),
+      name_ar: z.string().max(200).optional(),
+      life_months: z.number().int().positive().max(1200),
+      method: z.enum(['straight_line', 'declining_balance']).default('straight_line'),
+      salvage_pct: z.number().min(0).max(100).default(0),
+      gl_account: z.string().max(60).optional(),
+      accumulated_gl_account: z.string().max(60).optional(),
+      expense_gl_account: z.string().max(60).optional() }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.asset_class_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faCapitalise(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      asset_id: z.string().uuid(), book_code: z.string().max(60).optional(),
+      asset_class_id: z.string().uuid().optional(),
+      capitalised_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      cost: z.number().positive().optional(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      source_lines: z.array(z.object({ amount: z.number() }).passthrough()).max(500).optional(),
+      project_id: z.string().uuid().optional(), intervention_id: z.string().uuid().optional(),
+      site_id: z.string().uuid().optional(),
+      trigger_kind: z.enum(['on_air', 'pac', 'manual']).default('manual'),
+      status: z.enum(['wip', 'capitalised']).default('capitalised') }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_capitalise(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faDepreciationRun(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      period_code: z.string().regex(/^\d{4}-\d{2}$/) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_depreciation_run(${b.period_code}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faRunPost(id: string, raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_run_post(${id}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faDispose(id: string, raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      proceeds: z.number().min(0) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_dispose(${id}::uuid, ${b.proceeds}::numeric, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async accrualPropose(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      period_code: z.string().regex(/^\d{4}-\d{2}$/),
+      procurement_id: z.string().uuid().optional(), project_id: z.string().uuid().optional(),
+      site_id: z.string().uuid().optional(), basis: z.string().trim().min(3).max(500),
+      amount: z.number().optional(), accepted_work: z.number().min(0).optional(),
+      invoiced: z.number().min(0).optional(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional() }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fin_accrual_propose(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async accrualTransition(id: string, action: string, raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fin_accrual_transition(${id}::uuid, ${action}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faPeriodClose(raw: unknown) {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      period_code: z.string().regex(/^\d{4}-\d{2}$/) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_period_close(${b.period_code}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
 }
