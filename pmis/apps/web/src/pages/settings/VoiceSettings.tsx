@@ -5,6 +5,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { usePurgeVoiceNotes, useSaveVoiceConfig, useVoiceConfig, type VoiceConfig } from '@/api/voice';
 import { Select } from '@/components/ui/Select';
+import { VoiceProviderPanel } from '@/components/VoiceProviderPanel';
 
 /**
  * Administration > Settings > Screens > Voice notes (setting voice.config, contract 0.15.2520): the switch (off by default), the longest note, the largest file, whether a typed
@@ -13,18 +14,18 @@ import { Select } from '@/components/ui/Select';
 export function VoiceSettings() {
   const q = useVoiceConfig();
   if (!q.data) return <QueryFallback queries={[q]} testid="vns-loading" />;
-  return <div className="space-y-4" data-testid="page-vns"><ConfigCard key={q.data.version} c={q.data} /><PurgeCard retention={q.data.retention_days} /></div>;
+  return <div className="space-y-4" data-testid="page-vns"><ConfigCard key={q.data.version} c={q.data} /><VoiceProviderPanel /><PurgeCard retention={q.data.retention_days} /></div>;
 }
 
 function ConfigCard({ c }: { c: VoiceConfig }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useSaveVoiceConfig();
-  const [v, setV] = useState({ enabled: c.enabled, transcript: c.transcript, secs: String(c.max_seconds), mb: String(c.max_mb), days: c.retention_days === null ? '' : String(c.retention_days), dictation: c.dictation_enabled, commands: c.commands_enabled, tts: c.tts_enabled, language: c.language, dialect: c.dialect, rate: String(c.tts_rate), provider: c.provider, rawDays: String(c.raw_retention_days), emergency: c.emergency_stop });
+  const [v, setV] = useState({ enabled: c.enabled, transcript: c.transcript, secs: String(c.max_seconds), mb: String(c.max_mb), days: c.retention_days === null ? '' : String(c.retention_days), dictation: c.dictation_enabled, commands: c.commands_enabled, tts: c.tts_enabled, language: c.language, dialect: c.dialect, rate: String(c.tts_rate), provider: c.provider, providerUrl: c.provider_url ?? '', providerModel: c.provider_model ?? '', providerKeyRef: c.provider_key_ref ?? '', providerLanguage: c.provider_language ?? 'auto', residency: c.data_residency ?? 'in_country_only', rawDays: String(c.raw_retention_days), emergency: c.emergency_stop });
   const [open, setOpen] = useState(false);
   const num = (s: string, a: number, b: number) => /^\d{1,4}$/.test(s) && Number(s) >= a && Number(s) <= b;
   const bad = !num(v.secs, 10, 600) || !num(v.mb, 1, 25) || (v.days.trim() !== '' && !num(v.days.trim(), 30, 3650)) || !/^[a-z]{2}(-[A-Z]{2})?$/.test(v.dialect) || !(Number(v.rate) >= 0.5 && Number(v.rate) <= 2) || !num(v.rawDays, 0, 3650);
-  const body = { enabled: v.enabled, transcript: v.transcript, max_seconds: Number(v.secs), max_mb: Number(v.mb), retention_days: v.days.trim() === '' ? null : Number(v.days.trim()), dictation_enabled: v.dictation, commands_enabled: v.commands, tts_enabled: v.tts, language: v.language, dialect: v.dialect, tts_rate: Number(v.rate), provider: v.provider, raw_retention_days: Number(v.rawDays), emergency_stop: v.emergency };
+  const body = { enabled: v.enabled, transcript: v.transcript, max_seconds: Number(v.secs), max_mb: Number(v.mb), retention_days: v.days.trim() === '' ? null : Number(v.days.trim()), dictation_enabled: v.dictation, commands_enabled: v.commands, tts_enabled: v.tts, language: v.language, dialect: v.dialect, tts_rate: Number(v.rate), provider: v.provider, provider_url: v.providerUrl, provider_model: v.providerModel, provider_key_ref: v.providerKeyRef, provider_language: v.providerLanguage, data_residency: v.residency, raw_retention_days: Number(v.rawDays), emergency_stop: v.emergency };
   return (
     <section className="card space-y-3 p-4">
       <div><h2 className="font-bold">{t('vns.title')}</h2><p className="text-sm text-mute">{t('vns.note')}</p></div>
@@ -48,6 +49,16 @@ function ConfigCard({ c }: { c: VoiceConfig }) {
         <label className="text-sm">{t('vns.provider')}<Select className="input mt-1 block w-36" data-testid="vns-provider" value={v.provider} onChange={(e) => setV({ ...v, provider: e.target.value as typeof v.provider })}><option value="browser">{t('vns.provider_browser')}</option><option value="local">{t('vns.provider_local')}</option><option value="external">{t('vns.provider_external')}</option></Select></label>
         <label className="text-sm">{t('vns.raw_days')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="vns-raw-days" value={v.rawDays} onChange={(e) => setV({ ...v, rawDays: e.target.value })} /></label>
       </div>
+      {v.provider !== 'browser' && (
+        <div className="flex flex-wrap gap-3">
+          <label className="text-sm">{t('con15.url')}<input className="input mt-1 block w-72" data-testid="con15-url" value={v.providerUrl} dir="ltr" onChange={(e) => setV({ ...v, providerUrl: e.target.value })} /></label>
+          <label className="text-sm">{t('con15.model')}<input className="input mt-1 block w-44" data-testid="con15-model" value={v.providerModel} dir="ltr" onChange={(e) => setV({ ...v, providerModel: e.target.value })} /></label>
+          <label className="text-sm">{t('con15.key_ref')}<input className="input mt-1 block w-44" data-testid="con15-key-ref" value={v.providerKeyRef} dir="ltr" onChange={(e) => setV({ ...v, providerKeyRef: e.target.value })} /></label>
+          <label className="text-sm">{t('con15.language')}<input className="input mt-1 block w-28" data-testid="con15-language" value={v.providerLanguage} dir="ltr" onChange={(e) => setV({ ...v, providerLanguage: e.target.value })} /></label>
+          <label className="text-sm">{t('con15.residency')}<Select className="input mt-1 block w-52" data-testid="con15-residency" value={v.residency} onChange={(e) => setV({ ...v, residency: e.target.value as typeof v.residency })}><option value="in_country_only">{t('con15.residency_in')}</option><option value="external_allowed">{t('con15.residency_external')}</option></Select></label>
+        </div>
+      )}
+      <p className="text-xs text-mute">{t('con15.note')}</p>
       <p className="text-xs text-mute">{t('vns.provider_note')}</p>
       <p className="text-xs text-mute">{t('vns.raw_note')}</p>
       <p className="text-xs text-mute">{t('vns.days_note')}</p>
