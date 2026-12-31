@@ -76653,7 +76653,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
-
   /mailbox/oauth/app:
     get:
       summary: Masked mailbox connect apps (CON-10)

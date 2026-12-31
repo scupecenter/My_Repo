@@ -374,3 +374,32 @@
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /mailbox/oauth/app:
+    get:
+      summary: Masked mailbox connect apps (CON-10)
+      responses: { '200': { description: Microsoft/Google app state without secrets } }
+    put:
+      summary: Save one mail app + sync interval (admin, reason, sealed secret, OFF by default)
+      responses: { '200': { description: Masked app state } }
+# arc20-order: 2681
+  /mailbox/oauth/start:
+    post:
+      summary: Start two-click mailbox connect (authorization code + PKCE)
+      responses: { '200': { description: Provider consent URL } }
+# arc20-order: 2682
+  /mailbox/oauth/callback:
+    get:
+      summary: Mailbox connect callback; seals the refresh token per account
+      responses: { '200': { description: Connected mailbox } }
+# arc20-order: 2683
+  /mailbox/oauth/alerts:
+    get:
+      summary: Own mailbox connect alerts (revoked consent)
+      responses: { '200': { description: Unacknowledged alerts } }
+# arc20-order: 2684
+  /mailbox/oauth/alerts/{id}/ack:
+    post:
+      summary: Acknowledge a mailbox connect alert
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      responses: { '200': { description: Acknowledged } }
