@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "feat21": {"title": "Management system", "programme": "Audit programme", "findings": "Findings", "obligations": "Obligations", "reviews": "Management reviews", "kpi_line": "Audits on plan {{onPlan}}/{{total}} · findings overdue {{overdue}} · repeat findings {{repeat}}", "code": "Code", "practice_area": "Practice area", "lead_unit": "Lead unit", "auditee_unit": "Auditee unit", "planned_at": "Planned date", "save_programme": "Save programme", "overdue": "overdue level", "close_effectiveness": "Close after effectiveness", "clause_ref": "Clause ref", "clause_text": "Clause text (typed by user)", "grade": "Grade", "description": "Description", "save_finding": "Save finding (creates NCR and task)", "next_check": "next check", "check_evidence": "Check evidence", "source": "Source", "requirement": "Requirement", "evidence_source": "Evidence source", "save_obligation": "Save obligation", "review_pack": "Generate review pack", "decisions": "Decisions", "save_review": "Save review"}
 }

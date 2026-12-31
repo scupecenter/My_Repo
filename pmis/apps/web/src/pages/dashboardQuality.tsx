@@ -4,6 +4,7 @@ import type { DashboardOps } from "@/api/dashboard";
 import { Card } from "./dashboardBits";
 import { NoAccess } from "./dashboardNoAccess";
 import { LoadingSkeleton } from '@/components/States';
+import { ManagementSystemPanel } from '@/components/ManagementSystemPanel'; // FEAT-21
 
 type Ops = DashboardOps | undefined;
 type Quality = NonNullable<NonNullable<Ops>["quality"]>;
@@ -37,6 +38,7 @@ export function OpsQualityCard({ ops }: { ops: Ops }) {
       }
     >
       <p className="mb-3 text-sm text-mute">{t("dash.ops.quality_hint")}</p>
+      <ManagementSystemPanel />
       {!q.available ? (
         <NoAccess testid="dash-quality-unavailable" reason={t("dash.ops.unavailable_quality")} />
       ) : (
