@@ -10,6 +10,7 @@ import { fmtDateTime } from '@/lib/time';
 import { IntegrationFramework } from './IntegrationFramework';
 import { Select } from '@/components/ui/Select'; // 9991 (own line)
 import { UnsavedGuard } from '@/lib/unsavedGuard';
+import { useTeamsCardFormat } from '@/api/teamsCard'; // CON-07
 
 type FieldDef = { key: string; label: string; type: 'text' | 'number' | 'select' | 'multi' | 'bool' | 'boolean' | 'map'; options?: { value: string; label: string }[] };
 const NOTIFY_EVENTS = ['task_created', 'task_completed', 'task_overdue', 'record_submitted', 'record_approved', 'sla_breach', 'release_published', 'meeting_created', 'meeting_cancelled', 'meeting_decision', 'minutes_ready', 'recording_ready', 'transcript_ready', 'decision_recorded', 'decision_approved'] as const;
@@ -143,7 +144,8 @@ export const KIND_FIELDS: Record<string, FieldDef[]> = {
     { key: 'channel', label: 'extint.channel', type: 'text' },
     { key: 'team_name', label: 'extint.team_name', type: 'text' },
     { key: 'notify_on', label: 'extint.notify_on', type: 'multi', options: NOTIFY_EVENTS.map((e) => ({ value: e, label: `extint.ev_${e}` })) },
-    { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'extint.format_card' }, { value: 'text', label: 'extint.format_text' }] },
+    { key: 'message_format', label: 'extint.message_format', type: 'select', options: [{ value: 'card', label: 'con07.format_card_adaptive' }, { value: 'text', label: 'extint.format_text' }] },
+    { key: 'card_open_url', label: 'con07.open_url', type: 'text' },
     { key: 'graph_enabled', label: 'extint.graph_enabled', type: 'bool' },
     { key: 'tenant_id', label: 'extint.tenant_id', type: 'text' },
     { key: 'client_id', label: 'extint.client_id', type: 'text' },
@@ -713,6 +715,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   const testConnection = useTeamsTestConnection();
   const dispatch = useTeamsDispatch();
   const subscriptions = useTeamsSubscriptions();
+  const cardFormat = useTeamsCardFormat();
   const [testResult, setTestResult] = useState<string>('');
   const [event, setEvent] = useState<string>('task_created');
   const [entity, setEntity] = useState<string>('task');
@@ -724,6 +727,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
   return (
     <div className="rounded border border-border p-3" data-testid="extint-activity-teams">
       <h3 className="font-semibold">{t('extint.kind_teams')}</h3>
+      <p className="mt-1 text-sm text-mute" data-testid="con07-teams-help">{t('con07.adaptive')} {t('con07.help')} {t('con07.retired_warning')}{cardFormat.data ? ` (${cardFormat.data.format})` : ''}</p>
       <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); setReasonOpen(true); }}>
         <EventEntityFields event={event} setEvent={setEvent} entity={entity} setEntity={setEntity} localId={localId} setLocalId={setLocalId} />
         <TitleTextFields title={title} setTitle={setTitle} text={text} setText={setText} textLabel="extint.message_format" pending={notify.isPending} />

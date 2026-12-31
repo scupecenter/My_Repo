@@ -20276,3 +20276,21 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /settings/integrations/external/teams/card-format:
+    get:
+      operationId: getTeamsCardFormat
+      summary: Teams webhook card format (Adaptive Card; retired connector host rule and Workflows help)
+      responses:
+        '200':
+          description: Card format facts; legacy MessageCard is off and no secret is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  format: { type: string, example: adaptive_card }
+                  legacy_message_card_enabled: { type: boolean, example: false }
+                  retired_host_suffix: { type: string, example: .webhook.office.com }
+                  workflows_hosts: { type: array, items: { type: string } }
+                  help: { type: string }

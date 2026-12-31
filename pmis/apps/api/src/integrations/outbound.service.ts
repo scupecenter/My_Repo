@@ -21,6 +21,7 @@ import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
+import { chatDestinationPayload } from "./teams-adaptive-card"; // CON-07
 
 const EVERY_MS = 30_000;
 
@@ -480,7 +481,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const meta = await requestPinnedHttpsMeta(resolved.target, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: title }),
+      body: JSON.stringify(chatDestinationPayload(url, title, typeof (d.payload as { open_url?: unknown } | null)?.open_url === "string" ? String((d.payload as { open_url: string }).open_url) : null)),
     });
     return meta.status >= 200 && meta.status < 300 ? { ok: true, http: meta.status, error: null }
       : { ok: false, http: meta.status, error: `HTTP ${meta.status}`, retryAfterSeconds: retryAfterOf(meta.headers) };

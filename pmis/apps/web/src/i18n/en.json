@@ -24275,5 +24275,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "con07": {"title": "Teams card format", "adaptive": "Cards are sent as Adaptive Cards through a Workflows webhook, with an Open button.", "help": "In Teams open Workflows, choose \"Post to a channel when a webhook request is received\", pick the team and channel, then copy the generated webhook URL into the Teams webhook URL field and test the connection.", "retired_warning": "This is a retired Office 365 connector webhook (*.webhook.office.com): the card and its Open button will not render. Create a Workflows webhook and save that URL instead.", "open_url": "Open link (https, optional)", "format_card_adaptive": "Adaptive Card (Workflows)"}
 }

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
 import { ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from '../integrations/external-integrations.service';
+import { teamsCardFormatInfo } from '../integrations/teams-adaptive-card';
 
 /** Team chat settings (System Admin): post a notification now, read the message log. */
 @Controller('settings/integrations/external/teams')
@@ -12,6 +13,12 @@ export class TeamsSettingsController {
   @HttpCode(200)
   notify(@Body() body: unknown) {
     return this.svc.teamsNotify(body);
+  }
+
+  @Get('card-format')
+  @Header('Cache-Control', 'no-store')
+  cardFormat() {
+    return teamsCardFormatInfo();
   }
 
   @Get('messages')
