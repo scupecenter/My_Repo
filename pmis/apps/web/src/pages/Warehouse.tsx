@@ -18,7 +18,7 @@ import { useItemColumns, type ItemColumn } from '@/api/warehouseColumns';
 import { useListCatalogues } from '@/api/lists';
 import { HistoryPanel } from '@/components/RecordTools';
 import { useItemHistory } from '@/api/history';
-import {useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
+import {useStockLots, useAddGateLog, useConfigGaps, useGateLog, useRegionVendors, useSaveRegionVendor, type RegionVendor, useCancelMovement, useDeleteItem, useDispatchList, useMovements, useQuarantineExit, useReverseMovement, useSaveItem, useStock, useWhDemand, useWhItems, type QuarantineExitBody, useReceive } from '@/api/warehouse';
 import { useWarehouseLots } from '@/api/settings';
 import { LoadingSkeleton } from '@/components/States';
 import { EntityColumnLocks, EntityLockButton } from '@/components/EntityLocks';
@@ -250,6 +250,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
   const list = useMovements(status, adv);
   const [editing, setEditing] = useState<string | null>(null);
   const [reversing, setReversing] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   // DN and RN, and the quarantine exits (Q270); the other documents (PL, OPEN, ADJ) have no site and are kept in the register.
   const items = (list.data?.items ?? []).filter((m) => m.kind === 'issue' || m.kind === 'return' || m.kind === 'quarantine_exit');
@@ -273,6 +274,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
     { id: 'actions', label: '', w: 280, action: true, multi: true, text: () => '', cell: (m) => <span className="flex flex-wrap justify-end gap-1">{m.register_record_id && (m.status === 'pending'
         ? <button className="btn" data-testid={`wh-mv-edit-open-${m.doc_no ?? m.id}`} onClick={() => setEditing(m.id)}><Pencil size={14} />{t('wh.mv_edit')}</button>
         : <span className="inline-flex items-center gap-1 text-xs text-mute" data-testid={`wh-mv-lock-${m.doc_no ?? m.id}`} title={t(`wh.mv_locked_${m.status}`, { defaultValue: '' })}><Lock size={12} />{t(m.status === 'posted' ? 'wh.mv_locked_posted' : 'wh.mv_locked_cancelled')}</span>)}
+        {m.status === 'pending' && <button className="btn" data-testid={`wh-mv-cancel-open-${m.doc_no ?? m.id}`} onClick={() => setCancelling(m.id)}>{t('wh.mv_cancel')}</button>}
         {m.status === 'posted' && m.site_id && COUNTERPART[m.record_type ?? ''] && <button className="btn" data-testid={`wh-mv-reverse-open-${m.doc_no ?? m.id}`} onClick={() => setReversing(m.id)}>{t('wh.mv_reverse')}</button>}</span> },
   ];
   return (
@@ -288,6 +290,7 @@ function Movements({ movementId }: { movementId?: string | null }) {
           <option value="">{t('wh.all_statuses')}</option>{['pending', 'posted', 'cancelled'].map((x) => <option key={x} value={x}>{t(`wh.st_${x}`)}</option>)}
         </Select></>}
         rowExpand={(m) => editing === m.id && m.register_record_id ? <div role="row" className="border-b border-line p-2"><MovementEdit recordId={m.register_record_id} doc={m.doc_no ?? ''} onClose={() => setEditing(null)} /></div>
+          : cancelling === m.id ? <div role="row" className="border-b border-line p-2"><CancelMovement m={m} onClose={() => setCancelling(null)} /></div>
           : reversing === m.id ? <div role="row" className="border-b border-line p-2"><ReverseMovement m={m} onClose={() => setReversing(null)} /></div> : null} />
     </div>
   );
@@ -314,6 +317,26 @@ function MovementEdit({ recordId, doc, onClose }: { recordId: string; doc: strin
       <label className="block text-sm font-semibold">{t('wh.mv_remark')}
         <input className="input mt-1 font-normal" data-testid="wh-mv-edit-remark" value={val('remark')} onChange={(e) => setF({ ...f, remark: e.target.value })} /></label>
       <p className="text-xs text-mute">{t('wh.mv_lines_note')}</p>
+    </InlinePanel>
+  );
+}
+
+/** DOM-24: cancel a pending document with a reason; the creator is
+ * notified server-side and the pending quantity is released. */
+function CancelMovement({ m, onClose }: { m: StockMovement; onClose: () => void }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const cancel = useCancelMovement();
+  return (
+    <InlinePanel onClose={onClose} testid="wh-mv-cancel" title={t('wh.mv_cancel_title', { doc: m.doc_no ?? '' })}
+      busy={cancel.isPending} disabled={m.status !== 'pending'}
+      error={cancel.isError ? registerErrorMessage(t, cancel.error) : null}
+      onSubmit={(reason) => cancel.mutate({ id: m.id, version: m.version, reason },
+        { onSuccess: () => { toast(t('wh.mv_cancel_done'), 'ok'); onClose(); } })}>
+      <p className="text-sm text-mute">{t('wh.mv_cancel_note')}</p>
+      <ul className="list-disc ps-5 text-sm" data-testid="wh-mv-cancel-lines">
+        {m.lines.map((l) => <li key={l.item_id}><b className="mono">{l.item_code}</b> {l.qty}</li>)}
+      </ul>
     </InlinePanel>
   );
 }

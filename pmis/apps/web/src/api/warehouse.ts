@@ -34,6 +34,19 @@ export const useTransferTransition = () => useWhMutation((v: { id: string; to: s
   api.post(`/warehouse/transfers/${v.id}/transition`, { body: { to: v.to, reason: v.reason } }));
 export const useCreateReservation = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/reservations', { body: v }));
 export const useSetReorder = () => useWhMutation((v: Record<string, unknown>) => api.post('/warehouse/reorder-levels', { body: v }));
+/** DOM-24: cancel a pending movement with its If-Match version. */
+export function useCancelMovement() {
+  const qc = useQueryClient();
+  return useMutation<StockMovement, ApiError, { id: string; version: number; reason: string }>({
+    mutationFn: (v) => api.post<StockMovement>(`/warehouse/movements/${v.id}/cancel`, {
+      body: { reason: v.reason }, version: v.version,
+    }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['wh-movements'] });
+      void qc.invalidateQueries({ queryKey: ['wh-stock'] });
+    },
+  });
+}
 export const useMovements = (status: string, filter?: string) =>
   useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
 /** GET /warehouse/materials-flow (contract 0.15.1067): BOQ, received, issued, returned, installed per item, read only. */

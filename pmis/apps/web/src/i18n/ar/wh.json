@@ -342,6 +342,10 @@
     "transfer_received": "استُلم التحويل.",
     "location_levels": "المخزون لكل موقع",
     "in_transit": "قيد النقل",
-    "below_reorder": "دون حد إعادة الطلب"
+    "below_reorder": "دون حد إعادة الطلب",
+    "mv_cancel": "إلغاء المستند",
+    "mv_cancel_title": "إلغاء المستند المعلق {{doc}}",
+    "mv_cancel_note": "تُحرر الكمية المعلقة ويُشعر المنشئ بسببك.",
+    "mv_cancel_done": "أُلغي المستند؛ حُررت الكمية المعلقة."
   }
 }

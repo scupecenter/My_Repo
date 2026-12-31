@@ -342,6 +342,10 @@
     "transfer_received": "Transfer received.",
     "location_levels": "Stock per location",
     "in_transit": "In transit",
-    "below_reorder": "Below reorder level"
+    "below_reorder": "Below reorder level",
+    "mv_cancel": "Cancel document",
+    "mv_cancel_title": "Cancel pending document {{doc}}",
+    "mv_cancel_note": "The pending quantity is released and the creator is notified with your reason.",
+    "mv_cancel_done": "Document cancelled; pending quantity released."
   }
 }
