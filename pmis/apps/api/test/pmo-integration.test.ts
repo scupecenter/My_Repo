@@ -204,7 +204,7 @@ describe('pmo integration wiring', () => {
 
   it('data reset covers both tables and the registry reseeds; the journal reads back', async () => {
     const admin = await plainAdmin(app, db);
-    const plan = (await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS def`)).rows[0].def as string;
+    const plan = (await db.query(`SELECT string_agg(quote_literal(tbl), ',') AS def FROM data_reset_plan()`)).rows[0].def as string;
     expect(plan).toContain('pmo_connectors');
     expect(plan).toContain('pmo_wiring_checks');
     await db.query('BEGIN');

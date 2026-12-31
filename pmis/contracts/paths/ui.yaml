@@ -1,0 +1,151 @@
+# arc20-order: 791
+  /ui/public/client-branding:
+    get:
+      tags: [settings]
+      operationId: getPublicClientBranding
+      summary: Public client branding for the sign-in page (no session)
+      description: '0.15.10860. Rate limited per address; the client fingerprint only while branding is on and shown on login.'
+      x-db-path: client_branding_public
+      security: []
+      responses:
+        '200':
+          description: The public branding.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientBrandingPublic'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 793
+  /ui/public/system-footer:
+    get:
+      tags: [settings]
+      operationId: getPublicSystemFooter
+      summary: Public standard system footer (no session)
+      description: '0.15.12230. Rate limited per address. Fixed Sham identifier, derived current year, system version, and visible links with built-in page content only; no internal status detail.'
+      x-db-path: system_footer_public
+      security: []
+      responses:
+        '200':
+          description: The public system footer.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemFooter'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1107
+  /ui/public/identity:
+    get:
+      tags: [settings]
+      operationId: getUiPublicIdentity
+      summary: Which public pages show the logo (no session) (0.15.232)
+      description: |
+        No session. Only whether the sign-in pages and the tab icon use the logo, with the version for cache busting; `null` for a purpose that is off (the default). Nothing
+        about users, no audit data. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+      x-db-path: ui_asset_public_state
+      responses:
+        '200':
+          description: The public identity.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiPublicIdentity'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1109
+  /ui/public/product-name:
+    get:
+      tags: [settings]
+      operationId: getUiPublicProductName
+      summary: The product name (no session) (0.15.920)
+      description: |
+        No session. The organization product name with its version; an organization label only, nothing about people. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+      x-db-path: ui_product_name_public
+      responses:
+        '200':
+          description: The product name.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UiProductName'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1110
+  /ui/public/manifest:
+    get:
+      tags: [settings]
+      operationId: getUiPublicManifest
+      summary: The web app manifest with the product name (no session) (0.15.920)
+      description: |
+        No session. The installed-app manifest (`application/manifest+json`); `name` is the product name and `short_name` is the name itself when it has 12 characters or fewer,
+        else the initials of its words. The rest is the fixed field-mode manifest. Cached 30 seconds and rate limited per address (429 `rate_limited`).
+      x-db-path: ui_product_name_public
+      responses:
+        '200':
+          description: The manifest.
+          content:
+            application/manifest+json:
+              schema: {type: object, additionalProperties: true}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1111
+  /ui/public/logo/{purpose}:
+    get:
+      tags: [settings]
+      operationId: getUiPublicLogo
+      summary: The logo image for the sign-in pages or the tab icon (no session) (0.15.232)
+      description: |
+        No session. The bytes of the enabled logo, only while the admin switched this purpose on; otherwise 404. SVG is served with a sandboxing Content-Security-Policy and
+        `nosniff`. Cached 30 seconds and rate limited per address.
+      x-db-path: ui_asset_public
+      parameters:
+      - {name: purpose, in: path, required: true, schema: {type: string, enum: [login, favicon]}}
+      responses:
+        '200':
+          description: The image.
+          content:
+            image/png: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/svg+xml: {schema: {type: string, format: binary}}
+            image/webp: {schema: {type: string, format: binary}}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+# arc20-order: 1112
+  /ui/assets/{key}:
+    get:
+      tags:
+      - settings
+      operationId: getUiAsset
+      summary: The bytes of an enabled identity image (0.15.107)
+      description: Every signed-in user may read it (the logo is the organization identity, not user data). 404 when the key is unknown or the asset is hidden. Cache with the `version` of `UiIdentity.logo` as the query `v`.
+      x-db-path: ui_asset_get
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9_]{1,40}$
+      responses:
+        '200':
+          description: The image.
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/svg+xml:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'

@@ -49,3 +49,10 @@ export const roleAssignmentShape = {
   is_primary: z.boolean().optional(),
   deputy_user_id: z.string().trim().min(1).max(100).nullable().optional(),
 };
+
+/** A real calendar date in YYYY-MM-DD form (2026-02-31 is a 422 here, never a database error). */
+export const calendarDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD.').refine((v) => {
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m! - 1 && dt.getUTCDate() === d;
+}, 'Use a real calendar date (YYYY-MM-DD).');

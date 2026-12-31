@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exceptionSla, forecastExposure, portfolioHealth, resolveTowerConfig, towerSummary } from "../src/pmo-predictive/pmo-predictive.rules";
+import { exceptionSla, forecastExposure, portfolioHealth, resolveTowerConfig, towerSummary } from "../src/common/pmo-predictive.rules";
 import { PmoPredictiveService } from "../src/pmo-predictive/pmo-predictive.service";
 describe("predictive warning, health and control tower (11721)", () => {
   it("forecasts exposure and warns on a rising slope, never from one reading", () => {

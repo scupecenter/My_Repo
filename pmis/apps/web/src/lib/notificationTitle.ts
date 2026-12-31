@@ -110,7 +110,13 @@ const EXACT: Record<string, string> = {
   "A Permit to Work is": "t_a_permit_to_work_is",
   "Your Permit to Work was extended": "t_your_permit_to_work_was_extended",
   "A Permit to Work was extended": "t_a_permit_to_work_was_extended",
-  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work"
+  "Stop work on a Permit to Work": "t_stop_work_on_a_permit_to_work",
+  "WIP limit exceeded": "t_wip_limit_exceeded",
+  "Aging work item": "t_aging_work_item",
+  "Sprint ending": "t_sprint_ending",
+  "Ceremony output due": "t_ceremony_output_due",
+  "Handover batch due": "t_handover_batch_due",
+  "Service-class SLA breached": "t_service_class_sla_breached"
 };
 
 const PATTERNS: [RegExp, string][] = [
@@ -140,6 +146,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^Expiry approaching: (.+)$/, 'p_expiry_approaching'],
   [/^Initiation AI draft (.+)$/, 'p_initiation_ai_draft'],
   [/^An email address was suppressed \((.+)\)$/, 'p_email_address_suppressed'],
+  [/^Hybrid tolerance exceeded: escalate to (.+)$/, 'p_hybrid_tolerance_exceeded'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {

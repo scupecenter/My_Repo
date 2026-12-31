@@ -19,9 +19,10 @@ import { DbDoorService } from '../platform/db-door';
 import { TickingJobService } from '../platform/ticking-job.service';
 import {
   activationReadiness, complianceHtml, effectiveSettings, leadBucket, manifestLines, minimalPdf, nightlyDue,
-  reconcileDiffs, sha256Hex, signApprovalToken, signPack, sourceEnabled, verifyApprovalToken,
+  reconcileDiffs, sha256Hex, signApprovalToken, sourceEnabled, verifyApprovalToken,
   type AutomationSuiteSettings, type JiraItem, type PmisItem,
 } from './automation-suite.rules';
+import { signPackRouted, verifyPackRouted } from './pack-signing';
 
 type J = Record<string, unknown>;
 const TICK_MS = 15 * 60_000;
@@ -66,10 +67,10 @@ export class AutomationSuiteService extends TickingJobService {
     private readonly stepUp: StepUpService,
     private readonly external: ExternalIntegrationsService,
     private readonly pdf: PdfService,
-    private readonly dbDoor: DbDoorService,
+    dbDoor: DbDoorService,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
-    super(db, 'AutomationSuite', config, TICK_MS);
+    super(db, dbDoor, 'AutomationSuite', config, TICK_MS);
   }
 
   private secret(): string {
@@ -291,7 +292,12 @@ export class AutomationSuiteService extends TickingJobService {
           pdf = minimalPdf(title, manifestLines(manifest));
         }
         const sha = sha256Hex(pdf);
-        const signature = signPack(this.secret(), sha, cfg.signer_name);
+        const signature = await signPackRouted(this.secret(), sha, cfg.signer_name);
+        // The seal is verified through the same routed door before the pack
+        // is archived; a seal that does not verify refuses the pack.
+        if (!(await verifyPackRouted(this.secret(), sha, cfg.signer_name, signature))) {
+          throw new Error('Compliance pack seal did not verify; the pack was not archived.');
+        }
         const sql = Prisma.sql`SELECT auto_compliance_complete(${id}::uuid, ${pdf.toString('base64')},
           ${sha}, ${signature}, ${cfg.signer_name}) AS j`;
         if (job) await this.jobDoor(sql); else await this.door(sql);

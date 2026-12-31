@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { unifiedScheduler } from '../jobs/unified-scheduler';
 import { createHash, randomBytes } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
@@ -116,7 +117,6 @@ interface TokenCache { token: string; expiresAt: number; fingerprint: string }
 export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('m365-files');
   private readonly tokens = new Map<M365Kind, TokenCache>();
-  private timer: NodeJS.Timeout | undefined;
   private busy = false;
   private readonly lastSyncAt = new Map<M365Kind, number>();
 
@@ -130,13 +130,11 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
    *  decisions with no manual step (job m365_files, seeded on; kind toggle is the switch). */
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.doorSvc.database(), 'm365_files', () => this.scheduledQueuePass()), 60_000);
-    this.timer.unref();
+    unifiedScheduler.register('m365_files', 60_000, () => gated(this.doorSvc.database(), 'm365_files', () => this.scheduledQueuePass()));
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    unifiedScheduler.unregister('m365_files');
   }
 
   async scheduledQueuePass(): Promise<void> {

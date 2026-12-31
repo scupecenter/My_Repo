@@ -1,0 +1,7 @@
+{
+  "homeScreen": {
+    "title": "Home screen",
+    "note": "The page opened after you sign in. A personal choice; it applies on every device you sign in from. Only screens you can open are listed.",
+    "default": "Default for my role"
+  }
+}
