@@ -79,9 +79,9 @@ export const BASELINES = {
   openapiUnserved: 0, // #4512 deleted 28 and #4509 served the last PATCH /groups/{group_id}; baseline file is zero
   deadWebExports: 0,
   shamEpmMentions: 0, // measured on the #4527+#4525 union tree: #4525 (item 330) renamed every external mention to Workspace (was 126)
-  settingsTables: 11, // union of carrier #4542 with main c309e88e: carrier creates no *settings* table; exact union count, shrink-only from here
-  distinctTriggers: 442, // union of carrier #4542 with main c309e88e: carrier creates no trigger; exact union count, shrink-only from here
-  controllerRoutes: 3256, // main c309e88e 3222 + 34 carrier #4542 controller doors (39 measured on its base union minus 5 duplicates of main owners PmoPathController/AdvancedOpsController, deleted in the union); exact union count, shrink-only from here
+  settingsTables: 11, // union of carrier #4544 with main dc865b99: main measured 11, carrier adds no *settings* table (audit_anchor_state is sealed state, INT-13); exact union count, shrink-only from here
+  distinctTriggers: 445, // union of carrier #4544 with main dc865b99: main measured 442, carrier adds automation_outbox_consumer_trg (202612311100), itsm_ticket_enqueue_trg (202612311103), ai_visual_enqueue_run_trg (202612311105); exact union count, shrink-only from here
+  controllerRoutes: 3259, // union of carrier #4544 with main dc865b99: main measured 3255, carrier adds 4 doors (GET+PUT connections/public-url, POST connections/itsm/{key}/webhook, POST connections/{key}/acceptance); exact union count, shrink-only from here
 };
 
 function walk(dir, exts, out = []) {

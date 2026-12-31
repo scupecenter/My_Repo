@@ -6,6 +6,7 @@ import { applyContext, jobContext } from '../common/context';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../jobs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 import {
   apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount,
   type FcmServiceAccount, type MobilePushData,
@@ -133,7 +134,7 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
     unifiedScheduler.register('mobile_push', MOBILE_PUSH_EVERY_MS, () =>
-      this.sendDue().catch((e: unknown) => this.log.warn(`mobile push failed: ${e instanceof Error ? e.message : 'error'}`)));
+      gated(this.db, 'mobile_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`mobile push failed: ${e instanceof Error ? e.message : 'error'}`)));
   }
 
   onModuleDestroy(): void {

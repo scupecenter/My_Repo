@@ -1,4 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { TickingJobService } from '../../platform/ticking-job.service';
+import { DbService } from '../../db/db.service';
+import { gated } from '../../jobs/job-gate';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client';
 import { z } from 'zod';
 import { ProblemException, problems } from '../../common/problem';
@@ -17,7 +21,7 @@ import {
 import { StepUpService } from '../../auth/step-up.service';
 import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
-import { CONNECTOR_TEMPLATES, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
+import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
 import { createHash } from 'node:crypto';
 
@@ -241,12 +245,68 @@ const callbackBody = z.object({
  * database (admin.settings permission + forced RLS there).
  */
 @Injectable()
-export class IntegrationFrameworkService {
+export class IntegrationFrameworkService extends TickingJobService {
+  private readonly itsmLog = new Logger('ItsmSync');
   constructor(
     private readonly doorSvc: DbDoorService,
-    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(APP_CONFIG) config: AppConfig,
     private readonly stepUp: StepUpService,
-  ) {}
+    db: DbService,
+  ) { super(db, doorSvc, 'ItsmSync', config, 60_000, 'itsm_sync'); }
+
+  /** INT-06: scheduled ServiceNow/Zendesk sync (job itsm_sync, seeded OFF until enabled). */
+  protected tick(): void {
+    void gated(this.db, 'itsm_sync', () => this.itsmSyncTick())
+      .catch((e: unknown) => this.itsmLog.warn(`itsm_sync failed: ${e instanceof Error ? e.message : 'error'}`));
+  }
+
+  /** Claim consumer='itsm' deliveries exactly once and push each to its provider. */
+  async itsmSyncTick(): Promise<{ claimed: number; sent: number; failed: number }> {
+    const out = { claimed: 0, sent: 0, failed: 0 };
+    const claimed = await this.door(Prisma.sql`SELECT itsm_claim(${20}::int) AS j`).catch(() => ({} as Json));
+    const rows = Array.isArray(claimed.items) ? claimed.items as Json[] : [];
+    for (const row of rows) {
+      out.claimed += 1;
+      const key = String(row.connection_key ?? 'servicenow');
+      try {
+        const c = await this.connectionFor(key, true);
+        const cfg = (c.config as Json | null) ?? {};
+        const base = String(cfg.base_url ?? '').replace(/\/$/, '');
+        if (!base || c.enabled !== true) throw new Error('ITSM connection is not enabled/configured');
+        const path = typeof cfg.push_path === 'string' ? cfg.push_path
+          : key === 'zendesk' ? '/api/v2/tickets.json' : '/api/now/table/incident';
+        const resolved = await resolveWebhookUrl(`${base}${path}`);
+        if ('error' in resolved) throw new Error('ITSM endpoint refused');
+        const secret = this.decrypt(key, c.secret_enc);
+        const r = await requestPinnedHttpsBody(resolved.target, {
+          method: 'POST', timeoutMs: 15_000, maxResponseBytes: 65_536,
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json',
+            ...(secret ? { Authorization: `Bearer ${secret}` } : {}) },
+          body: JSON.stringify(row.payload ?? {}),
+        });
+        if (r.status < 200 || r.status >= 300) throw new Error(`provider answered ${r.status}`);
+        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${true}::boolean, ${null}::text) AS j`);
+        out.sent += 1;
+      } catch (e) {
+        out.failed += 1;
+        await this.door(Prisma.sql`SELECT itsm_record(${String(row.id)}::uuid, ${false}::boolean, ${e instanceof Error ? e.message.slice(0, 500) : 'failed'}::text) AS j`).catch(() => undefined);
+      }
+    }
+    return out;
+  }
+
+  /** INT-06 signed inbound webhook: HMAC over nonce+body with the sealed secret; replay refused in DB. */
+  async itsmWebhook(rawKey: string, body: unknown, signature: string, nonce: string): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const c = await this.connectionFor(key, true);
+    const secret = this.decrypt(key, c.secret_enc);
+    if (!secret || !nonce || !signature) throw problems.validation([{ path: '/', code: 'invalid', message: 'Signed webhook required.' }]);
+    const expected = createHmac('sha256', secret).update(`${nonce}.${JSON.stringify(body ?? {})}`).digest('hex');
+    const a = Buffer.from(expected); const b = Buffer.from(signature.replace(/^sha256=/, ''));
+    if (a.length !== b.length || !timingSafeEqual(a, b))
+      throw problems.validation([{ path: '/', code: 'invalid', message: 'Webhook signature refused.' }]);
+    return this.door(Prisma.sql`SELECT itsm_webhook_record(${key}::text, ${nonce}::text, ${JSON.stringify(body ?? {})}::jsonb) AS j`);
+  }
 
   private vault(): KmsProvider {
     // ARC-12: the KMS provider is the one vault door (envelope encryption
@@ -293,7 +353,7 @@ export class IntegrationFrameworkService {
   /** Ready-made connection templates for the fourteen connectors (points 11-12),
    *  with the 99999 deployment/scope/smoke template for each connector kind. */
   templates(): Json {
-    return { items: CONNECTOR_TEMPLATES, activation_templates: templateCatalogue() } as unknown as Json;
+    return { items: visibleConnectorTemplates(), activation_templates: templateCatalogue() } as unknown as Json;
   }
 
   private async listedConnection(key: string): Promise<Json> {
@@ -550,7 +610,9 @@ export class IntegrationFrameworkService {
   async disable(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
-    return this.stopOrClear(key, b.reason, false);
+    const out = await this.stopOrClear(key, b.reason, false);
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+    return { ...out, loop };
   }
 
   private async stopOrClear(key: string, reasonText: string, clear: boolean, auth?: AuthContext): Promise<Json> {
@@ -920,6 +982,37 @@ export class IntegrationFrameworkService {
     };
   }
 
+  /** INT-13: public address from Settings (env is fallback only); lists provider redirect/webhook URLs. */
+  async publicUrl(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT system_public_url_json() AS j`);
+  }
+  async setPublicUrl(raw: unknown): Promise<Json> {
+    const b = parse(z.object({ url: z.string().trim().url().max(500), reason }).strict(), raw);
+    const origin = b.url.replace(/\/+$/, '');
+    if (!/^https:\/\/[^/\s]+$/.test(origin)) {
+      throw problems.validation([{ path: '/url', code: 'invalid', message: 'An https origin without a path is required.' }]);
+    }
+    // INT-13: declared in settings_registry (202612311106) and written through
+    // the one settings engine door, never a per-key admin_set_* door.
+    await this.door(Prisma.sql`SELECT admin_save_setting('system.public_url'::text, 'global'::text,
+      NULL::text, NULL::uuid, NULL::text, ${JSON.stringify(origin)}::jsonb, ${b.reason}::text, NULL::int) AS j`);
+    return this.publicUrl();
+  }
+
+  /** INT-11: run acceptance proofs and record them as system state (stale on config change). */
+  async acceptanceRun(rawKey: string, raw: unknown): Promise<Json> {
+    const key = parse(keySchema, rawKey);
+    const b = parse(reasonBody, raw);
+    const test = await this.test(key, { reason: b.reason });
+    const health = await this.health(key);
+    const proofs = [
+      { proof: 'wrong_key_rejected', ok: false, detail: 'requires a live wrong-key run against the provider; not claimed' },
+      { proof: 'right_key_accepted', ok: test.status === 'ok', detail: String(test.detail ?? test.status ?? '') },
+      { proof: 'heartbeat', ok: health != null, detail: String((health as Json).status ?? 'seen') },
+    ];
+    return this.door(Prisma.sql`SELECT connector_acceptance_record(${key}::text, ${JSON.stringify(proofs)}::jsonb, ${b.reason}::text) AS j`);
+  }
+
   /**
    * Enable door (points 11-12): runs the Smoke Test Gate and, only on a
    * pass, enables immediately from the database — no restart, no .env edit,
@@ -950,7 +1043,9 @@ export class IntegrationFrameworkService {
       })}::jsonb,
       ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
     const health = await this.health(key);
-    return { key, enabled: true, effective: 'immediate', connection: saved, health };
+    // INT-16: one guided switch — Enable also tests+activates the matching loop; disable stops it (below).
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+    return { key, enabled: true, effective: 'immediate', connection: saved, health, loop };
   }
 
   /**
