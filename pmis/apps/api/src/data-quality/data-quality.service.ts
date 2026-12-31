@@ -169,13 +169,13 @@ export class DataQualityService extends SettingsDoorService {
     // C5-8: one snapshot row per check per day + threshold evaluation, only for an all-regions caller (see the class comment).
     if (regions === null) {
       for (const r of out) {
-        await this.db.tx.$queryRaw`SELECT data_quality_snapshot_write(${r.check}, ${r.count}, 'general', '')`;
-        await this.db.tx.$queryRaw`SELECT data_quality_threshold_check(${r.check}, ${r.count}, 'general', '')`;
+        await this.db.tx.$executeRaw`SELECT data_quality_snapshot_write(${r.check}, ${r.count}, 'general', '')`;
+        await this.db.tx.$executeRaw`SELECT data_quality_threshold_check(${r.check}, ${r.count}, 'general', '')`;
       }
       for (const p of perRegister) {
         const pmo = trends.pmo_register_keys.includes(p.key);
-        await this.db.tx.$queryRaw`SELECT data_quality_snapshot_write('register_stale', ${p.stale}, ${pmo ? 'pmo' : 'general'}, ${p.key})`;
-        await this.db.tx.$queryRaw`SELECT data_quality_threshold_check('register_stale', ${p.stale}, ${pmo ? 'pmo' : 'general'}, ${p.key})`;
+        await this.db.tx.$executeRaw`SELECT data_quality_snapshot_write('register_stale', ${p.stale}, ${pmo ? 'pmo' : 'general'}, ${p.key})`;
+        await this.db.tx.$executeRaw`SELECT data_quality_threshold_check('register_stale', ${p.stale}, ${pmo ? 'pmo' : 'general'}, ${p.key})`;
       }
     }
     // C5-9: the anomaly scan of each computed check (the door answers null before C5-8 lands, and when the setting is off).
