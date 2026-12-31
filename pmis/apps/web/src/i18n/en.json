@@ -13469,6 +13469,21 @@
     "confirm": "Type v{{version}} to confirm",
     "deleted": "Version deleted; its snapshot is archived."
   },
+  "omProblems": {
+    "title": "Problems, major incidents & changes",
+    "subtitle": "Repeated causes, major outages with a timeline, and planned network changes with rollback.",
+    "problems": "Problems",
+    "major": "Major incidents",
+    "changes": "Network changes",
+    "none": "Nothing recorded yet",
+    "state": "State",
+    "known_error": "known error",
+    "tickets": "Tickets",
+    "workaround": "Workaround",
+    "risk": "Risk",
+    "rollback": "Rollback",
+    "no_rollback": "missing — cannot be approved"
+  },
   "onairboard": {
     "title": "On-Air board of the regions",
     "note": "Sites that reached On-Air in {{month}}, and the months in a row each region has taken at least one site On-Air.",

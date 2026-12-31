@@ -1,0 +1,114 @@
+# arc20-order: 2680
+  /om/problems:
+    get:
+      tags: [om]
+      operationId: getOmProblems
+      summary: Problems, major incidents and network changes (FEAT-15)
+      x-db-path: om_problems_json
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [om]
+      operationId: postOmProblem
+      summary: Save a problem (FEAT-15)
+      x-db-path: om_problem_save
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /om/faults:
+    post:
+      tags: [om]
+      operationId: postOmFault
+      summary: Record a fault occurrence, repeat detector and major declaration (FEAT-15)
+      x-db-path: om_fault_record
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Recorded., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /om/major-incidents:
+    post:
+      tags: [om]
+      operationId: postOmMajorIncident
+      summary: Declare, update or resolve a major incident (FEAT-15)
+      x-db-path: om_major_save
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /om/tickets/{ticketRef}/impact:
+    get:
+      tags: [om]
+      operationId: getOmTicketImpact
+      summary: Impact of a ticket, sites and user-minutes (FEAT-15)
+      x-db-path: om_impact_json
+      parameters:
+        - name: ticketRef
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [om]
+      operationId: postOmTicketImpact
+      summary: Record impact for a ticket (FEAT-15)
+      x-db-path: om_impact_record
+      parameters:
+        - name: ticketRef
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Recorded., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2684
+  /om/changes:
+    post:
+      tags: [om]
+      operationId: postNetworkChange
+      summary: Save or approve a network change, rollback required (FEAT-15)
+      x-db-path: network_change_save
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, additionalProperties: true}}}
+      responses:
+        '201': {description: Saved., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2685
+  /om/problem-change/kpi:
+    get:
+      tags: [om]
+      operationId: getOmProblemChangeKpi
+      summary: Repeat fault rate, user-minutes, change success (FEAT-15)
+      x-db-path: om_problem_change_kpi_json
+      responses:
+        '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
