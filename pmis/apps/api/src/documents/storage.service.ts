@@ -341,7 +341,7 @@ export class ProtectedStorage implements ObjectStorage {
     try {
       await this.meta.put(row, replace);
     } catch (e) {
-      if (!replace) await this.raw.remove(key).catch(() => undefined);
+      if (!replace) await this.raw.remove(key).catch((rmErr: unknown) => this.log.error(`orphan object cleanup failed for ${key}: ${rmErr instanceof Error ? rmErr.message : 'error'}`));
       throw e;
     }
   }
@@ -598,7 +598,7 @@ export class StorageService {
     this.store = new ProtectedStorage(this.switching, this.meta, config.fileEnc, scanner, config.scan.onFailure, {
       log: (level, message, context) => syslog.write(level, message, context, undefined, undefined, 'storage'),
     });
-    void this.refreshStorageFromSettings().catch(() => undefined);
+    void this.refreshStorageFromSettings().catch((e: unknown) => this.logger.error(`storage destination refresh at startup failed: ${e instanceof Error ? e.message : 'error'}`));
   }
 
   /** CON-14: read the active storage destination from Settings and switch. */
