@@ -1,11 +1,11 @@
--- 202701011202_feat02_site_interventions (FEAT-02): a site passes through delivery several times
+-- 202701011409_feat02_site_interventions (FEAT-02): a site passes through delivery several times
 -- over its life. site_interventions is the independent intervention model
 -- (owner decision 2026-12-31): one row per rollout with its own scenario,
 -- discipline, project, programme, workflow version, dates and baseline.
 -- Settings sites.interventions: one open intervention per discipline by
 -- default, configurable (max_open_per_discipline / allow_multiple...).
--- Mirror: db/sql/202701011202_feat02_site_interventions.sql (byte-identical).
--- Renamed from 202701010101_feat02_site_interventions: content changed after a push under the old name
+-- Mirror: db/sql/202701011409_feat02_site_interventions.sql (byte-identical).
+-- Renamed from 202701011202_feat02_site_interventions (content changed after a push under that name; earlier name 202701010101_feat02_site_interventions): content changed after a push under the old name
 -- (ARC-05 checksum guard). Re-application after the old name converges:
 -- policies are dropped and recreated, stale grants revoked, functions
 -- replaced, and seed inserts keep their original source stamp.

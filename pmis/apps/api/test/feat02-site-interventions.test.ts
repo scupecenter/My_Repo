@@ -8,9 +8,9 @@ import { actor, makeSite, plainAdmin, type Actor } from './wf-helpers';
 import { canOpenIntervention, effectiveMaxOpen, nextSeq } from '../src/sites/site-interventions';
 
 const root = join(__dirname, '..', '..', '..');
-const sql = readFileSync(join(root, 'db/sql/202701011202_feat02_site_interventions.sql'), 'utf8');
+const sql = readFileSync(join(root, 'db/sql/202701011409_feat02_site_interventions.sql'), 'utf8');
 const mirror = readFileSync(join(root,
-  'apps/api/prisma/migrations/202701011202_feat02_site_interventions/migration.sql'), 'utf8');
+  'apps/api/prisma/migrations/202701011409_feat02_site_interventions/migration.sql'), 'utf8');
 const cfg = { enabled: true, max_open_per_discipline: 1, allow_multiple_open_per_discipline: false,
   disciplines: ['rf', 'civil'], scenarios: ['hot_swap', 'expansion'] };
 
