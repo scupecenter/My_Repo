@@ -89,7 +89,10 @@ UPDATE public.settings_registry r SET
                       WHEN r.key ~* '(sso|oidc|saml)' THEN 'oidc'
                       WHEN r.key LIKE 'ai.%' THEN 'ai_provider' ELSE NULL END,
     'licence_module', split_part(r.key,'.',1))
- WHERE r.default_value='false'::jsonb OR coalesce((r.default_value->>'enabled')::boolean,true)=false;
+ WHERE (r.default_value='false'::jsonb OR coalesce((r.default_value->>'enabled')::boolean,true)=false)
+   AND (r.test_door IS NULL OR r.requires IS NULL OR NOT (r.requires ? 'keys')
+        OR NOT (r.requires ? 'data') OR NOT (r.requires ? 'connector')
+        OR NOT (r.requires ? 'licence_module'));
 
 CREATE OR REPLACE FUNCTION public.jsonb_deep_merge(p_base jsonb, p_patch jsonb) RETURNS jsonb
 LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog,public AS $$
