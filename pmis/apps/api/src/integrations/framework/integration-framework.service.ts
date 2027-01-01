@@ -22,6 +22,11 @@ import type { AuthContext } from '../../common/auth.types';
 import { circuitSettings, circuitSettingsSchema } from './circuit-breaker';
 import { CONNECTOR_TEMPLATES, visibleConnectorTemplates, connectorTemplate, evaluateSmokeGate, expiryState, templateMissing, type SmokeCheck } from './connector-templates';
 import { pmoConnectorSeenKey } from '../../automation-tower/engine-adapters';
+import {
+  buildJitsiMeeting, createWebexMeeting, jitsiDomain, jitsiMissing, parseProviderJson, probeViber, probeWebex,
+  ProviderCallError, sendViberMessage, verifyViberSignature, viberMissing, webexMissing,
+  type ProviderTransport,
+} from '../viber-webex-jitsi';
 import { createHash } from 'node:crypto';
 
 type Json = Record<string, unknown>;
@@ -180,6 +185,10 @@ const configSchema = z.object({
   api_base_url: httpsUrl.optional(),
   oauth_base_url: httpsUrl.optional(),
   workspace_name: z.string().trim().max(200).optional(),
+  // Viber bot sender name / Jitsi room prefix + JWT app id (connectors69).
+  sender_name: z.string().trim().min(1).max(28).optional(),
+  room_prefix: z.string().trim().max(24).optional(),
+  app_id: z.string().trim().max(200).optional(),
   timezone: z.string().trim().max(100).optional(),
   sync_attendance: z.boolean().optional(),
   import_window_days: z.number().int().min(1).max(365).optional(),
@@ -841,7 +850,9 @@ export class IntegrationFrameworkService extends TickingJobService {
       checks.push({ name: 'settings_complete', ok: missing.length === 0,
         detail: missing.join(', ') || 'complete' });
     }
-    const test = await this.test(key, { reason: b.reason });
+    const test = ['viber', 'webex', 'jitsi'].includes(key)
+      ? await this.providerProbe(key, cfg, this.decrypt(key, c.secret_enc))
+      : await this.test(key, { reason: b.reason });
     checks.push({ name: 'connection', ok: test.status === 'ok',
       detail: String(test.detail ?? test.status ?? '') });
     if (template?.smoke_checks.includes('oauth_token')) {
@@ -864,6 +875,145 @@ export class IntegrationFrameworkService extends TickingJobService {
       failed_checks: gate.failed_checks, expiry, connection: recorded };
   }
 
+
+  // ------------------------------------------------- Viber / Webex / Jitsi
+  /** One provider request pinned to the validated addresses (no DNS-rebinding window, no redirects). */
+  private providerTransport(): ProviderTransport {
+    return async (url, init) => {
+      const resolved = await resolveWebhookUrl(url);
+      if ('error' in resolved) throw new ProviderCallError('The provider address is not a public https address.', null);
+      const res = await requestPinnedHttpsBody(resolved.target, {
+        method: init.method, headers: init.headers, body: init.body,
+        timeoutMs: 15_000, maxResponseBytes: 1024 * 1024,
+      });
+      return { status: res.status, json: parseProviderJson(res.body) };
+    };
+  }
+
+  /** The enabled connection + config + sealed secret for one of the three connectors. */
+  private async providerConnection(key: 'viber' | 'webex' | 'jitsi'): Promise<{ cfg: Json; secret: string | null }> {
+    const c = await this.connectionFor(key);
+    if (c.enabled !== true) {
+      throw problems.validation([{ path: '/enabled', code: 'invalid',
+        message: `Enable the ${key} connector in Settings first.` }]);
+    }
+    return { cfg: (c.config as Json | null) ?? {}, secret: this.decrypt(key, c.secret_enc) };
+  }
+
+  /** Real-protocol smoke probe: Viber get_account_info, Webex people/me, Jitsi domain reachability. */
+  private async providerProbe(key: string, cfg: Json, secret: string | null): Promise<Json> {
+    try {
+      if (key === 'viber') {
+        const missing = viberMissing(cfg, secret);
+        if (missing.length) return { status: 'not_configured', detail: `Missing: ${missing.join(', ')}` };
+        const account = await probeViber(this.providerTransport(), secret as string);
+        return { status: 'ok', detail: `Viber bot account proven${account.name ? `: ${account.name}` : ''}.` };
+      }
+      if (key === 'webex') {
+        const missing = webexMissing(cfg, secret);
+        if (missing.length) return { status: 'not_configured', detail: `Missing: ${missing.join(', ')}` };
+        const me = await probeWebex(this.providerTransport(), secret as string);
+        return { status: 'ok', detail: `Webex account proven${me.email ? `: ${me.email}` : ''}.` };
+      }
+      const missing = jitsiMissing(cfg);
+      if (missing.length) return { status: 'not_configured', detail: `Missing: ${missing.join(', ')}` };
+      const res = await this.providerTransport()(`${jitsiDomain(cfg)}/`, { method: 'GET', headers: { accept: 'text/html' } });
+      return res.status >= 200 && res.status < 400
+        ? { status: 'ok', detail: `Jitsi domain reachable: ${jitsiDomain(cfg)}.` }
+        : { status: 'provider_error', detail: `Jitsi domain answered ${res.status}.` };
+    } catch (e) {
+      return { status: 'unreachable', detail: e instanceof Error ? e.message.slice(0, 300) : 'Provider unreachable.' };
+    }
+  }
+
+  /** POST /settings/integrations/connections/viber/test {action:'message'} (System Admin): one real Viber bot message through the existing test door (engines guard 10). */
+  async viberSend(raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      receiver: z.string().trim().min(1).max(200),
+      text: z.string().trim().min(1).max(7000),
+      reason,
+    }).strict(), raw);
+    const { cfg, secret } = await this.providerConnection('viber');
+    const missing = viberMissing(cfg, secret);
+    if (missing.length) {
+      throw problems.validation([{ path: '/config', code: 'invalid', message: `Viber is not configured: ${missing.join(', ')}.` }]);
+    }
+    try {
+      const sent = await sendViberMessage(this.providerTransport(), cfg, secret as string, b.receiver, b.text);
+      return { key: 'viber', sent: true, message_token: sent.message_token };
+    } catch (e) {
+      throw problems.validation([{ path: '/receiver', code: 'provider_error',
+        message: e instanceof Error ? e.message.slice(0, 300) : 'Viber refused the message.' }]);
+    }
+  }
+
+  /**
+   * POST /integrations/sync/viber/webhook (public: the X-Viber-Content-Signature
+   * HMAC with the sealed auth token is the credential). Answers the event
+   * acknowledgement only for a valid signature on the enabled connection.
+   */
+  async viberWebhook(rawBody: Buffer | undefined, signature: string | undefined, body: Json): Promise<Json> {
+    let c: Json | null;
+    try {
+      c = await this.connectionFor('viber', true);
+    } catch (e) {
+      // Only an unconfigured connection (not_found) stays null and answers
+      // 401 below; every other failure (e.g. a DB read error) propagates.
+      if (!(e instanceof ProblemException) || e.code !== 'not_found') throw e;
+      c = null;
+    }
+    const secret = c && c.enabled === true ? this.decrypt('viber', c.secret_enc) : null;
+    if (!secret || !rawBody || !verifyViberSignature(secret, signature, rawBody)) {
+      throw new ProblemException(401, 'unauthenticated', { detail: 'The Viber signature is not valid.' });
+    }
+    const event = typeof body.event === 'string' ? body.event : '';
+    return { ok: true, event: event || null };
+  }
+
+  /** POST /settings/integrations/connections/webex/test {action:'meeting'} (System Admin): one real Webex meeting through the existing test door (engines guard 10). */
+  async webexMeetingCreate(raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      title: z.string().trim().min(1).max(128),
+      starts_at: z.string().trim().min(1).max(40),
+      ends_at: z.string().trim().min(1).max(40),
+      invitees: z.array(z.string().trim().email().max(320)).max(100).default([]),
+      reason,
+    }).strict(), raw);
+    if (!(Date.parse(b.ends_at) > Date.parse(b.starts_at))) {
+      throw problems.validation([{ path: '/ends_at', code: 'invalid', message: 'The meeting end must be after its start.' }]);
+    }
+    const { cfg, secret } = await this.providerConnection('webex');
+    const missing = webexMissing(cfg, secret);
+    if (missing.length) {
+      throw problems.validation([{ path: '/config', code: 'invalid', message: `Webex is not configured: ${missing.join(', ')}.` }]);
+    }
+    try {
+      const made = await createWebexMeeting(this.providerTransport(), cfg, secret as string, {
+        title: b.title, starts_at: b.starts_at, ends_at: b.ends_at, invitees: b.invitees,
+      });
+      return { key: 'webex', ...made };
+    } catch (e) {
+      throw problems.validation([{ path: '/title', code: 'provider_error',
+        message: e instanceof Error ? e.message.slice(0, 300) : 'Webex refused the meeting.' }]);
+    }
+  }
+
+  /** POST /settings/integrations/connections/jitsi/test {action:'meeting'} (System Admin): a real Jitsi room link on the configured domain, through the existing test door (engines guard 10). */
+  async jitsiMeetingCreate(raw: unknown): Promise<Json> {
+    const b = parse(z.object({
+      title: z.string().trim().min(1).max(128),
+      room: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{2,79}$/).optional(),
+      reason,
+    }).strict(), raw);
+    const { cfg, secret } = await this.providerConnection('jitsi');
+    const missing = jitsiMissing(cfg);
+    if (missing.length) {
+      throw problems.validation([{ path: '/config/base_url', code: 'invalid', message: 'Jitsi base_url is not a valid https domain.' }]);
+    }
+    const made = buildJitsiMeeting(cfg, secret, b.room, b.title);
+    return { key: 'jitsi', ...made };
+  }
+
   /** A healthy connector proves itself: refresh pmo_connectors.last_seen_at
    * so the Control Tower never calls a working connector stale. Best-effort. */
   private async touchConnectorSeen(key: string): Promise<void> {
@@ -875,6 +1025,18 @@ export class IntegrationFrameworkService extends TickingJobService {
   /** Generic connection test: probes the configured endpoint with the stored credential and records the outcome. */
   async test(rawKey: string, raw: unknown): Promise<Json> {
     const key = parse(keySchema, rawKey);
+    // connectors69 provider actions ride this existing door (engines guard
+    // 10: controller routes only shrink, baseline unchanged). An explicit
+    // action field selects the real provider call; without it this is the
+    // plain connection test below, unchanged.
+    if (raw && typeof raw === 'object' && 'action' in raw) {
+      const { action, ...rest } = raw as Json;
+      if (key === 'viber' && action === 'message') return this.viberSend(rest);
+      if (key === 'webex' && action === 'meeting') return this.webexMeetingCreate(rest);
+      if (key === 'jitsi' && action === 'meeting') return this.jitsiMeetingCreate(rest);
+      throw problems.validation([{ path: '/action', code: 'invalid',
+        message: 'action must be message for viber or meeting for webex/jitsi.' }]);
+    }
     const b = parse(reasonBody, raw);
     // AUTO-01: an expiring OAuth token is refreshed before use, never sent
     // stale; a failed refresh is recorded by oauthRefresh itself.

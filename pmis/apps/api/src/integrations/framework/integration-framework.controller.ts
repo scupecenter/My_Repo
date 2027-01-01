@@ -28,3 +28,4 @@ export class IntegrationOAuthCallbackController {
     res.redirect(303, `/admin/settings/security/integrations?oauth=${connected ? 'connected' : 'failed'}`);
   }
 }
+

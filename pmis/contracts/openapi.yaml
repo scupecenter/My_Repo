@@ -5848,7 +5848,7 @@ paths:
       operationId: testIntegrationConnection
       summary: Test one integration connection now (reason, audited)
       description: |
-        0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
+        0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters. connectors69 provider actions ride this existing door (no new route): viber {action: message, receiver, text, reason}, webex {action: meeting, title, starts_at, ends_at, invitees, reason}, jitsi {action: meeting, title, room, reason}.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -8324,10 +8324,10 @@ paths:
       summary: Inbound ERP/tracker sync webhook (public, HMAC-signed)
       description: |
         0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
-        redelivery safe.
+        redelivery safe. connectors69: kind viber rides this existing door; X-Viber-Content-Signature is the hex HMAC-SHA256 of the raw body keyed with the sealed bot auth token (401 otherwise, or while Viber is off).
       security: []
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira, viber]}}
       - {name: X-Signature, in: header, required: false, schema: {type: string}}
       - {name: X-Delivery-Id, in: header, required: false, schema: {type: string}}
       requestBody:

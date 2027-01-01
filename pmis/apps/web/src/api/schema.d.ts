@@ -4265,7 +4265,7 @@ export interface paths {
         put?: never;
         /**
          * Test one integration connection now (reason, audited)
-         * @description 0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters.
+         * @description 0.15.9991. System Admin. Probes the configured endpoint with the stored credential and records the outcome; `reason` 3 to 1000 characters. connectors69 provider actions ride this existing door (no new route): viber {action: message, receiver, text, reason}, webex {action: meeting, title, starts_at, ends_at, invitees, reason}, jitsi {action: meeting, title, room, reason}.
          */
         post: operations["testIntegrationConnection"];
         delete?: never;
@@ -100113,7 +100113,7 @@ export interface operations {
                 "X-Delivery-Id"?: string;
             };
             path: {
-                kind: "erp" | "jira";
+                kind: "erp" | "jira" | "viber";
             };
             cookie?: never;
         };

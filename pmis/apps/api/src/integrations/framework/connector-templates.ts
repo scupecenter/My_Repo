@@ -293,6 +293,53 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     smoke_checks: ['settings_complete', 'connection'],
     runtime: { settings_route: '/settings/integrations/connections/zendesk', test_route: '/settings/integrations/connections/zendesk/test', job_code: 'itsm_sync' },
   }),
+  T({
+    key: 'viber', provider: 'viber', display_name: 'Viber', auth_type: 'api_key',
+    default_enabled: false, label_ar: 'فايبر', label_en: 'Viber',
+    deployment_modes: ['cloud'],
+    config_defaults: { base_url: 'https://chatapi.viber.com', test_path: '/pa/get_account_info', message_format: 'text' },
+    required_config: ['sender_name'],
+    secret_fields: ['auth_token'],
+    scopes: [
+      { name: 'send_message', purpose: 'Send Viber bot text messages to subscribed users.' },
+      { name: 'get_account_info', purpose: 'Prove the bot account in the connection test.' },
+    ],
+    webhook_events: ['message', 'subscribed', 'unsubscribed', 'conversation_started'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    key: 'webex', provider: 'webex', display_name: 'Cisco Webex', auth_type: 'api_key',
+    default_enabled: false, label_ar: 'سيسكو ويبكس', label_en: 'Cisco Webex',
+    deployment_modes: ['cloud'],
+    config_defaults: { base_url: 'https://webexapis.com', test_path: '/v1/people/me', auto_create_meetings: true, recording_enabled: false },
+    required_config: ['host_email'],
+    secret_fields: ['access_token'],
+    scopes: [
+      { name: 'meeting:schedules_write', purpose: 'Create Webex meetings and return the join link.' },
+      { name: 'spark:people_read', purpose: 'Prove the connected account in the connection test.' },
+    ],
+    webhook_events: ['meetings.created', 'meetings.updated', 'meetings.deleted'],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
+  T({
+    key: 'jitsi', provider: 'jitsi', display_name: 'Jitsi Meet', auth_type: 'none',
+    default_enabled: false, label_ar: 'جيتسي للاجتماعات', label_en: 'Jitsi Meet',
+    deployment_modes: ['cloud', 'self_hosted'],
+    config_defaults: { base_url: 'https://meet.jit.si', test_path: '/', auto_create_meetings: true },
+    required_config: ['base_url'],
+    // Optional: only a token-secured self-hosted deployment needs the JWT
+    // app secret (with app_id); an open deployment activates without it.
+    secret_fields: ['jwt_app_secret'],
+    scopes: [
+      { name: 'room:create', purpose: 'Create Jitsi meeting rooms on the configured domain.' },
+      { name: 'room:moderator', purpose: 'Room-bound moderator JWT when the deployment is token-secured.' },
+    ],
+    webhook_events: [],
+    expiry_fields: ['secret_expires_at'],
+    smoke_checks: ['settings_complete', 'connection'],
+  }),
 
 ];
 
@@ -347,7 +394,9 @@ export function templateMissing(
   }
   // The first secret field is the credential activation cannot proceed
   // without; the rest are feature credentials proved by their own checks.
-  const primary = template.secret_fields[0];
+  // auth_type 'none' means no credential is required to activate (an
+  // optional sealed secret, e.g. a Jitsi JWT app secret, never blocks).
+  const primary = template.auth_type === 'none' ? undefined : template.secret_fields[0];
   if (primary && !secretFieldNames.includes(primary)) missing.push(primary);
   return missing;
 }

@@ -507,10 +507,10 @@
       summary: Inbound ERP/tracker sync webhook (public, HMAC-signed)
       description: |
         0.15.4296. FT-34/42. Public. Signed with the configured secret of the integration (`X-Signature`; 401 on a bad one). `X-Delivery-Id` makes a
-        redelivery safe.
+        redelivery safe. connectors69: kind viber rides this existing door; X-Viber-Content-Signature is the hex HMAC-SHA256 of the raw body keyed with the sealed bot auth token (401 otherwise, or while Viber is off).
       security: []
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [erp, jira, viber]}}
       - {name: X-Signature, in: header, required: false, schema: {type: string}}
       - {name: X-Delivery-Id, in: header, required: false, schema: {type: string}}
       requestBody:

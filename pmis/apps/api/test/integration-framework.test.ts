@@ -761,10 +761,11 @@ describe('integration framework doors (9991, database)', () => {
     const templates = await api.call('get', '/settings/integrations/connections/templates');
     expect(templates.status).toBe(200);
     // INT-06: ServiceNow + Zendesk ITSM templates join the catalogue; union with
-    // main's kms_hsm template (package 39): 20 + 2 + 1 = 23.
-    expect(templates.body.items).toHaveLength(23);
+    // main's kms_hsm template (package 39): 20 + 2 + 1 = 23; connectors69 adds
+    // the Viber, Webex and Jitsi templates: 23 + 3 = 26.
+    expect(templates.body.items).toHaveLength(26);
     expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
-      expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
+      expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm', 'viber', 'webex', 'jitsi']));
     expect(templates.body.activation_templates).toHaveLength(14);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {

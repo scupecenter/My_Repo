@@ -4,6 +4,7 @@ import type { Request } from 'express';
 import { Public, ExternalCall } from '../auth/decorators';
 import { ExternalIntegrationsService } from './external-integrations.service';
 import { SlackService } from './slack.service';
+import { IntegrationFrameworkService } from './framework/integration-framework.service';
 
 type RawRequest = Request & { rawBody?: Buffer };
 
@@ -145,14 +146,22 @@ export class EsignController {
 /** Inbound ERP/tracker sync webhooks (FT-34/FT-42; HMAC-signed with the configured secret). */
 @Controller('integrations/sync')
 export class SyncWebhookController {
-  constructor(private readonly svc: ExternalIntegrationsService) {}
+  constructor(private readonly svc: ExternalIntegrationsService,
+    private readonly framework: IntegrationFrameworkService) {}
 
   @Public()
   @Post(':kind/webhook')
   @HttpCode(200)
   webhook(@Req() req: RawRequest, @Param('kind') kind: string,
     @Headers('x-signature') signature: string | undefined,
-    @Headers('x-delivery-id') delivery: string | undefined) {
+    @Headers('x-delivery-id') delivery: string | undefined,
+    @Headers('x-viber-content-signature') viberSignature: string | undefined) {
+    // connectors69: Viber rides this existing public webhook door (engines
+    // guard 10, no new controller route); its HMAC header is the credential.
+    if (kind === 'viber') {
+      return this.framework.viberWebhook(req.rawBody, viberSignature,
+        (req.body ?? {}) as Record<string, unknown>);
+    }
     return this.svc.syncWebhook(kind, req.rawBody, signature, delivery,
       (req.body ?? {}) as Record<string, unknown>, req.ip ?? null);
   }
