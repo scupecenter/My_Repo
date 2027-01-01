@@ -78,6 +78,14 @@ describe('Site Master wide table', () => {
     expect(screen.getByTestId('sites-wide-table')).toHaveAttribute('dir', 'ltr');
   });
 
+  it('an Arabic date in the LTR table reads in order, without RTL marks', async () => {
+    await signIn('pm');
+    renderApp(<App />, { route: '/sites?layout=wide', locale: 'ar' });
+    const row = await screen.findByTestId('wide-row-S360-001');
+    const cell = within(row).getAllByText(/2026/).map((e) => e.textContent ?? '').find((x) => x.includes('2026'));
+    expect(cell).toBe('10/03/2026');
+  });
+
   it('keeps the filters visible and sends the same URL filters as the sub-menu list to the rows endpoint', async () => {
     await signIn('pm');
     const urls: URL[] = [];
