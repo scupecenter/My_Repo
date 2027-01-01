@@ -21,12 +21,12 @@ export function useLockedRecordPresence(kind: 'site' | 'company' | 'snag' | 'doc
   const active = editing && !!id;
   useEffect(() => {
     if (!active || !id) return;
-    const ping = () => void api.post('/presence/editing', { body: { kind, entity_id: id, ...(field ? { field } : {}) } }).catch(() => undefined);
+    const ping = () => void api.post('/presence/editing', { body: { kind, entity_id: id, ...(field ? { field } : {}) } }).catch((err: unknown) => { console.warn('[p1] swallowed error in presenceLocks.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     ping();
     const timer = window.setInterval(ping, poll);
     return () => {
       window.clearInterval(timer);
-      void api.post('/presence/editing/stop', { body: { kind, entity_id: id } }).catch(() => undefined);
+      void api.post('/presence/editing/stop', { body: { kind, entity_id: id } }).catch((err: unknown) => { console.warn('[p1] swallowed error in presenceLocks.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       void qc.invalidateQueries({ queryKey: KEY(kind, id) });
     };
   }, [active, kind, id, field]); // eslint-disable-line react-hooks/exhaustive-deps
