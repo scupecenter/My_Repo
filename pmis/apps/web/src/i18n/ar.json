@@ -4044,6 +4044,27 @@
     "m_avg_days_access_to_start": "الأيام من الوصول إلى بدء العمل",
     "m_avg_days_assigned_to_access": "الأيام من الإسناد إلى الوصول"
   },
+  "con12": {
+    "auth_oauth2": "OAuth 2.0 بيانات اعتماد العميل",
+    "oauth_token_url": "رابط رمز OAuth",
+    "oauth_scope": "نطاق OAuth",
+    "dynamics_tenant": "معرّف مستأجر Dynamics",
+    "dynamics_client": "معرّف عميل Dynamics",
+    "dynamics_resource": "رابط مورد Dynamics",
+    "odoo_db": "قاعدة بيانات Odoo",
+    "odoo_user": "مستخدم Odoo",
+    "netsuite_account": "معرّف حساب NetSuite",
+    "netsuite_consumer_key": "مفتاح مستهلك NetSuite",
+    "object_map_hint": "entity:codeField:nameField",
+    "object_purchase_order": "خريطة أمر الشراء",
+    "object_goods_receipt": "خريطة استلام البضاعة",
+    "object_invoice": "خريطة الفاتورة",
+    "object_payment": "خريطة الدفع",
+    "object_cost_centre": "خريطة مركز التكلفة",
+    "object_project_code": "خريطة كود المشروع",
+    "object_vendor": "خريطة المورّد",
+    "object_employee": "خريطة الموظف"
+  },
   "configChanges": {
     "title": "تغييرات الإعدادات",
     "note": "قائمة للقراءة فقط بالتغييرات التي جرت على الإعدادات: من غيّر ماذا ومتى ولماذا، مع القيمة قبل التغيير وبعده. لا يتغير شيء من هنا.",
@@ -4078,6 +4099,14 @@
     "note": "الإشراف والاكتشاف الإلكتروني ومنع تسرب البيانات وتسجيل الاجتماعات وتفريغها وملاحظاتها وإجراءاتها وقنوات المشاريع والسياق والتحليلات وسجل التعديل وحدود التشفير. المفتاح الرئيسي وكل مفتاح فرعي معطّلة افتراضيًا؛ تُوثَّق التغييرات مع سببك.",
     "enabled": "تفعيل النقاط المتقدمة",
     "confirm": "حفظ إعدادات كونكت المتقدم؟ يسري التغيير فورًا ويُوثَّق مع سببك."
+  },
+  "connectors69": {
+    "quickbooks_realm": "معرّف نطاق/شركة QuickBooks",
+    "xero_tenant": "معرّف مستأجر Xero",
+    "drive_folder": "معرّف مجلد Google Drive",
+    "storage_destination": "وجهة تخزين المستندات",
+    "destination_local_s3": "التخزين المحلي / S3",
+    "destination_google_drive": "Google Drive"
   },
   "contractorMerge": {
     "title": "دمج المقاولين المكررين",
@@ -7690,8 +7719,6 @@
     "push_path": "مسار الدفع",
     "kind_google_meet": "اجتماعات مرئية",
     "desc_google_meet": "اجتماعات مرئية حقيقية لاجتماعات Connect. أدخل العميل والتقويم، واختم سر العميل ورمز التحديث، واختبر، ثم فعّل.",
-    "kind_google_drive": "مستندات Google Drive",
-    "desc_google_drive": "كائنات مستندات مشفرة في Google Drive. أدخل العميل والمجلد، واختم سر العميل ورمز التحديث، واختر وجهة التخزين، ثم فعّل.",
     "calendar_id": "معرف التقويم",
     "organizer_email": "بريد المنظم",
     "timezone": "المنطقة الزمنية",
@@ -7910,7 +7937,9 @@
     "sync_now": "مزامنة الآن",
     "sync_runs": "تشغيلات المزامنة",
     "test_required_before_enable": "اختبر الاتصال بنجاح قبل التفعيل.",
-    "webhook_secret": "سر Webhook في Jira"
+    "webhook_secret": "سر Webhook في Jira",
+    "kind_google_drive": "مستندات Google Drive",
+    "desc_google_drive": "كائنات مستندات مشفرة في Google Drive. أدخل العميل والمجلد، واختم سر العميل ورمز التحديث، واختر وجهة التخزين، ثم فعّل."
   },
   "fbudget": {
     "no_category": "بلا فئة",
@@ -18627,6 +18656,13 @@
     "bad_net": "ليست شبكة بصيغة CIDR:",
     "weaker": "هذا يُضعف حماية: يتطلب تحققًا حديثًا من الدخول ويرفع تنبيهًا عاليًا."
   },
+  "run02": {
+    "title": "بوابات CI",
+    "note": "المجموعة المطلوبة هي سياقات المالك الثمانية. Docker compose وmigrate-both-ways يبلّغان على طلبات الدمج التي قد تكسر أول تثبيت؛ البوابة الحمراء بند إصلاح تمامًا كفحص مطلوب أحمر.",
+    "state": "المجموعة المطلوبة {{ok}} · بوابات أول تثبيت {{gates}}",
+    "ok": "مكتملة",
+    "bad": "ناقصة"
+  },
   "salesReadiness": {
     "title": "جاهزية البيع",
     "note": "تركيب واحد على خوادم العميل: إصدار التركيب وسجل الترقيات، ومفتاح الترخيص، ومعالج الإعداد، وسجل النسخ الاحتياطي والاستعادة، والصادرات المختومة لسجل التدقيق، ودعم SLA. كل كتابة تحتاج سبباً وتُسجَّل في التدقيق.",
@@ -24277,7 +24313,5 @@
     "progress": "تقدم المشروع: {{cur}}% حاليًا و{{next}}% بهذه المجموعة.",
     "recalc": "سيُعاد حساب التقدم.",
     "snapshots": "اللقطات الأسبوعية المحفوظة تبقى بقيمها."
-  },
-  "con12": {"auth_oauth2": "OAuth 2.0 بيانات اعتماد العميل", "oauth_token_url": "رابط رمز OAuth", "oauth_scope": "نطاق OAuth", "dynamics_tenant": "معرّف مستأجر Dynamics", "dynamics_client": "معرّف عميل Dynamics", "dynamics_resource": "رابط مورد Dynamics", "odoo_db": "قاعدة بيانات Odoo", "odoo_user": "مستخدم Odoo", "netsuite_account": "معرّف حساب NetSuite", "netsuite_consumer_key": "مفتاح مستهلك NetSuite", "object_map_hint": "entity:codeField:nameField", "object_purchase_order": "خريطة أمر الشراء", "object_goods_receipt": "خريطة استلام البضاعة", "object_invoice": "خريطة الفاتورة", "object_payment": "خريطة الدفع", "object_cost_centre": "خريطة مركز التكلفة", "object_project_code": "خريطة كود المشروع", "object_vendor": "خريطة المورّد", "object_employee": "خريطة الموظف"},
-  "connectors69": {"quickbooks_realm": "معرّف نطاق/شركة QuickBooks", "xero_tenant": "معرّف مستأجر Xero", "drive_folder": "معرّف مجلد Google Drive", "storage_destination": "وجهة تخزين المستندات", "destination_local_s3": "التخزين المحلي / S3", "destination_google_drive": "Google Drive"}
+  }
 }

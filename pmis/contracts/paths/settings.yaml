@@ -19864,6 +19864,7 @@
       tags: [settings]
       operationId: getSettingsEngineDirectReaders
       summary: Direct readers (/settings/engine/direct-readers)
+      description: "Lists settings keys that are read directly outside the central settings engine, so those direct readers can be brought behind the one read door."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -19875,6 +19876,7 @@
       tags: [settings]
       operationId: getSettingsEngineScopeConsumers
       summary: Scope consumers (/settings/engine/scope-consumers)
+      description: "Lists the consumers of each settings scope, showing which screens and engines read settings at that scope."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -19886,6 +19888,7 @@
       tags: [settings]
       operationId: getSettingsReadiness
       summary: Readiness (/settings/readiness)
+      description: "Returns the settings readiness reading: which settings areas are configured and which still need attention before activation."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -19897,6 +19900,7 @@
       tags: [settings]
       operationId: getSettingsReportEmbeds
       summary: Report embeds (/settings/report-embeds)
+      description: "Returns the saved report embed settings: which reports may be embedded and how they are presented."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -19906,6 +19910,7 @@
       tags: [settings]
       operationId: putSettingsReportEmbeds
       summary: Save report embeds (/settings/report-embeds)
+      description: "Saves the report embed settings, replacing the current embed configuration."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19920,6 +19925,7 @@
       tags: [settings]
       operationId: getSettingsTransferExport
       summary: Transfer export (/settings/transfer/export)
+      description: "Exports the transferable settings package so this installation's configuration can be moved to another installation."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -19931,6 +19937,7 @@
       tags: [settings]
       operationId: postSettingsEnginePmoEnforce
       summary: Pmo enforce (/settings/engine/pmo-enforce)
+      description: "Applies PMO enforcement in the settings engine, bringing PMO-owned settings under the central engine guard."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19945,6 +19952,7 @@
       tags: [settings]
       operationId: postSettingsEngineRestoreDefault
       summary: Restore default (/settings/engine/restore-default)
+      description: "Restores a setting to its shipped registry default, clearing the stored override."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19959,6 +19967,7 @@
       tags: [settings]
       operationId: postSettingsTransferImport
       summary: Transfer import (/settings/transfer/import)
+      description: "Imports a settings transfer package into this installation, applying the transferred configuration."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19973,6 +19982,7 @@
       tags: [settings]
       operationId: postSettingsTransferPreview
       summary: Transfer preview (/settings/transfer/preview)
+      description: "Previews a settings transfer package, showing what an import would change before anything is applied."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -19987,6 +19997,7 @@
       tags: [settings]
       operationId: postSettingsTransferSigningKey
       summary: Transfer signing key (/settings/transfer/signing-key)
+      description: "Creates or rotates the signing key used to sign settings transfer packages."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -20001,6 +20012,7 @@
       tags: [settings]
       operationId: getSettingsActivationCheckKey
       summary: Check (/settings/activation-check/{key})
+      description: "Checks activation readiness for one settings key, reporting whether it can be switched on and what is missing if it cannot."
       parameters:
         - name: key
           in: path
@@ -20017,6 +20029,7 @@
       tags: [settings]
       operationId: getSettingsActivationPacks
       summary: Packs (/settings/activation-packs)
+      description: "Lists the settings activation packs: bundled settings that can be previewed and applied together."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -20028,6 +20041,7 @@
       tags: [settings]
       operationId: getSettingsActivationPacksCodePreview
       summary: Preview (/settings/activation-packs/{code}/preview)
+      description: "Previews one activation pack, showing the settings it would change before it is applied."
       parameters:
         - name: code
           in: path
@@ -20044,6 +20058,7 @@
       tags: [settings]
       operationId: getSettingsDashboardEvm
       summary: Evm (/settings/dashboard-evm)
+      description: "Returns the dashboard earned value management reading across sites: planned value, earned value, actual cost and their variances."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -20055,6 +20070,7 @@
       tags: [settings]
       operationId: getSettingsDashboardEvmSite
       summary: Evm site (/settings/dashboard-evm/{site})
+      description: "Returns the dashboard earned value management reading for one site: planned value, earned value, actual cost and their variances."
       parameters:
         - name: site
           in: path
@@ -20071,6 +20087,7 @@
       tags: [settings]
       operationId: getSettingsHealthStates
       summary: Health (/settings/health-states)
+      description: "Lists the recorded settings health states from the latest health evaluation."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -20082,6 +20099,7 @@
       tags: [settings]
       operationId: getSettingsLabelGaps
       summary: Label gaps (/settings/label-gaps)
+      description: "Lists label gaps: settings and register entries that are missing a label in one of the supported languages."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -20093,6 +20111,7 @@
       tags: [settings]
       operationId: getSettingsRegisterFold
       summary: Fold (/settings/register-fold)
+      description: "Returns how registers are folded in Settings: the grouping that collapses register entries under their parent headings."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -20104,6 +20123,7 @@
       tags: [settings]
       operationId: getSettingsSpecialistSurfaces
       summary: Specialist (/settings/specialist-surfaces)
+      description: "Lists the specialist surfaces in Settings: the dedicated screens for specialist configuration areas."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -20115,6 +20135,7 @@
       tags: [settings]
       operationId: getSettingsSystemValuesEngines
       summary: Engines (/settings/system-values/engines)
+      description: "Lists the engines covered by system values, with the value groups each engine exposes."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -20126,6 +20147,7 @@
       tags: [settings]
       operationId: postSettingsActivationPacksRunsIdUndo
       summary: Undo (/settings/activation-packs/runs/{id}/undo)
+      description: "Undoes one activation pack run, reverting the settings that run applied."
       parameters:
         - name: id
           in: path
@@ -20145,6 +20167,7 @@
       tags: [settings]
       operationId: postSettingsActivationPacksCodeApply
       summary: Apply (/settings/activation-packs/{code}/apply)
+      description: "Applies one activation pack, writing its bundled settings as a recorded run that can be undone."
       parameters:
         - name: code
           in: path
@@ -20164,6 +20187,7 @@
       tags: [settings]
       operationId: postSettingsHealthStatesRun
       summary: Health run (/settings/health-states/run)
+      description: "Runs the settings health evaluation now and records the resulting health states."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -20178,6 +20202,7 @@
       tags: [settings]
       operationId: postSettingsSystemValuesSigningKey
       summary: Signing key (/settings/system-values/signing-key)
+      description: "Creates or rotates the signing key used to sign system values."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -20192,6 +20217,7 @@
       tags: [settings]
       operationId: getSettingsIntegrationsConnectionsPublicUrl
       summary: Public url (/settings/integrations/connections/public-url)
+      description: "Returns the public URL configured for integration connections, used to build inbound webhook addresses."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -20201,6 +20227,7 @@
       tags: [settings]
       operationId: putSettingsIntegrationsConnectionsPublicUrl
       summary: Set public url (/settings/integrations/connections/public-url)
+      description: "Sets the public URL for integration connections, used to build inbound webhook addresses."
       requestBody:
         required: false
         content: {application/json: {schema: {type: object, additionalProperties: true}}}
@@ -20215,6 +20242,7 @@
       tags: [settings]
       operationId: postSettingsIntegrationsConnectionsItsmKeyWebhook
       summary: Itsm webhook (/settings/integrations/connections/itsm/{key}/webhook)
+      description: "Receives an inbound webhook from the ITSM connection named by the key and records the event against that connection."
       parameters:
         - name: key
           in: path
@@ -20234,6 +20262,7 @@
       tags: [settings]
       operationId: postSettingsIntegrationsConnectionsKeyAcceptance
       summary: Acceptance (/settings/integrations/connections/{key}/acceptance)
+      description: "Runs the acceptance check for one integration connection and records whether the connection passes acceptance."
       parameters:
         - name: key
           in: path
@@ -20247,3 +20276,14 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680 blank-after: 1
+  /settings/system-health/ci-gates:
+    get:
+      tags: [settings]
+      operationId: getCiGates
+      summary: RUN-02 required contexts and first-install gates
+      description: "Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests."
+      responses:
+        '200': {description: CI gate registry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
