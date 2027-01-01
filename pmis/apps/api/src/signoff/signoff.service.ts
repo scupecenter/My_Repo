@@ -329,7 +329,7 @@ export class SignoffService {
         RETURNING id::text AS id`);
       return await this.one(rows[0]!.id);
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined); // the row refused: the copy does not stay behind
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] signoff.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); // the row refused: the copy does not stay behind
       throw e;
     }
   }
