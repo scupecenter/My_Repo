@@ -18,9 +18,9 @@ export function CoverageObligationsPanel() {
   const [reason, setReason] = useState('');
   const [period, setPeriod] = useState('');
   const progress = useQuery({ queryKey: ['feat09Progress'], retry: false,
-    queryFn: () => api.get<Progress>('/coverage/progress') });
+    queryFn: () => api.post<Progress>('/coverage/progress', { body: {} }) });
   const generate = useMutation({
-    mutationFn: () => api.post('/regulatory/returns', { body: { reason, period_label: period } }),
+    mutationFn: () => api.post('/coverage/returns', { body: { reason, period_label: period } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat09Progress'] }),
   });
   const d = progress.data;

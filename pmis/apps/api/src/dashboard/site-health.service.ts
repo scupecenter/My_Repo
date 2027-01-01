@@ -4,6 +4,7 @@ import type { AuthContext } from "../auth/auth.types";
 import { siteHealthOf } from "../common/site-health";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
+import { problems } from "../common/problem";
 import { SitesService } from "../sites/sites.service";
 import { siteHealthQuerySchema, siteHealthWeightsPutSchema } from "./site-health.schema";
 
@@ -74,19 +75,34 @@ export class SiteHealthService {
   // FEAT-09 coverage obligations (optional from Settings). V14-02: the
   // caller is carried through so SitesService proves the regulatory
   // action for all regions before any door; the database repeats it.
-  coverageProgress(auth: AuthContext) { return this.sites.coverageProgress(auth); }
-  coverageAreaSave(auth: AuthContext, raw: unknown) { return this.sites.coverageAreaSave(auth, raw); }
-  coverageObligationSave(auth: AuthContext, raw: unknown) {
-    return this.sites.coverageObligationSave(auth, raw);
-  }
-  coverageMeasurementSave(auth: AuthContext, raw: unknown) {
-    return this.sites.coverageMeasurementSave(auth, raw);
-  }
-  regulatorReturnCreate(auth: AuthContext, raw: unknown) {
-    return this.sites.regulatorReturnCreate(auth, raw);
-  }
-  regulatorReturnUpdate(auth: AuthContext, id: string, raw: unknown) {
-    return this.sites.regulatorReturnUpdate(auth, id, raw);
+  // The one kind door dispatches to the same per-kind doors as before, so
+  // permissions (view/edit/approve, second person), schemas and audit are
+  // unchanged; an unknown kind is not found, never a silent no-op.
+  coverage(auth: AuthContext, kind: string, raw: unknown) {
+    switch (kind) {
+      case "progress": {
+        if (raw !== undefined && !(typeof raw === "object" && raw !== null
+          && Object.keys(raw).length === 0)) {
+          throw problems.validation([{ path: "/body", code: "invalid",
+            message: "progress takes an empty body." }]);
+        }
+        return this.sites.coverageProgress(auth);
+      }
+      case "areas": return this.sites.coverageAreaSave(auth, raw);
+      case "obligations": return this.sites.coverageObligationSave(auth, raw);
+      case "measurements": return this.sites.coverageMeasurementSave(auth, raw);
+      case "returns": {
+        const b = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+        if (!("status" in b)) return this.sites.regulatorReturnCreate(auth, raw);
+        const { id, ...rest } = b;
+        if (typeof id !== "string" || id.length === 0) {
+          throw problems.validation([{ path: "/id", code: "required",
+            message: "id is the regulator return to approve or submit." }]);
+        }
+        return this.sites.regulatorReturnUpdate(auth, id, rest);
+      }
+      default: throw problems.notFound("The coverage kind does not exist.");
+    }
   }
 
 }

@@ -121,32 +121,40 @@ describe('V14-02 FEAT-09 authorization (IDOR differential)', () => {
     // HTTP layer while the optional module is off: authorization answers
     // first (403), the authorized manager reaches the disabled state.
     for (const who of [ordinary, regional, contractor]) {
-      expect((await who.api.call('get', '/coverage/progress')).status).toBe(403);
+      expect((await who.api.call('post', '/coverage/progress', {})).status).toBe(403);
       expect((await who.api.call('post', '/coverage/areas',
         { reason: 'v14 area', code: 'V1402-NO', name_en: 'No', population: 1 })).status).toBe(403);
-      expect((await who.api.call('post', '/regulatory/returns',
+      expect((await who.api.call('post', '/coverage/obligations',
+        { reason: 'v14 obligation', area_id: '00000000-0000-4000-8000-000000000002',
+          target_pct: 50, due_date: '2027-12-31' })).status).toBe(403);
+      expect((await who.api.call('post', '/coverage/measurements',
+        { reason: 'v14 measurement', area_id: '00000000-0000-4000-8000-000000000002',
+          covered_population: 1 })).status).toBe(403);
+      expect((await who.api.call('post', '/coverage/returns',
         { reason: 'v14 return', period_label: '2027-Q2' })).status).toBe(403);
     }
-    // The merged status door keeps approval and submission permissions
+    // The unified kind door keeps approval and submission permissions
     // distinct: an edit-only manager cannot approve, an approve-only
     // approver cannot submit, and unauthorized actors are refused either way.
     const dummyReturn = '00000000-0000-4000-8000-000000000001';
     for (const who of [ordinary, regional, contractor]) {
-      expect((await who.api.call('patch', `/regulatory/returns/${dummyReturn}`,
-        { status: 'approved', reason: 'v14 approve' })).status).toBe(403);
-      expect((await who.api.call('patch', `/regulatory/returns/${dummyReturn}`,
-        { status: 'submitted', reason: 'v14 submit' })).status).toBe(403);
+      expect((await who.api.call('post', '/coverage/returns',
+        { id: dummyReturn, status: 'approved', reason: 'v14 approve' })).status).toBe(403);
+      expect((await who.api.call('post', '/coverage/returns',
+        { id: dummyReturn, status: 'submitted', reason: 'v14 submit' })).status).toBe(403);
     }
-    expect((await manager.api.call('patch', `/regulatory/returns/${dummyReturn}`,
-      { status: 'approved', reason: 'v14 manager approve' })).status).toBe(403);
-    expect((await approver.api.call('patch', `/regulatory/returns/${dummyReturn}`,
-      { status: 'submitted', reason: 'v14 approver submit' })).status).toBe(403);
-    const mgrProgress = await manager.api.call('get', '/coverage/progress');
+    expect((await manager.api.call('post', '/coverage/returns',
+      { id: dummyReturn, status: 'approved', reason: 'v14 manager approve' })).status).toBe(403);
+    expect((await approver.api.call('post', '/coverage/returns',
+      { id: dummyReturn, status: 'submitted', reason: 'v14 approver submit' })).status).toBe(403);
+    const mgrProgress = await manager.api.call('post', '/coverage/progress', {});
     expect(mgrProgress.status).toBe(200);
     expect((mgrProgress.body as { enabled: boolean }).enabled).toBe(false);
     expect((await manager.api.call('post', '/coverage/areas',
       { reason: 'v14 area disabled', code: 'V1402-OFF', name_en: 'Off', population: 1 })).status)
       .toBe(422);
+    // An unknown kind is not found, never a silent success.
+    expect((await manager.api.call('post', '/coverage/unknown-kind', {})).status).toBe(404);
 
     // DB doors under sham_app with the module enabled inside the transaction.
     await db.query('BEGIN');

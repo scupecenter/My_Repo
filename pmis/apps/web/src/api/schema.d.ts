@@ -58056,24 +58056,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/coverage/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** FEAT-09 obligation progress (target, reached, forecast, gap, risk) and KPI; disabled state while the optional module is off */
-        get: operations["getCoverageProgress"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/coverage/areas": {
+    "/coverage/{kind}": {
         parameters: {
             query?: never;
             header?: never;
@@ -58082,82 +58065,28 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FEAT-09 import or update a geo area with population */
-        post: operations["saveCoverageArea"];
+        /**
+         * FEAT-09 coverage obligations and regulator returns through one kind door (progress, areas, obligations, measurements, returns)
+         * @description Optional module, off by default in Settings (regulatory.coverage,
+         *     enabled=false); radius results are labelled estimates (is_estimate).
+         *     kind=progress (empty body) reads obligation progress (target,
+         *     reached, forecast, gap, risk) and KPI, or the disabled state while
+         *     the module is off; regulatory view, edit or approve held for all
+         *     regions. kind=areas imports or updates a geo area with population,
+         *     kind=obligations creates or updates a licence coverage obligation,
+         *     kind=measurements records a coverage measurement; regulatory edit
+         *     for all regions, reason required, audited. kind=returns with
+         *     period_label creates the generated regulator return for a period
+         *     from live progress (regulatory edit); kind=returns with id and
+         *     status approved approves it (regulatory approve, second person)
+         *     or status submitted submits it and stores the receipt (regulatory
+         *     edit). A contractors/vendors portal account is refused every kind.
+         */
+        post: operations["coverageAction"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/coverage/obligations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-09 create or update a licence coverage obligation */
-        post: operations["saveCoverageObligation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/coverage/measurements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-09 record a coverage measurement; radius results are labelled estimates */
-        post: operations["saveCoverageMeasurement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/regulatory/returns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-09 create the generated regulator return for a period from live progress */
-        post: operations["createRegulatorReturn"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/regulatory/returns/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** FEAT-09 update a regulator return status to approved (second person) or submitted (stores the receipt) */
-        patch: operations["updateRegulatorReturn"];
         trace?: never;
     };
 }
@@ -189723,116 +189652,40 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getCoverageProgress: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Progress items */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    saveCoverageArea: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Saved area. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Module disabled in Settings. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    saveCoverageObligation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Saved obligation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    saveCoverageMeasurement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Saved measurement with computed population percent. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    createRegulatorReturn: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Generated return with payload snapshot. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    updateRegulatorReturn: {
+    coverageAction: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                kind: "progress" | "areas" | "obligations" | "measurements" | "returns";
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Updated return. */
+            /** @description The kind result (progress items */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The regulatory action is not held for all regions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown coverage kind. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
