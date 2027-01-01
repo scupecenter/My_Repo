@@ -158,9 +158,16 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       : null;
     // Accounting adapters (QuickBooks/Xero) also prove an account read, so
     // the invoice/account entity surface is exercised by the connection test.
-    const accountRead = cfg && probe?.ok && (cfg.provider === "quickbooks" || cfg.provider === "xero")
-      ? await readAccountingEntity(cfg.native, "account", 1, { secret: cfg.secret, authType: cfg.authType }).catch(() => null)
-      : null;
+    let accountRead: Awaited<ReturnType<typeof readAccountingEntity>> | null = null;
+    let accountReadError: string | null = null;
+    if (cfg && probe?.ok && (cfg.provider === "quickbooks" || cfg.provider === "xero")) {
+      try {
+        accountRead = await readAccountingEntity(cfg.native, "account", 1, { secret: cfg.secret, authType: cfg.authType });
+      } catch (e) {
+        accountReadError = e instanceof Error ? e.message : "account read failed";
+        this.log.warn(`erp account_read failed for ${cfg.provider}: ${accountReadError}`);
+      }
+    }
     const fetched = probe && !probe.ok ? null : await this.fetchRaw(false);
     const items = fetched?.items ?? null;
     const mirror = items ? await this.door.doorJ<{ items?: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null }[] }>(Prisma.sql`SELECT erp_items_json() AS j`).catch(() => null) : null;
@@ -174,7 +181,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       checks: [
         ...(probe ? [{ name: `${cfg?.provider ?? "erp"}_probe`, ok: probe.ok, detail: probe.detail }] : []),
         ...((cfg?.provider === "quickbooks" || cfg?.provider === "xero")
-          ? [{ name: "account_read", ok: accountRead !== null, detail: accountRead !== null ? `${accountRead.length} accounts read` : "The account read did not answer as expected." }] : []),
+          ? [{ name: "account_read", ok: accountRead !== null, detail: accountRead !== null ? `${accountRead.length} accounts read` : `The account read did not answer as expected${accountReadError ? `: ${accountReadError}` : ""}.` }] : []),
         { name: "item_read", ok: items !== null, detail: items !== null ? `${items.length} items read` : "The item read did not answer as expected." },
         { name: "company_match", ok: !fetched?.companyMismatch, detail: fetched?.companyMismatch ? "A foreign company row was refused." : "Company matches the configured company." },
       ],

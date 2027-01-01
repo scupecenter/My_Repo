@@ -98,6 +98,8 @@ import {
   pushNativeErpItems, readAccountingEntity,
 } from '../src/integrations/erp-native-client';
 import { connectorTemplate } from '../src/integrations/framework/connector-templates';
+import { ProtectedStorage, type MetaStore, type ObjectStorage } from '../src/documents/storage.service';
+import { Readable } from 'node:stream';
 
 const sealed = JSON.stringify({ client_secret: 'cs-value', refresh_token: 'rt-value' });
 
@@ -182,5 +184,47 @@ describe('connectors69 QuickBooks Online + Xero native adapters', () => {
     expect(mig).toContain("'google_drive'");
     expect(mig).toContain('google_drive_setting()');
     expect(mig).toContain("'quickbooks','xero'");
+  });
+});
+
+describe('connectors69 error handling is explicit, never swallowed', () => {
+  it('storage remove propagates an envelope lookup failure and deletes nothing', async () => {
+    let rawRemoved = false;
+    const raw: ObjectStorage = {
+      driver: 'local',
+      put: async () => undefined,
+      putFile: async () => undefined,
+      get: async () => Readable.from([]),
+      remove: async () => { rawRemoved = true; },
+      putStream: async () => undefined,
+    };
+    const meta = {
+      get: async () => { throw new Error('envelope store unavailable'); },
+      delete: async () => undefined,
+    } as unknown as MetaStore;
+    const store = new ProtectedStorage(raw, meta,
+      { activeId: 'k1', keys: new Map([['k1', Buffer.alloc(32)]]) },
+      null, 'fail_closed', { log: async () => undefined });
+    await expect(store.remove('docs/2027/01/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))
+      .rejects.toThrow('envelope store unavailable');
+    expect(rawRemoved).toBe(false);
+  });
+
+  it('the five repaired sites log or surface the error instead of discarding it', () => {
+    const root = join(__dirname, '..', 'src');
+    const storage = readFileSync(join(root, 'documents', 'storage.service.ts'), 'utf8');
+    expect(storage).toContain('storage envelope lookup failed for replace routing');
+    expect(storage).toContain('storage cleanup after envelope write failure could not remove');
+    expect(storage).toContain('storage envelope lookup failed before remove');
+    const erpSync = readFileSync(join(root, 'erp-sync', 'erp-sync.service.ts'), 'utf8');
+    expect(erpSync).toContain('erp account_read failed for');
+    expect(erpSync).toContain('accountReadError');
+    const client = readFileSync(join(root, 'integrations', 'erp-native-client.ts'), 'utf8');
+    expect(client).toContain('erp item read failed for');
+    for (const src of [storage, erpSync, client]) {
+      expect(src).not.toMatch(/readAccountingEntity\([^)]*\)\.catch/);
+      expect(src).not.toMatch(/this\.meta\.get\(key\)\.catch/);
+      expect(src).not.toMatch(/raw\.remove\(key\)\.catch/);
+    }
   });
 });

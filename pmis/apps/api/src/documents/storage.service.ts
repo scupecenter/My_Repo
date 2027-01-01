@@ -341,7 +341,13 @@ export class ProtectedStorage implements ObjectStorage {
   /** The raw driver for a new object: Drive only when Settings routes documents there. */
   private async rawForNew(replace: boolean, key: string): Promise<ObjectStorage> {
     if (replace) {
-      const existing = await this.meta.get(key).catch(() => null);
+      let existing: Envelope | null;
+      try {
+        existing = await this.meta.get(key);
+      } catch (e) {
+        this.log.error(`storage envelope lookup failed for replace routing (${key}): ${e instanceof Error ? e.message : 'unknown'}`);
+        throw e;
+      }
       if (existing) return this.rawFor(existing.driver);
     }
     if (this.drive && await this.drive.isDestination()) return this.drive;
@@ -401,7 +407,13 @@ export class ProtectedStorage implements ObjectStorage {
     try {
       await this.meta.put(row, replace);
     } catch (e) {
-      if (!replace) await raw.remove(key).catch(() => undefined);
+      if (!replace) {
+        try {
+          await raw.remove(key);
+        } catch (cleanupError) {
+          this.log.warn(`storage cleanup after envelope write failure could not remove ${key}: ${cleanupError instanceof Error ? cleanupError.message : 'unknown'}`);
+        }
+      }
       throw e;
     }
   }
@@ -492,7 +504,13 @@ export class ProtectedStorage implements ObjectStorage {
 
   async remove(key: string): Promise<void> {
     checkKey(key);
-    const row = await this.meta.get(key).catch(() => null);
+    let row: Envelope | null;
+    try {
+      row = await this.meta.get(key);
+    } catch (e) {
+      this.log.error(`storage envelope lookup failed before remove (${key}): ${e instanceof Error ? e.message : 'unknown'}`);
+      throw e;
+    }
     await this.rawFor(row?.driver).remove(key);
     await this.meta.delete(key);
   }

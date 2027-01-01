@@ -25,7 +25,10 @@ import {
   type AccountingEntity,
 } from "../common/erp-native-providers";
 import type { ErpItem } from "../common/erp-providers";
+import { Logger } from "@nestjs/common";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
+
+const log = new Logger("erp-native-client");
 
 const TIMEOUT_MS = 10_000;
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
@@ -265,7 +268,13 @@ async function probeNewProvider(cfg: ErpNativeConfig, baseUrl: string, cred?: Er
 
 async function fetchNewProvider(cfg: ErpNativeConfig, baseUrl: string, maxItems: number, cred?: ErpCredential): Promise<ErpItem[] | null> {
   if (cfg.provider === "quickbooks" || cfg.provider === "xero") {
-    const rows = await readAccountingEntity(cfg, "item", maxItems, cred).catch(() => null);
+    let rows: Awaited<ReturnType<typeof readAccountingEntity>>;
+    try {
+      rows = await readAccountingEntity(cfg, "item", maxItems, cred);
+    } catch (e) {
+      log.warn(`erp item read failed for ${cfg.provider}: ${e instanceof Error ? e.message : "read failed"}`);
+      return null;
+    }
     if (!rows) return null;
     return rows.map((r) => cfg.provider === "quickbooks"
       ? rowToItem({ code: r.Sku ?? r.Name, name: r.Name }, "code", "name")
