@@ -121,11 +121,6 @@ export function erpAuthHeaders(auth: ErpAuth, secret: string | null): Record<str
   return { authorization: `${auth.prefix ?? "Bearer"} ${secret}` };
 }
 
-/** The Bearer header of the ERP REST read (the original reading, kept for the legacy callers). */
-export function erpAuthHeader(token: string): string {
-  return `Bearer ${token}`;
-}
-
 function basePath(baseUrl: string): { host: string; path: string } | null {
   let u: URL;
   try {

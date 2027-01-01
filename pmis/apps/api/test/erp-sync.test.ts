@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthFromConfig, erpAuthHeader, erpAuthHeaders, erpCompanyMismatch, erpConflictPolicy, erpDirection, erpEffectiveMapping, erpFieldPath, erpItemsUrl, erpMappingFromConfig, erpProviderFromConfig, erpPushPath, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems } from '../src/common/erp-providers';
+import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthFromConfig, erpAuthHeaders, erpCompanyMismatch, erpConflictPolicy, erpDirection, erpEffectiveMapping, erpFieldPath, erpItemsUrl, erpMappingFromConfig, erpProviderFromConfig, erpPushPath, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems } from '../src/common/erp-providers';
 import { erpRunSchema } from '../src/erp-sync/erp-sync.schema';
 
 /** FT-34 (migration 12316): the ERP item mirror, off by default, direct activation from Settings. Pure checks, no database, no network. */
@@ -52,7 +52,7 @@ describe('erp sync', () => {
   });
 
   it('the auth header is Bearer of the token', () => {
-    expect(erpAuthHeader('tok')).toBe('Bearer tok');
+    expect(erpAuthHeaders({ type: 'bearer', header: 'Authorization', prefix: 'Bearer' }, 'tok')).toEqual({ authorization: 'Bearer tok' });
   });
 
   it('parses both page shapes and skips non-items', () => {

@@ -46,13 +46,6 @@ export function visitRecord(ref: RecRef, signature: string): void {
   commit({ pins, recent, seen });
 }
 
-export function togglePinRecord(ref: RecRef, signature: string): void {
-  const on = mem.pins.some((p) => p.id === ref.id);
-  if (on) return commit({ ...mem, pins: mem.pins.filter((p) => p.id !== ref.id) });
-  if (mem.pins.length >= PINNED_RECORDS_MAX) return;
-  commit({ ...mem, pins: [...mem.pins, ref], seen: { ...mem.seen, [ref.id]: mem.seen[ref.id] ?? signature } });
-}
-
 /**
  * ENG pin item 2: the pin itself lives in the profile (pin list, key rec.site.<id>) so it follows the person to every device; this keeps the browser's copy
  * (name, path and what the person last saw, for the changed dot) in step. Idempotent: pinned or not, whatever it was.
@@ -61,6 +54,7 @@ export function setRecordPinned(ref: RecRef, signature: string, on: boolean): vo
   const has = mem.pins.some((p) => p.id === ref.id);
   if (on === has) return;
   if (!on) return commit({ ...mem, pins: mem.pins.filter((p) => p.id !== ref.id) });
+  if (mem.pins.length >= PINNED_RECORDS_MAX) return;
   commit({ ...mem, pins: [...mem.pins, ref], seen: { ...mem.seen, [ref.id]: mem.seen[ref.id] ?? signature } });
 }
 
