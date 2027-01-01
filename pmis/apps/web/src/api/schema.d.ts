@@ -3980,8 +3980,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
-         * @description Unified activation framework (points 11-12). System Admin. Runs Test Connection with the provider protocol plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
+         * Run the Smoke Test Gate (recorded verdict, real test, scopes, expiry, webhook) without enabling
+         * @description Unified activation framework (points 11-12). System Admin. The one Smoke Test Gate door: template completeness plus Test Connection with the provider protocol, recorded with the config hash it proved (activation requires a pass), plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
          */
         post: operations["smokeTestIntegrationConnection"];
         delete?: never;
@@ -4084,26 +4084,6 @@ export interface paths {
          * @description 0.15.99999. System Admin. Creates the connection with template defaults merged under the entered config.
          */
         post: operations["applyConnectorTemplate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/integrations/connections/{key}/smoke": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Run the Smoke Test Gate (reason, audited)
-         * @description 0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass.
-         */
-        post: operations["runConnectorSmokeGate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -58056,6 +58036,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/gitlab/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The GitLab webhook (public, token-verified deliveries only)
+         * @description Connectors69 row 51. Public, no session. GitLab (cloud or self-hosted, configured in Settings > Integrations > Connections from the gitlab template, OFF by default) sends the sealed shared secret in X-Gitlab-Token; an unconfigured or disabled connection answers 200 ignored, a bad token answers 401. A verified delivery is recorded once per X-Gitlab-Event-UUID. Nothing is written back to GitLab.
+         */
+        post: operations["gitlabWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -97092,40 +97092,6 @@ export interface operations {
         };
     };
     applyConnectorTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The result. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    runConnectorSmokeGate: {
         parameters: {
             query?: never;
             header?: never;
@@ -189617,6 +189583,39 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    gitlabWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Gitlab-Event"?: string;
+                "X-Gitlab-Event-UUID"?: string;
+                "X-Gitlab-Token"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Processed or ignored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

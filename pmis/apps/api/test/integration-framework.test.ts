@@ -761,10 +761,11 @@ describe('integration framework doors (9991, database)', () => {
     const templates = await api.call('get', '/settings/integrations/connections/templates');
     expect(templates.status).toBe(200);
     // INT-06: ServiceNow + Zendesk ITSM templates join the catalogue; union with
-    // main's kms_hsm template (package 39): 20 + 2 + 1 = 23.
-    expect(templates.body.items).toHaveLength(23);
+    // main's kms_hsm template (package 39): 20 + 2 + 1 = 23. Connectors69
+    // rows 51+60 add the gitlab and gis_server templates: 23 + 2 = 25.
+    expect(templates.body.items).toHaveLength(25);
     expect(templates.body.items.map((t: { key: string }) => t.key)).toEqual(
-      expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm']));
+      expect.arrayContaining(['servicenow', 'zendesk', 'kms_hsm', 'gitlab', 'gis_server']));
     expect(templates.body.activation_templates).toHaveLength(14);
     // The gate refuses to save a brand-new template connection as enabled.
     const gated = await api.call('put', '/settings/integrations/connections', {
@@ -785,6 +786,11 @@ describe('integration framework doors (9991, database)', () => {
     expect(smoke.status).toBe(200);
     expect(smoke.body.passed).toBe(true);
     expect(smoke.body.test.status).toBe('ok');
+    // Connectors69 (#4648): the one smoke-test door also records the gate
+    // verdict (the retired duplicate smoke door's function), so the stored
+    // smoke_status is passed on this exact configuration.
+    expect(smoke.body.recorded.ok).toBe(true);
+    expect(smoke.body.connection.smoke_status).toBe('passed');
     const enabled = await api.call('post', `/settings/integrations/connections/${akey}/activation`, { reason });
     expect(enabled.status).toBe(200);
     expect(enabled.body).toMatchObject({ key: akey, enabled: true, effective: 'immediate' });

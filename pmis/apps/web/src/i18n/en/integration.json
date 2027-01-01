@@ -334,6 +334,11 @@
     "opt_interval": "Every N hours",
     "opt_anytime": "Anytime",
     "opt_offhours": "Off hours",
+    "gitlab_title": "GitLab (inbound webhooks)",
+    "gitlab_hint": "Cloud or self-hosted base URL; the sealed secret is verified against X-Gitlab-Token on every delivery. Off until enabled.",
+    "gis_title": "GIS server (WMS/WFS/ArcGIS)",
+    "gis_hint": "Base URL and protocol (WMS, WFS or ArcGIS); the token is optional and sealed. Layers are fetched live from the provider.",
+    "gis_layers": "Fetch layers",
     "opt_in": "Inbound",
     "opt_out": "Outbound",
     "opt_both": "Both"

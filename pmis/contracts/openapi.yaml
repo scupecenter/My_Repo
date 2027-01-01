@@ -5503,9 +5503,9 @@ paths:
     post:
       tags: [settings]
       operationId: smokeTestIntegrationConnection
-      summary: Run the Smoke Test Gate (real test, scopes, expiry, webhook) without enabling
+      summary: Run the Smoke Test Gate (recorded verdict, real test, scopes, expiry, webhook) without enabling
       description: |
-        Unified activation framework (points 11-12). System Admin. Runs Test Connection with the provider protocol plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
+        Unified activation framework (points 11-12). System Admin. The one Smoke Test Gate door: template completeness plus Test Connection with the provider protocol, recorded with the config hash it proved (activation requires a pass), plus automatic scope/permission, expiry and webhook-subscription checks; a due subscription renews automatically when auto-renew is on. `reason` 3 to 1000 characters.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -5647,30 +5647,6 @@ paths:
       summary: Apply a connector template (disabled until the smoke gate passes)
       description: |
         0.15.99999. System Admin. Creates the connection with template defaults merged under the entered config.
-      parameters:
-      - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, additionalProperties: true}
-      responses:
-        '200':
-          description: The result.
-          content:
-            application/json:
-              schema: {type: object, additionalProperties: true}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
-        '404': {$ref: '#/components/responses/NotFound'}
-        '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/integrations/connections/{key}/smoke:
-    post:
-      tags: [settings]
-      operationId: runConnectorSmokeGate
-      summary: Run the Smoke Test Gate (reason, audited)
-      description: |
-        0.15.99999. System Admin. Template completeness plus the real connection test; activation requires a pass.
       parameters:
       - {name: key, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{1,60}$'}}
       requestBody:
@@ -76728,6 +76704,29 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /integrations/gitlab/webhook:
+    post:
+      tags: [integrations]
+      operationId: gitlabWebhook
+      summary: The GitLab webhook (public, token-verified deliveries only)
+      description: |
+        Connectors69 row 51. Public, no session. GitLab (cloud or self-hosted, configured in Settings > Integrations > Connections from the gitlab template, OFF by default) sends the sealed shared secret in X-Gitlab-Token; an unconfigured or disabled connection answers 200 ignored, a bad token answers 401. A verified delivery is recorded once per X-Gitlab-Event-UUID. Nothing is written back to GitLab.
+      parameters:
+      - {name: X-Gitlab-Event, in: header, required: false, schema: {type: string}}
+      - {name: X-Gitlab-Event-UUID, in: header, required: false, schema: {type: string}}
+      - {name: X-Gitlab-Token, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed or ignored.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
 components:
   securitySchemes:
     cookieAuth:

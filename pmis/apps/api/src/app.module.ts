@@ -241,6 +241,7 @@ import { M365FilesService } from './integrations/m365-files.service'; // 99966 s
 import { IntegrationOAuthCallbackController } from './integrations/framework/integration-framework.controller'; // 9991 (own line)
 import { IntegrationFrameworkService } from './integrations/framework/integration-framework.service'; // 9991 (own line)
 import { GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
+import { GitlabController } from './integrations/gitlab.controller'; // connectors69 row 51 (GitLab inbound, own line)
 import { OutboundService } from './integrations/outbound.service';
 import { SelfHealingService } from './integrations/self-healing/self-healing.service'; // 12702 (own line)
 import { FeedbackController } from './integrations/self-healing/feedback.controller'; // 12702 (own line)
@@ -640,6 +641,7 @@ GuestAccessController,
       // 0.15.433 (own line)
       // 0.15.475 (own line)
       GithubController, // FT-14 (4263: GitHub inbound, own line)
+      GitlabController, // connectors69 row 51 (GitLab inbound, own line)
       SsoAuthController, SamlProvidersController, // 9632 SSO + 9633 identity (own line); settings doors via SETTINGS_CONTROLLERS
       ErpOpsController, // 0.15.9569 (own line)
       ErpFeedController, // 0.15.9569 (own line)
