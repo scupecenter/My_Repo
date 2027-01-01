@@ -264,6 +264,7 @@
       tags: [pmo-finance]
       operationId: getPmoFinancePaymentMilestones
       summary: Milestones (/pmo-finance/payment-milestones)
+      description: "Lists PMO finance payment milestones with their amounts, due state and progress."
       responses:
         '200': {description: OK., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -275,6 +276,7 @@
       tags: [pmo-finance]
       operationId: postPmoFinancePaymentMilestonesNodeidAction
       summary: Milestone (/pmo-finance/payment-milestones/{nodeId}/{action})
+      description: "Applies the named action to one payment milestone node and returns the milestone in its new state."
       parameters:
         - name: nodeId
           in: path

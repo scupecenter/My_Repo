@@ -1,5 +1,5 @@
 # Tables allowed without row-level security (tools/check-rls.mjs), one per line, reason after " # ".
-# CORE-14 (migration 202612312420) closed the last 73 grant-closed tables with ENABLE + FORCE
+# CORE-14 (migration 202612312350) closed the last 73 grant-closed tables with ENABLE + FORCE
 # ROW LEVEL SECURITY and owner / admin-job / catalogue policies, so this list is empty: every
 # table must have RLS enabled and forced. Adding a line here again needs a recorded reason and
 # a matching grant closure; the CI count core14_rls_open_count() must stay 0 with no exclusions.

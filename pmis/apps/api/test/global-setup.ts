@@ -231,7 +231,11 @@ async function setupInner(): Promise<() => Promise<void>> {
   templateName = `${dbName}_tpl`;
   // The second database holds exactly one System Admin, for the last-admin rule (the shared one has several).
   const solo = `${dbName}_solo`;
+  const alertrules = `${dbName}_alertrules`;
   const main = await buildDatabase(adminUrl, dbName, appPassword);
+  const alertrulesDb = await buildDatabase(adminUrl, alertrules, appPassword);
+  process.env.TEST_DATABASE_URL_ALERTRULES = alertrulesDb.appUrl;
+  process.env.TEST_SUPER_URL_ALERTRULES = alertrulesDb.superUrl;
   const one = await buildDatabase(adminUrl, solo, appPassword);
   // The third database is for suites that change shared calculation settings (SLA versions, the default calendar): they must not touch what the other suites compute.
   const calc = `${dbName}_calc`;
@@ -548,6 +552,7 @@ process.env.TEST_DATABASE_URL_PWRESET = pwresetDb.appUrl;
     await a.connect();
     await a.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${solo} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${alertrules} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${calc} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${calc2} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${dash} WITH (FORCE)`);

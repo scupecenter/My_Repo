@@ -357,7 +357,7 @@ CREATE OR REPLACE FUNCTION public.core14_rls_sweep() RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $core14$
 DECLARE
   r record;
-  pol record;
+  pol_rec record;
   owner_roles text;
   app_roles text;
   cls text;
@@ -366,7 +366,7 @@ DECLARE
 BEGIN
   SELECT string_agg(quote_ident(rolname), ', ') INTO owner_roles
     FROM pg_roles WHERE rolname IN
-      ('sham_definer', 'pmis_definer', 'sham_identity_owner',
+      ('sham_definer', 'sham_identity_owner',
        'sham_reset_owner', 'sham_migrator');
   SELECT string_agg(quote_ident(rolname), ', ') INTO app_roles
     FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app');
@@ -408,17 +408,20 @@ BEGIN
       WHEN has_user_id THEN 'owner'
       ELSE 'admin_job' END;
     IF owner_roles IS NOT NULL THEN
-      -- A pre-existing unconditional definer policy on a table being closed
-      -- would OR-bypass the guarded policy below; remove it so the actor/job
-      -- guard is the only definer path on these tables.
-      FOR pol IN
+      -- A pre-existing unconditional policy on a table being closed (any
+      -- role: definer, app or PUBLIC) would OR-bypass the guarded policies
+      -- below once RLS is forced; remove it so the actor/job/scope guards
+      -- are the only paths on these tables.
+      FOR pol_rec IN
         SELECT polname FROM pg_policy
          WHERE polrelid = ('public.' || quote_ident(r.relname))::regclass
-           AND polname LIKE '%\_definer' AND polname <> 'core14_definer'
+           AND polname <> 'core14_definer'
+           AND polname NOT LIKE 'core14\_%'
+           AND polname <> 'rls_seed_write'
            AND (pg_get_expr(polqual, polrelid) = 'true'
                 OR pg_get_expr(polwithcheck, polrelid) = 'true')
       LOOP
-        EXECUTE format('DROP POLICY %I ON public.%I', pol.polname, r.relname);
+        EXECUTE format('DROP POLICY %I ON public.%I', pol_rec.polname, r.relname);
       END LOOP;
       EXECUTE format('DROP POLICY IF EXISTS core14_definer ON public.%I', r.relname);
       EXECUTE format('CREATE POLICY core14_definer ON public.%I FOR ALL TO %s '
@@ -460,8 +463,9 @@ BEGIN
   END LOOP;
 
   FOR r IN
-    SELECT c.relname, pol.polname,
-           pg_get_expr(pol.polqual, pol.polrelid) AS qual,
+    SELECT c.relname, pp.polname, pp.polcmd,
+           pg_get_expr(pp.polqual, pp.polrelid) AS qual,
+           pg_get_expr(pp.polwithcheck, pp.polrelid) AS with_check,
            EXISTS (SELECT 1 FROM information_schema.columns col
                     WHERE col.table_schema = 'public' AND col.table_name = c.relname
                       AND col.column_name = 'region_id' AND col.data_type = 'integer') AS has_region,
@@ -476,14 +480,15 @@ BEGIN
                       AND col.column_name IN ('party_id', 'external_party_id')) AS has_party
       FROM pg_class c
       JOIN pg_namespace ns ON ns.oid = c.relnamespace AND ns.nspname = 'public'
-      JOIN pg_policy pol ON pol.polrelid = c.oid AND pol.polcmd IN ('r', '*')
+      JOIN pg_policy pp ON pp.polrelid = c.oid AND pp.polcmd IN ('r', '*', 'a', 'w')
      WHERE c.relkind IN ('r', 'p')
-       AND (pg_get_expr(pol.polqual, pol.polrelid) = 'true'
-            OR pg_get_expr(pol.polqual, pol.polrelid) ~ 'app_actor\(\) IS NOT NULL')
-       AND pol.polname NOT LIKE 'core14_%'
-       AND pol.polname NOT LIKE '%_definer'
-       AND pol.polname <> 'rls_seed_write'
-     ORDER BY c.relname, pol.polname
+       AND (pg_get_expr(pp.polqual, pp.polrelid) = 'true'
+            OR pg_get_expr(pp.polwithcheck, pp.polrelid) = 'true'
+            OR pg_get_expr(pp.polqual, pp.polrelid) ~ 'app_actor\(\) IS NOT NULL')
+       AND pp.polname NOT LIKE 'core14_%'
+       AND pp.polname NOT LIKE '%_definer'
+       AND pp.polname <> 'rls_seed_write'
+     ORDER BY c.relname, pp.polname
   LOOP
     cls := CASE
       WHEN r.relname ~ '(catalogue|registry|settings|lookup|reference|kinds|types|templates|config|cat_)'
@@ -498,17 +503,30 @@ BEGIN
               || CASE WHEN r.has_party THEN '; party column present, signed-in read kept' ELSE '' END)
       ON CONFLICT (tbl) DO NOTHING;
     END IF;
-    IF r.qual = 'true' AND (r.has_region OR r.has_site) THEN
-      pred := CASE WHEN r.has_region THEN
+    IF (r.qual = 'true' OR r.with_check = 'true') AND (r.has_region OR r.has_site) THEN
+      pred := '(public.app_ctx_user() IS NOT NULL OR public.app_is_system_job() '
+           || 'OR public.app_is_seeding()) AND ' || CASE WHEN r.has_region THEN
         '(region_id IS NULL OR public.app_ctx_rset() @> ARRAY[-1] '
-        'OR region_id = ANY (public.app_ctx_rset()))'
+        'OR region_id = ANY (public.app_ctx_rset()) '
+        'OR public.app_is_system_job() OR public.app_is_seeding())'
       ELSE
         '(site_id IS NULL OR public.app_ctx_rset() @> ARRAY[-1] '
         'OR EXISTS (SELECT 1 FROM public.sites s WHERE s.id = site_id '
-        'AND (s.region_id IS NULL OR s.region_id = ANY (public.app_ctx_rset()))))'
+        'AND (s.region_id IS NULL OR s.region_id = ANY (public.app_ctx_rset()))) '
+        'OR public.app_is_system_job() OR public.app_is_seeding())'
       END;
-      EXECUTE format('ALTER POLICY %I ON public.%I USING (%s)',
-                     r.polname, r.relname, pred);
+      -- Rewrite whichever side was unconditional: a WITH CHECK (true)
+      -- write policy (pmo_contracts FOR ALL) must not survive the USING fix.
+      IF r.qual = 'true' AND r.with_check = 'true' THEN
+        EXECUTE format('ALTER POLICY %I ON public.%I USING (%s) WITH CHECK (%s)',
+                       r.polname, r.relname, pred, pred);
+      ELSIF r.qual = 'true' THEN
+        EXECUTE format('ALTER POLICY %I ON public.%I USING (%s)',
+                       r.polname, r.relname, pred);
+      ELSE
+        EXECUTE format('ALTER POLICY %I ON public.%I WITH CHECK (%s)',
+                       r.polname, r.relname, pred);
+      END IF;
     END IF;
   END LOOP;
 END

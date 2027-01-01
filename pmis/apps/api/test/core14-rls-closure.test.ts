@@ -62,7 +62,7 @@ describe('CORE-14 RLS closure', () => {
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll } from 'vitest';
-import { beginAs, startApp, superDb } from './helpers';
+import { beginAs, makeUser, startApp, superDb } from './helpers';
 import { type Actor, plainAdmin } from './wf-helpers';
 let execApp: NestExpressApplication; let execDb: PgClient; let execAdmin: Actor;
 beforeAll(async () => { execApp = await startApp(); execDb = await superDb(); execAdmin = await plainAdmin(execApp, execDb); });
@@ -119,4 +119,80 @@ describe('CORE-14 execution proof as sham_app', () => {
     } finally { await execDb.query('ROLLBACK'); }
   });
 
+  it('ordinary actor: no audit/session-other read, own session + catalogue read, write refused; anon: nothing', async () => {
+    const ordinary = await makeUser(execDb, { status: 'active' });
+    const other = await makeUser(execDb, { status: 'active' });
+    await execDb.query('BEGIN');
+    try {
+      // Seed rows as the superuser: one session per user, one department.
+      for (const u of [ordinary.id, other.id]) {
+        await execDb.query(
+          `INSERT INTO public.user_sessions (token_hash, user_id, auth_method, csrf_token, expires_at)
+           VALUES ($1, $2, 'local', 'core14-test', now() + interval '1 day')`,
+          [`core14-${u}`.padEnd(64, '0').slice(0, 64), u]);
+      }
+      const dept = (await execDb.query(
+        `INSERT INTO public.departments (code, name_en) VALUES ($1, 'CORE-14 dept') RETURNING id`,
+        [`CORE14_${Date.now().toString(36).toUpperCase()}`.slice(0, 20)])).rows[0].id;
+      const count = async (sqlText: string, params: unknown[] = []) =>
+        asApp(async () => (await execDb.query(sqlText, params)).rows[0].n as number);
+      // Ordinary actor (active, no assignment): admin_job tables stay shut,
+      // the other user's session row is invisible (IDOR differential),
+      // own session and the catalogue department are readable.
+      await beginAs(execDb, ordinary.id, {});
+      expect(await count(`SELECT count(*)::int AS n FROM public.audit_log`)).toBe(0);
+      expect(await count(`SELECT count(*)::int AS n FROM public.system_log`)).toBe(0);
+      expect(await count(
+        `SELECT count(*)::int AS n FROM public.external_party_contracts`)).toBe(0);
+      expect(await count(
+        `SELECT count(*)::int AS n FROM public.outbound_destinations`)).toBe(0);
+      expect(await count(
+        `SELECT count(*)::int AS n FROM public.user_sessions WHERE user_id = $1`,
+        [other.id])).toBe(0);
+      expect(await count(
+        `SELECT count(*)::int AS n FROM public.user_sessions WHERE user_id = $1`,
+        [ordinary.id])).toBe(1);
+      expect(await count(
+        `SELECT count(*)::int AS n FROM public.departments WHERE id = $1`, [dept])).toBe(1);
+      // No app write policy on the closed tables: direct writes are refused.
+      await expectRefused(
+        () => execDb.query(
+          `INSERT INTO public.audit_log (action, entity_type) VALUES ('core14', 'test')`),
+        /permission denied|row-level security/i);
+      await expectRefused(
+        () => execDb.query(
+          `UPDATE public.user_sessions SET csrf_token = 'x' WHERE user_id = $1`, [other.id]),
+        /permission denied|row-level security/i);
+      // Anonymous (no signed context): catalogue and owner rows shut too.
+      await beginAs(execDb, null, {});
+      expect(await count(
+        `SELECT count(*)::int AS n FROM public.departments WHERE id = $1`, [dept])).toBe(0);
+      expect(await count(`SELECT count(*)::int AS n FROM public.user_sessions`)).toBe(0);
+      expect(await count(`SELECT count(*)::int AS n FROM public.guest_accounts`)).toBe(0);
+    } finally { await execDb.query('ROLLBACK'); }
+  });
+
+  it('the 39 formerly open tables are FORCE RLS with no true policy', async () => {
+    const tables = ['alert_rule_fires', 'alert_rule_runs', 'alert_rules', 'audit_log',
+      'auth_passkey', 'auth_passkey_challenge', 'company_score_adjustments',
+      'company_score_config', 'company_score_custom', 'contractor_rules', 'departments',
+      'dlp_versions', 'document_site_overrides', 'entity_column_locks', 'entity_locks',
+      'external_party_contracts', 'external_party_type_map', 'external_team_specializations',
+      'guest_accounts', 'master_columns', 'nav_item_catalogue', 'outbound_deliveries',
+      'outbound_destinations', 'register_column_locks', 'register_links',
+      'register_record_locks', 'register_table_links', 'system_log', 'team_scope_match',
+      'team_scope_match_groups', 'team_scope_match_meta', 'team_scope_match_scopes',
+      'team_specializations', 'template_parts', 'template_task_fields', 'template_task_rules',
+      'ui_assets', 'user_sessions', 'workflow_version_archive'];
+    const open = await execDb.query(
+      `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relname = ANY($1)
+          AND NOT (c.relrowsecurity AND c.relforcerowsecurity)`, [tables]);
+    expect(open.rows).toEqual([]);
+    const truePols = await execDb.query(
+      `SELECT tablename, policyname FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = ANY($1)
+          AND (qual = 'true' OR with_check = 'true')`, [tables]);
+    expect(truePols.rows).toEqual([]);
+  });
 });

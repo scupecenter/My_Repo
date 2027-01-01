@@ -205,18 +205,16 @@ export class EntityRelatedService implements OnModuleInit {
     }
     const { paths, truncated } = buildImpactPaths(start, adjacency, depth);
     const regs = [...registers];
-    const triggers: ImpactTrigger[] = regs.length ? await this.db.tx.$queryRaw<ImpactTrigger[]>`
-      SELECT t.id::text AS id, t.register_key, t.field_code, k.target_register, t.source_field, t.target_field, t.enabled
-      FROM link_triggers t JOIN register_links k ON k.register_key = t.register_key AND k.field_code = t.field_code AND k.is_active
-      WHERE t.register_key = ANY(${regs}::text[]) OR k.target_register = ANY(${regs}::text[])` : [];
+    const impact = regs.length
+      ? (await this.db.tx.$queryRaw<{ j: { triggers: ImpactTrigger[]; flows: (ImpactFlow & { link_trigger_ids: string[] })[] } }[]>`
+          SELECT automation_impact_json(${regs}::text[], ${[] as string[]}::text[]) AS j`)[0]!.j
+      : { triggers: [] as ImpactTrigger[], flows: [] as (ImpactFlow & { link_trigger_ids: string[] })[] };
+    const triggers: ImpactTrigger[] = impact.triggers;
     const trig = affectedTriggers(registers, triggers);
-    const flowRows = regs.length ? await this.db.tx.$queryRaw<(ImpactFlow & { link_trigger_ids: string[] })[]>`
-      SELECT f.id::text AS id, f.code, f.enabled, f.trigger ->> 'register_key' AS trigger_register_key,
-        coalesce((SELECT jsonb_agg(a ->> 'type') FROM jsonb_array_elements(f.actions) a), '[]'::jsonb) AS action_types,
-        coalesce((SELECT jsonb_agg(a ->> 'link_trigger_id') FROM jsonb_array_elements(f.actions) a WHERE a ->> 'link_trigger_id' IS NOT NULL), '[]'::jsonb) AS link_trigger_ids
-      FROM automation_flows f
-      WHERE f.trigger ->> 'register_key' = ANY(${regs}::text[])
-         OR EXISTS (SELECT 1 FROM jsonb_array_elements(f.actions) a WHERE a ->> 'link_trigger_id' = ANY(${trig.map((t) => t.id)}::text[]))` : [];
+    const flowRows = regs.length
+      ? (await this.db.tx.$queryRaw<{ j: { triggers: ImpactTrigger[]; flows: (ImpactFlow & { link_trigger_ids: string[] })[] } }[]>`
+          SELECT automation_impact_json(${regs}::text[], ${trig.map((t) => t.id)}::text[]) AS j`)[0]!.j.flows
+      : [];
     const flows = affectedFlows(registers, new Set(trig.map((t) => t.id)), flowRows);
     return {
       kind, id, depth, truncated,
