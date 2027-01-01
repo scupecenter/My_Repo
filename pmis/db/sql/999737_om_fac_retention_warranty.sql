@@ -1696,7 +1696,7 @@ BEGIN
               || '% of its resolution target.',
             '/om/tickets', NULL, t.region_id, 'om', 'none', NULL);
           notified := notified + cardinality(ids);
-        EXCEPTION WHEN OTHERS THEN NULL;
+        EXCEPTION WHEN OTHERS THEN RAISE WARNING '[p1] swallowed SQL error: %', SQLERRM;
         END;
         UPDATE public.escalation_events SET notified_user_ids = ids WHERE id = ev;
       END IF;
