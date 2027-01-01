@@ -74,7 +74,7 @@ export function useTablePrefs(screen: string, defs: ColDef[]) {
   const push = (p: Prefs) => {
     if (!kept) return;
     if (pushTimer.current) clearTimeout(pushTimer.current);
-    pushTimer.current = setTimeout(() => { void putScreenLayout(screen, p as unknown as ScreenLayout).catch(() => undefined); }, 600);
+    pushTimer.current = setTimeout(() => { void putScreenLayout(screen, p as unknown as ScreenLayout).catch((err) => { console.warn('TableKit.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); }, 600);
   };
   // first use on a new build: a layout only this browser has moves to the server once
   const seeded = useRef(false);
