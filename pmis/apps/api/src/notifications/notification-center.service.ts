@@ -154,10 +154,10 @@ export class NotificationCenterService {
     }
     const pushProviders = await this.db.tx.$queryRaw<{ v: Record<string, { enabled?: boolean; secret_enc?: string }> | null }[]>(
       Prisma.sql`SELECT (SELECT value FROM settings WHERE key = 'push.providers') AS v`,
-    ).catch(() => []);
+    ).catch((err: unknown) => { console.warn('[p1] swallowed error in notification-center.service.ts:', err instanceof Error ? err.name : 'unknown'); return []; });
     const mobile = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null; t: Record<string, { ok?: boolean; matches?: boolean }> | null }[]>(
       Prisma.sql`SELECT (SELECT value FROM settings WHERE key = 'mobile.features') AS v, mobile_push_test_state() AS t`,
-    ).catch(() => []);
+    ).catch((err: unknown) => { console.warn('[p1] swallowed error in notification-center.service.ts:', err instanceof Error ? err.name : 'unknown'); return []; });
     const mf = mobile[0]?.v ?? {}; const mt = mobile[0]?.t ?? {};
     const mobileOn = (["apns", "fcm"] as const).some((p) =>
       mf[`push_${p}_enabled`] === true && mt[p]?.ok === true && mt[p]?.matches === true);

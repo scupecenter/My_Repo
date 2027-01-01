@@ -179,7 +179,7 @@ export class MobilePushService implements OnApplicationBootstrap, OnModuleDestro
         catch { this.log.warn('the stored FCM key does not unseal; FCM stays off'); }
       }
       const testRows = await tx.$queryRaw<{ r: { apns?: { matches?: boolean; ok?: boolean }; fcm?: { matches?: boolean; ok?: boolean } } }[]>(
-        Prisma.sql`SELECT mobile_push_test_state() AS r`).catch(() => []);
+        Prisma.sql`SELECT mobile_push_test_state() AS r`).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in mobile-push.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return []; });
       const t = testRows[0]?.r;
       return { cfg: cfgRows[0]!.r, apnsKey, fcmAccount,
         testOk: { apns: t?.apns?.ok === true && t?.apns?.matches === true,

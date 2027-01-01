@@ -1333,7 +1333,7 @@ export class ConnectMobileService {
       if (res.devices > 0 && (res.sent > 0 || res.failed > 0)) {
         await this.call<Record<string, unknown>>(
           Prisma.sql`SELECT mobile_push_record_test(${provider}::text, ${res.sent > 0 && res.failed === 0}::boolean, ${'Test Connection from Settings'}::text) AS r`)
-          .catch(() => null);
+          .catch((err: unknown) => { console.warn('[p1] swallowed error in connect-mobile.service.ts:', err instanceof Error ? err.name : 'unknown'); return null; });
       }
     }
     const sent = out.apns.sent + out.fcm.sent;

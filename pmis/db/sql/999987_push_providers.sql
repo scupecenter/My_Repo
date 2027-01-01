@@ -58,7 +58,7 @@ BEGIN
       jsonb_build_object('event_name','push.delivered','record_id',p_sub::text,
         'subject_id',p_sub::text,'subscription_id',p_sub::text),
       'push.delivered:'||p_provider||':'||p_sub::text||':'||coalesce(p_up_to::text,''));
-  EXCEPTION WHEN OTHERS THEN NULL;
+  EXCEPTION WHEN OTHERS THEN RAISE WARNING '[p1] swallowed SQL error: %', SQLERRM;
   END;
 END $$;
 
