@@ -71,14 +71,22 @@ export class SiteHealthService {
     return this.sites.saveSiteHealthWeights(b, version);
   }
 
-  // FEAT-09 coverage obligations (optional from Settings)
-  coverageProgress() { return this.sites.coverageProgress(); }
-  coverageAreaSave(raw: unknown) { return this.sites.coverageAreaSave(raw); }
-  coverageObligationSave(raw: unknown) { return this.sites.coverageObligationSave(raw); }
-  coverageMeasurementSave(raw: unknown) { return this.sites.coverageMeasurementSave(raw); }
-  regulatorReturnGenerate(raw: unknown) { return this.sites.regulatorReturnGenerate(raw); }
-  regulatorReturnTransition(id: string, action: string, raw: unknown) {
-    return this.sites.regulatorReturnTransition(id, action, raw);
+  // FEAT-09 coverage obligations (optional from Settings). V14-02: the
+  // caller is carried through so SitesService proves the regulatory
+  // action for all regions before any door; the database repeats it.
+  coverageProgress(auth: AuthContext) { return this.sites.coverageProgress(auth); }
+  coverageAreaSave(auth: AuthContext, raw: unknown) { return this.sites.coverageAreaSave(auth, raw); }
+  coverageObligationSave(auth: AuthContext, raw: unknown) {
+    return this.sites.coverageObligationSave(auth, raw);
+  }
+  coverageMeasurementSave(auth: AuthContext, raw: unknown) {
+    return this.sites.coverageMeasurementSave(auth, raw);
+  }
+  regulatorReturnGenerate(auth: AuthContext, raw: unknown) {
+    return this.sites.regulatorReturnGenerate(auth, raw);
+  }
+  regulatorReturnTransition(auth: AuthContext, id: string, action: string, raw: unknown) {
+    return this.sites.regulatorReturnTransition(auth, id, action, raw);
   }
 
 }

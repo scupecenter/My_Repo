@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, startApp, superDb } from './helpers';
-import { plainAdmin, type Actor } from './wf-helpers';
+import { actor, plainAdmin, type Actor } from './wf-helpers';
 import { forecastPct, gapPct, isEstimate, populationCoveredPct }
   from '../src/dashboard/coverage-obligations';
 
@@ -94,6 +94,117 @@ describe('FEAT-09 under sham_app', () => {
       expect(row.default_value.estimate_label_required).toBe(true);
       expect(row.screen).toBe('/settings/regulatory/coverage');
       expect(row.owner_door).toBe('admin_save_setting');
+      await db.query('RESET ROLE');
+    } finally { await db.query('ROLLBACK'); }
+  });
+});
+
+describe('V14-02 FEAT-09 authorization (IDOR differential)', () => {
+  it('ordinary, region-limited and contractor actors are refused; all-regions regulatory manager, approver and signed job pass', async () => {
+    const ordinary = await actor(app, db, { level: 'view', regions: [1], modules: ['sites'], grants: [] });
+    const regional = await actor(app, db, { regions: [1], modules: ['regulatory'],
+      grants: [['regulatory', 'view'], ['regulatory', 'edit'], ['regulatory', 'approve']] });
+    const manager = await actor(app, db, { regions: null, modules: ['regulatory'],
+      grants: [['regulatory', 'view'], ['regulatory', 'edit']] });
+    const approver = await actor(app, db, { regions: null, modules: ['regulatory'],
+      grants: [['regulatory', 'view'], ['regulatory', 'approve']] });
+    const contractor = await actor(app, db, { regions: null, modules: null,
+      grants: [['regulatory', 'view'], ['regulatory', 'edit'], ['regulatory', 'approve']] });
+    const party = (await db.query(
+      `INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`,
+      [`V14-02 Coverage Co ${Date.now()}`])).rows[0].id as string;
+    await db.query('INSERT INTO external_portal_members (user_id, party_id) VALUES ($1, $2)',
+      [contractor.user.id, party]);
+
+    // HTTP layer while the optional module is off: authorization answers
+    // first (403), the authorized manager reaches the disabled state.
+    for (const who of [ordinary, regional, contractor]) {
+      expect((await who.api.call('get', '/coverage/progress')).status).toBe(403);
+      expect((await who.api.call('post', '/coverage/areas',
+        { reason: 'v14 area', code: 'V1402-NO', name_en: 'No', population: 1 })).status).toBe(403);
+      expect((await who.api.call('post', '/regulatory/returns/generate',
+        { reason: 'v14 return', period_label: '2027-Q2' })).status).toBe(403);
+    }
+    const mgrProgress = await manager.api.call('get', '/coverage/progress');
+    expect(mgrProgress.status).toBe(200);
+    expect((mgrProgress.body as { enabled: boolean }).enabled).toBe(false);
+    expect((await manager.api.call('post', '/coverage/areas',
+      { reason: 'v14 area disabled', code: 'V1402-OFF', name_en: 'Off', population: 1 })).status)
+      .toBe(422);
+
+    // DB doors under sham_app with the module enabled inside the transaction.
+    await db.query('BEGIN');
+    try {
+      await db.query(`UPDATE settings SET value = value || '{"enabled": true}'::jsonb
+        WHERE key = 'regulatory.coverage'`);
+      const refused = async (sql: string, params: unknown[], pattern: RegExp) => {
+        await db.query('SAVEPOINT v1402_refused');
+        await expect(db.query(sql, params)).rejects.toThrow(pattern);
+        await db.query('ROLLBACK TO SAVEPOINT v1402_refused');
+      };
+      await beginAs(db, manager.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      const area = (await db.query('SELECT public.coverage_area_save($1::jsonb, $2) AS j',
+        [JSON.stringify({ code: `V1402-${Date.now()}`, name_en: 'V14 area', population: 1000 }),
+         'v14 manager area'])).rows[0].j;
+      await db.query('SELECT public.coverage_obligation_save($1::jsonb, $2) AS j',
+        [JSON.stringify({ area_id: area.id, target_pct: 90, due_date: '2027-12-31' }),
+         'v14 manager obligation']);
+      await db.query('SELECT public.coverage_measurement_save($1::jsonb, $2) AS j',
+        [JSON.stringify({ area_id: area.id, covered_population: 500 }), 'v14 manager measurement']);
+      const progress = (await db.query('SELECT public.coverage_progress_json() AS j')).rows[0].j;
+      expect(progress.enabled).toBe(true);
+      const ret = (await db.query('SELECT public.regulator_return_generate($1, $2) AS j',
+        ['2027-Q3', 'v14 manager return'])).rows[0].j;
+      expect(ret.status).toBe('generated');
+      await refused('SELECT public.coverage_require($1) AS j', ['edit'], /permission denied/);
+      await db.query('RESET ROLE');
+
+      for (const who of [ordinary, regional, contractor]) {
+        await beginAs(db, who.user.id);
+        await db.query('SET LOCAL ROLE sham_app');
+        await refused('SELECT public.coverage_progress_json() AS j', [], /regulatory|portal/);
+        await refused('SELECT public.coverage_area_save($1::jsonb, $2) AS j',
+          [JSON.stringify({ code: 'V1402-X', name_en: 'X', population: 1 }), 'v14 refused area'],
+          /regulatory|portal/);
+        await refused('SELECT public.coverage_obligation_save($1::jsonb, $2) AS j',
+          [JSON.stringify({ area_id: area.id, target_pct: 50, due_date: '2027-12-31' }),
+           'v14 refused obligation'], /regulatory|portal/);
+        await refused('SELECT public.coverage_measurement_save($1::jsonb, $2) AS j',
+          [JSON.stringify({ area_id: area.id, covered_population: 1 }), 'v14 refused measurement'],
+          /regulatory|portal/);
+        await refused('SELECT public.regulator_return_generate($1, $2) AS j',
+          ['2027-Q4', 'v14 refused return'], /regulatory|portal/);
+        await refused('SELECT public.regulator_return_transition($1, $2, $3) AS j',
+          [ret.id, 'approve', 'v14 refused approve'], /regulatory|portal/);
+        await refused('SELECT public.regulator_return_transition($1, $2, $3) AS j',
+          [ret.id, 'submit', 'v14 refused submit'], /regulatory|portal/);
+        await refused('SELECT public.coverage_tick() AS j', [], /regulatory|portal/);
+        await db.query('RESET ROLE');
+      }
+
+      await beginAs(db, approver.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      const approved = (await db.query(
+        'SELECT public.regulator_return_transition($1, $2, $3) AS j',
+        [ret.id, 'approve', 'v14 approver approve'])).rows[0].j;
+      expect(approved.status).toBe('approved');
+      await db.query('RESET ROLE');
+
+      await beginAs(db, manager.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      const submitted = (await db.query(
+        'SELECT public.regulator_return_transition($1, $2, $3, $4) AS j',
+        [ret.id, 'submit', 'v14 manager submit', 'RCPT-V1402'])).rows[0].j;
+      expect(submitted.status).toBe('submitted');
+      await db.query('RESET ROLE');
+
+      await beginAs(db, null, { via: 'job', jobName: 'coverage_tick' });
+      await db.query('SET LOCAL ROLE sham_app');
+      const ticked = (await db.query('SELECT public.coverage_tick() AS j')).rows[0].j;
+      expect(typeof ticked).toBe('number');
+      const jobProgress = (await db.query('SELECT public.coverage_progress_json() AS j')).rows[0].j;
+      expect(jobProgress.enabled).toBe(true);
       await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
   });

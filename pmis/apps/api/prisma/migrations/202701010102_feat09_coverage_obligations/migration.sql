@@ -61,8 +61,14 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'geo_areas' AND policyname = 'geo_areas_definer') THEN
     CREATE POLICY geo_areas_definer ON public.geo_areas TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND (public.app_can('regulatory', 'view') OR public.app_can('regulatory', 'edit')
+            OR public.app_can('regulatory', 'approve'))))
+      WITH CHECK (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND (public.app_can('regulatory', 'view') OR public.app_can('regulatory', 'edit')
+            OR public.app_can('regulatory', 'approve'))));
   END IF;
 END $$;
 REVOKE ALL ON public.geo_areas FROM PUBLIC;
@@ -74,8 +80,14 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'coverage_obligations' AND policyname = 'coverage_obligations_definer') THEN
     CREATE POLICY coverage_obligations_definer ON public.coverage_obligations TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND (public.app_can('regulatory', 'view') OR public.app_can('regulatory', 'edit')
+            OR public.app_can('regulatory', 'approve'))))
+      WITH CHECK (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND (public.app_can('regulatory', 'view') OR public.app_can('regulatory', 'edit')
+            OR public.app_can('regulatory', 'approve'))));
   END IF;
 END $$;
 REVOKE ALL ON public.coverage_obligations FROM PUBLIC;
@@ -87,8 +99,14 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'coverage_measurements' AND policyname = 'coverage_measurements_definer') THEN
     CREATE POLICY coverage_measurements_definer ON public.coverage_measurements TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND (public.app_can('regulatory', 'view') OR public.app_can('regulatory', 'edit')
+            OR public.app_can('regulatory', 'approve'))))
+      WITH CHECK (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND (public.app_can('regulatory', 'view') OR public.app_can('regulatory', 'edit')
+            OR public.app_can('regulatory', 'approve'))));
   END IF;
 END $$;
 REVOKE ALL ON public.coverage_measurements FROM PUBLIC;
@@ -100,8 +118,14 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'regulator_returns' AND policyname = 'regulator_returns_definer') THEN
     CREATE POLICY regulator_returns_definer ON public.regulator_returns TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND (public.app_can('regulatory', 'view') OR public.app_can('regulatory', 'edit')
+            OR public.app_can('regulatory', 'approve'))))
+      WITH CHECK (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND (public.app_can('regulatory', 'view') OR public.app_can('regulatory', 'edit')
+            OR public.app_can('regulatory', 'approve'))));
   END IF;
 END $$;
 REVOKE ALL ON public.regulator_returns FROM PUBLIC;
@@ -126,12 +150,42 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 
+-- V14-02: the one authorization door of FEAT-09. Regulator coverage is
+-- national data with no region/project column to scope by, so an actor
+-- needs the named regulatory action held for all regions (app_can:
+-- System Admin, an all-regions assignment, or an all-regions delegation);
+-- a region-limited, ordinary or contractors/vendors portal account is
+-- refused on every read and write. A signed job passes.
+CREATE OR REPLACE FUNCTION public.coverage_require(p_action text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_is_system_job() THEN RETURN; END IF;
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'an authenticated actor or a signed job is required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF public.portal_member_of(public.app_actor()) THEN
+    RAISE EXCEPTION 'a contractors/vendors portal account cannot use coverage obligations'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_action = 'view' THEN
+    IF NOT (public.app_can('regulatory', 'view') OR public.app_can('regulatory', 'edit')
+            OR public.app_can('regulatory', 'approve')) THEN
+      RAISE EXCEPTION 'regulatory view permission for all regions is required'
+        USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  ELSIF NOT public.app_can('regulatory', p_action::"PermissionAction") THEN
+    RAISE EXCEPTION 'regulatory % permission for all regions is required', p_action
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.coverage_require_enabled() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_cfg jsonb := public.setting_regulatory_coverage();
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
+  IF public.app_actor() IS NULL AND NOT public.app_is_system_job() THEN
+    RAISE EXCEPTION 'an authenticated actor or a signed job is required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, false) THEN
     RAISE EXCEPTION 'coverage obligations are optional and disabled in Settings (regulatory.coverage)'
@@ -142,9 +196,10 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.coverage_area_save(p jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: Settings-enabled module, authenticated actor + reason.
+  -- grant-gate: regulatory edit for all regions (or signed job), Settings-enabled module + reason.
 DECLARE v_id uuid;
 BEGIN
+  PERFORM public.coverage_require('edit');
   PERFORM public.coverage_require_enabled();
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.geo_areas (code, name_en, name_ar, kind, parent_id, population,
@@ -163,9 +218,10 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.coverage_obligation_save(p jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: Settings-enabled module, authenticated actor + reason.
+  -- grant-gate: regulatory edit for all regions (or signed job), Settings-enabled module + reason.
 DECLARE v_id uuid := nullif(p ->> 'id','')::uuid;
 BEGIN
+  PERFORM public.coverage_require('edit');
   PERFORM public.coverage_require_enabled();
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.coverage_obligations (id, licence_id, licence_ref, area_id, metric,
@@ -186,9 +242,10 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.coverage_measurement_save(p jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: Settings-enabled module; radius results stay labelled estimates.
+  -- grant-gate: regulatory edit for all regions (or signed job), Settings-enabled module; radius results stay labelled estimates.
 DECLARE v_cfg jsonb; v_id uuid; v_pop bigint; v_pct numeric;
 BEGIN
+  PERFORM public.coverage_require('edit');
   v_cfg := public.coverage_require_enabled();
   PERFORM public.calc_require_reason(p_reason);
   SELECT population INTO v_pop FROM public.geo_areas WHERE id = (p ->> 'area_id')::uuid;
@@ -212,12 +269,10 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.coverage_progress_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: authenticated actor; disabled module reports its state.
+  -- grant-gate: regulatory view for all regions (or signed job); disabled module reports its state to that holder.
 DECLARE v_cfg jsonb := public.setting_regulatory_coverage();
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.coverage_require('view');
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, false) THEN
     RETURN jsonb_build_object('enabled', false, 'settings', v_cfg, 'items', '[]'::jsonb,
       'kpi', jsonb_build_object('population_covered_pct', null,
@@ -271,9 +326,10 @@ END $$;
 CREATE OR REPLACE FUNCTION public.regulator_return_generate(p_period text, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: Settings-enabled module, authenticated actor + reason.
+  -- grant-gate: regulatory edit for all regions (or signed job), Settings-enabled module + reason.
 DECLARE v_id uuid;
 BEGIN
+  PERFORM public.coverage_require('edit');
   PERFORM public.coverage_require_enabled();
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.regulator_returns (period_label, status, payload, generated_by)
@@ -289,9 +345,11 @@ END $$;
 CREATE OR REPLACE FUNCTION public.regulator_return_transition(
   p_id uuid, p_action text, p_reason text, p_receipt text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: approve is a second person when Settings requires approval.
+  -- grant-gate: regulatory approve (approve) / edit (submit) for all regions or signed job; approve is a second person when Settings requires approval.
 DECLARE v_cfg jsonb; v_status text; v_gen uuid;
 BEGIN
+  PERFORM public.coverage_require(
+    CASE WHEN p_action = 'approve' THEN 'approve' ELSE 'edit' END);
   v_cfg := public.coverage_require_enabled();
   PERFORM public.calc_require_reason(p_reason);
   SELECT status, generated_by INTO v_status, v_gen
@@ -323,13 +381,11 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.coverage_tick() RETURNS int
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: registered job or actor; creates the scheduled return and
+  -- grant-gate: signed job or regulatory edit for all regions; creates the scheduled return and
   -- flags missed obligations. Disabled module: no-op returning 0.
 DECLARE v_cfg jsonb := public.setting_regulatory_coverage(); v_n int := 0;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.coverage_require('edit');
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, false) THEN RETURN 0; END IF;
   IF coalesce((v_cfg ->> 'auto_create_returns')::boolean, true) THEN
     INSERT INTO public.regulator_returns (period_label, status, payload)
@@ -353,13 +409,19 @@ END $$;
 
 DO $$ DECLARE f text; r text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['setting_regulatory_coverage()','coverage_require_enabled()','coverage_area_save(jsonb,text)','coverage_obligation_save(jsonb,text)','coverage_measurement_save(jsonb,text)','coverage_progress_json()','regulator_return_generate(text,text)','regulator_return_transition(uuid,text,text,text)','coverage_tick()'] LOOP
+  FOREACH f IN ARRAY ARRAY['coverage_area_save(jsonb,text)','coverage_obligation_save(jsonb,text)','coverage_measurement_save(jsonb,text)','coverage_progress_json()','regulator_return_generate(text,text)','regulator_return_transition(uuid,text,text,text)','coverage_tick()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','pmis_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;
     END LOOP;
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY['setting_regulatory_coverage()','coverage_require(text)','coverage_require_enabled()'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
+    END IF;
   END LOOP;
 END $$;
 

@@ -984,8 +984,26 @@ export class SitesService {
     );
   }
 
-  // FEAT-09 coverage obligations and regulator reporting (optional, Settings)
-  async coverageProgress() {
+  // FEAT-09 coverage obligations and regulator reporting (optional, Settings).
+  // V14-02: national regulator data, so the named regulatory action must be
+  // held for all regions (access.regions null); a region-limited, ordinary
+  // or contractors/vendors portal account is refused before the door, and
+  // the database door repeats the same check.
+  private async requireRegulatory(
+    auth: AuthContext, actions: ('view' | 'edit' | 'approve')[],
+  ): Promise<void> {
+    if (auth.state.portalMember || auth.state.external) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'A contractors/vendors portal account cannot use coverage obligations.' });
+    }
+    for (const action of actions) {
+      if ((await this.access.regions('regulatory', action)) === null) return;
+    }
+    throw new ProblemException(403, 'action_forbidden',
+      { detail: `You need regulatory ${actions[0]} for all regions.` });
+  }
+  async coverageProgress(auth: AuthContext) {
+    await this.requireRegulatory(auth, ['view', 'edit', 'approve']);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.coverage_progress_json() AS j`);
     const j = r[0]!.j as { enabled: boolean; method?: string;
@@ -1007,7 +1025,8 @@ export class SitesService {
     return { ...j, items, is_estimate: isEstimate(j.method ?? 'radius'),
       kpi: { ...j.kpi, population_covered_pct_check: coveredCheck } };
   }
-  async coverageAreaSave(raw: unknown) {
+  async coverageAreaSave(auth: AuthContext, raw: unknown) {
+    await this.requireRegulatory(auth, ['edit']);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       code: z.string().trim().min(1).max(80), name_en: z.string().trim().min(1).max(200),
       name_ar: z.string().max(200).optional(),
@@ -1021,7 +1040,8 @@ export class SitesService {
       Prisma.sql`SELECT public.coverage_area_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;
   }
-  async coverageObligationSave(raw: unknown) {
+  async coverageObligationSave(auth: AuthContext, raw: unknown) {
+    await this.requireRegulatory(auth, ['edit']);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       id: z.string().uuid().optional(), licence_id: z.string().uuid().optional(),
       licence_ref: z.string().max(120).optional(), area_id: z.string().uuid(),
@@ -1037,7 +1057,8 @@ export class SitesService {
       Prisma.sql`SELECT public.coverage_obligation_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;
   }
-  async coverageMeasurementSave(raw: unknown) {
+  async coverageMeasurementSave(auth: AuthContext, raw: unknown) {
+    await this.requireRegulatory(auth, ['edit']);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       area_id: z.string().uuid(),
       technology: z.enum(['2g', '3g', '4g', '5g']).default('4g'),
@@ -1053,14 +1074,16 @@ export class SitesService {
       Prisma.sql`SELECT public.coverage_measurement_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;
   }
-  async regulatorReturnGenerate(raw: unknown) {
+  async regulatorReturnGenerate(auth: AuthContext, raw: unknown) {
+    await this.requireRegulatory(auth, ['edit']);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       period_label: z.string().trim().min(4).max(20) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.regulator_return_generate(${b.period_label}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
-  async regulatorReturnTransition(id: string, action: string, raw: unknown) {
+  async regulatorReturnTransition(auth: AuthContext, id: string, action: string, raw: unknown) {
+    await this.requireRegulatory(auth, [action === 'approve' ? 'approve' : 'edit']);
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       receipt: z.string().max(200).optional() }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(

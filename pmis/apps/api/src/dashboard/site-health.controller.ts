@@ -19,23 +19,32 @@ export class SiteHealthController {
   }
 
 
-  // FEAT-09 coverage obligations and regulator reporting (optional, Settings)
+  // FEAT-09 coverage obligations and regulator reporting (optional, Settings;
+  // V14-02: regulatory view/edit/approve held for all regions)
   @Get("coverage/progress")
-  coverageProgress() { return this.svc.coverageProgress(); }
+  coverageProgress(@Auth() auth: AuthContext) { return this.svc.coverageProgress(auth); }
   @Post("coverage/areas") @HttpCode(200)
-  coverageAreaSave(@Body() body: unknown) { return this.svc.coverageAreaSave(body); }
+  coverageAreaSave(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.coverageAreaSave(auth, body);
+  }
   @Post("coverage/obligations") @HttpCode(200)
-  coverageObligationSave(@Body() body: unknown) { return this.svc.coverageObligationSave(body); }
+  coverageObligationSave(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.coverageObligationSave(auth, body);
+  }
   @Post("coverage/measurements") @HttpCode(200)
-  coverageMeasurementSave(@Body() body: unknown) { return this.svc.coverageMeasurementSave(body); }
+  coverageMeasurementSave(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.coverageMeasurementSave(auth, body);
+  }
   @Post("regulatory/returns/generate") @HttpCode(200)
-  regulatorReturnGenerate(@Body() body: unknown) { return this.svc.regulatorReturnGenerate(body); }
+  regulatorReturnGenerate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.regulatorReturnGenerate(auth, body);
+  }
   @Post("regulatory/returns/:id/approve") @HttpCode(200)
-  regulatorReturnApprove(@Param("id") id: string, @Body() body: unknown) {
-    return this.svc.regulatorReturnTransition(id, 'approve', body);
+  regulatorReturnApprove(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.regulatorReturnTransition(auth, id, 'approve', body);
   }
   @Post("regulatory/returns/:id/submit") @HttpCode(200)
-  regulatorReturnSubmit(@Param("id") id: string, @Body() body: unknown) {
-    return this.svc.regulatorReturnTransition(id, 'submit', body);
+  regulatorReturnSubmit(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.regulatorReturnTransition(auth, id, 'submit', body);
   }
 }
