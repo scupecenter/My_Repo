@@ -984,8 +984,38 @@ export class SitesService {
     );
   }
 
-  // FEAT-02 site interventions (independent rollout model)
-  async interventions(siteId: string) {
+  // FEAT-02 site interventions (independent rollout model). V14-02: every
+  // door first proves the sites action in the site's own region and the
+  // site/named project inside the caller's project scope (the database
+  // door repeats the same check); a contractors/vendors portal account
+  // never passes. An out-of-scope site answers 404, never a revealing 403.
+  private async requireInterventionSite(
+    auth: AuthContext, siteId: string, action: 'view' | 'edit', projectId?: string,
+  ): Promise<void> {
+    if (auth.state.portalMember || auth.state.external) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'A contractors/vendors portal account cannot use site interventions.' });
+    }
+    const regions = await this.access.requireRegions('sites', action);
+    if (!uuidSchema.safeParse(siteId).success) throw problems.notFound('The site does not exist or is not visible to you.');
+    const rows = await this.db.tx.$queryRaw<{ region_id: number; project_id: string | null }[]>(
+      Prisma.sql`SELECT region_id, project_id::text AS project_id FROM sites WHERE id = ${siteId}::uuid`);
+    const site = rows[0];
+    if (!site || (regions !== null && !regions.includes(site.region_id))) {
+      throw problems.notFound('The site does not exist or is not visible to you.');
+    }
+    if (site.project_id && !(await this.access.projectVisible(site.project_id, 'sites', action))) {
+      throw problems.notFound('The site does not exist or is not visible to you.');
+    }
+    if (projectId && !(await this.access.projectVisible(projectId, 'sites', action))) {
+      throw problems.notFound('The project does not exist or is not visible to you.');
+    }
+  }
+  async interventions(auth: AuthContext, siteId: string) {
+    await this.requireInterventionSite(auth, siteId, 'view');
+    return this.interventionsJson(siteId);
+  }
+  private async interventionsJson(siteId: string) {
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.site_interventions_json(${siteId}::uuid) AS j`);
     const j = r[0]!.j as { settings: InterventionSettings;
@@ -993,7 +1023,7 @@ export class SitesService {
     return { ...j, effective_max_open: effectiveMaxOpen(j.settings),
       next_seq: nextSeq(j.items.map((i) => i.seq_no)), open_statuses: [...OPEN_STATUSES] };
   }
-  async interventionOpen(siteId: string, raw: unknown) {
+  async interventionOpen(auth: AuthContext, siteId: string, raw: unknown) {
     const b = parse(z.object({
       reason: z.string().trim().min(3).max(1000),
       discipline: z.enum(['civil', 'power', 'rf', 'transmission', 'core', 'it', 'other']).default('other'),
@@ -1004,7 +1034,8 @@ export class SitesService {
       planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     }).strict(), raw);
     const { reason, ...p } = b;
-    const cur = await this.interventions(siteId);
+    await this.requireInterventionSite(auth, siteId, 'edit', b.project_id);
+    const cur = await this.interventionsJson(siteId);
     const openFor = cur.items.filter((i) => i.discipline === b.discipline
       && (OPEN_STATUSES as readonly string[]).includes(i.status)).length;
     const verdict = canOpenIntervention(cur.settings, b.discipline, b.scenario, openFor);
@@ -1015,11 +1046,16 @@ export class SitesService {
       Prisma.sql`SELECT public.site_intervention_open(${siteId}::uuid, ${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;
   }
-  async interventionTransition(id: string, raw: unknown) {
+  async interventionTransition(auth: AuthContext, id: string, raw: unknown) {
     const b = parse(z.object({
       reason: z.string().trim().min(3).max(1000),
       status: z.enum(['planned', 'open', 'on_air', 'handed_over', 'closed', 'cancelled']),
     }).strict(), raw);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound('The intervention does not exist or is not visible to you.');
+    const owner = await this.db.tx.$queryRaw<{ site_id: string; project_id: string | null }[]>(
+      Prisma.sql`SELECT site_id::text AS site_id, project_id::text AS project_id FROM site_interventions WHERE id = ${id}::uuid`);
+    if (!owner[0]) throw problems.notFound('The intervention does not exist or is not visible to you.');
+    await this.requireInterventionSite(auth, owner[0].site_id, 'edit', owner[0].project_id ?? undefined);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.site_intervention_transition(${id}::uuid, ${b.status}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;

@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, startApp, superDb } from './helpers';
-import { plainAdmin, type Actor } from './wf-helpers';
+import { actor, makeSite, plainAdmin, type Actor } from './wf-helpers';
 import { canOpenIntervention, effectiveMaxOpen, nextSeq } from '../src/sites/site-interventions';
 
 const root = join(__dirname, '..', '..', '..');
@@ -83,6 +83,106 @@ describe('FEAT-02 under sham_app', () => {
       expect(row.default_value.allow_multiple_open_per_discipline).toBe(false);
       expect(row.screen).toBe('/settings/sites/interventions');
       expect(row.owner_door).toBe('admin_save_setting');
+      await db.query('RESET ROLE');
+    } finally { await db.query('ROLLBACK'); }
+  });
+});
+
+describe('V14-02 FEAT-02 authorization (IDOR differential)', () => {
+  it('ordinary, contractor and cross-region/project actors are refused; region manager and signed job pass', async () => {
+    const site = await makeSite(db, 2, { prefix: 'V1402' });
+    const ordinary = await actor(app, db, { level: 'view', regions: [2], modules: ['sites'], grants: [] });
+    const cross = await actor(app, db, { regions: [1], modules: ['sites'],
+      grants: [['sites', 'view'], ['sites', 'edit']] });
+    const manager = await actor(app, db, { regions: [2], modules: ['sites'],
+      grants: [['sites', 'view'], ['sites', 'edit']] });
+    const contractor = await actor(app, db, { regions: null, modules: null,
+      grants: [['sites', 'view'], ['sites', 'edit']] });
+    const party = (await db.query(
+      `INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`,
+      [`V14-02 Co ${Date.now()}`])).rows[0].id as string;
+    await db.query('INSERT INTO external_portal_members (user_id, party_id) VALUES ($1, $2)',
+      [contractor.user.id, party]);
+
+    // HTTP layer: ordinary 403, cross-region 404 (no existence leak), contractor 403.
+    expect((await ordinary.api.call('get', `/sites/${site.id}/interventions`)).status).toBe(403);
+    expect((await ordinary.api.call('post', `/sites/${site.id}/interventions`,
+      { reason: 'v14 ordinary', discipline: 'rf', scenario: 'hot_swap',
+        planned_start: '2027-02-01', planned_finish: '2027-05-01' })).status).toBe(403);
+    expect((await cross.api.call('get', `/sites/${site.id}/interventions`)).status).toBe(404);
+    expect((await cross.api.call('post', `/sites/${site.id}/interventions`,
+      { reason: 'v14 cross region', discipline: 'rf', scenario: 'hot_swap',
+        planned_start: '2027-02-01', planned_finish: '2027-05-01' })).status).toBe(404);
+    expect((await contractor.api.call('get', `/sites/${site.id}/interventions`)).status).toBe(403);
+    // Cross-project payload is refused for the region manager too.
+    expect((await manager.api.call('post', `/sites/${site.id}/interventions`,
+      { reason: 'v14 cross project', discipline: 'civil', scenario: 'expansion',
+        project_id: '00000000-0000-4000-8000-000000000001',
+        planned_start: '2027-02-01', planned_finish: '2027-05-01' })).status).toBe(404);
+    // Authorized region manager: read, open, transition all pass over HTTP.
+    expect((await manager.api.call('get', `/sites/${site.id}/interventions`)).status).toBe(200);
+    const openedHttp = await manager.api.call('post', `/sites/${site.id}/interventions`,
+      { reason: 'v14 manager open', discipline: 'civil', scenario: 'expansion',
+        planned_start: '2027-02-01', planned_finish: '2027-05-01' });
+    expect(openedHttp.status).toBe(201);
+    const httpId = (openedHttp.body as { id: string }).id;
+    expect((await ordinary.api.call('post', `/sites/interventions/${httpId}/transition`,
+      { reason: 'v14 ordinary transition', status: 'on_air' })).status).toBe(403);
+    expect((await cross.api.call('post', `/sites/interventions/${httpId}/transition`,
+      { reason: 'v14 cross transition', status: 'on_air' })).status).toBe(404);
+    expect((await manager.api.call('post', `/sites/interventions/${httpId}/transition`,
+      { reason: 'v14 manager transition', status: 'on_air' })).status).toBe(200);
+
+    // DB doors under sham_app, same differential, plus the signed job.
+    await db.query('BEGIN');
+    try {
+      const refused = async (sql: string, params: unknown[], pattern: RegExp) => {
+        await db.query('SAVEPOINT v1402_refused');
+        await expect(db.query(sql, params)).rejects.toThrow(pattern);
+        await db.query('ROLLBACK TO SAVEPOINT v1402_refused');
+      };
+      for (const who of [ordinary, cross, contractor]) {
+        await beginAs(db, who.user.id);
+        await db.query('SET LOCAL ROLE sham_app');
+        await refused('SELECT public.site_interventions_json($1) AS j', [site.id],
+          /permission|portal|not found/);
+        await refused('SELECT public.site_intervention_open($1, $2::jsonb, $3) AS j',
+          [site.id, JSON.stringify({ discipline: 'rf', scenario: 'hot_swap',
+            planned_start: '2027-02-01', planned_finish: '2027-05-01' }), 'v14 door open'],
+          /permission|portal|not found/);
+        await refused('SELECT public.site_intervention_transition($1, $2, $3) AS j',
+          [httpId, 'closed', 'v14 door transition'], /permission|portal|not found/);
+        const direct = await db.query(
+          'SELECT id FROM site_interventions WHERE site_id = $1', [site.id]);
+        expect(direct.rows).toHaveLength(0);
+        await db.query('RESET ROLE');
+      }
+      await beginAs(db, manager.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      const mine = (await db.query('SELECT public.site_interventions_json($1) AS j',
+        [site.id])).rows[0].j;
+      expect(mine.items.length).toBeGreaterThan(0);
+      await refused('SELECT public.site_intervention_open($1, $2::jsonb, $3) AS j',
+        [site.id, JSON.stringify({ discipline: 'rf', scenario: 'hot_swap',
+          project_id: '00000000-0000-4000-8000-000000000001',
+          planned_start: '2027-02-01', planned_finish: '2027-05-01' }), 'v14 cross project door'],
+        /project scope/);
+      await refused('SELECT public.setting_sites_interventions() AS j', [],
+        /permission denied/);
+      const directMine = await db.query(
+        'SELECT id FROM site_interventions WHERE site_id = $1', [site.id]);
+      expect(directMine.rows.length).toBeGreaterThan(0);
+      await db.query('RESET ROLE');
+      await beginAs(db, null, { via: 'job', jobName: 'site_interventions' });
+      await db.query('SET LOCAL ROLE sham_app');
+      const jobOpened = (await db.query(
+        'SELECT public.site_intervention_open($1, $2::jsonb, $3) AS j',
+        [site.id, JSON.stringify({ discipline: 'power', scenario: 'upgrade',
+          planned_start: '2027-02-01', planned_finish: '2027-05-01' }), 'v14 signed job open'])).rows[0].j;
+      expect(jobOpened.discipline).toBe('power');
+      const jobRead = (await db.query('SELECT public.site_interventions_json($1) AS j',
+        [site.id])).rows[0].j;
+      expect(jobRead.items.some((i: { id: string }) => i.id === jobOpened.id)).toBe(true);
       await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
   });

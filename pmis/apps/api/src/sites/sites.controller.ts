@@ -87,16 +87,18 @@ export class SitesController {
     return this.sites.tasks(auth, id, query);
   }
 
-  // FEAT-02 site interventions
+  // FEAT-02 site interventions (V14-02: sites view/edit in the site region/project scope)
   @Get(':id/interventions')
-  interventions(@Param('id') id: string) { return this.sites.interventions(id); }
+  interventions(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.sites.interventions(auth, id);
+  }
   @Post(':id/interventions') @HttpCode(201)
-  interventionOpen(@Param('id') id: string, @Body() body: unknown) {
-    return this.sites.interventionOpen(id, body);
+  interventionOpen(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.sites.interventionOpen(auth, id, body);
   }
   @Post('interventions/:id/transition') @HttpCode(200)
-  interventionTransition(@Param('id') id: string, @Body() body: unknown) {
-    return this.sites.interventionTransition(id, body);
+  interventionTransition(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    return this.sites.interventionTransition(auth, id, body);
   }
 
 }

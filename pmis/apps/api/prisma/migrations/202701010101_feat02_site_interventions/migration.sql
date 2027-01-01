@@ -86,11 +86,45 @@ DO $$ BEGIN
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'site_interventions' AND policyname = 'site_interventions_definer') THEN
     CREATE POLICY site_interventions_definer ON public.site_interventions TO sham_definer
-      USING (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL)
-      WITH CHECK (public.app_actor() IS NOT NULL OR nullif(public.app_ctx_get('job_name'), '') IS NOT NULL);
+      USING (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND EXISTS (SELECT 1 FROM public.sites st WHERE st.id = site_interventions.site_id
+            AND ((public.wf_actor_regions('sites', 'view') IS NULL
+                   OR st.region_id = ANY (public.wf_actor_regions('sites', 'view')))
+              OR (public.wf_actor_regions('sites', 'edit') IS NULL
+                   OR st.region_id = ANY (public.wf_actor_regions('sites', 'edit')))))))
+      WITH CHECK (public.app_is_system_job()
+        OR (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+          AND EXISTS (SELECT 1 FROM public.sites st WHERE st.id = site_interventions.site_id
+            AND (public.wf_actor_regions('sites', 'edit') IS NULL
+                   OR st.region_id = ANY (public.wf_actor_regions('sites', 'edit'))))));
   END IF;
 END $$;
 REVOKE ALL ON public.site_interventions FROM PUBLIC;
+-- V14-02: the API service resolves an intervention's site/project before a
+-- transition through this scoped read only (identity columns, sites
+-- view/edit in the site region, never a portal account); every other
+-- column and every write stays behind the definer doors below.
+DO $$ DECLARE r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_app','pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('GRANT SELECT (id, site_id, project_id, seq_no, discipline, scenario, status) '
+        'ON public.site_interventions TO %I', r);
+    END IF;
+  END LOOP;
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+      AND tablename = 'site_interventions' AND policyname = 'site_interventions_app_select') THEN
+    CREATE POLICY site_interventions_app_select ON public.site_interventions
+      FOR SELECT TO sham_app, pmis_app
+      USING (public.app_actor() IS NOT NULL AND NOT public.portal_member_of(public.app_actor())
+        AND EXISTS (SELECT 1 FROM public.sites st WHERE st.id = site_interventions.site_id
+          AND ((public.wf_actor_regions('sites', 'view') IS NULL
+                 OR st.region_id = ANY (public.wf_actor_regions('sites', 'view')))
+            OR (public.wf_actor_regions('sites', 'edit') IS NULL
+                 OR st.region_id = ANY (public.wf_actor_regions('sites', 'edit'))))));
+  END IF;
+END $$;
 
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
@@ -112,13 +146,52 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 $$;
 
 
+-- V14-02: the one authorization door of FEAT-02. A signed job passes; an
+-- actor needs the named sites action in the site's own region (tuple-bound
+-- wf_actor_regions, so a grant in another region or on another module never
+-- counts), the site's project and any named project inside their project
+-- scope, and never a contractors/vendors portal account.
+CREATE OR REPLACE FUNCTION public.site_intervention_require(
+  p_site uuid, p_action text, p_project uuid DEFAULT NULL) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_region int; v_project uuid; v_regs int[];
+BEGIN
+  IF public.app_is_system_job() THEN RETURN; END IF;
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'an authenticated actor or a signed job is required'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF public.portal_member_of(public.app_actor()) THEN
+    RAISE EXCEPTION 'a contractors/vendors portal account cannot use site interventions'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT region_id, project_id INTO v_region, v_project
+    FROM public.sites WHERE id = p_site;
+  IF v_region IS NULL THEN
+    RAISE EXCEPTION 'site not found' USING ERRCODE = 'validation_failed';
+  END IF;
+  v_regs := public.wf_actor_regions('sites', p_action::"PermissionAction");
+  IF v_regs IS NOT NULL AND NOT (v_region = ANY (v_regs)) THEN
+    RAISE EXCEPTION 'sites % permission in the site region is required', p_action
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF v_project IS NOT NULL AND NOT public.app_assignment_project_visible(
+       v_project, 'sites', p_action::"PermissionAction") THEN
+    RAISE EXCEPTION 'the site project is outside your project scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_project IS NOT NULL AND NOT public.app_assignment_project_visible(
+       p_project, 'sites', p_action::"PermissionAction") THEN
+    RAISE EXCEPTION 'the named project is outside your project scope'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $$;
+
 CREATE OR REPLACE FUNCTION public.site_interventions_json(p_site uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: authenticated actor; read of one site's interventions.
+  -- grant-gate: sites view in the site region/project scope, or a signed job.
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.site_intervention_require(p_site, 'view');
   RETURN jsonb_build_object('site_id', p_site, 'settings', public.setting_sites_interventions(),
     'items', coalesce((SELECT jsonb_agg(to_jsonb(i) ORDER BY i.seq_no)
       FROM public.site_interventions i WHERE i.site_id = p_site), '[]'::jsonb),
@@ -131,14 +204,13 @@ END $$;
 CREATE OR REPLACE FUNCTION public.site_intervention_open(p_site uuid, p jsonb, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: authenticated actor + reason; settings cap per discipline.
+  -- grant-gate: sites edit in the site region/project scope (or signed job) + reason; settings cap per discipline.
 DECLARE v_cfg jsonb := public.setting_sites_interventions();
   v_disc text := coalesce(nullif(p ->> 'discipline',''), 'other');
   v_max int; v_open int; v_id uuid; v_seq int;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
+  PERFORM public.site_intervention_require(
+    p_site, 'edit', nullif(p ->> 'project_id','')::uuid);
   PERFORM public.calc_require_reason(p_reason);
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, true) THEN
     RAISE EXCEPTION 'site interventions are disabled in Settings (sites.interventions)'
@@ -182,15 +254,15 @@ END $$;
 CREATE OR REPLACE FUNCTION public.site_intervention_transition(p_id uuid, p_status text, p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp AS $$
-  -- grant-gate: authenticated actor + reason; closed rows are immutable.
+  -- grant-gate: sites edit in the intervention site region/project scope (or signed job) + reason; closed rows are immutable.
 DECLARE v_cfg jsonb := public.setting_sites_interventions(); v_cur text;
+  v_site uuid; v_project uuid;
 BEGIN
-  IF public.app_actor() IS NULL AND nullif(public.app_ctx_get('job_name'), '') IS NULL THEN
-    RAISE EXCEPTION 'an authenticated actor or a registered job is required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  PERFORM public.calc_require_reason(p_reason);
-  SELECT status INTO v_cur FROM public.site_interventions WHERE id = p_id FOR UPDATE;
+  SELECT site_id, project_id, status INTO v_site, v_project, v_cur
+    FROM public.site_interventions WHERE id = p_id FOR UPDATE;
   IF v_cur IS NULL THEN RAISE EXCEPTION 'intervention not found' USING ERRCODE = 'validation_failed'; END IF;
+  PERFORM public.site_intervention_require(v_site, 'edit', v_project);
+  PERFORM public.calc_require_reason(p_reason);
   IF v_cur IN ('closed','cancelled') THEN
     RAISE EXCEPTION 'a % intervention cannot change status; its dates and PAC stay as recorded', v_cur
       USING ERRCODE = 'validation_failed';
@@ -212,13 +284,19 @@ END $$;
 
 DO $$ DECLARE f text; r text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['setting_sites_interventions()','site_interventions_json(uuid)','site_intervention_open(uuid,jsonb,text)','site_intervention_transition(uuid,text,text)'] LOOP
+  FOREACH f IN ARRAY ARRAY['site_interventions_json(uuid)','site_intervention_open(uuid,jsonb,text)','site_intervention_transition(uuid,text,text)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','pmis_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;
     END LOOP;
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY['setting_sites_interventions()','site_intervention_require(uuid,text,uuid)'] LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
+    END IF;
   END LOOP;
 END $$;
 
