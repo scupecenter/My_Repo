@@ -27,7 +27,7 @@ export function ViewDigestRunner() {
           if (typeof n === 'number') items.push({ view_id: s.view_id, count: n });
         } catch { /* a screen that cannot be counted now is tried again at the next load */ }
       }
-      if (items.length > 0) await postDigest.mutateAsync(items).catch(() => undefined);
+      if (items.length > 0) await postDigest.mutateAsync(items).catch((err: unknown) => { console.warn('[p1] ViewDigestRunner.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       busy.current = false;
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
