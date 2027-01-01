@@ -223,7 +223,7 @@ export function extractApiSqlRefs(srcDir) {
         const schema = m[1]?.toLowerCase();
         const name = m[2].toLowerCase();
         if (schema && schema !== 'public' && schema !== 'pg_catalog') continue;
-        if (SQL_WORDS.has(name) || ctes.has(name) || tables.has(name)) continue;
+        if (name.length < 2 || SQL_WORDS.has(name) || ctes.has(name) || tables.has(name)) continue;
         functions.add(name);
       }
     }
@@ -387,8 +387,8 @@ export function plpgsqlCheckProblems(url, baseline = new Set()) {
       -- guard is optional by design (late-bound door), not a missing callee.
       AND NOT (
         message ~ '^function [a-z0-9_.]+\(.*\) does not exist$'
-        AND (prosrc LIKE '%to_regprocedure(''' || split_part(message, '(', 1) || '%'
-             OR prosrc LIKE '%to_regproc(''' || split_part(message, '(', 1) || '%')
+        AND (prosrc LIKE '%to_regprocedure(''' || substring(message from '^function ([a-z0-9_.]+)') || '%'
+             OR prosrc LIKE '%to_regproc(''' || substring(message from '^function ([a-z0-9_.]+)') || '%')
       )
       -- A message that some function raises as a literal is the
       -- application's own runtime refusal traced by the checker (like
