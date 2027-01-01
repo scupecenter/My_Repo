@@ -15,8 +15,9 @@ CREATE TABLE IF NOT EXISTS public.google_meet_oauth_states (
 ALTER TABLE public.google_meet_oauth_states ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.google_meet_oauth_states FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_seed_write ON public.google_meet_oauth_states;
-CREATE POLICY rls_seed_write ON public.google_meet_oauth_states
-  FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+CREATE POLICY rls_seed_write ON public.google_meet_oauth_states FOR ALL
+  TO sham_app, pmis_app, sham_migrator, sham_reset_owner, sham_definer, sham_identity_owner
+  USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 REVOKE ALL ON public.google_meet_oauth_states FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION public.zoom_oauth_state_create(
