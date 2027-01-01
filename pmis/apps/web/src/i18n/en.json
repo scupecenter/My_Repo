@@ -4044,6 +4044,27 @@
     "m_avg_days_access_to_start": "Days from access to first work start",
     "m_avg_days_assigned_to_access": "Days from assignment to access"
   },
+  "con12": {
+    "auth_oauth2": "OAuth 2.0 client credentials",
+    "oauth_token_url": "OAuth token URL",
+    "oauth_scope": "OAuth scope",
+    "dynamics_tenant": "Dynamics tenant ID",
+    "dynamics_client": "Dynamics client ID",
+    "dynamics_resource": "Dynamics resource URL",
+    "odoo_db": "Odoo database",
+    "odoo_user": "Odoo user",
+    "netsuite_account": "NetSuite account ID",
+    "netsuite_consumer_key": "NetSuite consumer key",
+    "object_map_hint": "entity:codeField:nameField",
+    "object_purchase_order": "Purchase order map",
+    "object_goods_receipt": "Goods receipt map",
+    "object_invoice": "Invoice map",
+    "object_payment": "Payment map",
+    "object_cost_centre": "Cost centre map",
+    "object_project_code": "Project code map",
+    "object_vendor": "Vendor map",
+    "object_employee": "Employee map"
+  },
   "configChanges": {
     "title": "Configuration changes",
     "note": "A read-only list of the changes made to the settings: who changed what, when and why, with the value before and after. Nothing is changed here.",
@@ -4078,6 +4099,14 @@
     "note": "Moderation, eDiscovery, DLP, meeting recording/transcription/notes/actions, project channels, context, analytics, edit history and the E2E boundary. Master and every sub-switch are off by default; changes are audited with your reason.",
     "enabled": "Advanced points on",
     "confirm": "Save the Connect advanced settings? The change applies at once and is audited with your reason."
+  },
+  "connectors69": {
+    "quickbooks_realm": "QuickBooks realm/company ID",
+    "xero_tenant": "Xero tenant ID",
+    "drive_folder": "Google Drive folder ID",
+    "storage_destination": "Document storage destination",
+    "destination_local_s3": "Local / S3 storage",
+    "destination_google_drive": "Google Drive"
   },
   "contractorMerge": {
     "title": "Merge duplicate contractors",
@@ -7908,7 +7937,9 @@
     "sync_now": "Sync now",
     "sync_runs": "Sync runs",
     "test_required_before_enable": "Test the connection successfully before enabling.",
-    "webhook_secret": "Jira webhook secret"
+    "webhook_secret": "Jira webhook secret",
+    "kind_google_drive": "Google Drive documents",
+    "desc_google_drive": "Encrypted document objects in Google Drive. Enter the client and folder, seal the client secret and refresh token, choose the storage destination, then activate."
   },
   "fbudget": {
     "no_category": "No category",

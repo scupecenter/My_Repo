@@ -10,7 +10,7 @@ import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinne
 import { classifyErpPreview, ERP_PROVIDER_PRESETS, erpAllowsInbound, erpAllowsOutbound, erpAuthHeaders, erpCompanyMismatch, erpItemsUrl, erpPushPayload, erpPushUrl, erpRunAllowed, parseErpItems, type ErpDirection, type ErpItem } from "../common/erp-providers";
 import { erpReasonSchema, erpRunSchema } from "./erp-sync.schema";
 import { erpHealth, isNativeErpProvider } from "../common/erp-native-adapters";
-import { fetchNativeErpItems, probeNativeErp, pushNativeErpItems } from "../integrations/erp-native-client";
+import { fetchNativeErpItems, probeNativeErp, pushNativeErpItems, readAccountingEntity } from "../integrations/erp-native-client";
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -150,22 +150,38 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const probe = cfg && isNativeErpProvider(cfg.provider)
       ? cfg.baseUrl && cfg.secret && cfg.authType !== "none"
         ? await probeNativeErp(cfg.native, cfg.baseUrl,
-            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret))
+            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
+            { secret: cfg.secret, authType: cfg.authType })
         : { ok: false, status: "not_configured", http_status: null,
             detail: "SAP S/4HANA OData and Oracle Fusion REST require a sealed credential; auth type none or a missing secret can never pass the native connection test.",
             protocol: cfg.native.protocol }
       : null;
+    // Accounting adapters (QuickBooks/Xero) also prove an account read, so
+    // the invoice/account entity surface is exercised by the connection test.
+    let accountRead: Awaited<ReturnType<typeof readAccountingEntity>> | null = null;
+    let accountReadError: string | null = null;
+    if (cfg && probe?.ok && (cfg.provider === "quickbooks" || cfg.provider === "xero")) {
+      try {
+        accountRead = await readAccountingEntity(cfg.native, "account", 1, { secret: cfg.secret, authType: cfg.authType });
+      } catch (e) {
+        accountReadError = e instanceof Error ? e.message : "account read failed";
+        this.log.warn(`erp account_read failed for ${cfg.provider}: ${accountReadError}`);
+      }
+    }
     const fetched = probe && !probe.ok ? null : await this.fetchRaw(false);
     const items = fetched?.items ?? null;
     const mirror = items ? await this.door.doorJ<{ items?: { item_code: string; name: string; unit: string | null; quantity_on_hand: number | null }[] }>(Prisma.sql`SELECT erp_items_json() AS j`).catch(() => null) : null;
     const preview = items ? classifyErpPreview(items, mirror?.items ?? []) : null;
     return {
-      ok: items !== null && !fetched?.companyMismatch && (probe?.ok ?? true),
+      ok: items !== null && !fetched?.companyMismatch && (probe?.ok ?? true)
+        && ((cfg?.provider !== "quickbooks" && cfg?.provider !== "xero") || accountRead !== null),
       protocol: cfg?.native.protocol ?? "generic_rest",
       sync_mode: cfg?.native.syncMode ?? "full",
       probe,
       checks: [
-        ...(probe ? [{ name: cfg?.provider === "sap" ? "sap_odata_metadata" : "oracle_fusion_items", ok: probe.ok, detail: probe.detail }] : []),
+        ...(probe ? [{ name: `${cfg?.provider ?? "erp"}_probe`, ok: probe.ok, detail: probe.detail }] : []),
+        ...((cfg?.provider === "quickbooks" || cfg?.provider === "xero")
+          ? [{ name: "account_read", ok: accountRead !== null, detail: accountRead !== null ? `${accountRead.length} accounts read` : `The account read did not answer as expected${accountReadError ? `: ${accountReadError}` : ""}.` }] : []),
         { name: "item_read", ok: items !== null, detail: items !== null ? `${items.length} items read` : "The item read did not answer as expected." },
         { name: "company_match", ok: !fetched?.companyMismatch, detail: fetched?.companyMismatch ? "A foreign company row was refused." : "Company matches the configured company." },
       ],
@@ -231,7 +247,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const items = await fetchNativeErpItems(cfg.native, cfg.baseUrl,
         erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-        cfg.maxItemsPerRun, since);
+        cfg.maxItemsPerRun, since, { secret: cfg.secret, authType: cfg.authType });
       return items ? { items, companyMismatch: false } : null;
     }
     const url = erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam);
@@ -271,7 +287,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (isNativeErpProvider(cfg.provider)) {
       if (!cfg.secret || cfg.authType === "none") return { ok: false, pushed: 0, errors: ["Native ERP adapter requires a sealed credential"] };
       const r = await pushNativeErpItems(cfg.native, cfg.baseUrl,
-        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items);
+        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items,
+        { secret: cfg.secret, authType: cfg.authType });
       return { ok: r.failed === 0, pushed: r.pushed, errors: r.errors };
     }
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);
