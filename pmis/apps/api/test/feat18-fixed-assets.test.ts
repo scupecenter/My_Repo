@@ -9,9 +9,9 @@ import { accrualAmount, DEFAULT_MODE, disposalGainLoss, monthlyDepreciation, net
   from '../src/finance-hub/fixed-assets';
 
 const root = join(__dirname, '..', '..', '..');
-const sql = readFileSync(join(root, 'db/sql/202701010104_feat18_fixed_assets.sql'), 'utf8');
+const sql = readFileSync(join(root, 'db/sql/202701011204_feat18_fixed_assets.sql'), 'utf8');
 const mirror = readFileSync(join(root,
-  'apps/api/prisma/migrations/202701010104_feat18_fixed_assets/migration.sql'), 'utf8');
+  'apps/api/prisma/migrations/202701011204_feat18_fixed_assets/migration.sql'), 'utf8');
 
 describe('FEAT-18 rules', () => {
   it('a 120-month asset of 12,000 depreciates 100 per month', () => {

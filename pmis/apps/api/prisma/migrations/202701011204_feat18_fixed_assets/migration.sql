@@ -1,10 +1,14 @@
--- 202701010104_feat18_fixed_assets (FEAT-18): fixed asset accounting: work in progress,
+-- 202701011204_feat18_fixed_assets (FEAT-18): fixed asset accounting: work in progress,
 -- capitalisation, depreciation and accruals. Two modes from Settings
 -- (owner decision 2026-12-31): finance.fixed_assets mode erp_feed (the
 -- default: this system feeds the ERP journal) or system (this system is
 -- the book of record and posts depreciation runs). Closed periods refuse
 -- changes; a run cannot be posted twice.
--- Mirror: db/sql/202701010104_feat18_fixed_assets.sql (byte-identical).
+-- Mirror: db/sql/202701011204_feat18_fixed_assets.sql (byte-identical).
+-- Renamed from 202701010104_feat18_fixed_assets: content changed after a push under the old name
+-- (ARC-05 checksum guard). Re-application after the old name converges:
+-- policies are dropped and recreated, stale grants revoked, functions
+-- replaced, and seed inserts keep their original source stamp.
 SELECT set_config('app.region_ids','*',true);
 
 -- V14-02 authorization: every fa_/fin_ door requires the finance permission.
@@ -723,6 +727,10 @@ DO $$ BEGIN
     ON CONFLICT (code) DO NOTHING;
   END IF;
 END $$;
+
+-- The pre-rename helper is gone in this version; drop it so an upgrade
+-- that applied the old name converges with a fresh install.
+DROP FUNCTION IF EXISTS public.fa_scope_region(uuid, uuid);
 
 DO $$ DECLARE f text; r text;
 BEGIN
