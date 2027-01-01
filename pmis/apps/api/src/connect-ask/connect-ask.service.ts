@@ -59,7 +59,7 @@ export class ConnectAskService extends FeatureSettingsService {
   private async bridgeFn(): Promise<AskBridgeFn | null> {
     const door = await loadAskDoor(this.moduleRef, async () => {
       const spec = '../ask/ask.service';
-      return import(spec).catch(() => null);
+      return import(spec).catch((err: unknown) => { console.warn('[p1] connect-ask.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     });
     return door?.answerConnectThread ? door.answerConnectThread.bind(door) : null;
   }

@@ -129,7 +129,7 @@ export class AiAskService {
   private async askModule(): Promise<AskDoor | null> {
     const door = await loadAskDoor(this.moduleRef, async () => {
       const spec = '../ask/ask.service';
-      return import(spec).catch(() => null);
+      return import(spec).catch((err: unknown) => { console.warn('[p1] ai-ask.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     });
     return door?.answerQuestion ? door : null;
   }
