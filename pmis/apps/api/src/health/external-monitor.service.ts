@@ -34,7 +34,7 @@ export class ExternalMonitorService extends TickingJobService {
   }
 
   protected tick(): void {
-    void gated(this.db, 'external_monitor', () => this.heartbeat()).catch(() => undefined);
+    void gated(this.db, 'external_monitor', () => this.heartbeat()).catch((err: unknown) => { console.warn('[p1] external-monitor.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   /** One heartbeat when due. Returns true only when a heartbeat was actually sent and accepted. */

@@ -532,7 +532,7 @@ export class LogsService {
           ${`Dangerous log event: ${String(i.event)}`}::text,
           ${JSON.stringify({ id: `${String(i.source)}:${String(i.id)}`, event: i.event, outcome: i.outcome, at: i.at })}::jsonb,
           ${`dangerous_log_event:${String(i.source)}:${String(i.id)}`}::text,
-          ${actor?.id ?? user?.id ?? null}::uuid, ${typeof i.ip === 'string' ? i.ip : null}::text)`).catch(() => undefined);
+          ${actor?.id ?? user?.id ?? null}::uuid, ${typeof i.ip === 'string' ? i.ip : null}::text)`).catch((err: unknown) => { console.warn('[p1] logs.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
   }
 
@@ -544,7 +544,7 @@ export class LogsService {
       severity: z.enum(SEVERITIES).optional(), outcome: z.enum(['success', 'failure', 'info']).optional(),
       project_id: z.string().uuid().optional(), limit: z.number().int().min(1).max(200).optional(),
     }).strict(), raw ?? {});
-    const cfgRows = await this.db.tx.$queryRaw<{ r: unknown }[]>`SELECT http_security_cfg() AS r`.catch(() => []);
+    const cfgRows = await this.db.tx.$queryRaw<{ r: unknown }[]>`SELECT http_security_cfg() AS r`.catch((err: unknown) => { console.warn('[p1] logs.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     const settings = httpSecurityFromStored(cfgRows[0]?.r ?? null);
     if (settings.securityLogExportRequiresStepUp) await this.stepUp.require(auth);
     const perm = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
