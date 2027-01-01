@@ -192,3 +192,44 @@ test('a baselined duplicate passes, growth above it and stale lines fail', () =>
   assert.equal(stale.code, 1);
   assert.match(stale.out, /stale migration-duplicates-baseline\.txt line/);
 });
+
+test('CORE-11: a reservation reusing a landed migration name fails', () => {
+  // The #4556 shape: work already on main as 202612310601_pmo_gate_guard is
+  // reserved again as 999612_pmo_gate_guard for a duplicate carrier.
+  const r = run(fixture({
+    migrations: ['202612310601_pmo_gate_guard'],
+    mirrors: ['202612310601_pmo_gate_guard.sql'],
+    rows: ['| 202612310601 | pmo_gate_guard | main |', '| 999612 | pmo_gate_guard | #4556 |'],
+  }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /reservation 999612 pmo_gate_guard reuses the name of landed migration 202612310601_pmo_gate_guard/);
+});
+
+test('CORE-11: a timestamp migration without a reservation fails', () => {
+  const r = run(fixture({
+    migrations: ['202612312401_core11_probe'],
+    mirrors: ['202612312401_core11_probe.sql'],
+    rows: [],
+  }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /unreserved migration: 202612312401_core11_probe/);
+});
+
+test('CORE-11: a timestamp orphan mirror fails', () => {
+  const r = run(fixture({
+    migrations: ['9601_alpha'],
+    mirrors: ['9601_alpha.sql', '202612312401_ghost.sql'],
+  }));
+  assert.equal(r.code, 1);
+  assert.match(r.out, /orphan mirror: pmis\/db\/sql\/202612312401_ghost\.sql/);
+});
+
+test('CORE-11: a reserved timestamp migration with its mirror passes', () => {
+  const r = run(fixture({
+    migrations: ['202612312401_core11_probe'],
+    mirrors: ['202612312401_core11_probe.sql'],
+    rows: ['| 202612312401 | core11_probe | CORE-11 |'],
+  }));
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /migration reservations ok/);
+});
