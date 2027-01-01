@@ -28,7 +28,7 @@ END $$;
 DO $$
 DECLARE def text; fn text; nb text;
   mark CONSTANT text := E'n.entity_id::text, \'applied\', draft, now());\n';
-  add CONSTANT text := E'        IF coalesce((t.params ->> \'upload_required\')::boolean, false) THEN\n          BEGIN\n            PERFORM public.link_rule_upload_notice(t.id, draft);\n          EXCEPTION WHEN OTHERS THEN NULL;\n          END;\n        END IF;\n';
+  add CONSTANT text := E'        IF coalesce((t.params ->> \'upload_required\')::boolean, false) THEN\n          BEGIN\n            PERFORM public.link_rule_upload_notice(t.id, draft);\n          EXCEPTION WHEN OTHERS THEN RAISE WARNING \'link_rule_upload_notice failed: %\', SQLERRM;\n          END;\n        END IF;\n';
 BEGIN
   FOREACH fn IN ARRAY ARRAY['public.link_rule_open_drafts(uuid)', 'public.link_rule_state_event(uuid,text)'] LOOP
     def := pg_get_functiondef(fn::regprocedure);
