@@ -29,9 +29,9 @@ const listeners = new Set<(o: number[]) => void>();
 const announce = (o: number[]) => { cache = o; listeners.forEach((f) => f(o)); };
 
 async function pull(): Promise<number[]> {
-  const d = await getDraft(KEY).catch(() => null);
+  const d = await getDraft(KEY).catch((err: unknown) => { console.warn('[p1] frozenColsPref.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
   const ords = cleanFrozenOrds(d?.payload?.ords);
-  if (d && Date.now() - Date.parse(d.saved_at) > TOUCH_AFTER_MS) void saveDraft(KEY, { ords }, d.version).catch(() => undefined);
+  if (d && Date.now() - Date.parse(d.saved_at) > TOUCH_AFTER_MS) void saveDraft(KEY, { ords }, d.version).catch((err: unknown) => { console.warn('[p1] frozenColsPref.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   return ords;
 }
 
@@ -48,8 +48,8 @@ export function useFrozenExtra(): [number[], (o: number[]) => void] {
   const set = (next: number[]) => {
     const o = cleanFrozenOrds(next);
     announce(o);
-    if (!o.length) void discardDraft(KEY).catch(() => undefined);
-    else void getDraft(KEY).then((cur) => saveDraft(KEY, { ords: o }, cur ? cur.version : null)).catch(() => undefined);
+    if (!o.length) void discardDraft(KEY).catch((err: unknown) => { console.warn('[p1] frozenColsPref.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
+    else void getDraft(KEY).then((cur) => saveDraft(KEY, { ords: o }, cur ? cur.version : null)).catch((err: unknown) => { console.warn('[p1] frozenColsPref.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   };
   return [ords, set];
 }
