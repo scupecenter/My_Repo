@@ -1,4 +1,4 @@
--- CORE-07 (9999999a): the settings save door enforces the schema, the
+-- CORE-07 (99999995): the settings save door enforces the schema, the
 -- owner door and optimistic concurrency. Restores the 999600 door rules
 -- that 99999984 dropped, keeping its audit masking. Owner doors that call
 -- admin_save_setting internally set app.settings_owner_door to their door
@@ -6,7 +6,9 @@
 -- on any value change and compared exactly; the legacy epoch-seconds
 -- If-Match of pre-CORE-07 state readers is also accepted so existing
 -- Settings screens keep working. This migration is named to run after
--- 99999984/9999999, which otherwise overwrite the door again. No new
+-- 99999984, which otherwise overwrites the door again; the five keys
+-- 9999999 registers after it are pre-registered below with a schema so
+-- its ON CONFLICT update (which never touches schema) keeps one. No new
 -- trigger (engines guard trigger ratchet 445), and
 -- direct table writes are already refused by the central guard.
 SELECT set_config('app.region_ids','*',true);
@@ -34,6 +36,35 @@ UPDATE public.settings_registry SET schema = CASE
  WHERE (schema IS NULL OR schema = '{}'::jsonb)
    AND default_value IS NOT NULL AND default_value <> 'null'::jsonb;
 
+
+-- Pre-register the keys 9999999 (orphan settings wired) declares after
+-- this migration, with a schema derived from the same shipped default;
+-- its later ON CONFLICT update corrects every other column and leaves
+-- the schema in place. Existing rows are untouched.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description,
+   source, updated_at, scopes, validation, editor, audit_policy, consumers, schema)
+SELECT k.key, k.group_name, 'object', k.default_value, 'admin_save_setting',
+       '/settings/registry', k.description,
+       'settings save door (99999995): pre-registered with schema for 9999999',
+       now(), ARRAY['global'], '{}'::jsonb,
+       jsonb_build_object('control','json','section',k.section,
+         'label_en',k.label_en,'label_ar',k.label_ar,'order',k.ord),
+       '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
+       '[]'::jsonb, public.settings_schema_from_value(k.default_value)
+  FROM (VALUES
+    ('engines.kill_switch','engines','{"enabled": false}'::jsonb,
+     'Engines kill switch (9999999).','engines/switches','Engines kill switch','مفتاح إيقاف المحركات',10),
+    ('engines.dry_run','engines','{"enabled": false}'::jsonb,
+     'Engines dry-run (9999999).','engines/switches','Engines dry-run','التشغيل التجريبي للمحركات',11),
+    ('engines.background_tick','engines','{"disabled_groups": []}'::jsonb,
+     'Background tick disabled groups (9999999).','engines/switches','Background tick disabled groups','مجموعات نبضة الخلفية المعطلة',12),
+    ('ai.actions.operator_lock','ai','{"restricted": false, "circuit_open": false, "cost_cap_per_day": null}'::jsonb,
+     'AI actions operator lock (9999999).','ai/actions','AI actions operator lock','قفل مشغّل إجراءات الذكاء الاصطناعي',13),
+    ('dashboard.cache_ttl_ms','dashboard','{"ttl_ms": 30000}'::jsonb,
+     'Dashboard cache TTL (9999999).','dashboard/cache','Dashboard cache TTL (ms)','مدة ذاكرة لوحة المؤشرات (مللي ثانية)',14)
+  ) AS k(key, group_name, default_value, description, section, label_en, label_ar, ord)
+ON CONFLICT (key) DO NOTHING;
 
 -- A schema refusal must name the field: the raw checker returns an
 -- empty path for a root-level mismatch, which the API surfaced as a
