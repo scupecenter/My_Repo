@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { errText } from '@/components/FormDialog';
+import { FixedAssetsSettings } from '@/components/FixedAssetsSettings';
 
 interface Cap { id: string; asset_id: string; cost: number; currency: string;
   accumulated_depreciation: number; net_book_value: number; status: string }
@@ -33,6 +34,7 @@ export function FixedAssetsPanel() {
     <section className="card space-y-3 p-4" data-testid="feat18-fixed-assets">
       <h3 className="font-semibold">{t('feat18.title')}</h3>
       <p className="text-sm text-mute">{t('feat18.help')}</p>
+      <FixedAssetsSettings />
       {d && <p className="text-sm">{t('feat18.mode')}: {d.mode === 'erp_feed'
         ? t('feat18.mode_erp') : t('feat18.mode_system')} · {t('feat18.wip')}: {d.kpi.wip_total} ·{' '}
         {t('feat18.nbv')}: {d.kpi.net_book_value}</p>}
@@ -47,25 +49,25 @@ export function FixedAssetsPanel() {
       </div>
       {(run.isError || post.isError) && (
         <p role="alert" className="text-sm">{errText(run.error ?? post.error, t)}</p>)}
-      <table className="w-full text-sm"><thead><tr>
-        <th>{t('feat18.asset')}</th><th>{t('feat18.cost')}</th><th>{t('feat18.accumulated')}</th>
-        <th>{t('feat18.nbv')}</th><th>{t('feat18.status')}</th>
-      </tr></thead><tbody>
-        {(d?.capitalisations ?? []).map((c) => (
-          <tr key={c.id}><td>{c.asset_id.slice(0, 8)}</td><td>{c.cost} {c.currency}</td>
-            <td>{c.accumulated_depreciation}</td><td>{c.net_book_value}</td><td>{c.status}</td></tr>))}
-      </tbody></table>
-      <table className="w-full text-sm"><thead><tr>
-        <th>{t('feat18.period')}</th><th>{t('feat18.mode')}</th><th>{t('feat18.status')}</th>
-        <th>{t('feat18.total')}</th><th>{t('feat18.actions')}</th>
-      </tr></thead><tbody>
-        {(d?.runs ?? []).map((r) => (
-          <tr key={r.id}><td>{r.period_code}</td><td>{r.mode}</td><td>{r.status}</td>
-            <td>{r.total_amount}</td>
-            <td>{r.status === 'draft' && (
-              <button type="button" className="btn" onClick={() => post.mutate(r.id)}>
-                {r.mode === 'erp_feed' ? t('feat18.export') : t('feat18.post')}</button>)}</td></tr>))}
-      </tbody></table>
+      <div className="grid grid-cols-5 gap-2 text-sm font-semibold" aria-label={t('feat18.title')}>
+        <span>{t('feat18.asset')}</span><span>{t('feat18.cost')}</span><span>{t('feat18.accumulated')}</span>
+        <span>{t('feat18.nbv')}</span><span>{t('feat18.status')}</span></div>
+      <ul className="text-sm">{(d?.capitalisations ?? []).map((c) => (
+        <li key={c.id} className="grid grid-cols-5 gap-2 border-t border-line">
+          <span>{c.asset_id.slice(0, 8)}</span><span>{c.cost} {c.currency}</span>
+          <span>{c.accumulated_depreciation}</span><span>{c.net_book_value}</span><span>{c.status}</span></li>))}
+      </ul>
+      <div className="grid grid-cols-5 gap-2 text-sm font-semibold" aria-label={t('feat18.run')}>
+        <span>{t('feat18.period')}</span><span>{t('feat18.mode')}</span><span>{t('feat18.status')}</span>
+        <span>{t('feat18.total')}</span><span>{t('feat18.actions')}</span></div>
+      <ul className="text-sm">{(d?.runs ?? []).map((r) => (
+        <li key={r.id} className="grid grid-cols-5 gap-2 border-t border-line">
+          <span>{r.period_code}</span><span>{r.mode}</span><span>{r.status}</span>
+          <span>{r.total_amount}</span>
+          <span>{r.status === 'draft' && (
+            <button type="button" className="btn" onClick={() => post.mutate(r.id)}>
+              {r.mode === 'erp_feed' ? t('feat18.export') : t('feat18.post')}</button>)}</span></li>))}
+      </ul>
     </section>
   );
 }

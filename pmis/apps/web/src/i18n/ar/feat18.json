@@ -17,6 +17,17 @@
     "total": "الإجمالي",
     "actions": "إجراءات",
     "export": "تصدير إلى ERP",
-    "post": "ترحيل التشغيل"
+    "post": "ترحيل التشغيل",
+    "settings_title": "إعدادات الأصول الثابتة",
+    "settings_help": "تُحفظ في settings_registry (finance.fixed_assets). تغذية ERP افتراضيًا؛ لا يُبدَّل إلى النظام إلا حين يكون هذا النظام سجل القيد.",
+    "settings_enabled": "الأصول الثابتة مفعّلة",
+    "settings_book": "الدفتر الافتراضي",
+    "settings_currency": "العملة الافتراضية",
+    "settings_wip_alert": "أيام إنذار تقادم الأعمال الجارية",
+    "settings_accrual_reverse": "عكس الاستحقاقات تلقائيًا",
+    "settings_second_person": "تشغيل الإهلاك يحتاج شخصًا ثانيًا",
+    "settings_closed_refuse": "الفترات المغلقة ترفض التغيير",
+    "settings_save": "حفظ الإعدادات",
+    "settings_saved": "حُفظت الإعدادات."
   }
 }

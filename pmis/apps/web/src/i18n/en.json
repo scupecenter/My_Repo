@@ -7939,7 +7939,18 @@
     "total": "Total",
     "actions": "Actions",
     "export": "Export to ERP",
-    "post": "Post run"
+    "post": "Post run",
+    "settings_title": "Fixed asset settings",
+    "settings_help": "Stored in settings_registry (finance.fixed_assets). ERP feed by default; switch to system only when this system is the book of record.",
+    "settings_enabled": "Fixed assets enabled",
+    "settings_book": "Default book",
+    "settings_currency": "Default currency",
+    "settings_wip_alert": "WIP ageing alert days",
+    "settings_accrual_reverse": "Accruals auto-reverse",
+    "settings_second_person": "Depreciation run needs second person",
+    "settings_closed_refuse": "Closed periods refuse changes",
+    "settings_save": "Save settings",
+    "settings_saved": "Settings saved."
   },
   "ffset": {
     "type_check": "Checklist item",
@@ -18644,6 +18655,13 @@
     "networks_hint": "A sign-in from a new address inside them is still recorded and raised, one level lower. The other rules are not changed.",
     "bad_net": "Not a network in CIDR form:",
     "weaker": "This lowers a protection: it needs a fresh sign-in check and raises a high alert."
+  },
+  "run02": {
+    "title": "CI gates",
+    "note": "The required set is the owner eight contexts. Docker compose and migrate-both-ways report on pull requests that can break a first install; a red gate is a repair item exactly like a red required check.",
+    "state": "Required set {{ok}} · first-install gates {{gates}}",
+    "ok": "complete",
+    "bad": "incomplete"
   },
   "salesReadiness": {
     "title": "Sales readiness",

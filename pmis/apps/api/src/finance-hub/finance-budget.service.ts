@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { accrualAmount, DEFAULT_MODE, disposalGainLoss, monthlyDepreciation, netBookValue } from './fixed-assets';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -151,7 +152,19 @@ export class FinanceBudgetService {
   async fixedAssets() {
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.fixed_assets_json() AS j`);
-    return r[0]!.j;
+    const j = r[0]!.j as { mode?: string;
+      classes?: { id: string; life_months: number; salvage_pct: number; method: string }[];
+      capitalisations?: { asset_class_id: string | null; cost: number;
+        accumulated_depreciation: number }[] };
+    const byClass = new Map((j.classes ?? []).map((c) => [c.id, c]));
+    const capitalisations = (j.capitalisations ?? []).map((c) => {
+      const cls = c.asset_class_id ? byClass.get(c.asset_class_id) : undefined;
+      return { ...c,
+        net_book_value_check: netBookValue(Number(c.cost), Number(c.accumulated_depreciation)),
+        monthly_depreciation: cls ? monthlyDepreciation(Number(c.cost), cls.life_months,
+          Number(cls.salvage_pct), cls.method, Number(c.accumulated_depreciation)) : null };
+    });
+    return { ...j, mode: j.mode ?? DEFAULT_MODE, capitalisations };
   }
   async faBookSave(raw: unknown) {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
@@ -212,9 +225,14 @@ export class FinanceBudgetService {
   async faDispose(id: string, raw: unknown) {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       proceeds: z.number().min(0) }).strict(), raw);
+    const before = await this.fixedAssets() as unknown as {
+      capitalisations: { id: string; cost: number; accumulated_depreciation: number }[] };
+    const cap = before.capitalisations.find((c) => c.id === id);
+    const gainLoss = cap ? disposalGainLoss(Number(cap.cost),
+      Number(cap.accumulated_depreciation), b.proceeds) : null;
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.fa_dispose(${id}::uuid, ${b.proceeds}::numeric, ${b.reason}::text) AS j`);
-    return r[0]!.j;
+    return { ...(r[0]!.j as Record<string, unknown>), disposal_gain_loss_check: gainLoss };
   }
   async accrualPropose(raw: unknown) {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
@@ -225,6 +243,9 @@ export class FinanceBudgetService {
       invoiced: z.number().min(0).optional(),
       currency: z.string().regex(/^[A-Z]{3}$/).optional() }).strict(), raw);
     const { reason, ...p } = b;
+    if (p.amount === undefined && p.accepted_work !== undefined && p.invoiced !== undefined) {
+      p.amount = accrualAmount(p.accepted_work, p.invoiced);
+    }
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.fin_accrual_propose(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;

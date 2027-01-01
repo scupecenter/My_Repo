@@ -57,10 +57,20 @@ describe('FEAT-18 under sham_app', () => {
       expect(run.mode).toBe('erp_feed');
       const line = run.lines.find((l: { asset_id: string }) => l.asset_id === asset);
       expect(Number(line.amount)).toBe(100);
+      await db.query('SAVEPOINT feat18_refused');
       await expect(db.query(`SELECT public.fa_depreciation_run($1, $2) AS j`,
         ['2027-01', 'FEAT-18 duplicate run'])).rejects.toThrow(/cannot be posted twice/);
+      await db.query('ROLLBACK TO SAVEPOINT feat18_refused');
+      await db.query('SAVEPOINT feat18_self');
       await expect(db.query(`SELECT public.fa_run_post($1, $2) AS j`,
         [run.id, 'FEAT-18 self post'])).rejects.toThrow(/second person/);
+      await db.query('ROLLBACK TO SAVEPOINT feat18_self');
+      const row = (await db.query(
+        `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'finance.fixed_assets'`)).rows[0];
+      expect(row.default_value.mode).toBe('erp_feed');
+      expect(row.default_value.modes).toEqual(['erp_feed', 'system']);
+      expect(row.screen).toBe('/settings/finance/fixed-assets');
+      expect(row.owner_door).toBe('admin_save_setting');
       await db.query('RESET ROLE');
       await db.query('UPDATE fa_depreciation_runs SET created_by = NULL WHERE id = $1', [run.id]);
       await db.query('SET LOCAL ROLE sham_app');
@@ -68,17 +78,21 @@ describe('FEAT-18 under sham_app', () => {
         [run.id, 'FEAT-18 export journal to ERP'])).rows[0].j;
       expect(exported.status).toBe('exported');
       expect(exported.journal.length).toBeGreaterThan(0);
+      await db.query('SAVEPOINT feat18_again');
       await expect(db.query(`SELECT public.fa_run_post($1, $2) AS j`,
         [run.id, 'FEAT-18 post again'])).rejects.toThrow(/cannot be posted twice/);
+      await db.query('ROLLBACK TO SAVEPOINT feat18_again');
       const accrual = (await db.query(`SELECT public.fin_accrual_propose($1::jsonb, $2) AS j`,
         [JSON.stringify({ period_code: '2027-01', basis: 'accepted work minus invoices',
           accepted_work: 5000, invoiced: 3200 }), 'FEAT-18 accrual'])).rows[0].j;
       expect(Number(accrual.amount)).toBe(1800);
       await db.query(`SELECT public.fa_period_close($1, $2) AS j`,
         ['2027-01', 'FEAT-18 close January']);
+      await db.query('SAVEPOINT feat18_late');
       await expect(db.query(`SELECT public.fin_accrual_propose($1::jsonb, $2) AS j`,
         [JSON.stringify({ period_code: '2027-01', basis: 'late accrual', amount: 10 }),
          'FEAT-18 late accrual'])).rejects.toThrow(/closed and refuses/);
+      await db.query('ROLLBACK TO SAVEPOINT feat18_late');
       await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
   });

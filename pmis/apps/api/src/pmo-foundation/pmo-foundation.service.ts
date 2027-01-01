@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -43,6 +43,8 @@ const regionIdSchema = z.number().int().min(1).max(99);
  */
 @Injectable()
 export class PmoFoundationService extends PmoJsonDoorService {
+  private readonly log = new Logger('PmoFoundation');
+
   constructor(
     door: DbDoorService,
     access: AccessService,
@@ -194,7 +196,7 @@ export class PmoFoundationService extends PmoJsonDoorService {
     const stored = await this.one<Record<string, unknown> | null>(
       this.door.queryRows<{ j: Record<string, unknown> | null }[]>`
         SELECT (SELECT value FROM public.settings WHERE key = 'pmo.telecom_metrics') AS j`)
-      .catch(() => null) ?? {};
+      .catch((e: unknown) => { this.log.error(`pmo.telecom_metrics settings read failed: ${e instanceof Error ? e.message : 'error'}`); return null; }) ?? {};
     return { ...TELECOM_METRICS_SETTINGS, ...stored };
   }
 

@@ -17,6 +17,17 @@
     "total": "Total",
     "actions": "Actions",
     "export": "Export to ERP",
-    "post": "Post run"
+    "post": "Post run",
+    "settings_title": "Fixed asset settings",
+    "settings_help": "Stored in settings_registry (finance.fixed_assets). ERP feed by default; switch to system only when this system is the book of record.",
+    "settings_enabled": "Fixed assets enabled",
+    "settings_book": "Default book",
+    "settings_currency": "Default currency",
+    "settings_wip_alert": "WIP ageing alert days",
+    "settings_accrual_reverse": "Accruals auto-reverse",
+    "settings_second_person": "Depreciation run needs second person",
+    "settings_closed_refuse": "Closed periods refuse changes",
+    "settings_save": "Save settings",
+    "settings_saved": "Settings saved."
   }
 }
