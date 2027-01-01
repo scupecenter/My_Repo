@@ -1220,7 +1220,7 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/weather/test`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as Partial<WxCfg> & { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.settings.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as Partial<WxCfg> & { reason?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (b.provider !== 'open_meteo' && b.provider !== 'met_no') errs.push({ path: '/provider', code: 'invalid' });
@@ -1235,7 +1235,7 @@ export const settingsHandlers = [
   }),
   http.delete(`${B}/settings/weather`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.settings.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, settingsState.wxState.version); if (p) return p;
