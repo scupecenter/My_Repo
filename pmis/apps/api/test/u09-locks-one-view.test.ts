@@ -9,6 +9,8 @@ let adminId: string;
 let userId: string;
 beforeAll(async () => {
   db = await superDb();
+  // the shared test database seeds regions 1 to 7; makeSite(db, 7) needs region 7 (sites_region_id_fkey), so this suite makes sure it is there
+  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (7, 'SEBHA', 'Sebha') ON CONFLICT (id) DO NOTHING`);
   adminId = (await makeAdmin(db)).id;
   userId = (await makeUser(db, { status: 'active' })).id;
 });
