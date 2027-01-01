@@ -394,7 +394,7 @@ export const registerHandlers = [
   http.put(`${B}/registers/site_access/records/:id/lock-code`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const su = stepUp(); if (su) return su;
-    const b = await request.json().catch(() => ({})) as { ciphertext?: string; key_version?: number; reason?: string };
+    const b = await request.json().catch((err: unknown) => { console.warn('[p1] handlers.registers.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); }) as { ciphertext?: string; key_version?: number; reason?: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required.');
     if (!b.key_version || !new RegExp(`^v${b.key_version}:[A-Za-z0-9+/=_-]{16,}$`).test(b.ciphertext ?? ''))
       return problem(422, 'validation_failed', 'Ciphertext only, as v<key_version>:<base64>.');
@@ -404,7 +404,7 @@ export const registerHandlers = [
   http.post(`${B}/registers/site_access/records/:id/lock-code/reveal`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const su = stepUp(); if (su) return su;
-    const b = await request.json().catch(() => ({})) as { reason?: string };
+    const b = await request.json().catch((err: unknown) => { console.warn('[p1] handlers.registers.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); }) as { reason?: string };
     if (!b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason is required.');
     const s = lockCodes.get(String(params.id));
     return HttpResponse.json(s
