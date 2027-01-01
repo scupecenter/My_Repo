@@ -564,10 +564,10 @@ export class MasterExportService extends ExportJobService {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
-      if (notify) await this.inContext(auth, () => this.notifyOwner(auth, id, notify, false, 0, msg)).catch(() => undefined);
+      if (notify) await this.inContext(auth, () => this.notifyOwner(auth, id, notify, false, 0, msg)).catch((err: unknown) => { console.warn('[p1] swallowed error in master-export.service.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
     } finally {
-      await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+      await fs.rm(tmpDir, { recursive: true, force: true }).catch((err: unknown) => { console.warn('[p1] swallowed error in master-export.service.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
   }
 
@@ -702,7 +702,7 @@ export class MasterExportService extends ExportJobService {
         files[`${k}.xlsx`] = new Uint8Array(await fs.readFile(tmp));
         counts.push(c);
       } finally {
-        await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+        await fs.rm(tmpDir, { recursive: true, force: true }).catch((err: unknown) => { console.warn('[p1] swallowed error in master-export.service.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       }
       done++;
       await this.progress(id, auth, done / Math.max(1, parts.length));
