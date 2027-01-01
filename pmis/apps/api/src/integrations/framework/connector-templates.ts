@@ -18,8 +18,6 @@ export interface ConnectorTemplate {
   /** Central catalog tab (security) and OFF-by-default activation, ar/en. */
   catalog_tab?: string;
   default_enabled?: boolean;
-  label_ar?: string;
-  label_en?: string;
   provider: string;
   display_name: string;
   auth_type: 'api_key' | 'oauth2' | 'webhook' | 'none';
@@ -59,7 +57,13 @@ export interface ConnectorTemplate {
   required_secret_fields?: string[];
 }
 
-const T = (t: ConnectorTemplate): ConnectorTemplate => t;
+type TileMeta = Pick<ConnectorTemplate,
+  'label_ar' | 'label_en' | 'settings_route' | 'activation_mode' | 'engine'
+  | 'test_kind' | 'probe_base_url' | 'probe_path' | 'probe_method' | 'probe_auth_header'
+  | 'required_secret_fields'>;
+/** A registry row before TILE_META is merged in below (throws if missing). */
+type TemplateSeed = Omit<ConnectorTemplate, keyof TileMeta> & Partial<TileMeta>;
+const T = (t: TemplateSeed): ConnectorTemplate => t as ConnectorTemplate;
 
 export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = ([
   // Tile metadata (label/settings_route/engine/probe) is merged from
@@ -315,10 +319,6 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = ([
 
 ] as unknown as ConnectorTemplate[]);
 
-type TileMeta = Pick<ConnectorTemplate,
-  'label_ar' | 'label_en' | 'settings_route' | 'activation_mode' | 'engine'
-  | 'test_kind' | 'probe_base_url' | 'probe_path' | 'probe_method' | 'probe_auth_header'
-  | 'required_secret_fields'>;
 const INTEGRATIONS_ROUTE = '/admin/settings/security/integrations';
 const probe = (base: string | null, path = '/', method: 'GET' | 'POST' = 'GET'): Pick<TileMeta, 'probe_base_url' | 'probe_path' | 'probe_method' | 'probe_auth_header'> =>
   ({ probe_base_url: base, probe_path: path, probe_method: method, probe_auth_header: null });
