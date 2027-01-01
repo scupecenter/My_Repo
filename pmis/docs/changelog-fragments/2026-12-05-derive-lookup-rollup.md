@@ -1,0 +1,1 @@
+- Derive rules (migration 4149; I-2, G-B18, G-B19): reverse rollups (count/sum/min/max) across links; five registers gain procurement lookups; procurement gains invoice count/total.
