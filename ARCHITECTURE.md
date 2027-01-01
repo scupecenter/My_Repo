@@ -59,7 +59,7 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 144 tracked module folders.
+The API modules under `pmis/apps/api/src` are grouped below by area; the table lists every one of the 145 tracked module folders.
 
 | Group | Modules |
 |---|---|
@@ -70,7 +70,7 @@ The API modules under `pmis/apps/api/src` are grouped below by area; the table l
 | Work and collaboration | `daily-plan`, `follow`, `status-updates`, `messages`, `announcements`, `notifications`, `push`, `mail` |
 | Dashboards and insight | `dashboard`, `insights`, `me` |
 | Platform | `settings`, `logs`, `jobs`, `ops`, `config`, `db`, `common` |
-| PMO and governance | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `approvals`, `approvals-engine`, `portfolio-insight`, `portfolios`, `projects`, `steering-committee`, `governance`, `methodology`, `methodology-linkage` |
+| PMO and governance | `pmo`, `pmo-allocation`, `pmo-baseline`, `pmo-benefits`, `pmo-demand`, `pmo-exports`, `pmo-features`, `pmo-foundation`, `pmo-governance`, `pmo-integration`, `pmo-path`, `pmo-predictive`, `pmo-reports`, `pmo-risk`, `pmo-tail`, `pmo-wbs`, `pmo-wbs21`, `pmo14`, `approvals`, `approvals-engine`, `portfolio-insight`, `portfolios`, `projects`, `steering-committee`, `governance`, `methodology`, `methodology-linkage` |
 | Engines and shared surfaces | `engines`, `engines-hub`, `template-engine`, `entity-locks`, `excel`, `pdf`, `gis`, `maps`, `weather`, `health`, `qr` |
 | AI, Ask and Connect | `ai`, `ai-design48`, `ai-governance52`, `ai-qal22`, `ask`, `connect-advanced`, `connect-ask`, `connect-mobile`, `integrations`, `erp-sync`, `jira-sync`, `imports` |
 | Operations and insight | `acceptance`, `advanced-ops`, `attendance`, `automation-ops`, `automation-suite`, `automation-tower`, `bi`, `board-pack`, `capacity`, `comments`, `contract-lifecycle`, `field-forms`, `file-limits`, `intake`, `knowledge`, `knowledge-base`, `labels`, `mailbox`, `meeting-carry`, `meetings`, `perf`, `platform`, `record-templates`, `relations`, `reports`, `rollout-plan`, `sales-readiness`, `schedules`, `time`, `voice`, `wiki` |
@@ -123,17 +123,17 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 
 ## 8. Numbers and how to recount them
 
-<!-- architecture-snapshot: {"migrations": 1198, "mirrors": 1198, "models": 246, "enums": 35, "paths": 2633, "operations": 3249, "apiDirs": 144, "webPages": 480, "apiTests": 940, "webTests": 746} -->
+<!-- architecture-snapshot: {"migrations": 1233, "mirrors": 1233, "models": 246, "enums": 35, "paths": 2680, "operations": 3301, "apiDirs": 145, "webPages": 485, "apiTests": 946, "webTests": 748} -->
 | Fact | Value on 2026-12-31 | Recount |
 |---|---|---|
-| Prisma migrations | 1198 folders, highest `9999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
-| SQL mirrors | 1198 files, highest `9999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
+| Prisma migrations | 1233 folders, highest `9999999` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
+| SQL mirrors | 1233 files, highest `9999999` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 246 and 35 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
-| API paths and operations | 2633 and 3249 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
-| API module folders | 144 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
-| Web pages | 480 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
-| API test files | 940 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
-| Web test files | 746 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
+| API paths and operations | 2680 and 3301 | `grep -cE '^  /' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
+| API module folders | 145 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
+| Web pages | 485 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
+| API test files | 945 | `find pmis/apps/api/test -name '*test.ts' \| wc -l` |
+| Web test files | 748 | `find pmis/apps/web/src -name '*.test.ts*' \| wc -l` |
 
 These numbers are recounted by the architecture gate
 (`pmis/tools/quality/architecture/check-architecture.mjs`, C4-20261215-02);

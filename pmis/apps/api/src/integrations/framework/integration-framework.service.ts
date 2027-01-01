@@ -1,6 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { TickingJobService } from '../../platform/ticking-job.service';
-import { DbService } from '../../db/db.service';
 import { gated } from '../../jobs/job-gate';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client';
@@ -251,12 +250,11 @@ export class IntegrationFrameworkService extends TickingJobService {
     private readonly doorSvc: DbDoorService,
     @Inject(APP_CONFIG) config: AppConfig,
     private readonly stepUp: StepUpService,
-    db: DbService,
-  ) { super(db, doorSvc, 'ItsmSync', config, 60_000, 'itsm_sync'); }
+  ) { super(doorSvc.underlyingDb(), doorSvc, 'ItsmSync', config, 60_000, 'itsm_sync'); }
 
   /** INT-06: scheduled ServiceNow/Zendesk sync (job itsm_sync, seeded OFF until enabled). */
   protected tick(): void {
-    void gated(this.db, 'itsm_sync', () => this.itsmSyncTick())
+    void gated(this.doorSvc, 'itsm_sync', () => this.itsmSyncTick())
       .catch((e: unknown) => this.itsmLog.warn(`itsm_sync failed: ${e instanceof Error ? e.message : 'error'}`));
   }
 
@@ -1180,9 +1178,10 @@ export class IntegrationFrameworkService extends TickingJobService {
   async probeOpenCircuits(limit: number): Promise<number> {
     let probed = 0;
     const keys = await this.doorJob(Prisma.sql`
-      SELECT jsonb_build_object('items', coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb)) AS j
-        FROM (SELECT key FROM intfw_connections WHERE enabled ORDER BY key
-               LIMIT ${Math.min(Math.max(limit, 1), 100)}::int) s`).catch(() => ({ items: [] }) as Json);
+      SELECT jsonb_build_object('items', coalesce(
+        (SELECT jsonb_agg(e ->> 'key') FROM jsonb_array_elements(
+           intfw_connections_job_json(true, ${Math.min(Math.max(limit, 1), 100)}::int) -> 'items') e),
+        '[]'::jsonb)) AS j`);
     const items = Array.isArray(keys.items) ? (keys.items as unknown[]) : [];
     for (const rawKey of items) {
       const key = String(rawKey);

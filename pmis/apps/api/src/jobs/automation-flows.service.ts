@@ -286,9 +286,9 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
   /** Queue contract report (12734): channel/outcome counts on the one outbox. System Admin; reads only. */
   async queueContract() {
     await this.requireAdmin();
-    const rows = await this.db.tx.$queryRaw<{ channel: string; status: string; n: bigint }[]>(
-      Prisma.sql`SELECT channel, status, count(*) AS n FROM automation_event_outbox GROUP BY channel, status ORDER BY channel, status`);
-    return { channels: QUEUE_CHANNELS, outcomes: QUEUE_OUTCOMES, rows: rows.map((r) => ({ ...r, n: Number(r.n) })) };
+    const j = (await this.db.tx.$queryRaw<{ j: { rows: { channel: string; status: string; n: number }[] } }[]>(
+      Prisma.sql`SELECT automation_outbox_queue_json() AS j`))[0]!.j;
+    return { channels: QUEUE_CHANNELS, outcomes: QUEUE_OUTCOMES, rows: j.rows.map((r) => ({ ...r, n: Number(r.n) })) };
   }
 
   /** POST queue replay (12734): re-queue one dead/suppressed outbox row by id through queue_replay. */
@@ -329,7 +329,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
       const kept = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
         SELECT r.id::text AS id FROM register_records r
         WHERE r.id = ANY(${targets.filter((t) => t.target_kind === 'record').map((t) => t.target)}::uuid[])
-          AND automation_flow_conditions_match(${id}::uuid, r.id)`);
+          AND automation_flow_conditions_match_checked(${id}::uuid, r.id)`);
       const keep = new Set(kept.map((k) => k.id));
       targets = targets.filter((t) => t.target_kind !== 'record' || keep.has(t.target));
     } else if (rule.conditions) {
@@ -375,12 +375,9 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
     await this.requireAdmin();
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.validation([{ path: '/id', code: 'invalid', message: 'The rule id.' }]);
     const j = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT automation_flow_log_json(${id}::uuid, 50) AS j`))[0]!.j;
-    const skips = await this.db.tx.$queryRaw<{ n: number; rows: unknown }[]>(Prisma.sql`
-      SELECT count(*) FILTER (WHERE reason = 'conditions')::int AS n,
-             coalesce(jsonb_agg(jsonb_build_object('period_key', period_key, 'target', target,
-               'reason', reason, 'detail', detail, 'at', created_at) ORDER BY created_at DESC), '[]'::jsonb) AS rows
-        FROM automation_flow_skips WHERE rule_id = ${id}::uuid`);
-    return { ...j, skipped_conditions: skips[0]?.n ?? 0, skips: skips[0]?.rows ?? [] };
+    const skips = (await this.db.tx.$queryRaw<{ j: { skipped_conditions: number; skips: unknown } }[]>(
+      Prisma.sql`SELECT automation_flow_skips_json(${id}::uuid) AS j`))[0]!.j;
+    return { ...j, skipped_conditions: skips.skipped_conditions, skips: skips.skips };
   }
 
   /** AUTO-21: every automation in one list (flows, alert rules, link triggers, recipes when present). */
@@ -493,7 +490,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
     if (active) {
       for (const flow of flows) {
         const existing = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-          SELECT id::text AS id FROM automation_flows WHERE code = ${flow.code}`);
+          SELECT (automation_flow_exists_json(${flow.code}::text) ->> 'id') AS id`);
         if (existing.length === 0) {
           await this.db.tx.$queryRaw(Prisma.sql`
             SELECT admin_automation_flow_save(${JSON.stringify(flow)}::jsonb, ${b.reason}::text,
@@ -541,7 +538,7 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
         const kept = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
           SELECT r.id::text AS id FROM register_records r
           WHERE r.id = ANY(${targets.filter((t) => t.target_kind === 'record').map((t) => t.target)}::uuid[])
-            AND automation_flow_conditions_match(${first.rule_id}::uuid, r.id)`);
+            AND automation_flow_conditions_match_checked(${first.rule_id}::uuid, r.id)`);
         const keep = new Set(kept.map((k) => k.id));
         targets = targets.filter((t) => t.target_kind !== 'record' || keep.has(t.target));
       } else if (first.conditions) {
