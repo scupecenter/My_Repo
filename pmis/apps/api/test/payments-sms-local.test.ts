@@ -269,8 +269,9 @@ describe("payments definer policies carry an explicit row scope, never unconditi
     }
     // Transactions: creator actor or the ext_verify job, in USING + WITH CHECK.
     expect(mig.match(/created_by = public\.app_ctx_user\(\)/g)).toHaveLength(2);
-    // Both tables: the one named job only, never any job / any actor.
-    expect(mig.match(/public\.app_ctx_get\('job_name'\) = 'ext_verify'/g)).toHaveLength(4);
+    // Both tables (USING + WITH CHECK = 4) plus the webhook door guard = 5:
+    // the one named job only, never any job / any actor.
+    expect(mig.match(/public\.app_ctx_get\('job_name'\) = 'ext_verify'/g)).toHaveLength(5);
     expect(mig).not.toContain("job_name') IS NOT NULL");
     // R2/R3 guards live in the webhook door; the old 6-arg door is dropped.
     expect(mig).toContain("DROP FUNCTION IF EXISTS public.payments_webhook_record(text, text, text, text, text, text)");
@@ -306,7 +307,12 @@ beforeAll(async () => { execDb = await superDb(); });
 afterAll(async () => { await execDb.end(); });
 async function asApp<T>(run: () => Promise<T>): Promise<T> {
   await execDb.query("SET LOCAL ROLE sham_app");
-  try { return await run(); } finally { await execDb.query("RESET ROLE"); }
+  // On error the transaction is aborted: RESET ROLE would itself fail and
+  // mask the real refusal. The caller's ROLLBACK TO SAVEPOINT restores the
+  // role, so only reset after a successful run.
+  const out = await run();
+  await execDb.query("RESET ROLE");
+  return out;
 }
 describe("payments webhook door execution proof as sham_app", () => {
   it("no context / wrong job / direct table access refused; ext_verify records once, amount + transition guards hold", async () => {
