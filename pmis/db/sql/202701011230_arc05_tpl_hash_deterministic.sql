@@ -196,9 +196,15 @@ CREATE OR REPLACE FUNCTION public.tpl_sync_all()
 AS $function$
 DECLARE rd record; tr record; tid text;
 BEGIN
-  -- door rule (9998, tighten only): a signed context (only the API process can sign one) or the migration session; a bare session is refused.
-  IF public.app_ctx() IS NULL AND NOT public.app_ctx_legacy() THEN
-    RAISE EXCEPTION 'tpl_sync_all: signed context required' USING ERRCODE = 'insufficient_privilege';
+  -- door rule (9998/ARC-19, tighten only): the migration session, or a signed
+  -- context naming a caller -- an actor (register-field triggers run inside the
+  -- acting user's transaction) or a signed job. A bare session, and a signed
+  -- context with neither actor nor job, are refused.
+  IF NOT public.app_ctx_legacy()
+     AND (public.app_ctx() IS NULL
+          OR (public.app_actor() IS NULL
+              AND coalesce(public.app_ctx_get('job_name'), '') = '')) THEN
+    RAISE EXCEPTION 'tpl_sync_all: signed actor or job context required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   FOR rd IN SELECT r.register_key, r.name_en, r.name_ar, r.module_key, r.sort_order FROM public.register_definitions r
             WHERE r.is_active AND r.enabled AND NOT EXISTS (SELECT 1 FROM public.template_definitions t WHERE t.register_key = r.register_key) ORDER BY r.sort_order, r.register_key COLLATE "C" LOOP
