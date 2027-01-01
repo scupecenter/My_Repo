@@ -90,12 +90,14 @@ describe("stripe payment intent", () => {
   it("verifies the webhook HMAC over the raw body and refuses tampering/staleness", () => {
     const body = Buffer.from(JSON.stringify({
       id: "evt_1", type: "payment_intent.succeeded",
-      data: { object: { id: "pi_1", status: "succeeded", metadata: { reference: "INV-1" } } },
+      data: { object: { id: "pi_1", status: "succeeded", amount_received: 1250, currency: "usd",
+        metadata: { reference: "INV-1" } } },
     }));
     const t = 1_700_000_000;
     const sig = createHmac("sha256", "whsec_123").update(`${t}.`).update(body).digest("hex");
     const ok = verifyStripeWebhook("whsec_123", `t=${t},v1=${sig}`, body, t);
-    expect(ok).toMatchObject({ id: "evt_1", reference: "INV-1", providerRef: "pi_1", status: "succeeded" });
+    expect(ok).toMatchObject({ id: "evt_1", reference: "INV-1", providerRef: "pi_1",
+      status: "succeeded", amountMinor: 1250, currency: "USD" });
     expect(verifyStripeWebhook("whsec_123", `t=${t},v1=${sig}`, Buffer.from("{}"), t)).toBeNull();
     expect(verifyStripeWebhook("whsec_123", `t=${t},v1=${sig}`, body, t + 3600)).toBeNull();
     expect(verifyStripeWebhook("", `t=${t},v1=${sig}`, body, t)).toBeNull();
@@ -123,7 +125,8 @@ describe("paypal order + webhook", () => {
   it("verifies the webhook through the PayPal verify API only", async () => {
     const event = {
       id: "WH-1", event_type: "PAYMENT.CAPTURE.COMPLETED",
-      resource: { id: "CAP1", status: "COMPLETED", custom_id: "INV-9" },
+      resource: { id: "CAP1", status: "COMPLETED", custom_id: "INV-9",
+        amount: { value: "99.00", currency_code: "EUR" } },
     };
     const egress = mockEgress((call) => call.url.endsWith("/v1/oauth2/token")
       ? { status: 200, json: { access_token: "tok" } }
@@ -132,7 +135,21 @@ describe("paypal order + webhook", () => {
       "paypal-auth-algo": "SHA256withRSA", "paypal-cert-url": "https://api.paypal.com/cert",
       "paypal-transmission-id": "t1", "paypal-transmission-sig": "sig", "paypal-transmission-time": "2027-01-01T00:00:00Z",
     }, Buffer.from(JSON.stringify(event)), egress);
-    expect(ok).toMatchObject({ id: "WH-1", reference: "INV-9", status: "succeeded" });
+    expect(ok).toMatchObject({ id: "WH-1", reference: "INV-9", status: "succeeded",
+      amountMinor: 9900, currency: "EUR" });
+    // R1: CHECKOUT.ORDER.APPROVED is approved, never succeeded before capture.
+    const approvedEvent = {
+      id: "WH-2", event_type: "CHECKOUT.ORDER.APPROVED",
+      resource: { id: "ORDER1", status: "APPROVED", purchase_units: [
+        { custom_id: "INV-9", amount: { value: "99.00", currency_code: "EUR" } }] },
+    };
+    const approved = await verifyPayPalWebhook(SECRET, { paypal_enabled: true }, {
+      "paypal-auth-algo": "SHA256withRSA", "paypal-cert-url": "https://api.paypal.com/cert",
+      "paypal-transmission-id": "t2", "paypal-transmission-sig": "sig",
+      "paypal-transmission-time": "2027-01-01T00:00:00Z",
+    }, Buffer.from(JSON.stringify(approvedEvent)), egress);
+    expect(approved).toMatchObject({ id: "WH-2", reference: "INV-9", status: "approved",
+      amountMinor: 9900, currency: "EUR" });
     const refused = mockEgress((call) => call.url.endsWith("/v1/oauth2/token")
       ? { status: 200, json: { access_token: "tok" } }
       : { status: 200, json: { verification_status: "FAILURE" } });
@@ -230,15 +247,16 @@ describe("payments checkout amount derivation (SEC-VIDEO14-P4)", () => {
     // Already Paid (or Cancelled/Disputed) invoices are never re-paid.
     expect(checkout).toContain("['Paid', 'Cancelled', 'Disputed']");
     // admin.settings is checked before any provider call.
-    expect(checkout.indexOf("calc_require_admin('admin.settings'"))
+    expect(checkout).not.toContain("calc_require_admin");
+    expect(checkout.indexOf("payments_checkout_guard()"))
       .toBeLessThan(checkout.indexOf("createStripePaymentIntent"));
-    expect(checkout.indexOf("calc_require_admin('admin.settings'"))
+    expect(checkout.indexOf("payments_checkout_guard()"))
       .toBeLessThan(checkout.indexOf("createPayPalOrder"));
   });
 });
 
-describe("payments definer policies are actor/job-guarded, never unconditional", () => {
-  it("migration and mirror are byte-identical with the CORE-14 guard in USING and WITH CHECK", () => {
+describe("payments definer policies carry an explicit row scope, never unconditional", () => {
+  it("migration and mirror are byte-identical; creator-or-ext_verify scope in USING and WITH CHECK", () => {
     const root = join(__dirname, "..", "..", "..");
     const mig = readFileSync(join(root,
       "apps/api/prisma/migrations/202701010300_connectors69_payments_sms_local/migration.sql"), "utf8");
@@ -249,9 +267,15 @@ describe("payments definer policies are actor/job-guarded, never unconditional",
     for (const t of ["payment_transactions", "payment_webhook_events"]) {
       expect(mig).toContain(`CREATE POLICY ${t}_definer ON public.${t} TO sham_definer`);
     }
-    expect(mig.match(/public\.app_ctx_user\(\) IS NOT NULL/g)).toHaveLength(4);
-    expect(mig.match(/public\.app_ctx_get\('via'\) = 'job'/g)).toHaveLength(4);
-    expect(mig.match(/public\.app_ctx_get\('job_name'\) IS NOT NULL/g)).toHaveLength(4);
+    // Transactions: creator actor or the ext_verify job, in USING + WITH CHECK.
+    expect(mig.match(/created_by = public\.app_ctx_user\(\)/g)).toHaveLength(2);
+    // Both tables: the one named job only, never any job / any actor.
+    expect(mig.match(/public\.app_ctx_get\('job_name'\) = 'ext_verify'/g)).toHaveLength(4);
+    expect(mig).not.toContain("job_name') IS NOT NULL");
+    // R2/R3 guards live in the webhook door; the old 6-arg door is dropped.
+    expect(mig).toContain("DROP FUNCTION IF EXISTS public.payments_webhook_record(text, text, text, text, text, text)");
+    expect(mig).toContain("'amount_mismatch'");
+    expect(mig).toContain("v_cur IN ('succeeded', 'canceled')");
   });
 });
 
@@ -267,7 +291,7 @@ async function asApp<T>(run: () => Promise<T>): Promise<T> {
   try { return await run(); } finally { await execDb.query("RESET ROLE"); }
 }
 describe("payments webhook door execution proof as sham_app", () => {
-  it("no context is refused by RLS; a signed job context records exactly once", async () => {
+  it("no context / wrong job / direct table access refused; ext_verify records once, amount + transition guards hold", async () => {
     const pol = await execDb.query(
       `SELECT tablename, qual, with_check FROM pg_policies
         WHERE schemaname = 'public'
@@ -275,25 +299,72 @@ describe("payments webhook door execution proof as sham_app", () => {
         ORDER BY tablename`);
     expect(pol.rows).toHaveLength(2);
     for (const r of pol.rows) {
-      expect(r.qual, r.tablename).toContain("app_ctx_user() IS NOT NULL");
-      expect(r.qual, r.tablename).toContain("job_name");
+      expect(r.qual, r.tablename).toContain("ext_verify");
       expect(r.qual, r.tablename).not.toBe("true");
-      expect(r.with_check, r.tablename).toContain("app_ctx_user() IS NOT NULL");
+      expect(r.with_check, r.tablename).toContain("ext_verify");
       expect(r.with_check, r.tablename).not.toBe("true");
     }
+    expect(pol.rows[0].qual).toContain("created_by");
     await execDb.query("BEGIN");
     try {
-      const eventId = `evt_guard_${Date.now()}`;
-      const call = () => asApp(async () => (await execDb.query(
-        `SELECT public.payments_webhook_record('stripe', $1, 'payment_intent.succeeded',
-           NULL, 'pi_guard', 'succeeded') AS j`, [eventId])).rows[0].j);
+      const stamp = Date.now();
+      const reference = `REF-GUARD-${stamp}`;
+      await execDb.query(
+        `INSERT INTO public.payment_transactions
+           (provider, provider_ref, reference, amount_minor, currency, status)
+         VALUES ('stripe', $1, $2, 1250, 'USD', 'created')`,
+        [`pi_guard_${stamp}`, reference]);
+      const call = (eventId: string, status: string, amount: number | null, currency: string | null) =>
+        asApp(async () => (await execDb.query(
+          `SELECT public.payments_webhook_record('stripe', $1, 'payment_intent.succeeded',
+             $2, NULL, $3, $4, $5) AS j`,
+          [eventId, reference, status, amount, currency])).rows[0].j);
+      const txStatus = async () => (await execDb.query(
+        `SELECT status FROM public.payment_transactions WHERE reference = $1`,
+        [reference])).rows[0].status;
+      // No context: RLS refuses the event insert.
       await beginAs(execDb, null, {});
       await execDb.query("SAVEPOINT no_ctx");
-      await expect(call()).rejects.toThrow(/row-level security|permission denied/i);
+      await expect(call(`evt_guard_${stamp}`, "succeeded", 1250, "USD"))
+        .rejects.toThrow(/row-level security|permission denied/i);
       await execDb.query("ROLLBACK TO SAVEPOINT no_ctx");
+      // A different job is outside the row scope too.
+      await beginAs(execDb, null, { via: "job", jobName: "itsm_sync" });
+      await execDb.query("SAVEPOINT wrong_job");
+      await expect(call(`evt_guard_${stamp}`, "succeeded", 1250, "USD"))
+        .rejects.toThrow(/row-level security|permission denied/i);
+      await execDb.query("ROLLBACK TO SAVEPOINT wrong_job");
+      // Direct table access as sham_app: no sham_app policy exists, so the
+      // row is invisible and a direct insert is refused by RLS.
+      const direct = await asApp(async () => execDb.query(
+        `SELECT * FROM public.payment_transactions WHERE reference = $1`, [reference]));
+      expect(direct.rows).toHaveLength(0);
+      await execDb.query("SAVEPOINT direct");
+      await expect(asApp(async () => execDb.query(
+        `INSERT INTO public.payment_transactions
+           (provider, provider_ref, reference, amount_minor, currency)
+         VALUES ('stripe', 'pi_direct', $1, 1, 'USD')`, [`REF-DIRECT-${stamp}`])))
+        .rejects.toThrow(/row-level security|permission denied/i);
+      await execDb.query("ROLLBACK TO SAVEPOINT direct");
       await beginAs(execDb, null, { via: "job", jobName: "ext_verify" });
-      expect(await call()).toMatchObject({ accepted: true, duplicate: false });
-      expect(await call()).toMatchObject({ accepted: true, duplicate: true });
+      // R2: wrong amount or currency records the event but moves nothing.
+      expect(await call(`evt_amt_${stamp}`, "succeeded", 999, "USD"))
+        .toMatchObject({ accepted: true, duplicate: false, applied: false, amount_mismatch: true });
+      expect(await txStatus()).toBe("created");
+      expect(await call(`evt_cur_${stamp}`, "succeeded", 1250, "EUR"))
+        .toMatchObject({ applied: false, amount_mismatch: true });
+      expect(await txStatus()).toBe("created");
+      // Exact amount/currency succeeds; redelivery is a duplicate no-op.
+      expect(await call(`evt_ok_${stamp}`, "succeeded", 1250, "USD"))
+        .toMatchObject({ accepted: true, duplicate: false, applied: true, status: "succeeded" });
+      expect(await call(`evt_ok_${stamp}`, "succeeded", 1250, "USD"))
+        .toMatchObject({ accepted: true, duplicate: true, applied: false });
+      // R3: terminal succeeded never regresses to failed/approved/created.
+      expect(await call(`evt_fail_${stamp}`, "failed", 1250, "USD"))
+        .toMatchObject({ applied: false, status: "succeeded" });
+      expect(await call(`evt_appr_${stamp}`, "approved", 1250, "USD"))
+        .toMatchObject({ applied: false, status: "succeeded" });
+      expect(await txStatus()).toBe("succeeded");
     } finally { await execDb.query("ROLLBACK"); }
   });
 });

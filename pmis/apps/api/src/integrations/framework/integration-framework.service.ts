@@ -334,7 +334,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     // stamp currency, or a Paid/Cancelled/Disputed invoice is refused. A
     // client amount_minor is a claimed value only and is refused when it
     // differs from the derived amount.
-    await this.door(Prisma.sql`SELECT public.calc_require_admin('admin.settings'::text, true) AS j`);
+    await this.door(Prisma.sql`SELECT public.payments_checkout_guard() AS j`);
     const b = parse(z.object({
       provider: z.enum(['stripe', 'paypal']),
       invoice_entity_id: z.string().uuid(),
@@ -408,7 +408,8 @@ export class IntegrationFrameworkService extends TickingJobService {
       throw new ProblemException(401, 'action_forbidden', { detail: 'Signed webhook required.' });
     }
     const { cfg, secret } = await this.paymentsConnection(true);
-    let event: { id: string; type: string; reference: string | null; providerRef: string | null; status: string } | null;
+    let event: { id: string; type: string; reference: string | null; providerRef: string | null;
+      status: string; amountMinor: number | null; currency: string | null } | null;
     try {
       event = provider === 'stripe'
         ? verifyStripeWebhook(secret.stripe_webhook_secret ?? '', headers['stripe-signature'] ?? '', rawBody)
@@ -421,7 +422,8 @@ export class IntegrationFrameworkService extends TickingJobService {
     }
     return this.doorJob(Prisma.sql`SELECT payments_webhook_record(
       ${provider}::text, ${event.id}::text, ${event.type}::text,
-      ${event.reference}::text, ${event.providerRef}::text, ${event.status}::text) AS j`);
+      ${event.reference}::text, ${event.providerRef}::text, ${event.status}::text,
+      ${event.amountMinor}::integer, ${event.currency}::text) AS j`);
   }
 
   /** INT-06 signed inbound webhook: HMAC over nonce+body with the sealed secret; replay refused in DB. */

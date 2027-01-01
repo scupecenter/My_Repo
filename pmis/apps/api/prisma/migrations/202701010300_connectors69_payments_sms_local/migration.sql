@@ -87,20 +87,35 @@ ALTER TABLE public.payment_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_transactions FORCE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_webhook_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_webhook_events FORCE ROW LEVEL SECURITY;
--- Definer policies are actor/job-guarded (CORE-14 pattern), never
--- unconditional: checkout runs with a signed admin actor, the signed
--- webhook door runs in a signed job context; no context sees nothing.
+-- Definer policies carry an explicit row scope, never unconditional and
+-- never any-actor: a checkout row is visible/writable only to the signed
+-- actor who created it (created_by = app_ctx_user()) or to the signed
+-- ext_verify job that records signature-verified webhooks; webhook event
+-- rows belong to that job alone. No context, another actor, or another
+-- job sees nothing.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_definer') THEN
     DROP POLICY IF EXISTS payment_transactions_definer ON public.payment_transactions;
     CREATE POLICY payment_transactions_definer ON public.payment_transactions TO sham_definer
-      USING (public.app_ctx_user() IS NOT NULL OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))
-      WITH CHECK (public.app_ctx_user() IS NOT NULL OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL));
+      USING ((public.app_ctx_user() IS NOT NULL AND created_by = public.app_ctx_user())
+             OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') = 'ext_verify'))
+      WITH CHECK ((public.app_ctx_user() IS NOT NULL AND created_by = public.app_ctx_user())
+             OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') = 'ext_verify'));
     DROP POLICY IF EXISTS payment_webhook_events_definer ON public.payment_webhook_events;
     CREATE POLICY payment_webhook_events_definer ON public.payment_webhook_events TO sham_definer
-      USING (public.app_ctx_user() IS NOT NULL OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL))
-      WITH CHECK (public.app_ctx_user() IS NOT NULL OR (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') IS NOT NULL));
+      USING (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') = 'ext_verify')
+      WITH CHECK (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') = 'ext_verify');
   END IF;
+END $$;
+
+-- Row 54: pre-provider admin guard door. The API must prove admin.settings
+-- before any provider call without holding EXECUTE on calc_require_admin
+-- itself; this definer door performs exactly that check and nothing else.
+CREATE OR REPLACE FUNCTION public.payments_checkout_guard()
+RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  RETURN jsonb_build_object('ok', true);
 END $$;
 
 -- Row 54: record one created checkout (admin.settings caller, audited).
@@ -113,9 +128,13 @@ BEGIN
   INSERT INTO public.payment_transactions (provider, provider_ref, reference, amount_minor, currency, status, created_by)
   VALUES (p_json->>'provider', p_json->>'provider_ref', p_json->>'reference',
           (p_json->>'amount_minor')::integer, upper(p_json->>'currency'),
-          coalesce(nullif(p_json->>'status', ''), 'created'), public.app_actor())
+          lower(coalesce(nullif(p_json->>'status', ''), 'created')), public.app_actor())
   ON CONFLICT (provider, reference) DO UPDATE
-    SET provider_ref = EXCLUDED.provider_ref, status = EXCLUDED.status, updated_at = now()
+    SET provider_ref = CASE WHEN lower(payment_transactions.status) IN ('succeeded', 'canceled')
+                            THEN payment_transactions.provider_ref ELSE EXCLUDED.provider_ref END,
+        status = CASE WHEN lower(payment_transactions.status) IN ('succeeded', 'canceled')
+                      THEN payment_transactions.status ELSE EXCLUDED.status END,
+        updated_at = now()
   RETURNING id INTO v_id;
   PERFORM public.log_audit_write('payments_checkout_create', 'payment_transaction', v_id::text, NULL,
     jsonb_build_object('provider', p_json->>'provider', 'provider_ref', p_json->>'provider_ref',
@@ -127,28 +146,70 @@ END $$;
 
 -- Row 54: record one signature-verified webhook event exactly once and
 -- move the matching transaction. Called by the API only after Stripe HMAC
--- or PayPal verify-API confirmation.
+-- or PayPal verify-API confirmation. Guards, all in this door:
+--   * single-row scope: match by (provider, reference) when a reference is
+--     present, else by (provider, provider_ref); never an OR across rows.
+--   * amount/currency (R2): a succeeded/approved move requires the event
+--     amount_minor + currency to equal the recorded checkout exactly; any
+--     provided amount/currency that differs blocks the move. A blocked
+--     event is still recorded once, with status 'amount_mismatch'.
+--   * state transitions (R3): succeeded/canceled are terminal; failed may
+--     retry to processing/approved/succeeded/canceled; approved may move
+--     to processing/succeeded/failed/canceled; no move ever regresses to
+--     a created-like status, and an unknown/recorded status moves nothing.
+--   * APPROVED is not paid (R1): the API maps CHECKOUT.ORDER.APPROVED to
+--     'approved'; only a completed capture / succeeded intent is
+--     'succeeded'.
+DROP FUNCTION IF EXISTS public.payments_webhook_record(text, text, text, text, text, text);
 CREATE OR REPLACE FUNCTION public.payments_webhook_record(
   p_provider text, p_event_id text, p_event_type text,
-  p_reference text, p_provider_ref text, p_status text)
+  p_reference text, p_provider_ref text, p_status text,
+  p_amount_minor integer, p_currency text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   -- grant-gate: payments webhook door called by the API after signature verification there; EXECUTE revoked from PUBLIC below, granted to sham_app/sham_definer only; writes only the idempotent event row and the matching transaction status.
-DECLARE v_inserted boolean; v_tx uuid;
+DECLARE
+  v_inserted boolean; v_tx uuid; v_cur text; v_new text := lower(coalesce(nullif(p_status, ''), 'recorded'));
+  v_amount integer; v_currency text; v_mismatch boolean := false; v_allowed boolean := false;
+  v_event_status text;
 BEGIN
+  IF p_reference IS NOT NULL THEN
+    SELECT id, lower(status), amount_minor, currency INTO v_tx, v_cur, v_amount, v_currency
+      FROM public.payment_transactions
+     WHERE provider = p_provider AND reference = p_reference FOR UPDATE;
+  ELSIF p_provider_ref IS NOT NULL THEN
+    SELECT id, lower(status), amount_minor, currency INTO v_tx, v_cur, v_amount, v_currency
+      FROM public.payment_transactions
+     WHERE provider = p_provider AND provider_ref = p_provider_ref FOR UPDATE;
+  END IF;
+  IF v_tx IS NOT NULL THEN
+    v_mismatch := (v_new IN ('succeeded', 'approved')
+                     AND (p_amount_minor IS NULL OR p_currency IS NULL
+                          OR p_amount_minor <> v_amount OR upper(p_currency) <> v_currency))
+               OR (p_amount_minor IS NOT NULL AND p_amount_minor <> v_amount)
+               OR (p_currency IS NOT NULL AND upper(p_currency) <> v_currency);
+    v_allowed := NOT v_mismatch AND CASE
+      WHEN v_cur IN ('succeeded', 'canceled') THEN v_new = v_cur
+      WHEN v_cur = 'failed' THEN v_new IN ('failed', 'processing', 'approved', 'succeeded', 'canceled')
+      WHEN v_cur = 'approved' THEN v_new IN ('approved', 'processing', 'succeeded', 'failed', 'canceled')
+      WHEN v_cur = 'processing' THEN v_new IN ('processing', 'approved', 'succeeded', 'failed', 'canceled')
+      ELSE v_new IN ('processing', 'approved', 'succeeded', 'failed', 'canceled')
+    END;
+  END IF;
+  v_event_status := CASE WHEN v_mismatch THEN 'amount_mismatch' ELSE v_new END;
   INSERT INTO public.payment_webhook_events (provider, event_id, event_type, reference, provider_ref, status)
-  VALUES (p_provider, p_event_id, coalesce(p_event_type, ''), p_reference, p_provider_ref, coalesce(p_status, 'recorded'))
+  VALUES (p_provider, p_event_id, coalesce(p_event_type, ''), p_reference, p_provider_ref, v_event_status)
   ON CONFLICT (provider, event_id) DO NOTHING
   RETURNING true INTO v_inserted;
-  IF coalesce(v_inserted, false) THEN
+  IF coalesce(v_inserted, false) AND v_allowed AND v_new <> v_cur THEN
     UPDATE public.payment_transactions
-       SET status = coalesce(p_status, status), updated_at = now()
-     WHERE provider = p_provider
-       AND ((p_reference IS NOT NULL AND reference = p_reference)
-         OR (p_provider_ref IS NOT NULL AND provider_ref = p_provider_ref))
-    RETURNING id INTO v_tx;
+       SET status = v_new, updated_at = now()
+     WHERE id = v_tx;
   END IF;
   RETURN jsonb_build_object('accepted', true, 'duplicate', NOT coalesce(v_inserted, false),
-    'provider', p_provider, 'event_id', p_event_id, 'transaction_id', v_tx);
+    'applied', coalesce(v_inserted, false) AND v_allowed AND v_new <> coalesce(v_cur, ''),
+    'amount_mismatch', v_mismatch,
+    'provider', p_provider, 'event_id', p_event_id, 'transaction_id', v_tx,
+    'status', CASE WHEN coalesce(v_inserted, false) AND v_allowed THEN v_new ELSE v_cur END);
 END $$;
 
 -- PUBLIC EXECUTE gate: definer doors are executable by the app/definer roles only.
@@ -156,8 +217,9 @@ DO $$
 DECLARE f text; r text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['admin_save_sms_local_gateway(jsonb,text)',
+      'payments_checkout_guard()',
       'payments_record_checkout(jsonb,text)',
-      'payments_webhook_record(text,text,text,text,text,text)'] LOOP
+      'payments_webhook_record(text,text,text,text,text,text,integer,text)'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     FOREACH r IN ARRAY ARRAY['sham_app','sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN

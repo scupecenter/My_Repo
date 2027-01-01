@@ -93,6 +93,29 @@ function parseJson(body: Buffer): Record<string, unknown> {
 
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
+/** One signature-verified webhook event, normalized for the record door. */
+export interface PaymentsWebhookEvent {
+  id: string;
+  type: string;
+  reference: string | null;
+  providerRef: string | null;
+  status: string;
+  /** Event amount in minor units, for exact match against the checkout. */
+  amountMinor: number | null;
+  currency: string | null;
+}
+
+const minorOf = (v: unknown): number | null =>
+  typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null;
+
+/** PayPal decimal value ("99.00") to minor units; null when unparseable. */
+function paypalMinor(amount: Record<string, unknown> | undefined): number | null {
+  const value = str(amount?.value);
+  if (!value || !/^[0-9]+(\.[0-9]{1,2})?$/.test(value)) return null;
+  const minor = Math.round(Number(value) * 100);
+  return minor > 0 ? minor : null;
+}
+
 /** Stripe PaymentIntent: amount/currency/reference only, no card data. */
 export async function createStripePaymentIntent(
   secret: PaymentsSecret,
@@ -217,7 +240,7 @@ export function verifyStripeWebhook(
   signatureHeader: string,
   rawBody: Buffer,
   nowSeconds = Math.floor(Date.now() / 1000),
-): { id: string; type: string; reference: string | null; providerRef: string | null; status: string } | null {
+): PaymentsWebhookEvent | null {
   if (!webhookSecret || !signatureHeader) return null;
   const parts = new Map<string, string>();
   for (const piece of signatureHeader.split(",")) {
@@ -247,6 +270,8 @@ export function verifyStripeWebhook(
     reference: str(metadata.reference),
     providerRef: str(obj.id),
     status,
+    amountMinor: minorOf(obj.amount_received) ?? minorOf(obj.amount),
+    currency: str(obj.currency)?.toUpperCase() ?? null,
   };
 }
 
@@ -261,7 +286,7 @@ export async function verifyPayPalWebhook(
   headers: Record<string, string>,
   rawBody: Buffer,
   egress: PaymentsEgress = egressPost,
-): Promise<{ id: string; type: string; reference: string | null; providerRef: string | null; status: string } | null> {
+): Promise<PaymentsWebhookEvent | null> {
   if (!secret.paypal_webhook_id) return null;
   const event = parseJson(rawBody);
   if (!str(event.id)) return null;
@@ -287,16 +312,25 @@ export async function verifyPayPalWebhook(
     ? (resource.purchase_units as Record<string, unknown>[])
     : [];
   const type = str(event.event_type) ?? "";
+  // R1: an approved order is not paid; only a completed capture (or a
+  // completed order) is succeeded.
   const status =
-    type === "PAYMENT.CAPTURE.COMPLETED" || type === "CHECKOUT.ORDER.APPROVED" ? "succeeded"
+    type === "PAYMENT.CAPTURE.COMPLETED" || type === "CHECKOUT.ORDER.COMPLETED" ? "succeeded"
+    : type === "CHECKOUT.ORDER.APPROVED" ? "approved"
     : type === "PAYMENT.CAPTURE.DENIED" || type === "PAYMENT.CAPTURE.DECLINED" ? "failed"
-    : (str(resource.status) ?? "recorded");
+    : (str(resource.status)?.toLowerCase() ?? "recorded");
+  const unitAmount = units.length
+    ? (units[0]!.amount as Record<string, unknown> | undefined) : undefined;
+  const captureAmount = resource.amount as Record<string, unknown> | undefined;
   return {
     id: str(event.id)!,
     type,
     reference: units.length ? str(units[0]!.custom_id) : str(resource.custom_id),
     providerRef: str(resource.id),
     status,
+    amountMinor: paypalMinor(captureAmount) ?? paypalMinor(unitAmount),
+    currency: (str(captureAmount?.currency_code) ?? str(unitAmount?.currency_code))
+      ?.toUpperCase() ?? null,
   };
 }
 
