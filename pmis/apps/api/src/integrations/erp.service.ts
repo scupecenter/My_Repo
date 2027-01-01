@@ -439,7 +439,7 @@ export class ErpIntegrationService extends TickingJobService {
         });
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("integration_health"));
-          await tx.$queryRaw(Prisma.sql`UPDATE integration_links SET health = ${JSON.stringify(h)}::jsonb, updated_at = now() WHERE id = ${run.link_id}::uuid`);
+          await tx.$queryRaw(Prisma.sql`SELECT integration_link_health_store(${run.link_id}::uuid, ${JSON.stringify(h)}::jsonb) AS stored`);
         });
         await this.finish(run.id, "ok", { health: true }, null);
       } else {

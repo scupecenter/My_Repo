@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isGuardedName } from './check-catalogue-patches.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const CALLER_CHECK = /\b(app_actor|calc_require_admin|definer_door_guard|[a-z0-9_]*_require(_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\(/i;
+const CALLER_CHECK = /\b(app_actor|calc_require_admin|definer_door_guard|arc19_caller_check|[a-z0-9_]*_require(_[a-z0-9_]+)?|[a-z0-9_]*_can_[a-z0-9_]+|[a-z0-9_]+_check_[a-z0-9_]+)\s*\(/i;
 
 export function guardedDefinerProblems(migrationsDir) {
   const problems = [];

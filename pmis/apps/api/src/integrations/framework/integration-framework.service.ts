@@ -445,7 +445,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     if (b.enabled && (config as Json).smoke_gate === 'enforce') {
       const existing = await this.door(Prisma.sql`SELECT intfw_connection_for(${b.key}::text) AS j`);
       const listed = existing.found === true
-        ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch(() => undefined))
+        ? (await this.list().then((d) => (d.items as Json[]).find((c) => c.key === b.key)).catch((e: unknown) => { this.log.error(`intfw smoke-gate connection list failed for ${b.key}: ${e instanceof Error ? e.message : 'error'}`); return undefined; }))
         : undefined;
       const canonical = (v: unknown): string => (Array.isArray(v)
         ? `[${v.map(canonical).join(',')}]`
@@ -618,7 +618,7 @@ export class IntegrationFrameworkService extends TickingJobService {
     const key = parse(keySchema, rawKey);
     const b = parse(reasonBody, raw);
     const out = await this.stopOrClear(key, b.reason, false);
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${false}::boolean, ${b.reason}::text) AS j`).catch((e: unknown) => { this.log.error(`connector loop deactivate failed for ${key}: ${e instanceof Error ? e.message : 'error'}`); return null; });
     return { ...out, loop };
   }
 
@@ -955,7 +955,16 @@ export class IntegrationFrameworkService extends TickingJobService {
    * acknowledgement only for a valid signature on the enabled connection.
    */
   async viberWebhook(rawBody: Buffer | undefined, signature: string | undefined, body: Json): Promise<Json> {
-    const c = await this.connectionFor('viber', true).catch(() => null);
+    let c: Json;
+    try {
+      c = await this.connectionFor('viber', true);
+    } catch (e) {
+      if (e instanceof ProblemException && e.getStatus() === 404) {
+        throw new ProblemException(401, 'unauthenticated', { detail: 'The Viber signature is not valid.' });
+      }
+      this.itsmLog.warn(`viber webhook connection read failed: ${e instanceof Error ? e.message : 'error'}`);
+      throw new ProblemException(500, 'internal_error', { detail: 'The Viber connection could not be read.' });
+    }
     const secret = c && c.enabled === true ? this.decrypt('viber', c.secret_enc) : null;
     if (!secret || !rawBody || !verifyViberSignature(secret, signature, rawBody)) {
       throw new ProblemException(401, 'unauthenticated', { detail: 'The Viber signature is not valid.' });
@@ -1130,7 +1139,7 @@ export class IntegrationFrameworkService extends TickingJobService {
   }
   async setPublicUrl(raw: unknown): Promise<Json> {
     const b = parse(z.object({ url: z.string().trim().url().max(500), reason }).strict(), raw);
-    const origin = b.url.replace(/\/+$/, '');
+    let origin = b.url; while (origin.endsWith('/')) origin = origin.slice(0, -1);
     if (!/^https:\/\/[^/\s]+$/.test(origin)) {
       throw problems.validation([{ path: '/url', code: 'invalid', message: 'An https origin without a path is required.' }]);
     }
@@ -1186,7 +1195,7 @@ export class IntegrationFrameworkService extends TickingJobService {
       ${null}::text, ${null}::text, ${false}::boolean, ${b.reason}::text) AS j`);
     const health = await this.health(key);
     // INT-16: one guided switch — Enable also tests+activates the matching loop; disable stops it (below).
-    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch(() => null);
+    const loop = await this.door(Prisma.sql`SELECT connector_loop_activate(${key}::text, ${true}::boolean, ${b.reason}::text) AS j`).catch((e: unknown) => { this.log.error(`connector loop activate failed for ${key}: ${e instanceof Error ? e.message : 'error'}`); return null; });
     return { key, enabled: true, effective: 'immediate', connection: saved, health, loop };
   }
 

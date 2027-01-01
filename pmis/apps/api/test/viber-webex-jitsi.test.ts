@@ -1,4 +1,6 @@
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { connectorTemplate, templateMissing } from '../src/integrations/framework/connector-templates';
 import {
@@ -142,5 +144,18 @@ describe('connector templates', () => {
     expect(templateMissing(connectorTemplate('jitsi')!, { base_url: 'https://meet.jit.si' }, [])).toEqual([]);
     expect(templateMissing(connectorTemplate('viber')!, { sender_name: 'EPM' }, [])).toEqual(['auth_token']);
     expect(templateMissing(connectorTemplate('webex')!, { host_email: 'h@example.com' }, [])).toEqual(['access_token']);
+  });
+});
+
+describe('viber webhook connection read failure is explicit, never swallowed', () => {
+  it('logs and answers 500 on a read failure, 401 only when unconfigured', () => {
+    const src = readFileSync(join(__dirname, '..', 'src', 'integrations', 'framework',
+      'integration-framework.service.ts'), 'utf8');
+    const at = src.indexOf('async viberWebhook');
+    const body = src.slice(at, src.indexOf('async webexMeetingCreate', at));
+    expect(body).toContain('viber webhook connection read failed');
+    expect(body).toContain("new ProblemException(500, 'internal_error'");
+    expect(body).toContain('e.getStatus() === 404');
+    expect(body).not.toMatch(/connectionFor\('viber', true\)\.catch/);
   });
 });

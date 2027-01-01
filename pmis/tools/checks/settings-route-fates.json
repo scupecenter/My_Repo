@@ -1087,6 +1087,9 @@
     "GET /settings/system": {
       "fate": "ui"
     },
+    "GET /settings/system-health/ci-gates": {
+      "fate": "ui"
+    },
     "GET /settings/system-health/processes": {
       "fate": "api-only",
       "reason": "operational: System Admin process diagnostic door; the System health screen reads the public health, mail and job doors, not per-process detail."
