@@ -68,6 +68,22 @@ export class UpdaterService {
     return rows[0]?.value ?? null;
   }
 
+  /**
+   * Session-less host-door setting read. The claim/report doors are @Public:
+   * the host has no session, so the request transaction carries no signed
+   * actor and, since the V14 RLS true-closure sweep (202701010201), settings
+   * rows are invisible to a no-actor read -- the stored token hash read as
+   * empty and even the right token was refused. Read under the existing
+   * signed updater_report job context instead, exactly as report() already
+   * records: the hash is compared server-side and never returned, and no
+   * RLS policy is loosened for the no-actor path.
+   */
+  private async hostSetting(key: string): Promise<unknown> {
+    const rows = await this.door.jobRows<{ value: unknown }>('updater_report',
+      Prisma.sql`SELECT value FROM settings WHERE key = ${key}`);
+    return rows[0]?.value ?? null;
+  }
+
   async state(): Promise<Json> {
     await this.requireAdmin();
     await this.door.rows(Prisma.sql`SELECT updater_events_consume(100)`).catch(() => []);
@@ -165,9 +181,9 @@ export class UpdaterService {
    * host-local commands. The token hash itself is never returned.
    */
   async hostClaim(token: string | undefined): Promise<Json> {
-    const stored = String((await this.setting('updater.report_token_hash')) ?? '');
+    const stored = String((await this.hostSetting('updater.report_token_hash')) ?? '');
     if (!reportTokenMatches(token ?? '', stored)) throw problems.forbidden('action_forbidden', 'The updater host token does not match.');
-    const rows = await this.door.rows<{ key: string; value: unknown }>(
+    const rows = await this.door.jobRows<{ key: string; value: unknown }>('updater_report',
       Prisma.sql`SELECT key, value FROM settings WHERE key LIKE 'updater.%'`);
     const settings = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     return { settings: hostClaimSettings(settings), claimed_at: new Date().toISOString() };
@@ -176,7 +192,7 @@ export class UpdaterService {
   /** Host report: no session, the report token (hash compared) is the proof; rate of trust is one exact hash. */
   async report(token: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(reportBody, raw);
-    const stored = String((await this.setting('updater.report_token_hash')) ?? '');
+    const stored = String((await this.hostSetting('updater.report_token_hash')) ?? '');
     if (!reportTokenMatches(token ?? '', stored)) throw problems.forbidden('action_forbidden', 'The updater report token does not match.');
     const state = b.state ?? b.event.replace('updater.', '');
     const kind = state === 'rolled_back' ? 'rollback' : state === 'available' ? 'check' : 'apply';

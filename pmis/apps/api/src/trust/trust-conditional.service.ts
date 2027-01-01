@@ -213,6 +213,30 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     return rows[0]?.v;
   }
 
+  /**
+   * Session-less token-door setting read. POST /trust/oauth/token is @Public:
+   * the service client has no session, so the request transaction carries no
+   * signed actor and, since the V14 RLS true-closure sweep (202701010201),
+   * settings rows are invisible to a no-actor read -- trust.oauth_service
+   * read as absent and every grant was refused oauth_disabled even when an
+   * admin had enabled it. Read the one key under the existing signed
+   * ext_verify job context (the public external-verification context) in its
+   * own transaction instead, as the updater host door does: only the
+   * enable/quota settings are read, the client secret is still compared
+   * inside trust_oauth_client_verify, and no RLS policy is loosened for the
+   * no-actor path. A failed read still answers absent, so the door stays
+   * refused (fail closed) exactly as before.
+   */
+  private async publicSetting(key: string): Promise<unknown> {
+    return this.db.jobDoorJ<unknown>('ext_verify',
+      Prisma.sql`SELECT (SELECT value FROM settings WHERE key = ${key}) AS j`).catch((e: unknown) => {
+        // Visible failure, no secret material: key name and first error line
+        // only (this file carries no framework logger by the trust test).
+        process.stderr.write(`public setting read failed for ${key}: ${e instanceof Error ? e.message.split('\n')[0] : 'unknown'}\n`);
+        return undefined;
+      });
+  }
+
   async status() {
     const keys = await this.db.queryRows<KeyRecord[]>(Prisma.sql`
       SELECT purpose, kid, key_version, status, provider, created_at, expires_at, verify_until FROM trust_keys ORDER BY purpose, key_version, created_at`).catch(() => [] as KeyRecord[]);
@@ -894,7 +918,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
 
   /** OAuth client-credentials grant: scoped, short-lived, refused while the slice is off. */
   async oauthToken(raw: unknown) {
-    const cfg = normalizeSvcSettings(await this.setting('trust.oauth_service'));
+    const cfg = normalizeSvcSettings(await this.publicSetting('trust.oauth_service'));
     const b = parse(z.object({
       grant_type: z.literal('client_credentials'), client_id: z.string().uuid(),
       client_secret: z.string().min(1).max(500), scope: z.string().trim().min(1).max(80),
