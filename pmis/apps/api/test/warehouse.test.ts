@@ -720,13 +720,13 @@ describe("receipts, reservations, posting and returns", () => {
   it("an adjustment cannot take more than is available; a serial-tracked item cannot be adjusted down", async () => {
     const s = await stock(tower.id);
     const down = await move({
-      ...doc("adj"),
+      ...doc("adj", { reason: "Other", remark: "Stocktake shortage" }),
       lines: [{ item_id: tower.id, qty: -(s.available + 1) }],
     });
     expect(down.status).toBe(422);
     expect(down.body.code).toBe("insufficient_stock");
     const ok = await move({
-      ...doc("adj"),
+      ...doc("adj", { reason: "Other", remark: "Stocktake shortage" }),
       lines: [{ item_id: tower.id, qty: -1 }],
     });
     expect(ok.status).toBe(201);
@@ -737,7 +737,7 @@ describe("receipts, reservations, posting and returns", () => {
     });
     expect(zero.status).toBe(422);
     const tracked = await move({
-      ...doc("adj"),
+      ...doc("adj", { reason: "Other", remark: "Stocktake shortage" }),
       lines: [{ item_id: trk.id, qty: -1 }],
     });
     expect(tracked.body.errors[0]).toMatchObject({ code: "serial_adjustment" });
@@ -747,6 +747,49 @@ describe("receipts, reservations, posting and returns", () => {
     });
     expect(open.status).toBe(201);
     expect(open.body).toMatchObject({ kind: "receipt", record_type: "open" });
+  });
+
+  it("V14-05: -1 is refused for every non-adjustment type and without a reason; the database trigger refuses a direct negative issue line", async () => {
+    for (const type of ["te_dn", "cw_dn", "te_rn", "cw_rn", "pl", "open"]) {
+      const neg = await move({
+        ...doc(type, ["te_dn", "cw_dn", "te_rn", "cw_rn"].includes(type) ? { site_id: site.id } : {}),
+        lines: [{ item_id: tower.id, qty: -1 }],
+      });
+      expect(neg.status, `${type} -1`).toBe(422);
+      expect(JSON.stringify(neg.body)).toContain("only an adjustment may be negative");
+      const zero = await move({
+        ...doc(type, ["te_dn", "cw_dn", "te_rn", "cw_rn"].includes(type) ? { site_id: site.id } : {}),
+        lines: [{ item_id: tower.id, qty: 0 }],
+      });
+      expect(zero.status, `${type} 0`).toBe(422);
+    }
+    const noReason = await move({
+      ...doc("adj"),
+      lines: [{ item_id: tower.id, qty: -1 }],
+    });
+    expect(noReason.status).toBe(422);
+    expect(JSON.stringify(noReason.body)).toContain("negative adjustment needs a reason");
+    // The register Reason field is a list (025_warehouse): a free-text reason
+    // is refused by register validation; the detail belongs in the remark.
+    const freeReason = await move({
+      ...doc("adj", { reason: "Stocktake shortage" }),
+      lines: [{ item_id: tower.id, qty: -1 }],
+    });
+    expect(freeReason.status).toBe(422);
+    expect(freeReason.body.code).toBe("validation_failed");
+    // Direct table write (no API, no wh_create_movement): the sign guard
+    // trigger binds every writer, so a negative issue line cannot land.
+    const issue = await db.query(
+      `SELECT id::text AS id FROM wh_movements WHERE kind = 'issue' ORDER BY created_at DESC LIMIT 1`,
+    );
+    if (issue.rows[0]) {
+      await expect(
+        db.query(
+          `INSERT INTO wh_movement_lines (movement_id, item_id, qty, serials, sort_order) VALUES ($1, $2, -1, '{}', 999)`,
+          [issue.rows[0].id, tower.id],
+        ),
+      ).rejects.toThrow(/only an adjustment may be negative/);
+    }
   });
 });
 
