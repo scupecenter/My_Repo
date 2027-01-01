@@ -40,3 +40,20 @@ test('API SQL refs extract functions and tables (CORE-17)', () => {
   assert.ok(refs.functions.includes('pmo_gate_executions_json'));
   assert.ok(refs.tables.includes('settings'));
 });
+
+test('prose, comments and strings are not SQL; CTEs and extract() are not tables (CORE-17)', () => {
+  const src = srcDir({
+    'a.ts': [
+      '// read from the register and join us there',
+      'const note = "SELECT INBOX";',
+      'const msg = `hello from the team, join us at noon`;',
+      'const q = Prisma.sql`WITH vis AS (SELECT id FROM sites) SELECT * FROM vis WHERE extract(year FROM created_at) = 2027`;',
+      'const r = Prisma.sql`SELECT * FROM vis JOIN regions ON regions.id = vis.id`;',
+      'const u = Prisma.sql`INSERT INTO settings (key) VALUES (${k}) ON CONFLICT (key) DO UPDATE SET value = ${v}`;',
+      '',
+    ].join('\n'),
+  });
+  const refs = extractApiSqlRefs(src);
+  assert.deepEqual(refs.tables, ['regions', 'settings', 'sites']);
+  assert.deepEqual(refs.functions, []);
+});

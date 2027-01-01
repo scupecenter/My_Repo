@@ -80,38 +80,156 @@ export function silentCatchProblems(srcDir, baseline = new Set()) {
   return problems;
 }
 
-const SQL_FN = /\b(?:SELECT|FROM|JOIN|PERFORM)\s+(?:public\.)?([a-z][a-z0-9_]*)\s*\(/gi;
-const SQL_TABLE = /\b(?:FROM|JOIN|INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public\.)?([a-z][a-z0-9_]*)\b/gi;
+// API SQL lives in template literals ($queryRaw / $executeRaw / Prisma.sql
+// and plain fragments). Scanning whole TypeScript files reads English prose
+// in comments and strings as table names ("from the", "join us"), which
+// produced hundreds of phantom violations, so only template literals that
+// carry an uppercase SQL marker are scanned, with comments, interpolations
+// and SQL string literals removed first.
+const SQL_MARKER = /\b(SELECT|INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+[a-z0-9_."]+\s+SET|FROM\s+[a-z0-9_."]|JOIN\s+[a-z0-9_."]|WHERE|RETURNING|GROUP\s+BY|ORDER\s+BY|ON\s+CONFLICT)\b/;
 const SQL_WORDS = new Set([
   'select', 'from', 'where', 'values', 'lateral', 'unnest', 'jsonb_build_object',
   'jsonb_agg', 'array_agg', 'count', 'coalesce', 'exists', 'case', 'when',
   'jsonb_build_array', 'jsonb_object_keys', 'jsonb_array_elements', 'jsonb_each',
   'jsonb_each_text', 'array_to_string', 'string_agg', 'sum', 'min', 'max', 'avg',
-  'now', 'current_date', 'gen_random_uuid', 'to_jsonb', 'row_to_json', 'md5',
-  'left', 'right', 'lower', 'upper', 'btrim', 'trim', 'length', 'char_length',
-  'greatest', 'least', 'round', 'abs', 'extract', 'date_trunc', 'make_interval',
-  'pg_advisory_xact_lock', 'hashtext', 'hashtextextended', 'to_regclass',
-  'to_regprocedure', 'format', 'split_part', 'regexp_replace', 'cardinality',
-  'array_length', 'jsonb_typeof', 'jsonb_array_length', 'nullif', 'bool_or',
-  'bool_and', 'every', 'generate_series', 'regexp_split_to_table', 'to_char',
-  'to_date', 'to_timestamp', 'clock_timestamp', 'statement_timestamp',
+  'now', 'current_date', 'current_timestamp', 'gen_random_uuid', 'to_jsonb',
+  'row_to_json', 'md5', 'left', 'right', 'lower', 'upper', 'btrim', 'trim',
+  'length', 'char_length', 'greatest', 'least', 'round', 'abs', 'extract',
+  'date_trunc', 'make_interval', 'pg_advisory_xact_lock', 'hashtext',
+  'hashtextextended', 'to_regclass', 'to_regprocedure', 'format', 'split_part',
+  'regexp_replace', 'cardinality', 'array_length', 'jsonb_typeof',
+  'jsonb_array_length', 'nullif', 'bool_or', 'bool_and', 'every',
+  'generate_series', 'regexp_split_to_table', 'to_char', 'to_date',
+  'to_timestamp', 'clock_timestamp', 'statement_timestamp', 'in', 'and', 'or',
+  'not', 'cast', 'over', 'filter', 'array', 'row', 'any', 'all', 'some',
+  'jsonb_build_object', 'jsonb_set', 'jsonb_insert', 'jsonb_strip_nulls',
+  'jsonb_path_query', 'jsonb_path_exists', 'jsonb_array_elements_text',
+  'string_to_array', 'array_to_string', 'array_position', 'array_remove',
+  'array_append', 'array_cat', 'array_sample', 'regexp_match', 'regexp_matches',
+  'regexp_split_to_array', 'starts_with', 'position', 'substring', 'overlay',
+  'concat', 'concat_ws', 'initcap', 'lpad', 'rpad', 'repeat', 'replace',
+  'split_part', 'strpos', 'translate', 'ascii', 'chr', 'encode', 'decode',
+  'get_bit', 'get_byte', 'octet_length', 'bit_length', 'ceil', 'ceiling',
+  'floor', 'power', 'sqrt', 'exp', 'ln', 'log', 'mod', 'sign', 'trunc',
+  'random', 'setseed', 'width_bucket', 'div', 'gcd', 'lcm', 'age', 'justify_days',
+  'make_date', 'make_time', 'make_timestamp', 'make_timestamptz', 'to_interval',
+  'isfinite', 'pg_typeof', 'has_table_privilege', 'has_function_privilege',
+  'has_column_privilege', 'has_schema_privilege', 'current_setting',
+  'set_config', 'pg_notify', 'pg_try_advisory_xact_lock', 'pg_advisory_unlock',
+  'txid_current', 'pg_current_xact_id', 'pg_backend_pid', 'version',
+  'current_user', 'session_user', 'current_role', 'current_schema',
+  'pg_table_is_visible', 'pg_column_size', 'pg_size_pretty', 'obj_description',
+  'col_description', 'format_type', 'to_regtype', 'pg_get_constraintdef',
+  'pg_get_expr', 'pg_get_functiondef', 'pg_get_viewdef', 'pg_get_indexdef',
+  'pg_get_ruledef', 'pg_get_triggerdef', 'pg_get_partkeydef', 'pg_relation_size',
+  'pg_total_relation_size', 'pg_indexes_size', 'pg_database_size',
+  'pg_stat_get_tuples_inserted', 'pg_stat_get_tuples_updated',
+  'pg_stat_get_tuples_deleted', 'pg_stat_get_last_autoanalyze_time',
+  'pg_stat_get_last_autovacuum_time', 'pg_stat_get_live_tuples',
+  'json_build_object', 'json_build_array', 'json_agg', 'json_object_agg',
+  'jsonb_object_agg', 'jsonb_pretty', 'jsonb_populate_record',
+  'jsonb_populate_recordset', 'jsonb_to_record', 'jsonb_to_recordset',
+  'json_populate_record', 'json_to_record', 'row_to_json', 'to_json',
+  'xmlparse', 'xpath', 'lag', 'lead', 'row_number', 'rank', 'dense_rank',
+  'ntile', 'first_value', 'last_value', 'nth_value', 'percent_rank',
+  'cume_dist', 'percentile_cont', 'percentile_disc', 'mode', 'within',
+  'grouping', 'cube', 'rollup', 'tablesample', 'repeatable', 'bernoulli', 'distinct', 'set', 'as', 'conflict', 'materialized', 'returning', 'within', 'group', 'by', 'else', 'then', 'join', 'on', 'host', 'substr', 'current_database', 'enum_range', 'similarity',
+  'system', 'only', 'recursive', 'materialized', 'search', 'cycle',
 ]);
+
+export function sqlTemplates(source) {
+  // Strip comments first so prose (and backticks inside comments) is gone.
+  const s = source
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
+  const out = [];
+  let i = 0;
+  while (i < s.length) {
+    const ch = s[i];
+    if (ch === "'" || ch === '"') {
+      // Skip ordinary strings; SQL is never carried in them in this codebase
+      // (the one literal SELECT is an IMAP command, not database SQL).
+      i += 1;
+      while (i < s.length && s[i] !== ch) { if (s[i] === '\\') i += 1; i += 1; }
+      i += 1;
+      continue;
+    }
+    if (ch !== '`') { i += 1; continue; }
+    i += 1;
+    let text = '';
+    while (i < s.length && s[i] !== '`') {
+      if (s[i] === '\\') { text += s[i + 1] ?? ''; i += 2; continue; }
+      if (s[i] === '$' && s[i + 1] === '{') {
+        // Interpolation: skip the balanced ${ ... } (nested templates inside
+        // are fragments of their own and are scanned when reached through
+        // their own literal in the source walk below via recursion).
+        let depth = 0;
+        const start = i;
+        while (i < s.length) {
+          if (s[i] === '{') depth += 1;
+          else if (s[i] === '}') { depth -= 1; if (depth === 0) { i += 1; break; } }
+          i += 1;
+        }
+        text += ' ';
+        out.push(...sqlTemplates(s.slice(start, i)));
+        continue;
+      }
+      text += s[i];
+      i += 1;
+    }
+    i += 1;
+    if (SQL_MARKER.test(text)) out.push(text);
+  }
+  return out;
+}
 
 export function extractApiSqlRefs(srcDir) {
   const functions = new Set();
   const tables = new Set();
-  walkTs(srcDir, (_p, s) => {
-    const ctes = new Set([...s.matchAll(/\bWITH\s+(?:RECURSIVE\s+)?([a-z][a-z0-9_]*)\s+AS\s*\(/gi)]
-      .map((m) => m[1].toLowerCase()));
-    for (const m of s.matchAll(/,\s*([a-z][a-z0-9_]*)\s+AS\s*\(\s*SELECT/gi)) ctes.add(m[1].toLowerCase());
-    for (const m of s.matchAll(SQL_FN)) {
-      if (!SQL_WORDS.has(m[1].toLowerCase())) functions.add(m[1].toLowerCase());
-    }
-    for (const m of s.matchAll(SQL_TABLE)) {
-      const t = m[1].toLowerCase();
-      if (!SQL_WORDS.has(t) && !ctes.has(t)) tables.add(t);
-    }
+  const perFile = [];
+  walkTs(srcDir, (_p, source) => {
+    perFile.push(sqlTemplates(source)
+      .map((raw) => raw.replace(/'(?:[^']|'')*'/g, "''")
+        .replace(/\/\*[\s\S]*?\*\//g, ' ')
+        .replace(/--[^\n]*/g, ' ')));
   });
+  // CTE names are collected across files: shared fragments (siteStageCtes)
+  // define CTEs in one file and are interpolated into queries in others.
+  const ctes = new Set();
+  for (const templates of perFile) {
+    for (const sql of templates) {
+      for (const m of sql.matchAll(/\bWITH\s+(?:RECURSIVE\s+)?"?([a-z][a-z0-9_]*)"?\s*(?:\([^)]*\))?\s+(?:AS\s+)?(?:MATERIALIZED\s+|NOT\s+MATERIALIZED\s+)?\(/gi)) ctes.add(m[1].toLowerCase());
+      for (const m of sql.matchAll(/(?:^|\n\s*|[,)]\s*)"?([a-z][a-z0-9_]*)"?\s*(?:\([^)]*\))?\s+AS\s+(?:MATERIALIZED\s+|NOT\s+MATERIALIZED\s+)?\(\s*(?:SELECT|INSERT|UPDATE|DELETE|VALUES|TABLE|WITH)\b/gi)) ctes.add(m[1].toLowerCase());
+    }
+  }
+  for (const templates of perFile) {
+    for (const sql of templates) {
+      // Tables: FROM/JOIN/INSERT INTO/UPDATE/DELETE FROM [schema.]name, but
+      // not a function call FROM name(...) and not a non-public schema.
+      for (const m of sql.matchAll(/\b(FROM|JOIN|INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:ONLY\s+|LATERAL\s+)?(?:"?([a-z][a-z0-9_]*)"?\.)?"?([a-z][a-z0-9_]*)"?(\()?/gi)) {
+        const schema = m[2]?.toLowerCase();
+        const name = m[3].toLowerCase();
+        if (m[4] && /^(FROM|JOIN)$/i.test(m[1])) { // FROM name(...) is a function.
+          if (!SQL_WORDS.has(name) && (!schema || schema === 'public')) functions.add(name);
+          continue;
+        }
+        if (schema && schema !== 'public') continue;
+        if (/extract\s*\(\s*[a-z]+\s+$/i.test(sql.slice(Math.max(0, m.index - 40), m.index))) continue;
+        if (!SQL_WORDS.has(name) && !ctes.has(name)) tables.add(name);
+      }
+      // Functions: every identifier( call in the SQL, minus SQL keywords,
+      // builtins, CTE names and table names (INSERT INTO t (cols)).
+      for (const m of sql.matchAll(/(?:(?:"?([a-z][a-z0-9_]*)"?)\.)?"?([a-z][a-z0-9_]*)"?\s*\(/gi)) {
+        const schema = m[1]?.toLowerCase();
+        const name = m[2].toLowerCase();
+        if (schema && schema !== 'public' && schema !== 'pg_catalog') continue;
+        if (SQL_WORDS.has(name) || ctes.has(name) || tables.has(name)) continue;
+        functions.add(name);
+      }
+    }
+  }
+  // A name used as a table anywhere is not also reported as a function.
+  for (const t of tables) functions.delete(t);
   return { functions: [...functions].sort(), tables: [...tables].sort() };
 }
 
@@ -182,9 +300,9 @@ export function liveProblems(url, refs, baseline = new Set()) {
     const rows = psql(url, `
       SELECT name || '|' ||
         CASE WHEN NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                               WHERE n.nspname = 'public' AND p.proname = name) THEN 'missing'
+                               WHERE n.nspname IN ('public', 'pg_catalog') AND p.proname = name) THEN 'missing'
              WHEN NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-                               WHERE n.nspname = 'public' AND p.proname = name
+                               WHERE n.nspname IN ('public', 'pg_catalog') AND p.proname = name
                                  AND has_function_privilege('sham_app', p.oid, 'EXECUTE')) THEN 'no_execute'
              ELSE 'ok' END
       FROM unnest(ARRAY[${fnList}]::text[]) AS name`).split('\n').filter(Boolean);
@@ -199,11 +317,16 @@ export function liveProblems(url, refs, baseline = new Set()) {
   if (tblList) {
     const rows = psql(url, `
       SELECT name || '|' ||
-        CASE WHEN to_regclass('public.' || name) IS NULL THEN 'missing'
+        CASE WHEN to_regclass('public.' || name) IS NULL
+                  AND to_regclass('pg_catalog.' || name) IS NULL THEN 'missing'
+             WHEN to_regclass('public.' || name) IS NULL THEN 'ok'
              WHEN NOT (has_table_privilege('sham_app', 'public.' || name, 'SELECT')
                     OR has_table_privilege('sham_app', 'public.' || name, 'INSERT')
                     OR has_table_privilege('sham_app', 'public.' || name, 'UPDATE')
-                    OR has_table_privilege('sham_app', 'public.' || name, 'DELETE')) THEN 'no_privilege'
+                    OR has_table_privilege('sham_app', 'public.' || name, 'DELETE')
+                    OR has_any_column_privilege('sham_app', 'public.' || name, 'SELECT')
+                    OR has_any_column_privilege('sham_app', 'public.' || name, 'INSERT')
+                    OR has_any_column_privilege('sham_app', 'public.' || name, 'UPDATE')) THEN 'no_privilege'
              WHEN (SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.' || name))
                   AND NOT EXISTS (SELECT 1 FROM pg_policy pol
                                    WHERE pol.polrelid = to_regclass('public.' || name)
@@ -260,6 +383,21 @@ export function plpgsqlCheckProblems(url, baseline = new Set()) {
       ) d
     ) s
     WHERE (total_tables = 0 OR hit_tables = total_tables)
+      -- A function the body only calls behind a to_regprocedure/to_regproc
+      -- guard is optional by design (late-bound door), not a missing callee.
+      AND NOT (
+        message ~ '^function [a-z0-9_.]+\(.*\) does not exist$'
+        AND (prosrc LIKE '%to_regprocedure(''' || split_part(message, '(', 1) || '%'
+             OR prosrc LIKE '%to_regproc(''' || split_part(message, '(', 1) || '%')
+      )
+      -- A message that some function raises as a literal is the
+      -- application's own runtime refusal traced by the checker (like
+      -- wf:*), not a static defect in the checked body.
+      AND NOT EXISTS (
+        SELECT 1 FROM pg_proc rp
+        JOIN pg_namespace rn ON rn.oid = rp.pronamespace AND rn.nspname = 'public'
+        WHERE rp.prosrc LIKE '%RAISE%''' || message || '''%'
+      )
       AND NOT (
         message ~ '^relation "[a-z0-9_.]+" does not exist$'
         AND (
@@ -269,41 +407,14 @@ export function plpgsqlCheckProblems(url, baseline = new Set()) {
                IN ('old_rows', 'new_rows', 'old_t', 'new_t')
           OR prosrc ~* ('create[[:space:]]+(temp|temporary)[[:space:]]+table[[:space:]]+'
                || '(if[[:space:]]+not[[:space:]]+exists[[:space:]]+)?(pg_temp\\.)?'
-               || coalesce(nullif(split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2), ''),
-                    substring(message from '^relation "([a-z0-9_.]+)"'))
+               || coalesce(nullif(split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2), ''), substring(message from '^relation "([a-z0-9_.]+)"'))
                || '([[:space:](]|$)')
           OR prosrc LIKE '%to_regclass(''public.'
-               || coalesce(nullif(split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2), ''),
-                    substring(message from '^relation "([a-z0-9_.]+)"'))
+               || coalesce(nullif(split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2), ''), substring(message from '^relation "([a-z0-9_.]+)"'))
                || ''')%'
           OR prosrc LIKE '%to_regclass('''
                || substring(message from '^relation "([a-z0-9_.]+)"') || ''')%'
         )
-      )
-      -- Optional doors reached only through EXECUTE behind a
-      -- to_regprocedure/to_regproc guard are absent only statically.
-      AND NOT (
-        message ~ '^function public\\.[a-z0-9_]+\\(.*\\) does not exist$'
-        AND (prosrc LIKE '%to_regprocedure(''public.'
-               || substring(message from '^function public\\.([a-z0-9_]+)') || '%'
-             OR prosrc LIKE '%to_regproc(''public.'
-               || substring(message from '^function public\\.([a-z0-9_]+)') || '%')
-      )
-      -- A runtime session/job guard raised while tracing, not a static defect.
-      AND message <> 'ai config requires a session or a job'
-      -- A record assigned by EXECUTE ... INTO is assigned; the checker
-      -- cannot see the dynamic assignment.
-      AND NOT (
-        message ~ '^record "[a-z0-9_]+" is not assigned yet$'
-        AND prosrc ~* ('execute[^;]*[[:space:]]into[[:space:]]+'
-               || substring(message from '^record "([a-z0-9_]+)"') || '([[:space:];]|$)')
-      )
-      -- A record filled by SELECT * INTO from the very table whose composite
-      -- type is expected casts cleanly at runtime.
-      AND NOT (
-        message ~ '^cannot cast type record to [a-z0-9_]+$'
-        AND prosrc ~* ('select[[:space:]]+\\*[[:space:]]+into[[:space:]][a-z0-9_]+[[:space:]]+from[[:space:]]+public\\.'
-               || substring(message from '^cannot cast type record to ([a-z0-9_]+)$') || '([[:space:];]|$)')
       )
     GROUP BY proname, message`).split('\n').filter(Boolean);
   return rows.filter((r) => !baseline.has(r.split('|')[0]))
