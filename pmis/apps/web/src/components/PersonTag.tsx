@@ -71,7 +71,7 @@ function CardBody({ employeeId, open }: { employeeId: string; open: boolean }) {
         {c.status === 'inactive' && <span className="chip bg-lockBg text-lockInk">{t('card.inactive')}</span>}
       </div>
       <Row id="position" k={t('card.position')} v={c.position} />
-      <Row id="region" k={t('card.region')} v={c.region} />
+      <Row id="region" k={t('card.region')} v={(i18n.language === 'ar' ? c.region_name_ar : c.region_name_en) ?? c.region} />
       <Row id="email" k={t('card.email')} v={c.hidden_fields.includes('email') || !c.email ? hidden : c.email} />
       <Row id="phone" k={t('card.phone')} v={c.hidden_fields.includes('phone') || !c.phone ? hidden : c.phone} />
     </div>
