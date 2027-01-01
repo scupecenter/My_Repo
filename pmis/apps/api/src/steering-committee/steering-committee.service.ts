@@ -8,8 +8,20 @@ import { parse } from "../common/zod";
 import { problems } from "../common/problem";
 import { DbDoorService } from "../platform/db-door";
 import { parseDocumentRef } from "../engines/document-esign";
-import { DECISION_OUTCOMES, EVIDENCE_KINDS, MEMBER_ROLES, RESPONSE_KINDS, SUBMISSION_KINDS, VOTE_CHOICES } from "./steering-committee.rules";
-import { ALL_MEMBER_ROLES, boardSeatErrors } from "./project-board.rules";
+import {
+  DECISION_OUTCOMES, EVIDENCE_KINDS, MEMBER_ROLES, RESPONSE_KINDS, SUBMISSION_KINDS, VOTE_CHOICES,
+  connectBridgeErrors, decisionAlertPayload, parseDecisionReference, resolveSteeringSettings,
+  selfApprovalError, verifyEvidencePack, votingBlockedError, type EvidenceItem,
+} from "./steering-committee.rules";
+import {
+  ALL_MEMBER_ROLES, PROJECT_BOARD_DEFAULTS, boardEventEchoSuppressed, boardParentCycle,
+  boardScopeErrors, boardSeatErrors, type BoardCommittee,
+} from "./project-board.rules";
+
+type Row = Record<string, unknown>;
+const rowsOf = (v: unknown): Row[] => (Array.isArray(v) ? v.filter((x): x is Row => !!x && typeof x === "object") : []);
+const rowOf = (v: unknown): Row => (v && typeof v === "object" && !Array.isArray(v) ? v as Row : {});
+const strOf = (v: unknown): string => (typeof v === "string" ? v : "");
 
 const uuid = z.string().uuid();
 const reason = z.string().trim().min(3).max(1000);
@@ -205,11 +217,11 @@ const evidenceChangeBody = z.object({
   new_evidence: evidence.optional(),
 }).strict();
 const respondBody = z.object({
-  reason, kind: z.enum(RESPONSE_KINDS),
+  reason, echo_source: z.string().trim().max(80).optional(), kind: z.enum(RESPONSE_KINDS),
   note: z.string().trim().min(3).max(4000),
 }).strict();
 const escalateBody = z.object({
-  reason, title: z.string().trim().max(300).optional(), summary: z.string().trim().max(8000).optional(),
+  reason, echo_source: z.string().trim().max(80).optional(), title: z.string().trim().max(300).optional(), summary: z.string().trim().max(8000).optional(),
   deviation_summary: z.string().trim().max(8000).optional(), risks_summary: z.string().trim().max(8000).optional(),
   options_summary: z.string().trim().max(8000).optional(), recommendation: z.string().trim().max(8000).optional(),
   delegation_basis: z.string().trim().max(2000).optional(), amount: z.number().nonnegative().optional(),
@@ -258,10 +270,44 @@ export class SteeringCommitteeService {
   }
   async screen(auth: AuthContext, submissionId?: string) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
-    const pid = submissionId ? parse(uuid, submissionId) : null;
+    // A decision reference (SC-<uuid>) names its decision; the screen is
+    // keyed by submission, so resolve the reference to the decision id and
+    // let the caller read that decision from the enriched submissions.
+    const refDecisionId = submissionId ? parseDecisionReference(submissionId) : null;
+    const pid = submissionId && !refDecisionId ? parse(uuid, submissionId) : null;
     const screen = await this.door<Record<string, unknown>>(Prisma.sql`SELECT steering_committee_json(${pid}::uuid) AS j`);
-    const projectBoard = await this.door(Prisma.sql`SELECT steering_project_board_json() AS j`);
-    return { ...screen, project_board: projectBoard };
+    const projectBoard = rowOf(await this.door(Prisma.sql`SELECT steering_project_board_json() AS j`));
+    const boards = rowsOf(projectBoard.boards) as unknown as BoardCommittee[];
+    const committees = rowsOf(screen.committees).map((c) => {
+      const cfg = resolveSteeringSettings([rowOf(screen.settings), rowOf(c.settings)]);
+      return { ...c,
+        scope_problems: boardScopeErrors(c as unknown as BoardCommittee),
+        voting_blocked: votingBlockedError(cfg, c.enabled !== false) };
+    });
+    const submissions = rowsOf(screen.submissions).map((s) => ({
+      ...s,
+      decisions: rowsOf(s.decisions).map((d) => ({ ...d,
+        decision_ref_id: parseDecisionReference(`SC-${strOf(d.id)}`),
+        alert_payload: decisionAlertPayload({
+          decision_id: strOf(d.id), submission_id: strOf(s.id),
+          committee_id: strOf(s.committee_id), outcome: strOf(d.outcome),
+          title: strOf(s.title), at: strOf(d.created_at) }) })),
+    }));
+    return { ...screen, committees, submissions,
+      ...(refDecisionId ? { requested_decision_id: refDecisionId } : {}),
+      project_board: { ...projectBoard, defaults: PROJECT_BOARD_DEFAULTS,
+        boards: boards.map((b) => ({ ...b,
+          scope_problems: boardScopeErrors(b),
+          parent_cycle: boardParentCycle(boards, b.id, b.parent_committee_id ?? null) })) } };
+  }
+  /** Live submission + its committee settings, for the pre-door guards. */
+  private async submissionContext(auth: AuthContext, pid: string) {
+    const screen = await this.screen(auth, pid);
+    const submission = rowsOf(screen.submissions).find((s) => s.id === pid) ?? {};
+    const committee = rowsOf(screen.committees)
+      .find((c) => c.id === submission.committee_id) ?? {};
+    const cfg = resolveSteeringSettings([rowOf(screen.settings), rowOf(committee.settings)]);
+    return { screen, submission, committee, cfg };
   }
   async saveCommittee(auth: AuthContext, raw: unknown) {
     await this.access.requireAdmin("settings", "edit");
@@ -272,6 +318,19 @@ export class SteeringCommitteeService {
     const isBoard = Boolean(body.project_id || body.project_code || body.parent_committee_id);
     const seatErrors = boardSeatErrors(body.scope_kind, body.enabled, body.members, isBoard);
     if (seatErrors.length > 0) throw problems.validation(seatErrors.map((e) => ({ path: "/members", code: "invalid", message: e })));
+    const current = await this.screen(auth);
+    const existing = rowsOf(current.committees).find((c) => c.code === body.code);
+    const candidate: BoardCommittee = {
+      id: strOf(existing?.id) || `new:${body.code}`, scope_kind: body.scope_kind,
+      project_id: body.project_id ?? null, project_code: body.project_code ?? null,
+      portfolio_id: body.portfolio_id ?? null, party_key: body.party_key ?? null,
+      parent_committee_id: body.parent_committee_id ?? null, enabled: body.enabled };
+    const scopeErrors = boardScopeErrors(candidate);
+    if (scopeErrors.length > 0) throw problems.validation(scopeErrors.map((e) => ({ path: "/scope_kind", code: "invalid", message: e })));
+    const boards = rowsOf(rowOf(current.project_board).boards) as unknown as BoardCommittee[];
+    if (boardParentCycle([...boards, candidate], candidate.id, candidate.parent_committee_id ?? null)) {
+      throw problems.validation([{ path: "/parent_committee_id", code: "invalid", message: "parent_committee_cycle" }]);
+    }
     const { project_id, parent_committee_id, ...committee } = body;
     await this.door(Prisma.sql`SELECT steering_committee_save(${JSON.stringify(committee)}::jsonb, ${r}) AS j`);
     await this.door(Prisma.sql`SELECT steering_project_board_link(${body.code}, ${project_id ?? null}::uuid, ${parent_committee_id ?? null}::uuid, ${r}) AS j`);
@@ -282,6 +341,9 @@ export class SteeringCommitteeService {
     await this.stepUp.require(auth);
     const { reason: r, ...body } = parse(settingsBody, raw);
     delete body.config.version;
+    const bridgeErrors = connectBridgeErrors(
+      (body.config.connect_bridge ?? {}) as Record<string, unknown>);
+    if (bridgeErrors.length > 0) throw problems.validation(bridgeErrors.map((e) => ({ path: "/config/connect_bridge", code: "invalid", message: e })));
     return this.door(Prisma.sql`SELECT steering_settings_save(${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async submit(auth: AuthContext, raw: unknown) {
@@ -300,6 +362,9 @@ export class SteeringCommitteeService {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = parse(uuid, id);
     const { reason: r, ...body } = parse(voteBody, raw);
+    const { committee, cfg } = await this.submissionContext(auth, pid);
+    const blocked = votingBlockedError(cfg, committee.enabled !== false);
+    if (blocked) throw problems.validation([{ path: "/committee_id", code: "invalid", message: blocked }]);
     return this.door(Prisma.sql`SELECT steering_vote(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async decide(auth: AuthContext, id: string, raw: unknown) {
@@ -307,6 +372,20 @@ export class SteeringCommitteeService {
     await this.stepUp.require(auth);
     const pid = parse(uuid, id);
     const { reason: r, ...body } = parse(decideBody, raw);
+    const { submission, cfg } = await this.submissionContext(auth, pid);
+    const selfError = selfApprovalError(cfg, {
+      decider_id: auth.user.id, presenter_id: strOf(submission.presenter_id),
+      outcome: body.outcome,
+      second_approver_id: body.break_glass?.second_approver_id ?? null });
+    if (selfError) throw problems.validation([{ path: "/outcome", code: "invalid", message: selfError }]);
+    if (body.trust_proof) {
+      const items = rowsOf(submission.evidence).map((e) => ({
+        kind: e.kind, ref: e.ref, version_label: e.version_label,
+        sha256: e.sha256, status: e.status })) as unknown as EvidenceItem[];
+      if (!verifyEvidencePack(items, body.trust_proof.evidence_pack_sha256)) {
+        throw problems.validation([{ path: "/trust_proof/evidence_pack_sha256", code: "invalid", message: "evidence_pack_mismatch" }]);
+      }
+    }
     return this.door(Prisma.sql`SELECT steering_decide(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async evidenceChange(auth: AuthContext, id: string, raw: unknown) {
@@ -333,13 +412,19 @@ export class SteeringCommitteeService {
   async escalate(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = parse(uuid, id);
-    const { reason: r, ...body } = parse(escalateBody, raw);
+    const { reason: r, echo_source, ...body } = parse(escalateBody, raw);
+    if (boardEventEchoSuppressed({ echo_source })) {
+      return { suppressed: true, echo_source: "project_board", writes: false };
+    }
     return this.door(Prisma.sql`SELECT steering_escalate(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async respond(auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAnyModuleView(auth, ["dashboard", "reports"]);
     const pid = parse(uuid, id);
-    const { reason: r, ...body } = parse(respondBody, raw);
+    const { reason: r, echo_source, ...body } = parse(respondBody, raw);
+    if (boardEventEchoSuppressed({ echo_source })) {
+      return { suppressed: true, echo_source: "project_board", writes: false };
+    }
     return this.door(Prisma.sql`SELECT steering_respond(${pid}::uuid, ${JSON.stringify(body)}::jsonb, ${r}) AS j`);
   }
   async meeting(auth: AuthContext, id: string, raw: unknown) {

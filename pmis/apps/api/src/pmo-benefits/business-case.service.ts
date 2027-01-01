@@ -8,7 +8,7 @@ import { parse, uuidSchema } from '../common/zod';
 import { AccessService, DbService, PmoDoorService, StepUpService } from '../platform/pmo-door.service';
 import {
   assessBusinessCaseChange, benefitMeasureErrors, benefitRealizationDashboard,
-  businessCaseEconomics, charterMandateView, feasibilityErrors, findDuplicateCases,
+  businessCaseEconomics, businessCaseErrors, charterMandateView, feasibilityErrors, findDuplicateCases,
   gateReaffirmationErrors, gateReviewVerdict, initiationErrors, leakageByCause,
   pirState, pmoDashboardSummary, sensitivityAnalysis, sustainabilityEthicsVerdict,
   toleranceFinancialVerdict, BUSINESS_CASE_CONSUMPTION_CONTRACT,
@@ -19,7 +19,7 @@ import {
   aiDraftDiff, aiDraftErrors, aiDraftFingerprint, aiDraftTransitionErrors,
   type AiDraft, type AiDraftStatus,
 } from './ai-draft.rules';
-import { benefitException, EXCEPTION_BENEFIT_SETTINGS } from './exception-benefit.rules';
+import { benefitException, exceptionReportErrors, EXCEPTION_BENEFIT_SETTINGS } from './exception-benefit.rules';
 
 const reason = z.string().trim().min(3).max(1000);
 const money = z.number().min(0).max(1_000_000_000_000);
@@ -210,6 +210,15 @@ const decideSchema = z.object({
   pir_closed_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   pir_lessons: z.string().trim().max(4000).nullable().optional(),
   pir_verdict: z.enum(['realised', 'partially_realised', 'not_realised']).nullable().optional(),
+  // Optional exception report judged on this same door before the decide
+  // door is asked; an incomplete report is refused, never stored as-is.
+  exception_report: z.object({
+    cause: z.string().trim().max(4000), impact: z.string().trim().max(4000),
+    options: z.array(z.string().trim().min(1).max(1000)).max(20),
+    recommendation: z.string().trim().max(4000),
+    benefit_impact: z.string().trim().max(4000),
+    decision_needed_by: dateOnly.nullable(),
+  }).strict().nullable().optional(),
 }).strict();
 /** Settings are never taken from a case request: the stored pmo.business_case
  * setting decides, saved only through the guarded settings door. */
@@ -389,6 +398,13 @@ export class PmoBusinessCaseService extends PmoDoorService {
       sustainability_approvable: sustainability.approvable,
       tolerance_verdict: tolerance.verdict, pir_status: pir.status });
     return { ...row, economics, leakage, benefit_dashboard, benefit_exception, feasibility, pir, sustainability,
+      business_case_errors: businessCaseErrors(
+        { options, recommended_key: (row.recommended_key as string | null) ?? null,
+          risks: (row.risks ?? []) as string[], rationale: String(row.rationale ?? '') },
+        { require_options: settings.require_options !== false,
+          require_do_nothing_option: settings.require_do_nothing_option !== false }),
+      exception_report_errors: row.exception_report
+        ? exceptionReportErrors(row.exception_report as never) : null,
       initiation_errors: initiationErrs,
       charter_mandate: charterMandateView(String(row.title_en ?? ''), initiationPkg,
         (row.recommended_key as string | null) ?? null),
@@ -471,7 +487,14 @@ export class PmoBusinessCaseService extends PmoDoorService {
   async decide(auth: AuthContext, rawId: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     await this.access.requireAdmin('settings', 'edit');
     const id = parse(uuidSchema, rawId);
-    const { reason: why, action, ...body } = parse(decideSchema, raw);
+    const { reason: why, action, exception_report, ...body } = parse(decideSchema, raw);
+    if (exception_report) {
+      const reportErrors = exceptionReportErrors(exception_report);
+      if (reportErrors.length) {
+        throw problems.validation(reportErrors.map((code) => ({
+          path: '/exception_report', code, message: `Exception report refused: ${code}.` })));
+      }
+    }
     const version = await this.stepUpVersion(auth, ifMatch);
     if (action === 'approve') {
       const cur = await this.get(auth, id);

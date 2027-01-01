@@ -9,7 +9,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
 import { analyseWbs, wbsDependencyCycle, wbsImpact, type WbsGraphEdge, type WbsGraphNode } from '../engines/wbs-graph';
-import { DEFAULT_WBS_STRUCTURES_SETTINGS, wbsStructuresSettingsErrors } from './pmo-wbs-structures';
+import { DEFAULT_WBS_STRUCTURES_SETTINGS, nextWbsCode, raciErrors, wbsDepth, wbsStructuresSettingsErrors, type CodingSettings, type RaciEntry } from './pmo-wbs-structures';
 import {
   assertPlcSequenceLink, assertPlcSequencePublishable, plcCriticalPath,
   resolvePlcTaskContext, validatePlcSequenceGraph,
@@ -182,7 +182,17 @@ export class PmoWbsService extends DoorService {
   }
 
   async tree(site: string): Promise<unknown> {
-    return this.callJ(Prisma.sql`SELECT pmo_wbs_nodes_json(${site}::uuid) AS j`);
+    const tree = await this.callJ(Prisma.sql`SELECT pmo_wbs_nodes_json(${site}::uuid) AS j`) as Record<string, unknown>;
+    const coding = await this.codingSettings();
+    const nodes = Array.isArray(tree.nodes) ? tree.nodes as Record<string, unknown>[] : [];
+    return { ...tree, nodes: nodes.map((n) => ({
+      ...n, depth: typeof n.code === 'string' ? wbsDepth(n.code, coding) : null })) };
+  }
+  private async codingSettings(): Promise<CodingSettings> {
+    const state = await this.structuresSettings().catch(() => null) as Record<string, unknown> | null;
+    const settings = (state?.settings ?? state ?? {}) as Record<string, unknown>;
+    const coding = (settings.coding ?? {}) as Partial<CodingSettings>;
+    return { ...DEFAULT_WBS_STRUCTURES_SETTINGS.coding, ...coding };
   }
 
   async saveNode(site: string, id: string | null, body: unknown): Promise<unknown> {
@@ -443,14 +453,35 @@ export class PmoWbsService extends DoorService {
   }
   async saveNodeStructure(site: string, id: string, body: unknown): Promise<unknown> {
     const b = parse(z.object({ structure: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
-    return this.callJ(Prisma.sql`SELECT pmo_wbs_node_structure_save(${site}::uuid, ${id}::uuid, ${JSON.stringify(b.structure)}::jsonb, ${b.reason}::text) AS j`);
+    const raci = Array.isArray(b.structure.raci) ? b.structure.raci as RaciEntry[] : [];
+    const raciProblems = raci.length ? raciErrors(raci) : [];
+    // A duplicate user+role can never be stored (unique index); refuse it
+    // here with the named problem. Accountable/Responsible completeness
+    // stays governed by require_raci_accountable in the door and is
+    // reported back on every save.
+    if (raciProblems.includes('duplicate_entry')) {
+      throw problems.validation([{ path: '/structure/raci', code: 'duplicate_entry',
+        message: 'The same user holds the same RACI role twice on this node.' }]);
+    }
+    const saved = await this.callJ(Prisma.sql`SELECT pmo_wbs_node_structure_save(${site}::uuid, ${id}::uuid, ${JSON.stringify(b.structure)}::jsonb, ${b.reason}::text) AS j`) as Record<string, unknown>;
+    return { ...saved, raci_problems: raciProblems };
   }
   async saveControlAccount(site: string, body: unknown): Promise<unknown> {
     const b = parse(z.object({ account: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
     return this.callJ(Prisma.sql`SELECT pmo_control_account_save(${site}::uuid, ${JSON.stringify(b.account)}::jsonb, ${b.reason}::text) AS j`);
   }
   async codingNext(site: string, parent: string | undefined): Promise<unknown> {
-    return this.callJ(Prisma.sql`SELECT pmo_wbs_coding_next(${site}::uuid, ${parent ?? null}::uuid) AS j`);
+    const door = await this.callJ(Prisma.sql`SELECT pmo_wbs_coding_next(${site}::uuid, ${parent ?? null}::uuid) AS j`) as Record<string, unknown>;
+    const tree = await this.tree(site) as { nodes?: Record<string, unknown>[] };
+    const nodes = tree.nodes ?? [];
+    const parentNode = parent ? nodes.find((n) => n.id === parent) : undefined;
+    const childCount = nodes.filter((n) => (n.parent_id ?? null) === (parent ?? null)).length;
+    const coding = await this.codingSettings();
+    return { ...door,
+      next_code_preview: nextWbsCode(
+        typeof parentNode?.code === 'string' ? parentNode.code : null, childCount, coding),
+      parent_code: typeof parentNode?.code === 'string' ? parentNode.code : null,
+      child_count: childCount };
   }
 
 }

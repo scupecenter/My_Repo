@@ -20,7 +20,8 @@ import {
 } from './pmi-communications.rules';
 import {
   assessInitiationCommunicationsPlan, buildInitiationCommunicationsAiDraft,
-  effectiveInitiationCommunicationsSettings, INITIATION_COMMUNICATIONS_PERMISSIONS,
+  effectiveInitiationCommunicationsSettings, validateInitiationCommunicationsSettings,
+  INITIATION_COMMUNICATIONS_PERMISSIONS,
   INITIATION_COMMUNICATION_EVENTS,
 } from './initiation-communications.rules';
 
@@ -262,6 +263,13 @@ export class NotificationsService {
   async setIntelligenceSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<unknown> {
     const { reason, ...partial } = parse(intelligenceSettingsBody, raw);
     const body = withIntelligenceDefaults(partial);
+    if (b.initiation) {
+      const initiationErrors = validateInitiationCommunicationsSettings(b.initiation);
+      if (initiationErrors.length) {
+        throw new ProblemException(422, 'validation_failed',
+          { detail: `Initiation communications settings refused: ${initiationErrors.join(', ')}` });
+      }
+    }
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);

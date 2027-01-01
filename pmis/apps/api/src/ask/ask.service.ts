@@ -32,7 +32,7 @@ import {
 import { normalizeExperience } from './ask-extensions';
 import {
   ASK_SUPPORT_SURFACES, buildFullySupportingDraft, buildPmiReportAskContext,
-  resolveAskPlacement,
+  projectRoleProblems, resolveAskPlacement, PROJECT_ROLES,
 } from './plc-ask-draft-contract';
 import {
   INITIATION_TOPICS, INITIATION_TOPIC_DEFS, initiationAskSettings,
@@ -368,6 +368,16 @@ export class AskService extends DoorService {
     const cfg = initiationAskSettings(f.initiation);
     const b = parse(z.object({
       action: z.enum(['propose', 'review', 'edit', 'approve', 'reject', 'undo']),
+      // Optional preview context on this same door: the project role
+      // assignments the draft would rely on, checked and reported, never stored.
+      role_assignments: z.array(z.object({
+        role: z.enum(PROJECT_ROLES),
+        user_ids: z.array(z.string().trim().min(1).max(200)).max(200),
+        lead_user_id: z.string().trim().max(200).nullable().optional(),
+        deputy_user_id: z.string().trim().max(200).nullable().optional(),
+      }).strict()).max(20).optional(),
+      pmo_mode: z.enum(['controlling', 'directive']).optional(),
+      directive_activated_by_admin: z.boolean().optional(),
       seen_idempotency_keys: z.array(z.string().trim().min(1).max(200)).max(500).optional(),
       proposal: z.object({
         id: z.string().trim().min(1).max(120),
@@ -452,6 +462,11 @@ export class AskService extends DoorService {
     }
     return {
       ...decision,
+      project_role_problems: b.role_assignments
+        ? projectRoleProblems(b.role_assignments, {
+            pmo_mode: b.pmo_mode,
+            directive_activated_by_admin: b.directive_activated_by_admin })
+        : null,
       mode: 'draft_only', official: decision.next_status === 'approved',
       preview: {
         diff: proposal.diff,

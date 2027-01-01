@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AiInterface } from '../ask/ai-interface';
 import { redactSensitive } from '../ask/ai-interface';
 import {
-  approveAiDraft, editAiDraft, proposeAiDraft, publishAiWorkflowDraft,
+  approveAiDraft, dedupeAiDraft, editAiDraft, proposeAiDraft, publishAiWorkflowDraft,
   rejectAiDraft, reviewAiDraft, undoAiDraftEdit,
   type AiCreationDraft, type AiDraftKind, type AiDraftProposal, type AiDraftRole,
 } from '../pmo-wbs/initiation-scope-ai-draft-rules';
@@ -115,14 +115,9 @@ export function replayAiDraftSession(
   existing: AiDraftSession | null,
   candidate: AiDraftSession,
 ): { session: AiDraftSession; replayed: boolean } {
-  if (!existing) return { session: candidate, replayed: false };
-  if (existing.draft.idempotencyKey !== candidate.draft.idempotencyKey) {
-    return { session: candidate, replayed: false };
-  }
-  if (existing.draft.payloadHash !== candidate.draft.payloadHash) {
-    fail('idempotency key was already used with a different draft payload');
-  }
-  return { session: existing, replayed: true };
+  const deduped = dedupeAiDraft(existing?.draft ?? null, candidate.draft);
+  if (!deduped.replayed) return { session: candidate, replayed: false };
+  return { session: existing!, replayed: true };
 }
 
 /** Optimistic concurrency: a step must name the record version it

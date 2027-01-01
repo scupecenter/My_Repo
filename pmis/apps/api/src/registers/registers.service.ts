@@ -29,6 +29,7 @@ import {
   INITIATION_QUALITY_PERMISSIONS, INITIATION_QUALITY_ROLE_MATRIX, assessInitiationQualityPlan,
   assessInitiationQualityRoleHolders, buildInitiationQualityAiDraft, effectiveInitiationQualitySettings,
   initiationAcceptanceGate, initiationQualityAuthority, ncrEscalationReport,
+  validateInitiationQualitySettings,
   type InitiationQualityPlan, type NcrReportRow,
 } from './initiation-quality.rules';
 import { riskBand, riskScore } from '../dashboard/dashboard-extras.rules';
@@ -1593,6 +1594,13 @@ export class RegistersService {
     if (regions && regions.length === 0) throw problems.forbidden('action_forbidden', 'You need view on quality for the initiation assessment.');
     void auth;
     const capa = await this.qualityCapa();
+    if (body.settings !== undefined) {
+      const settingsErrors = validateInitiationQualitySettings(body.settings);
+      if (settingsErrors.length) {
+        throw problems.validation(settingsErrors.map((code) => ({
+          path: '/settings', code, message: `Initiation quality settings refused: ${code}.` })));
+      }
+    }
     try {
       const verdict = assessInitiationQualityPlan(body.plan as InitiationQualityPlan,
         { ...capa.initiation, ...(body.settings as object ?? {}) } as never, capa);

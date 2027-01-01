@@ -4,6 +4,7 @@ import {
 } from './automation';
 import type { AutomationDefinition, OpsPlan, RunLog, RunMode } from './automation';
 import type { Ai48Ctx, Ai48Field, Ai48Op, Ai48Store } from './persisted';
+import { validateAutomationDef, validateRunLog } from '../automation-ops/ai-automation-ops.rules';
 
 const f = (name: string, label_en: string, label_ar: string, type: Ai48Field['type'] = 'text', options?: string[]): Ai48Field =>
   ({ name, label_en, label_ar, type, options });
@@ -51,6 +52,22 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
         ownerId: ctx.scope.user_id, version: 1, mode: (settings.defaultMode as RunMode) ?? 'simulate',
         enabled: true, bounds: { maxActionsPerRun: maxActions, maxRunsPerDay: 50 } };
       const errors = validateAutomation(def, REGISTERED_TOOLS);
+      // The AI-05.01 definition contract judged on the same definition:
+      // registered tools only, named owner/scope/trigger, positive limits.
+      const slug = def.name.toLowerCase().replace(/[^a-z0-9_.]+/g, '_').replace(/^_+|_+$/g, '');
+      errors.push(...validateAutomationDef({
+        key: /^[a-z]/.test(slug) ? slug : `a_${slug || 'automation'}`,
+        version: def.version, owner: def.ownerId,
+        scope: def.scope.projectIds.length ? def.scope.projectIds.join(',') : 'tenant',
+        trigger: { kind: def.trigger.kind, detail: str(body, 'triggerValue') },
+        conditions: def.conditions.map((c) => c.field),
+        tool_keys: def.actions.map((a) => a.tool),
+        mode: def.mode === 'simulate' ? 'dry_run'
+          : def.mode === 'approve-each' ? 'approval_each_time' : 'automatic_within_limits',
+        limits: { max_actions_per_day: def.bounds.maxRunsPerDay * def.bounds.maxActionsPerRun,
+          max_records_per_run: def.bounds.maxActionsPerRun },
+        enabled: def.enabled,
+      }, REGISTERED_TOOLS));
       if (errors.length) throw new Error(errors.join('; '));
       const record = await store.saveRecord({ item: 'AI-05.01', kind: 'automation', title: def.name,
         payload: { definition: def }, project: optStr(body, 'project') ?? null, status: 'active' });
@@ -89,12 +106,24 @@ export async function runAutomation(store: Ai48Store, ctx: Ai48Ctx, op: string, 
           }
         }
       }
+      // AI-05.05 run-log contract over the run that just happened: every
+      // planned action must carry a result or an error; a parked or
+      // stopped run reports that gap instead of looking complete.
+      const runLogProblems = validateRunLog({
+        automation_key: def.id || def.name, started_at: run.startedAt,
+        trigger_detail: JSON.stringify(event), read_record_ids: [],
+        decision: run.status,
+        actions: run.plannedActions.map((a) => a.tool),
+        results: executed,
+        errors: run.error ? [run.error] : [],
+        idempotency_key: run.idempotencyKey,
+      });
       const record = await store.saveRecord({ item: 'AI-05.05', kind: 'automation-run', title: `${def.name} run`,
-        payload: { run, event, conditionsMet: conditionsMet(def, event), executedTools: executed },
+        payload: { run, event, conditionsMet: conditionsMet(def, event), executedTools: executed, runLogProblems },
         status: run.status === 'awaiting-approval' ? 'awaiting-approval' : run.status === 'failed' ? 'dead' : 'done',
         idempotencyKey: str(body, 'idempotencyKey'),
         links: [{ type: 'automation', id: rec.id }] });
-      return { run, record };
+      return { run, record, run_log_problems: runLogProblems };
     }
     case 'stop': {
       const rec = await store.getRecord(str(body, 'recordId'));

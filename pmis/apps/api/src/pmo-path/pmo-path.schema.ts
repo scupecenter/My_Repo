@@ -280,6 +280,15 @@ export const plcProjectCopyPreviewSchema = z.object({
     settings_allow_divergent_progress: z.boolean(),
     gates_respected: z.boolean(),
   }).strict()).max(256).optional(),
+  // Optional task/milestone binding judged against this same copy preview:
+  // one stage of the copy, one WBS package of the same project.
+  assignment: z.object({
+    stage_code: z.string().trim().min(1).max(80),
+    wbs_package_id: uuidSchema,
+    wbs_package_project_id: uuidSchema,
+    kind: z.enum(["task", "milestone"]),
+    milestone_kind: z.enum(["operational_go_live", "technical_acceptance", "other"]).optional(),
+  }).strict().optional(),
 }).strict();
 
 /** Approval of the PLC project copy (migration 12416): the preview body plus the approval reason. The Site Hub definition is never in the body: the server reads the live ui.features site_hub names, pins them into the copy and stores the pin; the approver is the signed-in actor, never a body field. */

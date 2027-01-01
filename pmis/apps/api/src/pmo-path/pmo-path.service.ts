@@ -32,7 +32,7 @@ import {
   settlementSettleSchema,
   tickEnableSchema,
 } from "./pmo-path.schema";
-import { assertPlcDecisionAllowed } from "./plc-core";
+import { assertPlcDecisionAllowed, validatePlcAssignment } from "./plc-core";
 import {
   plcProjectCopyPreview,
   plcTemplateCatalogue,
@@ -555,7 +555,17 @@ export class PmoPathService extends PmoJsonDoorService {
     await this.read(auth);
     const b = parse(plcProjectCopyPreviewSchema, raw ?? {});
     try {
-      return plcProjectCopyPreview(await this.plcProjectCopyInput(b));
+      const preview = plcProjectCopyPreview(await this.plcProjectCopyInput(b));
+      const assignment = b.assignment
+        ? validatePlcAssignment({
+            copy: preview.copy as never,
+            assignment: {
+              projectId: b.project_id, stageCode: b.assignment.stage_code,
+              wbsPackageId: b.assignment.wbs_package_id, kind: b.assignment.kind,
+              milestoneKind: b.assignment.milestone_kind },
+            wbsPackageProjectId: b.assignment.wbs_package_project_id })
+        : null;
+      return { ...preview, assignment };
     } catch (e) {
       if (e instanceof ProblemException) throw e;
       throw problems.validation([
