@@ -76717,6 +76717,24 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
 
+  /om-activation/dashboard:
+    get:
+      operationId: getOmActivationDashboard
+      summary: FEAT-29 ordered landing set, om pack keys, readiness and flows
+      responses:
+        '200': { description: O&M activation dashboard. }
+  /om-activation/landing:
+    post:
+      operationId: advanceOmLandingStep
+      summary: FEAT-29 advance one landing step, order enforced
+      responses:
+        '200': { description: Advanced step. }
+  /om-activation/alarm-flow:
+    post:
+      operationId: runOmAlarmFlow
+      summary: FEAT-29 alarm creates ticket dispatch spare closure cost line, chained ids
+      responses:
+        '200': { description: Flow with chained steps. }
 components:
   securitySchemes:
     cookieAuth:

@@ -62,4 +62,12 @@ export class AdvancedOpsController {
   indicators(@Query('from') from?: string, @Query('to') to?: string) {
     return this.svc.indicators(from, to);
   }
+
+  // FEAT-29 O&M ordered landing set and activation pack
+  @Get('om-activation/dashboard')
+  omDashboard() { return this.svc.omActivationDashboard(); }
+  @Post('om-activation/landing') @HttpCode(200)
+  omLanding(@Body() body: unknown) { return this.svc.omLandingAdvance(body); }
+  @Post('om-activation/alarm-flow') @HttpCode(200)
+  omFlow(@Body() body: unknown) { return this.svc.omAlarmFlow(body); }
 }
