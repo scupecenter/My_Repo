@@ -196,7 +196,7 @@ export async function downloadFile(path: string, query?: RequestOptions['query']
 export async function postFormDownload(path: string, form: FormData, retried = false): Promise<string> {
   const headers: Record<string, string> = {};
   if (csrf) headers['X-CSRF-Token'] = csrf;
-  const res = await fetch(buildUrl(path, undefined), { method: 'POST', headers, credentials: 'include', body: form });
+  const res = await fetch(buildUrl(path, undefined), { method: 'POST', headers, credentials: 'include', body: form , signal: AbortSignal.timeout(120_000) });
   if (!res.ok) {
     const problem = await toProblem(res);
     if (res.status === 401 && problem.code === 'step_up_required' && stepUpHandler && !retried) {
