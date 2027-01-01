@@ -53,6 +53,10 @@
     "final_unlinked": "Registers without any link: {{n}}",
     "final_script": "Full report, including text fields that look like links and the visibility guard:",
     "health_failed": "The link health could not be loaded.",
-    "health_rows": "{{with}} of {{rows}} records have a link"
+    "health_rows": "{{with}} of {{rows}} records have a link",
+    "reference_title": "Reference gaps",
+    "reference_gaps": "{{n}} unclassified columns",
+    "reference_not_valid": "{{n}} unvalidated foreign keys",
+    "reference_exempted": "{{n}} written exemptions"
   }
 }

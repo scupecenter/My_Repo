@@ -42,3 +42,21 @@ export const useAttachmentProfiles = () =>
     queryFn: () => api.get<AttachmentProfiles>('/engines/attachments/profiles'),
   });
 
+
+/** LINK-16: reference-gap health (gaps, NOT VALID FKs, exemptions,
+ * delete rules) riding the existing engines entity-report door. */
+export interface LinkReferenceHealth {
+  gaps: { child_table: string; child_column: string }[];
+  not_valid: { child_table: string; constraint: string; child_column: string;
+    parent_table: string; orphans: number }[];
+  exempted: number;
+  delete_rules: { child_table: string; child_column: string;
+    parent_table: string; on_delete: string }[];
+}
+export const useLinkReferenceHealth = () =>
+  useQuery({ queryKey: [KEY, 'link-reference-health'],
+    queryFn: async () => {
+      const r = await api.get<{ link_reference_health: LinkReferenceHealth }>(
+        '/engines/status', { query: { report: 'entity' } });
+      return r.link_reference_health;
+    } });

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useRegisterLinkHealth, type RegisterLinkHealth } from '@/api/p4c';
+import { useLinkReferenceHealth } from '@/api/engines';
 import { useRegisterDefs } from '@/api/registers';
 import { applyLinkMapping, fetchLinkMappingQueue, reenforceRegisterLinks, useRegisterLinkCatalogue } from '@/api/registerLinks';
 import { Select } from '@/components/ui/Select';
@@ -88,6 +89,7 @@ export function LinkHealthPanel() {
         })}
         {rows.length === 0 && <li className="text-mute" data-testid="link-health-none">{t('links.health_none')}</li>}
       </ul>
+      <ReferenceHealth />
       <LinkMappingQueue />
     </div>
   );
@@ -133,6 +135,51 @@ function LinkMappingQueue() {
         </ul>
       )}
       {out && <p className="mono text-xs" data-testid="link-mapping-out">{out}</p>}
+    </section>
+  );
+}
+
+/** LINK-16: remaining reference gaps — unclassified columns (only written
+ * exemptions may remain), NOT VALID foreign keys with orphan counts, and
+ * the delete rule standing on handover/custody/steering history. */
+function ReferenceHealth() {
+  const { t } = useTranslation();
+  const q = useLinkReferenceHealth();
+  if (q.isLoading || q.isError || !q.data) return null;
+  const h = q.data;
+  return (
+    <section className="space-y-2 border-t border-line pt-3" data-testid="reference-health">
+      <h3 className="font-semibold">{t('links.reference_title')}</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`chip ${h.gaps.length > 0 ? 'bg-lateBg text-lateInk' : ''}`} data-testid="reference-health-gaps">
+          {t('links.reference_gaps', { n: h.gaps.length })}</span>
+        <span className="chip" data-testid="reference-health-not-valid">
+          {t('links.reference_not_valid', { n: h.not_valid.length })}</span>
+        <span className="chip" data-testid="reference-health-exempted">
+          {t('links.reference_exempted', { n: h.exempted })}</span>
+      </div>
+      {h.gaps.length > 0 && (
+        <ul className="space-y-1">
+          {h.gaps.map((g) => (
+            <li key={`${g.child_table}.${g.child_column}`} className="mono">
+              {g.child_table}.{g.child_column}</li>
+          ))}
+        </ul>
+      )}
+      {h.not_valid.length > 0 && (
+        <ul className="space-y-1">
+          {h.not_valid.map((k) => (
+            <li key={k.constraint} className="mono">
+              {k.child_table}.{k.child_column} → {k.parent_table} ({k.orphans})</li>
+          ))}
+        </ul>
+      )}
+      <ul className="space-y-1">
+        {h.delete_rules.map((r) => (
+          <li key={`${r.child_table}.${r.child_column}`} className="mono">
+            {r.child_table}.{r.child_column} → {r.parent_table}: {r.on_delete}</li>
+        ))}
+      </ul>
     </section>
   );
 }
