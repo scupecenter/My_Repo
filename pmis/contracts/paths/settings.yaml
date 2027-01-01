@@ -20276,3 +20276,72 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /settings/integrations/connections/viber/send:
+    post:
+      tags: [settings]
+      operationId: sendViberMessage
+      summary: Send one Viber bot message (reason, audited)
+      description: |
+        connectors69. System Admin. Sends a text message through the Viber Bot API with the sealed auth token; the connector must be enabled in Settings. The secret is never returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681
+  /settings/integrations/connections/webex/meetings:
+    post:
+      tags: [settings]
+      operationId: createWebexMeeting
+      summary: Create one Webex meeting (reason, audited)
+      description: |
+        connectors69. System Admin. Creates a scheduled Webex meeting with the sealed access token and returns the join link; the connector must be enabled in Settings. The secret is never returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2682
+  /settings/integrations/connections/jitsi/meetings:
+    post:
+      tags: [settings]
+      operationId: createJitsiMeeting
+      summary: Create one Jitsi meeting room link (reason, audited)
+      description: |
+        connectors69. System Admin. Returns a room link on the configured Jitsi domain (cloud or self-hosted), with a room-bound JWT when the sealed app secret is configured; the connector must be enabled in Settings.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}

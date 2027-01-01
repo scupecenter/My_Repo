@@ -1511,6 +1511,18 @@
       "fate": "api-only",
       "reason": "operational: signed ServiceNow/Zendesk webhook receiver (INT-06), called by the provider with HMAC signature and nonce, never by a browser."
     },
+    "POST /settings/integrations/connections/jitsi/meetings": {
+      "fate": "api-only",
+      "reason": "operational: Jitsi room creation door (connectors69) driven by Connect meetings; the IntegrationFramework screen manages the connection through the wired action door."
+    },
+    "POST /settings/integrations/connections/viber/send": {
+      "fate": "api-only",
+      "reason": "operational: Viber bot send door (connectors69) driven by notification/meeting workflows; the IntegrationFramework screen manages the connection through the wired action door."
+    },
+    "POST /settings/integrations/connections/webex/meetings": {
+      "fate": "api-only",
+      "reason": "operational: Webex meeting creation door (connectors69) driven by Connect meetings; the IntegrationFramework screen manages the connection through the wired action door."
+    },
     "POST /settings/integrations/connections/{}/acceptance": {
       "fate": "api-only",
       "reason": "operational: connector acceptance proof run (INT-11) recorded by the acceptance tooling; the IntegrationFramework screen manages the connection through the wired action door."

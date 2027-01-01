@@ -647,3 +647,27 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2683
+  /integrations/viber/webhook:
+    post:
+      tags: [integrations]
+      operationId: viberWebhook
+      summary: Inbound Viber webhook (public, HMAC-signed)
+      description: |
+        connectors69. Public. X-Viber-Content-Signature is the hex HMAC-SHA256 of the raw body keyed with the sealed bot auth token (401 otherwise, or while Viber is off).
+      security: []
+      parameters:
+      - {name: x-viber-content-signature, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
