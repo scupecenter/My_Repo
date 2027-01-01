@@ -33,7 +33,7 @@ export async function readCappedText(res: Response): Promise<string> {
     if (done) break;
     total += value.byteLength;
     if (total > cap) {
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch((err: unknown) => { console.warn('[p1] swallowed error in ai.client.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw new Error(`response too large (over ${Math.round(cap / 1024)} KB)`);
     }
     text += dec.decode(value, { stream: true });
@@ -164,7 +164,7 @@ export async function readAiStream(res: Response, onToken: ((token: string) => v
     if (done) break;
     total += value.byteLength;
     if (total > cap) {
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch((err: unknown) => { console.warn('[p1] swallowed error in ai.client.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw new Error(`response too large (over ${Math.round(cap / 1024)} KB)`);
     }
     buf += dec.decode(value, { stream: true });

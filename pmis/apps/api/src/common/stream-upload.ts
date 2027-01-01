@@ -76,7 +76,7 @@ class StreamUploadInterceptor implements NestInterceptor {
       released = true;
       active -= 1;
       const path = req.file?.path;
-      if (path) void fs.rm(path, { force: true }).catch(() => undefined);
+      if (path) void fs.rm(path, { force: true }).catch((err: unknown) => { console.warn('[p1] swallowed error in stream-upload.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     };
     try {
       await new Promise<void>((resolve, reject) => handler(req, res, (err: unknown) => (err ? reject(err as Error) : resolve())));
@@ -144,5 +144,5 @@ export async function spoolBuffer(buffer: Buffer, originalname: string): Promise
 }
 
 export async function removeStreamed(file: StreamedFile | undefined): Promise<void> {
-  if (file) await fs.rm(file.path, { force: true }).catch(() => undefined);
+  if (file) await fs.rm(file.path, { force: true }).catch((err: unknown) => { console.warn('[p1] swallowed error in stream-upload.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
 }
