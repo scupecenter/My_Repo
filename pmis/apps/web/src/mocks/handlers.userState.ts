@@ -12,7 +12,7 @@ export const userStateHandlers = [
   http.get(`${B}/me/state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: Object.fromEntries(Object.entries(store).map(([k, v]) => [k, { value: v.value, version: v.version }])) }); }),
   http.post(`${B}/me/state/reset`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { prefix?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.userState.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { prefix?: string };
     const pre = b.prefix ?? '';
     const gone = Object.keys(store).filter((k) => k.startsWith(pre));
     gone.forEach((k) => delete store[k]);

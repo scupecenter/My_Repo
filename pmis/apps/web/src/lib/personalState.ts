@@ -60,7 +60,7 @@ export function usePersonalState<T>(key: string, fallback: T, opts: { enabled?: 
     setValue(fallback); try { localStorage.removeItem(PS_PREFIX + key); } catch { /* ignore */ }
     if (timer.current) clearTimeout(timer.current);
     dirty.current = false; version.current = 0;
-    if (enabled && valid) void api.del(`/me/state/${key}`).then(() => qc.setQueryData<Record<string, StateEntry>>(QK, (old) => { const n = { ...(old ?? {}) }; delete n[key]; return n; })).catch(() => undefined);
+    if (enabled && valid) void api.del(`/me/state/${key}`).then(() => qc.setQueryData<Record<string, StateEntry>>(QK, (old) => { const n = { ...(old ?? {}) }; delete n[key]; return n; })).catch((err: unknown) => { console.warn('[p1] personalState.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled, valid, qc]);
 
