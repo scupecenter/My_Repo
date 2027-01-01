@@ -20,7 +20,13 @@
 -- definer-owner policy (sham_definer / sham_identity_owner /
 -- sham_reset_owner / sham_migrator, whichever exist) so the doors that
 -- own these tables keep working under FORCE, and no app write policy
--- is created except the owner UPDATE above.
+-- is created except the owner UPDATE above. The definer policy is NOT
+-- unconditional: it requires a signed context -- a signed-in or
+-- signing-in user (app_ctx_user(), which unlike app_actor() also covers
+-- a pending_assignment user creating a session) or a signed job
+-- (via = 'job' with a job_name) -- the same actor/job guard the merged
+-- Wave 0 doors and the owner-decided carriers use. No signed context,
+-- no rows through the definer policy.
 -- The 144 read policies that were USING (true) / signed-in-only are
 -- classified into cat_rls_classification (catalogue / owner / region /
 -- signed_in_reference, plus the new admin_job / definer_only classes),
@@ -351,6 +357,7 @@ CREATE OR REPLACE FUNCTION public.core14_rls_sweep() RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $core14$
 DECLARE
   r record;
+  pol record;
   owner_roles text;
   app_roles text;
   cls text;
@@ -401,9 +408,27 @@ BEGIN
       WHEN has_user_id THEN 'owner'
       ELSE 'admin_job' END;
     IF owner_roles IS NOT NULL THEN
+      -- A pre-existing unconditional definer policy on a table being closed
+      -- would OR-bypass the guarded policy below; remove it so the actor/job
+      -- guard is the only definer path on these tables.
+      FOR pol IN
+        SELECT polname FROM pg_policy
+         WHERE polrelid = ('public.' || quote_ident(r.relname))::regclass
+           AND polname LIKE '%\_definer' AND polname <> 'core14_definer'
+           AND (pg_get_expr(polqual, polrelid) = 'true'
+                OR pg_get_expr(polwithcheck, polrelid) = 'true')
+      LOOP
+        EXECUTE format('DROP POLICY %I ON public.%I', pol.polname, r.relname);
+      END LOOP;
       EXECUTE format('DROP POLICY IF EXISTS core14_definer ON public.%I', r.relname);
       EXECUTE format('CREATE POLICY core14_definer ON public.%I FOR ALL TO %s '
-                     'USING (true) WITH CHECK (true)', r.relname, owner_roles);
+                     'USING (public.app_ctx_user() IS NOT NULL '
+                     'OR (public.app_ctx_get(''via'') = ''job'' '
+                     'AND public.app_ctx_get(''job_name'') IS NOT NULL)) '
+                     'WITH CHECK (public.app_ctx_user() IS NOT NULL '
+                     'OR (public.app_ctx_get(''via'') = ''job'' '
+                     'AND public.app_ctx_get(''job_name'') IS NOT NULL))',
+                     r.relname, owner_roles);
     END IF;
     IF app_roles IS NOT NULL THEN
       EXECUTE format('DROP POLICY IF EXISTS core14_app_read ON public.%I', r.relname);

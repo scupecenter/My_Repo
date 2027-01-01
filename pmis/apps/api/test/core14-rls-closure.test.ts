@@ -35,6 +35,13 @@ describe('CORE-14 RLS closure', () => {
     expect(sql).toContain('core14_definer');
   });
 
+  it('the definer policy is actor/job-guarded, never unconditional', () => {
+    expect(sql).not.toContain("'USING (true) WITH CHECK (true)'");
+    expect(sql).toContain('public.app_ctx_user() IS NOT NULL');
+    expect(sql).toContain("public.app_ctx_get(''via'') = ''job''");
+    expect(sql).toContain("public.app_ctx_get(''job_name'') IS NOT NULL");
+  });
+
   it('USING (true) read policies are classified and region-ruled where a column exists', () => {
     expect(sql).toContain('cat_rls_classification');
     expect(sql).toContain('app_ctx_rset()');
@@ -86,6 +93,29 @@ describe('CORE-14 execution proof as sham_app', () => {
       const audit = await asApp(async () => (await execDb.query(
         `SELECT count(*)::int AS n FROM public.audit_log`)).rows[0].n);
       expect(audit).toBe(0);
+      // The definer policy itself carries the signed actor/job guard in the
+      // live catalogue, with no unconditional predicate on any closed table.
+      const pol = await execDb.query(
+        `SELECT qual, with_check FROM pg_policies
+          WHERE schemaname = 'public' AND policyname = 'core14_definer'
+            AND tablename = 'audit_log'`);
+      expect(pol.rows).toHaveLength(1);
+      expect(pol.rows[0].qual).toContain('app_ctx_user() IS NOT NULL');
+      expect(pol.rows[0].qual).toContain('job_name');
+      expect(pol.rows[0].qual).not.toBe('true');
+      expect(pol.rows[0].with_check).toContain('app_ctx_user() IS NOT NULL');
+      expect(pol.rows[0].with_check).not.toBe('true');
+      // Acceptance with a signed actor (system admin) and with a signed job:
+      // the admin/job read policy returns the audit rows both ways, while
+      // the no-context read above returned none.
+      await beginAs(execDb, execAdmin.user.id, {});
+      const auditAsAdmin = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.audit_log`)).rows[0].n);
+      expect(auditAsAdmin).toBeGreaterThan(0);
+      await beginAs(execDb, null, { via: 'job', jobName: 'sales_readiness' });
+      const auditAsJob = await asApp(async () => (await execDb.query(
+        `SELECT count(*)::int AS n FROM public.audit_log`)).rows[0].n);
+      expect(auditAsJob).toBeGreaterThan(0);
     } finally { await execDb.query('ROLLBACK'); }
   });
 
