@@ -112,7 +112,7 @@ export class ReportDeliveriesService {
 
   /** Trust item 15: seal the issued snapshot (numbers + time frozen); required seals fail closed. */
   async sealIssued(deliveryId: string, input: DeliveryInput) {
-    const cfgRows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'reports.seal'`).catch(() => []);
+    const cfgRows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'reports.seal'`).catch((err: unknown) => { console.warn('[p1] report-deliveries.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     const cfg = normalizeReportSealSettings(cfgRows[0]?.v);
     const policy = sealPolicyFor(cfg, input.reportKey);
     if (!policy.enabled) {
@@ -136,7 +136,7 @@ export class ReportDeliveriesService {
   async sealOf(deliveryId: string) {
     const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
       SELECT id::text AS id, report_key, numbers, digest, status, issued_at, expires_at, revoked_at, updated_at
-      FROM report_seals WHERE delivery_id = ${deliveryId}::uuid ORDER BY issued_at DESC LIMIT 1`).catch(() => []);
+      FROM report_seals WHERE delivery_id = ${deliveryId}::uuid ORDER BY issued_at DESC LIMIT 1`).catch((err: unknown) => { console.warn('[p1] report-deliveries.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     const r = rows[0];
     return r ? { ...r, verify_path: sealVerifyPath(String(r.id)) } : null;
   }
@@ -149,7 +149,7 @@ export class ReportDeliveriesService {
       FROM report_seals WHERE id = ${u}::uuid`);
     const r = rows[0];
     if (!r) throw problems.notFound('The report seal does not exist.');
-    const cfgRows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'reports.seal'`).catch(() => []);
+    const cfgRows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'reports.seal'`).catch((err: unknown) => { console.warn('[p1] report-deliveries.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     const cfg = normalizeReportSealSettings(cfgRows[0]?.v);
     if (opts.publicDoor && !sealPolicyFor(cfg, r.report_key).public_verify) {
       throw problems.forbidden('action_forbidden', 'Public report-seal verification is turned off for this report.');
@@ -174,7 +174,7 @@ export class ReportDeliveriesService {
       RETURNING id::text AS id, report_key, status`);
     if (!rows[0]) throw problems.notFound('No active report seal of yours with that id.');
     await this.db.tx.$queryRaw(Prisma.sql`SELECT notify('report_seal_revoked', 'report_seal', ${u}::uuid,
-      ARRAY[${auth.user.id}::uuid], 'Issued report seal revoked', ${`${rows[0].report_key}: ${reason.trim()}`}, NULL) AS n`).catch(() => []);
+      ARRAY[${auth.user.id}::uuid], 'Issued report seal revoked', ${`${rows[0].report_key}: ${reason.trim()}`}, NULL) AS n`).catch((err: unknown) => { console.warn('[p1] report-deliveries.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     return rows[0];
   }
 
