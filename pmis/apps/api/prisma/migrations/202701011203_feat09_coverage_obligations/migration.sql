@@ -1,8 +1,12 @@
--- 202701010102_feat09_coverage_obligations (FEAT-09): coverage obligations and regulator reporting.
+-- 202701011203_feat09_coverage_obligations (FEAT-09): coverage obligations and regulator reporting.
 -- Optional from Settings (owner decision 2026-12-31): regulatory.coverage
 -- enabled=false by default; while off, writes and returns are refused and
 -- progress reports the disabled state. Radius circles are an estimate and
--- are labelled so. Mirror: db/sql/202701010102_feat09_coverage_obligations.sql (byte-identical).
+-- are labelled so. Mirror: db/sql/202701011203_feat09_coverage_obligations.sql (byte-identical).
+-- Renamed from 202701010102_feat09_coverage_obligations: content changed after a push under the old name
+-- (ARC-05 checksum guard). Re-application after the old name converges:
+-- policies are dropped and recreated, stale grants revoked, functions
+-- replaced, and seed inserts keep their original source stamp.
 SELECT set_config('app.region_ids','*',true);
 
 CREATE TABLE IF NOT EXISTS public.geo_areas (
@@ -56,6 +60,7 @@ CREATE TABLE IF NOT EXISTS public.regulator_returns (
 
 ALTER TABLE public.geo_areas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.geo_areas FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS geo_areas_definer ON public.geo_areas;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
@@ -75,6 +80,7 @@ REVOKE ALL ON public.geo_areas FROM PUBLIC;
 
 ALTER TABLE public.coverage_obligations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.coverage_obligations FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS coverage_obligations_definer ON public.coverage_obligations;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
@@ -94,6 +100,7 @@ REVOKE ALL ON public.coverage_obligations FROM PUBLIC;
 
 ALTER TABLE public.coverage_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.coverage_measurements FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS coverage_measurements_definer ON public.coverage_measurements;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
@@ -113,6 +120,7 @@ REVOKE ALL ON public.coverage_measurements FROM PUBLIC;
 
 ALTER TABLE public.regulator_returns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.regulator_returns FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS regulator_returns_definer ON public.regulator_returns;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
@@ -419,6 +427,12 @@ BEGIN
   END LOOP;
   FOREACH f IN ARRAY ARRAY['setting_regulatory_coverage()','coverage_require(text)','coverage_require_enabled()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM sham_app', f);
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM pmis_app', f);
+    END IF;
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO sham_definer', f);
     END IF;
