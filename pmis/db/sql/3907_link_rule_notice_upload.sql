@@ -188,7 +188,7 @@ BEGIN
           INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, via, job_name)
           VALUES ('link_rule_failed', 'link_trigger', t.id::text, jsonb_build_object('source_record', n.id, 'error', left(SQLERRM, 300)),
                   'A link rule could not run its action; the approval is not affected', 'job', 'link_triggers');
-        EXCEPTION WHEN OTHERS THEN NULL;
+        EXCEPTION WHEN others THEN RAISE WARNING 'operation failed: %', SQLERRM;
         END;
       END;
     END LOOP;
@@ -237,7 +237,7 @@ BEGIN
           INSERT INTO public.audit_log (action, entity_type, entity_id, after, reason, via, job_name)
           VALUES ('link_rule_failed', 'link_trigger', t.id::text, jsonb_build_object('source_record', n.id, 'error', left(SQLERRM, 300)),
                   'A link rule could not run its action; the change of state is not affected', 'job', 'link_triggers');
-        EXCEPTION WHEN OTHERS THEN NULL;
+        EXCEPTION WHEN others THEN RAISE WARNING 'operation failed: %', SQLERRM;
         END;
       END;
     END LOOP;
