@@ -1,4 +1,4 @@
--- 1447_parent_progress_setting (LOCAL PLACEHOLDER NUMBER: renumber to the next free number at push time): ENG-13, parent and child progress roll-up.
+-- 1447_parent_progress_setting: ENG-13, parent and child progress roll-up.
 --   One additive change: the section "parent_progress" of the guarded ui.features setting (Settings > Screens > Interface). OFF by default. Keys: enabled, tasks, records
 --   (booleans). The roll-up is display only and never changes approval, state, SLA or Project Status. A stored value without the section takes the seed.
 --   No table, no permission change, nothing public. The stored text of ui_features_seed() and ui_features_validate() is patched IN PLACE and idempotently
