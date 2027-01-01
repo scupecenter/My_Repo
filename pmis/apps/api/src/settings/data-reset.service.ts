@@ -245,7 +245,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     const run = this.moving.then(async () => {
       const results: RestoreOutcome[] = keys.length ? await restoreFiles(this.config.storage.localDir, qdir, keys) : [];
       const thumbs = await thumbKeysFor(qdir, keys).catch(() => [] as string[]);
-      if (thumbs.length > 0) await restoreFiles(this.config.storage.localDir, qdir, thumbs).catch(() => undefined);
+      if (thumbs.length > 0) await restoreFiles(this.config.storage.localDir, qdir, thumbs).catch((err: unknown) => { this.log.warn(`[p1] swallowed error in data-reset.service.ts: ${err instanceof Error ? err.name : 'unknown'}`); return undefined; });
       return results;
     });
     this.moving = run.then(() => undefined, () => undefined);
