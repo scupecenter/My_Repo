@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { errText } from '@/components/FormDialog';
 import { CoverageObligationsSettings } from '@/components/CoverageObligationsSettings';
+import { useSettingsRegistry } from '@/api/settingsRegistry';
 
 interface Obligation { id: string; area_code: string; technology: string; target_pct: number;
   reached_pct: number | null; forecast_pct: number; gap_pct: number; due_date: string;
@@ -17,7 +18,14 @@ export function CoverageObligationsPanel() {
   const qc = useQueryClient();
   const [reason, setReason] = useState('');
   const [period, setPeriod] = useState('');
-  const progress = useQuery({ queryKey: ['feat09Progress'], retry: false,
+  // Optional module, off by default: the progress door is a POST, so it is
+  // only called once Settings says the module is enabled; mounting this
+  // panel on the Sites page writes nothing while it is off.
+  const reg = useSettingsRegistry();
+  const cfgItem = reg.data?.items.find((i) => i.key === 'regulatory.coverage');
+  const cfg = (cfgItem?.current_value ?? cfgItem?.default ?? null) as { enabled?: boolean } | null;
+  const moduleEnabled = cfg?.enabled === true;
+  const progress = useQuery({ queryKey: ['feat09Progress'], retry: false, enabled: moduleEnabled,
     queryFn: () => api.post<Progress>('/coverage/progress', { body: {} }) });
   const generate = useMutation({
     mutationFn: () => api.post('/coverage/returns', { body: { reason, period_label: period } }),
@@ -29,7 +37,7 @@ export function CoverageObligationsPanel() {
       <h3 className="font-semibold">{t('feat09.title')}</h3>
       <p className="text-sm text-mute">{t('feat09.help')}</p>
       <CoverageObligationsSettings />
-      {d && !d.enabled && <p className="text-sm">{t('feat09.disabled')}</p>}
+      {!reg.isLoading && !moduleEnabled && <p className="text-sm">{t('feat09.disabled')}</p>}
       {d?.enabled && (<>
         <p className="text-sm">{t('feat09.covered')}: {d.kpi.population_covered_pct ?? '—'}%
           {d.is_estimate ? ` (${t('feat09.estimate')})` : ''}</p>

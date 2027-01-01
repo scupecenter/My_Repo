@@ -24,7 +24,7 @@
           required: true
           schema: { type: string, enum: [progress, areas, obligations, measurements, returns] }
       responses:
-        '200': { description: The kind result (progress items, saved record, generated or updated return). }
-        '403': { description: The regulatory action is not held for all regions, or a portal account. }
+        '200': { description: 'The kind result (progress items, saved record, generated or updated return).' }
+        '403': { description: 'The regulatory action is not held for all regions, or a portal account.' }
         '404': { description: Unknown coverage kind. }
-        '422': { description: Validation failed, the module is disabled in Settings, or the transition is not allowed in the current state. }
+        '422': { description: 'Validation failed, the module is disabled in Settings, or the transition is not allowed in the current state.' }

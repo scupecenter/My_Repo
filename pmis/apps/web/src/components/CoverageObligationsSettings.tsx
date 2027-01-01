@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSaveSettingValue, useSettingsRegistry } from '@/api/settingsRegistry';
 import { errText } from '@/components/FormDialog';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const KEY = 'regulatory.coverage';
 
@@ -41,10 +42,17 @@ export function CoverageObligationsSettings() {
     label: string, testid: string) => (
     <label className="block text-sm">{label}
       <input type="number" className="input ms-2 w-24" data-testid={testid}
+        aria-invalid={!numsOk} aria-describedby={!numsOk ? 'settings-feat09-numbers-invalid' : undefined}
         value={draft[field]}
         onChange={(e) => setDraft({ ...draft, [field]: Number(e.target.value) })} /></label>);
   return (
     <section className="space-y-3 rounded border border-line p-3" data-testid="settings-feat09">
+      <UnsavedGuard scope="settings" dirty={edits !== null} needsReason label={t('feat09.settings_title')}
+        onSave={(r) => new Promise<boolean>((res) => {
+          if (!numsOk) { res(false); return; }
+          save.mutate({ key: KEY, scope: 'global', value: draft, reason: r, version: item.value_version },
+            { onSuccess: () => { setDraft(null); setReason(''); res(true); }, onError: () => res(false) });
+        })} />
       <h4 className="font-semibold">{t('feat09.settings_title')}</h4>
       <p className="text-sm text-mute">{t('feat09.settings_help')}</p>
       {check('enabled', t('feat09.settings_enabled'), 'settings-feat09-enabled')}
@@ -61,14 +69,15 @@ export function CoverageObligationsSettings() {
       {check('return_requires_approval', t('feat09.settings_return_approval'), 'settings-feat09-return-approval')}
       {check('auto_create_returns', t('feat09.settings_auto_returns'), 'settings-feat09-auto-returns')}
       {check('auto_open_risk', t('feat09.settings_auto_risk'), 'settings-feat09-auto-risk')}
-      {!numsOk && <p role="alert" className="text-sm">{t('feat09.settings_numbers_invalid')}</p>}
+      {!numsOk && <p role="alert" id="settings-feat09-numbers-invalid" className="text-sm">{t('feat09.settings_numbers_invalid')}</p>}
       <div className="flex flex-wrap gap-2">
         <input aria-label={t('feat09.reason')} className="input" data-testid="settings-feat09-reason"
           value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('feat09.reason')} />
         <button type="button" className="btn" data-testid="settings-feat09-save"
           disabled={!valid || save.isPending}
           onClick={() => save.mutate({ key: KEY, scope: 'global', value: draft,
-            reason: reason.trim(), version: item.value_version })}>{t('feat09.settings_save')}</button>
+            reason: reason.trim(), version: item.value_version },
+            { onSuccess: () => { setDraft(null); setReason(''); } })}>{t('feat09.settings_save')}</button>
         <button type="button" className="btn" data-testid="settings-feat09-restore-defaults"
           disabled={save.isPending || !item.default}
           onClick={() => setDraft({ ...(item.default as Cfg) })}>{t('feat09.settings_restore_defaults')}</button>

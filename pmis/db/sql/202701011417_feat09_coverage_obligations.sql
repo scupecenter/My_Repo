@@ -145,10 +145,10 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at,
    scopes, validation, editor, audit_policy, consumers) VALUES
-  ('regulatory.coverage','regulatory','object','{"enabled": false, "method": "radius", "default_radius_km": 5, "reporting_calendar": {"frequency": "quarterly", "due_day": 15, "periods_per_year": 4}, "forecast_horizon_months": 12, "risk_lead_days": 90, "estimate_label_required": true, "return_requires_approval": true, "metrics": ["population_pct", "area_pct"], "technologies": ["2g", "3g", "4g", "5g"], "auto_create_returns": true, "auto_open_risk": true}'::jsonb,'admin_save_setting','/settings/regulatory/coverage',
+  ('regulatory.coverage','regulatory','object','{"enabled": false, "method": "radius", "default_radius_km": 5, "reporting_calendar": {"frequency": "quarterly", "due_day": 15, "periods_per_year": 4}, "forecast_horizon_months": 12, "risk_lead_days": 90, "estimate_label_required": true, "return_requires_approval": true, "metrics": ["population_pct", "area_pct"], "technologies": ["2g", "3g", "4g", "5g"], "auto_create_returns": true, "auto_open_risk": true}'::jsonb,'admin_save_setting','/admin/settings/regulatory/coverage',
    'Coverage obligations and regulator reporting: optional module, off by default; method radius or imported prediction polygons, reporting calendar, forecast horizon and risk lead days.','202701010102 FEAT-09',now(),ARRAY['global'],
    '{"required_keys":["enabled", "method", "default_radius_km", "reporting_calendar", "forecast_horizon_months"]}'::jsonb,
-   '{"control":"json","section":"/settings/regulatory/coverage","label_en":"Coverage obligations","label_ar":"التزامات التغطية","order":40}'::jsonb,
+   '{"control":"json","section":"/admin/settings/regulatory/coverage","label_en":"Coverage obligations","label_ar":"التزامات التغطية","order":40}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/sites","en":"Sites","ar":"المواقع"},{"surface":"api","route":"/sites","en":"Sites","ar":"المواقع"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;

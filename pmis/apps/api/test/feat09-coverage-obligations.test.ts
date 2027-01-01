@@ -94,7 +94,7 @@ describe('FEAT-09 under sham_app', () => {
         `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'regulatory.coverage'`)).rows[0];
       expect(row.default_value.enabled).toBe(false);
       expect(row.default_value.estimate_label_required).toBe(true);
-      expect(row.screen).toBe('/settings/regulatory/coverage');
+      expect(row.screen).toBe('/admin/settings/regulatory/coverage');
       expect(row.owner_door).toBe('admin_save_setting');
       await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
