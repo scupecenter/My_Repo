@@ -16,6 +16,7 @@ import { makeQuarantine, quarantineFiles, thumbKeysFor } from './data-reset-file
 import { MaintenanceService } from './maintenance.service';
 import { JobRunsService } from '../jobs/job-runs.service';
 import { gated } from '../jobs/job-gate';
+import { loggedFallback } from '../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 
@@ -217,7 +218,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
     try {
       r = await this.one(Prisma.sql`SELECT admin_data_reset_start(${id}::uuid, ${b.confirm_text}::text, ${v}::int, ${qdir}::text) AS r`);
     } catch (e) {
-      await fs.rmdir(qdir).catch(() => undefined); // the empty directory made a moment ago; nothing was moved into it
+      await fs.rmdir(qdir).catch(loggedFallback('data-reset:cleanupFsRmdir', undefined)); // the empty directory made a moment ago; nothing was moved into it
       throw e;
     }
     const rc = this.db.requestContext;
@@ -262,7 +263,7 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       if (r[0]?.m) break;
       if (Date.now() > until) {
         this.log.warn(`data reset ${id}: the start did not commit`);
-        await fs.rmdir(qdir).catch(() => undefined);
+        await fs.rmdir(qdir).catch(loggedFallback('data-reset:cleanupFsRmdir', undefined));
         return;
       }
       await new Promise((res) => setTimeout(res, 25));
@@ -280,13 +281,13 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
         this.log.error(`data reset ${id} rolled back: ${msg}`);
         await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_fail(${id}::uuid, ${msg}::text) AS r`))
           .catch((e2) => this.log.error(`data reset ${id}: the failure could not be recorded: ${e2 instanceof Error ? e2.message : 'unknown'}`));
-        await fs.rmdir(qdir).catch(() => undefined); // nothing was reset: the empty quarantine directory goes (rmdir never removes a directory with a file)
+        await fs.rmdir(qdir).catch(loggedFallback('data-reset:cleanupFsRmdir', undefined)); // nothing was reset: the empty quarantine directory goes (rmdir never removes a directory with a file)
       }
     } finally {
       this.maintenance.end();
     }
     if (!committed) return;
-    const claim = await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_files_claim(${id}::uuid, false, NULL) AS r`)).catch(() => null);
+    const claim = await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_files_claim(${id}::uuid, false, NULL) AS r`)).catch(loggedFallback('data-reset:admin_data_reset_files_claim', null));
     if (claim) await this.moveFiles(id, rc, claim);
   }
 
@@ -298,14 +299,14 @@ export class DataResetService implements OnApplicationBootstrap, OnModuleDestroy
       if (keys.length === 0 || !qdir) return;
       const results = await quarantineFiles(this.config.storage.localDir, qdir, keys);
       // the derived thumbnails of those files go to the same quarantine (not recorded as rows: they are not in the database)
-      const thumbs = await thumbKeysFor(this.config.storage.localDir, keys).catch(() => [] as string[]);
-      if (thumbs.length > 0) await quarantineFiles(this.config.storage.localDir, qdir, thumbs).catch(() => undefined);
+      const thumbs = await thumbKeysFor(this.config.storage.localDir, keys).catch(loggedFallback('data-reset:thumbKeysFor', [] as string[]));
+      if (thumbs.length > 0) await quarantineFiles(this.config.storage.localDir, qdir, thumbs).catch(loggedFallback('data-reset:quarantineFiles', undefined));
       for (let i = 0; i < results.length; i += 500) {
         const chunk = results.slice(i, i + 500);
         await this.side(rc, () => this.one(Prisma.sql`SELECT admin_data_reset_files_record(${id}::uuid, ${JSON.stringify(chunk)}::jsonb) AS r`));
       }
     });
-    this.moving = next.catch(() => undefined);
+    this.moving = next.catch(loggedFallback('data-reset:movingChain', undefined));
     return next;
   }
 }

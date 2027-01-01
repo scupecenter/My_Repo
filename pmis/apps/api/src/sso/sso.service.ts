@@ -22,6 +22,7 @@ import { X509Certificate } from 'node:crypto';
 import { requestPinnedHttpsBody, resolveWebhookUrl } from '../integrations/pinned-https';
 import { vaultForConfig } from '../integrations/framework/secret-vault';
 import { loginLimits } from '../common/ops-limits';
+import { loggedFallback } from '../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 
@@ -845,7 +846,7 @@ export class SsoService {
       await this.doorJobExecute(
         Prisma.sql`SELECT sso_signin_audit(NULL::uuid, ${'ldap'}::text, ${sha256Hex(username.toLowerCase())}::text, ${'failure'}::text, ${reason}::text)`,
         'sso_callback',
-      ).catch(() => undefined);
+      ).catch(loggedFallback('sso:sso_signin_audit', undefined));
     };
     try {
       const cfg = await this.settingsForJob('sso_callback');
@@ -1048,7 +1049,7 @@ export class SsoService {
       await this.doorJobExecute(
         Prisma.sql`SELECT sso_signin_audit(NULL::uuid, ${'saml'}::text, ${sha256Hex(identifier.toLowerCase())}::text, ${'failure'}::text, ${reason}::text)`,
         'sso_callback',
-      ).catch(() => undefined);
+      ).catch(loggedFallback('sso:sso_signin_audit', undefined));
     };
     const cfg = await this.settingsForJob('sso_callback');
     if (!cfg.enabled || !cfg.saml_enabled) return fail('sso_off');
@@ -1221,7 +1222,7 @@ export class SsoService {
     if (!expectedIss && cfg.tenant_id) {
       expectedIss = entraIssuerTenant(`https://login.microsoftonline.com/${cfg.tenant_id}/v2.0`)
         ? `https://login.microsoftonline.com/${cfg.tenant_id}/v2.0`
-        : await this.discovery(cfg).then((d) => d.issuer).catch(() => '');
+        : await this.discovery(cfg).then((d) => d.issuer).catch(loggedFallback('sso:discovery', ''));
     }
     if (!expectedIss || iss !== expectedIss) {
       return { ok: false, revoked: 0 };

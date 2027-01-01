@@ -17,6 +17,7 @@ import {
   readManifest,
   verifyIntegrity,
 } from './code-integrity';
+import { loggedFallback } from '../common/logged-fallback';
 
 /**
  * Start-up + interval code-integrity verification and the immediate alert on tampering or an
@@ -40,7 +41,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    const settings = await this.settings().catch(() => null);
+    const settings = await this.settings().catch(loggedFallback('code-integrity:settings', null));
     if (settings?.integrity.enabled) {
       const findings = await this.runCheck('startup');
       if (settings.integrity.strict_mode && findings.length > 0) {
@@ -188,7 +189,7 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
   ): Promise<void> {
     const alert = buildIntegrityAlert(kind, findings, alertSettings);
     this.log.error(`${kind}: ${findings.length} integrity finding(s) (${reason}): ${findings.slice(0, 5).map((f) => `${f.kind}:${f.path}`).join(', ')}`);
-    await this.syslog.write('error', 'code_integrity_alert', { kind, findings: findings.length, reason }, undefined).catch(() => undefined);
+    await this.syslog.write('error', 'code_integrity_alert', { kind, findings: findings.length, reason }, undefined).catch(loggedFallback('code-integrity:syslogWrite', undefined));
     if (!alert) return;
     const detail = {
       kind,

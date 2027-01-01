@@ -17,6 +17,7 @@ import { sniff } from "../documents/sniff";
 import { DocumentsService } from "../documents/documents.service";
 import { bodySha256, nonceOk, signInbound, timestampFresh, verifyInbound } from "./inbound.signing";
 import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
+import { loggedFallback } from '../common/logged-fallback';
 
 const RETRY_EVERY_MS = 60_000;
 const PULL_EVERY_MS = 60_000;
@@ -95,7 +96,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('inbound_retry');
     unifiedScheduler.unregister('inbound_pull');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('inbound:awaitBusy', undefined));
   }
 
   private key(): Buffer {
@@ -426,7 +427,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       return unauthorised;
     }
     if (isTest) {
-      await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT intfw_inbound_key_used(${keyId}::text)`)).catch(() => undefined);
+      await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT intfw_inbound_key_used(${keyId}::text)`)).catch(loggedFallback('inbound:intfw_inbound_key_used', undefined));
       return { http: 200, body: { status: "test_ok", reason: null, request_id: null } };
     }
     let body: unknown;
@@ -440,7 +441,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT inbound_receive(${src.id}::uuid, ${keyId}::text, ${ip}::text, ${nonce}::text, ${bodySha256(text)}::text, ${JSON.stringify(body)}::jsonb) AS j`),
     );
     const j = r[0]!.j as { http: number; status: string; reason?: string | null; request_id?: string };
-    if (j.http < 300) await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT intfw_inbound_key_used(${keyId}::text)`)).catch(() => undefined);
+    if (j.http < 300) await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT intfw_inbound_key_used(${keyId}::text)`)).catch(loggedFallback('inbound:intfw_inbound_key_used', undefined));
     return { http: j.http, body: { status: j.status, reason: j.reason ?? null, request_id: j.request_id ?? null } };
   }
 
@@ -548,9 +549,9 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
           );
         } catch (e: unknown) {
           this.log.warn(`inbound pull of ${d.source_id} failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_reject(${d.source_id}::uuid, ${"pull"}::text, ${"pull"}::text, ${"pull_failed"}::text)`)).catch(() => undefined);
+          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_reject(${d.source_id}::uuid, ${"pull"}::text, ${"pull"}::text, ${"pull_failed"}::text)`)).catch(loggedFallback('inbound:inbound_reject', undefined));
         } finally {
-          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_pull_mark(${d.source_id}::uuid)`)).catch(() => undefined);
+          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_pull_mark(${d.source_id}::uuid)`)).catch(loggedFallback('inbound:inbound_pull_mark', undefined));
         }
         done += 1;
       }

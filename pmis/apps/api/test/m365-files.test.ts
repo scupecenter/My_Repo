@@ -1,6 +1,30 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// P1: the service speaks through integrations/egress (pinned), not bare
+// fetch; the mock Graph provider is installed at that seam.
+const egressStub = vi.hoisted(() => ({
+  fn: null as null | ((url: string, init: { method?: string; body?: unknown }) => Promise<unknown>),
+}));
+vi.mock('../src/integrations/egress', () => ({
+  egressRequest: (url: string, init: { method?: string; body?: unknown }) => {
+    if (!egressStub.fn) throw new Error('egress stub not installed');
+    return egressStub.fn(url, init);
+  },
+  egressFetch: () => { throw new Error('egress stub: egressFetch not used here'); },
+  egressPost: () => { throw new Error('egress stub: egressPost not used here'); },
+}));
+const replyOf = async (res: Response) => {
+  const body = Buffer.from(await res.arrayBuffer());
+  return {
+    status: res.status, ok: res.ok, body,
+    headers: Object.fromEntries(res.headers.entries()),
+    text: async () => body.toString('utf8'),
+    json: async () => JSON.parse(body.toString('utf8')) as unknown,
+    arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
+  };
+};
 import {
   m365Config, m365CreateLinkBody, m365DecisionDocument, m365DecisionFileName,
   m365DefaultFolderPath, m365DefaultSubfolders, m365DrivePath, m365Endpoints, m365InviteBody,
@@ -201,11 +225,11 @@ describe('SharePoint / OneDrive wiring (migration 99966)', () => {
   });
 });
 
-import { afterEach, vi } from 'vitest';
+import { afterEach } from 'vitest';
 import { M365FilesService } from '../src/integrations/m365-files.service';
 
 describe('SharePoint / OneDrive journey with a mock Graph provider (migration 99966)', () => {
-  afterEach(() => { vi.unstubAllGlobals(); });
+  afterEach(() => { egressStub.fn = null; });
 
   function harness(enabled = true) {
     const doors: string[] = [];
@@ -249,7 +273,7 @@ describe('SharePoint / OneDrive journey with a mock Graph provider (migration 99
     const calls: { url: string; method: string }[] = [];
     const folderPaths = new Set<string>(['PMIS']);
     let uploaded: Buffer = Buffer.alloc(0);
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init: { method?: string; body?: unknown } = {}) => {
+    const provider = async (url: string, init: { method?: string; body?: unknown } = {}) => {
       calls.push({ url: String(url), method: init.method ?? 'GET' });
       const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
       const u = String(url);
@@ -285,7 +309,8 @@ describe('SharePoint / OneDrive journey with a mock Graph provider (migration 99
       if (u.includes('/permissions')) return json({ value: [{ id: 'perm-1' }] });
       if (u.includes('/items/item-1')) return json({ id: 'item-1', name: 'a.pdf', webUrl: 'https://x/a.pdf', file: { mimeType: 'application/pdf' }, '@microsoft.graph.downloadUrl': 'https://x/dl' });
       return json({ value: [] });
-    }));
+    };
+    egressStub.fn = async (url, init) => replyOf(await provider(url, init));
     const svc = new M365FilesService(ext as never, {} as never, { jobsEnabled: false } as never);
     return { svc, ext, doors, calls };
   }
@@ -368,8 +393,8 @@ describe('SharePoint / OneDrive journey with a mock Graph provider (migration 99
 
   it('provider refusal surfaces as a problem, not a silent success', async () => {
     const { svc } = harness();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(
-      JSON.stringify({ error: { code: 'invalidClient' } }), { status: 401 })));
+    egressStub.fn = async () => replyOf(new Response(
+      JSON.stringify({ error: { code: 'invalidClient' } }), { status: 401 }));
     await expect(svc.testConnection('sharepoint', { reason: 'bad credentials' }))
       .rejects.toMatchObject({ code: 'service_unavailable' });
   });

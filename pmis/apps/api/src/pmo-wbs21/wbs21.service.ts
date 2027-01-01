@@ -14,6 +14,7 @@ import {
 } from './ai-draft-session';
 import { WBS21_OPS, parseAiDraftBody, runWbs21 } from './wbs21.dispatch';
 import type { AiDraftKind } from '../pmo-wbs/initiation-scope-ai-draft-rules';
+import { loggedFallback } from '../common/logged-fallback';
 
 const WBS21_ITEMS = ["PLC-029", "PLC-030", "PLC-031", "PLC-032", "PLC-033", "PLC-034", "PLC-035", "PLC-036", "PLC-037", "PLC-038", "PLC-039", "PLC-040", "APPROVED38-26", "APPROVED38-27", "APPROVED38-28", "APPROVED38-29", "APPROVED38-30", "APPROVED38-31", "APPROVED38-32", "AI-09.02", "AI-09.04"] as const;
 const WBS21_SETTINGS_KEY = 'ai48.wbs21';
@@ -214,7 +215,7 @@ export class Wbs21Service extends Design48SurfaceService {
       .filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
     for (const recipient of recipients) {
       await this.store.notify(recordId, recipient, title, bodyText, '/pmo-wbs/complete')
-        .catch(() => undefined);
+        .catch(loggedFallback('wbs21:notify', undefined));
     }
   }
 

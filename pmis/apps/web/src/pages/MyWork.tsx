@@ -25,6 +25,7 @@ import { ExportMenu } from '@/components/RecordTools';
 import { decodeFilter, encodeFilter, type FilterTree } from '@/api/views';
 import type { ColDef } from '@/lib/tablePrefs';
 import { mobileDebounceMs, useDebouncedValue } from '@/lib/mobilePerf';
+import { useToast } from '@/components/Toast';
 
 const SLA_CHIP: Record<string, string> = { green: 'bg-doneBg text-doneInk', amber: 'bg-waitBg text-waitInk', red: 'bg-lateBg text-lateInk', none: 'bg-lockBg text-lockInk' };
 
@@ -64,6 +65,7 @@ const LIST_EMPTY = { q: '' };
 
 export function MyWork() {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const me = useMe(true);
   const timeOn = useTimeTrackingSettings().enabled;
   const [open, setOpen] = useState<string | null>(null);
@@ -125,7 +127,7 @@ export function MyWork() {
         </div>
         <span className="ms-auto"><ScreenSettingsLink screen="my_work" /></span>
         {timeOn && <Link to="/my-work/timesheet" data-testid="my-work-go-timesheet" className="btn">{t('tt.title')}</Link>}
-        <button type="button" className="btn" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch(() => undefined); }}><CalendarDays size={16} />{t('myWork.ics')}</button>
+        <button type="button" className="btn" data-testid="my-work-ics" onClick={() => { void downloadFile('/me/tasks.ics').catch(() => toast(t('errors.generic'), 'err')); }}><CalendarDays size={16} />{t('myWork.ics')}</button>
         <Link to="/approvals" data-testid="my-work-go-approvals" className="btn btn-accent"><Inbox size={16} />{t('myWork.go_approvals')}<span className="chip bg-card text-ink">{doNow.data?.items.length ?? 0}</span></Link>
       </div>
       <MyDayStrip />

@@ -77,6 +77,8 @@ function GenerateButton({ slot, generate }: { slot: DocumentSlot; generate: Gene
  */
 function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: GenerateContext }) {
   const { t } = useTranslation();
+  const toast = useToast();
+  const fail = () => toast(t('errors.generic'), 'err');
   const rows = useArchiveRows({ doc_code: slot.doc_code, site_id: generate.siteId });
   const row = (rows.data?.pages[0]?.items ?? []).find((r) => r.slot_id === slot.id && !!r.generated_id);
   if (!row?.generated_id) return null;
@@ -85,9 +87,9 @@ function GeneratedCopy({ slot, generate }: { slot: DocumentSlot; generate: Gener
     <p className="mt-1 flex flex-wrap items-center gap-2 rounded-md bg-card2 p-2 text-xs" data-testid={`slot-generated-${slot.id}`}>
       <span className="chip bg-waitBg text-waitInk">{t('docs.generated_copy')}</span>
       {row.doc_number && <span className="mono">{row.doc_number}</span>}
-      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-open-${slot.id}`} onClick={() => void generatedHtml(id, 'view').then((h) => { const w = window.open('', '_blank'); if (w) { w.opener = null; w.document.title = row.doc_number ?? ''; const f = w.document.createElement('iframe'); f.setAttribute('sandbox', ''); f.style.cssText = 'border:0;width:100%;height:100vh'; f.srcdoc = h; w.document.body.style.margin = '0'; w.document.body.append(f); } }).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
-      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-print-${slot.id}`} onClick={() => void generatedHtml(id, 'print').then(printHtml).catch(() => undefined)}>{t('lib.print')}</button>
-      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-dl-${slot.id}`} onClick={() => void downloadGenerated(id).catch(() => undefined)}><Download size={12} className="me-1 inline" />{t('lib.download')}</button>
+      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-open-${slot.id}`} onClick={() => void generatedHtml(id, 'view').then((h) => { const w = window.open('', '_blank'); if (w) { w.opener = null; w.document.title = row.doc_number ?? ''; const f = w.document.createElement('iframe'); f.setAttribute('sandbox', ''); f.style.cssText = 'border:0;width:100%;height:100vh'; f.srcdoc = h; w.document.body.style.margin = '0'; w.document.body.append(f); } }).catch(fail)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
+      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-print-${slot.id}`} onClick={() => void generatedHtml(id, 'print').then(printHtml).catch(fail)}>{t('lib.print')}</button>
+      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`slot-generated-dl-${slot.id}`} onClick={() => void downloadGenerated(id).catch(fail)}><Download size={12} className="me-1 inline" />{t('lib.download')}</button>
     </p>
   );
 }
@@ -98,6 +100,8 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   slot: DocumentSlot; canUpload: boolean; generate?: GenerateContext; onReplace?: (f: File, group: string) => void; onFile: (f: File, marks?: { signed: boolean; stamped: boolean }) => void; onWithdraw: (fileId: string) => void; onDeclare: () => void; onAddCandidate: (label: string) => void; busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const fail = () => toast(t('errors.generic'), 'err');
   const [over, setOver] = useState(false);
   const [history, setHistory] = useState(false);
   // GAP2-08: review stamps and version compare show only when the area is on in Settings > Advanced operations
@@ -125,8 +129,8 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
   const older = slot.files.filter((f) => !f.is_current);
   const fileLine = (f: (typeof slot.files)[number], old: boolean) => (
     <li key={f.id} className={`flex flex-wrap items-center gap-2 ${old ? 'opacity-75' : ''}`} data-testid={`file-${f.id}`}>
-      <button type="button" className="mono truncate text-link hover:underline" data-testid={`file-dl-${f.id}`} title={f.download_name} onClick={() => void downloadDocument(f.id)}><Download size={12} className="me-1 inline" />{f.original_name}</button>
-      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`file-open-${f.id}`} title={t('docs.open_hint')} onClick={() => void openDocument(f.id, f.mime_type).catch(() => undefined)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
+      <button type="button" className="mono truncate text-link hover:underline" data-testid={`file-dl-${f.id}`} title={f.download_name} onClick={() => void downloadDocument(f.id).catch(fail)}><Download size={12} className="me-1 inline" />{f.original_name}</button>
+      <button type="button" className="btn min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`file-open-${f.id}`} title={t('docs.open_hint')} onClick={() => void openDocument(f.id, f.mime_type).catch(fail)}><Eye size={12} className="me-1 inline" />{t('docs.open')}</button>
       {canUpload && !old && onReplace && (
         <label className="btn cursor-pointer min-h-6 min-w-6 px-2 py-1 text-xs" data-testid={`file-replace-${f.id}`} title={t('docs.replace_hint')}>
           <RefreshCw size={12} className="me-1 inline" />{t('docs.replace')}
@@ -166,7 +170,7 @@ function SlotCard({ slot, canUpload, onFile, onReplace, onWithdraw, onDeclare, o
         </p>
       )}
       {slot.status === 'rejected' && slot.reject_reason && <p className="mt-1 text-sm text-lateInk" data-testid={`slot-reject-${slot.id}`}>{slot.reject_reason}</p>}
-      {slot.blank_form_file_id && <button type="button" className="mt-1 text-xs text-link hover:underline" data-testid={`slot-blank-${slot.id}`} onClick={() => void downloadDocument(slot.blank_form_file_id as string)}>{t('docs.blank_form')}</button>}
+      {slot.blank_form_file_id && <button type="button" className="mt-1 text-xs text-link hover:underline" data-testid={`slot-blank-${slot.id}`} onClick={() => void downloadDocument(slot.blank_form_file_id as string).catch(fail)}>{t('docs.blank_form')}</button>}
       <ul className="mt-1 space-y-1 text-sm text-mute">{current.map((f) => fileLine(f, false))}</ul>
       {generate && !slot.candidate_label && <GeneratedCopy slot={slot} generate={generate} />}
       {generate && !slot.candidate_label && <GenerateButton slot={slot} generate={generate} />}
@@ -231,6 +235,7 @@ interface Pending { file: File; slotId: string | '' }
 /** Several files dropped at once: the type of each is suggested from its name and confirmed here, then they are uploaded one by one. */
 function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string; files: File[]; slots: DocumentSlot[]; onClose: () => void; onUpload: (p: Pending[]) => void }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const [rows, setRows] = useState<Pending[] | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -238,10 +243,10 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
     const best = (items: SlotSuggestion[], i: number): string => { const top = items[i]?.suggestions[0]; return top && top.score >= 0.5 ? top.slot_id : ''; };
     void suggestSlots(task, files.map((f) => f.name))
       .then((items) => live && setRows(files.map((file, i) => ({ file, slotId: best(items, i) }))))
-      .catch(() => live && setRows(files.map((file) => ({ file, slotId: '' }))))
+      .catch(() => { if (live) { toast(t('errors.generic'), 'err'); setRows(files.map((file) => ({ file, slotId: '' }))); } })
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, [task, files]);
+  }, [task, files, t, toast]);
   const label = (s: DocumentSlot) => `${s.doc_code} · ${(i18n.language === 'ar' && s.name_ar) || s.name_en}${s.candidate_label ? ` (${s.candidate_label})` : ''}`;
   return (
     <FormDialog open onClose={onClose} title={t('docs.suggest_title')} description={t('docs.suggest_help')} testid="suggest-dialog" withReason={false} wide

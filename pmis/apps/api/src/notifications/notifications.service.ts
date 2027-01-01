@@ -23,6 +23,7 @@ import {
   effectiveInitiationCommunicationsSettings, INITIATION_COMMUNICATIONS_PERMISSIONS,
   INITIATION_COMMUNICATION_EVENTS,
 } from './initiation-communications.rules';
+import { loggedFallback } from '../common/logged-fallback';
 
 /** The kinds the contract lists; any other kind written by the database is shown as `system`. */
 const KINDS = new Set([
@@ -443,7 +444,7 @@ export class NotificationsService {
     }
     void auth;
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-      Prisma.sql`SELECT notifications_pmi_communications_state() AS j`).catch(() => []);
+      Prisma.sql`SELECT notifications_pmi_communications_state() AS j`).catch(loggedFallback('notifications:notifications_pmi_communications_state', []));
     const stored = (rows[0]?.j ?? {}) as Record<string, unknown>;
     const verdict = assessInitiationCommunicationsPlan(
       { ...b, plc_stage_ref: b.plc_stage_ref ?? null, plc_gate_ref: b.plc_gate_ref ?? null,
@@ -464,7 +465,7 @@ export class NotificationsService {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The initiation communications draft needs dashboard view scope.' });
     }
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-      Prisma.sql`SELECT notifications_pmi_communications_state() AS j`).catch(() => []);
+      Prisma.sql`SELECT notifications_pmi_communications_state() AS j`).catch(loggedFallback('notifications:notifications_pmi_communications_state', []));
     const stored = (rows[0]?.j ?? {}) as Record<string, unknown>;
     const settings = effectiveInitiationCommunicationsSettings(stored.initiation);
     let draft: Record<string, unknown>;

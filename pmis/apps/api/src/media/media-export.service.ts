@@ -17,6 +17,7 @@ import { StorageService, newObjectKey } from '../documents/storage.service';
 import { applyContext } from '../common/context';
 import { addZipStream, addZipText, csvCell, openZipFile, scanPartition, uniqueZipPath } from '../common/zip-file';
 import { MediaService, type MediaRow } from './media.service';
+import { loggedFallback } from '../common/logged-fallback';
 
 /** The hard ceiling of one export's selection. The limit an admin sets (Settings > Data > Files and exports limits, default 1000) is checked after the parse; the size cap in Settings > Documents > Media is the other limit. */
 const MEDIA_EXPORT_MAX_ITEMS = 5000;
@@ -168,13 +169,13 @@ export class MediaExportService {
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
+      if (key) await this.storage.store.remove(key).catch(loggedFallback('media-export:cleanupStorageRemove', undefined));
       await this.inContext(userId, async () => {
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${jobId}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`);
-      }).catch(() => undefined);
+      }).catch(loggedFallback('media-export:doc_job_update', undefined));
       await this.syslog.write('error', 'media export failed', { job_id: jobId, error: msg });
     } finally {
-      if (tmp) await fs.rm(tmp, { force: true }).catch(() => undefined);
+      if (tmp) await fs.rm(tmp, { force: true }).catch(loggedFallback('media-export:cleanupFsRm', undefined));
     }
   }
 

@@ -10,6 +10,7 @@ import { jiraAuthHeader, jiraSearchUrl, parseJiraSearch, type JiraIssue } from "
 import { jiraRunSchema } from "./jira-sync.schema";
 import { ExternalIntegrationsService } from "../integrations/external-integrations.service";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "../integrations/pinned-https";
+import { loggedFallback } from '../common/logged-fallback';
 
 const TICK_MS = 60_000;
 const TIMEOUT_MS = 10_000;
@@ -48,7 +49,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('jira_sync');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('jira-sync:awaitBusy', undefined));
   }
 
   /** The `jira` system-values group as flat config, with the catalogue defaults when nothing is set. */
@@ -67,7 +68,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async getStatus() {
     await this.access.requireAdmin("admin.settings", "view");
     const cfg = await this.jiraConfig();
-    const owner = await this.ext.jiraOwnerConnection().catch(() => ({ enabled: false, baseUrl: null, email: null, token: null, projectKey: null }));
+    const owner = await this.ext.jiraOwnerConnection().catch(loggedFallback('jira-sync:owner', ({ enabled: false, baseUrl: null, email: null, token: null, projectKey: null })));
     const r = await this.db.rows<{ j: unknown }>(Prisma.sql`SELECT jira_sync_info_json() AS j`);
     return {
       ...cfg,
@@ -109,7 +110,7 @@ export class JiraSyncService implements OnApplicationBootstrap, OnModuleDestroy 
   async fetchIssues(): Promise<JiraIssue[] | null> {
     const j = await this.ext.jiraOwnerConnection().catch((e: unknown) => { this.log.error(`jira owner connection read failed: ${e instanceof Error ? e.message : 'error'}`); return null; });
     if (!j?.baseUrl || !j.token || !j.projectKey) return null;
-    const cfg = await this.jiraConfig().catch(() => null);
+    const cfg = await this.jiraConfig().catch(loggedFallback('jira-sync:jiraConfig', null));
     const url = jiraSearchUrl(j.baseUrl, j.projectKey, cfg?.max_items_per_run ?? 50);
     if (!url) return null;
     try {

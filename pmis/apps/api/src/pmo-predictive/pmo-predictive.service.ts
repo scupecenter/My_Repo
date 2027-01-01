@@ -8,6 +8,7 @@ import { ProblemException } from "../common/problem";
 import { parse } from "../common/zod";
 import { DbDoorService } from "../platform/db-door";
 import { forecastExposure, portfolioHealth, resolveTowerConfig, towerSummary, type TowerConfig, type TowerException } from "../common/pmo-predictive.rules";
+import { loggedFallback } from '../common/logged-fallback';
 interface PredictiveSettings { enabled?: boolean; forecast_weeks: number; warn_slope_pct?: number; critical_slope_pct?: number;
   health_weights: { spi: number; cpi?: number; risk_exposure: number; overdue_responses: number; exceptions: number; freshness: number };
   control_tower?: Partial<TowerConfig>;
@@ -70,7 +71,7 @@ export class PmoPredictiveService {
     const agg = !inScope ? null : await this.one<{
       portfolio?: { open_total?: unknown; by_band?: { critical?: unknown } };
       responses?: { open_total?: unknown; overdue_total?: unknown };
-    } | null>(Prisma.sql`SELECT pmo_risk_aggregation(NULL, NULL, ${regions}, 10) AS result`).catch(() => null);
+    } | null>(Prisma.sql`SELECT pmo_risk_aggregation(NULL, NULL, ${regions}, 10) AS result`).catch(loggedFallback('pmo-predictive:pmo_risk_aggregation', null));
     const num = (v: unknown): number | null => {
       const n = v === null || v === undefined ? Number.NaN : Number(v);
       return Number.isFinite(n) && n >= 0 ? n : null;
@@ -80,12 +81,12 @@ export class PmoPredictiveService {
     // null only when PV/AC is 0, with the exclusion reason kept then.
     const evm = !inScope ? null : await this.one<{ spi: number | null; cpi: number | null;
       ev: number; pv: number; ac: number; coverage_pct: number | null } | null>(
-      Prisma.sql`SELECT pmo_evm_portfolio_spi(${regions}) AS result`).catch(() => null);
+      Prisma.sql`SELECT pmo_evm_portfolio_spi(${regions}) AS result`).catch(loggedFallback('pmo-predictive:pmo_evm_portfolio_spi', null));
     // The exceptions component counts only inside the caller's risks regions,
     // or for a GLOBAL admin.settings editor (the save/act door test: a
     // region-restricted delegation is refused there and reads no wider here).
     const towerInScope = inScope || await this.one<boolean>(Prisma.sql`SELECT (app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")
-      AND app_actor_region_filter('admin.settings', 'edit'::"PermissionAction") IS NULL) AS result`).catch(() => false);
+      AND app_actor_region_filter('admin.settings', 'edit'::"PermissionAction") IS NULL) AS result`).catch(loggedFallback('pmo-predictive:towerInScope', false));
     return { forecast: forecastExposure(points, cfg.forecast_weeks, { warn_slope_pct: Number(cfg.warn_slope_pct ?? 5), critical_slope_pct: Number(cfg.critical_slope_pct ?? 15) }), points,
       health: portfolioHealth({
         // No EV/PV (earned/planned value) reading exists in the scoped

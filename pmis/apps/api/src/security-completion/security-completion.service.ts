@@ -20,6 +20,8 @@ import {
 } from './build-dispatch-policy';
 import { bounceDedupKey, normaliseBounceEvents, verifyBounceSignature } from './mail-bounce';
 import { SECRET_DEFS, secretDef } from './secret-registry';
+import { egressRequest } from '../integrations/egress';
+import { loggedFallback } from '../common/logged-fallback';
 
 const reason = z.string().trim().min(3).max(1000);
 const rotateBody = z.object({ reason }).strict();
@@ -204,7 +206,7 @@ export class SecurityCompletionService {
   ): Promise<{ http: number; body: Record<string, unknown> }> {
     const refused = { http: 401, body: { code: 'unauthenticated', detail: 'Not accepted.' } };
     const cfg = await this.door.clientResult<Record<string, unknown>>(
-      Prisma.sql`SELECT mail_bounce_cfg() AS r`).catch(() => ({} as Record<string, unknown>));
+      Prisma.sql`SELECT mail_bounce_cfg() AS r`).catch(loggedFallback('security-completion:mail_bounce_cfg', ({} as Record<string, unknown>)));
     if (cfg.enabled !== true) return refused;
     const now = Date.now();
     this.webhookHits = this.webhookHits.filter((t) => now - t < 60_000);
@@ -220,7 +222,7 @@ export class SecurityCompletionService {
     const raw = rawBody?.toString('utf8') ?? '';
     if (!raw || raw.length > 256_000) return refused;
     const sealed = await this.door.clientResult<string | null>(
-      Prisma.sql`SELECT mail_bounce_secret_for_server() AS r`).catch(() => null);
+      Prisma.sql`SELECT mail_bounce_secret_for_server() AS r`).catch(loggedFallback('security-completion:mail_bounce_secret_for_server', null));
     if (!sealed) return refused;
     let secret: string;
     try {
@@ -322,10 +324,9 @@ export class SecurityCompletionService {
     }
     const probe = async (method: string, path: string, body?: unknown): Promise<{ status: number; json: Record<string, unknown> | null }> => {
       try {
-        const res = await fetch(`${GITHUB_API_ORIGIN}${path}`, {
+        const res = await egressRequest(`${GITHUB_API_ORIGIN}${path}`, {
           method,
-          redirect: 'error',
-          signal: AbortSignal.timeout(10_000),
+          timeoutMs: 10_000, maxResponseBytes: 1024 * 1024,
           headers: {
             Accept: 'application/vnd.github+json',
             Authorization: `Bearer ${token}`,
@@ -334,7 +335,7 @@ export class SecurityCompletionService {
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         });
-        const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+        const json = (await res.json().catch(loggedFallback('security-completion:responseJson', null))) as Record<string, unknown> | null;
         return { status: res.status, json };
       } catch {
         return { status: 0, json: null };
@@ -415,6 +416,6 @@ export class SecurityCompletionService {
 
   async buildGuardCfg(): Promise<Record<string, unknown>> {
     return this.sessionless<Record<string, unknown>>(
-      Prisma.sql`SELECT build_guard_cfg() AS r`).catch(() => ({} as Record<string, unknown>));
+      Prisma.sql`SELECT build_guard_cfg() AS r`).catch(loggedFallback('security-completion:build_guard_cfg', ({} as Record<string, unknown>)));
   }
 }

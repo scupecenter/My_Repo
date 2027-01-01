@@ -15,6 +15,7 @@ import { RegistersService } from '../registers/registers.service';
 import type { TaskSummaryDto } from '../documents/task-view.service';
 import { TaskDetailService } from '../workflow/task-detail.service';
 import { WorkflowService } from '../workflow/workflow.service';
+import { loggedFallback } from '../common/logged-fallback';
 
 const SLACK_API = 'https://slack.com/api';
 const TIMEOUT_MS = 10_000;
@@ -387,7 +388,7 @@ export class SlackService {
         const trigger = typeof form.trigger_id === 'string' && form.trigger_id ? form.trigger_id : `${channelId}:${arg.slice(0, 80)}`;
         await this.createFromMessage(ws, slackUserId, {
           message: { text: arg, ts: `cmd:${trigger}` }, channel: { id: channelId },
-        }, null).catch(() => undefined);
+        }, null).catch(loggedFallback('slack:createFromMessage', undefined));
         const existing = await this.dbCall.jobRows<{ j: { record_id: string; register_key: string } | null }>('slack_events', Prisma.sql`
           SELECT slack_created_record_lookup(${ws.team_id}::text, ${channelId}::text, ${`cmd:${trigger}`}::text) AS j`);
         return ephemeral(existing[0]?.j
@@ -472,7 +473,7 @@ export class SlackService {
     } catch (e) {
       throw new SlackApiError(e instanceof Error && e.name === 'TimeoutError' ? `Slack ${method}: the provider did not answer` : `Slack ${method}: could not reach the provider`, null);
     }
-    const data = (await res.json().catch(() => ({}))) as { ok?: unknown; error?: unknown };
+    const data = (await res.json().catch(loggedFallback('slack:responseJson', ({})))) as { ok?: unknown; error?: unknown };
     if (!res.ok || data.ok !== true) throw new SlackApiError(`Slack ${method}: ${typeof data.error === 'string' ? data.error : `HTTP ${res.status}`}`.slice(0, 200), res.status);
     return data as Record<string, unknown>;
   }

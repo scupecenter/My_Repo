@@ -28,6 +28,7 @@ import { mobileSkeleton } from '@/lib/mobilePerf';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
 import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
 import { Select } from '@/components/ui/Select';
+import { useToast } from '@/components/Toast';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -361,6 +362,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   cthFlow?: boolean; onThreadOpen?: (rootId: string, threadId: string | null) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const edit = useEditMessage(threadId);
   const del = useDeleteMessage(threadId);
   const propose = useProposeTask(threadId);
@@ -440,7 +442,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       {!m.deleted && (m.attachments?.length ?? 0) > 0 && (
         <ul className="mt-2 space-y-1" data-testid={`${testid}-chat-attachments`}>
           {m.attachments!.map((a) => (
-            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch(() => undefined); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
+            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch(() => toast(t('errors.generic'), 'err')); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
           ))}
         </ul>
       )}
@@ -806,6 +808,7 @@ function TaskProposalsBar({ threadId, meId }: { threadId: string; meId: string }
 
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const focus = params.get('focus');
   const me = useMe(true);
@@ -961,7 +964,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
           if (!suppressed.length) return;
           const mine = [t2.original, ...t2.replies].filter((m) => m.author.id === author.id && m.body === text).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
           if (!mine) return;
-          for (const u of suppressed) void previewUrlHash(u).then((h) => hidePreview.mutate({ id: mine.id, url_hash: h, hidden: true })).catch(() => undefined);
+          for (const u of suppressed) void previewUrlHash(u).then((h) => hidePreview.mutate({ id: mine.id, url_hash: h, hidden: true })).catch(() => toast(t('errors.generic'), 'err'));
         },
       });
     } finally {

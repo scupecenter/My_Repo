@@ -12,6 +12,7 @@ import {
   type FcmServiceAccount, type MobilePushData,
 } from '../common/push-crypto';
 import { emitMobileOutbox } from './mobile-outbox';
+import { egressRequest } from '../integrations/egress';
 import { sanitizePushPayload } from './mobile-role-companion.rules';
 
 const MOBILE_PUSH_EVERY_MS = 30_000;
@@ -79,11 +80,11 @@ async function defaultApnsSend(args: Parameters<ApnsSend>[0]): Promise<MobilePus
 }
 
 async function defaultFcmTokenExchange(assertion: string): Promise<string> {
-  const res = await fetch('https://oauth2.googleapis.com/token', {
+  const res = await egressRequest('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
-    signal: AbortSignal.timeout(15_000),
+    timeoutMs: 15_000, maxResponseBytes: 64 * 1024,
   });
   if (!res.ok) throw new Error(`FCM token exchange failed (${res.status})`);
   const v = (await res.json()) as { access_token?: string };
@@ -93,11 +94,11 @@ async function defaultFcmTokenExchange(assertion: string): Promise<string> {
 
 async function defaultFcmSend(args: Parameters<FcmSend>[0]): Promise<MobilePushOutcome> {
   try {
-    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(args.projectId)}/messages:send`, {
+    const res = await egressRequest(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(args.projectId)}/messages:send`, {
       method: 'POST',
       headers: { authorization: `Bearer ${args.accessToken}`, 'content-type': 'application/json' },
       body: JSON.stringify(fcmMessage(args.token, args.data)),
-      signal: AbortSignal.timeout(15_000),
+      timeoutMs: 15_000, maxResponseBytes: 64 * 1024,
     });
     if (res.ok) return 'ok';
     const body = (await res.text()).slice(0, 4096);

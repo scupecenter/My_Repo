@@ -21,6 +21,7 @@ import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 import { checkWebhookUrl, requestPinnedHttpsMeta, resolveWebhookUrl, retryAfterOf } from "./pinned-https";
+import { loggedFallback } from '../common/logged-fallback';
 
 const EVERY_MS = 30_000;
 
@@ -63,7 +64,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('outbound_send');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('outbound:awaitBusy', undefined));
   }
 
   useAdapters(a: AdapterRegistry): void {
@@ -285,7 +286,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
         await this.db.client.$transaction(async (tx) => {
           await applyContext(tx, jobContext("outbound_send"));
           await tx.$queryRaw(Prisma.sql`SELECT outbound_mark_suppressed(${d.id}::uuid) AS j`);
-        }).catch(() => undefined);
+        }).catch(loggedFallback('outbound:outbound_mark_suppressed', undefined));
         out.failed++;
         continue;
       }

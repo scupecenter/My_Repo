@@ -14,6 +14,7 @@ import { PLC_TELECOM_TEMPLATE } from '../pmo-path/plc-core';
 import { splitSettingsBody as split } from './settings-system.service';
 import { redactError, redactSecrets } from './redaction';
 import { readCurrentKek, runSecurityPreflight, type PreflightReport } from './security-preflight';
+import { loggedFallback } from '../common/logged-fallback';
 
 
 /** One reminder source of the expiry radar setting (migration 4731): a switch and its lead times. */
@@ -92,7 +93,7 @@ export class SettingsScreensService implements OnModuleInit {
 
   private async kekConfig(): Promise<{ provider: string; path: string; name: string }> {
     const rows = await this.dbDoor.queryRows<{ j: unknown }[]>(
-      Prisma.sql`SELECT value AS j FROM settings WHERE key = 'trust.kek_provider'`).catch(() => []);
+      Prisma.sql`SELECT value AS j FROM settings WHERE key = 'trust.kek_provider'`).catch(loggedFallback('settings-screens:kekProviderSetting', []));
     const v = (rows[0]?.j ?? {}) as Record<string, unknown>;
     return {
       provider: typeof v.provider === 'string' ? v.provider : 'local-file',
@@ -115,7 +116,7 @@ export class SettingsScreensService implements OnModuleInit {
         let envelopes = 0; let unreadable = 0;
         for (const kind of ['key_provider', 'verifiable_credential', 'excel_signing', 'vendor_keys']) {
           const rows = await this.dbDoor.queryRows<{ j: string | null }[]>(
-            Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(() => null);
+            Prisma.sql`SELECT trust_secret_read(${kind}::text) AS j`).catch(loggedFallback('settings-screens:trust_secret_read', null));
           if (!rows) continue;
           const enc = rows[0]?.j;
           if (!enc) continue;
@@ -132,7 +133,7 @@ export class SettingsScreensService implements OnModuleInit {
   async securityPreflight(): Promise<unknown> {
     await this.access.requireSecuritySettingsView();
     const report = await this.runPreflight();
-    await this.dbDoor.queryRows(Prisma.sql`SELECT log_audit_write('security_preflight'::text, 'settings'::text, 'kek'::text, NULL, ${JSON.stringify(redactSecrets(report))}::jsonb, 'SET-05 preflight'::text) AS j`).catch(() => []);
+    await this.dbDoor.queryRows(Prisma.sql`SELECT log_audit_write('security_preflight'::text, 'settings'::text, 'kek'::text, NULL, ${JSON.stringify(redactSecrets(report))}::jsonb, 'SET-05 preflight'::text) AS j`).catch(loggedFallback('settings-screens:log_audit_write', []));
     return redactSecrets(report);
   }
 

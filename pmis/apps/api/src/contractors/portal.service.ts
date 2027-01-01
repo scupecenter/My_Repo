@@ -19,6 +19,7 @@ import {
   classifyRelated, dateProposalErrors, normalizePortalSettings, portalFeatureOn,
   relatedInScope, relatedKindVisible, type PortalSettings, type PortalVisibleScope,
 } from './portal.rules';
+import { loggedFallback } from '../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 
@@ -243,7 +244,7 @@ export class PortalService {
       attached = await this.door<Json>(
         Prisma.sql`SELECT portal_doc_attach(${slotId}::uuid, ${JSON.stringify(meta)}::jsonb) AS r`, {});
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch(loggedFallback('portal:cleanupStorageRemove', undefined));
       throw e;
     }
     if (sn.image) await this.geo.record('document_file', String(attached.file_id), file.buffer, sn.mime);
@@ -332,7 +333,7 @@ export class PortalService {
         recipients: [r.proposed_by],
         title: b.approve ? 'Your proposed dates were approved' : 'Your proposed dates were rejected',
         body: b.note ?? null, link: '/portal',
-      }).catch(() => 0);
+      }).catch(loggedFallback('portal:notifyProposalDecision', 0));
     }
     void auth;
     return r;
@@ -372,6 +373,6 @@ export class PortalService {
       event: 'portal_date_proposal', entity: 'external_portal_date_proposal', entity_id: proposal.id,
       recipients: [uid], title: 'A contractor proposed task dates', body: null,
       link: '/companies?tab=portal-proposals',
-    }).catch(() => 0);
+    }).catch(loggedFallback('portal:notifyProposalSubmitted', 0));
   }
 }

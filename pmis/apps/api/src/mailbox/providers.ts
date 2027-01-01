@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { isIP, type LookupFunction } from 'node:net';
 import { isBlockedAddress } from '../integrations/pinned-https';
 import { mailHostAllowlisted as mailHostAllowlistedShared } from '../common/host-allowlist';
+import { egressRequest } from '../integrations/egress';
 
 export interface MailboxAccountShape {
   id: string;
@@ -92,24 +93,18 @@ function pinnedLookup(addrs: ResolvedMailHost[]): LookupFunction {
   }) as LookupFunction;
 }
 
-async function readCapped(res: Response): Promise<string> {
-  if (!res.body) return '';
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MAX_RESPONSE_BYTES) { await reader.cancel(); throw new Error('mail provider answer is too large'); }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString('utf8');
-}
-
 async function httpJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
-  const res = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(MAIL_TIMEOUT_MS), headers: { ...(init.headers ?? {}), 'User-Agent': UA } });
-  const text = await readCapped(res);
+  const headers: Record<string, string> = {};
+  for (const [k, v] of Object.entries((init.headers ?? {}) as Record<string, string>)) headers[k] = v;
+  const res = await egressRequest(url, {
+    method: init.method ?? 'GET',
+    headers: { ...headers, 'User-Agent': UA },
+    body: init.body === undefined || init.body === null ? undefined
+      : typeof init.body === 'string' ? init.body
+      : (() => { throw new Error('mail provider body must be text'); })(),
+    timeoutMs: MAIL_TIMEOUT_MS, maxResponseBytes: MAX_RESPONSE_BYTES,
+  });
+  const text = res.body.toString('utf8');
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
   return text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
 }

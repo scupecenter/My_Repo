@@ -20,6 +20,7 @@ import { getTransport, mailApiFromTransport, runtimeTransport, saveTransport, sm
 import { MailApiError, mailApiSend, type MailApiConfig } from './mail-api';
 import { SelfHealingService } from '../integrations/self-healing/self-healing.service';
 import { redactString } from '../common/redact';
+import { loggedFallback } from '../common/logged-fallback';
 
 /** One mail. `kind` is a lower-case code (for example `identity.email_verify`); `security_alert` is reserved for the database. */
 export interface MailMessage {
@@ -98,7 +99,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
 
   async onModuleDestroy(): Promise<void> {
     unifiedScheduler.unregister('mail_send');
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch(loggedFallback('mail:awaitBusy', undefined));
   }
 
   // ------------------------------------------------------------------ the interface of the other modules
@@ -195,7 +196,7 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy, Use
     // A missing door (migration not yet applied) fails open to today's
     // behaviour only until 99985 lands; the enqueue trigger then covers it.
     const suppressed = await this.db.client.$queryRaw<{ ok: boolean }[]>(
-      Prisma.sql`SELECT mail_is_suppressed(${m.to_address}::text) AS ok`).then((r) => r[0]?.ok === true).catch(() => false);
+      Prisma.sql`SELECT mail_is_suppressed(${m.to_address}::text) AS ok`).then((r) => r[0]?.ok === true).catch(loggedFallback('mail:mail_is_suppressed', false));
     if (suppressed) {
       this.log.warn(`mail suppressed (suppression list): ${m.kind} to ${maskAddress(m.to_address)}`);
       return { outcome: 'suppressed', error: 'suppressed: address on the suppression list', messageId: null };

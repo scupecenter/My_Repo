@@ -13,6 +13,7 @@ import { JobRunsService } from "../jobs/job-runs.service";
 import { gated } from "../jobs/job-gate";
 import { metNoUrl, openMeteoUrl, parseMetNo, parseOpenMeteo, type Provider, type WeatherDay } from "./weather.providers";
 import { weatherConfigPutSchema, weatherForecastQuerySchema } from "./weather.schema";
+import { egressRequest } from "../integrations/egress";
 
 const EVERY_MS = 10 * 60_000;
 const TIMEOUT_MS = 10_000;
@@ -101,7 +102,7 @@ export class WeatherService extends TickingJobService {
   async fetchDays(provider: Provider, lat: number, lon: number, days: number): Promise<WeatherDay[] | null> {
     try {
       const url = provider === "open_meteo" ? openMeteoUrl(lat, lon, days) : metNoUrl(lat, lon);
-      const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "application/json", "user-agent": USER_AGENT } });
+      const res = await egressRequest(url, { timeoutMs: TIMEOUT_MS, maxResponseBytes: 1024 * 1024, headers: { accept: "application/json", "user-agent": USER_AGENT } });
       if (res.status !== 200) return null;
       const j: unknown = await res.json();
       const out = provider === "open_meteo" ? parseOpenMeteo(j) : parseMetNo(j, days);

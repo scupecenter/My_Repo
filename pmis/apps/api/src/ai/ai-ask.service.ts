@@ -17,6 +17,7 @@ import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProg
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
 import { askCapabilityGateRefusal } from "./ai-governance";
+import { loggedFallback } from '../common/logged-fallback';
 
 const askBody = z
   .object({
@@ -161,7 +162,7 @@ export class AiAskService {
     if (!this.moduleRef) return null;
     try {
       const spec = "../ask/ask.service";
-      const mod = (await import(spec).catch(() => null)) as { AskService?: unknown } | null;
+      const mod = (await import(spec).catch(loggedFallback('ai-ask:optionalImport', null))) as { AskService?: unknown } | null;
       if (!mod?.AskService) return null;
       const found = this.moduleRef.get(mod.AskService as never, { strict: false }) as { answerQuestion?: unknown; answerConnectThread?: unknown } | undefined;
       return found?.answerQuestion ? (found as never) : null;
@@ -490,7 +491,7 @@ export class AiAskService {
           if (records.length >= (semRows[0]?.s?.max_candidates ?? 20)) break;
           if (h.score < minScore || seen.has(`document:${h.source_id}`)) continue;
           // No documents scope (or a hidden document) skips the hit silently: ranking never reveals existence.
-          const opened = await this.reader.openRecords([{ kind: "document", id: h.source_id }]).then((r) => r.records).catch(() => []);
+          const opened = await this.reader.openRecords([{ kind: "document", id: h.source_id }]).then((r) => r.records).catch(loggedFallback('ai-ask:openRecords', []));
           for (const o of opened) {
             if (seen.has(`${o.kind}:${o.id}`)) continue;
             seen.add(`${o.kind}:${o.id}`);

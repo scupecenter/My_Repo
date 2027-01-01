@@ -9,6 +9,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbDoorService } from '../platform/db-door';
 import { gated } from '../jobs/job-gate';
 import { ExternalIntegrationsService } from './external-integrations.service';
+import { egressRequest, type EgressReply } from './egress';
 import {
   M365_KINDS, M365Config, M365Kind, M365SyncLinkRow, M365SyncRemoteItem, M365SyncStateRow,
   m365Config, m365CreateLinkBody, m365DecisionDocument, m365DefaultFolderPath,
@@ -17,6 +18,7 @@ import {
   m365MissingConfig, m365SyncPlan, m365TokenRequest, m365ValidFileName, mapM365Item,
   mapM365Library, parseM365Secret,
 } from './m365-files-graph';
+import { loggedFallback } from '../common/logged-fallback';
 
 type Json = Record<string, unknown>;
 const reason = z.string().trim().min(3).max(1000);
@@ -202,17 +204,17 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     const cached = this.tokens.get(kind);
     if (cached && cached.fingerprint === fingerprint && cached.expiresAt > Date.now() + 60_000) return cached.token;
     const { url, body } = m365TokenRequest(cfg, secret);
-    let res: Response;
+    let res: EgressReply;
     try {
-      res = await fetch(url, {
+      res = await egressRequest(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body, redirect: 'error', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+        body, timeoutMs: GRAPH_TIMEOUT_MS, maxResponseBytes: 64 * 1024,
       });
     } catch {
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
     }
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = (await res.json().catch(loggedFallback('m365-files:responseJson', ({})))) as Json;
     if (!res.ok || typeof data.access_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {
@@ -232,10 +234,16 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     init: { json?: unknown; raw?: Buffer; contentType?: string } = {},
   ): Promise<{ status: number; data: Json; location: string | null }> {
     const token = await this.accessToken(ctx.kind, ctx.cfg, ctx.secret);
-    const url = path.startsWith('https://') ? path : `${m365Endpoints(ctx.cfg.cloud).graphBase}${path}`;
-    let res: Response;
+    const graphBase = m365Endpoints(ctx.cfg.cloud).graphBase;
+    // An absolute path is a Graph-issued monitor URL; the bearer token only
+    // ever goes to the configured Graph origin, never to a foreign host.
+    if (path.startsWith('https://') && new URL(path).origin !== new URL(graphBase).origin) {
+      throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph returned a monitor URL on another host.' });
+    }
+    const url = path.startsWith('https://') ? path : `${graphBase}${path}`;
+    let res: EgressReply;
     try {
-      res = await fetch(url, {
+      res = await egressRequest(url, {
         method,
         headers: {
           Authorization: `Bearer ${token}`,
@@ -243,13 +251,12 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
           ...(init.contentType ? { 'Content-Type': init.contentType } : {}),
         },
         body: init.json !== undefined ? JSON.stringify(init.json) : init.raw,
-        redirect: 'error',
-        signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+        timeoutMs: GRAPH_TIMEOUT_MS, maxResponseBytes: 16 * 1024 * 1024,
       });
     } catch {
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft Graph could not be reached.' });
     }
-    const text = await res.text().catch(() => '');
+    const text = await res.text().catch(loggedFallback('m365-files:responseText', ''));
     const data = (text ? (JSON.parse(text) as Json) : {}) as Json;
     if (!res.ok) {
       const err = (data.error as Json | undefined) ?? {};
@@ -258,7 +265,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         detail: `Microsoft Graph refused the request (${code}).`,
       });
     }
-    return { status: res.status, data, location: res.headers.get('location') };
+    return { status: res.status, data, location: res.headers.location ?? null };
   }
 
   private door(viaJob: boolean, sql: Prisma.Sql): Promise<Json> {
@@ -271,7 +278,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     // Recording never masks the operation result; the door itself enforces the write right.
     await this.door(viaJob, Prisma.sql`SELECT m365_file_event_record(${JSON.stringify({
       kind, operation, status, item_id: itemIdValue, drive_id: driveId, detail, error,
-    })}::jsonb) AS r`).catch(() => undefined);
+    })}::jsonb) AS r`).catch(loggedFallback('m365-files:m365_file_event_record', undefined));
   }
 
   private drive(ctx: { kind: M365Kind; cfg: M365Config }): string {
@@ -301,7 +308,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
       const detail = e instanceof ProblemException ? e.opts.detail ?? e.message : 'connection test failed';
       await this.ext.integrationDoor(Prisma.sql`SELECT m365_connection_test_record(
         ${kind}::text, false, ${JSON.stringify({ error: detail })}::jsonb, ${b.reason}::text) AS r`)
-        .catch(() => undefined);
+        .catch(loggedFallback('m365-files:m365_connection_test_record', undefined));
       throw e;
     }
   }
@@ -372,20 +379,19 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     let last: Json = {};
     for (let offset = 0; offset < bytes.length; offset += CHUNK_BYTES) {
       const chunk = bytes.subarray(offset, Math.min(offset + CHUNK_BYTES, bytes.length));
-      let res: Response;
+      let res: EgressReply;
       try {
-        res = await fetch(uploadUrl, {
+        res = await egressRequest(uploadUrl, {
           method: 'PUT',
           headers: {
-            'Content-Length': String(chunk.length),
             'Content-Range': `bytes ${offset}-${offset + chunk.length - 1}/${bytes.length}`,
           },
-          body: chunk, redirect: 'error', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+          body: chunk, timeoutMs: GRAPH_TIMEOUT_MS, maxResponseBytes: 1024 * 1024,
         });
       } catch {
         throw new ProblemException(502, 'service_unavailable', { detail: 'The upload to Microsoft Graph failed.' });
       }
-      const text = await res.text().catch(() => '');
+      const text = await res.text().catch(loggedFallback('m365-files:responseText', ''));
       last = text ? (JSON.parse(text) as Json) : {};
       if (!res.ok && res.status !== 202) {
         throw new ProblemException(502, 'service_unavailable', { detail: `Microsoft Graph refused an upload chunk (http_${res.status}).` });
@@ -449,7 +455,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     if (location) {
       for (let attempt = 0; attempt < 20 && status === 'in_progress'; attempt += 1) {
         await new Promise((r) => setTimeout(r, 1000));
-        const mon = await this.graph(ctx, 'GET', location).catch(() => null);
+        const mon = await this.graph(ctx, 'GET', location).catch(loggedFallback('m365-files:graphMonitor', null));
         if (!mon) break;
         status = typeof mon.data.status === 'string' ? mon.data.status : status;
         if (status === 'completed' && typeof mon.data.resourceId === 'string') {
@@ -622,7 +628,7 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         failed += 1;
         const note = e instanceof Error ? e.message.slice(0, 500) : 'failed';
         await this.door(viaJob, Prisma.sql`SELECT m365_decision_queue_mark(
-          ${String(q.id)}::uuid, 'failed', ${note}::text, NULL) AS r`).catch(() => undefined);
+          ${String(q.id)}::uuid, 'failed', ${note}::text, NULL) AS r`).catch(loggedFallback('m365-files:m365_decision_queue_mark', undefined));
       }
     }
     return { kind: ctx.kind, queued: items.length, done, failed };
@@ -661,18 +667,18 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
     const cfg = m365Config(s.config);
     const secret = parseM365Secret(s.secret);
     const ep = m365Endpoints(cfg.cloud);
-    let res: Response;
+    let res: EgressReply;
     try {
-      res = await fetch(`https://${ep.authority}/${encodeURIComponent(cfg.tenant_id ?? '')}/oauth2/v2.0/token`, {
+      res = await egressRequest(`https://${ep.authority}/${encodeURIComponent(cfg.tenant_id ?? '')}/oauth2/v2.0/token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: m365CodeExchangeBody(cfg, secret, b.code),
-        redirect: 'error', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+        timeoutMs: GRAPH_TIMEOUT_MS, maxResponseBytes: 64 * 1024,
       });
     } catch {
       throw new ProblemException(502, 'service_unavailable', { detail: 'Microsoft sign-in could not be reached.' });
     }
-    const data = (await res.json().catch(() => ({}))) as Json;
+    const data = (await res.json().catch(loggedFallback('m365-files:responseJson', ({})))) as Json;
     if (!res.ok || typeof data.refresh_token !== 'string') {
       const code = typeof data.error === 'string' ? data.error : `http_${res.status}`;
       throw new ProblemException(502, 'service_unavailable', {
@@ -953,10 +959,10 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         throw new ProblemException(502, 'service_unavailable',
           { detail: 'Microsoft Graph returned no download URL for the probe file.' });
       }
-      let res: Response;
+      let res: EgressReply;
       try {
-        res = await fetch(fresh.download_url, {
-          method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(GRAPH_TIMEOUT_MS),
+        res = await egressRequest(fresh.download_url, {
+          method: 'GET', timeoutMs: GRAPH_TIMEOUT_MS, maxResponseBytes: 1024 * 1024, maxRedirects: 5,
         });
       } catch {
         throw new ProblemException(502, 'service_unavailable',
@@ -966,14 +972,14 @@ export class M365FilesService implements OnApplicationBootstrap, OnModuleDestroy
         throw new ProblemException(502, 'service_unavailable',
           { detail: `Microsoft Graph refused the probe download (http_${res.status}).` });
       }
-      const got = Buffer.from(await res.arrayBuffer());
+      const got = res.body;
       downloadedBytes = got.length;
       downloadedSha = createHash('sha256').update(got).digest('hex');
     } finally {
       if (!b.keep_file) {
         await this.graph(ctx, 'DELETE', `${this.drive(ctx)}/items/${encodeURIComponent(item.id)}`)
           .then(() => { deleted = true; })
-          .catch(() => undefined);
+          .catch(loggedFallback('m365-files:probeDelete', undefined));
       }
     }
     const ok = downloadedSha === expectedSha && downloadedBytes === bytes.length;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { design48MobileClient as client } from '@/api/aiDesign48Mobile';
+import { useToast } from './Toast';
 const QUEUE_KEY = 'ai48-mobile-offline-queue-v1';
 
 interface QueuedDraft { id: string; title: string; body: string; queuedAt: string; baseVersion: number }
@@ -55,6 +56,8 @@ async function decryptQueue(): Promise<QueuedDraft[]> {
  */
 export function ConnectMobileAiPanel() {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
+  const fail = () => toast(t('errors.generic'), 'err');
   const ar = i18n.language.startsWith('ar');
   const run = client.useRun();
   const [queue, setQueue] = useState<QueuedDraft[]>([]);
@@ -98,7 +101,7 @@ export function ConnectMobileAiPanel() {
   const stopAll = () => { // AI-14.10 immediate stop: recording, reading, command
     recognition.current?.stop(); setListening(false);
     window.speechSynthesis?.cancel(); setReading(false);
-    void run.mutateAsync({ op: 'voice-stop', body: { mode: 'stop-all', reason: 'user pressed stop' } }).catch(() => undefined);
+    void run.mutateAsync({ op: 'voice-stop', body: { mode: 'stop-all', reason: 'user pressed stop' } }).catch(fail);
   };
   const readAloud = (text: string) => { // AI-14.05
     if (!text.trim() || !window.speechSynthesis) return;
@@ -153,7 +156,7 @@ export function ConnectMobileAiPanel() {
         <label>{ar ? 'توفير البيانات' : 'Data saver'}
           <input type="checkbox" data-testid="ai48-mobile-data-saver" checked={dataSaver}
             onChange={(e) => { setDataSaver(e.target.checked);
-              void run.mutateAsync({ op: 'slow-network-plan', body: { network: online ? '4g' : 'offline', saveData: e.target.checked } }).catch(() => undefined); }} />
+              void run.mutateAsync({ op: 'slow-network-plan', body: { network: online ? '4g' : 'offline', saveData: e.target.checked } }).catch(fail); }} />
         </label>
       </div>
       {sheetOpen ? (

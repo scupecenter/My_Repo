@@ -12,6 +12,7 @@ import {
 } from "./updater-marketplace-remote.rules";
 import { readVendorKeyPem } from "./vendor-key";
 import { UPDATER_PACKAGE, updaterDeliveryStatus, updaterMobileSummary, updaterReportCenter } from "./updater-surfaces";
+import { loggedFallback } from '../common/logged-fallback';
 
 /**
  * Package 34 inside carrier #3345. Activation-only: settings key
@@ -43,7 +44,7 @@ export class UpdaterMarketplaceRemoteService {
     const status = updaterDeliveryStatus(httpStatus, attempt);
     await this.door.queryRows(Prisma.sql`SELECT updater_outbox_record(${event}::text,
       ${`updater_support:${event}:${new Date().toISOString().slice(0, 13)}`}::text,
-      ${status}::text, ${attempt}::int, ${error ?? null}::text) AS j`).catch(() => null);
+      ${status}::text, ${attempt}::int, ${error ?? null}::text) AS j`).catch(loggedFallback('updater-marketplace-remote:updater_outbox_record', null));
   }
 
   private secretKey(): Buffer {

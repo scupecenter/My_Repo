@@ -37,6 +37,7 @@ import {
   type SendInput,
   type SendResult,
 } from "./channel-registry";
+import { egressFetch } from "../integrations/egress";
 /** The SMS text limit (N-063). */
 export const SMS_MAX_TEXT = 480;
 /** The built-in text when a channel has no template (the same as the server: the title, then the link). */
@@ -190,7 +191,7 @@ async function sendViaVonage(fetchFn: SmsFetchLike, m: SmsSendInput, cfg: SmsCha
 
 /** One SMS adapter for the channel: the provider comes from the channel config, so one registration covers both providers. */
 export function createSmsAdapter(
-  fetchFn: SmsFetchLike = (url, init) => fetch(url, init) as ReturnType<SmsFetchLike>,
+  fetchFn: SmsFetchLike = (url, init) => egressFetch(url, init),
 ): SmsProviderAdapter {
   return {
     channel: "sms",

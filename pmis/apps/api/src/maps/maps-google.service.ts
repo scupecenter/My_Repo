@@ -12,6 +12,7 @@ import { ProblemException, problems } from "../common/problem";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbCallService } from "../db/db-call.service";
 import { geocodeQuerySchema, mapGoogleKeyPutSchema, tileParamsSchema } from "./maps-google.schema";
+import { egressRequest } from "../integrations/egress";
 
 type GoogleTileSource = "self_hosted" | "google";
 export type GoogleLayer = "roadmap" | "satellite";
@@ -206,11 +207,10 @@ export class MapsGoogleService {
     }
     if (!GOOGLE_HOSTS.has(host)) return { error: "fixed hosts only" };
     try {
-      const res = await fetch(url, {
+      const res = await egressRequest(url, {
         method: "GET",
         headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        timeoutMs: TIMEOUT_MS, maxResponseBytes: 1024 * 1024,
       });
       let json: Record<string, unknown> = {};
       try {
@@ -294,12 +294,11 @@ export class MapsGoogleService {
     const url = new URL("https://tile.googleapis.com/v1/createSession");
     url.searchParams.set("key", key);
     try {
-      const res = await fetch(url.toString(), {
+      const res = await egressRequest(url.toString(), {
         method: "POST",
         headers: { "User-Agent": USER_AGENT, "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ mapType: layer, language: "en", ...(region ? { region } : {}) }),
-        redirect: "manual",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        timeoutMs: TIMEOUT_MS, maxResponseBytes: 64 * 1024,
       });
       if (res.status !== 200) return null;
       const j = (await res.json()) as { session?: unknown; expiry?: unknown };
@@ -333,16 +332,14 @@ export class MapsGoogleService {
       url.searchParams.set("session", session);
       url.searchParams.set("key", key);
       try {
-        const res = await fetch(url.toString(), {
+        const res = await egressRequest(url.toString(), {
           method: "GET",
           headers: { "User-Agent": USER_AGENT, Accept: "image/*" },
-          redirect: "manual",
-          signal: AbortSignal.timeout(TILE_TIMEOUT_MS),
+          timeoutMs: TILE_TIMEOUT_MS, maxResponseBytes: 8 * 1024 * 1024,
         });
         if (res.status === 401 || res.status === 403) return null;
         if (res.status !== 200) throw this.googleFail();
-        const buf = Buffer.from(await res.arrayBuffer());
-        return { status: res.status, body: buf, contentType: res.headers.get("content-type") ?? "image/png" };
+        return { status: res.status, body: res.body, contentType: res.headers["content-type"] ?? "image/png" };
       } catch (e) {
         if (e instanceof ProblemException) throw e;
         throw this.googleFail();

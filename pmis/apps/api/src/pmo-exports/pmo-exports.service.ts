@@ -28,6 +28,7 @@ import {
   type PmoExportFormat, type PmoPackageColumn, type PmoPackageSection, type PmoPdfOrientation, type PmoSitePackageData,
 } from './pmo-export-formats';
 import { sitePackageDocxHtml, sitePackageHtml, sitePackagePngHeight, sitePackageXlsx } from './pmo-export-package';
+import { loggedFallback } from '../common/logged-fallback';
 
 const formatSchema = z.enum(PMO_EXPORT_FORMATS);
 const sitePackageSchema = z.object({
@@ -393,7 +394,7 @@ export class PmoExportsService extends ExportJobService {
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
       const result = await this.inContext(auth, async () => {
-        settings = await this.getSettings().catch(() => null);
+        settings = await this.getSettings().catch(loggedFallback('pmo-exports:getSettings', null));
         notifyOnDone = settings?.notify_on_done ?? false;
         const rowCap = settings?.site_row_cap ?? 1500;
         if (scope.export_kind === 'bulk') {
@@ -415,18 +416,18 @@ export class PmoExportsService extends ExportJobService {
       await this.inContext(auth, () => this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('pmo_export.done', 'pmo_export', ${id}::text, NULL,
         ${JSON.stringify({ ...result.audit, size_bytes: size })}::jsonb, NULL)`));
       if (scope.export_kind === 'bulk' && notifyOnDone) {
-        await this.inContext(auth, () => this.notifyOwner(auth, id, `PMO bulk export (${result.count} packages)`, true, result.count, null)).catch(() => undefined);
+        await this.inContext(auth, () => this.notifyOwner(auth, id, `PMO bulk export (${result.count} packages)`, true, result.count, null)).catch(loggedFallback('pmo-exports:notifyOwner', undefined));
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
-      await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
+      if (key) await this.storage.store.remove(key).catch(loggedFallback('pmo-exports:cleanupStorageRemove', undefined));
+      await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(loggedFallback('pmo-exports:doc_job_update', undefined));
       if (scope.export_kind === 'bulk' && notifyOnDone) {
-        await this.inContext(auth, () => this.notifyOwner(auth, id, 'PMO bulk export', false, 0, msg)).catch(() => undefined);
+        await this.inContext(auth, () => this.notifyOwner(auth, id, 'PMO bulk export', false, 0, msg)).catch(loggedFallback('pmo-exports:notifyOwner', undefined));
       }
       await this.syslog.write('error', 'pmo export failed', { job_id: id, error: msg });
     } finally {
-      await fs.rm(tmp, { force: true }).catch(() => undefined);
+      await fs.rm(tmp, { force: true }).catch(loggedFallback('pmo-exports:cleanupFsRm', undefined));
     }
   }
 
@@ -480,7 +481,7 @@ export class PmoExportsService extends ExportJobService {
           counts.push({ site_code: site.site_code, rows: data.sections.reduce((n, s) => n + s.rows.length, 0), sections: data.sections.map((s) => ({ part: s.key, rows: s.rows.length, total: s.total, capped: s.capped })) });
         }
       } catch (e) {
-        const site = (await this.db.tx.$queryRaw<{ site_code: string }[]>(Prisma.sql`SELECT site_code FROM sites WHERE id = ${siteId}::uuid`).catch(() => []))[0];
+        const site = (await this.db.tx.$queryRaw<{ site_code: string }[]>(Prisma.sql`SELECT site_code FROM sites WHERE id = ${siteId}::uuid`).catch(loggedFallback('pmo-exports:siteCodeLookup', [])))[0];
         skipped.push({ site_id: siteId, site_code: site?.site_code ?? null, reason: `render_failed: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]?.slice(0, 120) ?? 'failed'}` });
       }
       done++;

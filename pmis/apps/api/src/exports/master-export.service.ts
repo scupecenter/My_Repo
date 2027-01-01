@@ -26,6 +26,7 @@ import {
   BLANK_MASTER_OWNER, MASTER_FIRST_DATA_ROW, MASTER_SHEET, MASTER_SHEET_PARTS, NON_REGISTER, PART_KEYS, PART_LABELS, columnPart, masterHeaderRows, padMasterColumns, partSheet,
   registerLayout, SheetWriter, workbookWriter, type MasterColumn, type PartKey, type RegisterSheetColumn, type TplCol,
 } from './master-layout';
+import { loggedFallback } from '../common/logged-fallback';
 
 const CODE = /^(cf:)?[a-z][a-z0-9_]{1,60}$/;
 const viewSchema = z.object({
@@ -460,12 +461,12 @@ export class MasterExportService extends ExportJobService {
       }, 600_000);
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
-      if (key) await this.storage.store.remove(key).catch(() => undefined);
-      await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(() => undefined);
-      if (notify && notify.mail !== false) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(() => undefined);
+      if (key) await this.storage.store.remove(key).catch(loggedFallback('master-export:cleanupStorageRemove', undefined));
+      await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(loggedFallback('master-export:doc_job_update', undefined));
+      if (notify && notify.mail !== false) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(loggedFallback('master-export:notifyOwner', undefined));
       await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
     } finally {
-      await fs.rm(tmp, { force: true }).catch(() => undefined);
+      await fs.rm(tmp, { force: true }).catch(loggedFallback('master-export:cleanupFsRm', undefined));
     }
   }
 
@@ -518,7 +519,7 @@ export class MasterExportService extends ExportJobService {
         files[`${k}.xlsx`] = new Uint8Array(await fs.readFile(tmp));
         counts.push(c);
       } finally {
-        await fs.rm(tmp, { force: true }).catch(() => undefined);
+        await fs.rm(tmp, { force: true }).catch(loggedFallback('master-export:cleanupFsRm', undefined));
       }
       done++;
       await this.progress(id, auth, done / Math.max(1, parts.length));

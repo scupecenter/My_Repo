@@ -19,6 +19,7 @@ import {
   qcRun, queryPlan, resultDiff,
   type CustomDefinition, type CustomSettings, type ReportPermission,
 } from './report-custom.rules';
+import { loggedFallback } from '../common/logged-fallback';
 const settingsBody = z.object({
   custom_enabled: z.boolean(), ask_visible: z.boolean(), ask_contextual: z.boolean(),
   ask_position: z.enum(['auto', 'header', 'navigation']).default('auto'),
@@ -174,7 +175,7 @@ export class ReportCustomService {
       { definition: saved.definition ?? next, version: saved.version, lang: b.lang });
     let ask: Record<string, unknown> = { enabled: false, engine: 'off' };
     if (this.ask) {
-      const features = await this.ask.features().catch(() => null);
+      const features = await this.ask.features().catch(loggedFallback('report-custom:features', null));
       if (features?.enabled === true) {
         try {
           ask = { enabled: true, ...(await this.ask.ask(auth, { question: b.question,

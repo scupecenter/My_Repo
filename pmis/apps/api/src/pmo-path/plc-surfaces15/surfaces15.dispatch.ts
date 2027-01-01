@@ -1,5 +1,6 @@
 import type { Plc15Ctx, Plc15Field, Plc15Op, Plc15Store } from './persisted';
 import { listText as list, numOrZero as n, opt as s, strictBool as bool } from '../../ai-design48/dispatch-helpers';
+import { loggedFallback } from '../../common/logged-fallback';
 
 /**
  * PLC-126..PLC-140 typed operations: one operation per item with real
@@ -116,7 +117,7 @@ async function save(store: Plc15Store, ctx: Plc15Ctx, item: string, kind: string
     links: [{ type: 'plc-surface', id: kind }],
     ...(idempotencyKey ? { idempotencyKey } : {}) });
   await store.notify(rec.id, ctx.scope.user_id, `${item} ${kind}`,
-    title, '/pmo/plc-surfaces').catch(() => undefined);
+    title, '/pmo/plc-surfaces').catch(loggedFallback('surfaces15:notify', undefined));
   return rec;
 }
 

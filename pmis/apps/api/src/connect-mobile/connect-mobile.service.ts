@@ -18,6 +18,7 @@ import {
   generateAndroidKeystore, inspectKeystore, openSigningKeystore, sealSigningKeystore,
 } from './signing-key';
 import { MobilePushService } from './mobile-push.service';
+import { egressFetch } from '../integrations/egress';
 import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
 import {
@@ -32,6 +33,7 @@ import {
   mobileSyncOutboxEvent,
   mobileSyncRecordId,
 } from './mobile-outbox';
+import { loggedFallback } from '../common/logged-fallback';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -1047,7 +1049,7 @@ export class ConnectMobileService {
   // ---- Activation test + release build from the sealed inventory (9985) ----
 
   /** Replaced in tests; the defaults speak to the real providers and the build service. */
-  fetchImpl: typeof fetch = fetch;
+  fetchImpl: typeof fetch = egressFetch as unknown as typeof fetch;
   /** Replaced in tests; the default verifies the runner's GitHub Actions OIDC token. */
   oidcVerifyImpl: (token: string) => Promise<BuildOidcClaims | null> = (token) => this.verifyBuildOidc(token);
 
@@ -1367,7 +1369,7 @@ export class ConnectMobileService {
         });
       if (!res.ok) throw new Error(`dispatch refused (${res.status})`);
     } catch (e) {
-      await this.call(Prisma.sql`SELECT mobile_build_token_revoke(${hash}::text) AS r`).catch(() => undefined);
+      await this.call(Prisma.sql`SELECT mobile_build_token_revoke(${hash}::text) AS r`).catch(loggedFallback('connect-mobile:mobile_build_token_revoke', undefined));
       throw new ProblemException(502, 'internal_error', {
         detail: `The build could not be started: ${e instanceof Error ? e.message : 'the build service did not answer'}. Check the repository, workflow, ref and token, then test the build connection.`,
       });
@@ -1386,7 +1388,7 @@ export class ConnectMobileService {
    */
   async buildInventory(raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(buildInventoryBody, raw);
-    const claims = await this.oidcVerifyImpl(b.oidc_token).catch(() => null);
+    const claims = await this.oidcVerifyImpl(b.oidc_token).catch(loggedFallback('connect-mobile:oidcVerify', null));
     if (!claims || claims.event_name !== 'workflow_dispatch') {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The build token is not valid.' });
     }
@@ -1483,7 +1485,7 @@ export class ConnectMobileService {
     const data = Buffer.from(body);
     const ext = platform === 'android' ? /\.(apk|aab)$/i : /\.ipa$/i;
     if (!ext.test(fileName) || fileName.length > 200 || /[/\\]/.test(fileName)) throw refused();
-    const claims = await this.oidcVerifyImpl(oidcToken).catch(() => null);
+    const claims = await this.oidcVerifyImpl(oidcToken).catch(loggedFallback('connect-mobile:oidcVerify', null));
     if (!claims || claims.event_name !== 'workflow_dispatch') throw refused();
     const sha256 = createHash('sha256').update(data).digest('hex');
     const storageKey = `mobile/releases/${platform}/${claims.run_id.replace(/[^A-Za-z0-9-]/g, '-')}-${sha256.slice(0, 16)}`;
@@ -1498,7 +1500,7 @@ export class ConnectMobileService {
           ${data.length}::bigint, ${sha256}::text, ${storageKey}::text, ${signed}::boolean,
           ${''}::text) AS r`);
     } catch (e) {
-      await this.storage.store.remove(storageKey).catch(() => undefined);
+      await this.storage.store.remove(storageKey).catch(loggedFallback('connect-mobile:cleanupStorageRemove', undefined));
       throw e;
     }
   }
