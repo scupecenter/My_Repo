@@ -817,7 +817,7 @@
       responses:
         '200': { description: Saved completion settings read back. }
         '403': { $ref: '#/components/responses/Forbidden' }
-# arc20-order: 2680
+# arc20-order: 2681
   /sites/{id}/interventions:
     get:
       operationId: listSiteInterventions
@@ -834,7 +834,7 @@
       responses:
         '201': { description: Opened intervention with its own seq_no and dates. }
         '422': { description: Discipline cap reached or scenario/discipline not enabled in Settings. }
-# arc20-order: 2681
+# arc20-order: 2682
   /sites/interventions/{id}/transition:
     post:
       operationId: transitionSiteIntervention
