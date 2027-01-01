@@ -88,7 +88,7 @@ export const p9Handlers = [
   })),
   http.put(`${B}/settings/mail-outbox-retention`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { retention_days?: number; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.p9.ts:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { retention_days?: number; reason?: string };
     const errs = [...(typeof b.retention_days !== 'number' || b.retention_days < 7 || b.retention_days > 365 ? [{ path: '/retention_days', code: 'out_of_range' }] : []),
       ...((b.reason ?? '').trim().length < 3 ? [{ path: '/reason', code: 'required' }] : [])];
     if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
