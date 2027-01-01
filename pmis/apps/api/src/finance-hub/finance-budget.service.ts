@@ -225,14 +225,16 @@ export class FinanceBudgetService {
   }
   async faRunPost(id: string, raw: unknown) {
     await this.access.requireRegions('finance', 'approve');
-    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const b = parse(z.object({ status: z.literal('posted'),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.fa_run_post(${id}::uuid, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
   async faDispose(id: string, raw: unknown) {
     await this.access.requireRegions('finance', 'edit');
-    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+    const b = parse(z.object({ status: z.literal('disposed'),
+      reason: z.string().trim().min(3).max(1000),
       proceeds: z.number().min(0) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: { cost: number;
       accumulated_depreciation: number } }[]>(
@@ -258,19 +260,21 @@ export class FinanceBudgetService {
       Prisma.sql`SELECT public.fin_accrual_propose(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;
   }
-  async accrualTransition(id: string, action: string, raw: unknown) {
+  async accrualTransition(id: string, raw: unknown) {
     await this.access.requireRegions('finance', 'approve');
-    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const b = parse(z.object({ action: z.enum(['approve', 'reverse']),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-      Prisma.sql`SELECT public.fin_accrual_transition(${id}::uuid, ${action}::text, ${b.reason}::text) AS j`);
+      Prisma.sql`SELECT public.fin_accrual_transition(${id}::uuid, ${b.action}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
-  async faPeriodClose(raw: unknown) {
+  async faPeriodClose(code: string, raw: unknown) {
     await this.access.requireRegions('finance', 'administer');
-    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
-      period_code: z.string().regex(/^\d{4}-\d{2}$/) }).strict(), raw);
+    const periodCode = parse(z.string().regex(/^\d{4}-\d{2}$/), code);
+    const b = parse(z.object({ status: z.literal('closed'),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
-      Prisma.sql`SELECT public.fa_period_close(${b.period_code}::text, ${b.reason}::text) AS j`);
+      Prisma.sql`SELECT public.fa_period_close(${periodCode}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 

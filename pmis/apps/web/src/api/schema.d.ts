@@ -58107,7 +58107,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance/assets/capitalise": {
+    "/finance/assets/capitalisations": {
         parameters: {
             query?: never;
             header?: never;
@@ -58141,7 +58141,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance/assets/depreciation-runs/{id}/post": {
+    "/finance/assets/depreciation-runs/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -58150,15 +58150,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FEAT-18 post (system mode) or export (ERP feed) a run once, by a second person */
-        post: operations["postDepreciationRun"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** FEAT-18 post (system mode) or export (ERP feed) a run once, by a second person (status posted in the body) */
+        patch: operations["postDepreciationRun"];
         trace?: never;
     };
-    "/finance/assets/capitalisations/{id}/dispose": {
+    "/finance/assets/capitalisations/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -58167,15 +58167,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FEAT-18 dispose a capitalised asset and book gain or loss */
-        post: operations["disposeAsset"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** FEAT-18 dispose a capitalised asset and book gain or loss (status disposed in the body) */
+        patch: operations["disposeAsset"];
         trace?: never;
     };
-    "/finance/accruals/propose": {
+    "/finance/accruals": {
         parameters: {
             query?: never;
             header?: never;
@@ -58192,7 +58192,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/finance/accruals/{id}/approve": {
+    "/finance/accruals/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -58201,15 +58201,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FEAT-18 approve a proposed accrual in an open period */
-        post: operations["approveAccrual"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** FEAT-18 approve or reverse an accrual in an open period (action in the body) */
+        patch: operations["transitionAccrual"];
         trace?: never;
     };
-    "/finance/accruals/{id}/reverse": {
+    "/finance/periods/{code}": {
         parameters: {
             query?: never;
             header?: never;
@@ -58218,29 +58218,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FEAT-18 reverse an approved accrual in the next period */
-        post: operations["reverseAccrual"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/finance/periods/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** FEAT-18 close a period; closed periods refuse changes */
-        post: operations["closeFaPeriod"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        /** FEAT-18 close a period; closed periods refuse changes (status closed in the body) */
+        patch: operations["closeFaPeriod"];
         trace?: never;
     };
 }
@@ -189961,7 +189944,7 @@ export interface operations {
             };
         };
     };
-    approveAccrual: {
+    transitionAccrual: {
         parameters: {
             query?: never;
             header?: never;
@@ -189972,27 +189955,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Approved accrual. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    reverseAccrual: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Reversed accrual. */
+            /** @description Transitioned accrual. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -190005,7 +189968,9 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                code: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

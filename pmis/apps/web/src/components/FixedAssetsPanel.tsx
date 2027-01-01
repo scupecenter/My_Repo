@@ -25,8 +25,8 @@ export function FixedAssetsPanel() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat18Assets'] }),
   });
   const post = useMutation({
-    mutationFn: (id: string) => api.post(`/finance/assets/depreciation-runs/${id}/post`,
-      { body: { reason: reason || 'Post depreciation run' } }),
+    mutationFn: (id: string) => api.patch(`/finance/assets/depreciation-runs/${id}`,
+      { body: { status: 'posted', reason: reason || 'Post depreciation run' } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat18Assets'] }),
   });
   const d = data.data;

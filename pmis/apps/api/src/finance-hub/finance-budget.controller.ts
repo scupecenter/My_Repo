@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { FinanceBudgetService } from './finance-budget.service';
 import { AccessService } from '../access/access.service';
 
@@ -33,7 +33,7 @@ export class FinanceBudgetController {
     await this.access.requireRegions('finance', 'edit');
     return this.svc.assetClassSave(body);
   }
-  @Post('finance/assets/capitalise') @HttpCode(200)
+  @Post('finance/assets/capitalisations') @HttpCode(200)
   async faCapitalise(@Body() body: unknown) {
     await this.access.requireRegions('finance', 'edit');
     return this.svc.faCapitalise(body);
@@ -43,34 +43,31 @@ export class FinanceBudgetController {
     await this.access.requireRegions('finance', 'edit');
     return this.svc.faDepreciationRun(body);
   }
-  @Post('finance/assets/depreciation-runs/:id/post') @HttpCode(200)
+  @Patch('finance/assets/depreciation-runs/:id') @HttpCode(200)
   async faRunPost(@Param('id') id: string, @Body() body: unknown) {
     await this.access.requireRegions('finance', 'approve');
     return this.svc.faRunPost(id, body);
   }
-  @Post('finance/assets/capitalisations/:id/dispose') @HttpCode(200)
+  @Patch('finance/assets/capitalisations/:id') @HttpCode(200)
   async faDispose(@Param('id') id: string, @Body() body: unknown) {
     await this.access.requireRegions('finance', 'edit');
     return this.svc.faDispose(id, body);
   }
-  @Post('finance/accruals/propose') @HttpCode(200)
+  @Post('finance/accruals') @HttpCode(200)
   async accrualPropose(@Body() body: unknown) {
     await this.access.requireRegions('finance', 'edit');
     return this.svc.accrualPropose(body);
   }
-  @Post('finance/accruals/:id/approve') @HttpCode(200)
-  async accrualApprove(@Param('id') id: string, @Body() body: unknown) {
+  // One accrual resource door: the action (approve or reverse) and the
+  // reason ride in the body, as with every status move on a resource.
+  @Patch('finance/accruals/:id') @HttpCode(200)
+  async accrualTransition(@Param('id') id: string, @Body() body: unknown) {
     await this.access.requireRegions('finance', 'approve');
-    return this.svc.accrualTransition(id, 'approve', body);
+    return this.svc.accrualTransition(id, body);
   }
-  @Post('finance/accruals/:id/reverse') @HttpCode(200)
-  async accrualReverse(@Param('id') id: string, @Body() body: unknown) {
-    await this.access.requireRegions('finance', 'approve');
-    return this.svc.accrualTransition(id, 'reverse', body);
-  }
-  @Post('finance/periods/close') @HttpCode(200)
-  async faPeriodClose(@Body() body: unknown) {
+  @Patch('finance/periods/:code') @HttpCode(200)
+  async faPeriodClose(@Param('code') code: string, @Body() body: unknown) {
     await this.access.requireRegions('finance', 'administer');
-    return this.svc.faPeriodClose(body);
+    return this.svc.faPeriodClose(code, body);
   }
 }

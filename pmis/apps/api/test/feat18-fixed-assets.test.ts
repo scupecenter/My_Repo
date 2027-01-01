@@ -108,8 +108,8 @@ describe('V14-02 FEAT-18 authorization under sham_app', () => {
     const ordinary = await makeUser(db, { status: 'active' });
     const ordinaryApi = await loggedIn(app, ordinary);
     expect((await ordinaryApi.call('get', '/finance/assets')).status).toBe(403);
-    expect((await ordinaryApi.call('post', '/finance/periods/close',
-      { reason: 'v14 ordinary close', period_code: '2027-02' })).status).toBe(403);
+    expect((await ordinaryApi.call('patch', '/finance/periods/2027-02',
+      { reason: 'v14 ordinary close', status: 'closed' })).status).toBe(403);
     const scoped = await actor(app, db, { regions: [1], modules: ['finance'],
       grants: [['finance', 'view'], ['finance', 'edit'], ['finance', 'approve']] });
     expect((await scoped.api.call('get', '/finance/assets')).status).toBe(200);
