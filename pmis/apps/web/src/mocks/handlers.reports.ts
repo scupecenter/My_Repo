@@ -26,7 +26,7 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { region_id?: number; group_by?: ReportRun['params']['group_by'] };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { region_id?: number; group_by?: ReportRun['params']['group_by'] };
     const by = (b.group_by ?? def.group_by) as ReportRun['params']['group_by'];
     const rows = SAMPLE.filter((s) => b.region_id === undefined || s[2] === b.region_id).map((s) => ({ site_code: s[1], region: s[2], state: s[0], created_at: '2026-11-20T08:00:00.000Z', record_type: null, id: s[1] }));
     const groups = new Map<string, number>();
@@ -53,7 +53,7 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as ReportSendInput;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as ReportSendInput;
     if (!b.recipients?.length) return problem(422, 'validation_failed', 'Pick 1 to 20 recipients.');
     const now = new Date().toISOString();
     const id = `00000000-0000-4000-8000-${String(DELIVERIES.length + 1).padStart(12, '0')}`;
@@ -75,7 +75,7 @@ export const reportsHandlers = [
   http.get(`${B}/reports/schedules`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ unattended: false, items: SCHEDULES }); }),
   http.put(`${B}/reports/schedules`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as ReportScheduleInput;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as ReportScheduleInput;
     if (!ITEMS.some((i) => i.key === b.report_key)) return problem(404, 'not_found', 'Not found');
     if (!b.recipients?.length || (b.cadence === 'weekly' && b.weekday === undefined) || (b.cadence === 'monthly' && b.day_of_month === undefined)) return problem(422, 'validation_failed', 'Check the cadence and the recipients.');
     const item: ReportSchedule = { id: b.id ?? `00000000-0000-4000-8000-${String(SCHEDULES.length + 101).padStart(12, '0')}`, name: b.name, report_key: b.report_key, params: b.params ?? {}, recipients: b.recipients, note: b.note ?? null,
