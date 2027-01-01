@@ -187,7 +187,7 @@ export const qcHandlers = [
     if (!isPm()) return problem(403, 'action_forbidden', 'The right to change a Site ID is required (sites.edit_site_code).');
     if (!mockHasEditSiteCode()) return problem(403, 'action_forbidden', 'The right to change a Site ID is required (sites.edit_site_code).');
     if (!stepUpValid()) return stepUp();
-    const b = (await request.json().catch(() => ({}))) as { new_code?: string; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.qc.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { new_code?: string; reason?: string };
     if (!b.new_code || b.new_code.trim() === '') return fields({ path: '/new_code', code: 'required' });
     if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     siteCodeChanges.push({ site_id: id, new_code: b.new_code.trim().toUpperCase(), reason: b.reason.trim() });
