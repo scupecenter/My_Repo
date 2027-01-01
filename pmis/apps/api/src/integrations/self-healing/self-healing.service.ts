@@ -330,7 +330,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       }
       if (healing.circuit_probe) {
         out.probed = await this.framework.probeOpenCircuits(healing.oauth_max_per_tick)
-          .catch(loggedFallback('self-healing:recordHealth', 0));
+          .catch(loggedFallback('self-healing:probeOpenCircuits', 0));
       }
       if (healing.dlq_auto_replay) {
         const n = await this.jobDoor<number>('outbound_send',
@@ -355,7 +355,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       return out;
     } catch (e) {
       await this.runs.finish(run, 'failed', 0,
-        e instanceof Error ? e.message.slice(0, 300) : 'self-healing failed', out).catch(loggedFallback('self-healing:slice', undefined));
+        e instanceof Error ? e.message.slice(0, 300) : 'self-healing failed', out).catch(loggedFallback('self-healing:finishRun', undefined));
       throw e;
     }
   }
@@ -373,7 +373,7 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
       Prisma.sql`SELECT intfw_connections_job_json(false, 500) AS j`).then((j) => j.items);
     const dead = await this.doorSvc.clientRows<{ n: number }>(
       Prisma.sql`SELECT count(*)::int AS n FROM outbound_deliveries WHERE status = 'dead'`)
-      .then((r) => Number(r[0]?.n ?? 0)).catch(loggedFallback('self-healing:count', 0));
+      .then((r) => Number(r[0]?.n ?? 0)).catch(loggedFallback('self-healing:deadDeliveriesCount', 0));
     for (const c of rows) {
       const state = healthState({
         enabled: c.enabled, deadLetters: dead, lastTestStatus: c.last_test_status,

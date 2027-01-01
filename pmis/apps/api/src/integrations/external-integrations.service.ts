@@ -3107,7 +3107,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       && body.refresh_token !== env.refresh_token) {
       const rotated = JSON.stringify({ client_secret: env.client_secret, refresh_token: body.refresh_token });
       const enc = makeVault(this.config.fileEnc, this.encKey()).encrypt('google_meet', rotated);
-      const cur = await this.setting('google_meet').catch(loggedFallback('external-integrations:setting', null));
+      const cur = await this.setting('google_meet').catch(loggedFallback('external-integrations:googleMeetSetting', null));
       if (cur) {
         await this.door(Prisma.sql`SELECT ext_setting_save(${'google_meet'}::text,
           ${cur.enabled}::boolean, ${JSON.stringify(cur.config)}::jsonb, ${enc}::text,
@@ -4291,7 +4291,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (Object.keys(unfurls).length > 0) {
         await this.slackCall(config, env, 'chat.unfurl', { channel: inner.channel, ts: inner.message_ts, unfurls })
-          .catch(loggedFallback('external-integrations:slack_event_inbound', undefined));
+          .catch(loggedFallback('external-integrations:slackUnfurl', undefined));
       }
     }
     // Threaded bot reply (Settings: thread_replies_enabled, off by default): an app
@@ -4307,7 +4307,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         ? config.thread_reply_text : 'Received and recorded.';
       const reply = await this.slackCall(config, env, 'chat.postMessage', {
         channel: inner.channel, thread_ts: threadTs, text,
-      }).catch(loggedFallback('external-integrations:slackCall', null));
+      }).catch(loggedFallback('external-integrations:slackPostMessage', null));
       return { ...recorded, thread_reply: reply?.ok === true,
         ...(reply?.ok === true && typeof reply.data.ts === 'string' ? { thread_reply_ts: reply.data.ts } : {}) };
     }
@@ -4348,7 +4348,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ response_type: 'ephemeral', text: 'Captured in the channel chat log.' }),
         signal: AbortSignal.timeout(10_000), redirect: 'error',
-      }).catch(loggedFallback('external-integrations:slack_event_inbound', undefined));
+      }).catch(loggedFallback('external-integrations:slackEphemeralResponse', undefined));
     }
     return { ok: true, duplicate: recorded.duplicate === true };
   }

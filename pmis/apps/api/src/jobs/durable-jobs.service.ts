@@ -411,7 +411,7 @@ export class DurableJobsService implements OnApplicationBootstrap, OnModuleDestr
           let pass = await this.processOnce();
           while (this.running && pass.claimed > 0) pass = await this.processOnce();
         }
-      })().catch(loggedFallback('durable-jobs:processOnce', undefined)).finally(() => {
+      })().catch(loggedFallback('durable-jobs:drainLoop', undefined)).finally(() => {
         this.inFlight = null;
         this.schedule(tick);
       });

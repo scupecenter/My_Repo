@@ -394,7 +394,7 @@ export class PmoExportsService extends ExportJobService {
     try {
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'running', 0, NULL, NULL, NULL, NULL)`));
       const result = await this.inContext(auth, async () => {
-        settings = await this.getSettings().catch(loggedFallback('pmo-exports:doc_job_update', null));
+        settings = await this.getSettings().catch(loggedFallback('pmo-exports:getSettings', null));
         notifyOnDone = settings?.notify_on_done ?? false;
         const rowCap = settings?.site_row_cap ?? 1500;
         if (scope.export_kind === 'bulk') {
@@ -416,14 +416,14 @@ export class PmoExportsService extends ExportJobService {
       await this.inContext(auth, () => this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('pmo_export.done', 'pmo_export', ${id}::text, NULL,
         ${JSON.stringify({ ...result.audit, size_bytes: size })}::jsonb, NULL)`));
       if (scope.export_kind === 'bulk' && notifyOnDone) {
-        await this.inContext(auth, () => this.notifyOwner(auth, id, `PMO bulk export (${result.count} packages)`, true, result.count, null)).catch(loggedFallback('pmo-exports:log_audit_write', undefined));
+        await this.inContext(auth, () => this.notifyOwner(auth, id, `PMO bulk export (${result.count} packages)`, true, result.count, null)).catch(loggedFallback('pmo-exports:notifyOwner', undefined));
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(loggedFallback('pmo-exports:doc_job_update', undefined));
       if (scope.export_kind === 'bulk' && notifyOnDone) {
-        await this.inContext(auth, () => this.notifyOwner(auth, id, 'PMO bulk export', false, 0, msg)).catch(loggedFallback('pmo-exports:doc_job_update', undefined));
+        await this.inContext(auth, () => this.notifyOwner(auth, id, 'PMO bulk export', false, 0, msg)).catch(loggedFallback('pmo-exports:notifyOwner', undefined));
       }
       await this.syslog.write('error', 'pmo export failed', { job_id: id, error: msg });
     } finally {

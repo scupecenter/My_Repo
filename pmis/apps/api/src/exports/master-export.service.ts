@@ -463,7 +463,7 @@ export class MasterExportService extends ExportJobService {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
       if (key) await this.storage.store.remove(key).catch(() => undefined);
       await this.inContext(auth, () => this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'failed', NULL, NULL, NULL, NULL, ${msg.slice(0, 300)}::text)`)).catch(loggedFallback('master-export:doc_job_update', undefined));
-      if (notify && notify.mail !== false) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(loggedFallback('master-export:doc_job_update', undefined));
+      if (notify && notify.mail !== false) await this.inContext(auth, () => this.notifyOwner(auth, id, notify.name, false, 0, msg)).catch(loggedFallback('master-export:notifyOwner', undefined));
       await this.syslog.write('error', 'master export failed', { job_id: id, error: msg });
     } finally {
       await fs.rm(tmp, { force: true }).catch(() => undefined);

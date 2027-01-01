@@ -443,7 +443,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async sealUnlockMode(record: SealVaultRecord | null): Promise<SealUnlockMode> {
-    const v = await this.setting('trust.seal_unlock_mode').catch(loggedFallback('trust-conditional:setting', undefined));
+    const v = await this.setting('trust.seal_unlock_mode').catch(loggedFallback('trust-conditional:sealUnlockModeSetting', undefined));
     const raw = typeof v === 'string' ? v : (v as { mode?: unknown } | undefined)?.mode;
     if (raw === 'host_key' || raw === 'kms' || raw === 'passphrase') return raw;
     return record?.unlock_mode ?? 'host_key';
@@ -567,7 +567,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
       SELECT trust_secret_save('seal_vault'::text, ${JSON.stringify(record)}::text, false) AS j`);
     // ARC-06: the chosen unlock mode is the trust.seal_unlock_mode setting
     // (declared in 999843), so every process reads the same choice.
-    await this.writeSetting('trust.seal_unlock_mode', { mode: b.unlock_mode }, b.reason).catch(loggedFallback('trust-conditional:trust_secret_save', undefined));
+    await this.writeSetting('trust.seal_unlock_mode', { mode: b.unlock_mode }, b.reason).catch(loggedFallback('trust-conditional:writeSealUnlockMode', undefined));
     this.unlockedSealKey = sealKey;
     this.installVaultFileKey(sealKey);
     noteSealVaultState({ configured: true, unlocked: true, unlock_mode: b.unlock_mode });
@@ -905,7 +905,7 @@ export class TrustConditionalService implements OnModuleInit, OnModuleDestroy {
     // the client facts with secret_ok only.
     const rows = await this.db.queryRows<{ id: string; scopes: string[]; quota_per_minute: number; revoked_at: Date | null; secret_ok: boolean }[]>(Prisma.sql`
       SELECT id::text AS id, scopes, quota_per_minute, revoked_at, secret_ok
-      FROM trust_oauth_client_verify(${b.client_id}::uuid, ${hashSecret(b.client_secret)})`).catch(loggedFallback('trust-conditional:setting', []));
+      FROM trust_oauth_client_verify(${b.client_id}::uuid, ${hashSecret(b.client_secret)})`).catch(loggedFallback('trust-conditional:trust_oauth_client_verify', []));
     const c = rows[0];
     const verdict = checkVerifiedSvcClient(cfg,
       c ? { id: c.id, scopes: c.scopes, quota_per_minute: c.quota_per_minute, revoked_at: c.revoked_at?.toISOString() ?? null, secret_ok: c.secret_ok } : null,

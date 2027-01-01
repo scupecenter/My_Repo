@@ -86,7 +86,7 @@ export class PmoPredictiveService {
     // or for a GLOBAL admin.settings editor (the save/act door test: a
     // region-restricted delegation is refused there and reads no wider here).
     const towerInScope = inScope || await this.one<boolean>(Prisma.sql`SELECT (app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")
-      AND app_actor_region_filter('admin.settings', 'edit'::"PermissionAction") IS NULL) AS result`).catch(loggedFallback('pmo-predictive:pmo_evm_portfolio_spi', false));
+      AND app_actor_region_filter('admin.settings', 'edit'::"PermissionAction") IS NULL) AS result`).catch(loggedFallback('pmo-predictive:towerInScope', false));
     return { forecast: forecastExposure(points, cfg.forecast_weeks, { warn_slope_pct: Number(cfg.warn_slope_pct ?? 5), critical_slope_pct: Number(cfg.critical_slope_pct ?? 15) }), points,
       health: portfolioHealth({
         // No EV/PV (earned/planned value) reading exists in the scoped

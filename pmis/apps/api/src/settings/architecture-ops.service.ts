@@ -92,7 +92,7 @@ export class ArchitectureOpsService extends TickingJobService {
     void this.cachePoll().catch(loggedFallback('architecture-ops:cachePoll', undefined));
     if (this.config.jobsEnabled && this.tickCount % 2 === 0) {
       void this.door.rows(Prisma.sql`SELECT plc_governance_dispatch(100) AS r`).catch(loggedFallback('architecture-ops:plc_governance_dispatch', []));
-      void this.siemDrain().catch(loggedFallback('architecture-ops:plc_governance_dispatch', undefined));
+      void this.siemDrain().catch(loggedFallback('architecture-ops:siemDrain', undefined));
     }
   }
 
@@ -283,7 +283,7 @@ export class ArchitectureOpsService extends TickingJobService {
         const pseudo = pseudonymFor(createHmac('sha256', 'dsar').update(String(req.subject_user_id)).digest('hex'));
         await this.door.rows(Prisma.sql`
           UPDATE users SET email = ${pseudo}, full_name = 'Anonymised subject'
-           WHERE id = ${String(req.subject_user_id)}::uuid`).catch(loggedFallback('architecture-ops:dsrList', []));
+           WHERE id = ${String(req.subject_user_id)}::uuid`).catch(loggedFallback('architecture-ops:dsrAnonymise', []));
       }
       exportSha = createHash('sha256').update(JSON.stringify(req ?? { id })).digest('hex');
     }
