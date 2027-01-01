@@ -85,5 +85,11 @@ describe('CORE-07 settings save door', () => {
     expect(ci).toBeTruthy();
     expect(ci.schema).toBeTruthy();
     expect(Object.keys(ci.schema).length).toBeGreaterThan(0);
+    const bad = (await db.query(
+      `SELECT settings_schema_check('ci.gates',$1::jsonb) AS e`,
+      [JSON.stringify({ enabled: 'banana', required_contexts: 8, first_install_gates: [] })])).rows[0].e;
+    expect(bad).toBeTruthy();
+    const firstBad = Array.isArray(bad) ? bad[0] : bad;
+    expect(String(firstBad.path ?? firstBad.pointer ?? '')).toContain('/value');
   });
 });
