@@ -106,7 +106,7 @@ export const reportsHandlers = [
   http.put(`${B}/settings/reports/company-contacts`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (request.headers.get('If-Match') !== `"${SW.version}"`) return problem(412, 'precondition_failed', 'Stale');
-    const b = (await request.json().catch(() => ({}))) as { enabled?: boolean; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { enabled?: boolean; reason?: string };
     if (typeof b.enabled !== 'boolean' || !b.reason || b.reason.trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'required' }] });
     Object.assign(SW, { enabled: b.enabled, version: SW.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(swBody(), { headers: { ETag: `"${SW.version}"` } });
@@ -117,7 +117,7 @@ export const reportsHandlers = [
     if (!SW.enabled) return problem(403, 'action_forbidden', 'Sending to company contacts is switched off (Settings > Data > Reports).');
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as ReportSendContactsInput;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as ReportSendContactsInput;
     if (!b.contact_ids?.length) return problem(422, 'validation_failed', 'Pick 1 to 20 contacts.');
     const now = new Date().toISOString();
     const id = `00000000-0000-4000-8000-${String(DELIVERIES.length + 1).padStart(12, '0')}`;
