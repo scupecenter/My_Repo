@@ -720,13 +720,13 @@ describe("receipts, reservations, posting and returns", () => {
   it("an adjustment cannot take more than is available; a serial-tracked item cannot be adjusted down", async () => {
     const s = await stock(tower.id);
     const down = await move({
-      ...doc("adj", { reason: "Stocktake shortage" }),
+      ...doc("adj", { reason: "Other", remark: "Stocktake shortage" }),
       lines: [{ item_id: tower.id, qty: -(s.available + 1) }],
     });
     expect(down.status).toBe(422);
     expect(down.body.code).toBe("insufficient_stock");
     const ok = await move({
-      ...doc("adj", { reason: "Stocktake shortage" }),
+      ...doc("adj", { reason: "Other", remark: "Stocktake shortage" }),
       lines: [{ item_id: tower.id, qty: -1 }],
     });
     expect(ok.status).toBe(201);
@@ -737,7 +737,7 @@ describe("receipts, reservations, posting and returns", () => {
     });
     expect(zero.status).toBe(422);
     const tracked = await move({
-      ...doc("adj", { reason: "Stocktake shortage" }),
+      ...doc("adj", { reason: "Other", remark: "Stocktake shortage" }),
       lines: [{ item_id: trk.id, qty: -1 }],
     });
     expect(tracked.body.errors[0]).toMatchObject({ code: "serial_adjustment" });
@@ -769,6 +769,14 @@ describe("receipts, reservations, posting and returns", () => {
     });
     expect(noReason.status).toBe(422);
     expect(JSON.stringify(noReason.body)).toContain("negative adjustment needs a reason");
+    // The register Reason field is a list (025_warehouse): a free-text reason
+    // is refused by register validation; the detail belongs in the remark.
+    const freeReason = await move({
+      ...doc("adj", { reason: "Stocktake shortage" }),
+      lines: [{ item_id: tower.id, qty: -1 }],
+    });
+    expect(freeReason.status).toBe(422);
+    expect(freeReason.body.code).toBe("validation_failed");
     // Direct table write (no API, no wh_create_movement): the sign guard
     // trigger binds every writer, so a negative issue line cannot land.
     const issue = await db.query(

@@ -210,8 +210,9 @@ const movementInput = z
   // may carry a negative quantity (a shortage direction); every other
   // document (DN/RN/PL/OPEN) must be above zero, and zero is refused for
   // all types by the line schema. A negative adjustment additionally needs
-  // a stated reason (min 3 chars), which is stored on the register record
-  // and audited with the document approval like every warehouse document.
+  // a stated reason from the register Reason list (025_warehouse; the
+  // detail goes in the remark), stored on the register record and audited
+  // with the document approval like every warehouse document.
   .superRefine((b, ctx) => {
     b.lines.forEach((l, i) => {
       if (b.record_type !== "adj" && l.qty < 0)
@@ -230,7 +231,7 @@ const movementInput = z
       ctx.addIssue({
         code: "custom",
         path: ["reason"],
-        message: "A negative adjustment needs a reason of at least 3 characters.",
+        message: "A negative adjustment needs a reason from the Reason list (at least 3 characters); put the detail in the remark.",
       });
   });
 // Q270 (migration 0067): a quarantine exit takes quarantined stock out again. repaired = back to the available stock (ADJ), written_off = gone (ADJ),

@@ -51052,7 +51052,7 @@ paths:
         A pending DN (or negative ADJ) reserves its stock, which cannot be issued twice (422 `insufficient_stock`); an RN cannot return more than the site holds
         (DN minus RN). The stock, the serials and the site quantity post on the final approval. A serial-tracked item on a PL, DN or RN line needs one serial per unit.
         Duplicate Doc No. answers 409.
-        V14-05 sign rule: only an ADJ line may be negative (shortage direction, reason of at least 3 characters required, L2 approval and stock reservation apply); DN/RN/PL/OPEN lines must be above zero and zero is refused for every type, at the API door and by the wh_movement_line_sign_guard database trigger. Arabic: لا يجوز أن تكون الكمية سالبة إلا في مستند تعديل (ADJ) مع سبب لا يقل عن 3 أحرف واعتماد المستوى الثاني؛ وبقية المستندات كميتها فوق الصفر والصفر مرفوض دائمًا.
+        V14-05 sign rule: only an ADJ line may be negative (shortage direction, a reason from the register Reason list is required with the detail in the remark, L2 approval and stock reservation apply); DN/RN/PL/OPEN lines must be above zero and zero is refused for every type, at the API door and by the wh_movement_line_sign_guard check folded into the a_reg_backstop database trigger. Arabic: لا يجوز أن تكون الكمية سالبة إلا في مستند تعديل (ADJ) مع سبب من قائمة الأسباب وملاحظة بالتفصيل واعتماد المستوى الثاني؛ وبقية المستندات كميتها فوق الصفر والصفر مرفوض دائمًا.
       x-db-path: wh_create_movement
       parameters:
       - {$ref: '#/components/parameters/IdempotencyKey'}
