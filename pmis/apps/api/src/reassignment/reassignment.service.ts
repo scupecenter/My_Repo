@@ -4,12 +4,12 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
 import { mapDbError } from '../common/db-errors';
-import { IdempotencyService } from '../common/idempotency.service';
+import { IdempotencyService } from '../db/idempotency.service';
 import { ProblemException, problems } from '../common/problem';
 import { oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
-import { TaskSummaryDto, TaskViewService, UserRefDto, accountStatus, taskSelect } from '../workflow/task-view.service';
+import { TaskSummaryDto, TaskViewService, UserRefDto, accountStatus, taskSelect } from '../documents/task-view.service';
 import { AbsenceDto, AbsenceRow, AbsencesService } from './absences.service';
 
 const CAUSES = ['holder_deactivated', 'absent', 'idle'] as const;

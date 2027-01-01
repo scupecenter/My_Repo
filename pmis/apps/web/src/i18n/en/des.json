@@ -1,0 +1,8 @@
+{
+  "des": {
+    "title": "Dashboard empty state",
+    "note": "How the dashboard says that nothing is there. Both options are off by default. Saved with a reason and recorded in the settings history.",
+    "na_label": "Show \"n/a\" for a figure that is not available (so it is never read as 0)",
+    "empty_actions": "When the filters leave no sites, say so and offer Clear filters"
+  }
+}

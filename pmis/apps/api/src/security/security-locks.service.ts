@@ -24,7 +24,7 @@ export interface SecurityLocksDto {
 }
 
 export type LockKey = 'block_public_sharing' | 'disable_export';
-export const SHARING_LOCKED_DETAIL = 'Public sharing is switched off by a System Admin (Settings > Security > Lock keys).';
+const SHARING_LOCKED_DETAIL = 'Public sharing is switched off by a System Admin (Settings > Security > Lock keys).';
 
 /**
  * Admin lock keys (migration 0290, setting security.locks): block public sharing, disable export. Both are off until a System Admin turns one on. Every signed-in user reads

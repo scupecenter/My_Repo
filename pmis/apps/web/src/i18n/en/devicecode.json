@@ -1,0 +1,9 @@
+{
+  "devicecode": {
+    "title": "Check it is you",
+    "body": "This browser is new for your account. We sent a 6-digit code to your email. Enter it to finish signing in.",
+    "label": "Code from your email",
+    "hint": "6 digits. It works once and expires soon.",
+    "wrong": "The code is not correct. Check your email and try again."
+  }
+}
