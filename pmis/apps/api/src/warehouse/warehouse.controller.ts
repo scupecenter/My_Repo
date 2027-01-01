@@ -83,6 +83,31 @@ export class WarehouseController {
     return r;
   }
 
+  // Contract 0.15.1540: stores of a region (configuration).
+  @Get("stores")
+  stores(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.cfg.listStores(auth, q);
+  }
+
+  @Post("stores")
+  async createStore(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.cfg.saveStore(null, undefined, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
+  @Put("stores/:storeId")
+  async putStore(
+    @Param("storeId") storeId: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.cfg.saveStore(storeId, ifMatch, body);
+    res.setHeader("ETag", etagHeader(r.version));
+    return r;
+  }
+
   // Contract 0.15.1541: suppliers of an item (a preferred one and a list).
   @Get("items/:itemId/suppliers")
   itemSuppliers(@Param("itemId") itemId: string) {
@@ -253,7 +278,7 @@ export class WarehouseController {
     return this.wh.deleteItem(auth, id, ifMatch, reason);
   }
 
-  // 9488: the valuation switch and the serial lookup.
+  // 1497: the valuation switch and the serial lookup.
   @Get("valuation")
   async valuation(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     const r = await this.wh.getValuation(auth);
@@ -347,6 +372,12 @@ export class WarehouseController {
     const r = await this.wh.getMovement(auth, id);
     res.setHeader("ETag", etagHeader(r.version as number));
     return r;
+  }
+
+  // Contract 0.15.1595: read-only pick list of a movement.
+  @Get("movements/:id/pick-list")
+  pickList(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.wh.pickList(auth, id);
   }
 
   @Post("movements/:id/cancel")

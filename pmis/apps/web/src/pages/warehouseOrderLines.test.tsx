@@ -9,7 +9,7 @@ import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { Warehouse } from './Warehouse';
 
-/** 9489 (RULE-59): the Receive dialog names an approved order and starts a receipt line with the order's unit cost (editable);
+/** 1630 (RULE-59): the Receive dialog names an approved order and starts a receipt line with the order's unit cost (editable);
  * the order lines are listed and replaced through GET / PUT /registers/procurement/{id}/lines. */
 const ORDER = 'a0000000-0000-4000-8000-000000000001'; // PR-2026-014 (approved, active)
 const ANT = 'b0000000-0000-4000-8000-000000000001'; // ANT-900
@@ -53,7 +53,7 @@ describe('Warehouse receive with a Procurement order (RULE-59)', () => {
 
   it('sends the named order on the receipt', async () => {
     await signIn('pm');
-    let posted: Record<string, unknown> | null = null;
+    let posted = null as Record<string, unknown> | null;
     server.use(http.post(`${API_BASE}/warehouse/movements`, async ({ request }) => {
       posted = (await request.json()) as Record<string, unknown>;
       return HttpResponse.json({ id: 'm1', doc_no: 'PL-WH-2026-0099', record_type: 'pl', kind: 'receipt', status: 'pending', lines: [] }, { status: 201 });

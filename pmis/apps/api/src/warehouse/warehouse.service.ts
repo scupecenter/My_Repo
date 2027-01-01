@@ -610,7 +610,7 @@ export class WarehouseService {
       WHERE ${Prisma.join(conds, " AND ")} ORDER BY i.item_code COLLATE "C" LIMIT ${limit + 1}`);
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    // 9488: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
+    // 1497: with the valuation on, each item carries its average unit cost and its stock value (null when no costed receipt); the central stock has a total
     const val = await valuationState(this.db);
     const costs = val.enabled && !site ? await averageCosts(this.db, page.map((r) => r.item_id)) : new Map<string, number>();
     const totals = val.enabled && !site ? await stockValueTotals(this.db) : null;
@@ -629,7 +629,7 @@ export class WarehouseService {
     };
   }
 
-  // ------------------------------------------------------------------ valuation (9488)
+  // ------------------------------------------------------------------ valuation (1497)
   /** GET /warehouse/valuation: whether unit costs and the stock value are on (any user of the Warehouse module). */
   async getValuation(auth: AuthContext): Promise<ValuationState> {
     await this.access.requireModuleView(auth, "warehouse");
@@ -651,7 +651,7 @@ export class WarehouseService {
     );
   }
 
-  // ------------------------------------------------------------------ serial lookup (9488)
+  // ------------------------------------------------------------------ serial lookup (1497)
   /**
    * GET /warehouse/serials/{serial}: one serial with its status, its per-serial history (every non-cancelled document that names it, from the movement lines
    * themselves: no second history table) and the Tools & Equipment record with the same serial number, when the caller may see that register.
@@ -948,6 +948,31 @@ export class WarehouseService {
       JOIN warehouse_items w ON w.id = s.item_id LEFT JOIN wh_stores st ON st.id = s.store_id
       ORDER BY w.item_code, st.code NULLS FIRST LIMIT 1000`);
     return { items };
+  }
+
+  /**
+   * 1595: GET /warehouse/movements/{id}/pick-list - read-only. The lines of an issue (or an adjustment that takes stock out) in walking order: by the bin text of the item
+   * (bins on, warehouse_item_bins, the stores the caller may see), items without a bin last. Writes nothing.
+   */
+  async pickList(auth: AuthContext, rawId: string): Promise<Record<string, unknown>> {
+    const regs = await this.access.requireRegions("warehouse", "view");
+    void auth;
+    if (!uuidSchema.safeParse(rawId).success) throw problems.notFound("The movement does not exist or is not visible to you.");
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      SELECT m.id::text AS movement_id, m.record_type, m.kind, m.status, m.site_id::text AS site_id, s.site_code, m.store_id::text AS store_id, st.code AS store_code,
+        (SELECT r.data ->> 'doc_no' FROM register_records r WHERE r.entity_id = m.entity_id ORDER BY r.version_no DESC LIMIT 1) AS doc_no,
+        public.wh_bins_enabled() AS bins_enabled,
+        coalesce((SELECT jsonb_agg(x ORDER BY x.sort_bin NULLS LAST, x.item_code) FROM (
+          SELECT w.item_code, w.name AS description, w.unit AS uom, l.qty::float8 AS qty, l.item_id::text AS item_id,
+            (SELECT min(b.bin_location) FROM public.warehouse_item_bins b WHERE b.item_id = l.item_id AND public.wh_bins_enabled()) AS sort_bin,
+            CASE WHEN public.wh_bins_enabled() THEN coalesce((SELECT jsonb_agg(jsonb_build_object('site_code', bs.site_code, 'bin_location', b.bin_location) ORDER BY bs.site_code)
+              FROM public.warehouse_item_bins b JOIN public.sites bs ON bs.id = b.site_id WHERE b.item_id = l.item_id), '[]'::jsonb) ELSE '[]'::jsonb END AS bins
+          FROM wh_movement_lines l JOIN warehouse_items w ON w.id = l.item_id
+          WHERE l.movement_id = m.id AND (m.kind = 'issue' OR l.qty < 0)) x), '[]'::jsonb) AS lines
+      FROM wh_movements m LEFT JOIN sites s ON s.id = m.site_id LEFT JOIN wh_stores st ON st.id = m.store_id
+      WHERE m.id = ${rawId}::uuid AND ${this.visible(regs)}`);
+    if (!rows[0]) throw problems.notFound("The movement does not exist or is not visible to you.");
+    return rows[0];
   }
 
   async createMovement(
