@@ -1,32 +1,32 @@
-# arc20-order: 2680
+# arc20-order: 2681
   /finance/assets:
     get:
       operationId: listFixedAssets
       summary: FEAT-18 books, classes, capitalisations with net book value, runs, accruals, periods and mode
       responses:
         '200': { description: Fixed asset register and KPI. }
-# arc20-order: 2681
+# arc20-order: 2682
   /finance/assets/books:
     post:
       operationId: saveFaBook
       summary: FEAT-18 create or update a depreciation book
       responses:
         '200': { description: Saved book. }
-# arc20-order: 2682
+# arc20-order: 2683
   /finance/assets/classes:
     post:
       operationId: saveAssetClass
       summary: FEAT-18 asset class with life, method, salvage and GL accounts
       responses:
         '200': { description: Saved class. }
-# arc20-order: 2683
+# arc20-order: 2684
   /finance/assets/capitalise:
     post:
       operationId: capitaliseAsset
       summary: FEAT-18 capitalise an asset from typed cost or ledger source lines (On-Air/PAC/manual)
       responses:
         '200': { description: Capitalisation record. }
-# arc20-order: 2684
+# arc20-order: 2685
   /finance/assets/depreciation-runs:
     post:
       operationId: createDepreciationRun
@@ -34,7 +34,7 @@
       responses:
         '200': { description: Draft run with lines and journal. }
         '422': { description: Period closed or run already exists for the period. }
-# arc20-order: 2685
+# arc20-order: 2686
   /finance/assets/depreciation-runs/{id}/post:
     post:
       operationId: postDepreciationRun
@@ -43,7 +43,7 @@
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Posted or exported run. }
-# arc20-order: 2686
+# arc20-order: 2687
   /finance/assets/capitalisations/{id}/dispose:
     post:
       operationId: disposeAsset
@@ -52,14 +52,14 @@
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Disposed capitalisation with gain/loss. }
-# arc20-order: 2687
+# arc20-order: 2688
   /finance/accruals/propose:
     post:
       operationId: proposeAccrual
       summary: FEAT-18 propose an accrual from accepted work minus invoices
       responses:
         '200': { description: Proposed accrual. }
-# arc20-order: 2688
+# arc20-order: 2689
   /finance/accruals/{id}/approve:
     post:
       operationId: approveAccrual
@@ -68,7 +68,7 @@
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Approved accrual. }
-# arc20-order: 2689
+# arc20-order: 2690
   /finance/accruals/{id}/reverse:
     post:
       operationId: reverseAccrual
@@ -77,7 +77,7 @@
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Reversed accrual. }
-# arc20-order: 2690
+# arc20-order: 2691
   /finance/periods/close:
     post:
       operationId: closeFaPeriod
