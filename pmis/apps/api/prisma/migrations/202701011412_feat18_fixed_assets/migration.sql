@@ -1,10 +1,10 @@
--- 202701011204_feat18_fixed_assets (FEAT-18): fixed asset accounting: work in progress,
+-- 202701011412_feat18_fixed_assets (FEAT-18): fixed asset accounting: work in progress,
 -- capitalisation, depreciation and accruals. Two modes from Settings
 -- (owner decision 2026-12-31): finance.fixed_assets mode erp_feed (the
 -- default: this system feeds the ERP journal) or system (this system is
 -- the book of record and posts depreciation runs). Closed periods refuse
 -- changes; a run cannot be posted twice.
--- Mirror: db/sql/202701011204_feat18_fixed_assets.sql (byte-identical).
+-- Mirror: db/sql/202701011412_feat18_fixed_assets.sql (byte-identical).
 -- Renamed from 202701010104_feat18_fixed_assets: content changed after a push under the old name
 -- (ARC-05 checksum guard). Re-application after the old name converges:
 -- policies are dropped and recreated, stale grants revoked, functions
@@ -765,3 +765,57 @@ BEGIN
   END LOOP;
 END $$;
 
+
+-- Project isolation (9432 pattern): restrictive policy on every new
+-- RLS table with a uuid site_id, so multi-project isolation narrows
+-- these rows exactly like the tables 9432 covered.
+DO $$ BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'fa_capitalisations' AND policyname = 'project_isolation') THEN
+    CREATE POLICY project_isolation ON public.fa_capitalisations AS RESTRICTIVE FOR ALL
+      USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
+      WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'fin_accruals' AND policyname = 'project_isolation') THEN
+    CREATE POLICY project_isolation ON public.fin_accruals AS RESTRICTIVE FOR ALL
+      USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
+      WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
+  END IF;
+END $$;
+
+-- Data-reset classification (cat_reset_table rows + reset-role rights;
+-- mirrored in docs/ops/data-reset.md). Keep/log only: data_reset_core
+-- still reads its delete order from stored text, so a delete row here
+-- would need a catalogue-patch exception; these records are kept by a
+-- reset until the core reads delete order from cat_reset_table.
+DO $$
+BEGIN
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('fa_books', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-18 fixed-asset book: financial configuration, kept by a reset.');
+    PERFORM public.cat_reset_table_upsert('asset_classes', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-18 asset class: financial configuration, kept by a reset.');
+    PERFORM public.cat_reset_table_upsert('fa_periods', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-18 accounting period: financial record, kept by a reset.');
+    PERFORM public.cat_reset_table_upsert('fa_capitalisations', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-18 capitalisation ledger: financial record, kept by a reset.');
+    PERFORM public.cat_reset_table_upsert('fa_depreciation_runs', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-18 depreciation run: financial record, kept by a reset.');
+    PERFORM public.cat_reset_table_upsert('fa_depreciation_lines', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-18 depreciation line: financial record, kept by a reset.');
+    PERFORM public.cat_reset_table_upsert('fin_accruals', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-18 accrual record: financial record, kept by a reset.');
+  END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.fa_books TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.asset_classes TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.fa_periods TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.fa_capitalisations TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.fa_depreciation_runs TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.fa_depreciation_lines TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.fin_accruals TO sham_reset_owner'; END IF; END $$;
