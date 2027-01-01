@@ -46,6 +46,11 @@ describe('CORE-06 activation packs', () => {
       const val = (await db.query(`SELECT value FROM settings WHERE key='ehs.ptw'`)).rows[0].value;
       expect(val.enabled).toBe(true);
       expect(val.rules).toEqual([{ id: 'r1' }]);
+      // Required fields missing from the stored value come from the
+      // registry default, so schema validation passes (ehs.ptw requires
+      // require_separation and max_validity_days).
+      expect(val.require_separation).toBe(true);
+      expect(val.max_validity_days).toBe(7);
       const audits = (await db.query(
         `SELECT count(*)::int AS n FROM audit_log WHERE action='setting_update' AND entity_id='ehs.ptw'`)).rows[0].n;
       expect(audits).toBeGreaterThanOrEqual(1);

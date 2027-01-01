@@ -1,7 +1,8 @@
 -- CORE-06 (202612312000): activation packs actually activate the product.
--- Apply merges target patches into the current value (deep merge, other
--- fields kept) and writes every key through admin_save_setting with the
--- owner-door transaction flag, so schema validation, step-up, one audit
+-- Apply merges target patches over the registry default and then the
+-- current value (deep merge, other fields kept, declared required
+-- fields always present even when the stored value predates them) and
+-- writes every key through admin_save_setting with the owner-door transaction flag, so schema validation, step-up, one audit
 -- row per key and the settings_changed event all fire. Undo refuses when
 -- a value changed since apply. Every shipped-off key (default false or
 -- object with enabled=false) is assigned to a pack or listed manual with
@@ -150,7 +151,16 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'key',i.setting_key,
       'current',(SELECT value FROM public.settings WHERE key=i.setting_key),
-      'target',public.jsonb_deep_merge(coalesce((SELECT value FROM public.settings WHERE key=i.setting_key),'{}'::jsonb), i.target_value),
+      'target',public.jsonb_deep_merge(
+        CASE WHEN jsonb_typeof(coalesce((SELECT value FROM public.settings WHERE key=i.setting_key),'{}'::jsonb))='object'
+             THEN public.jsonb_deep_merge(
+               coalesce((SELECT default_value FROM public.settings_registry WHERE key=i.setting_key),'{}'::jsonb),
+               coalesce((SELECT value FROM public.settings WHERE key=i.setting_key),'{}'::jsonb))
+             WHEN jsonb_typeof(coalesce((SELECT default_value FROM public.settings_registry WHERE key=i.setting_key),'{}'::jsonb))='object'
+             THEN (SELECT default_value FROM public.settings_registry WHERE key=i.setting_key)
+             ELSE coalesce((SELECT value FROM public.settings WHERE key=i.setting_key),
+                           (SELECT default_value FROM public.settings_registry WHERE key=i.setting_key),'{}'::jsonb) END,
+        i.target_value),
       'registered',EXISTS (SELECT 1 FROM public.settings_registry WHERE key=i.setting_key),
       'check',public.setting_activation_check(i.setting_key)) ORDER BY i.sort_order),'[]'::jsonb)
     INTO items FROM public.activation_pack_items i WHERE i.pack_code=p_pack;
@@ -162,14 +172,14 @@ END $$;
 CREATE OR REPLACE FUNCTION public.activation_pack_apply(p_pack text,p_reason text,p_override_reason text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE i record; prev jsonb:='{}'::jsonb; applied jsonb:='{}'::jsonb; skipped jsonb:='[]'::jsonb;
-  chk jsonb; run_id uuid; cur jsonb; merged jsonb; owner text;
+  chk jsonb; run_id uuid; cur jsonb; merged jsonb; owner text; deflt jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings',true);
   IF length(btrim(coalesce(p_reason,'')))<3 THEN RAISE EXCEPTION 'activation pack: reason required' USING ERRCODE='check_violation'; END IF;
   IF NOT EXISTS (SELECT 1 FROM public.activation_packs WHERE code=p_pack AND is_active) THEN
     RAISE EXCEPTION 'activation pack: unknown pack' USING ERRCODE='check_violation'; END IF;
   FOR i IN SELECT * FROM public.activation_pack_items WHERE pack_code=p_pack ORDER BY sort_order LOOP
-    SELECT owner_door INTO owner FROM public.settings_registry WHERE key=i.setting_key;
+    SELECT owner_door, default_value INTO owner, deflt FROM public.settings_registry WHERE key=i.setting_key;
     IF NOT FOUND THEN
       skipped := skipped || jsonb_build_object('key',i.setting_key,'reason','not_registered'); CONTINUE;
     END IF;
@@ -179,7 +189,12 @@ BEGIN
     END IF;
     SELECT value INTO cur FROM public.settings WHERE key=i.setting_key;
     prev := prev || jsonb_build_object(i.setting_key,coalesce(cur,'null'::jsonb));
-    merged := public.jsonb_deep_merge(coalesce(cur,'{}'::jsonb), i.target_value);
+    merged := public.jsonb_deep_merge(
+      CASE WHEN jsonb_typeof(coalesce(cur,'{}'::jsonb))='object'
+           THEN public.jsonb_deep_merge(coalesce(deflt,'{}'::jsonb), coalesce(cur,'{}'::jsonb))
+           WHEN jsonb_typeof(coalesce(deflt,'{}'::jsonb))='object' THEN deflt
+           ELSE coalesce(cur,deflt,'{}'::jsonb) END,
+      i.target_value);
     PERFORM set_config('app.settings_owner_door',coalesce(owner,'admin_save_setting'),true);
     PERFORM public.admin_save_setting(i.setting_key,'global',NULL,NULL,NULL,merged,
       btrim(p_reason)||' [activation pack '||p_pack||']',NULL);
@@ -193,7 +208,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.activation_pack_undo(p_run uuid,p_reason text)
 RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE r public.activation_pack_runs%ROWTYPE; k text; v jsonb; cur jsonb; undo_id uuid; owner text;
+DECLARE r public.activation_pack_runs%ROWTYPE; k text; v jsonb; cur jsonb; undo_id uuid; owner text; deflt jsonb; restored jsonb;
 BEGIN
   PERFORM public.calc_require_admin('admin.settings',true);
   IF length(btrim(coalesce(p_reason,'')))<3 THEN RAISE EXCEPTION 'activation pack: reason required' USING ERRCODE='check_violation'; END IF;
@@ -206,12 +221,14 @@ BEGIN
     END IF;
   END LOOP;
   FOR k,v IN SELECT key,value FROM jsonb_each(r.previous_values) LOOP
-    SELECT owner_door INTO owner FROM public.settings_registry WHERE key=k;
+    SELECT owner_door, default_value INTO owner, deflt FROM public.settings_registry WHERE key=k;
     PERFORM set_config('app.settings_owner_door',coalesce(owner,'admin_save_setting'),true);
     IF v='null'::jsonb THEN
       PERFORM public.admin_delete_setting(k,'global',NULL,NULL,NULL,btrim(p_reason)||' [activation pack undo]');
     ELSE
-      PERFORM public.admin_save_setting(k,'global',NULL,NULL,NULL,v,btrim(p_reason)||' [activation pack undo]',NULL);
+      restored := CASE WHEN jsonb_typeof(v)='object'
+                       THEN public.jsonb_deep_merge(coalesce(deflt,'{}'::jsonb), v) ELSE v END;
+      PERFORM public.admin_save_setting(k,'global',NULL,NULL,NULL,restored,btrim(p_reason)||' [activation pack undo]',NULL);
     END IF;
     PERFORM set_config('app.settings_owner_door','',true);
   END LOOP;
