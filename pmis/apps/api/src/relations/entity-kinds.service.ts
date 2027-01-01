@@ -6,7 +6,7 @@ import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 
-/** PATCH /settings/entity-kinds/{kind}: only the name, the Arabic name, the active flag and the order. The table, expressions and module are code. */
+/** PATCH /settings/entity-kinds/{kind}: the name, the Arabic name, the active flag, the order and the closed states. The table, expressions and module are code. */
 export const entityKindPatch = z
   .object({
     reason: z.string().trim().min(3).max(1000),
@@ -14,6 +14,8 @@ export const entityKindPatch = z
     name_ar: z.string().trim().max(100).nullable().optional(),
     is_active: z.boolean().optional(),
     sort_order: z.number().int().min(0).max(99999).optional(),
+    /** LH-9: the states of this kind that count as closed (the open and overdue counts of the entity page). */
+    closed_states: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,40}$/)).max(30).optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length >= 2, { message: "Change at least one field.", path: [] });

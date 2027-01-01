@@ -31,6 +31,12 @@ function Groups({ groups }: { groups: EntityRelatedGroup[] }) {
   );
 }
 
+/** LH-9: opens the page of a record of any kind (/entities/:kind/:id), where everything linked to it is shown. */
+export function OpenEntityPageLink({ kind, id, testid, className = 'btn' }: { kind: string; id: string; testid: string; className?: string }) {
+  const { t } = useTranslation();
+  return <Link className={className} data-testid={testid} to={`/entities/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`}>{t('entityPage.open_page')}</Link>;
+}
+
 export function EntityRelated({ kind, id }: { kind: EntityKind; id: string }) {
   const { t } = useTranslation();
   const q = useEntityRelated(kind, id);
@@ -38,7 +44,10 @@ export function EntityRelated({ kind, id }: { kind: EntityKind; id: string }) {
   if (q.isError || groups.length === 0) return null;
   return (
     <section aria-label={t('related.title')} data-testid={`entity-related-${kind}`} className="my-3 space-y-2 text-sm">
-      <h3 className="font-semibold">{t('related.title')}</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">{t('related.title')}</h3>
+        <OpenEntityPageLink kind={kind} id={id} testid={`entity-page-open-${kind}`} className="text-sm underline" />
+      </div>
       <Groups groups={groups} />
     </section>
   );
@@ -60,6 +69,7 @@ export function EntityRelatedButton({ kind, id, testid }: { kind: EntityKind; id
   return (
     <>
       <button type="button" className="btn" data-testid={testid} onClick={() => setOpen(true)}>{t('related.open')}</button>
+      <OpenEntityPageLink kind={kind} id={id} testid={`${testid}-page`} />
       {open && (
         <FormDialog open wide withReason={false} title={t('related.title')} testid={`${testid}-dialog`} onClose={() => setOpen(false)} onSubmit={() => setOpen(false)} submitLabel={t('common.close')}>
           <EntityRelatedBody kind={kind} id={id} />
