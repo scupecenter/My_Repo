@@ -52,17 +52,20 @@ export function googleDriveConfig(config: Json): GoogleDriveConfig {
 
 /** The sealed envelope; a bare/non-JSON secret is refused, never guessed. */
 export function parseGoogleDriveSecret(secret: string | null): GoogleDriveSecret {
-  if (!secret) return { clientSecret: '', refreshToken: '' };
+  if (!secret || !secret.trim().startsWith('{')) return { clientSecret: '', refreshToken: '' };
+  let j: Json;
   try {
-    const j = JSON.parse(secret) as Json;
-    if (typeof j !== 'object' || j === null || Array.isArray(j)) return { clientSecret: '', refreshToken: '' };
-    return {
-      clientSecret: text(j.client_secret) ?? '',
-      refreshToken: text(j.refresh_token) ?? '',
-    };
-  } catch {
-    return { clientSecret: '', refreshToken: '' };
+    j = JSON.parse(secret) as Json;
+  } catch (e) {
+    // A '{'-led sealed value is an envelope; malformed JSON is surfaced,
+    // never read as "no secret sealed".
+    throw new Error(`google drive sealed secret envelope is not valid JSON: ${e instanceof Error ? e.message : 'parse failed'}`);
   }
+  if (typeof j !== 'object' || j === null || Array.isArray(j)) return { clientSecret: '', refreshToken: '' };
+  return {
+    clientSecret: text(j.client_secret) ?? '',
+    refreshToken: text(j.refresh_token) ?? '',
+  };
 }
 
 /** What Drive activation still needs; empty means the admin only flips the toggle. */

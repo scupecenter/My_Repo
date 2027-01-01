@@ -57,6 +57,9 @@ vi.mock('../src/integrations/pinned-https', async (importOriginal) => {
         return json({ error: 'not found' }, 404);
       }
       // QuickBooks Online.
+      if (url.includes('quickbooks.api.intuit.com') && url.includes('/999999/')) {
+        return json({ error: 'unauthorized' }, 401);
+      }
       if (url.includes('quickbooks.api.intuit.com') && url.includes('/companyinfo/')) {
         return json({ CompanyInfo: { CompanyName: 'Acme', Id: '934123' } });
       }
@@ -98,6 +101,7 @@ import {
   pushNativeErpItems, readAccountingEntity,
 } from '../src/integrations/erp-native-client';
 import { connectorTemplate } from '../src/integrations/framework/connector-templates';
+import { parseErpSecret } from '../src/common/erp-native-providers';
 import { ProtectedStorage, type MetaStore, type ObjectStorage } from '../src/documents/storage.service';
 import { Readable } from 'node:stream';
 
@@ -226,10 +230,31 @@ describe('connectors69 error handling is explicit, never swallowed', () => {
     expect(erpSync).toContain('accountReadError');
     const client = readFileSync(join(root, 'integrations', 'erp-native-client.ts'), 'utf8');
     expect(client).toContain('erp item read failed for');
+    expect(client).toContain('erp item read failed for dynamics');
+    expect(client).toContain('erp item read failed for odoo');
+    expect(client).toContain('erp item read failed for netsuite');
+    expect(client).toContain('read answered ${res?.status');
+    expect(storage).toContain('google drive setting unreadable, refusing to route documents');
+    expect(storage).toContain('google drive setting door missing');
     for (const src of [storage, erpSync, client]) {
       expect(src).not.toMatch(/readAccountingEntity\([^)]*\)\.catch/);
       expect(src).not.toMatch(/this\.meta\.get\(key\)\.catch/);
       expect(src).not.toMatch(/raw\.remove\(key\)\.catch/);
     }
+  });
+
+  it('a refused accounting read throws with the provider status, never null', async () => {
+    const badCfg = erpNativeConfig(
+      { quickbooks_realm_id: '999999', accounting_client_id: 'qb-client', company_code: '999999' }, 'quickbooks');
+    await expect(readAccountingEntity(badCfg, 'account', 1, { secret: sealed, authType: 'oauth2' }))
+      .rejects.toThrow('quickbooks account read answered 401');
+  });
+
+  it('a malformed sealed envelope throws; a plain secret stays plain', () => {
+    expect(() => parseErpSecret('{broken')).toThrow('sealed ERP secret envelope is not valid JSON');
+    expect(parseErpSecret('plain-secret')).toEqual({ secret: 'plain-secret' });
+    expect(() => parseGoogleDriveSecret('{broken'))
+      .toThrow('google drive sealed secret envelope is not valid JSON');
+    expect(parseGoogleDriveSecret('bare-secret')).toEqual({ clientSecret: '', refreshToken: '' });
   });
 });

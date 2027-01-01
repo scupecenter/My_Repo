@@ -289,7 +289,10 @@ async function fetchNewProvider(cfg: ErpNativeConfig, baseUrl: string, maxItems:
         headers = await oauthHeaders(cfg, baseUrl, cred, true);
         res = await nativeRequest(dynamicsItemsUrl(baseUrl, "ReleasedProductsV2", maxItems, cfg.companyCode), "GET", headers);
       }
-      if (!res || res.status !== 200) return null;
+      if (!res || res.status !== 200) {
+        log.warn(`erp item read failed for dynamics: items page answered ${res?.status ?? "unreachable"}`);
+        return null;
+      }
       return parseDynamicsRows(jsonOf(res))
         .map((r) => rowToItem(r, "ItemNumber", "ProductName")).filter((x): x is ErpItem => x !== null);
     }
@@ -299,7 +302,10 @@ async function fetchNewProvider(cfg: ErpNativeConfig, baseUrl: string, maxItems:
       const res = await nativeRequest(`${baseUrl.replace(/\/+$/, "")}/jsonrpc`, "POST", {}, {},
         odooSearchReadCall(cfg.odooDb!, uid, apiKey, map, maxItems));
       const rows = parseOdooResult(jsonOf(res));
-      if (!Array.isArray(rows)) return null;
+      if (!Array.isArray(rows)) {
+        log.warn(`erp item read failed for odoo: search_read answered ${res?.status ?? "unreachable"} without a row list`);
+        return null;
+      }
       return rows.map((r) => rowToItem(r as Record<string, unknown>, "default_code", "name"))
         .filter((x): x is ErpItem => x !== null);
     }
@@ -310,10 +316,14 @@ async function fetchNewProvider(cfg: ErpNativeConfig, baseUrl: string, maxItems:
       consumerSecret: parts.consumer_secret ?? "", tokenId: parts.token_id ?? "", tokenSecret: parts.token_secret ?? "",
     }, "GET", url);
     const res = await nativeRequest(url, "GET", { authorization: header });
-    if (!res || res.status !== 200) return null;
+    if (!res || res.status !== 200) {
+      log.warn(`erp item read failed for netsuite: inventoryItem page answered ${res?.status ?? "unreachable"}`);
+      return null;
+    }
     return parseNetSuiteRows(jsonOf(res))
       .map((r) => rowToItem(r, "itemId", "displayName")).filter((x): x is ErpItem => x !== null);
-  } catch {
+  } catch (e) {
+    log.warn(`erp item read failed for ${cfg.provider}: ${e instanceof Error ? e.message : "read failed"}`);
     return null;
   }
 }
@@ -446,7 +456,9 @@ export async function readAccountingEntity(
   const url = cfg.provider === "quickbooks"
     ? quickbooksQueryUrl(cfg.quickbooksRealmId ?? "", entity, max) : xeroEntityUrl(entity);
   const res = await accountingRequest(cfg, cred, url, "GET");
-  if (!res || res.status !== 200) return null;
+  if (!res || res.status !== 200) {
+    throw new Error(`${cfg.provider} ${entity} read answered ${res?.status ?? "unreachable"}`);
+  }
   const rows = cfg.provider === "quickbooks"
     ? parseQuickbooksRows(jsonOf(res), entity) : parseXeroRows(jsonOf(res), entity);
   return rows.slice(0, Math.max(1, max));

@@ -163,7 +163,11 @@ export function parseErpSecret(secret: string): Record<string, string> {
       const out: Record<string, string> = {};
       for (const [k, v] of Object.entries(j)) if (typeof v === 'string') out[k] = v;
       return out;
-    } catch { return { secret: s }; }
+    } catch (e) {
+      // A '{'-led sealed value is an envelope; malformed JSON is a broken
+      // envelope, never a plain secret to present to the provider.
+      throw new Error(`sealed ERP secret envelope is not valid JSON: ${e instanceof Error ? e.message : 'parse failed'}`);
+    }
   }
   return { secret: s };
 }

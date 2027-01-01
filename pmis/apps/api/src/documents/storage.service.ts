@@ -683,8 +683,16 @@ export class StorageService {
           secret: enc ? makeVault(config.fileEnc, legacy).decrypt('google_drive', enc) : null,
         };
       } catch (e) {
-        this.logger.warn(`google drive setting unreadable, keeping local/S3 storage: ${e instanceof Error ? e.message : 'unknown'}`);
-        return null;
+        const message = e instanceof Error ? e.message : 'unknown';
+        // Only a database that predates the google_drive_setting() door
+        // keeps the local/S3 destination; every other failure (decrypt,
+        // connection, permission) is surfaced, never silently rerouted.
+        if (/google_drive_setting/.test(message) && /(does not exist|42883)/.test(message)) {
+          this.logger.warn(`google drive setting door missing, keeping local/S3 storage: ${message}`);
+          return null;
+        }
+        this.logger.error(`google drive setting unreadable, refusing to route documents: ${message}`);
+        throw e;
       }
     });
     this.store = new ProtectedStorage(storageFor(config.storage), this.meta, config.fileEnc, scanner, config.scan.onFailure, {
