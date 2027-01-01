@@ -68,7 +68,7 @@ export const collaborationHandlers = [
   }),
   http.delete(`${B}/collaboration/canvas/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
-    const b = await request.json().catch(() => ({})) as { reason?: string };
+    const b = await request.json().catch((err) => { console.warn('handlers.collaboration.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; }) as { reason?: string };
     if (!reasonOk(b.reason)) return invalid('/reason');
     if (!canvases.some((c) => c.id === params.id)) return problem(404, 'not_found', 'Not found');
     canvases = canvases.filter((c) => c.id !== params.id);
