@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parse } from '../common/zod';
+import { buildSchedule, invoiceWithinTolerance, periodsPerYear } from './site-leases';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -154,9 +155,13 @@ export class FinanceHubService {
       escalation_pct: z.number().min(0).max(100).default(0),
     }).strict(), raw);
     const { reason, ...p } = b;
+    const years = Math.max(1, Math.round(
+      (Date.parse(b.end_date) - Date.parse(b.start_date)) / (365.25 * 86400000)));
+    const preview = buildSchedule(b.rent_amount, b.payment_frequency, b.escalation_pct, years);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.site_lease_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
-    return r[0]!.j;
+    return { ...(r[0]!.j as Record<string, unknown>),
+      periods_per_year: periodsPerYear(b.payment_frequency), schedule_preview: preview };
   }
   async leaseApprove(id: string, raw: unknown) {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
@@ -173,9 +178,14 @@ export class FinanceHubService {
   async leaseLinePay(lineId: string, raw: unknown) {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
       amount: z.number().positive() }).strict(), raw);
+    const all = await this.leases() as { settings?: { invoice_tolerance_pct?: number };
+      leases?: { schedule?: { id: string; amount: number }[] }[] };
+    const line = (all.leases ?? []).flatMap((l) => l.schedule ?? []).find((s) => s.id === lineId);
+    const tolerance = all.settings?.invoice_tolerance_pct ?? 1;
+    const within = line ? invoiceWithinTolerance(Number(line.amount), b.amount, tolerance) : null;
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.lease_line_pay(${lineId}::uuid, ${b.amount}::numeric, ${b.reason}::text) AS j`);
-    return r[0]!.j;
+    return { ...(r[0]!.j as Record<string, unknown>), invoice_within_tolerance: within };
   }
   async sharingSave(raw: unknown) {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),

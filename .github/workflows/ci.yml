@@ -310,6 +310,18 @@ jobs:
           # global-setup reuses it instead of replaying every migration a
           # second time in this job (TEST_TEMPLATE_PREBUILT below).
           psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS sham_api_test_tpl WITH (FORCE)' -c 'CREATE DATABASE sham_api_test_tpl TEMPLATE mig_probe'
+      # CORE-17: one shared gate for "API and database agree" on the fresh
+      # database: every function/table named in API SQL exists and is usable
+      # by sham_app, and plpgsql_check reports no error outside its baseline
+      # (CORE-12). Shard 1 only; the other shards run the same fresh gate.
+      - name: CORE-17 API/SQL contract and plpgsql_check (fresh database)
+        if: matrix.shard == 1
+        env:
+          DATABASE_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/mig_probe
+          PLPGSQL_CHECK: '1'
+        run: |
+          docker exec ci-postgres sh -c 'apt-get update -qq && apt-get install -y -qq postgresql-16-plpgsql-check' >/dev/null
+          node pmis/tools/checks/check-api-sql-contract.mjs
       # On main (push/dispatch) the same suite runs with lcov coverage and
       # uploads it as a per-commit artifact, so the SonarQube workflow
       # consumes that artifact instead of re-running both suites. Pull

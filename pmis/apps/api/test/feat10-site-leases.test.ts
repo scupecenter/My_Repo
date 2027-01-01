@@ -51,8 +51,15 @@ describe('FEAT-10/DOM-30 under sham_app', () => {
           rent_amount: 12000, currency: 'LYD', payment_frequency: 'quarterly',
           escalation_type: 'none', escalation_pct: 0 }), 'FEAT-10 lease record'])).rows[0].j;
       expect(lease.status).toBe('draft');
+      await db.query('SAVEPOINT feat10_self');
       await expect(db.query(`SELECT public.site_lease_approve($1, $2) AS j`,
         [lease.id, 'FEAT-10 self approve'])).rejects.toThrow(/second person/);
+      await db.query('ROLLBACK TO SAVEPOINT feat10_self');
+      const row = (await db.query(
+        `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'property.leases'`)).rows[0];
+      expect(row.default_value.rent_payments_included).toBe(true);
+      expect(row.screen).toBe('/settings/property/leases');
+      expect(row.owner_door).toBe('admin_save_setting');
       await db.query('RESET ROLE');
       await db.query('UPDATE site_leases SET created_by = NULL WHERE id = $1', [lease.id]);
       await db.query('SET LOCAL ROLE sham_app');

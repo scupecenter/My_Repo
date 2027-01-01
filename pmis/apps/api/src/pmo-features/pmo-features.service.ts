@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
@@ -184,6 +184,8 @@ type MonteCarloInput = {
  */
 @Injectable()
 export class PmoFeaturesService extends PmoInitiationContextService {
+  private readonly log = new Logger('PmoFeatures');
+
   constructor(door: DbDoorService, access: AccessService) {
     super(door, access);
   }
@@ -1435,7 +1437,7 @@ export class PmoFeaturesService extends PmoInitiationContextService {
     // control_tower/early_warning/reprioritization sections live in
     // pmo.predictive_control / pmo.reprioritization.
     const storedRows = await this.door.queryRows<{ j: Record<string, unknown> | null }[]>`
-      SELECT (SELECT value FROM public.settings WHERE key = 'pmo.value_control') AS j`.catch(() => []);
+      SELECT (SELECT value FROM public.settings WHERE key = 'pmo.value_control') AS j`.catch((e: unknown) => { this.log.error(`pmo.value_control settings read failed: ${e instanceof Error ? e.message : 'error'}`); return []; });
     const storedVc = (storedRows[0]?.j ?? {}) as Record<string, unknown>;
     const valueControlCfg = { ...VALUE_CONTROL_SETTINGS,
       infra_readiness: { ...VALUE_CONTROL_SETTINGS.infra_readiness,

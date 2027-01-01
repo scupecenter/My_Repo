@@ -15,6 +15,23 @@
     "next_due": "البند المستحق التالي",
     "actions": "إجراءات",
     "approve": "اعتماد",
-    "renew": "تجديد"
+    "renew": "تجديد",
+    "settings_title": "إعدادات إيجارات المواقع",
+    "settings_help": "تُحفظ في settings_registry (property.leases). دفعات الإيجار مشمولة؛ سجل إيجار قانوني واحد لكل موقع مع الجدول والتصعيد ودخل المشاركة.",
+    "settings_enabled": "الإيجارات مفعّلة",
+    "settings_rent_included": "دفعات الإيجار مشمولة",
+    "settings_sharing": "مشاركة الأبراج مفعّلة",
+    "settings_expiry_radar": "رادار الانتهاء مفعّل",
+    "settings_auto_invoices": "مسودات فواتير إيجار تلقائية",
+    "settings_auto_renewal": "مهام تجديد تلقائية",
+    "settings_bank": "اشتراط بيانات بنك المالك",
+    "settings_lead": "أيام سبق التجديد",
+    "settings_notice_lead": "أيام سبق الإشعار",
+    "settings_tolerance": "سماحية الفاتورة %",
+    "settings_grace": "أيام السماح",
+    "settings_currency": "العملة الافتراضية",
+    "settings_numbers_invalid": "السبق 0-730، الإشعار 0-365، السماحية 0-25%، السماح 0-90، العملة 3 أحرف.",
+    "settings_save": "حفظ الإعدادات",
+    "settings_saved": "حُفظت الإعدادات."
   }
 }
