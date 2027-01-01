@@ -107,7 +107,7 @@ async function setRecordLock(params: { key?: unknown; id?: unknown }, request: R
   const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
   if (!r) return problem(404, 'not_found', 'Record not found');
   if (viewer()?.key !== 'pm') return problem(403, 'action_forbidden', 'You need administer on this register.');
-  const body = (await request.json().catch(() => ({}))) as { reason?: string };
+  const body = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
   if ((body.reason ?? '').trim().length < 3) return invalid([{ path: '/reason', code: 'required' }]);
   if (!stepUpValid()) return stepUp();
   if (Boolean(r.locked) === locked) return problem(409, 'invalid_transition', locked ? 'This record is already locked.' : 'This record is not locked.');
@@ -119,7 +119,7 @@ async function setRecordLock(params: { key?: unknown; id?: unknown }, request: R
 async function setColumnLock(params: { key?: unknown; code?: unknown }, request: Request, locked: boolean): Promise<Response> {
   const g = guard(); if (g) return g;
   if (viewer()?.key !== 'pm') return problem(403, 'action_forbidden', 'You need administer in every region.');
-  const body = (await request.json().catch(() => ({}))) as { reason?: string };
+  const body = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
   if ((body.reason ?? '').trim().length < 3) return invalid([{ path: '/reason', code: 'required' }]);
   if (!stepUpValid()) return stepUp();
   return HttpResponse.json({ register_key: params.key, field_code: params.code, locked });
@@ -388,7 +388,7 @@ export const registerHandlers = [
     if (!r) return problem(404, 'not_found', 'Record not found');
     const bad = noMatch(request, r); if (bad) return bad;
     if (viewer()?.key !== 'pm') return problem(403, 'action_forbidden', 'Only a System Admin cancels an approved Quality snag record.');
-    const body = (await request.json().catch(() => ({}))) as { reason?: string };
+    const body = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
     if ((body.reason ?? '').trim().length < 3) return invalid([{ path: '/reason', code: 'required' }]);
     if (r.record_type !== 'snag' || !isCurrent(r) || hasOpenVersion(r)) return problem(409, 'invalid_transition', 'Only the approved version in force of a Quality snag record can be cancelled.');
     if (!stepUpValid()) return stepUp();
@@ -462,7 +462,7 @@ export const registerHandlers = [
     if (!TRIAGE_KEYS.includes(r.register_key)) return problem(404, 'not_found', 'This register has no triage.');
     const bad = noMatch(request, r); if (bad) return bad;
     if (!actions(r)!.includes('triage')) return problem(403, 'not_eligible_holder', 'Only the reviewer (L2) decides the intake.');
-    const b = (await request.json().catch(() => ({}))) as { action?: string; note?: string; duplicate_of?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { action?: string; note?: string; duplicate_of?: string };
     if (!['accept', 'reject', 'merge', 'defer'].includes(b.action ?? '')) return invalid([{ path: '/action', code: 'invalid' }]);
     const note = (b.note ?? '').trim();
     if ((b.action === 'reject' || b.action === 'merge') && !note) return invalid([{ path: '/note', code: 'required' }]);
@@ -498,7 +498,7 @@ export const registerHandlers = [
       const r = R().records.find((x) => x.id === params.id && x.register_key === params.key), def = defOf(params.key as string);
       if (!r || !def) return problem(404, 'not_found', 'Record not found');
       const bad = noMatch(request, r); if (bad) return bad;
-      const body = (await request.json().catch(() => ({}))) as { note?: string; reason?: string };
+      const body = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { note?: string; reason?: string };
       const key = r.register_key, L = r.levels_required ?? levelsOf(key), v = viewer()!;
       const finish = (self: boolean) => { if (!stepUpValid() && self) return stepUp(); r.state = 'approved'; r.current_level = L; return null; };
       // Holding every level of the row makes the submission a self-approval (B5): step-up, and the approval is flagged.
@@ -564,7 +564,7 @@ export const registerHandlers = [
     if (!r) return problem(404, 'not_found', 'Record not found');
     const bad = noMatch(request, r); if (bad) return bad;
     if (!actions(r)!.includes('transfer')) return problem(403, 'not_eligible_holder', 'Only the person who holds this draft, or an entry holder (L1) of its row, can transfer it.');
-    const body = (await request.json().catch(() => ({}))) as { note?: string };
+    const body = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { note?: string };
     const holders = holdersOf(db().matrix, rk(r), 1, r.levels_required ?? levelsOf(r.register_key)).filter((h) => h.kind === 'user');
     step(r, 'transfer', 1, body.note);
     r.transferred = true;

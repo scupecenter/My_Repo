@@ -368,7 +368,7 @@ export const me = () => ref(viewer()!.employee_id!);
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
 export const int = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 export const headerAliases: { register: string; template_header: string; alias: string; label: string; is_active: boolean }[] = [{ register: 'acquisition', template_header: 'Candidate', alias: 'candidate name', label: 'Candidate Name', is_active: true }];
-export const body = async <T,>(r: Request) => ((await r.json().catch(() => ({}))) ?? {}) as T;
+export const body = async <T,>(r: Request) => ((await r.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) ?? {}) as T;
 
 // ---- 0.2.6 helpers: rule sets and weight sets
 export const slaOut = ({ _rev, ...x }: SlaSetRec): SlaRuleSet => (void _rev, x);

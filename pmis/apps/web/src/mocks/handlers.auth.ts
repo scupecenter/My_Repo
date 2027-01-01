@@ -135,7 +135,7 @@ export const authHandlers = [
     while (attempts.length && now - attempts[0] > 60_000) attempts.shift();
     if (attempts.length >= RATE_PER_MIN) return problem(429, 'rate_limited', 'Too many attempts', {});
     attempts.push(now);
-    const b = (await request.json().catch(() => ({}))) as { identifier?: string; password?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { identifier?: string; password?: string };
     if (typeof b.identifier !== 'string' || typeof b.password !== 'string' || !b.identifier || !b.password) return problem(400, 'validation_failed', 'Identifier and password are required');
     // Unknown identifier, wrong password, locked, local sign-in off, suspended or disabled: the same 401.
     const key = findAccount(b.identifier), c = key ? cred(key) : null;
@@ -169,7 +169,7 @@ export const authHandlers = [
   http.post(`${B}/auth/local/2fa/device-code`, async ({ request }) => {
     const p = db().pending;
     if (!p || p.kind !== 'device_code' || p.until <= Date.now()) return problem(401, 'unauthenticated', 'This sign-in has expired. Enter your password again.');
-    const b = (await request.json().catch(() => ({}))) as { code?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { code?: string };
     if (typeof b.code !== 'string' || !/^[0-9]{6}$/.test(b.code)) return problem(422, 'validation_failed', 'Send the 6-digit code', { errors: [{ path: '/code', code: 'invalid' }] });
     if (b.code !== NEW_DEVICE_MOCK_CODE) return problem(422, 'invalid_code', 'This code is not right.', { errors: [{ path: '/code', code: 'invalid' }] });
     newDeviceState.known.add(p.account);
@@ -181,7 +181,7 @@ export const authHandlers = [
   http.post(`${B}/auth/local/2fa`, async ({ request }) => {
     const p = pendingOf('two_factor');
     if (!p) return problem(401, 'unauthenticated', 'This sign-in has expired. Enter your password again.');
-    const b = (await request.json().catch(() => ({}))) as CodeBody;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as CodeBody;
     if ((b.code === undefined) === (b.recovery_code === undefined)) return problem(422, 'validation_failed', 'Send code or recovery_code', { errors: [{ path: '/code', code: 'required' }] });
     const c = cred(p.account)!;
     const r = await checkCode(c, b, c.tf!.secret);
@@ -202,7 +202,7 @@ export const authHandlers = [
   http.post(`${B}/auth/local/2fa/passkey`, async ({ request }) => {
     const p = pendingOf('two_factor');
     if (!p) return problem(401, 'unauthenticated', 'This sign-in has expired. Enter your password again.');
-    const b = (await request.json().catch(() => ({}))) as { response?: { id?: string } };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { response?: { id?: string } };
     const row = (passkeyState.items[p.account] ?? []).find((x) => x.credential_id === b.response?.id);
     if (!passkeyState.enabled || !row) return problem(401, 'invalid_code', 'The passkey was not accepted.');
     row.last_used_at = new Date().toISOString();
@@ -215,7 +215,7 @@ export const authHandlers = [
     const p = pendingOf('enrol');
     if (!p) return problem(401, 'unauthenticated', 'This sign-in has expired. Enter your password again.');
     const c = cred(p.account)!;
-    const b = (await request.json().catch(() => ({}))) as { enrol_code?: unknown };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { enrol_code?: unknown };
     if (typeof b.enrol_code !== 'string' || !b.enrol_code.trim()) return problem(422, 'validation_failed', 'Enter the enrolment code from your administrator.', { errors: [{ path: '/enrol_code', code: 'required' }] });
     // No secret and no QR code without a right code.
     const ok = checkEnrolCode(c, b.enrol_code);
@@ -230,7 +230,7 @@ export const authHandlers = [
     const p = pendingOf('enrol');
     if (!p) return problem(401, 'unauthenticated', 'This sign-in has expired. Enter your password again.');
     const c = cred(p.account)!;
-    const b = (await request.json().catch(() => ({}))) as { code?: string; enrol_code?: unknown };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { code?: string; enrol_code?: unknown };
     if (typeof b.enrol_code !== 'string' || !b.enrol_code.trim()) return problem(422, 'validation_failed', 'Enter the enrolment code from your administrator.', { errors: [{ path: '/enrol_code', code: 'required' }] });
     const r = c.tf!.pending ? await checkCode(c, { code: b.code ?? '' }, c.tf!.pending) : 'bad';
     if (r !== 'ok') { save(); return codeProblem(r); }
@@ -249,7 +249,7 @@ export const authHandlers = [
     const g = guard(); if (g) return g;
     const c = cred(db().session!.account);
     if (!c?.tf?.on || !c.tf.secret) return problem(409, 'invalid_transition', 'Two-factor is not on for your account');
-    const b = (await request.json().catch(() => ({}))) as { code?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { code?: string };
     const r = await checkCode(c, { code: b.code ?? '' }, c.tf.secret);
     if (r !== 'ok') { save(); return codeProblem(r); }
     c.tf.codes = newRecoveryCodes();
@@ -262,7 +262,7 @@ export const authHandlers = [
     if (!s) return problem(401, 'unauthenticated', 'Sign in required');
     const c = cred(s.account);
     if (!c) return problem(401, 'unauthenticated', 'This session has no password');
-    const b = (await request.json().catch(() => ({}))) as { current_password?: string; new_password?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { current_password?: string; new_password?: string };
     if (b.current_password !== c.password) { recordFailure(s.account); save(); return GENERIC(); }
     const rules = passwordRules(b.new_password ?? '', c.password, whoOf(s.account));
     if (rules.length) return weak('/new_password', rules);
@@ -275,7 +275,7 @@ export const authHandlers = [
     const s = db().session;
     if (!s) return problem(401, 'unauthenticated', 'Sign in required');
     const c = cred(s.account);
-    const b = (await request.json().catch(() => ({}))) as { password?: string } & CodeBody;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { password?: string } & CodeBody;
     const needCode = tfLabel(c) === 'on';
     if (needCode && (b.code === undefined) === (b.recovery_code === undefined)) return problem(422, 'validation_failed', 'A code is required', { errors: [{ path: '/code', code: 'required' }] });
     if (!c || (c.locked_until && c.locked_until > Date.now()) || c.password !== b.password) { recordFailure(s.account); save(); return GENERIC(); }
@@ -290,7 +290,7 @@ export const authHandlers = [
 
   http.post(`${B}/users`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { display_name?: string; email?: string; employee_id?: string | null; phone?: string | null; temporary_password?: string; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { display_name?: string; email?: string; employee_id?: string | null; phone?: string | null; temporary_password?: string; reason?: string };
     const errors: { path: string; code: string }[] = [];
     const name = (b.display_name ?? '').trim(), email = (b.email ?? '').trim(), emp = b.employee_id ?? null, phone = b.phone ? compact(b.phone) : null;
     if (!name) errors.push({ path: '/display_name', code: 'required' });
@@ -328,7 +328,7 @@ export const authHandlers = [
     const u = db().admin.users.find((x) => (x.local ? x.local.id : uid(x.employee_id)) === params.id);
     if (!u) return problem(404, 'not_found', 'User not found');
     if (u.employee_id && u.employee_id === viewer()!.employee_id) return problem(403, 'self_beneficiary', 'Use change password for your own account');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string; temporary_password?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string; temporary_password?: string };
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason is required', { errors: [{ path: '/reason', code: 'required' }] });
     const key = accountKeyOf(u);
     if (b.temporary_password !== undefined) {
@@ -346,7 +346,7 @@ export const authHandlers = [
     if (!stepUpValid()) return stepUp();
     const u = userByParam(params.id);
     if (!u) return problem(404, 'not_found', 'User not found');
-    const b = (await request.json().catch(() => ({}))) as { enabled?: boolean; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { enabled?: boolean; reason?: string };
     if (typeof b.enabled !== 'boolean' || (b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'enabled and a reason are required', { errors: [{ path: typeof b.enabled !== 'boolean' ? '/enabled' : '/reason', code: 'required' }] });
     if (u.employee_id && u.employee_id === viewer()!.employee_id) return problem(403, 'self_beneficiary', 'You cannot change your own two-factor');
     const c = cred(accountKeyOf(u));
@@ -365,7 +365,7 @@ export const authHandlers = [
     if (!stepUpValid()) return stepUp();
     const u = userByParam(params.id);
     if (!u) return problem(404, 'not_found', 'User not found');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason is required', { errors: [{ path: '/reason', code: 'required' }] });
     if (u.employee_id && u.employee_id === viewer()!.employee_id) return problem(403, 'self_beneficiary', 'You cannot change your own two-factor');
     const c = cred(accountKeyOf(u));
@@ -380,7 +380,7 @@ export const authHandlers = [
     if (!stepUpValid()) return stepUp();
     const u = userByParam(params.id);
     if (!u) return problem(404, 'not_found', 'User not found');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason is required', { errors: [{ path: '/reason', code: 'required' }] });
     if (u.employee_id && u.employee_id === viewer()!.employee_id) return problem(403, 'self_beneficiary', 'You cannot change your own two-factor');
     const c = cred(accountKeyOf(u));
@@ -407,7 +407,7 @@ export const passwordResetHandlers = [
     while (resetHits.length && now - resetHits[0] > 3_600_000) resetHits.shift();
     if (resetHits.length >= RESET_RATE_PER_HOUR) return problem(429, 'rate_limited', 'Too many attempts', {});
     resetHits.push(now);
-    const b = (await request.json().catch(() => ({}))) as { identifier?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { identifier?: string };
     if (typeof b.identifier !== 'string' || !b.identifier.trim()) return problem(400, 'validation_failed', 'Identifier is required');
     const key = findAccount(b.identifier), c = key ? cred(key) : null;
     const u = key ? db().admin.users.find((x) => accountKeyOf(x) === key) : null;
@@ -420,7 +420,7 @@ export const passwordResetHandlers = [
     return HttpResponse.json({ accepted: true }, { status: 202 });
   }),
   http.post(`${B}/auth/local/password-reset/confirm`, async ({ request }) => {
-    const b = (await request.json().catch(() => ({}))) as { token?: string; new_password?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { token?: string; new_password?: string };
     const link = typeof b.token === 'string' ? resetLinks.get(b.token) : undefined;
     if (!link || link.until < Date.now() || typeof b.new_password !== 'string') return badLink();
     const c = cred(link.key), u = db().admin.users.find((x) => accountKeyOf(x) === link.key);

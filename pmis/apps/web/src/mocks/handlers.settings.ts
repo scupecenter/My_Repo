@@ -1403,7 +1403,7 @@ export const settingsHandlers = [
   }),
   http.post(`${B}/settings/holidays/import`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const form = await request.formData().catch(() => null);
+    const form = await request.formData().catch((err: unknown) => { console.warn('[mocks] form data parse failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     if (String(form?.get('reason') ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     const f = form?.get('file'); // checked by size, not name: jsdom files lose their name through undici
     if (!f || typeof f === 'string' || !f.size) return problem(422, 'template_rejected', 'Not an approved template', { reason: 'tpl_missing' } as never);
@@ -2222,7 +2222,7 @@ export const settingsHandlers = [
     const now = new Date().toISOString();
     const live = aiAskSessions().filter((s) => s.expires_at > now);
     if (live.length >= 20) { const oldest = live[0]; if (oldest) oldest.expires_at = now; }
-    const reqBody = (await request.json().catch(() => ({}))) as { context?: Record<string, unknown> };
+    const reqBody = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { context?: Record<string, unknown> };
     const s: AiAskSessionRec = { id: `a2000000-0000-4000-8000-${String(aiAskSessions().length + 1).padStart(12, '0')}`, title: '', created_at: now, updated_at: now, expires_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(), state: reqBody.context ? { context: reqBody.context } : {}, turns: [] };
     aiAskSessions().push(s); save();
     const pub = { ...s, turns: undefined };
@@ -5390,7 +5390,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.post(`${B}/staff-registry/import`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
     if (!stepUpValid()) return stepUp();
-    const form = await request.formData().catch(() => null);
+    const form = await request.formData().catch((err: unknown) => { console.warn('[mocks] form data parse failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     const mode = form?.get('mode') === 'apply' ? 'apply' : 'preview';
     const rows = [{ row_no: 2, employee_id: '9098', action: 'new', errors: [] }];
     if (mode === 'apply' && !STAFF.some((x) => x.employee_id === '9098')) {
@@ -5445,7 +5445,7 @@ http.get(`${B}/settings/notifications-module`, () => { const g = needAdmin(); if
   http.post(`${B}/security-log/exports`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Needs the export grant');
-    await request.json().catch(() => ({}));
+    await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; });
     const id = `job-${crypto.randomUUID().slice(0, 8)}`; C().jobs[id] = { polls: 0 }; save();
     return HttpResponse.json({ id, kind: 'security_export', status: 'queued' }, { status: 202 });
   }),
@@ -6306,7 +6306,7 @@ const tag = (n: number) => ({ headers: { ETag: `"${n}"` } });
 const now = () => new Date().toISOString();
 const bad = (path: string, code: string, title = 'Validation failed') => problem(422, 'validation_failed', title, { errors: [{ path, code }] });
 const noReason = (b: { reason?: string }) => ((b.reason ?? '').trim().length < 3 ? bad('/reason', 'required', 'A reason is required') : null);
-const body = async <T,>(request: Request): Promise<T> => (await request.json().catch(() => ({}))) as T;
+const body = async <T,>(request: Request): Promise<T> => (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as T;
 const stale = (request: Request, version: number) => {
   const h = request.headers.get('If-Match');
   if (!h) return problem(428, 'precondition_required', 'If-Match is required');

@@ -585,7 +585,7 @@ export const adminHandlers = [
   }),
   http.post(`${B}/exports/master`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = ((await request.json().catch(() => ({}))) ?? {}) as { parts?: string[]; view?: { source: string; filters: object; columns: string[] }; regions?: number[]; as_of?: string; site_pack?: { site_id: string; parts?: string[] } };
+    const b = ((await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) ?? {}) as { parts?: string[]; view?: { source: string; filters: object; columns: string[] }; regions?: number[]; as_of?: string; site_pack?: { site_id: string; parts?: string[] } };
     if (b.site_pack && (b.parts?.length || b.view || b.regions)) return bad('/site_pack', 'site_pack_exclusive');
     if (b.parts?.length && b.view) return bad('/view', 'parts_and_view_exclusive');
     if (b.view && (!b.view.source || !b.view.columns?.length)) return bad('/view/columns', 'required');

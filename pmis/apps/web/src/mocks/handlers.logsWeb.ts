@@ -117,7 +117,7 @@ export const logsWebHandlers = [
   }),
   http.post(`${B}/audit-log/exports`, async ({ request }) => {
     const g = needRead(); if (g) return g;
-    await request.json().catch(() => ({}));
+    await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; });
     const id = `job-${crypto.randomUUID().slice(0, 8)}`;
     db().cfg.jobs[id] = { polls: 0 }; save();
     return HttpResponse.json({ id, kind: 'audit_export', status: 'queued' }, { status: 202 });
@@ -130,7 +130,7 @@ export const logsWebHandlers = [
     if (!s) return problem(404, 'not_found', 'Session not found');
     if (s.user.employee_id === viewer()!.employee_id) return problem(403, 'self_beneficiary', 'Use sign out for your own session');
     if (!stepUpValid()) return stepUp();
-    const reason = ((await request.json().catch(() => ({}))) as { reason?: string }).reason ?? '';
+    const reason = ((await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string }).reason ?? '';
     if (reason.trim().length < 3) return fields('/reason', 'required');
     S().sessions = S().sessions.filter((x) => x.session_id !== s.session_id);
     return new HttpResponse(null, { status: 204 });
@@ -145,7 +145,7 @@ export const logsWebHandlers = [
     const g = needAdmin(); if (g) return g;
     const a = S().alerts.find((x) => x.id === params.id);
     if (!a) return problem(404, 'not_found', 'Alert not found');
-    const note = ((await request.json().catch(() => ({}))) as { note?: string }).note ?? '';
+    const note = ((await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { note?: string }).note ?? '';
     if (note.trim().length < 3) return fields('/note', 'required');
     Object.assign(a, { status: 'acknowledged', ack_by: viewer()!.name, ack_at: new Date().toISOString() });
     return HttpResponse.json(a);
@@ -186,7 +186,7 @@ export const logsWebHandlers = [
   }),
   http.post(`${B}/settings/durable-jobs/dead/:id/requeue`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
     const d = durable();
     const i = d.dead.findIndex((x) => x.id === params.id);
@@ -196,7 +196,7 @@ export const logsWebHandlers = [
   }),
   http.post(`${B}/settings/durable-jobs/circuits/reset`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { queue?: string; kind?: string; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { queue?: string; kind?: string; reason?: string };
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
     const c = durable().circuits.find((x) => x.queue === b.queue && x.kind === b.kind);
     if (!c) return HttpResponse.json({ applied: false });
@@ -210,7 +210,7 @@ export const logsWebHandlers = [
   }),
   http.post(`${B}/settings/loop-activation/:code/tests`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { reason?: string };
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
     const item = loopActivation().items.find((r) => r.code === params.code);
     if (!item) return fields('/code', 'invalid');
@@ -220,7 +220,7 @@ export const logsWebHandlers = [
   }),
   http.put(`${B}/settings/loop-activation/:code`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { is_active?: boolean; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { is_active?: boolean; reason?: string };
     if (typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
     const item = loopActivation().items.find((r) => r.code === params.code);
     if (!item || typeof b.is_active !== 'boolean') return fields('/code', 'invalid');

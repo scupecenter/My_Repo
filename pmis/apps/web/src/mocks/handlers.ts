@@ -186,7 +186,7 @@ export const handlers = [
       const t = find(params.id as string);
       if (!t) return problem(404, 'not_found', 'Task not found');
       const bad = ifMatch(request, t); if (bad) return bad;
-      const body = (await request.json().catch(() => ({}))) as { note?: string };
+      const body = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { note?: string };
       if (op === 'reject' && !body.note?.trim()) return problem(422, 'note_required', 'A rejection needs a note', { errors: [{ path: '/note', code: 'required' }] });
       if (t.state !== 'in_review' && t.state !== 'in_approval') return problem(409, 'invalid_transition', 'Task is not waiting for review');
       if (!canAct(t.level_kind) || (op === 'review' && t.level_kind !== 'review') || (op === 'approve' && t.level_kind !== 'approve')) return problem(403, 'not_eligible_holder', 'You do not hold this level');
@@ -259,7 +259,7 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { region_id?: number; group_by?: ReportRun['params']['group_by']; join?: { source: string } };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { region_id?: number; group_by?: ReportRun['params']['group_by']; join?: { source: string } };
     const by = (b.group_by ?? def.group_by) as ReportRun['params']['group_by'];
     const rows = SAMPLE.filter((s) => b.region_id === undefined || s[2] === b.region_id).map((s) => ({ site_code: s[1], region: s[2], state: s[0], created_at: '2026-11-20T08:00:00.000Z', record_type: null, id: s[1], r_state: 'open' }));
     const groups = new Map<string, number>();
@@ -283,7 +283,7 @@ export const reportsHandlers = [
   http.get(`${B}/reports/catalogue`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: CATALOGUE }); }),
   http.put(`${B}/reports/catalogue`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as CatalogueEntry & { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as CatalogueEntry & { reason?: string };
     if (!b.key?.trim() || !b.reason?.trim()) return problem(422, 'validation_failed', 'A key and a reason are required.');
     const prior = CATALOGUE.find((e) => e.key === b.key);
     const item: CatalogueEntry = { key: b.key, register: b.register ?? '', group: b.group ?? 'projects', title_en: b.title_en ?? '', title_ar: b.title_ar ?? '', group_by: b.group_by ?? 'state', default_view: b.default_view ?? 'table', enabled: b.enabled ?? false, sort_order: b.sort_order ?? 100, version: (prior?.version ?? 0) + 1 };
@@ -302,7 +302,7 @@ export const reportsHandlers = [
   }),
   http.put(`${B}/reports/designs`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as ReportDesignInput;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as ReportDesignInput;
     if (!ITEMS.some((i) => i.key === b.report_key) && !CATALOGUE.some((e) => e.key === b.report_key && e.enabled)) return problem(404, 'not_found', 'Not found');
     if (!b.name?.trim()) return problem(422, 'validation_failed', 'A name is required.');
     const item: ReportDesign = { id: b.id ?? `00000000-0000-4000-8000-${String(DESIGNS.length + 301).padStart(12, '0')}`, report_key: b.report_key, name: b.name.trim(), options: b.options ?? {}, shared: b.shared ?? false, mine: true, owner_name: 'Me', updated_at: new Date().toISOString() };
@@ -318,7 +318,7 @@ export const reportsHandlers = [
   http.get(`${B}/reports/advanced/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ADVANCED); }),
   http.put(`${B}/reports/advanced/settings`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as Partial<AdvancedSettings> & { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Partial<AdvancedSettings> & { reason?: string };
     if (!b.reason?.trim()) return problem(422, 'validation_failed', 'A reason is required.');
     ADVANCED = { ...ADVANCED, ...b, version: ADVANCED.version + 1, can_edit: true };
     return HttpResponse.json(ADVANCED);
@@ -332,7 +332,7 @@ export const reportsHandlers = [
   http.put(`${B}/reports/packs`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!ADVANCED.packs_enabled) return problem(422, 'validation_failed', 'Custom packs are off.');
-    const b = (await request.json().catch(() => ({}))) as Partial<ReportPack>;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Partial<ReportPack>;
     if (!b.name?.trim() || !b.sections?.length) return problem(422, 'validation_failed', 'A name and sections are required.');
     const item: ReportPack = { id: b.id ?? `00000000-0000-4000-8000-${String(PACKS.length + 401).padStart(12, '0')}`, name: b.name.trim(), name_ar: b.name_ar ?? null, sections: b.sections, shared: b.shared ?? false, mine: true, owner_name: 'Me' };
     PACKS = b.id ? PACKS.map((x) => (x.id === b.id ? item : x)) : [...PACKS, item];
@@ -364,7 +364,7 @@ export const reportsHandlers = [
   http.get(`${B}/reports/board-pack/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BOARD_PACK); }),
   http.put(`${B}/reports/board-pack/settings`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as Partial<typeof BOARD_PACK> & { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Partial<typeof BOARD_PACK> & { reason?: string };
     if (!b.reason?.trim()) return problem(422, 'validation_failed', 'A reason is required.');
     BOARD_PACK = { ...BOARD_PACK, ...b, version: BOARD_PACK.version + 1, can_edit: true };
     return HttpResponse.json(BOARD_PACK);
@@ -372,7 +372,7 @@ export const reportsHandlers = [
   http.get(`${B}/reports/custom/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(CUSTOM); }),
   http.put(`${B}/reports/custom/settings`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as Partial<ReportCustomSettings> & { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Partial<ReportCustomSettings> & { reason?: string };
     if (!b.reason?.trim() || b.citation_required !== true) return problem(422, 'validation_failed', 'A reason is required and citation stays required.');
     const { reason: _reason, ...rest } = b; void _reason;
     CUSTOM = { ...CUSTOM, ...rest, citation_required: true, version: CUSTOM.version + 1, can_edit: true };
@@ -387,7 +387,7 @@ export const reportsHandlers = [
       non_blocking: true, label_en: 'Ask', label_ar: 'اسأل Ask', surface: q.get('surface') ?? 'report_center', permissions: ['view', 'draft'] }); }),
   http.post(`${B}/reports/custom/preview`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { definition?: { report_key?: string } };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { definition?: { report_key?: string } };
     const key = b.definition?.report_key ?? 'site_portfolio'; const asOf = new Date().toISOString();
     const run = { key, title_en: key, title_ar: key, as_of: asOf, freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
       columns: [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }, { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' }],
@@ -403,7 +403,7 @@ export const reportsHandlers = [
   }),
   http.post(`${B}/reports/custom/ask-draft`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as {
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as {
       definition?: Record<string, unknown>; draft_id?: string; expected_version?: number;
       patch?: { columns?: string[]; filters?: { column: string; op: string; value: string }[] } };
     // One draft by reference+version: round two patches the same definition.
@@ -449,14 +449,14 @@ export const reportsHandlers = [
   }),
   http.post(`${B}/reports/custom/plan`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { definition?: Record<string, unknown> };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { definition?: Record<string, unknown> };
     return HttpResponse.json({ definition: b.definition ?? {}, executed: false,
       plan: { query_id: 'q_mock', plan_hash: 'mock', intent: 'Read report', executed: false,
         group_by: 'state', limit: 500, timezone: 'Africa/Tripoli', grain: 'one row per state' } });
   }),
   http.post(`${B}/reports/custom/drill`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { group_key?: string | null };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { group_key?: string | null };
     return HttpResponse.json({ group_key: b.group_key ?? null, count: 1,
       rows: [{ site_code: 'T-101', state: 'approved' }], sums: {}, reconciles: true,
       citation: { id: 'c1', value: 1, metric: 'count', drill: { report_key: 'site_portfolio', group_key: b.group_key ?? null, column: 'count' } } });
@@ -471,10 +471,10 @@ export const reportsHandlers = [
       declaration_min_rate_pct: 100, supplier_min_coverage_pct: 100,
       version: 1, can_edit: true, templates: [] }); }),
   http.put(`${B}/reports/pmi/settings`, async ({ request }) => { const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as Record<string, unknown>;
     return HttpResponse.json({ ...b, version: 2, can_edit: true, templates: [] }); }),
   http.post(`${B}/reports/pmi/assemble`, async ({ request }) => { const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { template_key?: string; business_case_ref?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[mocks] request body parse failed:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { template_key?: string; business_case_ref?: string };
     const sus = b.template_key === 'sustainability';
     return HttpResponse.json({ template_key: b.template_key ?? '', complete: false, duplicate: false,
       dedupe_key: 'mock', missing_required: [], problems: sus && !b.business_case_ref ? ['business_case_ref_required'] : [],
