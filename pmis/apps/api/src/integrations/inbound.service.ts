@@ -58,7 +58,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch((err) => { console.warn('inbound.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
   }
 
   private key(): Buffer {

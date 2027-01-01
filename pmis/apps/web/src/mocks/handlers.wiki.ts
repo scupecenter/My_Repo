@@ -80,7 +80,7 @@ export const wikiHandlers = [
   http.put(`${B}/settings/wiki-pages`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
-    const b = (await request.json().catch(() => ({}))) as { enabled?: unknown; max_body?: unknown; reason?: string };
+    const b = (await request.json().catch((err) => { console.warn('handlers.wiki.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { enabled?: unknown; max_body?: unknown; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (!Number.isInteger(b.max_body) || (b.max_body as number) < 1000 || (b.max_body as number) > 100000) errs.push({ path: '/max_body', code: 'out_of_range' });
@@ -112,7 +112,7 @@ export const wikiHandlers = [
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Writing a page needs the permission to edit documents.');
     if (!wikiCfg.enabled) return problem(409, 'invalid_transition', 'Pages is off.');
-    const c = check((await request.json().catch(() => ({}))) as Record<string, unknown>, S(), null);
+    const c = check((await request.json().catch((err) => { console.warn('handlers.wiki.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as Record<string, unknown>, S(), null);
     if ('err' in c) return c.err;
     const now = new Date().toISOString();
     const r: Row = {
@@ -139,7 +139,7 @@ export const wikiHandlers = [
     const h = request.headers.get('If-Match');
     if (!h) return problem(428, 'precondition_required', 'If-Match is required');
     if (Number(h.replace(/"/g, '')) !== r.version) return problem(412, 'precondition_failed', 'The page changed since you read it. Reload and try again.');
-    const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const b = (await request.json().catch((err) => { console.warn('handlers.wiki.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as Record<string, unknown>;
     const c = check(b, S(), r.id);
     if ('err' in c) return c.err;
     r.history.push({ version: r.version, title: r.title, body: r.body, body_text: r.body_text, changed_by: r.updated_by, changed_at: r.updated_at });
@@ -150,7 +150,7 @@ export const wikiHandlers = [
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Only the owner or an administrator verifies a page.');
     const r = S().find((x) => x.id === params.id && !x.hidden); if (!r) return problem(404, 'not_found', 'The wiki page does not exist.');
-    const b = (await request.json().catch(() => ({}))) as { reverify_days?: number };
+    const b = (await request.json().catch((err) => { console.warn('handlers.wiki.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { reverify_days?: number };
     const days = b.reverify_days ?? 90;
     if (!Number.isInteger(days) || days < 30 || days > 365) return bad('/reverify_days', 'out_of_range');
     Object.assign(r, { last_verified_at: new Date().toISOString(), verified_by: me()?.id ?? null, reverify_days: days, version: r.version + 1, updated_at: new Date().toISOString() });
