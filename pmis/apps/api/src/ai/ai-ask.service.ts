@@ -13,7 +13,7 @@ import type { AiSource } from "./ai-features.service";
 import { applyContext, askContextBody, buildBundle, clarificationFor, type AskBundle, type AskContext } from "./ai-ask-bundle";
 import { ASK_MAX_QUESTION_CHARS, askAuditContext, assertAskEnabled, assertDailyCap, assertQuestionWithinCap, filterToAskPortfolioScope, filterToAskProjectScope, resolveAskCaps, type AskCaps } from "../common/ask-contract";
 import { askPortfolioRecordKeys, askProjectRecordKeys, assertAskCallerInternal, assertAskProjectScope, resolveAskPortfolioId } from "../db/db-call.service";
-import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingProgress, trainingServeGate } from "./training-sandbox";
+import { TRAINING_CATALOG, gradeTrainingQuiz, publicTrainingModule, trainingAnswerLeakCheck, trainingProgress, trainingServeGate } from "./training-sandbox";
 import { AiRegistry81Service } from "./ai-registry81.service";
 import { citationInstruction, type Ai81Verdict } from "./ai-registry81.rules";
 import { askCapabilityGateRefusal } from "./ai-governance";
@@ -259,7 +259,13 @@ export class AiAskService {
   async trainingModules() {
     await this.askGate(true);
     return {
-      items: TRAINING_CATALOG.map((m) => publicTrainingModule(m, "learner")).filter((m) => m !== null),
+      // Leak gate: a served module whose public text carries a correct-option
+      // id (the answer key) is withheld, never served.
+      items: TRAINING_CATALOG
+        .map((m) => ({ m, pub: publicTrainingModule(m, "learner") }))
+        .filter(({ m, pub }) => pub !== null
+          && trainingAnswerLeakCheck([m.titleAr, m.titleEn, ...m.quiz.flatMap((q) => [q.promptAr ?? '', q.promptEn ?? ''])].join(' '), m.quiz.map((q) => q.correctOptionId)).clean)
+        .map(({ pub }) => pub),
     };
   }
 

@@ -14,7 +14,7 @@ import { evidenceDot, type EvidenceDot } from './evidence-dot';
 
 export { evidenceDot };
 import { COLUMNS_SQL } from '../views/site-master-columns-sql';
-import { buildMenu, buildSiteMaster, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from '../views/site-master-sections';
+import { buildMenu, buildSiteMaster, colLetterToOrd, SITE_MASTER_MOVABLE, type SiteMasterColumnRow, type SiteMasterMenu, type SiteMasterMenuItem, type SiteMasterSourceKind } from '../views/site-master-sections';
 
 const setSchema = z.object({
   sections: z.array(z.enum(SITE_MASTER_MOVABLE)).min(1).max(7),
@@ -155,7 +155,9 @@ export class SiteMasterService {
     const menuOrds = menuItem.columns.map((c) => c.ord);
 
     const sortField = SORT_FIELDS[sortKey];
-    const ordSort = /^ord:([0-9]{1,4})$/.exec(sortKey);
+    const letterSort = /^letter:([A-Za-z]{1,3})$/.exec(sortKey);
+    const ordSort = /^ord:([0-9]{1,4})$/.exec(sortKey)
+      ?? (letterSort ? ['letter', String(colLetterToOrd(letterSort[1]!))] as unknown as RegExpExecArray : null);
     if (!sortField && !(ordSort && menuOrds.includes(Number(ordSort[1])))) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Unknown sort for this menu.', errors: [{ path: '/sort', code: 'invalid' }] });
     }

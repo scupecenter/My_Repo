@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { ProblemException } from '../common/problem';
 import { newObjectKey } from '../documents/storage.service';
 import { excelSecuritySettings, type ExcelSecuritySettings } from '../imports/excel-security';
-import { extractWorkbookInWorker } from '../imports/excel-worker';
+import { extractWorkbookInWorker, probeWorkbookInWorker } from '../imports/excel-worker';
+import { sheetValues } from './excel-engine';
 import {
   ExcelStreamWorkbookModel, ExcelWorkbookModel,
   type ExcelCellModel, type ExcelModelCellValue, type ExcelModelDataValidation,
@@ -93,7 +94,24 @@ export async function loadExcelWorkbook(
   if (uploaded && settings.enabled) {
     // An uploaded formula cell is reported for the importer's per-cell row error (never evaluated,
     // its cached value never used).
+    // Inventory probe first (sheets/cells/formulas under the same limits),
+    // then the single extraction; a probe over the sheet bound refuses here.
+    const probe = await probeWorkbookInWorker(buffer, settings, { fileName: options.fileName });
+    if (probe.sheets.length > settings.max_sheets) {
+      throw new ExcelGatewayError('file_too_large',
+        `The workbook has ${probe.sheets.length} sheets, over the limit of ${settings.max_sheets} (Settings > Data > Imports > Excel security).`);
+    }
     const extracted = await extractWorkbookInWorker(buffer, settings, { fileName: options.fileName });
+    // Row-array view of every sheet, checked against the probe inventory so a
+    // truncated extraction never reaches an import/report surface silently.
+    for (const sheet of extracted.read.sheets) {
+      const rows = sheetValues(sheet);
+      const inv = probe.sheets.find((s) => s.name === sheet.name);
+      if (inv && rows.length < inv.row_count) {
+        throw new ExcelGatewayError('file_too_large',
+          `Sheet "${sheet.name}" extracted ${rows.length} rows of ${inv.row_count} probed; refusing a truncated workbook.`);
+      }
+    }
     return ExcelWorkbookModel.fromRead(extracted.read);
   }
   // Not bounded by the upload settings (the product's own generated workbook, or the Excel

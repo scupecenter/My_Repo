@@ -3,7 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { DbDoorService } from "../platform/db-door";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { clampTopRisks, clampTrendWeeks, effectivePmoRiskSettings, isResponseStatus, RESPONSE_STATUSES } from "./pmo-risk.rules";
+import { clampTopRisks, clampTrendWeeks, effectivePmoRiskSettings, isResponseStatus, RESPONSE_STATUSES, validatePmoRiskSettings } from "./pmo-risk.rules";
 import { ProblemException } from "../common/problem";
 import {
   assessPlcGateRisks,
@@ -180,6 +180,13 @@ export class PmoRiskService {
       });
     }
     await this.access.requireAdmin("admin.settings", "edit");
+    const bad = validatePmoRiskSettings(body.settings);
+    if (bad.length > 0) {
+      throw new ProblemException(422, "validation_failed", {
+        detail: `Invalid pmo.risk settings: ${bad.join(", ")}.`,
+        errors: bad.map((k) => ({ path: `/settings/${k}`, code: "invalid" })),
+      });
+    }
     const current = await this.settings(auth);
     const merged = {
       trend_weeks:

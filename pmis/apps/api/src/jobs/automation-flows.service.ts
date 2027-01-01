@@ -12,7 +12,7 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { EVENT_COVERAGE_SOURCES, resolveEngineConflicts } from './event-coverage-registry';
 import { QUEUE_CHANNELS, QUEUE_OUTCOMES, backoffSeconds, classifyOutcome, dedupeKey, normalizeEventName, type QueueChannel, type QueueOutcome } from '../engines/queue';
 import type { AuthContext } from '../auth/auth.types';
-import { conditionErrors, convertLegacyRule } from './automation-core.rules';
+import { canonicalRegisterOccurrence, conditionErrors, conditionsMatch, convertLegacyRule, resolveTemplate } from './automation-core.rules';
 import { CHAIN_PACKS, buildChainPackFlows, chainPackById } from '../common/day0-blueprints.catalogue';
 import {
   analyzeWorkflowRuns,
@@ -355,6 +355,12 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
           LEFT JOIN sites s ON s.id = r.site_id WHERE r.id = ANY(${recordIds}::uuid[])`)).map((r) => [r.id, r.label]))
       : new Map<string, string | null>();
     const shown = targets.slice(0, 50);
+    // Canonical occurrence + resolved action values per shown record target,
+    // from the same rules the run claims with (preview writes nothing).
+    const shownRecords = shown.filter((t) => t.target_kind === 'record').map((t) => t.target);
+    const versions = shownRecords.length ? new Map((await this.db.tx.$queryRaw<{ id: string; version_no: number; version: number; state: string; register_key: string }[]>(Prisma.sql`
+      SELECT id::text AS id, version_no, version, state, register_key FROM register_records
+       WHERE id = ANY(${shownRecords}::uuid[])`)).map((r) => [r.id, r])) : new Map();
     return {
       rule_id: id,
       dry_run: true,
@@ -362,7 +368,13 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
       is_starter: rule.is_starter,
       armed_at: rule.armed_at,
       total: targets.length,
-      targets: shown.map((t) => ({ period_key: t.period_key, target: t.target, target_kind: t.target_kind, label: labels.get(t.target) ?? null })),
+      targets: shown.map((t) => {
+        const v = versions.get(t.target);
+        const source = { entity_id: t.target, register_key: v?.register_key ?? null, state: v?.state ?? null };
+        return { period_key: t.period_key, target: t.target, target_kind: t.target_kind, label: labels.get(t.target) ?? null,
+          occurrence_key: v ? canonicalRegisterOccurrence(t.target, v.version_no, v.version, 'updated') : null,
+          actions_resolved: rule.actions.map((a) => resolveTemplate(a, source)) };
+      }),
       actions: rule.actions,
       // AUTO-12 dry run: task actions are listed, never executed here.
       task_actions: rule.actions.filter(
@@ -418,9 +430,20 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
       record_id: z.string().regex(/^[0-9a-f-]{36}$/i).nullable().default(null),
       subject: z.record(z.string(), z.unknown()).default({}),
     }).strict(), raw ?? {});
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+    const j = (await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT automation_test_with_record(${id}::uuid, ${b.record_id}::uuid,
         ${JSON.stringify(b.subject)}::jsonb) AS j`))[0]!.j;
+    // The shared TS evaluator over the same record, beside the SQL verdict:
+    // a divergence between the two is visible here, never silently fired.
+    const rule = await this.one(id);
+    let tsMatch: boolean | null = null;
+    if (b.record_id) {
+      const rec = (await this.db.tx.$queryRaw<{ data: Record<string, unknown>; state: string; register_key: string }[]>(Prisma.sql`
+        SELECT data, state, register_key FROM register_records WHERE id = ${b.record_id}::uuid`))[0];
+      if (rec) tsMatch = conditionsMatch(rule.conditions ?? null,
+        { ...rec.data, state: rec.state, register_key: rec.register_key, entity_id: b.record_id }, b.subject);
+    }
+    return { ...j, ts_conditions_match: tsMatch };
   }
 
   /** AUTO-13: the six chain packs with live readiness. */

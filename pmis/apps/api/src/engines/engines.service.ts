@@ -29,6 +29,7 @@ import {
 } from './engines.schema';
 import {
   expandSearchTerm,
+  mergeUnifiedSearchHits,
   unifiedSearchCoverage,
   type CorpusRegistration,
   type SearchCoverage,
@@ -171,7 +172,7 @@ export class EnginesService extends DoorService {
         ${b.owner_package ?? null}, ${b.weight ?? null}, ${b.enabled ?? null}, ${b.reason}) AS j`,
     );
   }
-  search(q: Query) {
+  async search(q: Query) {
     const text = oneParam(q, 'q') ?? '';
     const corpora = (oneParam(q, 'corpora') ?? '')
       .split(',')
@@ -181,9 +182,25 @@ export class EnginesService extends DoorService {
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
       throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is 1 to 200.' }]);
     }
-    return this.callJ(
+    const grouped = (await this.callJ(
       Prisma.sql`SELECT search_engine_query(${text}, ${corpora.length ? corpora : null}::text[], ${limit}) AS j`,
-    );
+    )) as { corpus_key: string; label_en: string; label_ar: string;
+      items: { corpus_key: string; entity_id: string; title: string; subtitle: string | null;
+        href: string; region_id: number | null; rank: number }[] }[];
+    // Unified completion (stored setting): while enabled, hits merge across
+    // corpora (weighted, de-duplicated, capped); region scope was already
+    // enforced in SQL, so no caller-region list is applied again here.
+    const settings = await this.storedSetting<UnifiedSearchCompletionSettings>('search.unified_completion');
+    if (!settings?.enabled) return grouped;
+    const flat = grouped.flatMap((g) => g.items.map((i) => ({
+      corpus: i.corpus_key, entityId: i.entity_id, title: i.title, href: i.href,
+      score: Number(i.rank), regionId: i.region_id, item: i, group: g,
+    })));
+    const merged = mergeUnifiedSearchHits(settings, flat, null) as typeof flat;
+    const keep = new Set(merged.map((h) => h.item));
+    return grouped
+      .map((g) => ({ ...g, items: g.items.filter((i) => keep.has(i)) }))
+      .filter((g) => g.items.length > 0);
   }
   indexUpsert(body: unknown) {
     // Lineage capture rides this existing write door (engines guard 10):

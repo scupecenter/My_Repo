@@ -16,7 +16,7 @@ import { gated } from "../jobs/job-gate";
 import { AdapterRegistry, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter } from "./channels";
 import { classify, recipientOk, renderMessage, type MessengerChannelKey } from "../notifications/channel-registry";
 import { buildCustomRequest, validateCustomChannel, type CustomChannelDefinition } from "../notifications/custom-channel";
-import { renderSmsText, validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
+import { renderSmsText, SMS_CHANNEL_DEFAULTS, validateSmsConfig, validateSmsSecret } from "../notifications/sms.adapter";
 import { SelfHealingService } from "./self-healing/self-healing.service";
 import { adaptiveBackoffSeconds, permanentFailureKind, selfHealingSettings } from "./self-healing/suppression";
 import { chatText, outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
@@ -175,6 +175,10 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (ck === "sms" && !["default", "twilio", "vonage"].includes(b.provider)) throw problems.validation([{ path: "/provider", code: "invalid", message: "default, twilio or vonage." }]);
     if (!CUSTOM_KEY.test(ck) && ck !== "sms" && b.provider !== "default") throw problems.validation([{ path: "/provider", code: "invalid", message: "default." }]);
     if (ck === "sms") {
+      // Unset SMS fields take the seeded channel defaults, never literals here.
+      if (!b.templates || Object.keys(b.templates).length === 0) b.templates = { ...SMS_CHANNEL_DEFAULTS.templates };
+      if (!b.max_attempts) b.max_attempts = SMS_CHANNEL_DEFAULTS.max_attempts;
+      if (!b.backoff_minutes?.length) b.backoff_minutes = [...SMS_CHANNEL_DEFAULTS.backoff_minutes];
       const badCfg = validateSmsConfig({ provider: b.provider, sender: b.sender, templates: b.templates, max_attempts: b.max_attempts, backoff_minutes: b.backoff_minutes });
       if (badCfg) throw problems.validation([{ path: "/provider", code: "invalid", message: badCfg }]);
     }
