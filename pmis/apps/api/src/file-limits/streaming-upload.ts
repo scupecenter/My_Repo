@@ -168,7 +168,7 @@ export class StreamingUploadInterceptor implements NestInterceptor {
     let dir: string | null = null;
     const cleanup = (): void => {
       release();
-      if (dir) void fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      if (dir) void fs.rm(dir, { recursive: true, force: true }).catch((err: unknown) => { console.warn('[p1] swallowed error in streaming-upload.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     };
     res.once('close', cleanup);
     try {
