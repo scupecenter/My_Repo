@@ -42,7 +42,7 @@ export async function storeOwnedFile<T>(
   try {
     return await attach({ storage_key: key, mime_type: sn.mime, ext: sn.ext, size_bytes: file.buffer.length, sha256: createHash('sha256').update(file.buffer).digest('hex') }, sn);
   } catch (e) {
-    await storage.store.remove(key).catch(() => undefined);
+    await storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] swallowed error in store-owned-file.ts:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     throw e;
   }
 }
