@@ -1,8 +1,8 @@
--- 202701011410_feat09_coverage_obligations (FEAT-09): coverage obligations and regulator reporting.
+-- 202701011417_feat09_coverage_obligations (FEAT-09): coverage obligations and regulator reporting.
 -- Optional from Settings (owner decision 2026-12-31): regulatory.coverage
 -- enabled=false by default; while off, writes and returns are refused and
 -- progress reports the disabled state. Radius circles are an estimate and
--- are labelled so. Mirror: db/sql/202701011410_feat09_coverage_obligations.sql (byte-identical).
+-- are labelled so. Mirror: db/sql/202701011417_feat09_coverage_obligations.sql (byte-identical).
 -- Renamed from 202701011203_feat09_coverage_obligations (content changed after a push under that name; earlier name 202701010102_feat09_coverage_obligations): content changed after a push under the old name
 -- (ARC-05 checksum guard). Re-application after the old name converges:
 -- policies are dropped and recreated, stale grants revoked, functions
@@ -439,3 +439,26 @@ BEGIN
   END LOOP;
 END $$;
 
+
+-- Data-reset classification (cat_reset_table rows + reset-role rights;
+-- mirrored in docs/ops/data-reset.md). Keep/log only: data_reset_core
+-- still reads its delete order from stored text, so a delete row here
+-- would need a catalogue-patch exception; these records are kept by a
+-- reset until the core reads delete order from cat_reset_table.
+DO $$
+BEGIN
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('geo_areas', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-09 coverage geography: configuration, kept by a reset.');
+    PERFORM public.cat_reset_table_upsert('coverage_obligations', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-09 regulator coverage obligation: kept by a reset.');
+    PERFORM public.cat_reset_table_upsert('coverage_measurements', 'log', NULL, NULL, 0, NULL,
+      'FEAT-09 coverage measurement record: append-only, kept by a reset.');
+    PERFORM public.cat_reset_table_upsert('regulator_returns', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-09 regulator return record: kept by a reset.');
+  END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.geo_areas TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.coverage_obligations TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.coverage_measurements TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.regulator_returns TO sham_reset_owner'; END IF; END $$;

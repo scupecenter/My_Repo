@@ -709,6 +709,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| geo_areas | KEEP | FEAT-09 coverage geography: configuration, kept by a reset. |
+| coverage_obligations | KEEP | FEAT-09 regulator coverage obligation: kept by a reset. |
+| coverage_measurements | LOG | FEAT-09 coverage measurement record: append-only, kept by a reset. |
+| regulator_returns | KEEP | FEAT-09 regulator return record: kept by a reset. |
 | connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
 | activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
 | engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |
