@@ -358,7 +358,8 @@ export class IntegrationFrameworkService extends TickingJobService {
         'state', r.data ->> 'invoice_state') AS j
         FROM public.register_records r
        WHERE r.register_key = 'invoices' AND r.entity_id = ${b.invoice_entity_id}::uuid
-         AND r.is_current AND r.state <> 'voided'`);
+         AND r.is_current AND r.state <> 'voided'
+         AND public.app_region_read(r.is_global, r.region_id)`);
     const canonical = (inv ?? {}) as { amount?: number | string | null; currency?: string | null; state?: string | null };
     const derivedMinor = canonical.amount == null ? null : Math.round(Number(canonical.amount) * 100);
     if (derivedMinor === null || !(derivedMinor > 0) || !canonical.currency

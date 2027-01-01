@@ -259,9 +259,9 @@ describe("payments definer policies carry an explicit row scope, never unconditi
   it("migration and mirror are byte-identical; creator-or-ext_verify scope in USING and WITH CHECK", () => {
     const root = join(__dirname, "..", "..", "..");
     const mig = readFileSync(join(root,
-      "apps/api/prisma/migrations/202701010300_connectors69_payments_sms_local/migration.sql"), "utf8");
+      "apps/api/prisma/migrations/202701011413_connectors69_payments_sms_local/migration.sql"), "utf8");
     const mirror = readFileSync(join(root,
-      "db/sql/202701010300_connectors69_payments_sms_local.sql"), "utf8");
+      "db/sql/202701011413_connectors69_payments_sms_local.sql"), "utf8");
     expect(mirror).toBe(mig);
     expect(mig).not.toMatch(/USING \(true\)|WITH CHECK \(true\)/);
     for (const t of ["payment_transactions", "payment_webhook_events"]) {

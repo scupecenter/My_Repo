@@ -4,8 +4,8 @@
 -- in Settings (sealed secret envelope), and the SMS channel keeps its
 -- provider until an admin explicitly selects local_http with an audited
 -- local-gateway definition. No card data is stored anywhere.
--- Mirror: db/sql/202701010300_connectors69_payments_sms_local.sql and
--- apps/api/prisma/migrations/202701010300_connectors69_payments_sms_local/migration.sql
+-- Mirror: db/sql/202701011413_connectors69_payments_sms_local.sql and
+-- apps/api/prisma/migrations/202701011413_connectors69_payments_sms_local/migration.sql
 -- (kept byte-identical).
 
 -- Row 7: widen the SMS provider check and the save door (9650 pattern).
@@ -172,6 +172,10 @@ DECLARE
   v_amount integer; v_currency text; v_mismatch boolean := false; v_allowed boolean := false;
   v_event_status text;
 BEGIN
+  IF NOT (public.app_ctx_get('via') = 'job' AND public.app_ctx_get('job_name') = 'ext_verify') THEN
+    RAISE EXCEPTION 'payments webhook: permission denied (ext_verify job context required)'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF p_reference IS NOT NULL THEN
     SELECT id, lower(status), amount_minor, currency INTO v_tx, v_cur, v_amount, v_currency
       FROM public.payment_transactions
@@ -235,7 +239,11 @@ DO $$ BEGIN
   IF to_regclass('public.cat_reset_table') IS NOT NULL THEN
     PERFORM public.cat_reset_table_upsert('payment_transactions', 'keep', NULL, NULL, 0, NULL,
       'row 54: payments checkout ledger is a financial record; reset keeps it');
-    PERFORM public.cat_reset_table_upsert('payment_webhook_events', 'keep', NULL, NULL, 0, NULL,
+    PERFORM public.cat_reset_table_upsert('payment_webhook_events', 'log', NULL, NULL, 0, NULL,
       'row 54: payments signed-webhook event log is append-only; reset keeps it');
   END IF;
 END $$;
+
+-- Reset-role rights on the classified payment tables (legal-hold reset check).
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.payment_transactions TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.payment_webhook_events TO sham_reset_owner'; END IF; END $$;

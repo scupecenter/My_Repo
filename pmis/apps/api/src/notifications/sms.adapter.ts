@@ -213,12 +213,11 @@ export function createSmsAdapter(
     maxText: SMS_MAX_TEXT,
     validate: (cfg) => validateSmsConfig(cfg),
     validateSecret: (secret) => {
-      if (
-        validateSmsSecret("twilio", secret) === null ||
-        validateSmsSecret("vonage", secret) === null ||
-        validateSmsSecret("local_http", secret) === null
-      ) return null;
-      return "The key as ACCOUNT:TOKEN, KEY:SECRET, or the local gateway key.";
+      // Provider-specific shapes only: the local_http gateway key is
+      // validated with its provider at save time (validateSmsSecret), never
+      // through this provider-less union, or any short string would pass.
+      if (validateSmsSecret("twilio", secret) === null || validateSmsSecret("vonage", secret) === null) return null;
+      return "The key as ACCOUNT:TOKEN or KEY:SECRET.";
     },
     async send(m, cfg, secret) {
       if (!secret) return { ok: false, retry: false, error: "no key" };
