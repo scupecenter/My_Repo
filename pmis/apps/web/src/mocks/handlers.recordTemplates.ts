@@ -55,7 +55,7 @@ export const recordTemplateHandlers = [
   http.post(`${B}/record-templates/shared/:id/archive`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.recordTemplates.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { reason?: string };
     const r0 = needReason(b.reason); if (r0) return r0;
     const r = SH().find((x) => x.id === String(params.id) && x.is_active);
     if (!r) return problem(404, 'not_found', 'Not found');
