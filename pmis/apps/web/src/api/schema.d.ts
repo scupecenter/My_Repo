@@ -58074,7 +58074,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/sites/interventions/{id}/transition": {
+    "/sites/interventions/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -58083,12 +58083,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** FEAT-02 move an intervention to planned/open/on_air/handed_over/closed/cancelled; closed rows are immutable */
-        post: operations["transitionSiteIntervention"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** FEAT-02 move an intervention to planned/open/on_air/handed_over/closed/cancelled; closed rows are immutable */
+        patch: operations["transitionSiteIntervention"];
         trace?: never;
     };
 }

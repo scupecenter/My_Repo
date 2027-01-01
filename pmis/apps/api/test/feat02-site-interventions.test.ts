@@ -128,11 +128,11 @@ describe('V14-02 FEAT-02 authorization (IDOR differential)', () => {
         planned_start: '2027-02-01', planned_finish: '2027-05-01' });
     expect(openedHttp.status).toBe(201);
     const httpId = (openedHttp.body as { id: string }).id;
-    expect((await ordinary.api.call('post', `/sites/interventions/${httpId}/transition`,
+    expect((await ordinary.api.call('patch', `/sites/interventions/${httpId}`,
       { reason: 'v14 ordinary transition', status: 'on_air' })).status).toBe(403);
-    expect((await cross.api.call('post', `/sites/interventions/${httpId}/transition`,
+    expect((await cross.api.call('patch', `/sites/interventions/${httpId}`,
       { reason: 'v14 cross transition', status: 'on_air' })).status).toBe(404);
-    expect((await manager.api.call('post', `/sites/interventions/${httpId}/transition`,
+    expect((await manager.api.call('patch', `/sites/interventions/${httpId}`,
       { reason: 'v14 manager transition', status: 'on_air' })).status).toBe(200);
 
     // DB doors under sham_app, same differential, plus the signed job.

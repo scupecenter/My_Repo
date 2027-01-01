@@ -96,7 +96,8 @@ export class SitesController {
   interventionOpen(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.sites.interventionOpen(auth, id, body);
   }
-  @Post('interventions/:id/transition') @HttpCode(200)
+  // A status move is a PATCH on the intervention resource itself (status + reason in the body).
+  @Patch('interventions/:id') @HttpCode(200)
   interventionTransition(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.sites.interventionTransition(auth, id, body);
   }

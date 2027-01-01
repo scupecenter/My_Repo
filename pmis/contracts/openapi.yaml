@@ -76745,8 +76745,8 @@ paths:
       responses:
         '201': { description: Opened intervention with its own seq_no and dates. }
         '422': { description: Discipline cap reached or scenario/discipline not enabled in Settings. }
-  /sites/interventions/{id}/transition:
-    post:
+  /sites/interventions/{id}:
+    patch:
       operationId: transitionSiteIntervention
       summary: FEAT-02 move an intervention to planned/open/on_air/handed_over/closed/cancelled; closed rows are immutable
       parameters:
