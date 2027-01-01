@@ -44,6 +44,10 @@ recorded in the slot named here before the result is reported.
    per identity provider, ACS provider binding, just-in-time provisioning by approved domain, and
    rejection of an already-linked account. Record pass/fail evidence per provider and per case; no secret
    is displayed, printed or recorded in the evidence.
+10. **Fast Anything.** This point lives only here, with the other points of this plan. After merging and
+    running the complete system, measure actual performance first; rank the slowest functions from that
+    measurement, then change one cause at a time and re-measure: the result must stay exactly the same
+    and be faster, or the change is reverted. No Rust rewrite except by an explicit decision.
 
 ## Evidence and exit
 
@@ -52,6 +56,7 @@ recorded in the slot named here before the result is reported.
 - Exit when: ASVS slots all filled, ZAP High/Medium zero or accepted in writing, Dependency-Check clean or
   accepted in writing, restore drill passed, P95/k6 within thresholds or breaches filed and accepted,
   visual gate green with reference comparison enabled or findings accepted in writing, the Email Reset
-  gate passed on the live stack, and SSO operational acceptance passed for OIDC, SAML and LDAP.
+  gate passed on the live stack, SSO operational acceptance passed for OIDC, SAML and LDAP, and Fast
+  Anything measured on the running merged system with every kept change proven same-result and faster.
 - Until then this point stays **planned, not executed**; the Drive copy of the documentation (point 38)
   follows only after these fixes and proofs are documented.
