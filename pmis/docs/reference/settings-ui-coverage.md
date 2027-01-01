@@ -33,8 +33,7 @@ Every Settings page that registers the unsaved-changes guard. Enforced by
 `pages/settings/settingsGuardInventory.test.ts`: the test fails if a page registers or
 unregisters without updating this table.
 
-### Registered with onSave (111)
-### Registered with onSave (112)
+### Registered with onSave (117)
 
 AlertSettings.tsx, ApiTokens.tsx, ArchiveSettings.tsx, BiFeed.tsx, Calendar.tsx,
 CapacitySettings.tsx, CommentThreadsSettings.tsx, ContractorPerfThresholds.tsx, ContractorRules.tsx,
@@ -44,7 +43,7 @@ FieldFormsSettings.tsx, FileLimitsSettings.tsx, FlowSettings.tsx, GecolOrderWarn
 HealthBands.tsx, Identity.tsx, Imports.tsx, IntegrationFramework.tsx, InterfaceSettings.tsx, KanbanWip.tsx, KnowledgeBaseSettings.tsx,
 LinkFills.tsx, LoginPage.tsx, MailKinds.tsx, MailPolicy.tsx, MediaGeoSettings.tsx,
 MediaSettings.tsx, MeetingCarrySettings.tsx, NewDeviceCode.tsx, Notifications.tsx,
-OpsLimits.tsx, PartyTypeMap.tsx, Passkeys.tsx, PmSchedulesSettings.tsx,
+OpsLimits.tsx, PartyTypeMap.tsx, Passkeys.tsx, PaymentGuardSettings.tsx, PmSchedulesSettings.tsx,
 ReadyNotifyRules.tsx, SchedulesSettings.tsx, ScopeFlags.tsx,
 EmailChannelSettings.tsx, SecurityLocks.tsx, SecurityPages.tsx, SigninBlock.tsx, SiteHealthWeights.tsx, SlaE2eBounds.tsx, SsoSettings.tsx,
 SlaRules.tsx, StaffVisibility.tsx, SupportAccess.tsx,SystemValues.tsx, TaskSourceRules.tsx, TeamScopeMatch.tsx, TrainingMode.tsx,
@@ -54,21 +53,14 @@ RagSettingsShell.tsx, VersionedSelectSetting.tsx, GlobalSettings.tsx, LinkPolici
 Ownership.tsx (shared shells registering the guard
 for the pages that use them).
 
-### Registered without onSave — dirty-only (14)
+### Registered without onSave — dirty-only (17)
 
-AiWriteSettings.tsx, AttendanceSettings.tsx, ExpiryRadar.tsx, WarehouseLots.tsx, ApiPerfSettings.tsx,
-ClientErrorSettings.tsx, SystemHealth.tsx, SettingsCoverage.tsx, ClientSetupChecklist.tsx,
-ClientSetupMigrationImport.tsx, Identities.tsx, Templates.tsx, Mapping.tsx — each saves through its own dialog or button,
-RagSettingsShell.tsx, VersionedSelectSetting.tsx, AutomationCentre.tsx (shared shells registering the guard
-for the pages that use them).
-
-### Registered without onSave — dirty-only (13)
-
-AiWriteSettings.tsx, AttendanceSettings.tsx, ExpiryRadar.tsx, WarehouseLots.tsx, ApiPerfSettings.tsx,
-ClientErrorSettings.tsx, SystemHealth.tsx, SettingsCoverage.tsx, ClientSetupChecklist.tsx,
-ClientSetupMigrationImport.tsx, ApprovalEngineSettings.tsx, Day0Blueprints.tsx, ExternalIntegrations.tsx — each saves through its own dialog or button,
-never through the guard. The Settings save bar shows them as "cannot be saved from
-here" instead of skipping them silently.
+ExternalIntegrations.tsx, AiWriteSettings.tsx, AttendanceSettings.tsx, ExpiryRadar.tsx,
+WarehouseLots.tsx, ApiPerfSettings.tsx, ClientErrorSettings.tsx, Identities.tsx, Templates.tsx,
+Mapping.tsx, SystemHealth.tsx, SettingsCoverage.tsx, ApprovalEngineSettings.tsx,
+ClientSetupChecklist.tsx, ClientSetupMigrationImport.tsx, Day0Blueprints.tsx, UpdaterRemote.tsx
+— each saves through its own dialog or button, never through the guard. The Settings save bar
+shows them as "cannot be saved from here" instead of skipping them silently.
 
 ### Exempt — no guard needed (8)
 

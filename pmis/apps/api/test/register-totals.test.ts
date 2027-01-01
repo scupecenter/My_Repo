@@ -115,9 +115,11 @@ describe('register totals (G3-2)', () => {
   it('without columns it totals every numeric non-derived column, in field order', async () => {
     const res = await totals(t.entry.api, 'acceptance_tests', `q=AT-${TAG}`);
     expect(res.status).toBe(200);
-    expect(res.body.columns.map((c: { code: string }) => c.code)).toEqual(['measured_value', 'limit_min', 'limit_max']);
+    expect(res.body.columns.map((c: { code: string }) => c.code)).toEqual(['measured_value', 'limit_min', 'limit_max', 'accepted_amount']);
     expect(res.body.columns[0]).toEqual({ code: 'measured_value', count: 3, sum: 60, avg: 20, min: 10, max: 30 });
     expect(res.body.columns[1]).toEqual({ code: 'limit_min', count: 0, sum: 0, avg: null, min: null, max: null });
+    // SEC-VIDEO14-P4: accepted_amount is a stored numeric field (not derived), so it totals too; no seeded record fills it.
+    expect(res.body.columns[3]).toEqual({ code: 'accepted_amount', count: 0, sum: 0, avg: null, min: null, max: null });
   });
 
   it('refuses an unknown column, a non-numeric column, a duplicated column and more than 20 columns', async () => {

@@ -166,9 +166,13 @@ export class FinanceControlsService {
       }
     }
     if (orderId !== null) {
-      const po = (await this.db.tx.$queryRaw<{ site_id: string | null; state: string; data: Record<string, unknown> }[]>(Prisma.sql`
+      // LH-6: every canonical read carries the caller's region visibility for
+      // that register; a linked record the caller cannot see is unverifiable
+      // and invalidates the canonical figure instead of being read blind.
+      const pv = await regionVisibility(this.access, 'procurement', 'r');
+      const po = pv === null ? undefined : (await this.db.tx.$queryRaw<{ site_id: string | null; state: string; data: Record<string, unknown> }[]>(Prisma.sql`
         SELECT site_id::text AS site_id, state, data FROM public.register_records r
-         WHERE r.register_key = 'procurement' AND r.entity_id::text = ${orderId} AND r.is_current`))[0];
+         WHERE r.register_key = 'procurement' AND ${pv} AND r.entity_id::text = ${orderId} AND r.is_current`))[0];
       const poState = String(po?.data?.po_state ?? po?.data?.order_status ?? '').toLowerCase();
       if (!po || po.state !== 'approved'
           || (siteId !== null && po.site_id !== siteId)
@@ -180,12 +184,14 @@ export class FinanceControlsService {
           if (currency !== null && currency !== poCurrency) invalid = true;
           currency = currency ?? poCurrency;
         }
-        const lines = await this.db.tx.$queryRaw<{ item: string | null; qty: string; price: string | null; data: Record<string, unknown> }[]>(Prisma.sql`
+        const bv = await regionVisibility(this.access, 'contract_boq', 'r');
+        if (bv === null) invalid = true;
+        const lines = bv === null ? [] : await this.db.tx.$queryRaw<{ item: string | null; qty: string; price: string | null; data: Record<string, unknown> }[]>(Prisma.sql`
           SELECT nullif(r.data ->> 'warehouse_item_id', '') AS item,
                  coalesce(nullif(r.data ->> 'contract_qty', '')::numeric, 0)::text AS qty,
                  nullif(r.data ->> 'unit_price', '') AS price, r.data
             FROM public.register_records r
-           WHERE r.register_key = 'contract_boq' AND r.is_current AND r.state = 'approved'
+           WHERE r.register_key = 'contract_boq' AND ${bv} AND r.is_current AND r.state = 'approved'
              AND r.data ->> 'procurement_record_id' = ${orderId}`);
         const priced = lines.filter((l) => l.price !== null && Number(l.price) > 0 && Number(l.qty) > 0);
         const lineCurrencies = new Set(priced.map((l) => currencyOf(l.data)).filter((v) => v !== null));
@@ -206,12 +212,14 @@ export class FinanceControlsService {
             qtyOf.set(l.item, (qtyOf.get(l.item) ?? 0) + Number(l.qty));
             priceOf.set(l.item, Number(l.price));
           }
-          const recv = await this.db.tx.$queryRaw<{ item: string; qty: string }[]>(Prisma.sql`
+          const wv = await regionVisibility(this.access, 'warehouse', 'r');
+          if (wv === null) invalid = true;
+          const recv = wv === null ? [] : await this.db.tx.$queryRaw<{ item: string; qty: string }[]>(Prisma.sql`
             SELECT wl.item_id::text AS item, sum(wl.qty)::text AS qty
               FROM public.register_records r
               JOIN public.wh_movements m ON m.entity_id = r.entity_id AND m.status = 'posted' AND m.kind = 'receipt'
               JOIN public.wh_movement_lines wl ON wl.movement_id = m.id
-             WHERE r.register_key = 'warehouse' AND r.is_current AND r.state = 'approved'
+             WHERE r.register_key = 'warehouse' AND ${wv} AND r.is_current AND r.state = 'approved'
                AND coalesce(r.record_type, '') <> 'adj'
                AND r.data ->> 'procurement_order_id' = ${orderId}
              GROUP BY 1`);
@@ -229,9 +237,10 @@ export class FinanceControlsService {
     // canonical value by its mere existence.
     const acceptanceId = textOrNull(data.acceptance_record_id);
     if (acceptanceId !== null && !invalid) {
-      const acc = (await this.db.tx.$queryRaw<{ site_id: string | null; data: Record<string, unknown> }[]>(Prisma.sql`
+      const av = await regionVisibility(this.access, 'acceptance_tests', 'r');
+      const acc = av === null ? undefined : (await this.db.tx.$queryRaw<{ site_id: string | null; data: Record<string, unknown> }[]>(Prisma.sql`
         SELECT site_id::text AS site_id, data FROM public.register_records r
-         WHERE r.register_key = 'acceptance_tests' AND r.entity_id::text = ${acceptanceId}
+         WHERE r.register_key = 'acceptance_tests' AND ${av} AND r.entity_id::text = ${acceptanceId}
            AND r.is_current AND r.state = 'approved' AND r.data ->> 'result' = 'Pass'`))[0];
       const acceptedAmount = acc ? numOrNull(acc.data.accepted_amount) : null;
       const linked = acc !== undefined && acceptedAmount !== null && acceptedAmount > 0
@@ -249,11 +258,13 @@ export class FinanceControlsService {
           : Math.max(received, acceptedAmount as number);
       }
     }
-    const paid = (await this.db.tx.$queryRaw<{ total: string }[]>(Prisma.sql`
+    const iv = await regionVisibility(this.access, 'invoices', 'r');
+    if (iv === null) invalid = true;
+    const paid = iv === null ? { total: '0' } : (await this.db.tx.$queryRaw<{ total: string }[]>(Prisma.sql`
       SELECT (coalesce((SELECT sum(CASE WHEN r.data ->> 'amount' ~ '^[0-9]+([.][0-9]+)?$'
                                THEN (r.data ->> 'amount')::numeric ELSE 0 END)
         FROM public.register_records r
-       WHERE r.register_key = 'invoices' AND r.is_current
+       WHERE r.register_key = 'invoices' AND ${iv} AND r.is_current
          AND r.entity_id::text <> ${String(rec.entity_id ?? '')}
          AND r.data ->> 'invoice_state' = 'Paid'
          AND ((${orderId}::text IS NOT NULL AND r.data ->> 'procurement_record_id' = ${orderId})
