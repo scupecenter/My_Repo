@@ -1390,7 +1390,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
     };
     if (policy !== 'external_wins' || ifMatch) {
       const cur = await this.doorJob(Prisma.sql`SELECT scim_get(${externalId}::text) AS r`, 'scim_inbound')
-        .catch(() => null);
+        .catch((err: unknown) => { this.log.warn('[p1] external-integrations.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
       if (ifMatch) {
         if (!cur) throw new ProblemException(412, 'precondition_failed', {
           detail: 'The SCIM resource does not exist for the supplied etag.' });
