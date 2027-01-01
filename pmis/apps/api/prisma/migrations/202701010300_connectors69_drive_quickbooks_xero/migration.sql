@@ -8,62 +8,12 @@
 -- Mirror: db/sql/202701010300_connectors69_drive_quickbooks_xero.sql (byte-identical).
 SELECT set_config('app.region_ids','*',true);
 
--- The settings-kind CHECK, rebuilt additively: every kind already allowed stays allowed.
-DO $$
-DECLARE
-  old_def text;
-  kinds text[] := ARRAY['scim', 'esign', 'erp', 'jira', 'release'];
-  c record;
-  m text[];
-BEGIN
-  SELECT pg_get_constraintdef(oid) INTO old_def FROM pg_constraint
-   WHERE conrelid = 'public.ext_integration_settings'::regclass AND contype = 'c'
-     AND pg_get_constraintdef(oid) LIKE '%scim%' LIMIT 1;
-  IF old_def IS NOT NULL THEN
-    FOR m IN SELECT regexp_matches(old_def, '''([a-z_]+)''', 'g') LOOP
-      IF NOT (m[1] = ANY(kinds)) THEN kinds := kinds || m[1]; END IF;
-    END LOOP;
-    FOR c IN SELECT conname FROM pg_constraint
-     WHERE conrelid = 'public.ext_integration_settings'::regclass AND contype = 'c'
-       AND pg_get_constraintdef(oid) LIKE '%scim%' LOOP
-      EXECUTE format('ALTER TABLE public.ext_integration_settings DROP CONSTRAINT %I', c.conname);
-    END LOOP;
-  END IF;
-  IF NOT ('google_drive' = ANY(kinds)) THEN kinds := array_append(kinds, 'google_drive'); END IF;
-  EXECUTE format('ALTER TABLE public.ext_integration_settings ADD CONSTRAINT ext_integration_settings_kind_check CHECK (kind IN (%s))',
-    (SELECT string_agg(quote_literal(k), ', ') FROM unnest(kinds) AS k));
-END $$;
-
--- ext_settings_json(): add ('google_drive', 24) after the known kind entries.
-DO $$
-DECLARE d text;
-BEGIN
-  d := pg_get_functiondef('public.ext_settings_json()'::regprocedure);
-  IF position('''google_drive''' IN d) = 0 THEN
-    IF position('(''onedrive'', 23)' IN d) > 0 THEN
-      EXECUTE replace(d, '(''onedrive'', 23)', '(''onedrive'', 23), (''google_drive'', 24)');
-    ELSIF position('(''teams'', 6)' IN d) > 0 THEN
-      EXECUTE replace(d, '(''teams'', 6)', '(''teams'', 6), (''google_drive'', 24)');
-    ELSIF position('(''release'', 5)' IN d) > 0 THEN
-      EXECUTE replace(d, '(''release'', 5)', '(''release'', 5), (''google_drive'', 24)');
-    ELSE
-      RAISE EXCEPTION 'ext_settings_json: no known kind entry to patch';
-    END IF;
-  END IF;
-END $$;
-
--- ext_setting_save(): accept the google_drive kind (patched from the live definition).
-DO $$
-DECLARE d text;
-BEGIN
-  d := pg_get_functiondef('public.ext_setting_save(text,boolean,jsonb,text,boolean,text)'::regprocedure);
-  IF position('''google_drive''' IN d) = 0 THEN
-    IF position('''scim'', ''esign''' IN d) = 0 THEN
-      RAISE EXCEPTION 'ext_setting_save: the kind list to patch was not found';
-    END IF;
-    EXECUTE replace(d, '''scim'', ''esign''', '''google_drive'', ''scim'', ''esign''');
-  END IF;
-END $$;
+-- Register the kind in the catalogue 99999980 created: ext_settings_json()
+-- and ext_setting_save() read ext_integration_kinds, and the settings kind
+-- is a foreign key to it, so a new kind is one INSERT (sort_order 12, after
+-- onedrive 11), never a text patch of either door.
+INSERT INTO public.ext_integration_kinds (kind, sort_order) VALUES ('google_drive', 12)
+ON CONFLICT (kind) DO UPDATE SET sort_order = EXCLUDED.sort_order;
 
 -- stored_object_meta: an encrypted object may now live on Google Drive.
 DO $$
@@ -113,7 +63,7 @@ BEGIN
       EXECUTE format('ALTER FUNCTION public.%s OWNER TO sham_definer', f);
     END IF;
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    FOREACH r IN ARRAY ARRAY['sham_app', 'sham_definer', 'pmis_app', 'pmis_definer'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_app', 'sham_definer'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
       END IF;

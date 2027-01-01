@@ -182,6 +182,11 @@ describe('connectors69 QuickBooks Online + Xero native adapters', () => {
     const mirror = readFileSync(join(root, 'db/sql/202701010300_connectors69_drive_quickbooks_xero.sql'), 'utf8');
     expect(mirror).toBe(mig);
     expect(mig).toContain("'google_drive'");
+    // 99999980: kinds are catalogue rows; ext_settings_json/ext_setting_save
+    // read ext_integration_kinds, so registration is the INSERT, no text patch.
+    expect(mig).toContain("INSERT INTO public.ext_integration_kinds (kind, sort_order) VALUES ('google_drive', 12)");
+    expect(mig).not.toContain('no known kind entry to patch');
+    expect(mig).not.toMatch(/pmis_(app|definer)/);
     expect(mig).toContain('google_drive_setting()');
     expect(mig).toContain("'quickbooks','xero'");
   });
