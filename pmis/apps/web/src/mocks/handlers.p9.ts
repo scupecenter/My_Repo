@@ -52,7 +52,7 @@ export const p9Handlers = [
   http.get(`${B}/admin/mail/templates`, () => needAdmin() ?? HttpResponse.json({ items: templates, placeholders: ['subject', 'body', 'kind', 'app_url'] })),
   http.put(`${B}/admin/mail/templates/:kind`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { enabled?: boolean; subject_template?: string; body_template?: string; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.p9.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { enabled?: boolean; subject_template?: string; body_template?: string; reason?: string };
     const cur = templates.find((x) => x.kind === params.kind);
     if (!cur) return problem(404, 'not_found', 'Template not found');
     if ((b.reason ?? '').trim().length < 3 || !(b.body_template ?? '').includes('{{body}}')) {
@@ -65,7 +65,7 @@ export const p9Handlers = [
   }),
   http.post(`${B}/admin/mail/templates/:kind/reset`, async ({ params, request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.p9.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { reason?: string };
     const cur = templates.find((x) => x.kind === params.kind);
     if (!cur) return problem(404, 'not_found', 'Template not found');
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/reason', code: 'too_small' }] });
