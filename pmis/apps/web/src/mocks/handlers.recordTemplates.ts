@@ -67,7 +67,7 @@ export const recordTemplateHandlers = [
     const g = guard(); if (g) return g;
     const r = S().find((x) => x.id === String(params.id) && x.owner === owner() && x.is_active);
     if (!r) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { record_type?: string | null };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.recordTemplates.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { record_type?: string | null };
     const scope = 'record_type' in b ? (b.record_type ?? null) : r.record_type;
     if (scope !== null && !/^[a-z][a-z0-9_-]{0,80}$/.test(scope)) return bad('/record_type');
     for (const x of S()) if (x.owner === owner() && x.is_active && x.register_key === r.register_key && x.is_default && x.default_record_type === scope && x.id !== r.id) { x.is_default = false; x.default_record_type = null; }
