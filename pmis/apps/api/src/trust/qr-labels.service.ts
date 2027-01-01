@@ -32,7 +32,7 @@ export class QrLabelsService {
   constructor(private readonly db: DbService) {}
 
   async settings(): Promise<QrTrustSettings> {
-    const rows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'qr_labels.trust'`).catch(() => []);
+    const rows = await this.db.tx.$queryRaw<{ v: unknown }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'qr_labels.trust'`).catch((err: unknown) => { console.warn('[p1] qr-labels.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     return normalizeQrTrustSettings(rows[0]?.v);
   }
 
@@ -79,7 +79,7 @@ export class QrLabelsService {
       RETURNING jti::text AS jti, family, ref_id, code, status, kid, issued_at, expires_at, revoked_at, superseded_by::text AS superseded_by, updated_at`);
     if (!rows[0]) throw problems.notFound('No active signed QR label with that id.');
     await this.db.tx.$queryRaw(Prisma.sql`SELECT notify('qr_label_revoked', 'qr_signed_label', ${jti}::uuid,
-      ARRAY[${auth.user.id}::uuid], 'Signed QR label revoked', ${`${rows[0].family} ${rows[0].code}: ${b.reason}`}, NULL) AS n`).catch(() => []);
+      ARRAY[${auth.user.id}::uuid], 'Signed QR label revoked', ${`${rows[0].family} ${rows[0].code}: ${b.reason}`}, NULL) AS n`).catch((err: unknown) => { console.warn('[p1] qr-labels.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     return rows[0];
   }
 
