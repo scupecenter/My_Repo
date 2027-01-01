@@ -225,13 +225,22 @@ export function liveProblems(url, refs, baseline = new Set()) {
 
 export function plpgsqlCheckProblems(url, baseline = new Set()) {
   psql(url, 'CREATE EXTENSION IF NOT EXISTS plpgsql_check');
+  // Trigger functions need their relation (plpgsql_check raises "missing
+  // trigger relation" without it): check each against every table its
+  // triggers sit on, with transition tables; a trigger function with no
+  // trigger attached cannot be checked and is skipped, never silently passed
+  // as checked.
   const rows = psql(url, `
-    SELECT p.proname || '|' || c.message
+    SELECT DISTINCT p.proname || '|' || c.message
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
     JOIN pg_language l ON l.oid = p.prolang AND l.lanname = 'plpgsql'
-    CROSS JOIN LATERAL plpgsql_check_function_tb(p.oid) c
-    WHERE c.level = 'error'`).split('\n').filter(Boolean);
+    LEFT JOIN pg_trigger t ON t.tgfoid = p.oid AND NOT t.tgisinternal
+    CROSS JOIN LATERAL plpgsql_check_function_tb(p.oid, coalesce(t.tgrelid, 0),
+      oldtable => t.tgoldtable, newtable => t.tgnewtable) c
+    WHERE c.level = 'error'
+      AND p.prorettype <> 'event_trigger'::regtype
+      AND (p.prorettype <> 'trigger'::regtype OR t.tgrelid IS NOT NULL)`).split('\n').filter(Boolean);
   return rows.filter((r) => !baseline.has(r.split('|')[0]))
     .map((r) => `plpgsql_check ${r}`);
 }
