@@ -21,12 +21,12 @@ export function FixedAssetsPanel() {
     queryFn: () => api.get<FaJson>('/finance/assets') });
   const run = useMutation({
     mutationFn: () => api.post('/finance/assets/depreciation-runs',
-      { period_code: period, reason }),
+      { body: { period_code: period, reason } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat18Assets'] }),
   });
   const post = useMutation({
     mutationFn: (id: string) => api.post(`/finance/assets/depreciation-runs/${id}/post`,
-      { reason: reason || 'Post depreciation run' }),
+      { body: { reason: reason || 'Post depreciation run' } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat18Assets'] }),
   });
   const d = data.data;
