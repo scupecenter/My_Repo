@@ -8,9 +8,9 @@ import { actor, makeSite, plainAdmin, type Actor } from './wf-helpers';
 import { buildSchedule, invoiceWithinTolerance } from '../src/finance-hub/site-leases';
 
 const root = join(__dirname, '..', '..', '..');
-const sql = readFileSync(join(root, 'db/sql/202701010103_feat10_site_leases.sql'), 'utf8');
+const sql = readFileSync(join(root, 'db/sql/202701011411_feat10_site_leases.sql'), 'utf8');
 const mirror = readFileSync(join(root,
-  'apps/api/prisma/migrations/202701010103_feat10_site_leases/migration.sql'), 'utf8');
+  'apps/api/prisma/migrations/202701011411_feat10_site_leases/migration.sql'), 'utf8');
 
 describe('FEAT-10/DOM-30 rules', () => {
   it('yearly rent 12,000 paid quarterly makes four due rows of 3,000', () => {

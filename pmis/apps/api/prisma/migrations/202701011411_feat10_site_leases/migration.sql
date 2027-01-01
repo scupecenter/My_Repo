@@ -1,9 +1,9 @@
--- 202701010103_feat10_site_leases (FEAT-10/DOM-30): leases and tower sharing as money.
+-- 202701011411_feat10_site_leases (FEAT-10/DOM-30): leases and tower sharing as money.
 -- Owner decision 2026-12-31 cancels the PR #975 "rent payments not
 -- included" decision: site_leases is the one legal lease record of truth,
 -- rent schedule lines are generated from its terms, due lines draft rent
 -- invoices, renewal tasks open lead_days before the end, rent feeds site
--- cost and O&M KPIs. Mirror: db/sql/202701010103_feat10_site_leases.sql (byte-identical).
+-- cost and O&M KPIs. Mirror: db/sql/202701011411_feat10_site_leases.sql (byte-identical).
 SELECT set_config('app.region_ids','*',true);
 
 -- V14-02 authorization: every lease/sharing door requires the property
@@ -643,3 +643,51 @@ BEGIN
   END LOOP;
 END $$;
 
+
+-- Project isolation (9432 pattern): restrictive policy on every new
+-- RLS table with a uuid site_id, so multi-project isolation narrows
+-- these rows exactly like the tables 9432 covered.
+DO $$ BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'site_leases' AND policyname = 'project_isolation') THEN
+    CREATE POLICY project_isolation ON public.site_leases AS RESTRICTIVE FOR ALL
+      USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
+      WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'site_sharing_agreements' AND policyname = 'project_isolation') THEN
+    CREATE POLICY project_isolation ON public.site_sharing_agreements AS RESTRICTIVE FOR ALL
+      USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
+      WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
+  END IF;
+END $$;
+
+-- Data-reset classification (cat_reset_table rows + reset-role rights;
+-- mirrored in docs/ops/data-reset.md). Keep/log only: data_reset_core
+-- still reads its delete order from stored text, so a delete row here
+-- would need a catalogue-patch exception; these records are kept by a
+-- reset until the core reads delete order from cat_reset_table.
+DO $$
+BEGIN
+  IF to_regprocedure('public.cat_reset_table_upsert(text,text,text,text,integer,text,text)') IS NOT NULL THEN
+    PERFORM public.cat_reset_table_upsert('site_leases', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-10/DOM-30 legal lease record: kept by a reset until data_reset_core reads delete order from cat_reset_table (no catalogue-patch exception).');
+    PERFORM public.cat_reset_table_upsert('lease_schedule_lines', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-10 lease schedule line: kept with its lease by a reset.');
+    PERFORM public.cat_reset_table_upsert('site_sharing_agreements', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-10 tower-sharing agreement: kept by a reset until data_reset_core reads delete order from cat_reset_table.');
+    PERFORM public.cat_reset_table_upsert('sharing_recharges', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-10 sharing recharge record: kept with its agreement by a reset.');
+    PERFORM public.cat_reset_table_upsert('lease_renewal_tasks', 'keep', NULL, NULL, 0, NULL,
+      'FEAT-10 lease renewal task record: kept with its lease by a reset.');
+  END IF;
+END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.site_leases TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.lease_schedule_lines TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.site_sharing_agreements TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.sharing_recharges TO sham_reset_owner'; END IF; END $$;
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='sham_reset_owner') THEN EXECUTE 'GRANT SELECT, UPDATE ON public.lease_renewal_tasks TO sham_reset_owner'; END IF; END $$;
