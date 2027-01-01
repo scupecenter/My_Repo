@@ -16,6 +16,7 @@ import { agingDays, ageHours, CeremoniesPanel, DefinitionsPanel, HybridPanel, It
 import type { AgileBoardConfig } from '@/api/methodology';
 import { MethodologyLinkagePanel } from './MethodologyLinkagePanel';
 import type { UserPickerItem } from '@/api/types';
+import { useMe } from '@/api/hooks';
 
 const COLUMNS = ['backlog', 'ready', 'in_progress', 'review', 'done'] as const;
 const TABS = ['backlog', 'sprints', 'board', 'releases', 'agile_metrics'] as const;
@@ -80,6 +81,11 @@ export function ProjectAgilePage() {
     { people: [], role: 'product_owner', is_primary: true });
   const [switchTo, setSwitchTo] = useState<Methodology>('scrum');
   const [handoverMode, setHandoverMode] = useState('agile_release');
+  const me = useMe(true);
+  const [ceremonyProposal, setCeremonyProposal] = useState<null | {
+    sprintName: string; sprintId: string | null;
+    rows: { kind: string; configKey: string; startsAt: string; duration: number }[];
+  }>(null);
   const [aiDecisions, setAiDecisions] = useState<Record<string, 'accepted' | 'rejected'>>({});
   const rollup = useMethodologyRollup((params.get('tab') ?? '') === 'rollup');
   const absence = useMethodologyAbsence(id, (params.get('tab') ?? '') === 'absence');
@@ -270,10 +276,32 @@ export function ProjectAgilePage() {
       {active === 'sprints' && (
         <section data-testid="agile-panel-sprints" className="space-y-3 text-sm">
           <form className="card grid gap-2 p-3 md:grid-cols-3" data-testid="agile-sprint-create-form"
-            onSubmit={(e) => { e.preventDefault(); ask(t('methodology.create_sprint'), (reason) =>
-              api.post(`/projects/${id}/agile/sprints`, { body: { ...sprintForm,
+            onSubmit={(e) => { e.preventDefault(); ask(t('methodology.create_sprint'), async (reason) => {
+              const created = await api.post<{ id?: string }>(`/projects/${id}/agile/sprints`, { body: { ...sprintForm,
                 starts_on: sprintForm.starts_on || null, ends_on: sprintForm.ends_on || null,
-                goal: sprintForm.goal || null, reason } })); }}>
+                goal: sprintForm.goal || null, reason } });
+              // DOM-36: propose the four sprint ceremonies from the cadence
+              // settings (agile_board_config.ceremonies) for human creation.
+              const start = sprintForm.starts_on ? Date.parse(`${sprintForm.starts_on}T09:00:00Z`) : Date.now();
+              const lengthMs = eff.config.scrum.sprint_length_days * 86_400_000;
+              const ceremonies = eff.agile_board_config?.ceremonies ?? {};
+              const at = (offsetMs: number) => new Date(start + offsetMs).toISOString();
+              setCeremonyProposal({
+                sprintName: sprintForm.name,
+                sprintId: created?.id ?? null,
+                rows: [
+                  { kind: 'sprint_planning', configKey: 'planning', startsAt: at(0),
+                    duration: ceremonies.planning?.duration_minutes ?? 120 },
+                  { kind: 'backlog_refinement', configKey: 'refinement', startsAt: at(lengthMs / 2),
+                    duration: ceremonies.refinement?.duration_minutes ?? 60 },
+                  { kind: 'sprint_review', configKey: 'review', startsAt: at(lengthMs - 86_400_000),
+                    duration: ceremonies.review?.duration_minutes ?? 60 },
+                  { kind: 'sprint_retro', configKey: 'retro', startsAt: at(lengthMs - 43_200_000),
+                    duration: ceremonies.retro?.duration_minutes ?? 45 },
+                ],
+              });
+              return created;
+            }); }}>
             <label>{t('methodology.sprint_name')}<input required className="input mt-1 w-full" data-testid="agile-sprint-name"
               value={sprintForm.name} onChange={(e) => setSprintForm({ ...sprintForm, name: e.target.value })} /></label>
             <label>{t('methodology.sprint_goal')}<input className="input mt-1 w-full" data-testid="agile-sprint-goal"
@@ -302,6 +330,43 @@ export function ProjectAgilePage() {
               <p role="alert" data-testid="agile-sprint-goal-required">
                 {t('methodology.sprint_goal_required')}</p>)}
           </form>
+          {ceremonyProposal && (
+            <section className="card space-y-2 p-3" data-testid="agile-ceremony-proposal">
+              <h2 className="font-semibold">{t('methodology.ceremony_proposal_title', { sprint: ceremonyProposal.sprintName })}</h2>
+              <ul className="space-y-1">
+                {ceremonyProposal.rows.map((r) => (
+                  <li key={r.kind} data-testid={`agile-ceremony-proposal-${r.kind}`} className="flex flex-wrap gap-2">
+                    <span className="font-medium">{t(`methodology.ceremony_${r.kind}`)}</span>
+                    <span dir="ltr">{r.startsAt.slice(0, 16).replace('T', ' ')}</span>
+                    <span>{r.duration} {t('methodology.minutes')}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-accent" data-testid="agile-ceremony-proposal-create"
+                  onClick={() => ask(t('methodology.ceremony_proposal_create'), async (reason) => {
+                    for (const r of ceremonyProposal.rows) {
+                      const meeting = await api.post<{ id: string }>('/meetings', { body: {
+                        title: `${ceremonyProposal.sprintName} — ${t(`methodology.ceremony_${r.kind}`)}`,
+                        starts_at: r.startsAt,
+                        ends_at: new Date(Date.parse(r.startsAt) + r.duration * 60_000).toISOString(),
+                        provider: 'none', participants: [],
+                      } });
+                      await api.post(`/projects/${id}/methodology/ceremonies`, { body: {
+                        meeting_id: meeting.id, ceremony_kind: r.kind,
+                        sprint_id: ceremonyProposal.sprintId, reason } });
+                    }
+                    setCeremonyProposal(null);
+                  })}>
+                  {t('methodology.ceremony_proposal_create')}
+                </button>
+                <button type="button" className="btn" data-testid="agile-ceremony-proposal-dismiss"
+                  onClick={() => setCeremonyProposal(null)}>
+                  {t('methodology.ceremony_proposal_dismiss')}
+                </button>
+              </div>
+            </section>
+          )}
           {board.sprints.map((s: AgileSprint) => {
             const cf = closeForm[s.id] ?? { next: '', retro_notes: '' };
             const retro = s.retro as { notes?: string; draft_from?: Record<string, number> };
@@ -402,9 +467,30 @@ export function ProjectAgilePage() {
               <div className="flex flex-wrap gap-2">
                 {['ready', 'released', 'handed_over', 'cancelled'].filter((s) => s !== r.status).map((s) => (
                   <button key={s} type="button" className="btn" data-testid={`agile-release-move-${s}-${r.id}`}
-                    onClick={() => ask(t(`methodology.release_${s}`), (reason) =>
-                      api.put(`/projects/${id}/agile/releases/${r.id}`,
-                        { version: r.version, body: { status: s, reason } }))}>
+                    onClick={() => ask(t(`methodology.release_${s}`), async (reason) => {
+                      const moved = await api.put(`/projects/${id}/agile/releases/${r.id}`,
+                        { version: r.version, body: { status: s, reason } });
+                      // DOM-36: a released release automatically opens its
+                      // PAC handover batch and first custody transfer.
+                      if (s === 'released' && me.data?.user.id) {
+                        const owner = eff.roles.find((x) => x.role === 'release_manager' && x.is_primary)
+                          ?? eff.roles.find((x) => x.role === 'release_manager');
+                        const batch = await api.post<{ id: string }>(
+                          `/projects/${id}/methodology/handover-batches`, { body: {
+                            batch_code: `REL-${r.version_label ?? r.name}`.slice(0, 80),
+                            acceptance_stage: 'pac', release_id: r.id, site_id: r.site_id,
+                            owner_id: owner?.user_id ?? me.data.user.id,
+                            due_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+                            om_workflow_ref: r.om_workflow_ref, reason } });
+                        await api.post(
+                          `/projects/${id}/methodology/handover-batches/${batch.id}/custody`, { body: {
+                            from_user_id: me.data.user.id,
+                            to_user_id: owner?.user_id ?? me.data.user.id,
+                            asset_ref: `${r.name}${r.version_label ? ` ${r.version_label}` : ''}`,
+                            reason } });
+                      }
+                      return moved;
+                    })}>
                     {t(`methodology.release_${s}`)}</button>
                 ))}
               </div>
@@ -500,6 +586,16 @@ export function ProjectAgilePage() {
           <p>{t('methodology.current_methodology')}: {t(`methodology.${eff.delivery_methodology}`)}</p>
           <p data-testid="agile-switch-allowed">{t('methodology.allow_switch_after_start')}:{' '}
             {eff.config.allow_switch_after_start ? t('methodology.yes') : t('methodology.no')}</p>
+          {!eff.config.allow_switch_after_start
+            && (board.sprints.length > 0 || board.items.length > 0 || board.releases.length > 0) && (
+            <p role="alert" className="card p-3" data-testid="agile-switch-refusal">
+              {t('methodology.switch_refused_started')}{' '}
+              <Link className="text-accent hover:underline" data-testid="agile-switch-settings-link"
+                to="/admin/settings/pmo/methodology-agile">
+                {t('methodology.settings_link')}
+              </Link>
+            </p>
+          )}
           <label className="block max-w-sm">{t('methodology.switch_to')}
             <Select className="input mt-1 w-full" data-testid="agile-switch-select" value={switchTo}
               onChange={(e) => setSwitchTo(e.target.value as Methodology)}>
@@ -512,6 +608,9 @@ export function ProjectAgilePage() {
                 <option key={m} value={m}>{t(`methodology.handover_${m}`)}</option>)}
             </Select></label>
           <button type="button" className="btn btn-accent" data-testid="agile-switch-save"
+            disabled={!eff.config.allow_switch_after_start
+              && switchTo !== eff.delivery_methodology
+              && (board.sprints.length > 0 || board.items.length > 0 || board.releases.length > 0)}
             onClick={() => ask(t('methodology.switch_to'), (reason) =>
               api.put(`/projects/${id}/methodology`, { version: eff.version, body: {
                 delivery_methodology: switchTo, handover_mode: handoverMode, reason } }))}>

@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE } from '@/api/client';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { Table } from '@/components/Table';
 import {
-  useAcceptCustody, useConfirmOutput, useConvertOutput, useHandOverBatch,
+  useAcceptCustody, useConfirmOutput, useConvertOutput, useCreateCustody,
+  useCreateHandoverBatch, useHandOverBatch, useLinkCeremony, useProposeOutput,
   useLinkageReport, useProjectLinkage, type LinkageReportRow,
 } from '@/api/methodology-linkage';
 
@@ -28,6 +30,17 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
   const convert = useConvertOutput(projectId);
   const handOver = useHandOverBatch(projectId);
   const accept = useAcceptCustody(projectId);
+  const linkCeremony = useLinkCeremony(projectId);
+  const proposeOutput = useProposeOutput(projectId);
+  const createBatch = useCreateHandoverBatch(projectId);
+  const createCustody = useCreateCustody(projectId);
+  const [meetingId, setMeetingId] = useState('');
+  const [ceremonyKind, setCeremonyKind] = useState('sprint_planning');
+  const [outputTitle, setOutputTitle] = useState('');
+  const [outputOwner, setOutputOwner] = useState('');
+  const [batchCode, setBatchCode] = useState('');
+  const [batchOwner, setBatchOwner] = useState('');
+  const [assetRef, setAssetRef] = useState('');
   const reason = t('methodology.linkage_reason');
   if (q.isError) {
     return <p role="alert" className="card p-3" data-testid="linkage-error">{errText(q.error, t)}</p>;
@@ -42,8 +55,8 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
     ...report.data.by_methodology.filter((r) =>
       !(REPORT_METHODOLOGIES as readonly string[]).includes(r.delivery_methodology)),
   ] : REPORT_METHODOLOGIES.map(zeroRow);
-  const busy = confirm.isPending || convert.isPending || handOver.isPending || accept.isPending;
-  const err = confirm.error ?? convert.error ?? handOver.error ?? accept.error;
+  const busy = confirm.isPending || convert.isPending || handOver.isPending || accept.isPending || linkCeremony.isPending || proposeOutput.isPending || createBatch.isPending || createCustody.isPending;
+  const err = confirm.error ?? convert.error ?? handOver.error ?? accept.error ?? linkCeremony.error ?? proposeOutput.error ?? createBatch.error ?? createCustody.error;
   return (
     <section data-testid="agile-panel-linkage" className="space-y-4 text-sm">
       <p data-testid="linkage-governance">
@@ -56,6 +69,20 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
       <div className="space-y-2">
         <h2 className="font-semibold">{t('methodology.linkage_ceremonies')}</h2>
         {d.ceremonies.length === 0 && <p data-testid="linkage-no-ceremonies">{t('methodology.linkage_empty')}</p>}
+        <div className="flex flex-wrap gap-2">
+          <input className="input" data-testid="linkage-meeting-id" placeholder={t('methodology.linkage_meeting_id')}
+            value={meetingId} onChange={(e) => setMeetingId(e.target.value)} />
+          <select className="input" data-testid="linkage-ceremony-kind" value={ceremonyKind}
+            onChange={(e) => setCeremonyKind(e.target.value)}>
+            {['sprint_planning','daily_standup','sprint_review','sprint_retro','backlog_refinement','kanban_replenishment','kanban_review','gate_review','steering','ccb','release_handover','waterfall_milestone'].map((k) => (
+              <option key={k} value={k}>{t(`methodology.ceremony_${k}`)}</option>))}
+          </select>
+          <button type="button" className="btn btn-accent" disabled={busy || !meetingId}
+            data-testid="linkage-link-meeting"
+            onClick={() => linkCeremony.mutate({ meeting_id: meetingId, ceremony_kind: ceremonyKind, reason })}>
+            {t('methodology.linkage_link_meeting')}
+          </button>
+        </div>
         {d.ceremonies.map((c) => (
           <article key={c.id} className="card p-3" data-testid={`linkage-ceremony-${c.id}`}>
             <p className="font-medium">{c.meeting_title}</p>
@@ -63,6 +90,18 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
               {t(`methodology.ceremony_${c.ceremony_kind}`)} · {t(`methodology.${c.methodology}`)}
               {c.gate_code ? ` · ${c.gate_code}` : ''} · {c.starts_at.slice(0, 16).replace('T', ' ')}
             </p>
+            <div className="flex flex-wrap gap-2">
+              <input className="input" data-testid={`linkage-output-title-${c.id}`} placeholder={t('methodology.linkage_add_output')}
+                value={outputTitle} onChange={(e) => setOutputTitle(e.target.value)} />
+              <input className="input" data-testid={`linkage-output-owner-${c.id}`} placeholder={t('methodology.linkage_owner_id')}
+                value={outputOwner} onChange={(e) => setOutputOwner(e.target.value)} />
+              <button type="button" className="btn" disabled={busy || !outputTitle || !outputOwner}
+                data-testid={`linkage-add-output-${c.id}`}
+                onClick={() => proposeOutput.mutate({ link_id: c.id, output_kind: 'action', title: outputTitle,
+                  owner_id: outputOwner, due_at: new Date(Date.now() + 7 * 86400000).toISOString(), reason })}>
+                {t('methodology.linkage_add_output')}
+              </button>
+            </div>
           </article>
         ))}
       </div>
@@ -98,6 +137,18 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
 
       <div className="space-y-2">
         <h2 className="font-semibold">{t('methodology.linkage_handover')}</h2>
+        <div className="flex flex-wrap gap-2">
+          <input className="input" data-testid="linkage-batch-code" placeholder={t('methodology.linkage_batch_code')}
+            value={batchCode} onChange={(e) => setBatchCode(e.target.value)} />
+          <input className="input" data-testid="linkage-batch-owner" placeholder={t('methodology.linkage_owner_id')}
+            value={batchOwner} onChange={(e) => setBatchOwner(e.target.value)} />
+          <button type="button" className="btn btn-accent" disabled={busy || !batchCode || !batchOwner}
+            data-testid="linkage-create-batch"
+            onClick={() => createBatch.mutate({ batch_code: batchCode, acceptance_stage: 'pac',
+              owner_id: batchOwner, due_at: new Date(Date.now() + 30 * 86400000).toISOString(), reason })}>
+            {t('methodology.linkage_create_batch')}
+          </button>
+        </div>
         {d.handover_batches.map((b) => (
           <article key={b.id} className="card space-y-1 p-3" data-testid={`linkage-batch-${b.id}`}>
             <p className="font-medium">{b.batch_code} · {b.acceptance_stage.toUpperCase()}</p>
@@ -113,6 +164,16 @@ export function MethodologyLinkagePanel({ projectId }: { projectId: string }) {
                 {t('methodology.linkage_hand_over')}
               </button>
             )}
+            <div className="flex flex-wrap gap-2">
+              <input className="input" data-testid={`linkage-asset-ref-${b.id}`} placeholder={t('methodology.linkage_asset_ref')}
+                value={assetRef} onChange={(e) => setAssetRef(e.target.value)} />
+              <button type="button" className="btn" disabled={busy || !assetRef || !batchOwner}
+                data-testid={`linkage-add-custody-${b.id}`}
+                onClick={() => createCustody.mutate({ batch_id: b.id, from_user_id: b.owner_id,
+                  to_user_id: batchOwner, asset_ref: assetRef, reason })}>
+                {t('methodology.linkage_add_custody')}
+              </button>
+            </div>
           </article>
         ))}
         {d.custody_transfers.filter((c) => c.status === 'pending').map((c) => (
