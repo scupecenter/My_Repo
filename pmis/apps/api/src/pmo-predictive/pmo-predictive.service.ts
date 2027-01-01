@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { z } from "zod";
 import { AccessService } from "../access/access.service";
@@ -28,6 +28,8 @@ const actionBody = z.object({ reason, note: z.string().trim().max(2000).optional
 /** Predictive warning + health + control tower (11721), off by default. */
 @Injectable()
 export class PmoPredictiveService {
+  private readonly log = new Logger('PmoPredictive');
+
   constructor(private readonly door: DbDoorService, private readonly access: AccessService) {}
   private async one<T>(sql: Prisma.Sql): Promise<T> { return this.door.rawDoorResult<T>(sql); }
   private async settingsRaw() { return this.one<{ settings: PredictiveSettings; version: number }>(Prisma.sql`SELECT pmo_predictive_settings_json() AS result`); }
@@ -52,7 +54,7 @@ export class PmoPredictiveService {
     const regions = await this.access.regions("risks", "view");
     const inScope = regions === null || regions.length > 0;
     const trend: unknown = !inScope ? [] : await this.one<unknown>(
-      Prisma.sql`SELECT pmo_risk_exposure_trend(NULL, NULL, ${regions}, ${cfg.forecast_weeks * 3}::int) AS result`).catch(() => []);
+      Prisma.sql`SELECT pmo_risk_exposure_trend(NULL, NULL, ${regions}, ${cfg.forecast_weeks * 3}::int) AS result`).catch((e: unknown) => { this.log.error(`pmo_risk_exposure_trend failed: ${e instanceof Error ? e.message : 'error'}`); return []; });
     const trendObj = (trend ?? {}) as { items?: unknown; weeks?: unknown };
     const rawRows: unknown = Array.isArray(trend) ? trend : trendObj.items ?? trendObj.weeks ?? [];
     const rows = (Array.isArray(rawRows) ? rawRows : []) as Array<Record<string, unknown>>;

@@ -18,3 +18,18 @@
 # the idempotent delete-order anchor patch beside its cat_reset_table
 # delete row. Remove when the core reads delete order from cat_reset_table.
 202612310706_pmo_settings_tail_closure
+# 202612311243_wave0_phase2_link01_outbox_job: the four automation door
+# guards are widened in place from their live definitions with one strict
+# anchor each (fail-closed on drift), because the doors have no cat_*
+# catalogue row for their signed-job guard and copying their bodies into
+# a new migration would fork them. Remove when the guard reads a
+# catalogue row.
+202612311243_wave0_phase2_link01_outbox_job
+# 202612311245_wave0_phase2_link12_asset_disposal: the dismantle branch of
+# asset_register_event and the dismantle-record reuse query of
+# asset_disposal_decide_json are narrowed in place from their live
+# definitions with one strict anchor each (fail-closed on drift), because
+# neither has a cat_* catalogue row and copying their bodies into a new
+# migration would fork them. Remove when those branches read catalogue
+# rows.
+202612311245_wave0_phase2_link12_asset_disposal

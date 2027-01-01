@@ -63,7 +63,10 @@ describe('W4 guard: no Settings tab or section stays on "Loading..."', () => {
       const { qc } = render(path);
       await screen.findByTestId('page-settings');
       await settle(qc);
-      expect(stillLoading()).toBeNull();
+      // Lazy sections that read through useEffect (engines hub, perf) are not
+      // tracked by the query client; wait for their read to land, still
+      // failing if the loading state never ends.
+      await waitFor(() => expect(stillLoading()).toBeNull(), { timeout: 10_000 });
     }, 30_000);
 
     it.each([403, 501] as const)('ends in a clear state when every read answers %s', async (status) => {
@@ -72,7 +75,10 @@ describe('W4 guard: no Settings tab or section stays on "Loading..."', () => {
       const { qc } = render(path);
       await screen.findByTestId('page-settings');
       await settle(qc);
-      expect(stillLoading()).toBeNull();
+      // Lazy sections that read through useEffect (engines hub, perf) are not
+      // tracked by the query client; wait for their read to land, still
+      // failing if the loading state never ends.
+      await waitFor(() => expect(stillLoading()).toBeNull(), { timeout: 10_000 });
     }, 30_000);
   });
 });
