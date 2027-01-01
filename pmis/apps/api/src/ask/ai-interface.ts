@@ -78,7 +78,7 @@ export function loadAiInterface(
   const featureOf = (f: AiAskFeature): 'ask' | 'draft_text' | 'summarize' => (f === 'ask' ? 'ask' : f === 'writing' ? 'draft_text' : 'summarize');
   return {
     askSettings: async () => {
-      const s = (await ai.askSettings?.().catch(() => null)) ?? {};
+      const s = (await ai.askSettings?.().catch((err: unknown) => { console.warn('[p1] swallowed error in ai-interface.ts:', err instanceof Error ? err.name : 'unknown'); return null; })) ?? {};
       return {
         max_records: Number(s.max_records ?? 0),
         max_answer_chars: Number(s.max_answer_chars ?? 8000),
