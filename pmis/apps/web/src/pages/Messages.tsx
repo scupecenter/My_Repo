@@ -45,7 +45,7 @@ function VoicePlayer({ attachmentId, name, testid }: { attachmentId: string; nam
   if (url) return <audio controls autoPlay src={url} data-testid={testid} aria-label={name} className="h-9 max-w-56" />;
   return (
     <button type="button" className="btn gap-1 px-2 py-1 text-xs" data-testid={testid} aria-label={t('messages.voice_play')}
-      onClick={() => { void fetchBlob(`/messages/attachments/${attachmentId}/download`).then((b) => setUrl(URL.createObjectURL(b))).catch(() => undefined); }}>
+      onClick={() => { void fetchBlob(`/messages/attachments/${attachmentId}/download`).then((b) => setUrl(URL.createObjectURL(b))).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); }}>
       <Mic size={12} aria-hidden />{name}
     </button>
   );
@@ -494,8 +494,8 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
                 : <button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => {
                   if (isNative()) {
                     void fetchBlob(`/messages/attachments/${a.id}/download`)
-                      .then((b) => saveNativeFile(a.original_name, b)).catch(() => undefined);
-                  } else if (threadId) void downloadChatAttachment(threadId, a).catch(() => undefined);
+                      .then((b) => saveNativeFile(a.original_name, b)).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+                  } else if (threadId) void downloadChatAttachment(threadId, a).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
                 }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button>}
               <ForwardAttachmentButton attachmentId={a.id} currentThreadId={threadId} />
             </li>
@@ -978,13 +978,13 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   // Opening a thread marks it read, once per thread.
   const { mutate: markRead } = read;
   const loaded = q.data?.id;
-  useEffect(() => { if (loaded) { markRead(loaded); void markThreadDelivered(loaded).catch(() => undefined); } }, [loaded, markRead]);
+  useEffect(() => { if (loaded) { markRead(loaded); void markThreadDelivered(loaded).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); } }, [loaded, markRead]);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!body.trim()) return;
-    void setThreadTyping(id, true).catch(() => undefined);
+    void setThreadTyping(id, true).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     if (typingTimer.current) clearTimeout(typingTimer.current);
-    typingTimer.current = setTimeout(() => { void setThreadTyping(id, false).catch(() => undefined); }, 4000);
+    typingTimer.current = setTimeout(() => { void setThreadTyping(id, false).catch((err) => { console.warn('Messages.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); }, 4000);
     return () => { if (typingTimer.current) clearTimeout(typingTimer.current); };
   }, [body, id]);
   useEffect(() => {
