@@ -14,6 +14,12 @@ import {
   sapDescriptionPayload, sapDescriptionUrl, sapItemUrl, sapItemsUrl, sapMetadataUrl,
   sapDescriptionSetUrl, sapEntitySetUrl, sapServiceUrl, sapUpdatePayload, type ErpNativeConfig,
 } from "../common/erp-native-adapters";
+import {
+  OAuthTokenCache, dynamicsCreatePayload, dynamicsItemsUrl, dynamicsOAuth, erpObjectMap,
+  netsuiteAuthHeader, netsuiteRecordUrl, oauthTokenRequest, odooAuthenticateCall,
+  odooCreateCall, odooSearchReadCall, parseDynamicsRows, parseErpSecret,
+  parseNetSuiteRows, parseOdooResult,
+} from "../common/erp-native-providers";
 import type { ErpItem } from "../common/erp-providers";
 import { requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
 
@@ -46,7 +52,7 @@ async function nativeRequest(
         ...extraHeaders,
         "user-agent": "workspace-erp-sync/1.0 (native adapter; non-personal)",
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
     });
     return { status: res.status, body: res.body.toString("utf8"), headers: res.headers };
   } catch {
@@ -65,8 +71,12 @@ function jsonOf(res: NativeResponse | null): unknown {
  * 401/403 and classify as auth_failed; nothing is stored.
  */
 export async function probeNativeErp(
-  cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>,
+  cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>, cred?: ErpCredential,
 ): Promise<{ ok: boolean; status: string; http_status: number | null; detail: string; protocol: string }> {
+  if (cfg.provider === "dynamics" || cfg.provider === "odoo" || cfg.provider === "netsuite") {
+    return probeNewProvider(cfg, baseUrl, cred);
+  }
+  if (cred?.authType === "oauth2") authHeaders = await oauthHeaders(cfg, baseUrl, cred);
   const url = cfg.provider === "sap" ? sapMetadataUrl(baseUrl, cfg) : oracleItemsUrl(baseUrl, cfg, 1, 0);
   const res = await nativeRequest(url, "GET", authHeaders,
     cfg.provider === "sap" ? { accept: "application/xml" } : {});
@@ -77,8 +87,12 @@ export async function probeNativeErp(
 /** Paged native read of the item master (SAP $top/$skip, Oracle limit/offset), delta-filtered in delta mode. */
 export async function fetchNativeErpItems(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>,
-  maxItems: number, sinceIso?: string | null,
+  maxItems: number, sinceIso?: string | null, cred?: ErpCredential,
 ): Promise<ErpItem[] | null> {
+  if (cfg.provider === "dynamics" || cfg.provider === "odoo" || cfg.provider === "netsuite") {
+    return fetchNewProvider(cfg, baseUrl, maxItems, cred);
+  }
+  if (cred?.authType === "oauth2") authHeaders = await oauthHeaders(cfg, baseUrl, cred);
   const out: ErpItem[] = [];
   for (let offset = 0; offset < maxItems; offset += PAGE_SIZE) {
     const pageSize = Math.min(PAGE_SIZE, maxItems - offset);
@@ -171,10 +185,170 @@ async function pushOracleItem(
 
 export interface NativePushResult { pushed: number; failed: number; errors: string[] }
 
+/* ---- CON-12: Dynamics OData, Odoo JSON-RPC, NetSuite SuiteTalk ---- */
+export interface ErpCredential { secret: string | null; authType?: string }
+
+const oauthCache = new OAuthTokenCache(async (cfg) => {
+  const req = oauthTokenRequest(cfg);
+  const res = await nativeRequest(req.url, "POST", {}, { "content-type": "application/x-www-form-urlencoded" }, req.body);
+  const j = jsonOf(res) as { access_token?: string; expires_in?: number } | null;
+  if (!j?.access_token) throw new Error(`oauth token endpoint answered ${res?.status ?? "unreachable"}`);
+  return { access_token: j.access_token, expires_in: j.expires_in };
+});
+
+async function oauthHeaders(cfg: ErpNativeConfig, baseUrl: string, cred?: ErpCredential, force = false): Promise<Record<string, string>> {
+  const parts = parseErpSecret(cred?.secret ?? "");
+  const secret = parts.client_secret ?? parts.secret ?? "";
+  const oauth = cfg.provider === "dynamics"
+    ? dynamicsOAuth(cfg.dynamicsTenantId ?? "", cfg.dynamicsClientId ?? "", secret, cfg.dynamicsResource ?? baseUrl)
+    : {
+        tokenUrl: cfg.oauthTokenUrl ?? "", clientId: cfg.oauthClientId ?? "",
+        clientSecret: secret, scope: cfg.oauthScope ?? "",
+      };
+  if (!oauth.tokenUrl || !oauth.clientId || !secret) throw new Error("oauth2 needs token URL, client id and sealed client secret");
+  return { authorization: `Bearer ${await oauthCache.get(oauth, force)}` };
+}
+
+function rowToItem(row: Record<string, unknown>, codeField: string, nameField: string): ErpItem | null {
+  const code = row[codeField];
+  if (typeof code !== "string" && typeof code !== "number") return null;
+  const name = row[nameField];
+  return {
+    item_code: String(code).slice(0, 60),
+    name: (typeof name === "string" ? name : String(code)).slice(0, 500),
+    unit: null, quantity_on_hand: null,
+    erp_updated_at: new Date().toISOString(),
+  };
+}
+
+async function odooUid(cfg: ErpNativeConfig, baseUrl: string, cred?: ErpCredential): Promise<{ uid: number; apiKey: string }> {
+  const parts = parseErpSecret(cred?.secret ?? "");
+  const apiKey = parts.api_key ?? parts.secret ?? "";
+  if (!cfg.odooDb || !cfg.odooUser || !apiKey) throw new Error("odoo needs db, user and sealed API key");
+  const res = await nativeRequest(`${baseUrl.replace(/\/+$/, "")}/jsonrpc`, "POST", {}, {},
+    odooAuthenticateCall(cfg.odooDb, cfg.odooUser, apiKey));
+  const uid = parseOdooResult(jsonOf(res));
+  if (typeof uid !== "number" || uid <= 0) throw new Error("odoo authenticate refused");
+  return { uid, apiKey };
+}
+
+async function probeNewProvider(cfg: ErpNativeConfig, baseUrl: string, cred?: ErpCredential): Promise<{ ok: boolean; status: string; http_status: number | null; detail: string; protocol: string }> {
+  try {
+    if (cfg.provider === "odoo") {
+      await odooUid(cfg, baseUrl, cred);
+      return { ok: true, status: "ok", http_status: 200, detail: "Odoo JSON-RPC authenticate accepted", protocol: cfg.protocol };
+    }
+    if (cfg.provider === "dynamics") {
+      const headers = await oauthHeaders(cfg, baseUrl, cred);
+      const res = await nativeRequest(dynamicsItemsUrl(baseUrl, "ReleasedProductsV2", 1, cfg.companyCode), "GET", headers);
+      const c = classifyErpProbe(res?.status ?? null);
+      return { ok: c.ok, status: c.status, http_status: res?.status ?? null, detail: c.detail, protocol: cfg.protocol };
+    }
+    const parts = parseErpSecret(cred?.secret ?? "");
+    const url = netsuiteRecordUrl(baseUrl, cfg.netsuiteAccountId ?? "", "vendor", 1);
+    const header = netsuiteAuthHeader({
+      accountId: cfg.netsuiteAccountId ?? "", consumerKey: cfg.netsuiteConsumerKey ?? parts.consumer_key ?? "",
+      consumerSecret: parts.consumer_secret ?? "", tokenId: parts.token_id ?? "", tokenSecret: parts.token_secret ?? "",
+    }, "GET", url);
+    const res = await nativeRequest(url, "GET", { authorization: header });
+    const c = classifyErpProbe(res?.status ?? null);
+    return { ok: c.ok, status: c.status, http_status: res?.status ?? null, detail: c.detail, protocol: cfg.protocol };
+  } catch (e) {
+    return { ok: false, status: "auth_failed", http_status: null, detail: e instanceof Error ? e.message : "probe failed", protocol: cfg.protocol };
+  }
+}
+
+async function fetchNewProvider(cfg: ErpNativeConfig, baseUrl: string, maxItems: number, cred?: ErpCredential): Promise<ErpItem[] | null> {
+  try {
+    if (cfg.provider === "dynamics") {
+      let headers = await oauthHeaders(cfg, baseUrl, cred);
+      let res = await nativeRequest(dynamicsItemsUrl(baseUrl, "ReleasedProductsV2", maxItems, cfg.companyCode), "GET", headers);
+      if (res?.status === 401) {
+        headers = await oauthHeaders(cfg, baseUrl, cred, true);
+        res = await nativeRequest(dynamicsItemsUrl(baseUrl, "ReleasedProductsV2", maxItems, cfg.companyCode), "GET", headers);
+      }
+      if (!res || res.status !== 200) return null;
+      return parseDynamicsRows(jsonOf(res))
+        .map((r) => rowToItem(r, "ItemNumber", "ProductName")).filter((x): x is ErpItem => x !== null);
+    }
+    if (cfg.provider === "odoo") {
+      const { uid, apiKey } = await odooUid(cfg, baseUrl, cred);
+      const map = { entity: "product.product", codeField: "default_code", nameField: "name" };
+      const res = await nativeRequest(`${baseUrl.replace(/\/+$/, "")}/jsonrpc`, "POST", {}, {},
+        odooSearchReadCall(cfg.odooDb!, uid, apiKey, map, maxItems));
+      const rows = parseOdooResult(jsonOf(res));
+      if (!Array.isArray(rows)) return null;
+      return rows.map((r) => rowToItem(r as Record<string, unknown>, "default_code", "name"))
+        .filter((x): x is ErpItem => x !== null);
+    }
+    const parts = parseErpSecret(cred?.secret ?? "");
+    const url = netsuiteRecordUrl(baseUrl, cfg.netsuiteAccountId ?? "", "inventoryItem", maxItems);
+    const header = netsuiteAuthHeader({
+      accountId: cfg.netsuiteAccountId ?? "", consumerKey: cfg.netsuiteConsumerKey ?? parts.consumer_key ?? "",
+      consumerSecret: parts.consumer_secret ?? "", tokenId: parts.token_id ?? "", tokenSecret: parts.token_secret ?? "",
+    }, "GET", url);
+    const res = await nativeRequest(url, "GET", { authorization: header });
+    if (!res || res.status !== 200) return null;
+    return parseNetSuiteRows(jsonOf(res))
+      .map((r) => rowToItem(r, "itemId", "displayName")).filter((x): x is ErpItem => x !== null);
+  } catch {
+    return null;
+  }
+}
+
+async function pushNewProvider(cfg: ErpNativeConfig, baseUrl: string, items: ErpItem[], cred?: ErpCredential): Promise<NativePushResult> {
+  const out: NativePushResult = { pushed: 0, failed: 0, errors: [] };
+  for (const item of items) {
+    try {
+      if (cfg.provider === "dynamics") {
+        const map = erpObjectMap("dynamics", "vendor", cfg.rawConfig);
+        let headers = await oauthHeaders(cfg, baseUrl, cred);
+        const payload = dynamicsCreatePayload(
+          { entity: "ReleasedProductsV2", codeField: "ItemNumber", nameField: "ProductName" },
+          item.item_code, item.name, cfg.companyCode);
+        void map;
+        let res = await nativeRequest(`${baseUrl.replace(/\/+$/, "")}/data/ReleasedProductsV2`, "POST", headers, {}, payload);
+        if (res?.status === 401) {
+          headers = await oauthHeaders(cfg, baseUrl, cred, true);
+          res = await nativeRequest(`${baseUrl.replace(/\/+$/, "")}/data/ReleasedProductsV2`, "POST", headers, {}, payload);
+        }
+        if (!res || !ok2xx(res.status)) throw new Error(`Dynamics create ${item.item_code} answered ${res?.status ?? "unreachable"}`);
+      } else if (cfg.provider === "odoo") {
+        const { uid, apiKey } = await odooUid(cfg, baseUrl, cred);
+        const map = { entity: "product.product", codeField: "default_code", nameField: "name" };
+        const res = await nativeRequest(`${baseUrl.replace(/\/+$/, "")}/jsonrpc`, "POST", {}, {},
+          odooCreateCall(cfg.odooDb!, uid, apiKey, map, item.item_code, item.name));
+        parseOdooResult(jsonOf(res));
+      } else {
+        const parts = parseErpSecret(cred?.secret ?? "");
+        const url = netsuiteRecordUrl(baseUrl, cfg.netsuiteAccountId ?? "", "inventoryItem", 1).split("?")[0]!;
+        const header = netsuiteAuthHeader({
+          accountId: cfg.netsuiteAccountId ?? "", consumerKey: cfg.netsuiteConsumerKey ?? parts.consumer_key ?? "",
+          consumerSecret: parts.consumer_secret ?? "", tokenId: parts.token_id ?? "", tokenSecret: parts.token_secret ?? "",
+        }, "POST", url);
+        const res = await nativeRequest(url, "POST", { authorization: header }, {},
+          { itemId: item.item_code, displayName: item.name });
+        if (!res || !ok2xx(res.status)) throw new Error(`NetSuite create ${item.item_code} answered ${res?.status ?? "unreachable"}`);
+      }
+      out.pushed += 1;
+    } catch (e) {
+      out.failed += 1;
+      out.errors.push(e instanceof Error ? e.message : "push failed");
+    }
+  }
+  return out;
+}
+
+
 /** Native upsert of mirror items, one entity call per item; failures are named, never swallowed. */
 export async function pushNativeErpItems(
   cfg: ErpNativeConfig, baseUrl: string, authHeaders: Record<string, string>, items: ErpItem[],
+  cred?: ErpCredential,
 ): Promise<NativePushResult> {
+  if (cfg.provider === "dynamics" || cfg.provider === "odoo" || cfg.provider === "netsuite") {
+    return pushNewProvider(cfg, baseUrl, items, cred);
+  }
+  if (cred?.authType === "oauth2") authHeaders = await oauthHeaders(cfg, baseUrl, cred);
   const out: NativePushResult = { pushed: 0, failed: 0, errors: [] };
   const session = cfg.provider === "sap" ? await sapSession(cfg, baseUrl, authHeaders) : null;
   for (const item of items) {

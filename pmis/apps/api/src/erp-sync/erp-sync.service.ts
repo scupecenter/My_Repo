@@ -150,7 +150,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     const probe = cfg && isNativeErpProvider(cfg.provider)
       ? cfg.baseUrl && cfg.secret && cfg.authType !== "none"
         ? await probeNativeErp(cfg.native, cfg.baseUrl,
-            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret))
+            erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
+            { secret: cfg.secret, authType: cfg.authType })
         : { ok: false, status: "not_configured", http_status: null,
             detail: "SAP S/4HANA OData and Oracle Fusion REST require a sealed credential; auth type none or a missing secret can never pass the native connection test.",
             protocol: cfg.native.protocol }
@@ -231,7 +232,7 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
       }
       const items = await fetchNativeErpItems(cfg.native, cfg.baseUrl,
         erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret),
-        cfg.maxItemsPerRun, since);
+        cfg.maxItemsPerRun, since, { secret: cfg.secret, authType: cfg.authType });
       return items ? { items, companyMismatch: false } : null;
     }
     const url = erpItemsUrl(cfg.baseUrl, cfg.maxItemsPerRun, cfg.readPath, cfg.readLimitParam);
@@ -271,7 +272,8 @@ export class ErpSyncService implements OnApplicationBootstrap, OnModuleDestroy {
     if (isNativeErpProvider(cfg.provider)) {
       if (!cfg.secret || cfg.authType === "none") return { ok: false, pushed: 0, errors: ["Native ERP adapter requires a sealed credential"] };
       const r = await pushNativeErpItems(cfg.native, cfg.baseUrl,
-        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items);
+        erpAuthHeaders({ type: cfg.authType, header: cfg.authHeader, prefix: cfg.authPrefix }, cfg.secret), items,
+        { secret: cfg.secret, authType: cfg.authType });
       return { ok: r.failed === 0, pushed: r.pushed, errors: r.errors };
     }
     const url = erpPushUrl(cfg.baseUrl, cfg.pushPath);

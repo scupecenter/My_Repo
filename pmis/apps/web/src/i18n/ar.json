@@ -24282,5 +24282,6 @@
     "progress": "تقدم المشروع: {{cur}}% حاليًا و{{next}}% بهذه المجموعة.",
     "recalc": "سيُعاد حساب التقدم.",
     "snapshots": "اللقطات الأسبوعية المحفوظة تبقى بقيمها."
-  }
+  },
+  "con12": {"auth_oauth2": "OAuth 2.0 بيانات اعتماد العميل", "oauth_token_url": "رابط رمز OAuth", "oauth_scope": "نطاق OAuth", "dynamics_tenant": "معرّف مستأجر Dynamics", "dynamics_client": "معرّف عميل Dynamics", "dynamics_resource": "رابط مورد Dynamics", "odoo_db": "قاعدة بيانات Odoo", "odoo_user": "مستخدم Odoo", "netsuite_account": "معرّف حساب NetSuite", "netsuite_consumer_key": "مفتاح مستهلك NetSuite", "object_map_hint": "entity:codeField:nameField", "object_purchase_order": "خريطة أمر الشراء", "object_goods_receipt": "خريطة استلام البضاعة", "object_invoice": "خريطة الفاتورة", "object_payment": "خريطة الدفع", "object_cost_centre": "خريطة مركز التكلفة", "object_project_code": "خريطة كود المشروع", "object_vendor": "خريطة المورّد", "object_employee": "خريطة الموظف"}
 }

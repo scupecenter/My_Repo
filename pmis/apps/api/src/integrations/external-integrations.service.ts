@@ -95,7 +95,7 @@ const configSchema = z.object({
   webhook_url: httpsUrl.optional(),
   webhook_events: z.array(z.enum(['jira:issue_created', 'jira:issue_updated', 'jira:issue_deleted', 'comment_created', 'comment_updated', 'comment_deleted', 'issuelink_created', 'issuelink_deleted', 'worklog_created', 'worklog_updated', 'worklog_deleted'])).max(11).optional(),
   webhook_jql: z.string().trim().min(1).max(1000).optional(),
-  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'generic']).optional(),
+  erp_provider: z.enum(['sap', 'oracle', 'dynamics', 'odoo', 'netsuite', 'generic']).optional(),
   max_items_per_run: z.number().int().min(1).max(500).optional(),
   // ERP direct activation for any ERP (FT-34): the read path/method/limit parameter, the response
   // field mapping (dotted paths, never a prototype walk) and the auth presentation. All optional;
@@ -109,7 +109,7 @@ const configSchema = z.object({
   field_unit: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
   field_quantity_on_hand: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
   field_erp_updated_at: z.string().trim().regex(/^(?!.*(?:^|\.)(?:__proto__|constructor|prototype)(?:\.|$))[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){0,7}$/).optional(),
-  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none']).optional(),
+  auth_type: z.enum(['bearer', 'api_key', 'basic', 'none', 'oauth2']).optional(),
   auth_header: z.string().trim().regex(/^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,64}$/)
     .refine((v) => !['host', 'content-length', 'content-type', 'connection', 'transfer-encoding', 'cookie', 'authorization', 'accept', 'user-agent', 'expect', 'te', 'trailer', 'upgrade'].includes(v.toLowerCase()), 'A plain credential header name.').optional(),
   auth_prefix: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/).optional(),
@@ -125,6 +125,24 @@ const configSchema = z.object({
   oracle_api_version: z.string().trim().regex(/^[0-9]+(\.[0-9]+){1,4}$/).optional(),
   oracle_organization_code: z.string().trim().min(1).max(60).optional(),
   oracle_resource: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_]{0,80}$/).optional(),
+  dynamics_tenant_id: z.string().trim().min(1).max(200).optional(),
+  dynamics_client_id: z.string().trim().min(1).max(200).optional(),
+  dynamics_resource: httpsUrl.optional(),
+  odoo_db: z.string().trim().min(1).max(200).optional(),
+  odoo_user: z.string().trim().min(1).max(320).optional(),
+  netsuite_account_id: z.string().trim().regex(/^[A-Za-z0-9_-]{1,60}$/).optional(),
+  netsuite_consumer_key: z.string().trim().min(1).max(300).optional(),
+  oauth_token_url: httpsUrl.optional(),
+  oauth_client_id: z.string().trim().min(1).max(200).optional(),
+  oauth_scope: z.string().trim().min(1).max(500).optional(),
+  erp_object_purchase_order: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_goods_receipt: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_invoice: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_payment: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_cost_centre: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_project_code: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_vendor: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
+  erp_object_employee: z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}:[A-Za-z][A-Za-z0-9_.]{0,80}$/).optional(),
   channel: z.string().trim().min(1).max(200).optional(),
   // Google Meet (99989): ids are data, client_secret/refresh_token live in the sealed envelope.
   client_id: z.string().trim().min(1).max(300).optional(),
@@ -994,7 +1012,7 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
         }
       }
     }
-    if (b.enabled && kind === 'erp' && (b.config.erp_provider === 'sap' || b.config.erp_provider === 'oracle')) {
+    if (b.enabled && kind === 'erp' && ['sap', 'oracle', 'dynamics', 'odoo', 'netsuite'].includes(b.config.erp_provider ?? '')) {
       // Native adapters always present a credential: SAP OData and Oracle Fusion
       // REST reject anonymous calls, so auth 'none' can never activate them.
       if ((b.config.auth_type ?? 'bearer') === 'none') {
@@ -1002,6 +1020,18 @@ export class ExternalIntegrationsService implements OnApplicationBootstrap, OnMo
       }
       if (b.config.erp_provider === 'oracle' && !b.config.oracle_organization_code) {
         throw problems.validation([{ path: '/config/oracle_organization_code', code: 'invalid', message: 'An Oracle organization code is required to enable the Oracle Fusion adapter.' }]);
+      }
+      if (b.config.erp_provider === 'dynamics' && (!b.config.dynamics_tenant_id || !b.config.dynamics_client_id)) {
+        throw problems.validation([{ path: '/config/dynamics_tenant_id', code: 'invalid', message: 'Dynamics needs tenant id and client id (sealed client secret) to enable the OData adapter.' }]);
+      }
+      if (b.config.erp_provider === 'odoo' && (!b.config.odoo_db || !b.config.odoo_user)) {
+        throw problems.validation([{ path: '/config/odoo_db', code: 'invalid', message: 'Odoo needs database and user (sealed API key) to enable the JSON-RPC adapter.' }]);
+      }
+      if (b.config.erp_provider === 'netsuite' && !b.config.netsuite_account_id) {
+        throw problems.validation([{ path: '/config/netsuite_account_id', code: 'invalid', message: 'NetSuite needs the account id (sealed token-auth envelope) to enable the SuiteTalk adapter.' }]);
+      }
+      if (b.config.auth_type === 'oauth2' && b.config.erp_provider !== 'dynamics' && (!b.config.oauth_token_url || !b.config.oauth_client_id)) {
+        throw problems.validation([{ path: '/config/oauth_token_url', code: 'invalid', message: 'OAuth2 needs the token URL and client id (sealed client secret).' }]);
       }
     }
     if (b.enabled && kind === 'jira' && !b.config.project_key) {
