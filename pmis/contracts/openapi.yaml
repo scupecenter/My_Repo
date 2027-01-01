@@ -76728,6 +76728,35 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
 
+  /coverage/{kind}:
+    post:
+      operationId: coverageAction
+      summary: FEAT-09 coverage obligations and regulator returns through one kind door (progress, areas, obligations, measurements, returns)
+      description: |
+        Optional module, off by default in Settings (regulatory.coverage,
+        enabled=false); radius results are labelled estimates (is_estimate).
+        kind=progress (empty body) reads obligation progress (target,
+        reached, forecast, gap, risk) and KPI, or the disabled state while
+        the module is off; regulatory view, edit or approve held for all
+        regions. kind=areas imports or updates a geo area with population,
+        kind=obligations creates or updates a licence coverage obligation,
+        kind=measurements records a coverage measurement; regulatory edit
+        for all regions, reason required, audited. kind=returns with
+        period_label creates the generated regulator return for a period
+        from live progress (regulatory edit); kind=returns with id and
+        status approved approves it (regulatory approve, second person)
+        or status submitted submits it and stores the receipt (regulatory
+        edit). A contractors/vendors portal account is refused every kind.
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema: { type: string, enum: [progress, areas, obligations, measurements, returns] }
+      responses:
+        '200': { description: 'The kind result (progress items, saved record, generated or updated return).' }
+        '403': { description: 'The regulatory action is not held for all regions, or a portal account.' }
+        '404': { description: Unknown coverage kind. }
+        '422': { description: 'Validation failed, the module is disabled in Settings, or the transition is not allowed in the current state.' }
 components:
   securitySchemes:
     cookieAuth:

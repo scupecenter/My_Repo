@@ -1,4 +1,5 @@
 import { offsetPage } from './list-page';
+import { forecastPct, gapPct, isEstimate, populationCoveredPct } from '../dashboard/coverage-obligations';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -982,4 +983,115 @@ export class SitesService {
       ),
     );
   }
+
+  // FEAT-09 coverage obligations and regulator reporting (optional, Settings).
+  // V14-02: national regulator data, so the named regulatory action must be
+  // held for all regions (access.regions null); a region-limited, ordinary
+  // or contractors/vendors portal account is refused before the door, and
+  // the database door repeats the same check.
+  private async requireRegulatory(
+    auth: AuthContext, actions: ('view' | 'edit' | 'approve')[],
+  ): Promise<void> {
+    if (auth.state.portalMember || auth.state.external) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'A contractors/vendors portal account cannot use coverage obligations.' });
+    }
+    for (const action of actions) {
+      if ((await this.access.regions('regulatory', action)) === null) return;
+    }
+    throw new ProblemException(403, 'action_forbidden',
+      { detail: `You need regulatory ${actions[0]} for all regions.` });
+  }
+  async coverageProgress(auth: AuthContext) {
+    await this.requireRegulatory(auth, ['view', 'edit', 'approve']);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.coverage_progress_json() AS j`);
+    const j = r[0]!.j as { enabled: boolean; method?: string;
+      settings?: { forecast_horizon_months?: number };
+      items?: { population: number; target_pct: number; reached_pct: number | null;
+        reached_population_pct: number | null; due_date: string }[];
+      kpi?: Record<string, unknown> };
+    if (!j.enabled || !j.items) return j;
+    const horizon = j.settings?.forecast_horizon_months ?? 12;
+    const items = j.items.map((o) => {
+      const reached = Number(o.reached_pct ?? 0);
+      const daysToDue = Math.round((Date.parse(o.due_date) - Date.now()) / 86400000);
+      return { ...o, gap_pct: gapPct(Number(o.target_pct), reached),
+        forecast_pct: forecastPct(reached, Number(o.target_pct), daysToDue, horizon) };
+    });
+    const coveredCheck = populationCoveredPct(items.map((o) => ({
+      population: Number(o.population),
+      covered_population: Number(o.population) * Number(o.reached_population_pct ?? 0) / 100 })));
+    return { ...j, items, is_estimate: isEstimate(j.method ?? 'radius'),
+      kpi: { ...j.kpi, population_covered_pct_check: coveredCheck } };
+  }
+  async coverageAreaSave(auth: AuthContext, raw: unknown) {
+    await this.requireRegulatory(auth, ['edit']);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      code: z.string().trim().min(1).max(80), name_en: z.string().trim().min(1).max(200),
+      name_ar: z.string().max(200).optional(),
+      kind: z.enum(['country', 'region', 'district', 'city', 'custom']).default('region'),
+      parent_id: z.string().uuid().optional(),
+      population: z.number().int().min(0).max(10_000_000_000).default(0),
+      area_km2: z.number().positive().optional(), source_date: z.string().optional(),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.coverage_area_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async coverageObligationSave(auth: AuthContext, raw: unknown) {
+    await this.requireRegulatory(auth, ['edit']);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      id: z.string().uuid().optional(), licence_id: z.string().uuid().optional(),
+      licence_ref: z.string().max(120).optional(), area_id: z.string().uuid(),
+      metric: z.enum(['population_pct', 'area_pct']).default('population_pct'),
+      technology: z.enum(['2g', '3g', '4g', '5g']).default('4g'),
+      target_pct: z.number().gt(0).max(100),
+      due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      penalty: z.string().max(500).optional(), penalty_amount: z.number().min(0).optional(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.coverage_obligation_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async coverageMeasurementSave(auth: AuthContext, raw: unknown) {
+    await this.requireRegulatory(auth, ['edit']);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      area_id: z.string().uuid(),
+      technology: z.enum(['2g', '3g', '4g', '5g']).default('4g'),
+      measured_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      population_pct: z.number().min(0).max(100).optional(),
+      area_pct: z.number().min(0).max(100).optional(),
+      covered_population: z.number().int().min(0).optional(),
+      method: z.enum(['radius', 'prediction_polygons', 'drive_test', 'imported']).optional(),
+      evidence: z.string().max(1000).optional(),
+    }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.coverage_measurement_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async regulatorReturnCreate(auth: AuthContext, raw: unknown) {
+    await this.requireRegulatory(auth, ['edit']);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      period_label: z.string().trim().min(4).max(20) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.regulator_return_generate(${b.period_label}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async regulatorReturnUpdate(auth: AuthContext, id: string, raw: unknown) {
+    const b = parse(z.object({ status: z.enum(['approved', 'submitted']),
+      reason: z.string().trim().min(3).max(1000),
+      receipt: z.string().max(200).optional() }).strict(), raw);
+    // Approval stays a distinct second-person permission; submission is edit.
+    const action = b.status === 'approved' ? 'approve' : 'submit';
+    await this.requireRegulatory(auth, [action === 'approve' ? 'approve' : 'edit']);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.regulator_return_transition(${id}::uuid, ${action}::text, ${b.reason}::text, ${b.receipt ?? null}::text) AS j`);
+    return r[0]!.j;
+  }
+
 }
