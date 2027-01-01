@@ -24,7 +24,7 @@ export function useTablePrefOps() {
     /** Saves one screen right away; the cache is updated first so other tables of the same screen see it. */
     save: (screen: string, prefs: Record<string, unknown>) => {
       patch(screen, prefs);
-      return api.put(`/me/table-prefs/${encodeURIComponent(screen)}`, { body: { prefs } }).catch(() => undefined);
+      return api.put(`/me/table-prefs/${encodeURIComponent(screen)}`, { body: { prefs } }).catch((err: unknown) => { console.warn('[p1] tablePrefs.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     },
     /** The one-time, idempotent move of the browser preferences; a screen already on the server is kept. */
     importPrefs: useMutation({
