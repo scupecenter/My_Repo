@@ -344,7 +344,7 @@ BEGIN
   BEGIN
     PERFORM public.calc_require_admin('admin.settings', false);
     RETURN NULL;
-  EXCEPTION WHEN OTHERS THEN NULL;
+  EXCEPTION WHEN others THEN RAISE WARNING 'operation failed: %', SQLERRM;
   END;
   regs := public.wf_actor_regions('attendance', 'view');
   IF regs IS NOT NULL AND cardinality(regs) = 0 THEN PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'You need attendance.read.')); END IF;
@@ -508,8 +508,7 @@ BEGIN
         UPDATE public.outbound_deliveries SET status = 'sent', attempts = 1, sent_at = now() WHERE id = did;
       END IF;
     END LOOP;
-  EXCEPTION WHEN OTHERS THEN
-    NULL;
+  EXCEPTION WHEN others THEN RAISE WARNING 'operation failed: %', SQLERRM;
   END;
   RETURN NEW;
 END $$;
