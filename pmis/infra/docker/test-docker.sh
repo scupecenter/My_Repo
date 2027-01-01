@@ -37,9 +37,10 @@ for i in $(seq 1 30); do curl -ks -o /dev/null "$BASE/" && break; sleep 1; done
 check "first start"
 # V14-13A: with no COLLECTOR_BIND_ADDR given, the packet ports are published on loopback
 # only, never on every interface.
-for p in 1514/udp 1514/tcp 1162/udp; do
-  bound=$("${C[@]}" port collector "$p") || bad "collector port $p is not published"
-  [[ $bound == 127.0.0.1:* ]] || bad "collector port $p bound to $bound, not loopback"
+for p in "1514 udp" "1514 tcp" "1162 udp"; do
+  read -r port proto <<<"$p"
+  bound=$("${C[@]}" port --protocol "$proto" collector "$port") || bad "collector port $port/$proto is not published"
+  [[ $bound == 127.0.0.1:* ]] || bad "collector port $port/$proto bound to $bound, not loopback"
 done
 ok "collector packet ports bind to loopback by default"
 "${C[@]}" logs migrate --no-color | grep -q 'Created. Two-factor is off' && ok "first start created the first admin" || bad "no admin was created"
