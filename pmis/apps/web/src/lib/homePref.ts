@@ -55,8 +55,8 @@ export function useHomeScreen(): [string | null, (to: string | null) => void, bo
     if (!p) return;
     const key = v ? (NAV.find((n) => n.to === v)?.key ?? null) : null;
     const ui = { ...(p.ui_prefs ?? {}), home_screen: (key ?? 'default') as components['schemas']['UiPrefs']['home_screen'] };
-    void update.mutateAsync({ version: p.version, patch: { ui_prefs: ui } }).catch(() => undefined);
-    void discardDraft(LEGACY_KEY).catch(() => undefined);
+    void update.mutateAsync({ version: p.version, patch: { ui_prefs: ui } }).catch((err) => { console.warn('homePref.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
+    void discardDraft(LEGACY_KEY).catch((err) => { console.warn('homePref.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
   };
   return [to, set, p !== undefined && legacy !== undefined];
 }
