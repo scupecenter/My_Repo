@@ -79,7 +79,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
-    if (this.busy) await this.busy.catch(() => undefined);
+    if (this.busy) await this.busy.catch((err: unknown) => { console.warn('[p1] calendar-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   }
 
   private key(): Buffer {
@@ -148,7 +148,7 @@ export class CalendarSyncService implements OnApplicationBootstrap, OnModuleDest
     try { await this.providers(provider).probe(); checks.provider_ok = true; }
     catch (e) { code = code ?? (e instanceof ProviderError ? `provider_${e.http ?? 0}` : "provider"); }
     const ok = checks.configured && checks.secret_ok && checks.redirect_ok && checks.provider_ok;
-    await this.door.execute(Prisma.sql`SELECT calendar_sync_test_record(${provider}::text, ${ok}::boolean, ${code}::text)`).catch(() => undefined);
+    await this.door.execute(Prisma.sql`SELECT calendar_sync_test_record(${provider}::text, ${ok}::boolean, ${code}::text)`).catch((err: unknown) => { console.warn('[p1] calendar-sync.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     return { provider, ok, checks, code, redirect_uri: this.redirectUri() };
   }
 
