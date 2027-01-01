@@ -21,6 +21,22 @@ import { DbDoorService } from '../platform/db-door';
 import { s3ConnectionFields, testS3Connection } from './storage-settings.service';
 import { latestBackupRun, nextBackupAttempt, preservedBackupAttempts, screenBackupDue } from './backup-schedule';
 
+const backupLog = new Logger('BackupActivation');
+/** Best-effort cleanup/recording failures are logged, never swallowed. */
+function logBestEffort(context: string): (e: Error) => undefined {
+  return (e: Error) => { backupLog.warn(`${context}: ${e.message}`); return undefined; };
+}
+function isMissing(e: unknown): boolean {
+  return (e as NodeJS.ErrnoException)?.code === 'ENOENT';
+}
+/** Optional text file: a missing file is empty; any other failure is logged. */
+async function readOptionalText(path: string, context: string): Promise<string> {
+  try { return await fs.readFile(path, 'utf8'); } catch (e) {
+    if (!isMissing(e)) backupLog.warn(`${context}: ${(e as Error).message}`);
+    return '';
+  }
+}
+
 const saveSchema = z.object({
   enabled: z.boolean(),
   destination: z.enum(['local', 's3', 'drive']).default('local'),
@@ -173,7 +189,7 @@ export async function streamToFile(source: Readable, path: string): Promise<void
     await pipeline(source, createWriteStream(path, { mode: 0o600 }));
     await fsyncFile(path);
   } catch (e) {
-    await fs.rm(path, { force: true }).catch(() => undefined);
+    await fs.rm(path, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
     throw e;
   }
 }
@@ -189,7 +205,7 @@ export async function copyFileAtomic(source: string, dest: string): Promise<void
     await fs.rename(tmp, dest);
     await fsyncDir(dirname(dest));
   } catch (e) {
-    await fs.rm(tmp, { force: true }).catch(() => undefined);
+    await fs.rm(tmp, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
     throw e;
   }
 }
@@ -207,7 +223,7 @@ async function writeFileAtomic(path: string, content: string, mode = 0o600): Pro
     await fs.rename(tmp, path);
     await fsyncDir(dirname(path));
   } catch (e) {
-    await fs.rm(tmp, { force: true }).catch(() => undefined);
+    await fs.rm(tmp, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
     throw e;
   }
 }
@@ -223,19 +239,19 @@ async function writeFileAtomic(path: string, content: string, mode = 0o600): Pro
 export async function ensureSftpKeyPair(sshDir: string, keyName: string, comment: string): Promise<string> {
   const key = join(sshDir, keyName);
   for (const path of [key, `${key}.pub`]) {
-    const st = await fs.lstat(path).catch(() => null);
+    const st = await fs.lstat(path).catch((e: Error) => { if (isMissing(e)) return null; throw e; });
     if (st?.isSymbolicLink()) throw new Error(`the SFTP key ${path} is a symbolic link; refusing`);
   }
   const derive = async (path: string): Promise<string> => {
     const r = await run('ssh-keygen', ['-y', '-f', path], {}, 30_000)
-      .catch(() => ({ code: 1, out: '', err: '' }));
+      .catch((e: Error) => ({ code: 1, out: '', err: e.message }));
     if (r.code !== 0) return '';
     const [type, blob] = r.out.trim().split(/\s+/);
     return type && blob ? `${type} ${blob}` : '';
   };
   const existing = await derive(key);
   if (existing) {
-    const pub = (await fs.readFile(`${key}.pub`, 'utf8').catch(() => '')).trim();
+    const pub = (await readOptionalText(`${key}.pub`, 'SFTP public key read failed')).trim();
     const [type, blob] = pub.split(/\s+/);
     if (`${type} ${blob}` !== existing) {
       await writeFileAtomic(`${key}.pub`, `${existing} ${comment}\n`, 0o644);
@@ -263,8 +279,8 @@ export async function ensureSftpKeyPair(sshDir: string, keyName: string, comment
     await fsyncDir(sshDir);
     return pub;
   } finally {
-    await fs.rm(tmp, { force: true }).catch(() => undefined);
-    await fs.rm(`${tmp}.pub`, { force: true }).catch(() => undefined);
+    await fs.rm(tmp, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
+    await fs.rm(`${tmp}.pub`, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
   }
 }
 
@@ -470,7 +486,7 @@ export async function pinnedDriveFetch(
             const declared = Number(res.headers['content-length']);
             if (Number.isFinite(declared) && declared >= 0
               && (await fs.stat(init.sinkPath)).size !== declared) {
-              await fs.rm(init.sinkPath, { force: true }).catch(() => undefined);
+              await fs.rm(init.sinkPath, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
               throw new Error('Drive download was truncated (size mismatch).');
             }
           } else {
@@ -507,7 +523,7 @@ async function driveToken(email: string, privateKeyPem: string): Promise<string>
     method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: driveJwt(email, privateKeyPem) }),
   });
-  const j = await r.json().catch(() => ({})) as { access_token?: string; error_description?: string };
+  const j = await r.json().catch((e: Error) => { backupLog.warn(`Drive response was not JSON: ${e.message}`); return {}; }) as { access_token?: string; error_description?: string };
   if (!r.ok || !j.access_token) throw new Error(`Drive sign-in failed: ${j.error_description ?? r.status}`);
   return j.access_token;
 }
@@ -529,7 +545,7 @@ async function testDriveConnection(folderId: string, email: string, privateKeyPe
   try {
     const token = await driveToken(email, privateKeyPem);
     const meta = await driveApi(token, `/drive/v3/files/${encodeURIComponent(folderId)}?fields=id,name,mimeType,capabilities(canAddChildren)`);
-    const mj = await meta.json().catch(() => ({})) as { mimeType?: string; capabilities?: { canAddChildren?: boolean }; error?: { message?: string } };
+    const mj = await meta.json().catch((e: Error) => { backupLog.warn(`Drive response was not JSON: ${e.message}`); return {}; }) as { mimeType?: string; capabilities?: { canAddChildren?: boolean }; error?: { message?: string } };
     if (!meta.ok) return { ok: false, detail: `Drive folder check failed: ${mj.error?.message ?? meta.status}` };
     if (mj.mimeType !== 'application/vnd.google-apps.folder' || mj.capabilities?.canAddChildren !== true)
       return { ok: false, detail: 'The Drive id is not a folder this service account may add files to. Share the folder with the service account email.' };
@@ -537,7 +553,7 @@ async function testDriveConnection(folderId: string, email: string, privateKeyPe
     const up = await driveApi(token, '/upload/drive/v3/files?uploadType=multipart&fields=id', {
       method: 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body,
     });
-    const uj = await up.json().catch(() => ({})) as { id?: string; error?: { message?: string } };
+    const uj = await up.json().catch((e: Error) => { backupLog.warn(`Drive response was not JSON: ${e.message}`); return {}; }) as { id?: string; error?: { message?: string } };
     if (!up.ok || !uj.id) return { ok: false, detail: `Drive probe upload failed: ${uj.error?.message ?? up.status}` };
     // Read the probe back and compare it, then delete it and verify the
     // delete: a test that never reads back or silently leaves the probe
@@ -545,7 +561,7 @@ async function testDriveConnection(folderId: string, email: string, privateKeyPe
     let failure = '';
     try {
       const back = await driveApi(token, `/drive/v3/files/${encodeURIComponent(uj.id)}?alt=media`);
-      const content = await back.text().catch(() => '');
+      const content = await back.text().catch((e: Error) => { backupLog.warn(`Drive probe read-back failed: ${e.message}`); return ''; });
       if (!back.ok || content !== 'backup-activation-probe') {
         failure = `Drive probe did not read back as written (HTTP ${back.status}).`;
       }
@@ -673,7 +689,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       const tmp = join(tmpdir(), `sham-restore-${randomUUID()}.dump`);
       try {
         if (cfg.destination === 'local') {
-          const files = (await fs.readdir(this.localDir()).catch(() => [] as string[]))
+          const files = (await fs.readdir(this.localDir()).catch((e: Error) => { if (isMissing(e)) return [] as string[]; throw e; }))
             .filter((f) => f.startsWith('backup-') && f.endsWith('.dump')).sort();
           const newest = files[files.length - 1];
           if (!newest) return;
@@ -702,7 +718,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
           const listed = await driveApi(token,
             `/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=1000&orderBy=name desc`);
           if (!listed.ok) throw new Error(`Drive listing failed (HTTP ${listed.status}).`);
-          const lj = (await listed.json().catch(() => ({}))) as {
+          const lj = (await listed.json().catch((e: Error) => { backupLog.warn(`Drive response was not JSON: ${e.message}`); return {}; })) as {
             files?: { id: string; name: string }[] };
           const newest = (lj.files ?? []).find((f) => f.name.endsWith('.dump'));
           if (!newest) return;
@@ -719,7 +735,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
             { reason: 'weekly automatic restore test', confirm: 'RESTORE' }, true);
         } finally { this.restoring = false; }
       } finally {
-        await fs.rm(tmp, { force: true }).catch(() => undefined);
+        await fs.rm(tmp, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
       }
     } catch (e) {
       this.log.warn(`weekly restore test failed: ${(e as Error).message}`);
@@ -832,7 +848,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
   private provisionRequest(body: Record<string, unknown>, timeoutMs = 30 * 60_000): Promise<Record<string, unknown>> {
     const run = () => this.provisionRequestInner(body, timeoutMs);
     const result = this.provisionChain.then(run, run);
-    this.provisionChain = result.catch(() => undefined);
+    this.provisionChain = result.catch(logBestEffort('backup provisioning request failed'));
     return result;
   }
   private async provisionRequestInner(body: Record<string, unknown>, timeoutMs = 30 * 60_000): Promise<Record<string, unknown>> {
@@ -843,7 +859,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       JSON.stringify({ ...body, request_id: requestId }));
     const deadline = Date.now() + timeoutMs;
     for (;;) {
-      const raw = await fs.readFile(join(dir, 'result.json'), 'utf8').catch(() => '');
+      const raw = await readOptionalText(join(dir, 'result.json'), 'provision result read failed');
       if (raw) {
         try {
           const result = JSON.parse(raw) as Record<string, unknown>;
@@ -853,7 +869,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       if (Date.now() > deadline) {
         // Never leave a request (it can carry an S3 secret) waiting for a
         // helper that may wake much later and act on stale values.
-        await fs.rm(join(dir, 'request.json'), { force: true }).catch(() => undefined);
+        await fs.rm(join(dir, 'request.json'), { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
         throw problems.badRequest('The backup provisioning helper did not answer. '
           + 'Check that the backup-provision path unit is running on the server, then save again.');
       }
@@ -942,8 +958,8 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     const home = join(this.provisionDir(), 'files-home');
     const sshDir = join(home, '.ssh');
     await fs.mkdir(sshDir, { recursive: true, mode: 0o700 });
-    await fs.chmod(home, 0o700).catch(() => undefined);
-    await fs.chmod(sshDir, 0o700).catch(() => undefined);
+    await fs.chmod(home, 0o700);
+    await fs.chmod(sshDir, 0o700);
     const publicKey = await ensureSftpKeyPair(sshDir, 'id_ed25519', 'stored-files-backup');
     const scan = await run('ssh-keyscan', ['-T', '10', sftp.host], {}, 30_000);
     const lines = scan.out.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -962,7 +978,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       throw new Error('the SFTP host key fingerprint does not match the screen value');
     }
     const knownHosts = join(sshDir, 'known_hosts');
-    const kept = (await fs.readFile(knownHosts, 'utf8').catch(() => ''))
+    const kept = (await readOptionalText(knownHosts, 'known_hosts read failed'))
       .split('\n').filter((l) => l && !l.startsWith(`${sftp.host} `));
     await writeFileAtomic(knownHosts, [...kept, ...verified].join('\n') + '\n');
     return { ok: true, provisioned: true, repository: cfg.files_repository,
@@ -1040,7 +1056,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     await this.access.requireAdmin('admin.settings', 'edit');
     const b = parse(reasonSchema, raw ?? {});
     const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
-      SELECT backup_drill_grant(${b.reason}::text) AS j`).catch(() => [{ j: {} }]);
+      SELECT backup_drill_grant(${b.reason}::text) AS j`);
     const capability = await this.scratchCapability();
     return { ...rows[0]!.j, can_create: capability.can_create, detail: capability.detail };
   }
@@ -1138,8 +1154,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       if (r.ok) {
         const expires = new Date(Date.now() + 10 * 60_000).toISOString();
         await this.door.queryRows(Prisma.sql`
-          SELECT backup_connector_proof_save(${fingerprint}::text, ${expires}::timestamptz) AS j`)
-          .catch(() => undefined);
+          SELECT backup_connector_proof_save(${fingerprint}::text, ${expires}::timestamptz) AS j`);
         return { ...r, fingerprint, proof_expires_at: expires };
       }
       return { ...r, fingerprint };
@@ -1342,7 +1357,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
             method: 'PUT', headers: { 'content-length': String(size) },
             body: createReadStream(tmp),
           });
-          const uj = (await up.json().catch(() => ({}))) as { id?: string; size?: string };
+          const uj = (await up.json().catch((e: Error) => { backupLog.warn(`Drive response was not JSON: ${e.message}`); return {}; })) as { id?: string; size?: string };
           if (!up.ok || !uj.id) throw new Error(`Drive backup upload failed (HTTP ${up.status}).`);
           if (uj.size !== undefined && Number(uj.size) !== size) throw new Error('Drive stored a different size than the dump that was sent.');
           location = `drive://${cfg.endpoint}/${name}`;
@@ -1353,7 +1368,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
             const q = encodeURIComponent(`'${cfg.endpoint}' in parents and trashed = false`);
             const listed = await driveApi(token, `/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name)&pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
             if (!listed.ok) throw new Error(`Drive retention listing failed (HTTP ${listed.status}).`);
-            const lj = (await listed.json().catch(() => ({}))) as { files?: { id: string; name: string }[]; nextPageToken?: string };
+            const lj = (await listed.json().catch((e: Error) => { backupLog.warn(`Drive response was not JSON: ${e.message}`); return {}; })) as { files?: { id: string; name: string }[]; nextPageToken?: string };
             for (const f of lj.files ?? []) files.push(f);
             pageToken = lj.nextPageToken;
           } while (pageToken);
@@ -1407,7 +1422,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
         const r = await this.provisionRequest({ action: 'backup', modes }, 6 * 60 * 60_000 + 30 * 60_000);
         pitr = { ok: r.ok === true, at: new Date().toISOString(), modes, attempts,
                  detail: String(r.detail ?? '') };
-        await this.touch('last_pitr_run', pitr).catch(() => undefined);
+        await this.touch('last_pitr_run', pitr).catch(logBestEffort('recording last_pitr_run failed'));
         if (r.ok !== true) throw new Error(`point-in-time backup failed: ${String(r.detail ?? 'unknown error')}`);
       }
       let filesRun: Record<string, unknown> | null = null;
@@ -1416,18 +1431,18 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
           filesRun = await this.runFilesBackup(cfg);
         } catch (e) {
           await this.touch('last_files_run',
-            { ok: false, at: new Date().toISOString(), attempts, error: (e as Error).message }).catch(() => undefined);
+            { ok: false, at: new Date().toISOString(), attempts, error: (e as Error).message }).catch(logBestEffort('recording last_files_run failed'));
           throw e;
         }
         filesRun = { ...filesRun, attempts };
-        await this.touch('last_files_run', filesRun).catch(() => undefined);
+        await this.touch('last_files_run', filesRun).catch(logBestEffort('recording last_files_run failed'));
       }
       const result = { ok: true, at: new Date().toISOString(), destination: cfg.destination, location, size_bytes: size, checksum, reason, pitr, files: filesRun, attempts };
       if (cfg.enabled) await this.touch('last_run', result);
       return result;
     } catch (e) {
       const result = { ok: false, at: new Date().toISOString(), error: (e as Error).message, reason, attempts };
-      if (cfg?.enabled) await this.touch('last_run', result).catch(() => undefined);
+      if (cfg?.enabled) await this.touch('last_run', result).catch(logBestEffort('recording last_run failed'));
       throw problems.badRequest(`Backup failed: ${(e as Error).message}`);
     } finally {
       this.running = false;
@@ -1453,7 +1468,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     if (!file?.path) return;
     let safe: string;
     try { safe = safeRestorePath(file.path); } catch { return; }
-    await fs.rm(safe, { force: true }).catch(() => undefined);
+    await fs.rm(safe, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
   }
 
   /** POST /settings/backup/restore/test - verify the archive really is a readable pg_dump, and
@@ -1528,10 +1543,11 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       return result;
     } catch (e) {
       const result = { ok: false, at: new Date().toISOString(), error: (e as Error).message, reason: b.reason };
-      await this.touch('last_restore', result).catch(() => undefined);
+      await this.touch('last_restore', result).catch(logBestEffort('recording last_restore failed'));
       throw problems.badRequest(`Restore failed: ${(e as Error).message}`);
     } finally {
-      await run('psql', [...pg.args, '-d', 'postgres', '-c', `DROP DATABASE IF EXISTS "${scratch}" WITH (FORCE)`], pg.env, 60_000).catch(() => undefined);
+      await run('psql', [...pg.args, '-d', 'postgres', '-c', `DROP DATABASE IF EXISTS "${scratch}" WITH (FORCE)`], pg.env, 60_000)
+        .catch((e: Error) => { backupLog.error(`dropping scratch database ${scratch} failed: ${e.message}`); });
       await fs.rm(tmp, { force: true });
     }
   }
@@ -1565,22 +1581,22 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
         await fs.rename(safetyTmp, safety);
         await fsyncDir(this.localDir());
       } catch (e) {
-        await fs.rm(safetyTmp, { force: true }).catch(() => undefined);
+        await fs.rm(safetyTmp, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
         throw e;
       }
       const restored = await run('pg_restore', [...pg.args, '-d', pg.database, '--clean', '--if-exists', '--no-owner', '--no-privileges', tmp], pg.env, FULL_COPY_TIMEOUT_MS);
       if (restored.code !== 0) throw new Error(`Live pg_restore failed (safety dump kept at ${safety}): ${restored.err.slice(-500)}`);
       const result = { ok: true, live: true, at: new Date().toISOString(), safety_dump: safety, reason: b.reason,
         detail: `Live database restored from the uploaded archive; the pre-restore safety dump is kept at ${safety}.` };
-      await this.touch('last_restore', result).catch(() => undefined);
+      await this.touch('last_restore', result).catch(logBestEffort('recording last_restore failed'));
       return result;
     } catch (e) {
       const result = { ok: false, live: true, at: new Date().toISOString(), error: (e as Error).message };
-      await this.touch('last_restore', result).catch(() => undefined);
+      await this.touch('last_restore', result).catch(logBestEffort('recording last_restore failed'));
       throw problems.badRequest(`Live restore failed: ${(e as Error).message}`);
     } finally {
       this.restoring = false;
-      if (tmp) await fs.rm(tmp, { force: true }).catch(() => undefined);
+      if (tmp) await fs.rm(tmp, { force: true }).catch(logBestEffort('cleanup of backup temp file failed'));
     }
   }
 
@@ -1632,7 +1648,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
         const q = encodeURIComponent(`'${cfg.endpoint}' in parents and trashed = false`);
         const listed = await driveApi(token,
           `/drive/v3/files?q=${q}&fields=nextPageToken,files(id,name,size,modifiedTime)&pageSize=1000${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`);
-        const lj = (await listed.json().catch(() => ({}))) as {
+        const lj = (await listed.json().catch((e: Error) => { backupLog.warn(`Drive response was not JSON: ${e.message}`); return {}; })) as {
           files?: { id: string; name: string; size?: string; modifiedTime?: string }[];
           nextPageToken?: string };
         if (!listed.ok) throw problems.badRequest(`Drive listing failed (HTTP ${listed.status}).`);
@@ -1669,10 +1685,10 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       } finally { client.destroy(); }
     } else {
       counts.pages = 1;
-      const files = (await fs.readdir(this.localDir()).catch(() => [] as string[]))
+      const files = (await fs.readdir(this.localDir()).catch((e: Error) => { if (isMissing(e)) return [] as string[]; throw e; }))
         .filter((f) => f.startsWith('backup-') && f.endsWith('.dump')).sort();
       for (const name of files) {
-        const st = await fs.stat(join(this.localDir(), name)).catch(() => null);
+        const st = await fs.stat(join(this.localDir(), name)).catch((e: Error) => { if (!isMissing(e)) backupLog.warn(`backup file stat failed for ${name}: ${e.message}`); return null; });
         await apply(name, name, st?.size ?? null,
           { name, size: st?.size ?? null }, st?.mtime.toISOString() ?? null);
       }
@@ -1702,7 +1718,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
       await this.touch('pitr_provisioned', {
         ...result, provisioned: false, disable_required: true,
         at: new Date().toISOString(),
-      }).catch(() => undefined);
+      }).catch(logBestEffort('recording pitr_provisioned failed'));
       throw problems.badRequest(`Point-in-time backup was not purged, so nothing was deleted: ${String(result.detail ?? 'unknown error')}`);
     }
     await this.touch('pitr_provisioned', {
@@ -1714,7 +1730,7 @@ export class BackupActivationService implements OnModuleInit, OnModuleDestroy {
     // The stored-files SFTP identity (private key, known_hosts) lives under
     // the provisioning folder and is removed with the connection.
     await fs.rm(join(this.provisionDir(), 'files-home'), { recursive: true, force: true });
-    await fsyncDir(this.provisionDir()).catch(() => undefined);
+    await fsyncDir(this.provisionDir()).catch(logBestEffort('provision dir fsync after purge failed'));
     const rows = await this.door.queryRows<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT backup_connection_delete(${b.reason}::text) AS j`);
     return rows[0]!.j;

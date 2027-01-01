@@ -179,6 +179,8 @@ export function storageFor(cfg: AppConfig['storage']): ObjectStorage {
 
 export interface StorageMigrationResult { copied: number; already_present: number; total: number }
 
+const storageLog = new Logger('Storage');
+
 /**
  * Copy every enveloped object from the source stores into the target store when the storage
  * driver switches (Settings > Data > Storage): the raw ciphertext moves unchanged (same key,
@@ -211,7 +213,7 @@ export async function migrateStoredObjects(
           stream.once('error', (e) => count.destroy(e));
           await target.putStream(row.storage_key, stream.pipe(count), row.size_bytes, true);
           if (bytes !== row.size_bytes) {
-            await target.remove(row.storage_key).catch(() => undefined);
+            await target.remove(row.storage_key).catch((e: Error) => { storageLog.warn(`removing size-mismatched migrated object ${row.storage_key} failed: ${e.message}`); });
             throw new Error(`storage migration: ${row.storage_key} copied ${bytes} bytes, envelope records ${row.size_bytes}`);
           }
           done = true;
@@ -440,7 +442,7 @@ export class ProtectedStorage implements ObjectStorage {
     try {
       await this.meta.put(row, replace);
     } catch (e) {
-      if (!replace) await this.raw.remove(key).catch(() => undefined);
+      if (!replace) await this.raw.remove(key).catch((e: Error) => { this.log.warn(`removing object ${key} after envelope failure failed: ${e.message}`); });
       throw e;
     }
   }

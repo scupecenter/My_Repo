@@ -60,7 +60,7 @@ export async function testS3Connection(cfg: S3RuntimeConfig): Promise<{ ok: bool
     await client.send(new PutObjectCommand({ Bucket: cfg.bucket, Key: key, Body: 'storage-settings-probe', ContentType: 'text/plain' }));
     const got = await client.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: key }));
     const text = await got.Body?.transformToString();
-    await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key })).catch(() => undefined);
+    await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: key }));
     return text === 'storage-settings-probe'
       ? { ok: true, detail: 'Connected: the bucket answered a write, read and delete round trip.' }
       : { ok: false, detail: 'The probe object did not read back as written.' };

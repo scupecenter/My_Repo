@@ -32,7 +32,8 @@ DECLARE r text;
 BEGIN
   BEGIN
     EXECUTE 'ALTER FUNCTION public.backup_drill_grant(text) OWNER TO pmis_definer';
-  EXCEPTION WHEN OTHERS THEN NULL;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'backup_drill_grant owner change failed: %', SQLERRM;
   END;
   REVOKE ALL ON FUNCTION public.backup_drill_grant(text) FROM PUBLIC;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
