@@ -264,7 +264,7 @@ export const registerHandlers = [
   http.post(`${B}/registers/:key/records/:entity/relations`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const ent = params.entity as string;
-    const b = (await request.json().catch(() => ({}))) as { to_register_key?: string; to_entity_id?: string; relation_type?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.registers.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { to_register_key?: string; to_entity_id?: string; relation_type?: string };
     const src = R().records.find((r) => r.entity_id === ent && isLatest(r) && r.state !== 'voided');
     if (!src) return problem(404, 'not_found', 'Not found');
     const tdef = relTypesState.types.find((x) => x.key === b.relation_type && x.active);
