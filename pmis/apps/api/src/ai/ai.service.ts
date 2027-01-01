@@ -254,7 +254,7 @@ export class AiService extends TickingJobService {
 
   /** Runs every golden set once when due (weekly, or after a model/prompt/provider change marks it due). */
   async evalScheduled(): Promise<{ ran: number; skipped: string | null }> {
-    const gov = await this.governanceSettings().catch(() => null);
+    const gov = await this.governanceSettings().catch((e: unknown) => { this.log.error(`ai eval governance settings read failed: ${e instanceof Error ? e.message : 'error'}`); return null; });
     if (!gov?.evaluation.enabled) return { ran: 0, skipped: 'evaluation off' };
     const due = await this.one<{ due: boolean }>(Prisma.sql`SELECT ai_eval_due() AS r`).catch(() => ({ due: false }));
     if (!due?.due) return { ran: 0, skipped: 'not due' };

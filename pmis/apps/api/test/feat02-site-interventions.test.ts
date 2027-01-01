@@ -56,11 +56,13 @@ describe('FEAT-02 under sham_app', () => {
           planned_start: '2027-02-01', planned_finish: '2027-05-01' }), 'FEAT-02 hot swap test'])).rows[0].j;
       expect(opened.seq_no).toBeGreaterThan(1);
       expect(opened.scenario).toBe('hot_swap');
+      await db.query('SAVEPOINT feat02_refused');
       await expect(db.query(
         `SELECT public.site_intervention_open($1, $2::jsonb, $3) AS j`,
         [site, JSON.stringify({ discipline: 'rf', scenario: 'expansion',
           planned_start: '2027-06-01', planned_finish: '2027-09-01' }), 'FEAT-02 second rf test']))
         .rejects.toThrow(/open intervention/);
+      await db.query('ROLLBACK TO SAVEPOINT feat02_refused');
       await db.query('RESET ROLE');
       const after = (await db.query('SELECT public.site_interventions_json($1) AS j', [site])).rows[0].j;
       if (first) {
@@ -68,6 +70,20 @@ describe('FEAT-02 under sham_app', () => {
         expect(kept.planned_start).toBe(first.planned_start);
         expect(kept.status).toBe(first.status);
       }
+    } finally { await db.query('ROLLBACK'); }
+  });
+  it('settings registry row carries the owner default cap of 1', async () => {
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, admin.user.id);
+      await db.query('SET LOCAL ROLE sham_app');
+      const row = (await db.query(
+        `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'sites.interventions'`)).rows[0];
+      expect(row.default_value.max_open_per_discipline).toBe(1);
+      expect(row.default_value.allow_multiple_open_per_discipline).toBe(false);
+      expect(row.screen).toBe('/settings/sites/interventions');
+      expect(row.owner_door).toBe('admin_save_setting');
+      await db.query('RESET ROLE');
     } finally { await db.query('ROLLBACK'); }
   });
 });

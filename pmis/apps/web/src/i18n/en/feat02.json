@@ -11,6 +11,14 @@
     "status": "Status",
     "planned": "Planned dates",
     "actions": "Actions",
-    "close": "Close"
+    "close": "Close",
+    "settings_title": "Site intervention settings",
+    "settings_help": "Stored in settings_registry (sites.interventions). One open intervention per discipline by default; raise the maximum only with multiple-open allowed.",
+    "settings_enabled": "Interventions enabled",
+    "settings_allow_multiple": "Allow multiple open per discipline",
+    "settings_max": "Maximum open per discipline",
+    "settings_max_invalid": "Maximum must be a whole number from 1 to 50.",
+    "settings_save": "Save settings",
+    "settings_saved": "Settings saved."
   }
 }

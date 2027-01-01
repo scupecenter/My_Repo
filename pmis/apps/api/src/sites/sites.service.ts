@@ -1,4 +1,5 @@
 import { offsetPage } from './list-page';
+import { canOpenIntervention, effectiveMaxOpen, nextSeq, OPEN_STATUSES, type InterventionSettings } from './site-interventions';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { AccessService } from '../access/access.service';
@@ -987,7 +988,10 @@ export class SitesService {
   async interventions(siteId: string) {
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.site_interventions_json(${siteId}::uuid) AS j`);
-    return r[0]!.j;
+    const j = r[0]!.j as { settings: InterventionSettings;
+      items: { seq_no: number; discipline: string; status: string }[] };
+    return { ...j, effective_max_open: effectiveMaxOpen(j.settings),
+      next_seq: nextSeq(j.items.map((i) => i.seq_no)), open_statuses: [...OPEN_STATUSES] };
   }
   async interventionOpen(siteId: string, raw: unknown) {
     const b = parse(z.object({
@@ -1000,6 +1004,13 @@ export class SitesService {
       planned_finish: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     }).strict(), raw);
     const { reason, ...p } = b;
+    const cur = await this.interventions(siteId);
+    const openFor = cur.items.filter((i) => i.discipline === b.discipline
+      && (OPEN_STATUSES as readonly string[]).includes(i.status)).length;
+    const verdict = canOpenIntervention(cur.settings, b.discipline, b.scenario, openFor);
+    if (!verdict.ok) {
+      throw problems.validation([{ path: '/discipline', code: 'invalid', message: verdict.message }]);
+    }
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT public.site_intervention_open(${siteId}::uuid, ${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;

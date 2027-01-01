@@ -58036,6 +58036,8 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/system-health/ci-gates": {
+
     "/sites/{id}/interventions": {
         parameters: {
             query?: never;
@@ -58043,6 +58045,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /**
+         * RUN-02 required contexts and first-install gates
+         * @description Returns the CI gate registry: the owner eight required contexts and the first-install gates reporting on pull requests.
+         */
+        get: operations["getCiGates"];
+        put?: never;
+        post?: never;
+
         /** FEAT-02 interventions of a site with the Settings cap per discipline */
         get: operations["listSiteInterventions"];
         put?: never;
@@ -189610,6 +189620,12 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getCiGates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+
     listSiteInterventions: {
         parameters: {
             query?: never;
@@ -189621,11 +189637,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description CI gate registry. */
+
             /** @description Interventions */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+
                 content?: never;
             };
         };

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/api/client';
 import { errText } from '@/components/FormDialog';
+import { SiteInterventionsSettings } from '@/components/SiteInterventionsSettings';
 
 interface Intervention { id: string; seq_no: number; discipline: string; scenario: string;
   status: string; planned_start: string | null; planned_finish: string | null }
@@ -37,6 +38,7 @@ export function SiteInterventionsPanel() {
     <section className="card space-y-3 p-4" data-testid="feat02-interventions">
       <h3 className="font-semibold">{t('feat02.title')}</h3>
       <p className="text-sm text-mute">{t('feat02.help')}</p>
+      <SiteInterventionsSettings />
       <div className="flex flex-wrap gap-2">
         <select aria-label={t('feat02.site')} value={siteId} onChange={(e) => setSiteId(e.target.value)}>
           <option value="">{t('feat02.site')}</option>
@@ -56,17 +58,17 @@ export function SiteInterventionsPanel() {
       </div>
       {(open.isError || transition.isError) && (
         <p role="alert" className="text-sm">{errText(open.error ?? transition.error, t)}</p>)}
-      <table className="w-full text-sm"><thead><tr>
-        <th>{t('feat02.seq')}</th><th>{t('feat02.discipline')}</th><th>{t('feat02.scenario')}</th>
-        <th>{t('feat02.status')}</th><th>{t('feat02.planned')}</th><th>{t('feat02.actions')}</th>
-      </tr></thead><tbody>
-        {(list.data?.items ?? []).map((i) => (
-          <tr key={i.id}><td>{i.seq_no}</td><td>{i.discipline}</td><td>{i.scenario}</td>
-            <td>{i.status}</td><td>{i.planned_start ?? ''} – {i.planned_finish ?? ''}</td>
-            <td>{i.status !== 'closed' && i.status !== 'cancelled' && (
-              <button type="button" className="btn"
-                onClick={() => transition.mutate({ id: i.id, status: 'closed' })}>{t('feat02.close')}</button>)}</td></tr>))}
-      </tbody></table>
+      <div className="grid grid-cols-6 gap-2 text-sm font-semibold" aria-label={t('feat02.title')}>
+        <span>{t('feat02.seq')}</span><span>{t('feat02.discipline')}</span><span>{t('feat02.scenario')}</span>
+        <span>{t('feat02.status')}</span><span>{t('feat02.planned')}</span><span>{t('feat02.actions')}</span></div>
+      <ul className="text-sm">{(list.data?.items ?? []).map((i) => (
+        <li key={i.id} className="grid grid-cols-6 gap-2 border-t border-line">
+          <span>{i.seq_no}</span><span>{i.discipline}</span><span>{i.scenario}</span>
+          <span>{i.status}</span><span>{i.planned_start ?? ''} – {i.planned_finish ?? ''}</span>
+          <span>{i.status !== 'closed' && i.status !== 'cancelled' && (
+            <button type="button" className="btn"
+              onClick={() => transition.mutate({ id: i.id, status: 'closed' })}>{t('feat02.close')}</button>)}</span></li>))}
+      </ul>
     </section>
   );
 }

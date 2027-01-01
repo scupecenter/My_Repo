@@ -7933,7 +7933,15 @@
     "status": "Status",
     "planned": "Planned dates",
     "actions": "Actions",
-    "close": "Close"
+    "close": "Close",
+    "settings_title": "Site intervention settings",
+    "settings_help": "Stored in settings_registry (sites.interventions). One open intervention per discipline by default; raise the maximum only with multiple-open allowed.",
+    "settings_enabled": "Interventions enabled",
+    "settings_allow_multiple": "Allow multiple open per discipline",
+    "settings_max": "Maximum open per discipline",
+    "settings_max_invalid": "Maximum must be a whole number from 1 to 50.",
+    "settings_save": "Save settings",
+    "settings_saved": "Settings saved."
   },
   "ffset": {
     "type_check": "Checklist item",
@@ -18638,6 +18646,13 @@
     "networks_hint": "A sign-in from a new address inside them is still recorded and raised, one level lower. The other rules are not changed.",
     "bad_net": "Not a network in CIDR form:",
     "weaker": "This lowers a protection: it needs a fresh sign-in check and raises a high alert."
+  },
+  "run02": {
+    "title": "CI gates",
+    "note": "The required set is the owner eight contexts. Docker compose and migrate-both-ways report on pull requests that can break a first install; a red gate is a repair item exactly like a red required check.",
+    "state": "Required set {{ok}} · first-install gates {{gates}}",
+    "ok": "complete",
+    "bad": "incomplete"
   },
   "salesReadiness": {
     "title": "Sales readiness",

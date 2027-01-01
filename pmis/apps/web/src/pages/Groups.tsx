@@ -71,7 +71,7 @@ export function Groups() {
           onSubmit={(reason) => update.mutate({ version: edit.version, name: edit.name.trim(), description: edit.description.trim() || null, is_active: edit.is_active, reason }, { onSuccess: () => { toast(t('groups.saved')); setEdit(null); } })}>
           <label className="block text-sm font-semibold">{t('groups.name')}<input className="input mt-1 font-normal" data-testid="group-edit-name" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
           <label className="block text-sm font-semibold">{t('groups.description')}<input className="input mt-1 font-normal" data-testid="group-edit-description" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
-          <label className="flex items-start gap-2 text-sm">
+          <label className="flex items-start gap-2 text-sm" aria-label={t('groups.active')}>
             <input type="checkbox" className="mt-1" data-testid="group-edit-active" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />
             <span><span className="font-semibold">{t('groups.active')}</span><span className="block text-xs text-mute">{t('groups.active_hint')}</span></span>
           </label>

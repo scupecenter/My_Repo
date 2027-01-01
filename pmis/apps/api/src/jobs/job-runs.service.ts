@@ -104,15 +104,22 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       const n = await this.db.client.$transaction(async (tx) => {
         await this.context(tx, name);
-        return fn(tx);
+        // Publish the job transaction as the ambient one: a pass that calls a
+        // service reading through DbService.tx (alert_rules -> dashboard KPI
+        // values) must run inside this transaction with the job context, not
+        // on the plain client with no actor and no job_name.
+        return this.db.runIn(tx, () => fn(tx), jobContext(name));
       }, { maxWait: 10_000, timeout: 300_000 });
       await this.finish(id, 'ok', n, null);
       return n;
     } catch (e) {
       const meta = (e as { meta?: { message?: string; driverAdapterError?: { message?: string } } } | null)?.meta;
-      const msg = (e instanceof Error
-        ? e.message.split('\n').find((l) => l.trim()) ?? meta?.driverAdapterError?.message ?? meta?.message
-        : undefined) ?? 'failed';
+      // The first line of a Prisma error is only "Invalid `prisma.$queryRaw()`
+      // invocation:": record the database message itself, never that header.
+      const lines = e instanceof Error
+        ? e.message.split('\n').map((l) => l.trim()).filter((l) => l && !/^Invalid `prisma\./.test(l))
+        : [];
+      const msg = (meta?.driverAdapterError?.message ?? meta?.message ?? lines.join(' ') ?? '').slice(0, 500) || 'failed';
       await this.finish(id, 'failed', null, msg);
       await this.alertFailure(name, msg);
       return null;

@@ -11,6 +11,14 @@
     "status": "الحالة",
     "planned": "التواريخ المخططة",
     "actions": "إجراءات",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "settings_title": "إعدادات تدخلات المواقع",
+    "settings_help": "تُحفظ في settings_registry (sites.interventions). تدخل مفتوح واحد لكل تخصص افتراضيًا؛ لا يُرفع الحد إلا مع السماح بتعدد المفتوح.",
+    "settings_enabled": "التدخلات مفعّلة",
+    "settings_allow_multiple": "السماح بتعدد المفتوح لكل تخصص",
+    "settings_max": "الحد الأقصى للمفتوح لكل تخصص",
+    "settings_max_invalid": "الحد يجب أن يكون عددًا صحيحًا من 1 إلى 50.",
+    "settings_save": "حفظ الإعدادات",
+    "settings_saved": "حُفظت الإعدادات."
   }
 }
