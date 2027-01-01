@@ -1,11 +1,11 @@
-# arc20-order: 2680
+# arc20-order: 2681
   /coverage/progress:
     get:
       operationId: getCoverageProgress
       summary: FEAT-09 obligation progress (target, reached, forecast, gap, risk) and KPI; disabled state while the optional module is off
       responses:
         '200': { description: Progress items, areas and KPI. }
-# arc20-order: 2681
+# arc20-order: 2682
   /coverage/areas:
     post:
       operationId: saveCoverageArea
@@ -13,14 +13,14 @@
       responses:
         '200': { description: Saved area. }
         '422': { description: Module disabled in Settings. }
-# arc20-order: 2682
+# arc20-order: 2683
   /coverage/obligations:
     post:
       operationId: saveCoverageObligation
       summary: FEAT-09 create or update a licence coverage obligation
       responses:
         '200': { description: Saved obligation. }
-# arc20-order: 2683
+# arc20-order: 2684
   /coverage/measurements:
     post:
       operationId: saveCoverageMeasurement

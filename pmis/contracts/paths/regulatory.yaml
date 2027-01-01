@@ -1,11 +1,11 @@
-# arc20-order: 2684
+# arc20-order: 2685
   /regulatory/returns/generate:
     post:
       operationId: generateRegulatorReturn
       summary: FEAT-09 generate the regulator return for a period from live progress
       responses:
         '200': { description: Generated return with payload snapshot. }
-# arc20-order: 2685
+# arc20-order: 2686
   /regulatory/returns/{id}/approve:
     post:
       operationId: approveRegulatorReturn
@@ -14,7 +14,7 @@
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Approved return. }
-# arc20-order: 2686
+# arc20-order: 2687
   /regulatory/returns/{id}/submit:
     post:
       operationId: submitRegulatorReturn
