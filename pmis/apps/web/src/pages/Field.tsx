@@ -26,7 +26,8 @@ import { useWeatherForecast } from '@/api/weather';
 import { WeatherCredit } from '@/components/WeatherBadge';
 import { accessOf, daysOf } from '@/lib/weather';
 import { formatDistance, nearestFirst, type LatLon } from '@/lib/geoDistance';
-import { getLocation } from '@/lib/mobile';
+import { getLocation, takePhoto } from '@/lib/mobile';
+import { geofenceOf } from '@/lib/gis';
 import { Select } from '@/components/ui/Select';
 
 /**
@@ -212,7 +213,7 @@ export function Field() {
     if (!store) return;
     const pos = file ? await geo() : null;
     const r = await enqueue(store, kind === 'photo'
-      ? { kind: 'snag_photo', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim(), blob: file, fileName: file?.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp, ...(inApp ? { stamp: stampOf(snag, pos, coords.data?.data[snag.site_id] ?? null, me?.user.display_name ?? '') } : {}) }
+      ? { kind: 'snag_photo', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim(), blob: file, fileName: file?.name, capturedAt: new Date().toISOString(), lat: pos?.lat ?? null, lon: pos?.lon ?? null, inAppCamera: inApp, geofence: geofenceOf({ latitude: coords.data?.data[snag.site_id]?.lat ?? null, longitude: coords.data?.data[snag.site_id]?.lon ?? null }, pos ?? { lat: 0, lon: 0 }, mapCfg.gis_geofence_radius_m ?? 500), ...(inApp ? { stamp: stampOf(snag, pos, coords.data?.data[snag.site_id] ?? null, me?.user.display_name ?? '') } : {}) }
       : { kind: 'snag_submit', snagId: snag.id, snagLabel: `${snag.site_code} ${snag.title ?? ''}`.trim() }, cfg);
     if (!r.ok) { toast(t(r.reason === 'queue_full' ? 'field.queue_full' : 'field.too_large', { max: cfg.max_photo_mb })); return; }
     await reload();
@@ -428,7 +429,15 @@ export function Field() {
               {can && <p className="text-xs text-mute" data-testid="field-photo-limits">{t('field.photo_limits', { mb: cfg.max_photo_mb })}</p>}
               {can ? (
                 <div className="flex flex-wrap gap-2">
-                  <label className="btn cursor-pointer" data-testid="field-take"><Camera size={14} aria-hidden />{t('field.take_photo')}
+                  <label className="btn cursor-pointer" data-testid="field-take" onClick={(e) => {
+                      // Native shell: the in-app camera (MB-04); web: the file input below.
+                      void takePhoto().then(async (r) => {
+                        if (!r.supported) return;
+                        e.preventDefault();
+                        const blob = await (await fetch(r.dataUrl)).blob();
+                        void add(s, 'photo', new File([blob], 'photo.jpg', { type: blob.type || 'image/jpeg' }), true);
+                      }).catch(() => undefined);
+                    }}><Camera size={14} aria-hidden />{t('field.take_photo')}
                     <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, true); }} /></label>
                   <label className="btn cursor-pointer" data-testid="field-gallery"><ImageIcon size={14} aria-hidden />{t('field.from_gallery')}
                     <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(s, 'photo', f, false); }} /></label>

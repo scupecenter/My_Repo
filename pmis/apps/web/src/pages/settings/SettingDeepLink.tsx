@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useToast } from '@/components/Toast';
-import { buildSettingDeepLink, parseSettingHash, sectionSettingKey, settingCopyTestId, settingRowSelector } from './settingsDeepLink';
+import { buildSettingDeepLink, isPmoSettingKey, parseSettingHash, sectionSettingKey, settingCopyTestId, settingRowSelector } from './settingsDeepLink';
 
 /**
  * The copy-link button of one setting row, or of a whole section when no
@@ -84,7 +84,7 @@ export function useSettingDeepLink() {
   useEffect(() => {
     const key = parseSettingHash(hash);
     if (!key) return undefined;
-    window.dispatchEvent(new CustomEvent('settings:deep-link-open', { detail: { key } }));
+    window.dispatchEvent(new CustomEvent('settings:deep-link-open', { detail: { key, pmo: isPmoSettingKey(key) } }));
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timers: number[] = [];
     let tries = 0;

@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { SiteDetail } from '@/api/types';
 import { usePinList } from '@/lib/pins';
-import { parseRecPin, recPinKey } from '@/lib/pinKeys';
+import { parseRecPin, parseViewPin, recPinKey } from '@/lib/pinKeys';
 import { clearRecentRecords, recordChanged, setRecordPinned, siteSignature, useRecordMemory, type RecRef } from '@/lib/recordMemory';
 
 /**
@@ -36,7 +36,9 @@ export function SidebarRecords({ activePath, onNavigate }: { activePath: string;
   const live = useQueries({
     queries: all.map((r) => ({ queryKey: ['site', r.id], queryFn: () => api.get<SiteDetail>(`/sites/${r.id}`), staleTime: 120_000, retry: false })),
   });
-  if (!all.length) return null;
+  const viewPins = pinKeys.flatMap((k) => { const id = parseViewPin(k); return id ? [{ key: k, id }] : []; });
+  const setPinsList = pinKeys.filter((k) => k.startsWith('set.'));
+  if (!all.length && !viewPins.length && !setPinsList.length) return null;
   const changed = (r: RecRef, i: number) => {
     const d = live[i]?.data;
     return !!d && !activePath.startsWith(r.path) && recordChanged(m, r.id, siteSignature(d));
@@ -66,6 +68,25 @@ export function SidebarRecords({ activePath, onNavigate }: { activePath: string;
         <div className="carbon-nav-section" data-testid="nav-pinned-records">
           <div className="carbon-nav-section-title">{t('records.pinned')}</div>
           {m.pins.map((r, i) => item(r, i, true))}
+        </div>
+      )}
+      {(!!viewPins.length || !!setPinsList.length) && (
+        <div className="carbon-nav-section" data-testid="nav-pinned-views-settings">
+          <div className="carbon-nav-section-title">{t('records.pinned')}</div>
+          {viewPins.map((v) => (
+            <div key={v.key} className="group flex items-center">
+              <Link to={`/?view_id=${v.id}`} onClick={onNavigate} className="carbon-nav-record-link flex min-w-0 flex-1 items-center gap-2 text-sm">
+                <span className="flex-1 truncate">{t('savedViews.label', { defaultValue: 'Saved view' })}</span></Link>
+              <button type="button" aria-label={t('records.unpin')} className="carbon-nav-action p-1"
+                onClick={() => setPins(pinKeys.filter((k) => k !== v.key))}><X size={14} aria-hidden /></button>
+            </div>))}
+          {setPinsList.map((k) => (
+            <div key={k} className="group flex items-center">
+              <Link to={`/admin/settings/${k.slice(4).replace(/_/g, '/')}`} onClick={onNavigate} className="carbon-nav-record-link flex min-w-0 flex-1 items-center gap-2 text-sm">
+                <span className="flex-1 truncate">{k.slice(4).replace(/_/g, ' / ')}</span></Link>
+              <button type="button" aria-label={t('records.unpin')} className="carbon-nav-action p-1"
+                onClick={() => setPins(pinKeys.filter((x) => x !== k))}><X size={14} aria-hidden /></button>
+            </div>))}
         </div>
       )}
       {!!recent.length && (
