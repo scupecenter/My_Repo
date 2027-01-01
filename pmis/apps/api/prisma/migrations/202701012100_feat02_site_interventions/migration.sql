@@ -345,22 +345,22 @@ DO $$ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['task_instances','register_records','document_slots','snags'] LOOP
     IF to_regclass('public.' || t) IS NOT NULL
-       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-      EXECUTE format('GRANT UPDATE (intervention_id) ON public.%I TO pmis_definer', t);
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+      EXECUTE format('GRANT UPDATE (intervention_id) ON public.%I TO sham_definer', t);
     END IF;
   END LOOP;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
-    EXECUTE 'GRANT SELECT (id, site_id, seq_no) ON public.site_interventions TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    EXECUTE 'GRANT SELECT (id, site_id, seq_no) ON public.site_interventions TO sham_definer';
   END IF;
 END $$;
 DROP POLICY IF EXISTS site_interventions_merge_definer ON public.site_interventions;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer')
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer')
      AND to_regprocedure('public.merge_allowed()') IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'site_interventions' AND policyname = 'site_interventions_merge_definer') THEN
     CREATE POLICY site_interventions_merge_definer ON public.site_interventions
-      FOR SELECT TO pmis_definer USING (public.merge_allowed());
+      FOR SELECT TO sham_definer USING (public.merge_allowed());
   END IF;
 END $$;
 DO $$
