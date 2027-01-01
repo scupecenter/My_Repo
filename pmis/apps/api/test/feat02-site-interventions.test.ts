@@ -77,6 +77,8 @@ describe('FEAT-02 under sham_app', () => {
     try {
       await beginAs(db, admin.user.id);
       await db.query('SET LOCAL ROLE sham_app');
+      // settings_registry is door-only for sham_app (9639); read the row as owner.
+      await db.query('RESET ROLE');
       const row = (await db.query(
         `SELECT default_value, screen, owner_door FROM settings_registry WHERE key = 'sites.interventions'`)).rows[0];
       expect(row.default_value.max_open_per_discipline).toBe(1);
