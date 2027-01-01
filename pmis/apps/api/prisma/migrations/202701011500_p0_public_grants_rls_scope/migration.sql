@@ -163,7 +163,7 @@ CREATE POLICY pmo_contract_events_insert ON public.pmo_contract_events FOR INSER
   WITH CHECK ((public.pmo_contract_child_scope_ok(contract_id, 'create')
                OR public.pmo_contract_child_scope_ok(contract_id, 'edit')
                OR public.pmo_contract_child_scope_ok(contract_id, 'approve'))
-              AND (actor_id IS NULL OR actor_id = public.app_actor()));
+              AND actor_id = public.app_actor());
 
 CREATE POLICY pmo_wiring_checks_select ON public.pmo_wiring_checks FOR SELECT TO sham_app
   USING (public.app_is_seeding()

@@ -54,6 +54,17 @@ async function asShamApp<T>(userId: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** A refused statement aborts the transaction; isolate each expected refusal in a savepoint and pin SQLSTATE 42501 (RLS). */
+async function expectRefused(fn: () => Promise<unknown>): Promise<void> {
+  await db.query('SAVEPOINT p0_refused');
+  try {
+    await expect(fn()).rejects.toMatchObject({ code: '42501' });
+  } finally {
+    await db.query('ROLLBACK TO SAVEPOINT p0_refused');
+    await db.query('RELEASE SAVEPOINT p0_refused');
+  }
+}
+
 describe('P0 public grants and RLS scope (202701011500)', () => {
   it('PUBLIC holds no EXECUTE on the two P0 functions, named roles do', async () => {
     const r = await db.query(
@@ -82,15 +93,15 @@ describe('P0 public grants and RLS scope (202701011500)', () => {
         [contractInId, contractOutId],
       ]);
       expect(seen.rows[0].n).toBe(0);
-      await expect(
+      await expectRefused(() =>
         db.query(`INSERT INTO pmo_contracts (contract_ref, title_en) VALUES ($1, 'forged')`, [`${REF_IN}-FORGED`]),
-      ).rejects.toThrow();
-      await expect(
+      );
+      await expectRefused(() =>
         db.query(
           `INSERT INTO pmo_wiring_checks (kind, item_key, status, checked_by) VALUES ('module', 'p0', 'verified', $1)`,
           [plain.user.id],
         ),
-      ).rejects.toThrow();
+      );
     });
   });
 
@@ -103,6 +114,8 @@ describe('P0 public grants and RLS scope (202701011500)', () => {
       ],
       regions: [5],
     });
+    const other = await actor(app, db, { grants: [['sites', 'view']], regions: [5] });
+    const plainOtherId = other.user.id;
     await asShamApp(holder.user.id, async () => {
       const seen = await db.query('SELECT contract_ref FROM pmo_contracts WHERE id = ANY($1) ORDER BY contract_ref', [
         [contractInId, contractOutId],
@@ -110,12 +123,23 @@ describe('P0 public grants and RLS scope (202701011500)', () => {
       expect(seen.rows.map((x: { contract_ref: string }) => x.contract_ref)).toEqual([REF_IN]);
       const upd = await db.query(`UPDATE pmo_contracts SET title_en = 'hijacked' WHERE id = $1`, [contractOutId]);
       expect(upd.rowCount).toBe(0);
-      await expect(
+      await expectRefused(() =>
         db.query(
           `INSERT INTO pmo_contract_events (contract_id, event_type, actor_id) VALUES ($1, 'note', $2)`,
           [contractOutId, holder.user.id],
         ),
-      ).rejects.toThrow();
+      );
+      await expectRefused(() =>
+        db.query(`INSERT INTO pmo_contract_events (contract_id, event_type, actor_id) VALUES ($1, 'note', NULL)`, [
+          contractInId,
+        ]),
+      );
+      await expectRefused(() =>
+        db.query(
+          `INSERT INTO pmo_contract_events (contract_id, event_type, actor_id) VALUES ($1, 'note', $2)`,
+          [contractInId, plainOtherId],
+        ),
+      );
       const ev = await db.query(
         `INSERT INTO pmo_contract_events (contract_id, event_type, actor_id) VALUES ($1, 'note', $2) RETURNING id`,
         [contractInId, holder.user.id],
@@ -132,11 +156,11 @@ describe('P0 public grants and RLS scope (202701011500)', () => {
         [admin.user.id],
       );
       expect(ok.rowCount).toBe(1);
-      await expect(
+      await expectRefused(() =>
         db.query(
           `INSERT INTO pmo_wiring_checks (kind, item_key, status, checked_by) VALUES ('module', 'p0', 'verified', 'someone-else')`,
         ),
-      ).rejects.toThrow();
+      );
     });
   });
 });
