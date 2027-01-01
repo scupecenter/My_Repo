@@ -85,8 +85,8 @@ export class ReportsService {
       if (r.source === 'pmo_metrics' && !pmoReady) continue;
       // ITSM figures sit behind the same admin.settings right as its
       // doors; a dashboard viewer never sees the report offered.
-      if (r.source === 'itsm' && !(await this.access.isAdmin('admin.settings', 'view').catch(() => false))
-        && !(await this.access.isAdmin('admin.settings', 'edit').catch(() => false))) continue;
+      if (r.source === 'itsm' && !(await this.access.isAdmin('admin.settings', 'view').catch((err: unknown) => { console.warn('[p1] reports.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return false; }))
+        && !(await this.access.isAdmin('admin.settings', 'edit').catch((err: unknown) => { console.warn('[p1] reports.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return false; }))) continue;
       // The board pack is its own assembled report, offered only while the
       // admin setting enables it; it is never the PMO metrics report again.
       if (r.source === 'board_pack' && !boardPack.enabled) continue;

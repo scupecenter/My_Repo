@@ -800,7 +800,7 @@ export class IntegrationFrameworkService {
       await this.door(Prisma.sql`SELECT itsm_delivery_record(${cfg.provider}::text,
         ${action}::text, ${opts.external_id ?? ''}::text, 'failed'::text,
         ${lastError}::text, ${itsmDeliveryKey(cfg.provider, action, opts.external_id ?? '')}::text,
-        ${record.reason}::text) AS j`).catch(() => undefined);
+        ${record.reason}::text) AS j`).catch((err: unknown) => { console.warn('[p1] integration-framework.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
     throw new ProblemException(422, 'validation_failed',
       { detail: `${cfg.provider} refused the ${action} request (${lastError}); nothing was applied.` });
