@@ -381,9 +381,15 @@ export class SelfHealingService implements OnApplicationBootstrap, OnModuleDestr
     const rows = await this.jobDoor<{ items: { key: string; enabled: boolean; last_test_status: string | null }[] }>(
       'connector_self_healing',
       Prisma.sql`SELECT intfw_connections_job_json(false, 500) AS j`).then((j) => j.items);
-    const dead = await this.doorSvc.clientRows<{ n: number }>(
-      Prisma.sql`SELECT count(*)::int AS n FROM outbound_deliveries WHERE status = 'dead'`)
-      .then((r) => Number(r[0]?.n ?? 0)).catch(() => 0);
+    // Same signed connector_self_healing job context as the rows read
+    // above (snapshotHealth only runs from the loop pass), instead of the
+    // plain client with no verified actor/job context: the whole health
+    // snapshot now reads under the one signed job context, in line with
+    // the V14 RLS true-closure sweep (202701010201). No RLS policy is
+    // loosened for the no-actor path.
+    const dead = await this.jobDoor<number>('connector_self_healing',
+      Prisma.sql`SELECT count(*)::int AS j FROM outbound_deliveries WHERE status = 'dead'`)
+      .then((n) => Number(n ?? 0)).catch(() => 0);
     for (const c of rows) {
       const state = healthState({
         enabled: c.enabled, deadLetters: dead, lastTestStatus: c.last_test_status,
