@@ -328,7 +328,7 @@ export const viewsHandlers = [
     const id = String(params.id);
     const v = S().views.find((x) => x.id === id);
     if (!v || !v.is_active || !canRead(v)) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { mode?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] swallowed error in handlers.views.ts:', err instanceof Error ? err.name : 'unknown'); return {}; })) as { mode?: string };
     if (b.mode !== undefined && b.mode !== 'changes' && b.mode !== 'digest') return invalid('/mode', 'invalid');
     const cur = S().subs.get(id);
     const x = { mode: (b.mode ?? cur?.mode ?? 'changes') as 'changes' | 'digest', seen: cur?.seen ?? v.version };
