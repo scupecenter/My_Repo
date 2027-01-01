@@ -1,6 +1,6 @@
--- 202701010201_v14_rls_true_closure (V14-14A): no unconditional RLS policy
+-- 202701011415_v14_rls_true_closure (V14-14A): no unconditional RLS policy
 -- remains in the live catalogue. Mirror:
--- db/sql/202701010201_v14_rls_true_closure.sql (byte-identical).
+-- db/sql/202701011415_v14_rls_true_closure.sql (byte-identical).
 --
 -- Live classification on main 056978973a03 (1240 migrations replayed,
 -- pg_policies): 1348 policies, 525 with qual or with_check = 'true'

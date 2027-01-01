@@ -17,8 +17,8 @@ import { plainAdmin, type Actor } from './wf-helpers';
  */
 const root = join(__dirname, '..', '..', '..');
 const sql = readFileSync(join(root,
-  'apps/api/prisma/migrations/202701010201_v14_rls_true_closure/migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db/sql/202701010201_v14_rls_true_closure.sql'), 'utf8');
+  'apps/api/prisma/migrations/202701011415_v14_rls_true_closure/migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db/sql/202701011415_v14_rls_true_closure.sql'), 'utf8');
 
 let app: NestExpressApplication;
 let db: PgClient;

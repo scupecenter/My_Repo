@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 const root = join(__dirname, '..', '..', '..');
 const sql = readFileSync(join(root,
-  'apps/api/prisma/migrations/202612312350_core14_rls_closure/migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db/sql/202612312350_core14_rls_closure.sql'), 'utf8');
+  'apps/api/prisma/migrations/202701011414_core14_rls_closure/migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db/sql/202701011414_core14_rls_closure.sql'), 'utf8');
 const allowlist = readFileSync(join(root, 'tools/rls-allowlist.txt'), 'utf8');
 const grants = readFileSync(join(root, 'db/sql/app_grants.sql'), 'utf8');
 

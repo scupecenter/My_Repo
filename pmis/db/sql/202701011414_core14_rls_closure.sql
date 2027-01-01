@@ -1,6 +1,6 @@
--- 202612312350_core14_rls_closure (CORE-14): no application-readable
+-- 202701011414_core14_rls_closure (CORE-14): no application-readable
 -- table without row security, allow-list included. Mirror:
--- db/sql/202612312350_core14_rls_closure.sql (byte-identical).
+-- db/sql/202701011414_core14_rls_closure.sql (byte-identical).
 --
 -- ARC-08 (99999992) closed every app-readable table except the 73
 -- grant-closed allow-list tables (tools/rls-allowlist.txt), among them
