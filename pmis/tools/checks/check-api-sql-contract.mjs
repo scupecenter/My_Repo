@@ -269,14 +269,41 @@ export function plpgsqlCheckProblems(url, baseline = new Set()) {
                IN ('old_rows', 'new_rows', 'old_t', 'new_t')
           OR prosrc ~* ('create[[:space:]]+(temp|temporary)[[:space:]]+table[[:space:]]+'
                || '(if[[:space:]]+not[[:space:]]+exists[[:space:]]+)?(pg_temp\\.)?'
-               || split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2)
+               || coalesce(nullif(split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2), ''),
+                    substring(message from '^relation "([a-z0-9_.]+)"'))
                || '([[:space:](]|$)')
           OR prosrc LIKE '%to_regclass(''public.'
-               || split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2)
+               || coalesce(nullif(split_part(substring(message from '^relation "([a-z0-9_.]+)"'), '.', 2), ''),
+                    substring(message from '^relation "([a-z0-9_.]+)"'))
                || ''')%'
           OR prosrc LIKE '%to_regclass('''
                || substring(message from '^relation "([a-z0-9_.]+)"') || ''')%'
         )
+      )
+      -- Optional doors reached only through EXECUTE behind a
+      -- to_regprocedure/to_regproc guard are absent only statically.
+      AND NOT (
+        message ~ '^function public\\.[a-z0-9_]+\\(.*\\) does not exist$'
+        AND (prosrc LIKE '%to_regprocedure(''public.'
+               || substring(message from '^function public\\.([a-z0-9_]+)') || '%'
+             OR prosrc LIKE '%to_regproc(''public.'
+               || substring(message from '^function public\\.([a-z0-9_]+)') || '%')
+      )
+      -- A runtime session/job guard raised while tracing, not a static defect.
+      AND message <> 'ai config requires a session or a job'
+      -- A record assigned by EXECUTE ... INTO is assigned; the checker
+      -- cannot see the dynamic assignment.
+      AND NOT (
+        message ~ '^record "[a-z0-9_]+" is not assigned yet$'
+        AND prosrc ~* ('execute[^;]*[[:space:]]into[[:space:]]+'
+               || substring(message from '^record "([a-z0-9_]+)"') || '([[:space:];]|$)')
+      )
+      -- A record filled by SELECT * INTO from the very table whose composite
+      -- type is expected casts cleanly at runtime.
+      AND NOT (
+        message ~ '^cannot cast type record to [a-z0-9_]+$'
+        AND prosrc ~* ('select[[:space:]]+\\*[[:space:]]+into[[:space:]][a-z0-9_]+[[:space:]]+from[[:space:]]+public\\.'
+               || substring(message from '^cannot cast type record to ([a-z0-9_]+)$') || '([[:space:];]|$)')
       )
     GROUP BY proname, message`).split('\n').filter(Boolean);
   return rows.filter((r) => !baseline.has(r.split('|')[0]))
