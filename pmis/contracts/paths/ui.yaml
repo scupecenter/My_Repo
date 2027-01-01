@@ -22,7 +22,7 @@
       tags: [settings]
       operationId: getPublicSystemFooter
       summary: Public standard system footer (no session)
-      description: '0.15.12230. Rate limited per address. Fixed Sham identifier, derived current year, system version, and visible links with built-in page content only; no internal status detail.'
+      description: '0.15.12230. Rate limited per address. Fixed system identifier, derived current year, system version, and visible links with built-in page content only; no internal status detail.'
       x-db-path: system_footer_public
       security: []
       responses:
