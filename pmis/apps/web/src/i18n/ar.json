@@ -10104,7 +10104,7 @@
     "fmt_html": "صفحة (HTML)",
     "fmt_pdf": "PDF",
     "fmt_word": "Word",
-    "fmt_xlsx": "Excel",
+    "fmt_xlsx": "جدول بيانات",
     "pick_site_ph": "اكتب رمز الموقع",
     "remarks": "ملاحظات (اختياري)",
     "generated": "تم توليد {{number}}. وهو في الأرشيف بحالة «مُولَّد».",
