@@ -657,7 +657,7 @@ export class ActivationService {
     if (pem) {
       const fingerprint = publicKeyFingerprint(pem);
       const trust = await this.door.doorJ<{ settings?: { trusted_key_fingerprint?: string } }>(
-        Prisma.sql`SELECT sales_update_trust_settings_state() AS j`).catch(() => null);
+        Prisma.sql`SELECT sales_update_trust_settings_state() AS j`).catch((err: unknown) => { console.warn('[p1] activation.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
       const trusted = (trust?.settings?.trusted_key_fingerprint ?? '').trim().toLowerCase();
       if (trusted && trusted !== fingerprint) {
         throw problems.validation([{ path: '/public_key_pem', code: 'key_mismatch',
@@ -668,7 +668,7 @@ export class ActivationService {
     const changing = pem !== this.licensePem(cur) || b.enabled !== (cur.enabled === true);
     if (changing && !b.confirm_replace) {
       const lic = await this.door.doorJ<{ signed?: boolean; signing_key_fingerprint?: string | null; license_id?: string | null }>(
-        Prisma.sql`SELECT license_signed_state() AS j`).catch(() => null);
+        Prisma.sql`SELECT license_signed_state() AS j`).catch((err: unknown) => { console.warn('[p1] activation.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
       const newFingerprint = pem && b.enabled ? publicKeyFingerprint(pem) : null;
       if (lic?.signed && lic.signing_key_fingerprint && lic.signing_key_fingerprint !== newFingerprint) {
         throw problems.validation([{ path: '/confirm_replace', code: 'confirm_replace',
