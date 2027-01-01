@@ -297,7 +297,7 @@ export const CONNECTOR_TEMPLATES: ConnectorTemplate[] = [
     key: 'viber', provider: 'viber', display_name: 'Viber', auth_type: 'api_key',
     default_enabled: false, label_ar: 'فايبر', label_en: 'Viber',
     deployment_modes: ['cloud'],
-    config_defaults: { base_url: 'https://chatapi.viber.com', test_path: '/pa/get_account_info', auth_header: 'X-Viber-Auth-Token', message_format: 'text' },
+    config_defaults: { base_url: 'https://chatapi.viber.com', test_path: '/pa/get_account_info', message_format: 'text' },
     required_config: ['sender_name'],
     secret_fields: ['auth_token'],
     scopes: [
