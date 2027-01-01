@@ -6,7 +6,7 @@ const good = {
   'pmis/docs/adr/README.md': '[12871](12871-specialist-surfaces.md)',
   'pmis/tools/quality/api-folders.json': '{"folders":["pmo-tail"]}',
   '.github/workflows/architecture-diagrams.yml': 'permissions:\n  contents: read\ngit diff --exit-code',
-  '.github/workflows/mounted-docker-migrate.yml': 'on:\n  pull_request:\n  push:',
+  '.github/workflows/mounted-docker-migrate.yml': 'on:\n  pull_request:\n  push:\nBASE_SHA: ${{ github.event.pull_request.base.sha }}\nBASE_SHA: ${{ github.event.pull_request.base.sha }}',
 };
 test('RUN-02 gate check passes on the fixed files', () => {
   assert.deepEqual(checkCiGates((p) => good[p]), []);
@@ -15,4 +15,9 @@ test('RUN-02 gate check names each regression', () => {
   const bad = { ...good, '.github/workflows/architecture-diagrams.yml': 'contents: write' };
   const problems = checkCiGates((p) => bad[p]);
   assert.equal(problems.length, 2);
+});
+test('ARC-05 gate check rejects a previous-head comparison ref', () => {
+  const bad = { ...good, '.github/workflows/mounted-docker-migrate.yml': 'on:\n  pull_request:\nBEFORE_SHA: ${{ github.event.before }}' };
+  const problems = checkCiGates((p) => bad[p]);
+  assert.deepEqual(problems, ['ARC-05 previous-release ref must be pull_request.base.sha in both steps']);
 });

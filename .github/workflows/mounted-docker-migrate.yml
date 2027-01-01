@@ -32,7 +32,7 @@ on:
     - cron: '11 3 * * *'
   workflow_dispatch:
     inputs:
-      # checkov:skip=CKV_GHA_7: previous_ref is an intentional, documented input: it only selects which already-merged commit's migrations the ARC-05 upgrade path starts from. The validate step below fails closed unless it is a full 40-hex commit SHA that is an ancestor of HEAD, so it cannot inject shell, flags or foreign content; blank falls back to the push before-SHA or HEAD^. Removing it would remove the previous-release upgrade proof.
+      # checkov:skip=CKV_GHA_7: previous_ref is an intentional, documented input: it only selects which already-merged commit's migrations the ARC-05 upgrade path starts from. The validate step below fails closed unless it is a full 40-hex commit SHA that is an ancestor of HEAD, so it cannot inject shell, flags or foreign content; blank falls back to the pull-request base SHA, then the push before-SHA, then HEAD^. Removing it would remove the previous-release upgrade proof.
       previous_ref:
         description: 'Previous-release ref for migrate-both-ways (default: parent of HEAD)'
         required: false
@@ -106,9 +106,18 @@ jobs:
       - name: Extract previous-release migrations
         env:
           PREVIOUS_REF: ${{ inputs.previous_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE_SHA: ${{ github.event.before }}
         run: |
+          # ARC-05: on pull_request the previous release is the base branch
+          # tip (pull_request.base.sha), never github.event.before (the
+          # previous head of the PR branch): comparing against the previous
+          # head flags carrier-only migrations as applied-migration edits
+          # and inverts fresh vs upgrade order after absorbing main.
           ref="${PREVIOUS_REF:-}"
+          if [ -z "$ref" ] && [ -n "${BASE_SHA:-}" ]; then
+            ref="$BASE_SHA"
+          fi
           if [ -z "$ref" ] && [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
             ref="$BEFORE_SHA"
           fi
@@ -122,9 +131,16 @@ jobs:
       - name: Applied-migration checksum guard (CORE-18)
         env:
           PREVIOUS_REF: ${{ inputs.previous_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE_SHA: ${{ github.event.before }}
         run: |
+          # Same ARC-05 base rule as above: only migrations already on the
+          # base branch are applied; a carrier-only migration edited before
+          # merge needs no checksum allowlist pair and no exception.
           ref="${PREVIOUS_REF:-}"
+          if [ -z "$ref" ] && [ -n "${BASE_SHA:-}" ]; then
+            ref="$BASE_SHA"
+          fi
           if [ -z "$ref" ] && [ -n "${BEFORE_SHA:-}" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
             ref="$BEFORE_SHA"
           fi

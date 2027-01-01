@@ -15,6 +15,11 @@ export function checkCiGates(read) {
   if (!diagrams.includes('git diff --exit-code')) problems.push('architecture diagrams must fail on drift');
   const mounted = read('.github/workflows/mounted-docker-migrate.yml');
   if (!mounted.includes('pull_request:')) problems.push('Docker/migrate gates must report on pull requests');
+  // ARC-05: both previous-release steps (extract + checksum guard) must
+  // compare against pull_request.base.sha; github.event.before is the
+  // previous PR head and must never be the pull-request comparison ref.
+  const baseShaRefs = mounted.split('BASE_SHA: ${{ github.event.pull_request.base.sha }}').length - 1;
+  if (baseShaRefs < 2) problems.push('ARC-05 previous-release ref must be pull_request.base.sha in both steps');
   return problems;
 }
 
