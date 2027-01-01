@@ -65,7 +65,7 @@ export class FinanceBudgetService {
     const regs = await this.access.regions('invoices', 'view');
     const cfg = await this.json();
     const currency = cfg.budgets.currency;
-    if (regs !== null && regs.length === 0) return { available: false, currency, advances_included: false, lines: [], totals: null };
+    if (regs !== null && regs.length === 0) return { available: false, currency, advances_included: false, committed_included: false, lines: [], totals: null };
     const vis = regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${regs}::int[]))`;
     const rows = await this.db.tx.$queryRaw<{ site_id: string | null; party_id: string | null; actual: unknown; paid: unknown; cnt: bigint }[]>(Prisma.sql`
       SELECT r.site_id::text AS site_id, nullif(r.data ->> 'supplier_party_id', '') AS party_id,
@@ -146,6 +146,33 @@ export class FinanceBudgetService {
         contractBy.set(k, cur);
       }
     }
+    // Committed cost (1054): the order value (po_value, po_currency) of the approved, current, not Cancelled procurement orders of a site or of a contractor or
+    // supplier. Another currency is not converted: it is counted in `committed_other_currency`. Only for callers who read the Procurement register
+    // (`committed_included`), by their regions, as for advances.
+    const procRegs = await this.access.regions('procurement', 'view');
+    const committedIncluded = procRegs === null || procRegs.length > 0;
+    const commBySite = new Map<string, { value: number; other: number }>();
+    const commByParty = new Map<string, { value: number; other: number }>();
+    if (committedIncluded) {
+      const pVis = procRegs === null ? Prisma.sql`true` : Prisma.sql`(p.is_global OR p.region_id = ANY(${procRegs}::int[]))`;
+      const po = await this.db.tx.$queryRaw<{ site_id: string | null; party_id: string | null; cur: string | null; v: unknown }[]>(Prisma.sql`
+        WITH latest AS (
+          SELECT DISTINCT ON (p.entity_id) p.* FROM public.register_records p
+          WHERE p.register_key = 'procurement' AND p.state = 'approved' AND ${pVis}
+          ORDER BY p.entity_id, p.version_no DESC)
+        SELECT p.site_id::text AS site_id, p.external_party_id::text AS party_id, nullif(p.data ->> 'po_currency', '') AS cur,
+               sum(CASE WHEN p.data ->> 'po_value' ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (p.data ->> 'po_value')::numeric ELSE 0 END) AS v
+        FROM latest p
+        WHERE coalesce(p.data ->> 'order_status', '') <> 'Cancelled' AND p.data ->> 'po_value' ~ '^-?[0-9]+(\\.[0-9]+)?$'
+        GROUP BY 1, 2, 3`);
+      const addC = (m: Map<string, { value: number; other: number }>, k: string | null, cur: string | null, v: number) => {
+        if (!k) return;
+        const c = m.get(k.toLowerCase()) ?? { value: 0, other: 0 };
+        if (!cur || cur === currency) c.value += v; else c.other += 1;
+        m.set(k.toLowerCase(), c);
+      };
+      for (const r of po) { addC(commBySite, r.site_id, r.cur, Number(r.v)); addC(commByParty, r.party_id, r.cur, Number(r.v)); }
+    }
     const round2 = (n: number) => Math.round(n * 100) / 100;
     const lines = cfg.budgets.lines.map((l) => {
       const a = (l.scope === 'site' ? bySite : byParty).get(l.ref.toLowerCase()) ?? { actual: 0, paid: 0, count: 0 };
@@ -170,13 +197,15 @@ export class FinanceBudgetService {
         used_pct: l.planned > 0 ? Math.round((actual / l.planned) * 1000) / 10 : null,
         contract_value: l.scope === 'party' && contractBy.has(l.ref.toLowerCase()) ? round2(contractBy.get(l.ref.toLowerCase())!.value) : null,
         contract_other_currency: l.scope === 'party' ? (contractBy.get(l.ref.toLowerCase())?.other ?? 0) : 0,
+        committed: committedIncluded && (l.scope === 'site' ? commBySite : commByParty).has(l.ref.toLowerCase()) ? round2((l.scope === 'site' ? commBySite : commByParty).get(l.ref.toLowerCase())!.value) : null,
+        committed_other_currency: (l.scope === 'site' ? commBySite : commByParty).get(l.ref.toLowerCase())?.other ?? 0,
         invoices: a.count, invoiced, advances,
         over: actual > l.planned,
       };
     });
     const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(lines.filter((l) => l.scope === s).reduce((t, l) => t + l[k], 0) * 100) / 100;
     return {
-      available: true, currency, advances_included: advancesIncluded, lines,
+      available: true, currency, advances_included: advancesIncluded, committed_included: committedIncluded, lines,
       totals: {
         site: { planned: sum('site', 'planned'), actual: sum('site', 'actual'), paid: sum('site', 'paid') },
         party: { planned: sum('party', 'planned'), actual: sum('party', 'actual'), paid: sum('party', 'paid') },
