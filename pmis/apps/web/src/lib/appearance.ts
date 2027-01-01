@@ -22,12 +22,14 @@ export const APPEARANCE_DEFAULTS: Required<Appearance> = {
   density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', show_confirmations: 'on', confirm_countdown: '0', settings_default_page: 'start', settings_show_goals: 'on', settings_show_changed_by_others: 'on', settings_show_changed_dots: 'on', settings_show_defaults: 'on', settings_search_shortcut: 'on', record_open: 'drawer',
 };
 
-/** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */
+/** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button.
+ * Every preset also carries `record_open` at its standard (`drawer`, as in APPEARANCE_DEFAULTS and the
+ * appearance.dim/opt.record_open labels), so a preset is a complete profile and never leaves the dimension unset. */
 export const APPEARANCE_PRESETS: Record<'classic' | 'comfortable' | 'night' | 'compact', { theme: 'light' | 'dark'; prefs: Appearance }> = {
-  classic: { theme: 'light', prefs: { density: 'standard', font_scale: 'small', radius: 'sharp', motion: 'full', icon_style: 'light', menu_style: 'default', accent: 'default', contrast: 'standard' } },
-  comfortable: { theme: 'light', prefs: { density: 'comfortable', font_scale: 'standard', radius: 'rounded', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard' } },
-  night: { theme: 'dark', prefs: { density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'reduced', icon_style: 'regular', menu_style: 'default', accent: 'blue', contrast: 'standard' } },
-  compact: { theme: 'light', prefs: { density: 'compact', font_scale: 'small', radius: 'sharp', motion: 'reduced', icon_style: 'light', menu_style: 'rail', accent: 'default', contrast: 'standard' } },
+  classic: { theme: 'light', prefs: { density: 'standard', font_scale: 'small', radius: 'sharp', motion: 'full', icon_style: 'light', menu_style: 'default', accent: 'default', contrast: 'standard', record_open: 'drawer' } },
+  comfortable: { theme: 'light', prefs: { density: 'comfortable', font_scale: 'standard', radius: 'rounded', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', record_open: 'drawer' } },
+  night: { theme: 'dark', prefs: { density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'reduced', icon_style: 'regular', menu_style: 'default', accent: 'blue', contrast: 'standard', record_open: 'drawer' } },
+  compact: { theme: 'light', prefs: { density: 'compact', font_scale: 'small', radius: 'sharp', motion: 'reduced', icon_style: 'light', menu_style: 'rail', accent: 'default', contrast: 'standard', record_open: 'drawer' } },
 };
 
 const KEY = 'workspace.appearance';
