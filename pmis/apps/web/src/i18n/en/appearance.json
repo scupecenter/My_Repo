@@ -25,7 +25,8 @@
       "more_menu": "More menu",
       "settings_mode": "Settings mode",
       "show_confirmations": "Confirmation dialogs",
-      "confirm_countdown": "Confirmation countdown"
+      "confirm_countdown": "Confirmation countdown",
+      "record_open": "Record opening"
     },
     "opt": {
       "density": {
@@ -104,6 +105,11 @@
         "15": "15 seconds",
         "30": "30 seconds",
         "standard": "5 seconds"
+      },
+      "record_open": {
+        "drawer": "Side drawer",
+        "page": "Full page",
+        "standard": "Side drawer"
       }
     }
   }

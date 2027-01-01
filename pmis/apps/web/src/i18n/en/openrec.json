@@ -4,6 +4,8 @@
     "note": "Where a register record opens when you click its row: in the side drawer (the default) or on its own full page. A personal choice; it applies on every device you sign in from.",
     "drawer": "Side drawer (default)",
     "page": "Full page",
-    "back": "Back to {{name}}"
+    "back": "Back to {{name}}",
+    "open_page": "Open as full page",
+    "open_drawer": "Open in side panel"
   }
 }
