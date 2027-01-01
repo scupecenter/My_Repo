@@ -64,6 +64,9 @@ sham_known_comment_fix() {
     99950_project_board_steering:0a4b128e4c04ee406c6a4e0f5bac9fa0556b09f516e4c9244efbc7db7ee98986:b95c85351b9cce420eb795ad1ff65f4e3e6701c54b022d33a0cd841dc8f0d8b1) return 0 ;;
     202612312100_run02_ci_gates:30240acb2aa39ecb063198db2edd5bbf1b5883678ce7ae81ab6f6d1bf74f9187:996dd9bf33c9021822433b1f24cda0edf8dc8eda02b4d59f6bd46579d4d9c283) return 0 ;;
     202612312100_run02_ci_gates:996dd9bf33c9021822433b1f24cda0edf8dc8eda02b4d59f6bd46579d4d9c283:30240acb2aa39ecb063198db2edd5bbf1b5883678ce7ae81ab6f6d1bf74f9187) return 0 ;;
+    # FEAT-09 (#4643): settings screen corrected /settings/regulatory/coverage -> /admin/settings/regulatory/coverage
+    # in the unmerged carrier migration (screen + editor.section only); exact pair only.
+    202701011417_feat09_coverage_obligations:c4826a8409bb3ea0657c6ca2910d4f160b4942ed3fe9b54752f43f9e36b408c9:98d58d049f85437dcb9c074dac798e2e6356548defa3451465591d7e7237bc18) return 0 ;;
     *) return 1 ;;
   esac
 }
