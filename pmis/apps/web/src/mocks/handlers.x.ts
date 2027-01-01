@@ -256,7 +256,7 @@ export const xHandlers = [
     const g = guard(); if (g) return g;
     const c = everyComment().find((x) => x.id === params.id);
     if (!c) return problem(404, 'not_found', 'Not found');
-    const b = (await request.json().catch(() => ({}))) as { assignee_id?: string | null; due_on?: string | null; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.x.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { assignee_id?: string | null; due_on?: string | null; reason?: string };
     if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
     if (b.assignee_id === null) { c.assignment = null; save(); return HttpResponse.json(assignedJson(c)); }
     const a = assignmentOf({ assignee_id: b.assignee_id, assignment_due_on: b.due_on });
@@ -270,7 +270,7 @@ export const xHandlers = [
     const c = everyComment().find((x) => x.id === params.id);
     if (!c) return problem(404, 'not_found', 'Not found');
     if (!c.assignment) return problem(409, 'invalid_transition', 'The comment is not assigned.');
-    const b = (await request.json().catch(() => ({}))) as { done?: boolean; reason?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.x.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { done?: boolean; reason?: string };
     if ((b.reason ?? '').trim().length < 3 || typeof b.done !== 'boolean') return invalid('/reason');
     c.assignment = { ...c.assignment, done_at: b.done ? new Date().toISOString() : null };
     save();
