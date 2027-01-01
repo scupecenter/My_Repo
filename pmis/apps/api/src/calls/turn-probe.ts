@@ -257,7 +257,7 @@ export async function probeTurnAllocation(
     return { ok: false, detail: 'the TURN Allocate response carried no verified MESSAGE-INTEGRITY', relayed: null };
   }
   // Release the allocation; a failed release still proved the allocation.
-  await exchange(target, address, buildRefreshRequest(randomBytes(12), auth), 3000).catch(() => undefined);
+  await exchange(target, address, buildRefreshRequest(randomBytes(12), auth), 3000).catch((err: unknown) => { console.warn('[p1] turn-probe.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
   return {
     ok: true,
     detail: `TURN allocation succeeded over ${target.scheme}/${target.transport} (relayed ${second.relayed}, integrity verified)`,

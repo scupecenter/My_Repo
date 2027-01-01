@@ -274,7 +274,7 @@ function NativeCallWakeSync() {
         window.localStorage.setItem('connect-device-id', deviceId);
       }
       void registerConnectMobileDevice({ device_id: deviceId, platform: 'ios', push_token: token })
-        .catch(() => undefined);
+        .catch((err: unknown) => { console.warn('[p1] App.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }).then(keep);
     return () => { cancelled = true; for (const r of removers) void r(); };
   }, [nav]);

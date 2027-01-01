@@ -557,7 +557,7 @@ export function CallsSettings() {
       setDevState((d) => ({ ...d, cam: 'ok' }));
       // Attaching the preview must never re-mark a working camera as failed (some
       // environments refuse srcObject/play while getUserMedia itself succeeded).
-      try { if (videoRef.current) { videoRef.current.srcObject = video; void videoRef.current.play().catch(() => undefined); } } catch { /* preview only */ }
+      try { if (videoRef.current) { videoRef.current.srcObject = video; void videoRef.current.play().catch((err: unknown) => { console.warn('[p1] RegistryKeyCards.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); } } catch { /* preview only */ }
     } catch { setDevState((d) => ({ ...d, cam: 'failed' })); }
     streamRef.current = tracks;
   };

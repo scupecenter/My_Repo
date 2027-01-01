@@ -530,7 +530,7 @@ export class CallsService {
             // exact configuration) so the failure is never silent.
             await this.door.rawDoorR<unknown>(
               Prisma.sql`SELECT calls_turn_probe_dead_letter(${fingerprint}::text, ${turnDetail}::text) AS r`)
-              .catch(() => undefined);
+              .catch((err: unknown) => { console.warn('[p1] calls.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
           }
         }
       }
