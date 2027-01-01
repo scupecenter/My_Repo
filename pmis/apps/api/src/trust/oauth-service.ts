@@ -86,7 +86,7 @@ export function verifySvcAssertion(macMaterial: Buffer, token: string, now = Dat
   let claims: SvcAssertionClaims;
   try {
     const parsed = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8')) as Record<string, unknown>;
-    if (Object.keys(parsed).sort().join(',') !== 'exp,iat,scope,sub') return null;
+    if (Object.keys(parsed).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join(',') !== 'exp,iat,scope,sub') return null;
     if (typeof parsed.sub !== 'string' || typeof parsed.scope !== 'string') return null;
     if (!Number.isInteger(parsed.iat) || !Number.isInteger(parsed.exp)) return null;
     if (!CLAIM_TEXT.test(parsed.sub) || !CLAIM_TEXT.test(parsed.scope)) return null;

@@ -51,8 +51,8 @@ async function threeAssets() {
   for (const label of ['A1', 'A2', 'A3']) {
     const code = `L12-${label}-${suffix()}`;
     const r = await db.query(
-      `INSERT INTO asset_lifecycle (code, asset_ref, title_en, status, site_id, quantity, custom, created_by)
-       VALUES ($1, $1, $2, 'in_service', $3, 1, '{}'::jsonb, $4) RETURNING id`,
+      `INSERT INTO asset_lifecycle (code, asset_ref, title_en, status, site_id, quantity, custom, created_by, updated_by)
+       VALUES ($1, $1, $2, 'in_service', $3, 1, '{}'::jsonb, $4, $4) RETURNING id`,
       [code, `Asset ${label}`, site.id, admin.user.id],
     );
     ids.push(r.rows[0].id as string);
@@ -99,7 +99,7 @@ describe('LINK-12 dismantle approval touches only the selected assets', () => {
   it('no selection and an unconfirmed list are refused; nothing is retired', async () => {
     await inTx(async () => {
       await enableAssets();
-      const { site, ids } = await threeAssets();
+      const { site } = await threeAssets();
       const bare = await dismantleRecord(site.id, site.region, {});
       await expect(
         db.query(`UPDATE register_records SET state = 'approved' WHERE id = $1`, [bare]),
