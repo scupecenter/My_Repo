@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSaveSettingValue, useSettingsRegistry } from '@/api/settingsRegistry';
 import { errText } from '@/components/FormDialog';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const KEY = 'finance.fixed_assets';
 
@@ -24,12 +25,12 @@ export function FixedAssetsSettings() {
   const draft = edits ?? current;
   if (reg.isError) return <p role="alert" className="text-sm">{errText(reg.error, t)}</p>;
   if (!item || !draft) return <p className="text-sm" data-testid="settings-feat18-loading">{t('feat18.settings_title')}</p>;
-  const valid = ['erp_feed', 'system'].includes(draft.mode)
+  const fieldsValid = ['erp_feed', 'system'].includes(draft.mode)
     && draft.default_book.trim().length >= 1 && draft.default_book.trim().length <= 60
     && /^[A-Z]{3}$/.test(draft.default_currency)
     && Number.isInteger(draft.wip_ageing_alert_days)
-    && draft.wip_ageing_alert_days >= 0 && draft.wip_ageing_alert_days <= 3650
-    && reason.trim().length >= 3;
+    && draft.wip_ageing_alert_days >= 0 && draft.wip_ageing_alert_days <= 3650;
+  const valid = fieldsValid && reason.trim().length >= 3;
   const check = (field: 'enabled' | 'accrual_auto_reverse'
     | 'run_requires_second_person' | 'closed_periods_refuse_changes',
     label: string, testid: string) => (
@@ -38,6 +39,12 @@ export function FixedAssetsSettings() {
         onChange={(e) => setDraft({ ...draft, [field]: e.target.checked })} />{label}</label>);
   return (
     <section className="space-y-3 rounded border border-line p-3" data-testid="settings-feat18">
+      <UnsavedGuard scope="settings" dirty={edits !== null} needsReason label={t('feat18.settings_title')}
+        onSave={(r) => new Promise<boolean>((res) => {
+          if (!fieldsValid) { res(false); return; }
+          save.mutate({ key: KEY, scope: 'global', value: draft, reason: r, version: item.value_version },
+            { onSuccess: () => { setDraft(null); setReason(''); res(true); }, onError: () => res(false) });
+        })} />
       <h4 className="font-semibold">{t('feat18.settings_title')}</h4>
       <p className="text-sm text-mute">{t('feat18.settings_help')}</p>
       {check('enabled', t('feat18.settings_enabled'), 'settings-feat18-enabled')}
@@ -68,7 +75,8 @@ export function FixedAssetsSettings() {
         <button type="button" className="btn" data-testid="settings-feat18-save"
           disabled={!valid || save.isPending}
           onClick={() => save.mutate({ key: KEY, scope: 'global', value: draft,
-            reason: reason.trim(), version: item.value_version })}>{t('feat18.settings_save')}</button>
+            reason: reason.trim(), version: item.value_version },
+            { onSuccess: () => { setDraft(null); setReason(''); } })}>{t('feat18.settings_save')}</button>
         <button type="button" className="btn" data-testid="settings-feat18-restore-defaults"
           disabled={save.isPending || !item.default}
           onClick={() => setDraft({ ...(item.default as Cfg) })}>{t('feat18.settings_restore_defaults')}</button>
