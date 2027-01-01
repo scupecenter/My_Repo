@@ -34,7 +34,7 @@ export function useVersionedSave<T>(transport: VersionedTransport<T>) {
     } catch (e) {
       const err = e as { status?: number; code?: string };
       if (err.status === 412 || err.code === 'precondition_failed') {
-        const current = await transport.load().catch(() => null);
+        const current = await transport.load().catch((err) => { console.warn('versionedSave.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return null; });
         setConflict({ current: JSON.stringify(current?.data ?? null, null, 2), status: 412 });
         return null;
       }
