@@ -9,6 +9,26 @@ import { encryptSecret, parseEncKey } from '../src/common/totp';
 import { MapsGoogleController } from '../src/maps/maps-google.controller';
 import { GOOGLE_MAPS_USER_AGENT, GOOGLE_RATE_LIMITS, MapsGoogleService, googleSessionCacheKey } from '../src/maps/maps-google.service';
 
+// P1: Google calls go through integrations/egress (pinned), not bare fetch;
+// the stub Google is installed at that seam.
+const egressStub = vi.hoisted(() => ({
+  fn: null as null | ((url: string, init: { method?: string; body?: unknown }) => Promise<unknown>),
+}));
+vi.mock('../src/integrations/egress', () => ({
+  egressRequest: (url: string, init: { method?: string; body?: unknown }) => {
+    if (!egressStub.fn) throw new Error('egress stub not installed');
+    return egressStub.fn(url, init);
+  },
+  egressFetch: () => { throw new Error('egress stub: egressFetch not used here'); },
+  egressPost: () => { throw new Error('egress stub: egressPost not used here'); },
+}));
+const egressReply = (status: number, body: Buffer, headers: Record<string, string> = {}) => ({
+  status, ok: status >= 200 && status < 300, body, headers,
+  text: async () => body.toString('utf8'),
+  json: async () => JSON.parse(body.toString('utf8')) as unknown,
+  arrayBuffer: async () => body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
+});
+
 /**
  * Migration 9635, contract 0.15.9635 (audit gap #11): Google Maps as a settings option next to the self-hosted tiles.
  * The tile layer choice, the master switch, the layer, the geocoding provider and the region live in the map section
@@ -215,17 +235,17 @@ describe('Google paid-door guards (unit)', () => {
     const fn = vi.fn(async (url: string) => {
       const u = String(url);
       if (u.includes('createSession')) {
-        return { status: 200, json: async () => ({ session: 'sess-3900', expiry: new Date(Date.now() + 3_600_000).toISOString() }) };
+        return egressReply(200, Buffer.from(JSON.stringify({ session: 'sess-3900', expiry: new Date(Date.now() + 3_600_000).toISOString() })));
       }
       if (u.includes('2dtiles')) {
-        return { status: 200, arrayBuffer: async () => new Uint8Array([1, 2]).buffer, headers: { get: () => 'image/png' } };
+        return egressReply(200, Buffer.from([1, 2]), { 'content-type': 'image/png' });
       }
-      return { status: 200, json: async () => ({ results: [{ formatted_address: 'Tripoli', place_id: 'p1', geometry: { location: { lat: 32.9, lng: 13.2 } } }] }) };
+      return egressReply(200, Buffer.from(JSON.stringify({ results: [{ formatted_address: 'Tripoli', place_id: 'p1', geometry: { location: { lat: 32.9, lng: 13.2 } } }] })));
     });
-    vi.stubGlobal('fetch', fn);
+    egressStub.fn = fn as never;
     return fn;
   };
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => { egressStub.fn = null; });
 
   it('refuses geocoding and tiles without sites/dashboard or the map-settings admin, before any Google call', async () => {
     const fn = fetchStub();

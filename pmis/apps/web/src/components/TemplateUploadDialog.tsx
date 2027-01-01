@@ -13,6 +13,7 @@ import { UploadResult } from './UploadResult';
 import { TemplateVersionNotice } from './TemplateChanges';
 import { Tip } from './Tip';
 import { pct } from './BatchProgress';
+import { useToast } from './Toast';
 
 /** P4: the four stages of an upload, shown above the dialog body (file, check, review, in the flow). */
 function UploadSteps({ step }: { step: 1 | 2 | 3 }) {
@@ -43,6 +44,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
   open: boolean; onClose: () => void; templateId: string; templateName: string; taskId?: string; kind?: 'register' | 'stream' | 'master' | 'sites'; onDone: (b: ImportBatch) => void;
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const upload = useUploadBatch();
   const limits = useImportLimits(open).data;
   const input = useRef<HTMLInputElement>(null);
@@ -126,7 +128,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
                     ? <Link className="mt-1 inline-block font-semibold underline" data-testid="template-upload-open-running" to={`/templates/batches/${error.uploadId}`} onClick={close}>{t('tpl.open_running')}</Link>
                     : <p className="mt-1 text-xs">{t('tpl.rejection_logged')}</p>}
                   {error.reason === 'outdated_version' && (
-                    <button type="button" className="btn mt-2 px-2 py-1 text-xs" data-testid="template-upload-download-current" onClick={() => void downloadTemplate(templateId)}>{t('tpl.download_current')}</button>
+                    <button type="button" className="btn mt-2 px-2 py-1 text-xs" data-testid="template-upload-download-current" onClick={() => void downloadTemplate(templateId).catch(() => toast(t('errors.generic'), 'err'))}>{t('tpl.download_current')}</button>
                   )}
                 </div>
               )}
@@ -138,7 +140,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
           )}
           {result && (
             <div className="space-y-3" data-testid="template-upload-result">
-              {(result.counts.error ?? 0) > 0 && <CheckSummary batch={result} busy={reportBusy} onReport={() => { setReportBusy(true); downloadErrorReport(result.id).catch(() => undefined).finally(() => setReportBusy(false)); }} />}
+              {(result.counts.error ?? 0) > 0 && <CheckSummary batch={result} busy={reportBusy} onReport={() => { setReportBusy(true); downloadErrorReport(result.id).catch(() => toast(t('errors.generic'), 'err')).finally(() => setReportBusy(false)); }} />}
               <UploadResult result={result} onOpen={() => { reset(); onClose(); }} />
               <div className="flex justify-end gap-2">
                 <button className="btn btn-primary" data-testid="template-upload-open" onClick={() => { const b = result; reset(); onDone(b); }}>{t('tpl.open_first')}</button>

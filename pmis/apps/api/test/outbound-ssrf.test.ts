@@ -88,6 +88,23 @@ describe('outbound SSRF guard', () => {
     const lint = read('eslint.config.mjs');
     expect(lint).toContain("'no-restricted-globals'");
     expect(lint).toContain("name: 'fetch'");
+    // P1: the fixed-host allowlist is gone; those callers use egress now.
+    expect(lint).not.toContain("'no-restricted-globals': 'off'");
+    for (const rel of [
+      'src/weather/weather.service.ts',
+      'src/security-completion/security-completion.service.ts',
+      'src/maps/maps-google.service.ts',
+      'src/mailbox/providers.ts',
+      'src/integrations/m365-files.service.ts',
+      'src/integrations/channels.ts',
+      'src/notifications/sms.adapter.ts',
+      'src/connect-mobile/mobile-push.service.ts',
+      'src/connect-mobile/connect-mobile.service.ts',
+    ]) {
+      const body = read(rel);
+      expect(body, rel).not.toMatch(/\bawait fetch\s*\(/);
+      expect(body, rel).toMatch(/egress(Request|Fetch)/);
+    }
   });
 
   it('delivery never re-resolves by name: the service has no unpinned request path left', () => {

@@ -8,6 +8,7 @@ import {
   type ProviderAdapter,
 } from "../notifications/channel-registry";
 import { createSmsAdapter } from "../notifications/sms.adapter";
+import { egressFetch } from "./egress";
 /**
  * N-063: the provider adapters of the notification channels (WhatsApp, SMS, Telegram) and the mock.
  * The one central notifications unit (`notifications/channel-registry.ts`) owns the channel keys,
@@ -83,7 +84,7 @@ function smsAdapter(fetchFn: FetchLike): ProviderAdapter {
 }
 
 export type AdapterRegistry = Record<MessengerChannelKey, ProviderAdapter>;
-export function createAdapters(fetchFn: FetchLike = (url, init) => fetch(url, init) as ReturnType<FetchLike>, mock: MockAdapter = new MockAdapter()): AdapterRegistry {
+export function createAdapters(fetchFn: FetchLike = (url, init) => egressFetch(url, init), mock: MockAdapter = new MockAdapter()): AdapterRegistry {
   return { whatsapp: whatsappAdapter(fetchFn), sms: smsAdapter(fetchFn), telegram: telegramAdapter(fetchFn), mock };
 }
 

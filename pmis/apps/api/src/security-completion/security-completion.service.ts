@@ -20,6 +20,7 @@ import {
 } from './build-dispatch-policy';
 import { bounceDedupKey, normaliseBounceEvents, verifyBounceSignature } from './mail-bounce';
 import { SECRET_DEFS, secretDef } from './secret-registry';
+import { egressRequest } from '../integrations/egress';
 
 const reason = z.string().trim().min(3).max(1000);
 const rotateBody = z.object({ reason }).strict();
@@ -322,10 +323,9 @@ export class SecurityCompletionService {
     }
     const probe = async (method: string, path: string, body?: unknown): Promise<{ status: number; json: Record<string, unknown> | null }> => {
       try {
-        const res = await fetch(`${GITHUB_API_ORIGIN}${path}`, {
+        const res = await egressRequest(`${GITHUB_API_ORIGIN}${path}`, {
           method,
-          redirect: 'error',
-          signal: AbortSignal.timeout(10_000),
+          timeoutMs: 10_000, maxResponseBytes: 1024 * 1024,
           headers: {
             Accept: 'application/vnd.github+json',
             Authorization: `Bearer ${token}`,

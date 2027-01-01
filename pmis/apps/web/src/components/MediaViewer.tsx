@@ -12,6 +12,7 @@ import { Tip } from './Tip';
 import { LoadingSkeleton } from './States';
 import { ResponsiveImage } from './ResponsiveImage';
 import { mobileSkeleton } from '@/lib/mobilePerf';
+import { useToast } from './Toast';
 
 /** Distance as people read it: metres under a kilometre, else kilometres with one decimal. */
 export const fmtDistance = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
@@ -24,6 +25,7 @@ const fmtCoord = (n: number): string => n.toFixed(6);
  */
 export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; onClose: () => void }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const [full, setFull] = useState(false);
   const pano = it.media_kind === 'panorama';
   const video = it.mime_type.startsWith('video/');
@@ -75,7 +77,7 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
                   sites={site?.latitude != null && site.longitude != null ? [{ id: site.id, code: site.code ?? '', lat: site.latitude, lon: site.longitude }] : []} />)}
               <div className="flex flex-wrap gap-2">
                 {!video && !pano && !full && it.mime_type.startsWith('image/') && <button type="button" className="btn" data-testid="viewer-full" onClick={() => setFull(true)}><Rows3 size={14} aria-hidden /> {t('media.full_size')}</button>}
-                <Tip text={t('media.download')}><button type="button" className="btn" data-testid="viewer-download" onClick={() => void downloadFile(it.download_url).catch(() => undefined)}><Download size={14} aria-hidden /> {t('media.download')}</button></Tip>
+                <Tip text={t('media.download')}><button type="button" className="btn" data-testid="viewer-download" onClick={() => void downloadFile(it.download_url).catch(() => toast(t('errors.generic'), 'err'))}><Download size={14} aria-hidden /> {t('media.download')}</button></Tip>
                 {to && <Link to={to} className="btn" data-testid="viewer-open" onClick={onClose}><ExternalLink size={14} aria-hidden /> {t('media.open_record')}</Link>}
               </div>
             </div>

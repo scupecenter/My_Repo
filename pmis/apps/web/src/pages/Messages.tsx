@@ -28,6 +28,7 @@ import { mobileSkeleton } from '@/lib/mobilePerf';
 import { insertMention, mentionQuery, splitMentions as splitTokenMentions } from '@/lib/x';
 import { applyMention, dedupeTargets, matchMentions, mentionQuery as mentionQueryAt, splitMentions as splitNameMentions, type MentionTarget } from '@/lib/mentions';
 import { Select } from '@/components/ui/Select';
+import { useToast } from '@/components/Toast';
 
 const SUBJECT_MAX = 200, BODY_MAX = 5000;
 
@@ -361,6 +362,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
   cthFlow?: boolean; onThreadOpen?: (rootId: string, threadId: string | null) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const toast = useToast();
   const edit = useEditMessage(threadId);
   const del = useDeleteMessage(threadId);
   const propose = useProposeTask(threadId);
@@ -440,7 +442,7 @@ function Bubble({ m, testid, label, meId, threadId, features, targets, onForward
       {!m.deleted && (m.attachments?.length ?? 0) > 0 && (
         <ul className="mt-2 space-y-1" data-testid={`${testid}-chat-attachments`}>
           {m.attachments!.map((a) => (
-            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch(() => undefined); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
+            <li key={a.id}><button type="button" className="btn px-2 py-1 text-xs" data-testid={`attachment-${a.id}`} aria-label={t('messages.download', { name: a.original_name })} onClick={() => { if (threadId) void downloadChatAttachment(threadId, a).catch(() => toast(t('errors.generic'), 'err')); }}><Paperclip size={14} aria-hidden />{a.original_name} <span className="text-mute">({Math.round(a.size_bytes / 1024)} KB)</span></button></li>
           ))}
         </ul>
       )}

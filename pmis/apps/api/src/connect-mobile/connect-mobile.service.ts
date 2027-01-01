@@ -18,6 +18,7 @@ import {
   generateAndroidKeystore, inspectKeystore, openSigningKeystore, sealSigningKeystore,
 } from './signing-key';
 import { MobilePushService } from './mobile-push.service';
+import { egressFetch } from '../integrations/egress';
 import { StorageService } from '../documents/storage.service';
 import { classifyBuildToken } from '../security-completion/build-dispatch-policy';
 import {
@@ -1047,7 +1048,7 @@ export class ConnectMobileService {
   // ---- Activation test + release build from the sealed inventory (9985) ----
 
   /** Replaced in tests; the defaults speak to the real providers and the build service. */
-  fetchImpl: typeof fetch = fetch;
+  fetchImpl: typeof fetch = egressFetch as typeof fetch;
   /** Replaced in tests; the default verifies the runner's GitHub Actions OIDC token. */
   oidcVerifyImpl: (token: string) => Promise<BuildOidcClaims | null> = (token) => this.verifyBuildOidc(token);
 
