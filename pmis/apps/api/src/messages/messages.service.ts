@@ -338,7 +338,7 @@ export class MessagesService {
     const key = newObjectKey('docs');
     // P-L11: the caller's own unsent uploads older than a day go first, bytes included, so the pending quota frees up
     const stale = (await this.db.tx.$queryRaw<{ k: string[] }[]>`SELECT msg_pending_purge() AS k`)[0]?.k ?? [];
-    for (const k of stale) await this.storage.store.remove(k).catch(() => undefined);
+    for (const k of stale) await this.storage.store.remove(k).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     await this.storage.store.put(key, file.buffer);
     try {
       const rows = await this.db.tx.$queryRaw<{ id: string }[]>(
@@ -347,7 +347,7 @@ export class MessagesService {
         })}::jsonb)::text AS id`);
       return { id: rows[0]!.id, original_name: file.originalname, ext: sn.ext, mime_type: sn.mime, size_bytes: file.buffer.length };
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] messages.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw mapDbError(e) ?? e;
     }
   }
