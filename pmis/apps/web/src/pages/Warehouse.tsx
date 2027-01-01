@@ -401,7 +401,7 @@ function NewSiteDocument({ onClose }: { onClose: () => void }) {
   // The picked item fills the line's empty quantity with its last quantity on a document of this type and site (the unit is shown next to it).
   const pickItem = (i: number, item_id: string) => {
     setLines((ls) => ls.map((l, j) => (j === i ? { ...l, item_id } : l)));
-    if (item_id) void fetchMovementLastLine({ item_id, record_type: rt, site_id: siteId || undefined }).then((d) => setLines((ls) => ls.map((l, j) => (j === i && l.item_id === item_id && l.qty === '' && d.qty !== null ? { ...l, qty: String(d.qty) } : l)))).catch(() => undefined);
+    if (item_id) void fetchMovementLastLine({ item_id, record_type: rt, site_id: siteId || undefined }).then((d) => setLines((ls) => ls.map((l, j) => (j === i && l.item_id === item_id && l.qty === '' && d.qty !== null ? { ...l, qty: String(d.qty) } : l)))).catch((err) => { console.warn('Warehouse.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
   };
 
   const ok = siteId !== '' && lines.every((l) => l.item_id !== '' && Number(l.qty) > 0) && (!isRn || reason !== '');
