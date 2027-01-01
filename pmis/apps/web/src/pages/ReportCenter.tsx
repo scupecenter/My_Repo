@@ -153,7 +153,7 @@ export function ReportCenter() {
       )}
       <ReportSendDialog reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}) }} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
       <ReportSchedulePanel reportKey={key} params={{ ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by } : {}) }} />
-      <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
+      <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch((err) => { console.warn('ReportCenter.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); }} />
     </div>
   );
 }
