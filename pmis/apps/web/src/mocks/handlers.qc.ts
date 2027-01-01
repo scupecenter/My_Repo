@@ -438,7 +438,7 @@ export const qcHandlers = [
     const m = ifMatchOf(request);
     if (m === 'missing') return problem(428, 'precondition_required', 'If-Match is required');
     if (m !== snagPhotosStorage.version) return problem(412, 'precondition_failed', 'The settings changed');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string; file_from?: string };
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.qc.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as { reason?: string; file_from?: string };
     if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (b.file_from !== 'row' && b.file_from !== 'slots') return fields({ path: '/file_from', code: 'invalid' });
     snagPhotosStorage = { file_from: b.file_from, version: snagPhotosStorage.version + 1, updated_at: new Date().toISOString(), updated_by: null };
