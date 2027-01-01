@@ -38,6 +38,17 @@ async function inTx<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** An expected database refusal aborts the transaction; a savepoint keeps the rest of the case usable. */
+async function rejectsInTx(run: () => Promise<unknown>) {
+  await db.query('SAVEPOINT link12_expected_refusal');
+  try {
+    await expect(run()).rejects.toThrow();
+  } finally {
+    await db.query('ROLLBACK TO SAVEPOINT link12_expected_refusal');
+    await db.query('RELEASE SAVEPOINT link12_expected_refusal');
+  }
+}
+
 async function enableAssets() {
   await db.query(
     `UPDATE settings SET value = value || '{"enabled": true}'::jsonb, updated_at = now()
@@ -149,9 +160,9 @@ describe('LINK-12 dismantle approval touches only the selected assets', () => {
         ).rows[0].id as string;
       await beginAs(db, admin.user.id, {});
       const own = await mk(ids[0]!, admin.user.id, null);
-      await expect(
+      await rejectsInTx(() =>
         db.query(`SELECT asset_disposal_decide_json($1::uuid, 'approve', '{}'::jsonb, 'approve mine')`, [own]),
-      ).rejects.toThrow();
+      );
       const committee = (
         await db.query(
           `INSERT INTO steering_committees (code, name_en, created_by) VALUES ($1, 'LINK-12 committee', $2) RETURNING id`,
@@ -166,9 +177,9 @@ describe('LINK-12 dismantle approval touches only the selected assets', () => {
         )
       ).rows[0].id as string;
       const linked = await mk(ids[1]!, other.user.id, submission);
-      await expect(
+      await rejectsInTx(() =>
         db.query(`SELECT asset_disposal_decide_json($1::uuid, 'approve', '{}'::jsonb, 'approve linked')`, [linked]),
-      ).rejects.toThrow();
+      );
       const states = await db.query(
         'SELECT state FROM asset_disposal_requests WHERE id IN ($1, $2) ORDER BY code',
         [own, linked],
