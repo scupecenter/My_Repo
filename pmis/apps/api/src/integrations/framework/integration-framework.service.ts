@@ -1042,7 +1042,12 @@ export class IntegrationFrameworkService extends TickingJobService {
       webhook = await this.webhookRenew(key, { reason: b.reason, force: false })
         .catch((e: unknown) => ({ renewed: false, detail: e instanceof Error ? e.message : 'Webhook renewal failed.' }));
     }
-    const connection = await this.listedConnection(key);
+    const listed = await this.listedConnection(key);
+    // The list door does not carry smoke_status; the verdict just recorded
+    // through smoke() is the stored one, so the returned connection says so.
+    const connection = recorded
+      ? { ...listed, smoke_status: recorded.ok === true ? 'passed' : 'failed' }
+      : listed;
     const activation = evaluateActivation(connection);
     return {
       key, passed: activation.smoke.passed, smoke: activation.smoke,
