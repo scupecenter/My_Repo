@@ -466,11 +466,11 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
         if (a.type !== 'create') continue;
         if (typeof a.register_key !== 'string' || !a.register_key) {
           missing.push({ kind: 'target_register', key: pack.id });
-        } else if (typeof a.link_field === 'string' && b.source_register) {
+        } else if (typeof a.link_field === 'string' && (b.source_register ?? pack.default_source)) {
           const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`
             SELECT EXISTS (SELECT 1 FROM register_links l
               WHERE l.register_key = ${a.register_key} AND l.field_code = ${a.link_field}
-                AND l.target_register = ${b.source_register}) AS ok`);
+                AND l.target_register = ${b.source_register ?? pack.default_source}) AS ok`);
           if (!rows[0]?.ok) missing.push({ kind: 'link', key: a.link_field });
         }
       }
@@ -488,6 +488,16 @@ export class AutomationFlowsService extends RuleSaveService<typeof bodySchema> i
       throw problems.validation([{ path: '/reason', code: 'required', message: 'A reason is required.' }]);
     }
     if (active) {
+      // LINK-10: activation refuses a pack whose fields/links are not
+      // ready (switches are turned on by activation itself, so they
+      // do not block); a pack that cannot run never half-activates.
+      const preview = await this.chainPackPreview(raw);
+      const blocking = preview.readiness.missing.filter(
+        (m: { kind: string }) => m.kind !== 'switch');
+      if (blocking.length > 0) {
+        throw problems.validation([{ path: '/pack_id', code: 'not_ready',
+          message: `Chain pack is not ready: ${blocking.map((m: { kind: string; key: string }) => `${m.kind}:${m.key}`).join(', ')}` }]);
+      }
       for (const flow of flows) {
         const existing = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
           SELECT (automation_flow_exists_json(${flow.code}::text) ->> 'id') AS id`);

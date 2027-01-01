@@ -278,7 +278,7 @@ function RuleProbe({ rule }: { rule: AutomationFlow }) {
 
 /** 999606 (AUTO-13/21): chain packs, unified run log with retry, all-rules counts, legacy converter. */
 function AutomationCore({ alertRules }: { alertRules: { id: string; code: string; kind: string; enabled: boolean }[] }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
   const toast = useToast();
   const [packs, setPacks] = useState<AutomationChainPack[] | null>(null);
@@ -324,6 +324,11 @@ function AutomationCore({ alertRules }: { alertRules: { id: string; code: string
               <li key={pk.id} className="rounded-lg border border-line p-3 text-sm" data-testid={`am-pack-${pk.id}`}>
                 <p className="font-semibold">{ar ? pk.name_ar : pk.name_en}</p>
                 <p className="text-xs text-mute">{ar ? pk.description_ar : pk.description_en}</p>
+                {pk.default_source && pk.default_target && (
+                  <p className="text-xs" data-testid={`am-pack-defaults-${pk.id}`}>
+                    {t('automationFlows.pack_defaults', { source: pk.default_source, target: pk.default_target })}
+                  </p>
+                )}
                 <p className="text-xs">{pk.readiness?.ready ? (ar ? 'جاهزة' : 'Ready')
                   : `${ar ? 'ناقص' : 'Missing'}: ${(pk.readiness?.missing ?? []).map((m) => `${m.kind}:${m.key}`).join(', ')}`}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
