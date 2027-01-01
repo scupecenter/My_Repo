@@ -5,6 +5,7 @@
       summary: FEAT-09 obligation progress (target, reached, forecast, gap, risk) and KPI; disabled state while the optional module is off
       responses:
         '200': { description: Progress items, areas and KPI. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
 # arc20-order: 2682
   /coverage/areas:
     post:
@@ -20,6 +21,7 @@
       summary: FEAT-09 create or update a licence coverage obligation
       responses:
         '200': { description: Saved obligation. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
 # arc20-order: 2684
   /coverage/measurements:
     post:
@@ -27,3 +29,4 @@
       summary: FEAT-09 record a coverage measurement; radius results are labelled estimates
       responses:
         '200': { description: Saved measurement with computed population percent. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }

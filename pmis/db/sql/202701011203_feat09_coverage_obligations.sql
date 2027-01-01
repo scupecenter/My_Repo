@@ -197,7 +197,7 @@ BEGIN
   END IF;
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, false) THEN
     RAISE EXCEPTION 'coverage obligations are optional and disabled in Settings (regulatory.coverage)'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   RETURN v_cfg;
 END $$;
@@ -257,7 +257,7 @@ BEGIN
   v_cfg := public.coverage_require_enabled();
   PERFORM public.calc_require_reason(p_reason);
   SELECT population INTO v_pop FROM public.geo_areas WHERE id = (p ->> 'area_id')::uuid;
-  IF v_pop IS NULL THEN RAISE EXCEPTION 'geo area not found' USING ERRCODE = 'validation_failed'; END IF;
+  IF v_pop IS NULL THEN RAISE EXCEPTION 'geo area not found' USING ERRCODE = 'P0001'; END IF;
   v_pct := nullif(p ->> 'population_pct','')::numeric;
   IF v_pct IS NULL AND nullif(p ->> 'covered_population','') IS NOT NULL AND v_pop > 0 THEN
     v_pct := round(100.0 * (p ->> 'covered_population')::numeric / v_pop, 3);
@@ -362,14 +362,14 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   SELECT status, generated_by INTO v_status, v_gen
     FROM public.regulator_returns WHERE id = p_id FOR UPDATE;
-  IF v_status IS NULL THEN RAISE EXCEPTION 'regulator return not found' USING ERRCODE = 'validation_failed'; END IF;
+  IF v_status IS NULL THEN RAISE EXCEPTION 'regulator return not found' USING ERRCODE = 'P0001'; END IF;
   IF p_action = 'approve' THEN
     IF v_status <> 'generated' THEN
-      RAISE EXCEPTION 'only a generated return can be approved' USING ERRCODE = 'validation_failed';
+      RAISE EXCEPTION 'only a generated return can be approved' USING ERRCODE = 'P0001';
     END IF;
     IF coalesce((v_cfg ->> 'return_requires_approval')::boolean, true)
        AND v_gen IS NOT NULL AND v_gen = public.app_actor() THEN
-      RAISE EXCEPTION 'the return must be approved by a second person' USING ERRCODE = 'validation_failed';
+      RAISE EXCEPTION 'the return must be approved by a second person' USING ERRCODE = 'P0001';
     END IF;
     UPDATE public.regulator_returns SET status = 'approved',
       approved_by = public.app_actor(), updated_at = now() WHERE id = p_id;
@@ -377,12 +377,12 @@ BEGIN
     IF v_status NOT IN ('approved','generated')
        OR (coalesce((v_cfg ->> 'return_requires_approval')::boolean, true)
            AND v_status <> 'approved') THEN
-      RAISE EXCEPTION 'only an approved return can be submitted' USING ERRCODE = 'validation_failed';
+      RAISE EXCEPTION 'only an approved return can be submitted' USING ERRCODE = 'P0001';
     END IF;
     UPDATE public.regulator_returns SET status = 'submitted', submitted_at = now(),
       receipt = coalesce(p_receipt, receipt), updated_at = now() WHERE id = p_id;
   ELSE
-    RAISE EXCEPTION 'unknown return action %', p_action USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'unknown return action %', p_action USING ERRCODE = 'P0001';
   END IF;
   RETURN (SELECT to_jsonb(r) FROM public.regulator_returns r WHERE r.id = p_id);
 END $$;

@@ -76734,6 +76734,7 @@ paths:
       summary: FEAT-09 obligation progress (target, reached, forecast, gap, risk) and KPI; disabled state while the optional module is off
       responses:
         '200': { description: Progress items, areas and KPI. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
   /coverage/areas:
     post:
       operationId: saveCoverageArea
@@ -76747,18 +76748,21 @@ paths:
       summary: FEAT-09 create or update a licence coverage obligation
       responses:
         '200': { description: Saved obligation. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
   /coverage/measurements:
     post:
       operationId: saveCoverageMeasurement
       summary: FEAT-09 record a coverage measurement; radius results are labelled estimates
       responses:
         '200': { description: Saved measurement with computed population percent. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
   /regulatory/returns/generate:
     post:
       operationId: generateRegulatorReturn
       summary: FEAT-09 generate the regulator return for a period from live progress
       responses:
         '200': { description: Generated return with payload snapshot. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
   /regulatory/returns/{id}/approve:
     post:
       operationId: approveRegulatorReturn
@@ -76767,6 +76771,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Approved return. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
   /regulatory/returns/{id}/submit:
     post:
       operationId: submitRegulatorReturn
@@ -76775,6 +76780,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Submitted return. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
 components:
   securitySchemes:
     cookieAuth:
