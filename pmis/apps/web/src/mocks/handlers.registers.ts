@@ -724,7 +724,7 @@ export const registerHandlers = [
     const g = guard(); if (g) return g;
     const b = R().batches.find((x) => x.id === params.id);
     if (!b) return problem(404, 'not_found', 'Batch not found');
-    const body = (await request.json().catch(() => ({}))) as { reason?: string };
+    const body = (await request.json().catch((err) => { console.warn('handlers.registers.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { reason?: string };
     if (!body.reason || body.reason.trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters.');
     return HttpResponse.json({ batch_id: b.id, discarded: false, voided: 0, restore_submitted: 0, left: [] });
   }),
