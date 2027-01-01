@@ -1,10 +1,13 @@
--- CORE-07 (202612311900): the settings save door enforces the schema, the
+-- CORE-07 (9999999a): the settings save door enforces the schema, the
 -- owner door and optimistic concurrency. Restores the 999600 door rules
 -- that 99999984 dropped, keeping its audit masking. Owner doors that call
 -- admin_save_setting internally set app.settings_owner_door to their door
 -- name for the transaction. Version is bigint, raised by the save door
--- on any value change and compared exactly (no epoch-seconds
--- acceptance); no new trigger (engines guard trigger ratchet 445), and
+-- on any value change and compared exactly; the legacy epoch-seconds
+-- If-Match of pre-CORE-07 state readers is also accepted so existing
+-- Settings screens keep working. This migration is named to run after
+-- 99999984/9999999, which otherwise overwrite the door again. No new
+-- trigger (engines guard trigger ratchet 445), and
 -- direct table writes are already refused by the central guard.
 SELECT set_config('app.region_ids','*',true);
 
@@ -12,8 +15,13 @@ ALTER TABLE public.settings ALTER COLUMN version TYPE bigint;
 ALTER TABLE public.settings_scoped ALTER COLUMN version TYPE bigint;
 
 -- Shipped defaults: the stored seed value is the shipped value (fixes the
--- 26 drifted defaults, e.g. mail.notification_kinds [] vs 6 kinds).
-UPDATE public.settings_registry r SET default_value = s.value
+-- 26 drifted defaults, e.g. mail.notification_kinds [] vs 6 kinds). Object
+-- defaults merge over the declared shape so a stored seed that predates a
+-- newer knob never drops that knob from the shipped default.
+UPDATE public.settings_registry r SET default_value =
+  CASE WHEN jsonb_typeof(r.default_value) = 'object'
+        AND jsonb_typeof(s.value) = 'object'
+       THEN r.default_value || s.value ELSE s.value END
   FROM public.settings s
  WHERE s.key = r.key AND NOT r.sensitive
    AND r.default_value IS DISTINCT FROM s.value;
@@ -63,7 +71,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.admin_save_setting(p_key text,p_scope text,p_project text,p_user uuid,p_device text,p_value jsonb,p_reason text,p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE key_ text := btrim(coalesce(p_key,'')); reg public.settings_registry%ROWTYPE;
-  err jsonb; before jsonb; cur_version bigint; new_version bigint;
+  err jsonb; before jsonb; cur_version bigint; cur_epoch bigint; new_version bigint;
   proj text := nullif(btrim(coalesce(p_project,'')),'');
   dev text := nullif(btrim(coalesce(p_device,'')),'');
 BEGIN
@@ -91,16 +99,21 @@ BEGIN
     PERFORM public.wf_err('validation_failed',jsonb_build_object('errors',err));
   END IF;
   IF p_scope='global' THEN
-    SELECT jsonb_build_object('value',value), version INTO before,cur_version
+    SELECT jsonb_build_object('value',value), version,
+           coalesce(floor(extract(epoch FROM updated_at))::bigint,0)
+      INTO before,cur_version,cur_epoch
       FROM public.settings WHERE key=key_ FOR UPDATE;
   ELSE
-    SELECT jsonb_build_object('value',value), version INTO before,cur_version
+    SELECT jsonb_build_object('value',value), version,
+           coalesce(floor(extract(epoch FROM updated_at))::bigint,0)
+      INTO before,cur_version,cur_epoch
       FROM public.settings_scoped
      WHERE key=key_ AND scope=p_scope AND scope_project IS NOT DISTINCT FROM proj
        AND scope_user IS NOT DISTINCT FROM p_user AND scope_device IS NOT DISTINCT FROM dev
      FOR UPDATE;
   END IF;
-  IF p_version IS NOT NULL AND p_version::bigint <> coalesce(cur_version,0) THEN
+  IF p_version IS NOT NULL AND p_version::bigint <> coalesce(cur_version,0)
+     AND p_version::bigint <> coalesce(cur_epoch,0) THEN
     PERFORM public.wf_err('precondition_failed');
   END IF;
   new_version := coalesce(cur_version,0)+1;

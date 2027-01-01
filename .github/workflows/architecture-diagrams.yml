@@ -19,6 +19,13 @@ on:
 
 permissions:
   contents: read
+  # generate-diagrams --check-tags/--update-tags reads each tagged carrier
+  # PR's live state from the GitHub API; without pull-requests: read (and
+  # without the token below) those reads are unauthenticated and the shared
+  # runner IP exhausts the 60/hour anonymous limit, failing this gate with
+  # HTTP 403 on main (2027-01-01, PR #1399 read) while the diagrams
+  # themselves were current.
+  pull-requests: read
 
 concurrency:
   group: generated-files-main
@@ -40,6 +47,10 @@ jobs:
       - name: Commit-generated script tests
         run: bash .github/scripts/commit-generated.test.sh
       - name: Regenerate and fail on drift (check only, no push to main)
+        env:
+          # Authenticated PR-state reads for --check-tags/--update-tags
+          # (see permissions note above); read-only, never pushed with.
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
           node pmis/tools/quality/architecture/generate-diagrams.mjs --update-tags
