@@ -184,7 +184,7 @@ async function readCapped(res: { text(): Promise<string>; body?: ReadableStream<
     if (done) break;
     total += value.byteLength;
     if (total > PROBE_MAX_BODY_BYTES) {
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch((err: unknown) => { console.warn('[p1] passkeys.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw new Error(`response body larger than ${PROBE_MAX_BODY_BYTES} bytes`);
     }
     chunks.push(Buffer.from(value));
