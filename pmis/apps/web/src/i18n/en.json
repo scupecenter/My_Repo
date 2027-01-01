@@ -24282,5 +24282,6 @@
     "progress": "Project progress: {{cur}}% now, {{next}}% with this set.",
     "recalc": "Progress will be recalculated.",
     "snapshots": "Saved weekly snapshots keep their values."
-  }
+  },
+  "con09": {"auth_method": "Authentication method", "auth_password": "Password", "auth_oauth2": "OAuth2 (XOAUTH2)", "auth_none": "None", "oauth_provider": "OAuth provider", "tenant_id": "Tenant ID (Microsoft)", "client_id": "Client ID", "mailbox": "Mailbox", "ca_pem": "Private CA certificate (PEM, optional)", "provider_microsoft_graph": "Microsoft Graph sendMail", "provider_gmail_api": "Gmail API", "secret_hint": "For OAuth2 the secret is the client secret, or a JSON envelope {\"client_secret\": \"...\", \"refresh_token\": \"...\"} for Google.", "note": "Microsoft is turning off password SMTP by default; OAuth2 needs no password and the token is renewed automatically."}
 }

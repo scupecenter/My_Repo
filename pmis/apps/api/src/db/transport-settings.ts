@@ -7,6 +7,7 @@ import type { DbService } from './db.service';
 import { mapDbError } from '../common/db-errors';
 import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
+import { parseMailOAuthSecret } from '../mail/oauth-mail'; // CON-09
 
 /**
  * The sealed SMTP and VAPID settings store (migration 12225; activation gate lifted by
@@ -23,7 +24,13 @@ export type TransportChannel = 'smtp' | 'vapid';
 
 const smtpConfig = z
   .object({
-    provider: z.enum(['smtp', 'resend', 'sendgrid', 'mailgun']).optional(),
+    provider: z.enum(['smtp', 'resend', 'sendgrid', 'mailgun', 'microsoft_graph', 'gmail_api']).optional(),
+    auth_method: z.enum(['password', 'oauth2', 'none']).optional(),
+    oauth_provider: z.enum(['microsoft', 'google']).optional(),
+    tenant_id: z.string().trim().min(1).max(200).optional(),
+    client_id: z.string().trim().min(1).max(300).optional(),
+    mailbox: z.string().regex(/^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/).max(320).optional(),
+    ca_pem: z.string().max(20000).refine((v) => !/PRIVATE KEY/.test(v) && (v.trim() === '' || /-----BEGIN CERTIFICATE-----/.test(v)), 'A PEM CA certificate, never a private key.').optional(),
     from_name: z.string().max(200).optional(),
     domain: z.string().regex(/^[A-Za-z0-9.-]{1,253}$/).optional(),
     api_base: z.string().regex(/^https:\/\/[^\s]+$/).max(500).optional(),
@@ -156,16 +163,29 @@ export function smtpFromTransport(rt: TransportRuntime | null): MailConfig | nul
   const port = typeof c.port === 'number' ? c.port : Number(c.port);
   const tls = c.tls === 'tls' || c.tls === 'none' ? c.tls : c.tls === 'starttls' ? 'starttls' : null;
   if (!host || !from || !Number.isInteger(port) || port < 1 || port > 65535 || !tls) return null;
-  const username = str(c.username);
-  if (username && !rt.secret) return null;
-  if (username && tls === 'none' && c.allow_plain_auth !== true) return null;
+  const username = str(c.username) || str(c.mailbox);
+  const authMethod = c.auth_method === 'oauth2' ? 'oauth2' : c.auth_method === 'none' ? 'none' : 'password';
+  if (authMethod !== 'none' && username && !rt.secret) return null;
+  if (authMethod === 'password' && username && tls === 'none' && c.allow_plain_auth !== true) return null;
+  if (authMethod === 'oauth2' && (!username || !str(c.client_id))) return null;
   return {
     enabled: true,
     host,
     port,
     tls,
     user: username || undefined,
-    pass: rt.secret ?? undefined,
+    pass: authMethod === 'password' ? rt.secret ?? undefined : undefined,
+    authMethod,
+    ...(authMethod === 'oauth2' ? {
+      oauth: {
+        provider: c.oauth_provider === 'google' ? 'google' as const : 'microsoft' as const,
+        tenantId: str(c.tenant_id) || undefined,
+        clientId: str(c.client_id),
+        ...parseMailOAuthSecret(rt.secret),
+        mailbox: str(c.mailbox) || username,
+      },
+    } : {}),
+    ...(str(c.ca_pem) ? { caPem: str(c.ca_pem) } : {}),
     fromAddress: from,
     fromHeader: from,
     rejectUnauthorized: c.verify_certificate !== false,
@@ -184,7 +204,8 @@ export function vapidFromTransport(rt: TransportRuntime | null): WebPushConfig |
 }
 
 export interface MailApiTransportConfig {
-  provider: 'resend' | 'sendgrid' | 'mailgun';
+  provider: 'resend' | 'sendgrid' | 'mailgun' | 'microsoft_graph' | 'gmail_api';
+  tenantId?: string; clientId?: string; mailbox?: string; clientSecret?: string; refreshToken?: string;
   apiKey: string; fromAddress: string; fromName: string;
   domain: string; apiBase: string; timeoutMs: number;
 }
@@ -194,11 +215,15 @@ export function mailApiFromTransport(rt: TransportRuntime | null): MailApiTransp
   if (!rt) return null;
   const c = rt.config;
   const provider = str(c.provider);
-  if (provider !== 'resend' && provider !== 'sendgrid' && provider !== 'mailgun') return null;
+  if (provider !== 'resend' && provider !== 'sendgrid' && provider !== 'mailgun' && provider !== 'microsoft_graph' && provider !== 'gmail_api') return null;
+  if ((provider === 'microsoft_graph' || provider === 'gmail_api') && !str(c.client_id)) return null;
+  if (provider === 'microsoft_graph' && (!str(c.tenant_id) || !(str(c.mailbox) || str(c.from)))) return null;
   const from = str(c.from);
   if (!from || !rt.secret) return null;
   if (provider === 'mailgun' && !str(c.domain)) return null;
   return { provider, apiKey: rt.secret, fromAddress: from, fromName: str(c.from_name),
     domain: str(c.domain), apiBase: str(c.api_base),
+    tenantId: str(c.tenant_id) || undefined, clientId: str(c.client_id) || undefined,
+    mailbox: str(c.mailbox) || from, ...parseMailOAuthSecret(rt.secret),
     timeoutMs: typeof c.timeout_ms === 'number' ? c.timeout_ms : 15_000 };
 }

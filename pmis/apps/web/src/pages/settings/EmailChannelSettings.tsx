@@ -46,6 +46,12 @@ export function EmailChannelSettings() {
   const [fromName, setFromName] = useState('');
   const [domain, setDomain] = useState('');
   const [apiBase, setApiBase] = useState('');
+  const [authMethod, setAuthMethod] = useState('password');
+  const [oauthProvider, setOauthProvider] = useState('microsoft');
+  const [tenantId, setTenantId] = useState('');
+  const [clientId, setClientId] = useState('');
+  const [mailbox, setMailbox] = useState('');
+  const [caPem, setCaPem] = useState('');
   // Seed the form once from the stored values (or the live settings): adjusting state during
   // render is the React-recommended alternative to an effect for this.
   if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
@@ -55,6 +61,9 @@ export function EmailChannelSettings() {
     setFrom(String(c.from ?? '')); setUsername(String(c.username ?? '')); setVerifyCert(c.verify_certificate !== false);
     setProvider(String(c.provider ?? 'smtp')); setFromName(String(c.from_name ?? ''));
     setDomain(String(c.domain ?? '')); setApiBase(String(c.api_base ?? ''));
+    setAuthMethod(String(c.auth_method ?? 'password')); setOauthProvider(String(c.oauth_provider ?? 'microsoft'));
+    setTenantId(String(c.tenant_id ?? '')); setClientId(String(c.client_id ?? ''));
+    setMailbox(String(c.mailbox ?? '')); setCaPem(String(c.ca_pem ?? ''));
     setEnabled(stored.data.enabled);
   } else if (!seeded && s) {
     setSeeded(true);
@@ -112,6 +121,8 @@ export function EmailChannelSettings() {
             <option value="resend">Resend</option>
             <option value="sendgrid">SendGrid</option>
             <option value="mailgun">Mailgun</option>
+            <option value="microsoft_graph">{t('con09.provider_microsoft_graph')}</option>
+            <option value="gmail_api">{t('con09.provider_gmail_api')}</option>
           </select>
         </label>
         {provider !== 'smtp' && (
@@ -128,6 +139,34 @@ export function EmailChannelSettings() {
             </label>
           </div>
         )}
+        <p className="text-xs text-mute">{t('con09.note')} {t('con09.secret_hint')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">{t('con09.auth_method')}
+            <Select className="input mt-1 w-full" data-testid="con09-auth-method" value={authMethod} onChange={(e) => { setAuthMethod(e.target.value); setChecked(false); }}>
+              <option value="password">{t('con09.auth_password')}</option>
+              <option value="oauth2">{t('con09.auth_oauth2')}</option>
+              <option value="none">{t('con09.auth_none')}</option>
+            </Select>
+          </label>
+          <label className="block text-sm">{t('con09.oauth_provider')}
+            <Select className="input mt-1 w-full" data-testid="con09-oauth-provider" value={oauthProvider} onChange={(e) => { setOauthProvider(e.target.value); setChecked(false); }}>
+              <option value="microsoft">Microsoft 365</option>
+              <option value="google">Google</option>
+            </Select>
+          </label>
+          <label className="block text-sm">{t('con09.tenant_id')}
+            <input className="input mt-1 w-full" dir="ltr" data-testid="con09-tenant" value={tenantId} maxLength={200} onChange={(e) => { setTenantId(e.target.value); setChecked(false); }} />
+          </label>
+          <label className="block text-sm">{t('con09.client_id')}
+            <input className="input mt-1 w-full" dir="ltr" data-testid="con09-client" value={clientId} maxLength={300} onChange={(e) => { setClientId(e.target.value); setChecked(false); }} />
+          </label>
+          <label className="block text-sm">{t('con09.mailbox')}
+            <input className="input mt-1 w-full" dir="ltr" type="email" data-testid="con09-mailbox" value={mailbox} maxLength={320} onChange={(e) => { setMailbox(e.target.value); setChecked(false); }} />
+          </label>
+          <label className="block text-sm">{t('con09.ca_pem')}
+            <textarea className="input mt-1 w-full" dir="ltr" data-testid="con09-ca-pem" value={caPem} maxLength={20000} rows={3} onChange={(e) => { setCaPem(e.target.value); setChecked(false); }} />
+          </label>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">{t('emailchan.host')}
             <input className="input mt-1 w-full" dir="ltr" data-testid="emailchan-host" value={host} maxLength={253} onChange={(e) => { setHost(e.target.value); setChecked(false); }} />
@@ -180,8 +219,18 @@ export function EmailChannelSettings() {
               ...(password ? { secret: password } : {}),
               config: provider === 'smtp'
                 ? { provider, host: host.trim(), port: portN, tls, from: from.trim(), verify_certificate: verifyCert,
-                    ...(username.trim() ? { username: username.trim() } : {}) }
-                : { provider, from: from.trim(), from_name: fromName.trim(),
+                    auth_method: authMethod, oauth_provider: oauthProvider,
+                    ...(username.trim() ? { username: username.trim() } : {}),
+                    ...(tenantId.trim() ? { tenant_id: tenantId.trim() } : {}),
+                    ...(clientId.trim() ? { client_id: clientId.trim() } : {}),
+                    ...(mailbox.trim() ? { mailbox: mailbox.trim() } : {}),
+                    ...(caPem.trim() ? { ca_pem: caPem.trim() } : {}) }
+                : { provider, from: from.trim(), from_name: fromName.trim(), auth_method: authMethod,
+                    oauth_provider: oauthProvider,
+                    ...(tenantId.trim() ? { tenant_id: tenantId.trim() } : {}),
+                    ...(clientId.trim() ? { client_id: clientId.trim() } : {}),
+                    ...(mailbox.trim() ? { mailbox: mailbox.trim() } : {}),
+                    ...(caPem.trim() ? { ca_pem: caPem.trim() } : {}),
                     ...(domain.trim() ? { domain: domain.trim() } : {}),
                     ...(apiBase.trim() ? { api_base: apiBase.trim() } : {}) } },
             { onSuccess: () => { setChecked(true); setPassword(''); toast(t('emailchan.saved')); },
