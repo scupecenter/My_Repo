@@ -45,7 +45,7 @@ export function ReportSendDialog({ reportKey, params, open, onClose, onSent }: {
     previewContacts.mutate({ key: reportKey, input: contactInput(), file: chosen === 'upload' ? file : null }, {
       onSuccess: (p) => {
         setPreview(p);
-        if (chosen === 'pdf') void previewReportFile(reportKey, contactInput()).then((b) => setPdfUrl(URL.createObjectURL(b))).catch(() => undefined);
+        if (chosen === 'pdf') void previewReportFile(reportKey, contactInput()).then((b) => setPdfUrl(URL.createObjectURL(b))).catch((err: unknown) => { console.warn('[p1] swallowed error in ReportSendDialog.tsx:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       },
     });
   };

@@ -156,7 +156,7 @@ export async function fetchBlob(path: string, query?: RequestOptions['query']): 
 export async function postBlob(path: string, body: unknown): Promise<Blob> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (csrf) headers['X-CSRF-Token'] = csrf;
-  const res = await fetch(buildUrl(path, undefined), { method: 'POST', headers, credentials: 'include', body: JSON.stringify(body ?? {}) });
+  const res = await fetch(buildUrl(path, undefined), { signal: AbortSignal.timeout(30_000), method: 'POST', headers, credentials: 'include', body: JSON.stringify(body ?? {}) });
   if (!res.ok) throw new ApiError(res.status, await toProblem(res));
   return res.blob();
 }
@@ -165,7 +165,7 @@ export async function postBlob(path: string, body: unknown): Promise<Blob> {
 export async function postDownload(path: string, body: unknown): Promise<string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (csrf) headers['X-CSRF-Token'] = csrf;
-  const res = await fetch(buildUrl(path, undefined), { method: 'POST', headers, credentials: 'include', body: JSON.stringify(body ?? {}) });
+  const res = await fetch(buildUrl(path, undefined), { signal: AbortSignal.timeout(30_000), method: 'POST', headers, credentials: 'include', body: JSON.stringify(body ?? {}) });
   if (!res.ok) throw new ApiError(res.status, await toProblem(res));
   const name = parseFilename(res.headers.get('Content-Disposition'));
   const blob = await res.blob();
