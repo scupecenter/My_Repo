@@ -750,7 +750,7 @@ BEGIN
               'report_governance_compute',
               CASE WHEN sub.val IS NULL THEN 'unavailable' ELSE 'available' END,
               CASE WHEN sub.val IS NULL THEN 'Subscore input is not present for this scope and date.' ELSE NULL END;
-        EXCEPTION WHEN OTHERS THEN NULL;
+        EXCEPTION WHEN OTHERS THEN RAISE WARNING 'report_governance_subscore failed: %', SQLERRM;
         END;
       END LOOP;
     END;
