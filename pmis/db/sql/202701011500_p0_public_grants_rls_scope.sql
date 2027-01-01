@@ -11,7 +11,11 @@
 -- roles that actually reach them: the app roles (guard triggers evaluate
 -- data_reset_deleting() in the deleting session; invoker doors resolve
 -- system_user_id()), the definer owners (SECURITY DEFINER callers run as
--- them) and the reset owners (the reset itself). No applied migration is
+-- them), the reset owners (the reset itself), the identity owners
+-- (idm_data_reset_identity is SECURITY DEFINER and calls
+-- data_reset_deleting() as sham_identity_owner/pmis_identity_owner) and
+-- the migrator roles (invoker guards may run as sham_migrator/
+-- pmis_migrator during migration). No applied migration is
 -- edited; this follow-up migration is the only change, and app_grants.sql
 -- re-asserts the same narrowing on every deployment.
 --
@@ -55,7 +59,9 @@ BEGIN
   REVOKE ALL ON FUNCTION public.data_reset_deleting() FROM PUBLIC;
   REVOKE ALL ON FUNCTION public.system_user_id() FROM PUBLIC;
   FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app', 'sham_definer', 'pmis_definer',
-                           'sham_reset_owner', 'pmis_reset_owner'] LOOP
+                           'sham_reset_owner', 'pmis_reset_owner',
+                           'sham_identity_owner', 'pmis_identity_owner',
+                           'sham_migrator', 'pmis_migrator'] LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO %I', r);
     END IF;

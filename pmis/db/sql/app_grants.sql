@@ -362,7 +362,7 @@ GRANT SELECT, INSERT ON pmo_contract_events TO sham_app;  -- 9636: contract life
 DO $$ DECLARE r text; BEGIN
   IF to_regprocedure('public.data_reset_deleting()') IS NOT NULL THEN
     REVOKE ALL ON FUNCTION public.data_reset_deleting() FROM PUBLIC;
-    FOREACH r IN ARRAY ARRAY['sham_app','pmis_app','sham_definer','pmis_definer','sham_reset_owner','pmis_reset_owner'] LOOP
+    FOREACH r IN ARRAY ARRAY['sham_app','pmis_app','sham_definer','pmis_definer','sham_reset_owner','pmis_reset_owner','sham_identity_owner','pmis_identity_owner','sham_migrator','pmis_migrator'] LOOP
       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
         EXECUTE format('GRANT EXECUTE ON FUNCTION public.data_reset_deleting() TO %I', r);
       END IF;
