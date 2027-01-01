@@ -112,7 +112,7 @@ export const reportsHandlers = [
   }),
   http.put(`${B}/reports/designs`, async ({ request }) => {
     const g = guard(); if (g) return g;
-    const b = (await request.json().catch(() => ({}))) as ReportDesignInput;
+    const b = (await request.json().catch((err: unknown) => { console.warn('[p1] handlers.reports.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return ({}); })) as ReportDesignInput;
     if (!ITEMS.some((i) => i.key === b.report_key)) return problem(404, 'not_found', 'Not found');
     if (!b.name?.trim()) return problem(422, 'validation_failed', 'A name is required.');
     const item: ReportDesign = { id: b.id ?? `00000000-0000-4000-8000-${String(DESIGNS.length + 301).padStart(12, '0')}`, report_key: b.report_key, name: b.name.trim(), options: b.options ?? {}, shared: b.shared ?? false, mine: true, owner_name: 'Me', updated_at: new Date().toISOString() };
