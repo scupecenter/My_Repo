@@ -235,7 +235,7 @@ export class TasksController {
       total(() => this.approvals.list(auth, { tab: 'all', limit: '1' }) as Promise<{ counts: { total: number } }>),
       total(() => this.myWork.list(auth, { bucket: 'do_now', limit: '1' })),
       // 9111: open link proposals visible to the caller (the menu badge; same visibility as GET /me/link-proposals).
-      this.db.tx.$queryRaw<{ n: number }[]>`SELECT link_proposals_open_count() AS n`.then((r) => r[0]?.n ?? 0).catch(() => null),
+      this.db.tx.$queryRaw<{ n: number }[]>`SELECT link_proposals_open_count() AS n`.then((r) => r[0]?.n ?? 0).catch((err: unknown) => { console.warn('[p1] tasks.controller.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; }),
     ]);
     res.setHeader('Cache-Control', 'private, no-store');
     return { approvals, my_work, link_proposals };
