@@ -168,7 +168,7 @@ export const qcHandlers = [
     if (i < 0) return problem(404, 'not_found', 'Site not found');
     if (!isPm()) return problem(403, 'action_forbidden', 'Only a System Admin with the permission changes a Site ID.');
     if (!stepUpValid()) return stepUp();
-    const b = (await request.json().catch(() => ({}))) as { new_code?: string; reason?: string };
+    const b = (await request.json().catch((err) => { console.warn('handlers.qc.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { new_code?: string; reason?: string };
     if (!b.new_code?.trim()) return fields({ path: '/new_code', code: 'required' });
     if (!b.reason || b.reason.trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (!/^[A-Za-z0-9-]{3,40}$/.test(b.new_code.trim())) return fields({ path: '/new_code', code: 'invalid' });
