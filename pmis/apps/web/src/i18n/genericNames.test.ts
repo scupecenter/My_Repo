@@ -44,6 +44,8 @@ const ALLOW = new Set([
   'extint.api_token', 'extint.webhook_secret',
   // SharePoint/OneDrive files (99966): provider labels for the external file stores; they keep their own names.
   'extint.kind_sharepoint', 'extint.desc_sharepoint', 'extint.kind_onedrive', 'extint.desc_onedrive', 'extint.cloud', 'extint.connect_oauth', 'extint.oauth_no_code',
+  // Google Drive documents kind (connectors69): provider labels for the external file store; it keeps its own name.
+  'extint.kind_google_drive', 'extint.desc_google_drive', 'connectors69.drive_folder', 'connectors69.destination_google_drive',
   // Chat channels (9621): provider labels for the external chat services; they keep their own names, not our product naming.
   'outbound.kind_slack', 'outbound.kind_teams', 'outbound.format_slack', 'outbound.format_teams',
   // Support Centre (9704): the company contact channel label; the external

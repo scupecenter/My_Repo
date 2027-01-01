@@ -36,7 +36,7 @@ BEGIN
   IF p_entity !~ '^[A-Za-z][A-Za-z0-9_.]{0,80}$'
      OR p_code_field !~ '^[A-Za-z][A-Za-z0-9_.]{0,80}$'
      OR p_name_field !~ '^[A-Za-z][A-Za-z0-9_.]{0,80}$' THEN
-    RAISE EXCEPTION 'entity and fields are plain identifiers' USING ERRCODE='validation_failed';
+    PERFORM public.calc_err('validation_failed', jsonb_build_object('detail', 'entity and fields are plain identifiers'));
   END IF;
   INSERT INTO public.erp_object_maps(provider, object_key, entity, code_field, name_field)
   VALUES (p_provider, p_object, p_entity, p_code_field, p_name_field)

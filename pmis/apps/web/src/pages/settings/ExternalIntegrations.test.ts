@@ -6,7 +6,7 @@ describe('External integrations settings fields', () => {
   const keys = (kind: string) => KIND_FIELDS[kind].map((f) => f.key);
 
   it('covers every kind the server knows', () => {
-    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_meet', 'jira', 'onedrive', 'release', 'scim', 'sharepoint', 'slack', 'teams', 'zoom']);
+    expect(Object.keys(KIND_FIELDS).sort()).toEqual(['erp', 'esign', 'google_drive', 'google_meet', 'jira', 'onedrive', 'release', 'scim', 'sharepoint', 'slack', 'teams', 'zoom']);
   });
 
   it('exposes the fields the server requires to enable each kind', () => {
@@ -20,6 +20,8 @@ describe('External integrations settings fields', () => {
       'apply_transcript_as_minutes', 'post_decisions', 'post_minutes', 'record_automatically',
       'allow_transcription', 'lobby_bypass', 'notify_on', 'message_format']));
     expect(keys('google_meet')).toEqual(expect.arrayContaining(['client_id', 'calendar_id', 'organizer_email', 'timezone', 'send_updates']));
+    // Google Drive documents (connectors69): client, folder and the document storage destination are on the card.
+    expect(keys('google_drive')).toEqual(expect.arrayContaining(['client_id', 'folder_id', 'document_storage_destination']));
     expect(keys('slack')).toContain('channel');
     expect(keys('zoom')).toEqual(expect.arrayContaining(['auth_mode', 'account_id', 'client_id']));
     // SharePoint / OneDrive (99966): tenant/client/auth/cloud plus the site or drive target.
@@ -44,6 +46,7 @@ describe('External integrations settings fields', () => {
       expect(field(kind, 'push_path')).toBeDefined();
     }
     expect(field('erp', 'company_code')).toBeDefined();
+    expect(field('google_drive', 'document_storage_destination')?.options?.map((o) => o.value)).toEqual(['local_s3', 'google_drive']);
     expect(field('scim', 'issuer')).toBeDefined();
     expect(field('release', 'system_name')).toBeDefined();
     // Release activation: the admin sets the connection-test path and the
