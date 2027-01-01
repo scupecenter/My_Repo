@@ -230,7 +230,7 @@ export class UiIdentityService {
 
   /** Item 7 identity preparation shared with the login backgrounds: strip + real scan + seal. */
   protected async prepareAsset(key: string, bytes: Buffer, ext: string): Promise<Buffer> {
-    const rows = await this.db.tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch(() => []);
+    const rows = await this.db.tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch((err: unknown) => { console.warn('[p1] ui-identity.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     try {
       const { stored } = await prepareIdentityAsset(
         quarantineKey(this.config.totpEncKey), `ui_asset:${key}`, bytes, ext,

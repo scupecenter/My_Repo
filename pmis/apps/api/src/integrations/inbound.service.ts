@@ -396,7 +396,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     // Infected bytes are refused outright; an unavailable scanner holds them sealed and marked unscanned
     // (attach scans again), or refuses when the admin chose inbound_scan_failure=reject.
     const qcfg = await this.inJob(async (tx) => {
-      const rows = await tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch(() => []);
+      const rows = await tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch((err: unknown) => { console.warn('[p1] inbound.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
       return quarantineSettings(rows[0]?.j?.quarantine ?? null);
     });
     let scanStatus: "clean" | "infected" | "unscanned" = "unscanned";
@@ -494,9 +494,9 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
           );
         } catch (e: unknown) {
           this.log.warn(`inbound pull of ${d.source_id} failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_reject(${d.source_id}::uuid, ${"pull"}::text, ${"pull"}::text, ${"pull_failed"}::text)`)).catch(() => undefined);
+          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_reject(${d.source_id}::uuid, ${"pull"}::text, ${"pull"}::text, ${"pull_failed"}::text)`)).catch((err: unknown) => { console.warn('[p1] inbound.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
         } finally {
-          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_pull_mark(${d.source_id}::uuid)`)).catch(() => undefined);
+          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_pull_mark(${d.source_id}::uuid)`)).catch((err: unknown) => { console.warn('[p1] inbound.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
         }
         done += 1;
       }

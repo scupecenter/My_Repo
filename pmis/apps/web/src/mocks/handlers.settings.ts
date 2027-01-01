@@ -2857,7 +2857,7 @@ export const settingsHandlers = [
   // and derives the verdict. Infected bytes are refused and nothing is recorded.
   http.post(`${B}/settings/marketplace/releases/package`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const form = await request.formData().catch(() => null);
+    const form = await request.formData().catch((err: unknown) => { console.warn('[p1] handlers.settings.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return null; });
     const file = form?.get('file');
     if (!form || !file || typeof file === 'string' || !(file as File).size) return fields({ path: '/file', code: 'required' });
     let meta: Record<string, unknown> = {};

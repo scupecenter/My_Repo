@@ -174,7 +174,7 @@ export class LoginPageService extends SigninSettingService {
     if (!sniffed.ok || !['png', 'jpg', 'svg', 'webp'].includes(sniffed.ext)) {
       throw problems.validation([{ path: '/file', code: 'format_not_allowed', message: 'Choose a PNG, JPEG, SVG or WebP image.' }]);
     }
-    const cfgRows = await this.db.tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch(() => []);
+    const cfgRows = await this.db.tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch((err: unknown) => { console.warn('[p1] login-page.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     let stored: Buffer;
     try {
       stored = (await prepareIdentityAsset(quarantineKey(this.config.totpEncKey), `ui_asset:${key}`, file.buffer, sniffed.ext,

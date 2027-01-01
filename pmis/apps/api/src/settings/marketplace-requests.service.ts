@@ -95,7 +95,7 @@ export class MarketplaceRequestsService {
 
   private async quarantineCfg() {
     const rows = await this.db.tx.$queryRaw<{ j: { quarantine?: unknown } }[]>(
-      Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch(() => []);
+      Prisma.sql`SELECT public.file_protection_settings_json() AS j`).catch((err: unknown) => { console.warn('[p1] marketplace-requests.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return []; });
     return quarantineSettings(rows[0]?.j?.quarantine ?? null);
   }
 
@@ -175,12 +175,12 @@ export class MarketplaceRequestsService {
             ${b.settings_snapshot ? JSON.stringify(b.settings_snapshot) : null}::jsonb, ${b.reason}::text) AS id`);
         return { id: rows[0]!.id, scan_status: scanStatus, fingerprint };
       } catch (e) {
-        await this.storage.store.remove(key).catch(() => undefined);
+        await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] marketplace-requests.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
         throw e;
       }
     } finally {
       // The private temp directory (and the plaintext package in it) never outlives the request.
-      if (file?.path) await fs.rm(dirname(file.path), { recursive: true, force: true }).catch(() => undefined);
+      if (file?.path) await fs.rm(dirname(file.path), { recursive: true, force: true }).catch((err: unknown) => { console.warn('[p1] marketplace-requests.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
   }
 

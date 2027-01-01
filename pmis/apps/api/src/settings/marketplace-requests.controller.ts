@@ -32,7 +32,7 @@ class PackageUploadGate implements NestInterceptor {
       // oversize upload (no req.file, a partial file on disk) is cleaned up exactly like a
       // finished one; repeated partial uploads cannot fill the disk 512 MB at a time.
       const dir = req.packageUploadDir ?? (req.file?.path ? dirname(req.file.path) : undefined);
-      if (dir) void fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      if (dir) void fs.rm(dir, { recursive: true, force: true }).catch((err: unknown) => { console.warn('[p1] marketplace-requests.controller.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }));
   }
 }
