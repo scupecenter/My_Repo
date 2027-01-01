@@ -80,9 +80,20 @@ async function asApp<T>(run: () => Promise<T>): Promise<T> {
   try { return await run(); } finally { await execDb.query('RESET ROLE'); }
 }
 async function expectRefused(run: () => Promise<unknown>, re: RegExp) {
+  // A refused door aborts the transaction: RESET ROLE inside asApp's finally
+  // would then fail with 'current transaction is aborted' and mask the real
+  // refusal. Capture the error, roll back to the savepoint (which restores a
+  // usable transaction while keeping the sham_app role set before it), and
+  // only then reset the role and assert on the original error.
+  await execDb.query('SET LOCAL ROLE sham_app');
   await execDb.query('SAVEPOINT exec_refused');
-  await expect(asApp(run)).rejects.toThrow(re);
+  let error: unknown;
+  try { await run(); } catch (e) { error = e; }
   await execDb.query('ROLLBACK TO SAVEPOINT exec_refused');
+  await execDb.query('RELEASE SAVEPOINT exec_refused');
+  await execDb.query('RESET ROLE');
+  expect(error, 'expected the door to refuse').toBeInstanceOf(Error);
+  expect((error as Error).message).toMatch(re);
 }
 describe('CON-05 execution proof as sham_app', () => {
   it('oauth state create+consume single-use with stored redirect, as sham_app', async () => {
