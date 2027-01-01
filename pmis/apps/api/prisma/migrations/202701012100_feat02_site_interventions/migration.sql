@@ -1,11 +1,11 @@
--- 202701011416_feat02_site_interventions (FEAT-02): a site passes through delivery several times
+-- 202701012100_feat02_site_interventions (FEAT-02): a site passes through delivery several times
 -- over its life. site_interventions is the independent intervention model
 -- (owner decision 2026-12-31): one row per rollout with its own scenario,
 -- discipline, project, programme, workflow version, dates and baseline.
 -- Settings sites.interventions: one open intervention per discipline by
 -- default, configurable (max_open_per_discipline / allow_multiple...).
--- Mirror: db/sql/202701011416_feat02_site_interventions.sql (byte-identical).
--- Renamed from 202701011202_feat02_site_interventions (content changed after a push under that name; earlier name 202701010101_feat02_site_interventions): content changed after a push under the old name
+-- Mirror: db/sql/202701012100_feat02_site_interventions.sql (byte-identical).
+-- Renamed from 202701011416_feat02_site_interventions (content changed after a push under that name; earlier names 202701011202 and 202701010101): content changed after a push under the old name
 -- (ARC-05 checksum guard). Re-application after the old name converges:
 -- policies are dropped and recreated, stale grants revoked, functions
 -- replaced, and seed inserts keep their original source stamp.
@@ -74,8 +74,16 @@ BEGIN
     IF c IS NOT NULL THEN
       EXECUTE format('ALTER TABLE public.task_instances DROP CONSTRAINT %I', c);
     END IF;
-    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS task_instances_intervention_task_key '
-      'ON public.task_instances (intervention_id, task_def_id) WHERE intervention_id IS NOT NULL';
+    -- Deferrable so a site merge can swap two rows' interventions in one
+    -- statement; NULL intervention rows stay exempt, as with a partial index.
+    EXECUTE 'DROP INDEX IF EXISTS public.task_instances_intervention_task_key';
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                    WHERE conrelid = 'public.task_instances'::regclass
+                      AND conname = 'task_instances_intervention_task_key') THEN
+      EXECUTE 'ALTER TABLE public.task_instances ADD CONSTRAINT '
+        'task_instances_intervention_task_key UNIQUE (intervention_id, task_def_id) '
+        'DEFERRABLE INITIALLY IMMEDIATE';
+    END IF;
   END IF;
   IF to_regclass('public.site_gate_state') IS NOT NULL THEN
     EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS site_gate_state_intervention_gate_key '
@@ -139,10 +147,10 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at,
    scopes, validation, editor, audit_policy, consumers) VALUES
-  ('sites.interventions','sites','object','{"enabled": true, "max_open_per_discipline": 1, "allow_multiple_open_per_discipline": false, "disciplines": ["civil", "power", "rf", "transmission", "core", "it", "other"], "scenarios": ["new_build", "expansion", "hot_swap", "cold_swap", "relocation", "upgrade"], "require_reason": true, "require_planned_dates": true, "on_air_counts_active_only": true, "close_requires_actual_finish": true, "seq_starts_at": 1}'::jsonb,'admin_save_setting','/settings/sites/interventions',
+  ('sites.interventions','sites','object','{"enabled": true, "max_open_per_discipline": 1, "allow_multiple_open_per_discipline": false, "disciplines": ["civil", "power", "rf", "transmission", "core", "it", "other"], "scenarios": ["new_build", "expansion", "hot_swap", "cold_swap", "relocation", "upgrade"], "require_reason": true, "require_planned_dates": true, "on_air_counts_active_only": true, "close_requires_actual_finish": true, "seq_starts_at": 1}'::jsonb,'admin_save_setting','/admin/settings/sites/interventions',
    'Site interventions: independent rollout model; one open intervention per discipline by default, configurable maximum, disciplines and scenarios.','202701010101 FEAT-02',now(),ARRAY['global'],
    '{"required_keys":["enabled", "max_open_per_discipline", "allow_multiple_open_per_discipline", "disciplines", "scenarios"]}'::jsonb,
-   '{"control":"json","section":"/settings/sites/interventions","label_en":"Site interventions","label_ar":"تدخلات المواقع","order":40}'::jsonb,
+   '{"control":"json","section":"/admin/settings/sites/interventions","label_en":"Site interventions","label_ar":"تدخلات المواقع","order":40}'::jsonb,
    '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
    '[{"surface":"web","route":"/sites","en":"Sites","ar":"المواقع"},{"surface":"api","route":"/sites","en":"Sites","ar":"المواقع"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
@@ -320,9 +328,74 @@ DO $$ BEGIN
   IF to_regprocedure('public.app_project_isolation_on()') IS NOT NULL
      AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
        AND tablename = 'site_interventions' AND policyname = 'project_isolation') THEN
-    CREATE POLICY project_isolation ON public.site_interventions AS RESTRICTIVE FOR ALL
+    CREATE POLICY project_isolation ON public.site_interventions AS RESTRICTIVE FOR ALL TO sham_app, pmis_app, sham_definer
       USING (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id))
       WITH CHECK (NOT (SELECT public.app_project_isolation_on()) OR public.app_is_seeding() OR public.app_site_project_visible(site_id));
+  END IF;
+END $$;
+
+-- Site merge (0823) after FEAT-02: the task unique key moved from
+-- (site_id, task_def_id) to (intervention_id, task_def_id) above, so
+-- admin_merge_sites must no longer defer the dropped constraint (that
+-- raised and the merge answered 500), and rows that move between the
+-- two sites are repointed at the receiving site's seq-1 intervention.
+-- Patched in place like 0935/9342, idempotent; grants are column-level
+-- (intervention_id only) plus a merge-gated read of the identity columns.
+DO $$ DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['task_instances','register_records','document_slots','snags'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL
+       AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+      EXECUTE format('GRANT UPDATE (intervention_id) ON public.%I TO pmis_definer', t);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
+    EXECUTE 'GRANT SELECT (id, site_id, seq_no) ON public.site_interventions TO pmis_definer';
+  END IF;
+END $$;
+DROP POLICY IF EXISTS site_interventions_merge_definer ON public.site_interventions;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer')
+     AND to_regprocedure('public.merge_allowed()') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public'
+       AND tablename = 'site_interventions' AND policyname = 'site_interventions_merge_definer') THEN
+    CREATE POLICY site_interventions_merge_definer ON public.site_interventions
+      FOR SELECT TO pmis_definer USING (public.merge_allowed());
+  END IF;
+END $$;
+DO $$
+DECLARE def text; hits int;
+  anchor text := '  UPDATE public.sites SET is_active = false, merged_into_site_id = p_keep';
+  repoint text := $rp$  SET CONSTRAINTS public.task_instances_intervention_task_key DEFERRED;
+  UPDATE public.task_instances SET intervention_id = CASE WHEN site_id = p_keep THEN (SELECT id FROM public.site_interventions WHERE site_id = p_keep AND seq_no = 1) ELSE (SELECT id FROM public.site_interventions WHERE site_id = p_dup AND seq_no = 1) END WHERE (site_id = p_keep AND intervention_id IN (SELECT id FROM public.site_interventions WHERE site_id = p_dup)) OR (site_id = p_dup AND intervention_id IN (SELECT id FROM public.site_interventions WHERE site_id = p_keep));
+  SET CONSTRAINTS public.task_instances_intervention_task_key IMMEDIATE;
+  UPDATE public.register_records SET intervention_id = (SELECT id FROM public.site_interventions WHERE site_id = p_keep AND seq_no = 1) WHERE site_id = p_keep AND intervention_id IN (SELECT id FROM public.site_interventions WHERE site_id = p_dup);
+  UPDATE public.register_records SET intervention_id = (SELECT id FROM public.site_interventions WHERE site_id = p_dup AND seq_no = 1) WHERE site_id = p_dup AND intervention_id IN (SELECT id FROM public.site_interventions WHERE site_id = p_keep);
+  UPDATE public.document_slots SET intervention_id = (SELECT id FROM public.site_interventions WHERE site_id = p_keep AND seq_no = 1) WHERE site_id = p_keep AND intervention_id IN (SELECT id FROM public.site_interventions WHERE site_id = p_dup);
+  UPDATE public.document_slots SET intervention_id = (SELECT id FROM public.site_interventions WHERE site_id = p_dup AND seq_no = 1) WHERE site_id = p_dup AND intervention_id IN (SELECT id FROM public.site_interventions WHERE site_id = p_keep);
+  UPDATE public.snags SET intervention_id = (SELECT id FROM public.site_interventions WHERE site_id = p_keep AND seq_no = 1) WHERE site_id = p_keep AND intervention_id IN (SELECT id FROM public.site_interventions WHERE site_id = p_dup);
+  UPDATE public.snags SET intervention_id = (SELECT id FROM public.site_interventions WHERE site_id = p_dup AND seq_no = 1) WHERE site_id = p_dup AND intervention_id IN (SELECT id FROM public.site_interventions WHERE site_id = p_keep);
+$rp$;
+BEGIN
+  IF to_regprocedure('public.admin_merge_sites(uuid,uuid,text,jsonb)') IS NOT NULL THEN
+    def := pg_get_functiondef('public.admin_merge_sites(uuid,uuid,text,jsonb)'::regprocedure);
+    IF position('task_instances_site_id_task_def_id_key' IN def) > 0 THEN
+      def := replace(def, 'SET CONSTRAINTS public.task_instances_site_id_task_def_id_key, public.baseline_entries_version_id_site_id_milestone_code_key DEFERRED;',
+                          'SET CONSTRAINTS public.baseline_entries_version_id_site_id_milestone_code_key DEFERRED;');
+      def := replace(def, 'SET CONSTRAINTS public.task_instances_site_id_task_def_id_key, public.baseline_entries_version_id_site_id_milestone_code_key IMMEDIATE;',
+                          'SET CONSTRAINTS public.baseline_entries_version_id_site_id_milestone_code_key IMMEDIATE;');
+      IF position('task_instances_site_id_task_def_id_key' IN def) > 0 THEN
+        RAISE EXCEPTION 'admin_merge_sites: dropped task constraint still referenced after FEAT-02 patch';
+      END IF;
+      EXECUTE def;
+      def := pg_get_functiondef('public.admin_merge_sites(uuid,uuid,text,jsonb)'::regprocedure);
+    END IF;
+    IF position('seq_no = 1) WHERE site_id = p_keep AND intervention_id IN' IN def) = 0 THEN
+      hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+      IF hits <> 1 THEN RAISE EXCEPTION 'admin_merge_sites: expected one hide-duplicate anchor, found %', hits; END IF;
+      def := replace(def, anchor, repoint || anchor);
+      EXECUTE def;
+    END IF;
   END IF;
 END $$;
 

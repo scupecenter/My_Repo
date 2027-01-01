@@ -96,10 +96,12 @@ export class SitesController {
   interventionOpen(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.sites.interventionOpen(auth, id, body);
   }
-  // A status move is a PATCH on the intervention resource itself (status + reason in the body).
-  @Patch('interventions/:id') @HttpCode(200)
-  interventionTransition(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
-    return this.sites.interventionTransition(auth, id, body);
+  // A status move is a PATCH on the intervention resource itself, nested
+  // under its site (status + reason in the body).
+  @Patch(':id/interventions/:interventionId') @HttpCode(200)
+  interventionTransition(@Auth() auth: AuthContext, @Param('id') id: string,
+    @Param('interventionId') interventionId: string, @Body() body: unknown) {
+    return this.sites.interventionTransition(auth, id, interventionId, body);
   }
 
 }

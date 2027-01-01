@@ -31,7 +31,7 @@ export function SiteInterventionsPanel() {
   });
   const transition = useMutation({
     mutationFn: (v: { id: string; status: string }) =>
-      api.patch(`/sites/interventions/${v.id}`, { body: { reason: reason || 'Intervention update', status: v.status } }),
+      api.patch(`/sites/${siteId}/interventions/${v.id}`, { body: { reason: reason || 'Intervention update', status: v.status } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat02Interventions', siteId] }),
   });
   return (

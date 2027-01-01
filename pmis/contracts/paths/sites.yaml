@@ -825,7 +825,7 @@
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Interventions, open count and on-air count. }
+        '200': { description: 'Interventions, open count and on-air count.' }
         '422': { description: Validation failed or the transition is not allowed in the current state. }
     post:
       operationId: openSiteIntervention
@@ -836,12 +836,13 @@
         '201': { description: Opened intervention with its own seq_no and dates. }
         '422': { description: Discipline cap reached or scenario/discipline not enabled in Settings. }
 # arc20-order: 2682
-  /sites/interventions/{id}:
+  /sites/{id}/interventions/{intervention_id}:
     patch:
       operationId: transitionSiteIntervention
       summary: FEAT-02 move an intervention to planned/open/on_air/handed_over/closed/cancelled; closed rows are immutable
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: intervention_id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Intervention after transition. }
         '422': { description: Validation failed or the transition is not allowed in the current state. }

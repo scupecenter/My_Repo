@@ -1046,14 +1046,24 @@ export class SitesService {
       Prisma.sql`SELECT public.site_intervention_open(${siteId}::uuid, ${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;
   }
-  async interventionTransition(auth: AuthContext, id: string, raw: unknown) {
+  async interventionTransition(auth: AuthContext, siteId: string, id: string, raw: unknown) {
     const b = parse(z.object({
       reason: z.string().trim().min(3).max(1000),
       status: z.enum(['planned', 'open', 'on_air', 'handed_over', 'closed', 'cancelled']),
     }).strict(), raw);
-    if (!uuidSchema.safeParse(id).success) throw problems.notFound('The intervention does not exist or is not visible to you.');
+    // A caller with no sites edit anywhere is refused 403 about their own
+    // permission before any row is read; an editor of another region then
+    // gets the same 404 as an unknown intervention (no existence leak).
+    if (auth.state.portalMember || auth.state.external) {
+      throw new ProblemException(403, 'action_forbidden',
+        { detail: 'A contractors/vendors portal account cannot use site interventions.' });
+    }
+    await this.access.requireRegions('sites', 'edit');
+    if (!uuidSchema.safeParse(siteId).success || !uuidSchema.safeParse(id).success) {
+      throw problems.notFound('The intervention does not exist or is not visible to you.');
+    }
     const owner = await this.db.tx.$queryRaw<{ site_id: string; project_id: string | null }[]>(
-      Prisma.sql`SELECT site_id::text AS site_id, project_id::text AS project_id FROM site_interventions WHERE id = ${id}::uuid`);
+      Prisma.sql`SELECT site_id::text AS site_id, project_id::text AS project_id FROM site_interventions WHERE id = ${id}::uuid AND site_id = ${siteId}::uuid`);
     if (!owner[0]) throw problems.notFound('The intervention does not exist or is not visible to you.');
     await this.requireInterventionSite(auth, owner[0].site_id, 'edit', owner[0].project_id ?? undefined);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(

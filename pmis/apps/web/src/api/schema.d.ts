@@ -58074,7 +58074,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/sites/interventions/{id}": {
+    "/sites/{id}/interventions/{intervention_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -189665,8 +189665,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Interventions */
+            /** @description Interventions, open count and on-air count. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed or the transition is not allowed in the current state. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -189707,6 +189714,7 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
+                intervention_id: string;
             };
             cookie?: never;
         };
@@ -189714,6 +189722,13 @@ export interface operations {
         responses: {
             /** @description Intervention after transition. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation failed or the transition is not allowed in the current state. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
