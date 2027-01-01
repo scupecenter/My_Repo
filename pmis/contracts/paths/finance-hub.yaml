@@ -47,9 +47,15 @@
     get:
       tags: [templates]
       operationId: getFinanceBudget
-      summary: Planned versus actual cost per site and per contractor (0.15.673)
+      summary: Planned versus actual cost per site and per contractor (0.15.673); ?view=fixed-assets is the FEAT-18 fixed-assets read
       description: |
-        0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only. 0.15.9613 adds `cost_class` per line (CapEx or OpEx, null when unclassified) and `cost_class_totals` (planned CapEx, OpEx and unclassified).
+        0.15.673 (migration 0673). One row per budget line of the setting `finance.budgets`: `planned`, `actual` (amount of every current invoice of the Invoices register that is not Cancelled, by the invoice's site or by its supplier company `supplier_party_id`), `paid` (state Paid), `open`, `variance` (planned minus actual), `used_pct`, `over`. Rows follow the caller's regions of the Invoices register; `available` is false (no lines) when the caller reads none. Read only. 0.15.9613 adds `cost_class` per line (CapEx or OpEx, null when unclassified) and `cost_class_totals` (planned CapEx, OpEx and unclassified). FEAT-18 (Q23, no new route): `?view=fixed-assets` on this same door returns the fixed-assets register instead — books, classes, capitalisations with net book value, depreciation runs, accruals, periods and the mode (`erp_feed` by default, or `system` as book of record) — under the `finance` view permission with site/project scope; any other view value is 422.
+      parameters:
+        - name: view
+          in: query
+          required: false
+          schema: { type: string, enum: [budget, fixed-assets] }
+          description: Absent or `budget` is the budget report; `fixed-assets` is the FEAT-18 fixed-assets read (finance view).
       responses:
         '200':
           description: The report.

@@ -175,7 +175,8 @@
       tags: [templates]
       operationId: addPmoLedgerEntry
       summary: Add a ledger entry (reason, audited)
-      description: 0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. One entry per source and reference; the amount is signed and never zero. Audited as `pmo_ledger_entry_added`.
+      description: |
+        0.15.9613 (migration 9613). System Admin, or a delegate of `settings` edit for all regions. One entry per source and reference; the amount is signed and never zero. Audited as `pmo_ledger_entry_added`. FEAT-18 (Q23, no new route): a body carrying `fixed_assets_action` is a fixed-asset write on this same door instead of a ledger entry — one of `book_save`, `asset_class_save`, `capitalise`, `depreciation_run`, `depreciation_run_post` (with `id`, status `posted`), `dispose` (with `id`, status `disposed`, proceeds), `accrual_propose`, `accrual_transition` (with `id`, action approve/reverse) or `period_close` (with `code`, status `closed`), each with its reason and exactly its former door's `finance` permission (edit, approve for run post and accrual transition, administer for period close) and database scope/audit; the mode is the Settings `finance.fixed_assets` value (`erp_feed` by default, or `system` as book of record).
       x-db-path: pmo07_ledger_entry_add
       requestBody:
         required: true

@@ -709,6 +709,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | Table | Decision | Reason |
 |---|---|---|
 | itsm_webhook_nonces | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
+| fa_books | KEEP | FEAT-18 fixed-asset book: financial configuration, kept by a reset. |
+| asset_classes | KEEP | FEAT-18 asset class: financial configuration, kept by a reset. |
+| fa_periods | KEEP | FEAT-18 accounting period: financial record, kept by a reset. |
+| fa_capitalisations | KEEP | FEAT-18 capitalisation ledger: financial record, kept by a reset. |
+| fa_depreciation_runs | KEEP | FEAT-18 depreciation run: financial record, kept by a reset. |
+| fa_depreciation_lines | KEEP | FEAT-18 depreciation line: financial record, kept by a reset. |
+| fin_accruals | KEEP | FEAT-18 accrual record: financial record, kept by a reset. |
 | connector_acceptance_runs | LOG | Carrier #4544 table: append-only operational log, kept by a reset. |
 | activation_pack_runs | LOG | Carrier #4542 table: append-only operational log, kept by a reset. |
 | engine_family_merges | LOG | Carrier #4537 table: append-only operational log, kept by a reset. |

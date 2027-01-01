@@ -57,6 +57,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'incidents', name_en: 'Incidents & Security', actions: OPERATIONAL },
   { key: 'lessons_learned', name_en: 'Lessons Learned', actions: OPERATIONAL },
   { key: 'invoices', name_en: 'Invoices', actions: OPERATIONAL },
+  { key: 'finance', name_en: 'Finance (fixed assets and accruals)', actions: ['view', 'edit', 'approve', 'administer'] }, // FEAT-18: fa_/fin_ doors check finance with site/project scope
   { key: 'deliverables', name_en: 'Deliverables', actions: OPERATIONAL },
   { key: 'tools_equipment', name_en: 'Tools & Equipment', actions: OPERATIONAL },
   // 999685 (item 178): QR labels over sites, warehouse lots/serials, tools, vehicles, as-built and deliverables; the entity module right still decides each label.

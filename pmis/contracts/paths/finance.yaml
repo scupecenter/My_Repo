@@ -1,0 +1,5 @@
+# FEAT-18 fixed assets adds no path of its own (Q23, engines guard):
+# the read is GET /finance-hub/budget?view=fixed-assets and every write
+# is one unified action on POST /pmo-finance/ledger/entries
+# (fixed_assets_action in the body). See finance-hub.yaml and
+# pmo-finance.yaml.

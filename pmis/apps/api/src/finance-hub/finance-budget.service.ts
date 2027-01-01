@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { accrualAmount, DEFAULT_MODE, disposalGainLoss, monthlyDepreciation, netBookValue } from './fixed-assets';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service';
@@ -146,4 +147,184 @@ export class FinanceBudgetService {
       cost_class_totals: { capex: classSum('capex'), opex: classSum('opex'), unclassified: classSum(null) },
     };
   }
+
+  // FEAT-18 fixed assets (erp_feed default, or system book of record).
+  // V14-02: finance permission here and at the door; the database
+  // doors enforce the same permission with site/project scope.
+  // Q23 (engines guard, reuse an existing door): every FEAT-18 write is
+  // one unified action on the existing ledger door
+  // (POST pmo-finance/ledger/entries) discriminated by
+  // fixed_assets_action; the read is ?view=fixed-assets on
+  // GET finance-hub/budget. No new controller route, no baseline raise.
+  // The permission of each action is exactly the one its former
+  // dedicated door required, checked here and again in the action.
+  async fixedAssetsAction(raw: unknown) {
+    const b = parse(z.object({
+      fixed_assets_action: z.enum(['book_save', 'asset_class_save',
+        'capitalise', 'depreciation_run', 'depreciation_run_post',
+        'dispose', 'accrual_propose', 'accrual_transition',
+        'period_close']),
+      id: z.string().uuid().optional(),
+      code: z.string().regex(/^\d{4}-\d{2}$/).optional(),
+    }).passthrough(), raw);
+    const { fixed_assets_action: action, id, code, ...payload } = b;
+    const needId = () => parse(z.string().uuid(), id);
+    switch (action) {
+      case 'book_save':
+        await this.access.requireRegions('finance', 'edit');
+        return this.faBookSave(payload);
+      case 'asset_class_save':
+        await this.access.requireRegions('finance', 'edit');
+        return this.assetClassSave(payload);
+      case 'capitalise':
+        await this.access.requireRegions('finance', 'edit');
+        return this.faCapitalise(payload);
+      case 'depreciation_run':
+        await this.access.requireRegions('finance', 'edit');
+        return this.faDepreciationRun(payload);
+      case 'depreciation_run_post':
+        await this.access.requireRegions('finance', 'approve');
+        return this.faRunPost(needId(), payload);
+      case 'dispose':
+        await this.access.requireRegions('finance', 'edit');
+        return this.faDispose(needId(), payload);
+      case 'accrual_propose':
+        await this.access.requireRegions('finance', 'edit');
+        return this.accrualPropose(payload);
+      case 'accrual_transition':
+        await this.access.requireRegions('finance', 'approve');
+        return this.accrualTransition(needId(), payload);
+      case 'period_close':
+        await this.access.requireRegions('finance', 'administer');
+        return this.faPeriodClose(
+          parse(z.string().regex(/^\d{4}-\d{2}$/), code), payload);
+    }
+  }
+  async fixedAssets() {
+    await this.access.requireRegions('finance', 'view');
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fixed_assets_json() AS j`);
+    const j = r[0]!.j as { mode?: string;
+      classes?: { id: string; life_months: number; salvage_pct: number; method: string }[];
+      capitalisations?: { asset_class_id: string | null; cost: number;
+        accumulated_depreciation: number }[] };
+    const byClass = new Map((j.classes ?? []).map((c) => [c.id, c]));
+    const capitalisations = (j.capitalisations ?? []).map((c) => {
+      const cls = c.asset_class_id ? byClass.get(c.asset_class_id) : undefined;
+      return { ...c,
+        net_book_value_check: netBookValue(Number(c.cost), Number(c.accumulated_depreciation)),
+        monthly_depreciation: cls ? monthlyDepreciation(Number(c.cost), cls.life_months,
+          Number(cls.salvage_pct), cls.method, Number(c.accumulated_depreciation)) : null };
+    });
+    return { ...j, mode: j.mode ?? DEFAULT_MODE, capitalisations };
+  }
+  async faBookSave(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      code: z.string().trim().min(1).max(60), name_en: z.string().trim().min(1).max(200),
+      name_ar: z.string().max(200).optional(),
+      method: z.enum(['straight_line', 'declining_balance']).default('straight_line'),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional() }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_book_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async assetClassSave(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      code: z.string().trim().min(1).max(60), name_en: z.string().trim().min(1).max(200),
+      name_ar: z.string().max(200).optional(),
+      life_months: z.number().int().positive().max(1200),
+      method: z.enum(['straight_line', 'declining_balance']).default('straight_line'),
+      salvage_pct: z.number().min(0).max(100).default(0),
+      gl_account: z.string().max(60).optional(),
+      accumulated_gl_account: z.string().max(60).optional(),
+      expense_gl_account: z.string().max(60).optional() }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.asset_class_save(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faCapitalise(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      asset_id: z.string().uuid(), book_code: z.string().max(60).optional(),
+      asset_class_id: z.string().uuid().optional(),
+      capitalised_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      cost: z.number().positive().optional(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+      source_lines: z.array(z.object({ amount: z.number() }).passthrough()).max(500).optional(),
+      project_id: z.string().uuid().optional(), intervention_id: z.string().uuid().optional(),
+      site_id: z.string().uuid().optional(),
+      trigger_kind: z.enum(['on_air', 'pac', 'manual']).default('manual'),
+      status: z.enum(['wip', 'capitalised']).default('capitalised') }).strict(), raw);
+    const { reason, ...p } = b;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_capitalise(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faDepreciationRun(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      period_code: z.string().regex(/^\d{4}-\d{2}$/) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_depreciation_run(${b.period_code}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faRunPost(id: string, raw: unknown) {
+    await this.access.requireRegions('finance', 'approve');
+    const b = parse(z.object({ status: z.literal('posted'),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_run_post(${id}::uuid, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faDispose(id: string, raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
+    const b = parse(z.object({ status: z.literal('disposed'),
+      reason: z.string().trim().min(3).max(1000),
+      proceeds: z.number().min(0) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: { cost: number;
+      accumulated_depreciation: number } }[]>(
+      Prisma.sql`SELECT public.fa_dispose(${id}::uuid, ${b.proceeds}::numeric, ${b.reason}::text) AS j`);
+    const gainLoss = disposalGainLoss(Number(r[0]!.j.cost),
+      Number(r[0]!.j.accumulated_depreciation), b.proceeds);
+    return { ...(r[0]!.j as Record<string, unknown>), disposal_gain_loss_check: gainLoss };
+  }
+  async accrualPropose(raw: unknown) {
+    await this.access.requireRegions('finance', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000),
+      period_code: z.string().regex(/^\d{4}-\d{2}$/),
+      procurement_id: z.string().uuid().optional(), project_id: z.string().uuid().optional(),
+      site_id: z.string().uuid().optional(), basis: z.string().trim().min(3).max(500),
+      amount: z.number().optional(), accepted_work: z.number().min(0).optional(),
+      invoiced: z.number().min(0).optional(),
+      currency: z.string().regex(/^[A-Z]{3}$/).optional() }).strict(), raw);
+    const { reason, ...p } = b;
+    if (p.amount === undefined && p.accepted_work !== undefined && p.invoiced !== undefined) {
+      p.amount = accrualAmount(p.accepted_work, p.invoiced);
+    }
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fin_accrual_propose(${JSON.stringify(p)}::jsonb, ${reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async accrualTransition(id: string, raw: unknown) {
+    await this.access.requireRegions('finance', 'approve');
+    const b = parse(z.object({ action: z.enum(['approve', 'reverse']),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fin_accrual_transition(${id}::uuid, ${b.action}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+  async faPeriodClose(code: string, raw: unknown) {
+    await this.access.requireRegions('finance', 'administer');
+    const periodCode = parse(z.string().regex(/^\d{4}-\d{2}$/), code);
+    const b = parse(z.object({ status: z.literal('closed'),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(
+      Prisma.sql`SELECT public.fa_period_close(${periodCode}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
 }
