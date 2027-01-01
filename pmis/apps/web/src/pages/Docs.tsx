@@ -172,7 +172,7 @@ export function Docs() {
               {page.can_share ? (
                 <>
                   {mintedToken && (
-                    <button type="button" className="btn" data-testid="docs-copy-link" onClick={() => { void navigator.clipboard?.writeText(docShareUrl(page.id, mintedToken)).then(() => setCopied(true)).catch(() => undefined); }}><Link2 size={14} aria-hidden /> {copied ? t('collabDocs.copied') : t('collabDocs.copy_link')}</button>
+                    <button type="button" className="btn" data-testid="docs-copy-link" onClick={() => { void navigator.clipboard?.writeText(docShareUrl(page.id, mintedToken)).then(() => setCopied(true)).catch((err) => { console.warn('Docs.tsx: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); }}><Link2 size={14} aria-hidden /> {copied ? t('collabDocs.copied') : t('collabDocs.copy_link')}</button>
                   )}
                   <button type="button" className="btn" data-testid="docs-share-on" onClick={() => shareMut.mutate({ enabled: true }, { onSuccess: (p) => { setMintedToken(p.share_token); setCopied(false); } })}><Share2 size={14} aria-hidden /> {page.share_enabled ? t('collabDocs.share_regenerate') : t('collabDocs.share_on')}</button>
                   {page.share_enabled && (
