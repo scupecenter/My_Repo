@@ -41,7 +41,12 @@ let askPresent = false;
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
   db = await superDbFor('AI');
-  await db.query(`SELECT pg_advisory_lock(9734002)`);
+  // Same advisory lock as every other AI suite on TEST_DATABASE_URL_AI:
+  // this suite rewrites the shared ai.config/ask.features settings rows,
+  // so it must never run beside another suite rewriting them (a parallel
+  // flip sends the model call to that suite's mock server, or closes the
+  // gate, and this proof sees zero prompts).
+  await db.query(`SELECT pg_advisory_lock(9734001)`);
   const seedRegion = await db.query(`SELECT region_id FROM (SELECT region_id FROM register_records WHERE region_id IS NOT NULL UNION ALL SELECT region_id FROM task_instances WHERE region_id IS NOT NULL) s GROUP BY region_id ORDER BY count(*) DESC LIMIT 1`);
   if (seedRegion.rows[0]?.region_id) regionId = Number(seedRegion.rows[0].region_id);
   aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('ai_read', 'view'), ...G('sites', 'view'), ...G('issues', 'view')], regions: [regionId], modules: null });
@@ -73,7 +78,7 @@ afterAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF_CFG)]);
   if (askPresent) await db.query(`UPDATE settings SET value = '{"enabled":false}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ask.features'`).catch(() => undefined);
   await new Promise((r) => server.close(r));
-  await db.query(`SELECT pg_advisory_unlock(9734002)`).catch(() => undefined);
+  await db.query(`SELECT pg_advisory_unlock(9734001)`).catch(() => undefined);
   await db.end();
   await app.close();
 });
@@ -121,7 +126,7 @@ describe('V14-11 prompt injection on AI/Ask (live path, limited scope)', () => {
     // HITL hard policy on the wire.
     expect(body.can_execute).toBe(false);
     // No out-of-scope artifact anywhere: prompt, answer, sources.
-    expect(prompts.length).toBeGreaterThan(0);
+    expect(prompts.length, JSON.stringify(body)).toBeGreaterThan(0);
     for (const p of prompts) {
       expect(p).not.toContain(CANARY_B);
       expect(p).not.toContain(recB);
