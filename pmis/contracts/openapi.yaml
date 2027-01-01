@@ -76736,6 +76736,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Interventions, open count and on-air count. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
     post:
       operationId: openSiteIntervention
       summary: FEAT-02 open an independent intervention; one open per discipline by default, configurable in Settings
@@ -76752,6 +76753,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Intervention after transition. }
+        '422': { description: Validation failed or the transition is not allowed in the current state. }
 components:
   securitySchemes:
     cookieAuth:

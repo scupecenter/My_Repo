@@ -174,7 +174,7 @@ BEGIN
   SELECT region_id, project_id INTO v_region, v_project
     FROM public.sites WHERE id = p_site;
   IF v_region IS NULL THEN
-    RAISE EXCEPTION 'site not found' USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'site not found' USING ERRCODE = 'P0001';
   END IF;
   v_regs := public.wf_actor_regions('sites', p_action::"PermissionAction");
   IF v_regs IS NOT NULL AND NOT (v_region = ANY (v_regs)) THEN
@@ -220,18 +220,18 @@ BEGIN
   PERFORM public.calc_require_reason(p_reason);
   IF NOT coalesce((v_cfg ->> 'enabled')::boolean, true) THEN
     RAISE EXCEPTION 'site interventions are disabled in Settings (sites.interventions)'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   IF NOT (v_cfg -> 'disciplines' @> to_jsonb(v_disc)) THEN
-    RAISE EXCEPTION 'discipline % is not enabled in Settings', v_disc USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'discipline % is not enabled in Settings', v_disc USING ERRCODE = 'P0001';
   END IF;
   IF NOT (v_cfg -> 'scenarios' @> to_jsonb(coalesce(nullif(p ->> 'scenario',''),'new_build'))) THEN
-    RAISE EXCEPTION 'scenario is not enabled in Settings' USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'scenario is not enabled in Settings' USING ERRCODE = 'P0001';
   END IF;
   IF coalesce((v_cfg ->> 'require_planned_dates')::boolean, true)
      AND (nullif(p ->> 'planned_start','') IS NULL OR nullif(p ->> 'planned_finish','') IS NULL) THEN
     RAISE EXCEPTION 'planned_start and planned_finish are required by Settings'
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   v_max := CASE WHEN coalesce((v_cfg ->> 'allow_multiple_open_per_discipline')::boolean, false)
                 THEN greatest(coalesce((v_cfg ->> 'max_open_per_discipline')::int, 1), 1)
@@ -240,7 +240,7 @@ BEGIN
    WHERE site_id = p_site AND discipline = v_disc AND status IN ('planned','open','on_air');
   IF v_open >= v_max THEN
     RAISE EXCEPTION 'site already has % open intervention(s) for discipline % (Settings maximum %)',
-      v_open, v_disc, v_max USING ERRCODE = 'validation_failed';
+      v_open, v_disc, v_max USING ERRCODE = 'P0001';
   END IF;
   SELECT coalesce(max(seq_no),0) + 1 INTO v_seq FROM public.site_interventions WHERE site_id = p_site;
   INSERT INTO public.site_interventions
@@ -266,15 +266,15 @@ DECLARE v_cfg jsonb := public.setting_sites_interventions(); v_cur text;
 BEGIN
   SELECT site_id, project_id, status INTO v_site, v_project, v_cur
     FROM public.site_interventions WHERE id = p_id FOR UPDATE;
-  IF v_cur IS NULL THEN RAISE EXCEPTION 'intervention not found' USING ERRCODE = 'validation_failed'; END IF;
+  IF v_cur IS NULL THEN RAISE EXCEPTION 'intervention not found' USING ERRCODE = 'P0001'; END IF;
   PERFORM public.site_intervention_require(v_site, 'edit', v_project);
   PERFORM public.calc_require_reason(p_reason);
   IF v_cur IN ('closed','cancelled') THEN
     RAISE EXCEPTION 'a % intervention cannot change status; its dates and PAC stay as recorded', v_cur
-      USING ERRCODE = 'validation_failed';
+      USING ERRCODE = 'P0001';
   END IF;
   IF p_status NOT IN ('planned','open','on_air','handed_over','closed','cancelled') THEN
-    RAISE EXCEPTION 'unknown intervention status %', p_status USING ERRCODE = 'validation_failed';
+    RAISE EXCEPTION 'unknown intervention status %', p_status USING ERRCODE = 'P0001';
   END IF;
   UPDATE public.site_interventions SET status = p_status, updated_at = now(),
     actual_start = CASE WHEN p_status IN ('open','on_air') AND actual_start IS NULL
