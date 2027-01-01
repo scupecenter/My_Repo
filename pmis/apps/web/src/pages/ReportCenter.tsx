@@ -229,7 +229,7 @@ export function ReportCenter() {
       <ReportSendDialog reportKey={key} params={params} open={sending} onClose={() => setSending(false)} onSent={() => setSentOk(true)} />
       {sharing && <ReportShareDialog reportKey={key} params={params} open onClose={() => setSharing(false)} />}
       <ReportSchedulePanel reportKey={key} params={params} metrics={allCols.filter((c) => c.kind === 'number').map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en }))} />
-      <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch(() => undefined); }} />
+      <ReportDeliveryLog onOpenSnapshot={(id) => { void fetchReportSnapshot(id).then(setSnap).catch((err: unknown) => { console.warn('[p1] ReportCenter.tsx operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; }); }} />
     </div>
   );
 }
