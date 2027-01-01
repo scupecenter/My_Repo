@@ -58037,8 +58037,6 @@ export interface paths {
         trace?: never;
     };
     "/settings/system-health/ci-gates": {
-
-    "/finance-hub/leases": {
         parameters: {
             query?: never;
             header?: never;
@@ -58052,7 +58050,19 @@ export interface paths {
         get: operations["getCiGates"];
         put?: never;
         post?: never;
-
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/finance-hub/leases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
         /** FEAT-10/DOM-30 leases with schedules, sharing, renewal tasks and rent KPI */
         get: operations["listSiteLeases"];
         put?: never;
@@ -189689,8 +189699,6 @@ export interface operations {
         };
     };
     getCiGates: {
-
-    listSiteLeases: {
         parameters: {
             query?: never;
             header?: never;
@@ -189700,8 +189708,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description CI gate registry. */
-
-            /** @description Leases */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -189714,7 +189720,22 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-
+        };
+    };
+    listSiteLeases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Leases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
                 content?: never;
             };
         };
