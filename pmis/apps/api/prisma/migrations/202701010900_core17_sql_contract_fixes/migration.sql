@@ -16,6 +16,7 @@ SELECT set_config('app.region_ids', '*', true);
 CREATE OR REPLACE FUNCTION public.integration_link_health_store(p_link uuid, p_health jsonb) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
+  PERFORM public.arc19_caller_check('integration_link_health_store');
   IF coalesce(public.app_ctx_get('job_name'), '') <> 'integration_health'
      AND NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'integration_link_health_store: integration_health job or system admin required'
@@ -73,6 +74,7 @@ DECLARE actor uuid := public.plc22_initiation_actor('approve');
   present_seats int; policy jsonb; links jsonb; follow_ups jsonb;
   quorum_binding jsonb; checked_tolerance jsonb; escalation_event jsonb;
 BEGIN
+  PERFORM public.arc19_caller_check('plc22_initiation_steering_decide');
   IF p_kind NOT IN ('business_case','charter','stage_gate','exception','closure','benefits','steering') THEN
     RAISE EXCEPTION 'initiation: bad steering decision kind' USING ERRCODE = 'raise_exception'; END IF;
   IF p_decision NOT IN ('approved','rejected','vetoed') THEN
