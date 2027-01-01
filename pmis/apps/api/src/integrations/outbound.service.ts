@@ -14,28 +14,14 @@ import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { AdapterRegistry, ChannelKey, createAdapters, recipientOk, renderMessage } from "./channels";
+import { isBlockedAddress } from "./pinned-https";
+export { isBlockedAddress } from "./pinned-https";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
 
 /** True for an address a webhook must never reach: loopback, private, link-local, unspecified, multicast, carrier-grade NAT, unique-local. */
-export function isBlockedAddress(addr: string): boolean {
-  const v4 = addr.startsWith("::ffff:") ? addr.slice(7) : addr;
-  if (isIP(v4) === 4) {
-    const [a, b] = v4.split(".").map(Number) as [number, number];
-    return (
-      a === 0 || a === 10 || a === 127 || a >= 224 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 192 && b === 0)
-    );
-  }
-  const l = addr.toLowerCase();
-  return l === "::" || l === "::1" || l.startsWith("fc") || l.startsWith("fd") || l.startsWith("fe8") || l.startsWith("fe9") || l.startsWith("fea") || l.startsWith("feb") || l.startsWith("ff");
-}
 
 /** The URL is https and every address its host resolves to is public. Returns an error text, or null when it may be called. */
 export async function checkWebhookUrl(raw: string): Promise<string | null> {

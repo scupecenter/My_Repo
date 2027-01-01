@@ -3,6 +3,8 @@
  * The real adapters are written and unit-tested against a stubbed `fetch`; they are not live-tested and nothing calls them while the channel is off (Settings).
  * Every request: https only, a host fixed per adapter, no redirects, 10 s timeout, the key only in a header or the URL path of the provider, never in a log or an error text.
  */
+import { requestPinnedHttpsBody, resolveWebhookUrl } from "./pinned-https";
+
 export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
 export const CHANNEL_KEYS: readonly ChannelKey[] = ["whatsapp", "sms", "telegram", "mock"];
 
@@ -141,7 +143,14 @@ export class MockAdapter implements ProviderAdapter {
 }
 
 export type AdapterRegistry = Record<ChannelKey, ProviderAdapter>;
-export function createAdapters(fetchFn: FetchLike = (url, init) => fetch(url, init) as ReturnType<FetchLike>, mock: MockAdapter = new MockAdapter()): AdapterRegistry {
+const pinnedFetch: FetchLike = async (url, init) => {
+  const resolved = await resolveWebhookUrl(url);
+  if ("error" in resolved) throw new Error(`provider URL refused: ${resolved.error}`);
+  const res = await requestPinnedHttpsBody(resolved.target, { method: init.method, headers: init.headers, body: init.body, timeoutMs: TIMEOUT_MS });
+  return { status: res.status, json: async () => JSON.parse(res.body.toString("utf8")) as unknown };
+};
+
+export function createAdapters(fetchFn: FetchLike = pinnedFetch, mock: MockAdapter = new MockAdapter()): AdapterRegistry {
   return { whatsapp: whatsappAdapter(fetchFn), sms: smsAdapter(fetchFn), telegram: telegramAdapter(fetchFn), mock };
 }
 
