@@ -12,11 +12,24 @@
 -- canonical currency is always known (contract, else order, else the
 -- configured default), so PO-only invoices are currency-checked too.
 -- Enforcement is a database trigger on register_records (invoices saved as
--- Paid) and on pmo_wbs_nodes (payment milestones paid/closed), so every
--- writer is covered: API, import, portal, automation and direct register
--- saves. One combined verdict (main + milestone tranche) consumes a
--- dual-approved exception exactly once; rechecking the same invoice and
--- amount is idempotent and never consumes a second exception.
+-- Approved or Paid) and on pmo_wbs_nodes (payment milestones paid/closed),
+-- so every writer is covered: API, import, portal, automation and direct
+-- register saves. An Approved invoice is stamped with the recalculated
+-- payable bound to its claimed amount, currency, order, contract,
+-- acceptance, milestone, supplier, site and state (the checkout stamp);
+-- leaving Approved/Paid, or changing any bound field outside Paid, clears
+-- or recomputes that stamp, so a stale stamp can never pay; an invoice that
+-- was ever Paid carries a previously-paid marker the trigger never clears,
+-- so Paid -> Approved never earns a fresh checkout stamp. One combined
+-- verdict (main + milestone tranche) consumes a dual-approved exception
+-- strictly once: a used exception is never accepted again for any later
+-- payment or recheck, at any amount (a second WBS payment for the same IPC
+-- and un-Paying then re-Paying both need a new exception); only the
+-- continuous Paid event that consumed it, with every bound field unchanged,
+-- is recognised by its stamp so approval transitions do not consume twice.
+-- Warehouse receipt value and a linked acceptance amount are two evidences
+-- of the same received value and are never added together: the greater
+-- evidence counts, capped at the ordered legal ceiling.
 -- Settings are the one registry key finance.payment_guard with a full
 -- declared schema, so the generic settings-engine save validates every type,
 -- range, pattern and enum exactly like the dedicated panel. Exceptions need
@@ -131,6 +144,19 @@ INSERT INTO public.register_fields (register_key, code, label_en, label_ar, fiel
   ('invoices', 'server_payable_currency', 'Payable currency', 'عملة المبلغ المستحق', 'text', false, false, true, NULL, false, 'Payment guard', 182, NULL),
   ('invoices', 'payment_guard_status', 'Payment guard status', 'حالة حارس الدفع', 'text', false, false, true, NULL, true, 'Payment guard', 183, NULL),
   ('invoices', 'acceptance_record_id', 'Acceptance record (id)', 'سجل القبول (المعرف)', 'text', false, false, false, NULL, false, 'Payment guard', 184, NULL),
+  ('invoices', 'payment_guard_stamp_state', 'Payment guard stamp state', 'حالة ختم حارس الدفع', 'text', false, false, true, NULL, false, 'Payment guard', 185, NULL),
+  ('invoices', 'payment_guard_stamp_amount', 'Payment guard stamped claimed amount', 'المبلغ المطالب به المختوم لحارس الدفع', 'number', false, false, true, NULL, false, 'Payment guard', 186, NULL),
+  ('invoices', 'payment_guard_stamp_currency', 'Payment guard stamped currency', 'عملة ختم حارس الدفع', 'text', false, false, true, NULL, false, 'Payment guard', 187, NULL),
+  ('invoices', 'payment_guard_stamp_order_id', 'Payment guard stamped order (id)', 'أمر الشراء المختوم لحارس الدفع (المعرف)', 'text', false, false, true, NULL, false, 'Payment guard', 188, NULL),
+  ('invoices', 'payment_guard_stamp_contract_id', 'Payment guard stamped contract (id)', 'العقد المختوم لحارس الدفع (المعرف)', 'text', false, false, true, NULL, false, 'Payment guard', 189, NULL),
+  ('invoices', 'payment_guard_stamp_acceptance_id', 'Payment guard stamped acceptance (id)', 'القبول المختوم لحارس الدفع (المعرف)', 'text', false, false, true, NULL, false, 'Payment guard', 190, NULL),
+  ('invoices', 'payment_guard_stamp_milestone_code', 'Payment guard stamped milestone code', 'رمز المعلم المختوم لحارس الدفع', 'text', false, false, true, NULL, false, 'Payment guard', 191, NULL),
+  ('invoices', 'payment_guard_stamp_milestone_pct', 'Payment guard stamped milestone percent', 'نسبة المعلم المختومة لحارس الدفع', 'number', false, false, true, NULL, false, 'Payment guard', 192, NULL),
+  ('invoices', 'payment_guard_stamp_supplier_id', 'Payment guard stamped supplier (id)', 'المورد المختوم لحارس الدفع (المعرف)', 'text', false, false, true, NULL, false, 'Payment guard', 193, NULL),
+  ('invoices', 'payment_guard_stamp_site_id', 'Payment guard stamped site (id)', 'الموقع المختوم لحارس الدفع (المعرف)', 'text', false, false, true, NULL, false, 'Payment guard', 194, NULL),
+  ('invoices', 'payment_guard_exception_id', 'Payment guard exception (id)', 'استثناء حارس الدفع (المعرف)', 'text', false, false, true, NULL, false, 'Payment guard', 195, NULL),
+  ('invoices', 'payment_guard_stamp_exception_status', 'Payment guard stamped exception status', 'حالة استثناء ختم حارس الدفع', 'text', false, false, true, NULL, false, 'Payment guard', 196, NULL),
+  ('invoices', 'payment_guard_previously_paid', 'Payment guard previously paid', 'دُفعت سابقًا لحارس الدفع', 'boolean', false, false, true, NULL, false, 'Payment guard', 197, NULL),
   ('acceptance_tests', 'contract_id', 'Contract (id)', 'العقد (المعرف)', 'text', false, false, false, NULL, false, 'Links', 160, NULL),
   ('acceptance_tests', 'procurement_record_id', 'Purchase order (id)', 'أمر الشراء (المعرف)', 'text', false, false, false, NULL, false, 'Links', 161, NULL),
   ('acceptance_tests', 'accepted_amount', 'Accepted amount', 'المبلغ المقبول', 'number', false, false, false, NULL, true, 'Result', 162, NULL),
@@ -219,7 +245,7 @@ DECLARE cfg jsonb := public.payment_guard_settings();
   contract_cap numeric; boq_value numeric; received numeric; cur text;
   invalid boolean := false; c record; po record; acc record;
   line_cur text; line_conflict boolean; line_cur_count int;
-  acc_amount numeric; paid_total numeric;
+  acc_amount numeric; paid_total numeric; ordered_val numeric;
 BEGIN
   IF contract_id IS NOT NULL THEN
     SELECT contract_value, advance_amount, currency, state::text AS state, site_id
@@ -308,7 +334,10 @@ BEGIN
                AND acc.data ->> 'contractor_record_id' = p_data ->> 'supplier_party_id'))
          AND (line_cur IS NULL OR cur IS NULL OR line_cur = cur) THEN
         cur := coalesce(cur, line_cur);
-        received := coalesce(received, 0) + acc_amount;
+        -- Never added on top of the warehouse received value: receipt and
+        -- acceptance evidence the same delivery, so the greater counts.
+        received := CASE WHEN received IS NULL THEN acc_amount
+                         ELSE greatest(received, acc_amount) END;
       END IF;
     END IF;
   END IF;
@@ -328,10 +357,14 @@ BEGIN
                            OR p_exclude_wbs IS NULL
                               AND coalesce(n.ipc_record_id::text, '') <> coalesce(p_entity::text, ''))), 0)
     INTO paid_total;
+  ordered_val := CASE WHEN invalid OR (contract_cap IS NULL AND boq_value IS NULL) THEN NULL
+                      ELSE least(coalesce(contract_cap, boq_value),
+                                 coalesce(boq_value, contract_cap)) END;
   RETURN jsonb_build_object(
-    'ordered', CASE WHEN invalid OR (contract_cap IS NULL AND boq_value IS NULL) THEN NULL
-                    ELSE least(coalesce(contract_cap, boq_value), coalesce(boq_value, contract_cap)) END,
-    'received', CASE WHEN invalid THEN NULL ELSE received END,
+    'ordered', ordered_val,
+    'received', CASE WHEN invalid OR received IS NULL THEN NULL
+                     WHEN ordered_val IS NULL THEN received
+                     ELSE least(received, ordered_val) END,
     'already_paid', paid_total,
     'currency', coalesce(cur, cfg ->> 'default_currency'),
     'invalid', invalid);
@@ -378,38 +411,41 @@ BEGIN
 END $$;
 
 -- ------------------------------------------------------------ exceptions
--- Covers: an already-used exception for this invoice/amount/currency (an
--- idempotent recheck of the same payment), or an approved unexpired one.
-CREATE OR REPLACE FUNCTION public.payment_guard_exception_covers(
-  p_invoice uuid, p_amount numeric, p_currency text) RETURNS boolean
+-- Cover: the id of an approved, unexpired exception covering this invoice,
+-- amount and currency, or NULL. A used exception never covers anything
+-- again, at any amount, and an expired or disabled exception never covers.
+CREATE OR REPLACE FUNCTION public.payment_guard_exception_cover_id(
+  p_invoice uuid, p_amount numeric, p_currency text) RETURNS uuid
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb := public.payment_guard_settings();
+DECLARE cfg jsonb := public.payment_guard_settings(); v_id uuid;
 BEGIN
-  IF p_invoice IS NULL OR p_amount IS NULL OR p_amount <= 0 THEN RETURN false; END IF;
-  RETURN EXISTS (SELECT 1 FROM public.payment_guard_exceptions e
-                  WHERE e.invoice_entity_id = p_invoice AND e.currency = p_currency
-                    AND ((e.status = 'used' AND e.used_amount >= p_amount)
-                      OR ((cfg ->> 'exception_enabled')::boolean AND e.status = 'approved'
-                          AND e.expires_at > now() AND e.max_amount >= p_amount)));
+  IF p_invoice IS NULL OR p_amount IS NULL OR p_amount <= 0
+     OR NOT (cfg ->> 'exception_enabled')::boolean THEN
+    RETURN NULL;
+  END IF;
+  SELECT e.id INTO v_id FROM public.payment_guard_exceptions e
+   WHERE e.invoice_entity_id = p_invoice AND e.currency = p_currency
+     AND e.status = 'approved' AND e.expires_at > now()
+     AND e.max_amount >= p_amount
+   ORDER BY e.expires_at LIMIT 1;
+  RETURN v_id;
 END $$;
 
--- Consume exactly once: a used exception covering the same invoice, amount
--- and currency makes a recheck pass without consuming another exception.
+-- Consume strictly once: only an approved, unexpired exception is consumed,
+-- returning its id for the payment stamp. A used exception is never
+-- accepted again for any later payment or recheck, even at or below the
+-- used amount: a second WBS payment for the same IPC, and un-Paying then
+-- re-Paying an invoice, both need a newly dual-approved exception.
 CREATE OR REPLACE FUNCTION public.payment_guard_exception_consume(
-  p_invoice uuid, p_amount numeric, p_currency text) RETURNS boolean
+  p_invoice uuid, p_amount numeric, p_currency text) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE actor uuid := public.app_actor(); cfg jsonb := public.payment_guard_settings(); v_id uuid;
 BEGIN
   -- No actor requirement: the dual approvals are the control, and job/import
   -- writers consume in a job context. EXECUTE is definer-only (below), so an
   -- app session cannot burn an exception by calling this door directly.
-  IF p_amount IS NULL OR p_amount <= 0 THEN RETURN false; END IF;
-  IF EXISTS (SELECT 1 FROM public.payment_guard_exceptions e
-              WHERE e.invoice_entity_id = p_invoice AND e.status = 'used'
-                AND e.used_amount >= p_amount AND e.currency = p_currency) THEN
-    RETURN true;
-  END IF;
-  IF NOT (cfg ->> 'exception_enabled')::boolean THEN RETURN false; END IF;
+  IF p_amount IS NULL OR p_amount <= 0 THEN RETURN NULL; END IF;
+  IF NOT (cfg ->> 'exception_enabled')::boolean THEN RETURN NULL; END IF;
   UPDATE public.payment_guard_exceptions e
      SET status = 'used', used_at = now(), used_amount = p_amount, updated_at = now()
    WHERE e.id = (SELECT x.id FROM public.payment_guard_exceptions x
@@ -418,14 +454,14 @@ BEGIN
                     AND x.currency = p_currency
                   ORDER BY x.expires_at LIMIT 1 FOR UPDATE SKIP LOCKED)
   RETURNING e.id INTO v_id;
-  IF v_id IS NULL THEN RETURN false; END IF;
+  IF v_id IS NULL THEN RETURN NULL; END IF;
   INSERT INTO public.audit_log (action, entity_type, entity_id, actor_id, before, after, reason)
   VALUES ('payment_guard_exception_used', 'payment_guard_exception', v_id::text, actor,
           jsonb_build_object('status', 'approved'),
           jsonb_build_object('status', 'used', 'invoice_entity_id', p_invoice,
                              'amount', p_amount, 'currency', p_currency),
           'Dual-approved payment exception consumed for one invoice payment.');
-  RETURN true;
+  RETURN v_id;
 END $$;
 
 -- Request: signed-in actor, recorded reason, capped at the invoice claimed
@@ -617,25 +653,86 @@ BEGIN
 END $$;
 
 -- ------------------------------------------------------------ enforcement
--- Invoice Paid guard on every writer. Stamp-only and unrelated-field updates
--- do not recheck; approval state changes and relevant field changes do.
+-- Invoice guard on every writer. Approved and Paid invoices carry a stamp
+-- bound to every field the verdict read (claimed amount, currency, order,
+-- contract, acceptance, milestone, supplier, site and invoice state); any
+-- other invoice state clears the stamp, and a bound-field change outside
+-- Paid recomputes it, so a Paid -> Approved return can never checkout on a
+-- stale stamp. Paid is blocked unless the verdict passes or a dual-approved
+-- exception is consumed strictly once. The only recognition of a used
+-- exception is the continuous Paid event that consumed it: OLD and NEW are
+-- both Paid, every bound field is unchanged, and the stamp names that used
+-- exception at exactly this amount and currency (approval transitions and
+-- unrelated edits of that one payment; never a new payment).
 CREATE OR REPLACE FUNCTION public.payment_guard_invoice_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.payment_guard_settings();
   claimed numeric; claimed_cur text; canonical jsonb; verdict jsonb; pct numeric; k text;
+  inv_state text := coalesce(NEW.data ->> 'invoice_state', '');
+  bound_changed boolean := false; stamp_changed boolean := false;
+  exc_id uuid; exc_status text; stamp jsonb; previously_paid boolean;
 BEGIN
   IF public.app_is_seeding() THEN RETURN NEW; END IF;
-  IF coalesce(NEW.data ->> 'invoice_state', '') <> 'Paid' OR NEW.state = 'voided' THEN
+  previously_paid := coalesce(NEW.data ->> 'payment_guard_previously_paid', '') = 'true'
+    OR (TG_OP = 'UPDATE' AND (coalesce(OLD.data ->> 'payment_guard_previously_paid', '') = 'true'
+        OR coalesce(OLD.data ->> 'invoice_state', '') = 'Paid'));
+  IF NEW.state = 'voided' OR inv_state NOT IN ('Approved', 'Paid')
+     OR (inv_state = 'Approved' AND previously_paid) THEN
+    NEW.data := NEW.data - 'server_payable_amount' - 'server_payable_currency'
+      - 'payment_guard_status' - 'payment_guard_stamp_state'
+      - 'payment_guard_stamp_amount' - 'payment_guard_stamp_currency'
+      - 'payment_guard_stamp_order_id' - 'payment_guard_stamp_contract_id'
+      - 'payment_guard_stamp_acceptance_id' - 'payment_guard_stamp_milestone_code'
+      - 'payment_guard_stamp_milestone_pct' - 'payment_guard_stamp_supplier_id'
+      - 'payment_guard_stamp_site_id' - 'payment_guard_exception_id'
+      - 'payment_guard_stamp_exception_status';
+    IF previously_paid THEN
+      NEW.data := NEW.data || '{"payment_guard_previously_paid": true}'::jsonb;
+    END IF;
     RETURN NEW;
   END IF;
-  IF TG_OP = 'UPDATE' AND OLD.state IS NOT DISTINCT FROM NEW.state
-     AND OLD.site_id IS NOT DISTINCT FROM NEW.site_id THEN
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.site_id IS DISTINCT FROM NEW.site_id THEN bound_changed := true; END IF;
     FOREACH k IN ARRAY ARRAY['amount','currency','procurement_record_id','contract_id',
         'acceptance_record_id','milestone_code','payment_milestone_pct','invoice_state',
         'supplier_party_id'] LOOP
-      IF OLD.data -> k IS DISTINCT FROM NEW.data -> k THEN EXIT; END IF;
-      IF k = 'supplier_party_id' THEN RETURN NEW; END IF;
+      IF OLD.data -> k IS DISTINCT FROM NEW.data -> k THEN bound_changed := true; END IF;
     END LOOP;
+    FOREACH k IN ARRAY ARRAY['server_payable_amount','server_payable_currency',
+        'payment_guard_status','payment_guard_stamp_state','payment_guard_stamp_amount',
+        'payment_guard_stamp_currency','payment_guard_stamp_order_id',
+        'payment_guard_stamp_contract_id','payment_guard_stamp_acceptance_id',
+        'payment_guard_stamp_milestone_code','payment_guard_stamp_milestone_pct',
+        'payment_guard_stamp_supplier_id','payment_guard_stamp_site_id',
+        'payment_guard_exception_id','payment_guard_stamp_exception_status'] LOOP
+      IF OLD.data -> k IS DISTINCT FROM NEW.data -> k THEN stamp_changed := true; END IF;
+    END LOOP;
+    -- Unrelated edit of an Approved/Paid invoice: the bound stamp stands.
+    IF NOT bound_changed AND NOT stamp_changed
+       AND OLD.state IS NOT DISTINCT FROM NEW.state THEN
+      RETURN NEW;
+    END IF;
+    -- Continuous Paid event that consumed its exception: approval-state
+    -- transitions and stamp-only writes recognise that one payment by its
+    -- stamp; they never consume or reuse the exception for a new payment.
+    IF inv_state = 'Paid' AND coalesce(OLD.data ->> 'invoice_state', '') = 'Paid'
+       AND NOT bound_changed
+       AND coalesce(NEW.data ->> 'payment_guard_status', '') = 'exception'
+       AND coalesce(NEW.data ->> 'payment_guard_stamp_exception_status', '') = 'used'
+       AND coalesce(OLD.data ->> 'payment_guard_exception_id', '')
+           = coalesce(NEW.data ->> 'payment_guard_exception_id', '')
+       AND coalesce(NEW.data ->> 'payment_guard_exception_id', '')
+           ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       AND EXISTS (SELECT 1 FROM public.payment_guard_exceptions e
+                    WHERE e.id = (NEW.data ->> 'payment_guard_exception_id')::uuid
+                      AND e.invoice_entity_id = NEW.entity_id AND e.status = 'used'
+                      AND e.used_amount = CASE
+                            WHEN coalesce(NEW.data ->> 'amount', '') ~ '^[0-9]+([.][0-9]+)?$'
+                            THEN (NEW.data ->> 'amount')::numeric END
+                      AND e.currency = coalesce(nullif(NEW.data ->> 'currency', ''),
+                                                NEW.data ->> 'server_payable_currency')) THEN
+      RETURN NEW;
+    END IF;
   END IF;
   claimed := CASE WHEN coalesce(NEW.data ->> 'amount', '') ~ '^[0-9]+([.][0-9]+)?$'
                   THEN (NEW.data ->> 'amount')::numeric END;
@@ -646,28 +743,58 @@ BEGIN
                AND coalesce(NEW.data ->> 'payment_milestone_pct', '') ~ '^[0-9]+([.][0-9]+)?$'
               THEN (NEW.data ->> 'payment_milestone_pct')::numeric END;
   verdict := public.payment_guard_verdict(claimed, claimed_cur, canonical, pct);
-  NEW.data := NEW.data || jsonb_build_object(
+  exc_id := NULL; exc_status := NULL;
+  IF inv_state = 'Paid' AND (cfg ->> 'block_payment')::boolean
+     AND NOT (verdict ->> 'ok')::boolean
+     AND NOT (NOT (cfg ->> 'require_order_or_contract')::boolean
+              AND verdict ->> 'code' = 'no_canonical_record') THEN
+    exc_id := public.payment_guard_exception_consume(
+      NEW.entity_id, claimed, coalesce(claimed_cur, canonical ->> 'currency'));
+    IF exc_id IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+        jsonb_build_array(public.reg_err_item('/data/amount', 'payment_blocked',
+          'Payment blocked (' || (verdict ->> 'code') || '): the server-recalculated payable is '
+          || coalesce(verdict ->> 'payable', 'none') || ' ' || (canonical ->> 'currency')
+          || ', the claimed amount is ' || coalesce(claimed::text, 'missing')
+          || '. Link a valid order or contract with a receipt, correct the amount, or obtain a dual-approved exception with a recorded reason.'))));
+    END IF;
+    exc_status := 'used';
+  ELSIF NOT (verdict ->> 'ok')::boolean AND claimed IS NOT NULL THEN
+    -- Approved (or blocking off): stamp the covering approved exception
+    -- without consuming it; consumption happens only at the Paid save.
+    exc_id := public.payment_guard_exception_cover_id(
+      NEW.entity_id, claimed, coalesce(claimed_cur, canonical ->> 'currency'));
+    IF exc_id IS NOT NULL THEN exc_status := 'approved'; END IF;
+  END IF;
+  stamp := jsonb_strip_nulls(jsonb_build_object(
     'server_payable_amount', (verdict ->> 'payable')::numeric,
     'server_payable_currency', canonical ->> 'currency',
-    'payment_guard_status', verdict ->> 'code');
-  IF NOT (cfg ->> 'block_payment')::boolean OR (verdict ->> 'ok')::boolean THEN
-    RETURN NEW;
-  END IF;
-  IF NOT (cfg ->> 'require_order_or_contract')::boolean
-     AND verdict ->> 'code' = 'no_canonical_record' THEN
-    RETURN NEW;
-  END IF;
-  IF public.payment_guard_exception_consume(
-       NEW.entity_id, claimed, coalesce(claimed_cur, canonical ->> 'currency')) THEN
-    NEW.data := jsonb_set(NEW.data, '{payment_guard_status}', '"exception"'::jsonb);
-    RETURN NEW;
-  END IF;
-  PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
-    jsonb_build_array(public.reg_err_item('/data/amount', 'payment_blocked',
-      'Payment blocked (' || (verdict ->> 'code') || '): the server-recalculated payable is '
-      || coalesce(verdict ->> 'payable', 'none') || ' ' || (canonical ->> 'currency')
-      || ', the claimed amount is ' || coalesce(claimed::text, 'missing')
-      || '. Link a valid order or contract with a receipt, correct the amount, or obtain a dual-approved exception with a recorded reason.'))));
+    'payment_guard_status', CASE WHEN exc_id IS NOT NULL THEN 'exception'
+                                 ELSE verdict ->> 'code' END,
+    'payment_guard_stamp_state', inv_state,
+    'payment_guard_stamp_amount', claimed,
+    'payment_guard_stamp_currency', coalesce(claimed_cur, canonical ->> 'currency'),
+    'payment_guard_stamp_order_id', nullif(btrim(coalesce(NEW.data ->> 'procurement_record_id', '')), ''),
+    'payment_guard_stamp_contract_id', nullif(btrim(coalesce(NEW.data ->> 'contract_id', '')), ''),
+    'payment_guard_stamp_acceptance_id', nullif(btrim(coalesce(NEW.data ->> 'acceptance_record_id', '')), ''),
+    'payment_guard_stamp_milestone_code', nullif(btrim(coalesce(NEW.data ->> 'milestone_code', '')), ''),
+    'payment_guard_stamp_milestone_pct', CASE
+      WHEN coalesce(NEW.data ->> 'payment_milestone_pct', '') ~ '^[0-9]+([.][0-9]+)?$'
+      THEN (NEW.data ->> 'payment_milestone_pct')::numeric END,
+    'payment_guard_stamp_supplier_id', nullif(btrim(coalesce(NEW.data ->> 'supplier_party_id', '')), ''),
+    'payment_guard_stamp_site_id', NEW.site_id::text,
+    'payment_guard_exception_id', exc_id::text,
+    'payment_guard_stamp_exception_status', exc_status,
+    'payment_guard_previously_paid', CASE WHEN inv_state = 'Paid' OR previously_paid
+                                          THEN true END));
+  NEW.data := (NEW.data - 'server_payable_amount' - 'server_payable_currency'
+    - 'payment_guard_status' - 'payment_guard_stamp_state'
+    - 'payment_guard_stamp_amount' - 'payment_guard_stamp_currency'
+    - 'payment_guard_stamp_order_id' - 'payment_guard_stamp_contract_id'
+    - 'payment_guard_stamp_acceptance_id' - 'payment_guard_stamp_milestone_code'
+    - 'payment_guard_stamp_milestone_pct' - 'payment_guard_stamp_supplier_id'
+    - 'payment_guard_stamp_site_id' - 'payment_guard_exception_id'
+    - 'payment_guard_stamp_exception_status') || stamp;
   RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS payment_guard_invoice_guard ON public.register_records;
@@ -728,8 +855,10 @@ BEGIN
   verdict := public.payment_guard_verdict(
     NEW.payment_amount, NEW.payment_currency, canonical, pct);
   IF (verdict ->> 'ok')::boolean THEN RETURN NEW; END IF;
+  -- Strictly once: a used exception never pays a second WBS node for the
+  -- same IPC, nor this node again after it leaves paid/closed.
   IF public.payment_guard_exception_consume(ipc.entity_id, NEW.payment_amount,
-       coalesce(NEW.payment_currency, canonical ->> 'currency')) THEN
+       coalesce(NEW.payment_currency, canonical ->> 'currency')) IS NOT NULL THEN
     RETURN NEW;
   END IF;
   PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
@@ -751,7 +880,7 @@ BEGIN
     'payment_guard_settings()',
     'payment_guard_canonical(uuid,uuid,jsonb,uuid)',
     'payment_guard_verdict(numeric,text,jsonb,numeric)',
-    'payment_guard_exception_covers(uuid,numeric,text)',
+    'payment_guard_exception_cover_id(uuid,numeric,text)',
     'payment_guard_exception_consume(uuid,numeric,text)',
     'payment_guard_exception_request(uuid,numeric,text,text)',
     'payment_guard_exception_approve(uuid,text)',
@@ -761,7 +890,7 @@ BEGIN
     'payment_guard_invoice_guard()',
     'payment_guard_wbs_guard()'] LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
-    IF f IN ('payment_guard_settings()', 'payment_guard_exception_covers(uuid,numeric,text)',
+    IF f IN ('payment_guard_settings()', 'payment_guard_exception_cover_id(uuid,numeric,text)',
              'payment_guard_exception_request(uuid,numeric,text,text)',
              'payment_guard_exception_approve(uuid,text)',
              'payment_guard_exception_revoke(uuid,text)',

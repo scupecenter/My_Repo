@@ -75,24 +75,24 @@ async function mkPo(over: { site?: string; state?: string; currency?: string; or
   return po.entityId;
 }
 
-async function mkBoq(poEntity: string, qty: number, price: number, state = 'approved'): Promise<void> {
+async function mkBoq(poEntity: string, qty: number, price: number, state = 'approved', currency = 'LYD'): Promise<void> {
   await mkRec('contract_boq', {
     contract_ref: `PG-BOQ-${uniq()}`, description: 'Payment guard BOQ line',
     contract_qty: qty, unit_price: price, procurement_record_id: poEntity,
-    warehouse_item_id: itemId, currency: 'LYD',
+    warehouse_item_id: itemId, currency,
   }, { site: null, state });
 }
 
 async function mkReceipt(poEntity: string, qty: number): Promise<string> {
-  const wh = await mkRec('warehouse', { procurement_record_id: poEntity }, { recordType: 'pl' });
+  const wh = await mkRec('warehouse', { procurement_order_id: poEntity }, { recordType: 'pl' });
   const region = (await db.query('SELECT region_id FROM sites WHERE id = $1', [siteId])).rows[0].region_id;
   const mv = await db.query(
-    `INSERT INTO wh_movements (entity_id, record_id, record_type, kind, status, site_id, region_id, is_global, created_by, posted_at)
-     VALUES ($1, $2, 'pl', 'receipt', 'posted', $3, $4, false, $5, now()) RETURNING id`,
+    `INSERT INTO wh_movements (entity_id, record_id, record_type, kind, status, site_id, region_id, created_by, posted_at)
+     VALUES ($1, $2, 'pl', 'receipt', 'posted', $3, $4, $5, now()) RETURNING id`,
     [wh.entityId, wh.id, siteId, region, requester.user.id]);
   await db.query(
-    'INSERT INTO wh_movement_lines (movement_id, item_id, qty) VALUES ($1, $2, $3)',
-    [mv.rows[0].id, itemId, qty]);
+    'INSERT INTO wh_movement_lines (movement_id, item_id, qty, qty_approved, condition, sort_order) VALUES ($1, $2, $3, $3, $4, 0)',
+    [mv.rows[0].id, itemId, qty, 'Good']);
   return mv.rows[0].id as string;
 }
 
@@ -166,10 +166,11 @@ describe('payment guard settings (SEC-VIDEO14-P4)', () => {
     }, { 'If-Match': `"${got.body.version}"` });
     expect(denied.status).toBe(403);
     const reg = await db.query(
-      `SELECT key, owner_door, screen, schema, required_keys FROM settings_registry WHERE key = 'finance.payment_guard'`);
+      `SELECT key, owner_door, screen, schema, validation FROM settings_registry WHERE key = 'finance.payment_guard'`);
     expect(reg.rows[0]).toMatchObject({ owner_door: 'admin_save_setting', screen: '/admin/settings/finance-hub' });
     expect(Object.keys(reg.rows[0].schema.properties)).toContain('exception_approver_module');
-    expect(reg.rows[0].required_keys).toContain('block_payment');
+    expect(reg.rows[0].validation.required_keys).toContain('block_payment');
+    expect(reg.rows[0].schema.required).toContain('block_payment');
   });
 
   it('the generic settings-engine save cannot bypass the dedicated validation', async () => {
@@ -192,19 +193,19 @@ describe('payment guard settings (SEC-VIDEO14-P4)', () => {
     const got = await requester.api.call('get', '/finance-hub/payment-guard/settings');
     const put = await requester.api.call('put', '/finance-hub/payment-guard/settings', {
       reason: 'raise tolerance for the preview test',
-      settings: { ...got.body.settings, match_tolerance_pct: 9 },
+      settings: { ...got.body.settings, tolerance_pct: 9 },
     }, { 'If-Match': `"${got.body.version}"` });
     expect(put.status).toBe(200);
     const preview = await requester.api.call('get', '/finance-hub/payment-guard/settings/restore-preview');
     expect(preview.status).toBe(200);
     expect(preview.body.changed).toBe(true);
-    expect(preview.body.current.match_tolerance_pct).toBe(9);
-    expect(preview.body.default.match_tolerance_pct).toBe(0);
+    expect(preview.body.current.tolerance_pct).toBe(9);
+    expect(preview.body.default.tolerance_pct).toBe(0);
     const cur = await requester.api.call('get', '/finance-hub/payment-guard/settings');
     const restore = await requester.api.call('post', '/finance-hub/payment-guard/settings/restore-defaults',
       { reason: 'back to secure defaults' }, { 'If-Match': `"${cur.body.version}"` });
     expect(restore.status).toBe(200);
-    expect(restore.body.settings.match_tolerance_pct).toBe(0);
+    expect(restore.body.settings.tolerance_pct).toBe(0);
     expect(restore.body.settings.block_payment).toBe(true);
   });
 });
@@ -292,7 +293,7 @@ describe('payment guard canonical payable (SEC-VIDEO14-P4)', () => {
 
   it('currency is checked on the PO-only path too', async () => {
     const po = await mkPo({ currency: 'USD' });
-    await mkBoq(po, 10, 100);
+    await mkBoq(po, 10, 100, 'approved', 'USD');
     await mkReceipt(po, 10);
     const wrong = await createInvoice(100, { procurement_record_id: po, currency: 'EUR' });
     expect(wrong.status).toBe(201);
@@ -330,9 +331,9 @@ describe('payment guard canonical payable (SEC-VIDEO14-P4)', () => {
     expect(created.status).toBe(201);
     await expect(db.query(
       `UPDATE register_records SET data = data || '{"invoice_state":"Paid"}'::jsonb WHERE entity_id = $1`,
-      [created.body.entity_id])).rejects.toThrow(/payment_guard/);
+      [created.body.entity_id])).rejects.toThrow(/payment_blocked|payment_guard/);
     await expect(mkRec('invoices', invoice(`PG-DIRECT-${uniq()}`, 100, 'Paid')))
-      .rejects.toThrow(/payment_guard/);
+      .rejects.toThrow(/payment_blocked|payment_guard/);
   });
 
   it('an approval transition rechecks the payable', async () => {
@@ -463,19 +464,145 @@ describe('payment guard WBS (SEC-VIDEO14-P4)', () => {
     const node = await db.query(
       `INSERT INTO pmo_wbs_nodes (site_id, code, name, duration_days, status, created_by, updated_by,
          payment_milestone, milestone_code, payment_amount, payment_currency, payment_status,
-         procurement_record_id, invoice_entity_id)
+         po_record_id, ipc_record_id, payment_approved_by, payment_approved_at)
        VALUES ($1, $2, 'Payment guard milestone', 10, 'active', $3, $3,
-         true, 'M1', 600, 'LYD', 'pending', $4, $5) RETURNING id`,
+         true, 'M1', 600, 'LYD', 'draft', $4, $5, $3, now()) RETURNING id`,
       [siteId, `PG${uniq().replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}`, requester.user.id, po, ipc.entityId]);
     const nodeId = node.rows[0].id as string;
     await expect(db.query(
-      `UPDATE pmo_wbs_nodes SET payment_status = 'paid' WHERE id = $1`, [nodeId]))
-      .rejects.toThrow(/payment_guard/);
+      `UPDATE pmo_wbs_nodes SET payment_status = 'paid', payment_paid_at = now() WHERE id = $1`, [nodeId]))
+      .rejects.toThrow(/payment_blocked|payment_guard/);
     await db.query('UPDATE pmo_wbs_nodes SET payment_amount = 500 WHERE id = $1', [nodeId]);
     const paid = await db.query(
-      `UPDATE pmo_wbs_nodes SET payment_status = 'paid' WHERE id = $1 RETURNING server_payable_amount, payment_guard_status`,
+      `UPDATE pmo_wbs_nodes SET payment_status = 'paid', payment_paid_at = now()
+        WHERE id = $1 RETURNING payment_status, payment_amount, po_record_id, ipc_record_id`,
       [nodeId]);
-    expect(Number(paid.rows[0].server_payable_amount)).toBe(500);
-    expect(paid.rows[0].payment_guard_status).toBe('ok');
+    expect(paid.rows[0].payment_status).toBe('paid');
+    expect(Number(paid.rows[0].payment_amount)).toBe(500);
+    expect(paid.rows[0].po_record_id).toBe(po);
+    expect(paid.rows[0].ipc_record_id).toBe(ipc.entityId);
+  });
+
+  it('a second WBS payment for the same IPC never reuses a used exception', async () => {
+    const po = await mkPo();
+    await mkBoq(po, 10, 100);
+    await mkReceipt(po, 10);
+    const ipc = await mkRec('invoices', invoice(`PG-IPC2-${uniq()}`, 1000, 'Approved', {
+      procurement_record_id: po, milestone_code: 'M1', payment_milestone_pct: 50,
+    }));
+    const mkNode = async (): Promise<string> => {
+      const node = await db.query(
+        `INSERT INTO pmo_wbs_nodes (site_id, code, name, duration_days, status, created_by, updated_by,
+           payment_milestone, milestone_code, payment_amount, payment_currency, payment_status,
+           po_record_id, ipc_record_id, payment_approved_by, payment_approved_at)
+         VALUES ($1, $2, 'Payment guard milestone', 10, 'active', $3, $3,
+           true, 'M1', 600, 'LYD', 'draft', $4, $5, $3, now()) RETURNING id`,
+        [siteId, `PG${uniq().replace(/[^A-Za-z0-9]/g, '').slice(0, 20)}`,
+         requester.user.id, po, ipc.entityId]);
+      return node.rows[0].id as string;
+    };
+    const first = await mkNode();
+    await expect(db.query(
+      `UPDATE pmo_wbs_nodes SET payment_status = 'paid', payment_paid_at = now() WHERE id = $1`,
+      [first])).rejects.toThrow(/payment_blocked|payment_guard/);
+    const excId = await dualApprovedException(ipc.entityId, 600);
+    await db.query(
+      `UPDATE pmo_wbs_nodes SET payment_status = 'paid', payment_paid_at = now() WHERE id = $1`,
+      [first]);
+    const used = await db.query(
+      'SELECT status, used_amount FROM payment_guard_exceptions WHERE id = $1', [excId]);
+    expect(used.rows[0].status).toBe('used');
+    expect(Number(used.rows[0].used_amount)).toBe(600);
+    const second = await mkNode();
+    await expect(db.query(
+      `UPDATE pmo_wbs_nodes SET payment_status = 'paid', payment_paid_at = now() WHERE id = $1`,
+      [second])).rejects.toThrow(/payment_blocked|payment_guard/);
+    await db.query('UPDATE pmo_wbs_nodes SET payment_amount = 500 WHERE id = $1', [second]);
+    await expect(db.query(
+      `UPDATE pmo_wbs_nodes SET payment_status = 'paid', payment_paid_at = now() WHERE id = $1`,
+      [second])).rejects.toThrow(/payment_blocked|payment_guard/);
+  });
+});
+
+describe('payment guard strict single use and stamp freshness (SEC-VIDEO14-P4)', () => {
+  const current = async (entityId: string) => {
+    const r = await db.query(
+      'SELECT id, version, data FROM register_records WHERE entity_id = $1 AND is_current',
+      [entityId]);
+    return r.rows[0] as { id: string; version: number; data: Record<string, unknown> };
+  };
+
+  it('un-Paying then re-Paying never reuses the used exception, even for less', async () => {
+    const created = await createInvoice(100);
+    expect(created.status).toBe(201);
+    await dualApprovedException(created.body.entity_id, 100);
+    expect((await patch(requester.api, 'invoices', created.body.id, created.body.version,
+      { data: { invoice_state: 'Paid' } })).status).toBe(200);
+    let cur = await current(created.body.entity_id);
+    expect(cur.data.payment_guard_status).toBe('exception');
+    expect(cur.data.payment_guard_stamp_exception_status).toBe('used');
+    expect(cur.data.payment_guard_previously_paid).toBe(true);
+    expect((await patch(requester.api, 'invoices', cur.id, cur.version,
+      { data: { invoice_state: 'Approved' } })).status).toBe(200);
+    cur = await current(created.body.entity_id);
+    expect(cur.data.server_payable_amount).toBeUndefined();
+    expect(cur.data.payment_guard_status).toBeUndefined();
+    expect(cur.data.payment_guard_previously_paid).toBe(true);
+    expect((await patch(requester.api, 'invoices', cur.id, cur.version,
+      { data: { invoice_state: 'Paid' } })).status).toBe(422);
+    cur = await current(created.body.entity_id);
+    expect((await patch(requester.api, 'invoices', cur.id, cur.version,
+      { data: { amount: 90, invoice_state: 'Paid' } })).status).toBe(422);
+  });
+
+  it('acceptance is never added on top of the warehouse received value', async () => {
+    const po = await mkPo();
+    await mkBoq(po, 10, 100);
+    await mkReceipt(po, 5);
+    const acc = await mkRec('acceptance_tests', {
+      result: 'Pass', procurement_record_id: po, accepted_amount: 500, currency: 'LYD',
+    });
+    const over = await createInvoice(600, {
+      procurement_record_id: po, acceptance_record_id: acc.entityId,
+    });
+    expect(over.status).toBe(201);
+    expect((await patch(requester.api, 'invoices', over.body.id, over.body.version,
+      { data: { invoice_state: 'Paid' } })).status).toBe(422);
+    const exact = await createInvoice(500, {
+      procurement_record_id: po, acceptance_record_id: acc.entityId,
+    });
+    expect((await patch(requester.api, 'invoices', exact.body.id, exact.body.version,
+      { data: { invoice_state: 'Paid' } })).status).toBe(200);
+  });
+
+  it('the Approved stamp is bound, recomputed on change, and cleared after Paid', async () => {
+    const po = await mkPo();
+    await mkBoq(po, 10, 100);
+    await mkReceipt(po, 10);
+    const created = await createInvoice(500, { procurement_record_id: po }, requester, 'Approved');
+    expect(created.status).toBe(201);
+    let cur = await current(created.body.entity_id);
+    expect(cur.data.payment_guard_status).toBe('ok');
+    expect(cur.data.payment_guard_stamp_state).toBe('Approved');
+    expect(Number(cur.data.payment_guard_stamp_amount)).toBe(500);
+    expect(cur.data.payment_guard_stamp_order_id).toBe(po);
+    expect(cur.data.payment_guard_previously_paid).toBeUndefined();
+    expect((await patch(requester.api, 'invoices', cur.id, cur.version,
+      { data: { amount: 1001 } })).status).toBe(200);
+    cur = await current(created.body.entity_id);
+    expect(cur.data.payment_guard_status).toBe('amount_over_payable');
+    expect(Number(cur.data.payment_guard_stamp_amount)).toBe(1001);
+    expect((await patch(requester.api, 'invoices', cur.id, cur.version,
+      { data: { amount: 500, invoice_state: 'Paid' } })).status).toBe(200);
+    cur = await current(created.body.entity_id);
+    expect(cur.data.payment_guard_stamp_state).toBe('Paid');
+    expect(cur.data.payment_guard_previously_paid).toBe(true);
+    expect((await patch(requester.api, 'invoices', cur.id, cur.version,
+      { data: { invoice_state: 'Approved' } })).status).toBe(200);
+    cur = await current(created.body.entity_id);
+    expect(cur.data.server_payable_amount).toBeUndefined();
+    expect(cur.data.payment_guard_status).toBeUndefined();
+    expect(cur.data.payment_guard_stamp_state).toBeUndefined();
+    expect(cur.data.payment_guard_previously_paid).toBe(true);
   });
 });

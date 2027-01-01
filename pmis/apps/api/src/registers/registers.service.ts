@@ -238,14 +238,14 @@ export class RegistersService {
     private readonly finance: FinanceControlsService,
   ) {}
 
-  /** GR-7: an invoice saved as Paid is refused while the payment guard (on by default) finds the claimed amount over the server-recalculated payable (the save is rolled back with the request). */
+  /** GR-7: an invoice saved as Paid is refused while the payment guard (on by default) finds the claimed amount over the server-recalculated payable (the save is rolled back with the request); an Approved invoice is stamped with that payable, bound to the fields the verdict read, for checkout. */
   private async paymentGuard(key: string, rec: Record<string, unknown>): Promise<void> {
     if (key !== 'invoices') return;
     // 999997: a payment-milestone/IPC tranche is validated and emitted to the Outbox
     // while its Settings switch is on (off: inert); a refusal rolls the save back.
     await this.finance.assertPaymentMilestoneLink(rec);
     const d = (rec.data ?? {}) as Record<string, unknown>;
-    if (d.invoice_state !== 'Paid') return;
+    if (d.invoice_state !== 'Paid' && d.invoice_state !== 'Approved') return;
     await this.finance.assertPaymentAllowed(rec);
   }
 
