@@ -47,7 +47,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const tick = () => void this.reconcileSmpp().catch(() => undefined);
+    const tick = () => void this.reconcileSmpp().catch((err) => { console.warn('inbound-messaging.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     tick();
     this.timer = setInterval(tick, 60_000);
     this.timer.unref();
@@ -55,7 +55,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
 
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
-    await this.smpp?.unbind().catch(() => undefined);
+    await this.smpp?.unbind().catch((err) => { console.warn('inbound-messaging.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     this.smpp = null;
   }
 
@@ -327,7 +327,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
         ${JSON.stringify(next)}::jsonb, ${envelope}::text,
         ${vault?.activeKeyId ?? null}::text, ${clearSecrets}::boolean,
         ${reason}::text) AS j`);
-    void this.reconcileSmpp().catch(() => undefined);
+    void this.reconcileSmpp().catch((err) => { console.warn('inbound-messaging.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     const saved = inboundConfig(r[0]?.j);
     const after = await this.secretState();
     const hasAfter = this.hasSecret(after.values);
@@ -350,11 +350,11 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     if (before.telegram_bot_token) {
       await this.pinnedGet(
         `https://api.telegram.org/bot${before.telegram_bot_token}/deleteWebhook`, {},
-      ).catch(() => undefined);
+      ).catch((err) => { console.warn('inbound-messaging.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     }
     const r = await this.calls.rows<{ j: unknown }>(Prisma.sql`
       SELECT inbound_wipe(${reason}::text) AS j`);
-    await this.smpp?.unbind().catch(() => undefined);
+    await this.smpp?.unbind().catch((err) => { console.warn('inbound-messaging.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     this.smpp = null;
     this.smppFingerprint = "";
     return r[0]?.j;
@@ -444,7 +444,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
       } catch (e) {
         checks.smpp = { state: "failed", detail: e instanceof Error ? e.message : "SMPP bind failed" };
       } finally {
-        await client.unbind().catch(() => undefined);
+        await client.unbind().catch((err) => { console.warn('inbound-messaging.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
       }
     } else {
       checks.smpp = { state: "not_configured", detail: "SMPP host, system id or sealed password missing" };
@@ -492,7 +492,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
     const wanted = cfg.enabled && this.testMatches(cfg, state.digests)
       && Boolean(cfg.smpp_host && cfg.smpp_system_id && secrets.smpp_password);
     if (!wanted) {
-      if (this.smpp) await this.smpp.unbind().catch(() => undefined);
+      if (this.smpp) await this.smpp.unbind().catch((err) => { console.warn('inbound-messaging.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
       this.smpp = null;
       this.smppFingerprint = "";
       return;
@@ -504,7 +504,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
         await this.smpp.enquireLink();
         return;
       } catch {
-        await this.smpp.unbind().catch(() => undefined);
+        await this.smpp.unbind().catch((err) => { console.warn('inbound-messaging.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
         this.smpp = null;
         this.smppFingerprint = "";
         this.log.warn("SMPP enquire_link failed; will rebind on the next tick");
@@ -512,7 +512,7 @@ export class InboundMessagingService implements OnApplicationBootstrap, OnModule
       }
     }
     if (Date.now() < this.smppNextAt && this.smppFingerprint === fingerprint) return;
-    if (this.smpp) await this.smpp.unbind().catch(() => undefined);
+    if (this.smpp) await this.smpp.unbind().catch((err) => { console.warn('inbound-messaging.service.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
     const client = new SmppClient({
       host: cfg.smpp_host!, port: cfg.smpp_port, tls: cfg.smpp_tls,
       systemId: cfg.smpp_system_id!, password: secrets.smpp_password!,
