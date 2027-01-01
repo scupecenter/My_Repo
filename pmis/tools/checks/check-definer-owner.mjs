@@ -61,6 +61,10 @@ function main() {
     console.error(`definer owner: writing definer(s) with no caller check: ${missing.join(', ')} (ARC-19)`);
     process.exit(1);
   }
+  const publicExec = Number(q('SELECT public.definer_public_execute_count()'));
+  if (publicExec !== 0) { console.error(`definer owner: ${publicExec} PUBLIC-executable SECURITY DEFINER function(s) (CORE-15)`); process.exit(1); }
+  const kindMissing = q('SELECT public.definer_caller_kind_missing()').split('\n').filter(Boolean);
+  if (kindMissing.length) { console.error(`definer owner: wrapped function(s) without declared caller kind: ${kindMissing.join(', ')} (CORE-15)`); process.exit(1); }
   console.log('definer owner ok');
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
