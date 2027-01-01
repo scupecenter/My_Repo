@@ -1346,7 +1346,14 @@ export class ConnectMobileService {
     if (classifyBuildToken(token) !== 'fine_grained_pat') {
       throw new ProblemException(422, 'validation_failed', { detail: 'The stored build token is not a fine-grained personal access token. Replace it with a github_pat_ token scoped to this repository with Actions read/write only.' });
     }
-    const serverUrl = String(cfg.server_url ?? '').replace(/\/$/, '');
+    // Row 69: the workflow resolves its server origin from the server_url
+    // dispatch input first (repository variables are only a fallback), so the
+    // dispatch must carry it: the build settings value, else system.public_url.
+    let serverUrl = String(cfg.server_url ?? '').replace(/\/$/, '');
+    if (!serverUrl) {
+      const pub = await this.call<Record<string, unknown>>(Prisma.sql`SELECT system_public_url_json() AS r`);
+      serverUrl = String(pub.public_url ?? '').replace(/\/$/, '');
+    }
     if (!/^https:\/\/[^/\s]+$/.test(serverUrl)) {
       throw new ProblemException(422, 'validation_failed', { detail: 'Enter the public server address (https) the build runner reaches this system at.' });
     }
@@ -1360,9 +1367,11 @@ export class ConnectMobileService {
         {
           method: 'POST',
           headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'content-type': 'application/json' },
-          // INT-09: the one-time token + runner OIDC exchange returns the sealed inventory
-          // (which carries server_url); no repository variable/allowlist is needed.
-          body: JSON.stringify({ ref: String(cfg.ref || 'main'), inputs: { build_token: oneTime, ...(b.platform === 'ios' && cfg.ios_runner_label ? { runner_label: String(cfg.ios_runner_label) } : {}) } }),
+          // Row 69: server_url is passed explicitly so the workflow bakes the
+          // entered public origin into the build (its allowlist step still
+          // fails closed); the one-time token + runner OIDC exchange returns
+          // the sealed inventory as before.
+          body: JSON.stringify({ ref: String(cfg.ref || 'main'), inputs: { build_token: oneTime, server_url: serverUrl, ...(b.platform === 'ios' && cfg.ios_runner_label ? { runner_label: String(cfg.ios_runner_label) } : {}) } }),
           signal: AbortSignal.timeout(20_000),
         });
       if (!res.ok) throw new Error(`dispatch refused (${res.status})`);
@@ -1372,7 +1381,7 @@ export class ConnectMobileService {
         detail: `The build could not be started: ${e instanceof Error ? e.message : 'the build service did not answer'}. Check the repository, workflow, ref and token, then test the build connection.`,
       });
     }
-    return { platform: b.platform, dispatched: true, workflow, ref: String(cfg.ref || 'main') };
+    return { platform: b.platform, dispatched: true, workflow, ref: String(cfg.ref || 'main'), server_url: serverUrl };
   }
 
   /**

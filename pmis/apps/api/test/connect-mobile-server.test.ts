@@ -739,8 +739,10 @@ describe('connect mobile server (9732)', () => {
     expect(disp.body).toMatchObject({ platform: 'android', dispatched: true });
     const oneTime = dispatched.inputs?.build_token ?? '';
     expect(oneTime.length).toBeGreaterThan(20);
-    // INT-09: server_url is not a dispatch input; the sealed inventory carries it.
-    expect(dispatched.inputs?.server_url).toBeUndefined();
+    // Row 69: server_url IS a dispatch input (the entered public origin), so
+    // the workflow bakes it into the build instead of falling back to vars.
+    expect(dispatched.inputs?.server_url).toBe('https://pmis.example.com');
+    expect(disp.body).toMatchObject({ server_url: 'https://pmis.example.com' });
     // The one-time token alone proves nothing (it is a visible dispatch input): the runner
     // must also prove itself with a GitHub OIDC identity matching the entered build
     // configuration. Every refusal below leaves the token unconsumed for the real runner.

@@ -238,7 +238,7 @@ import { ChangeLogService } from './dashboard/change-log.service';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { SlackService } from './integrations/slack.service';
 import { M365FilesService } from './integrations/m365-files.service'; // 99966 sharepoint/onedrive (own line)
-import { IntegrationOAuthCallbackController } from './integrations/framework/integration-framework.controller'; // 9991 (own line)
+import { IntegrationOAuthCallbackController, PaymentsController } from './integrations/framework/integration-framework.controller'; // 9991 (own line)
 import { IntegrationFrameworkService } from './integrations/framework/integration-framework.service'; // 9991 (own line)
 import { GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
@@ -653,7 +653,7 @@ GuestAccessController,
       ZoomWebhookController, // zoom (own line)
       GoogleMeetWebhookController, // google meet oauth (99979)
       // google_meet 99989 (own line)
-      IntegrationOAuthCallbackController, // 9991 (own line)
+      IntegrationOAuthCallbackController, PaymentsController, // 9991 (own line)
       FeedbackController, // 12702 (own line)
       // 0.15.474 (own line)
       // 0.15.1190 (own line)

@@ -11,10 +11,11 @@ const SMS_DEFAULT_TEMPLATE = "{title}\n{link}";
 export const SMS_LIMIT = 480;
 const SAMPLE = { title: "Task T-102 assigned", event: "task_assigned", link: "https://pmis.example/tasks/T-102", at: "2026-12-04 09:30" };
 const EVENTS = ["task_assigned", "task_rejected", "reassigned", "assignment_request", "followed_change", "site_draft_assigned", "site_draft_approved", "site_draft_returned", "absence_alert", "import_batch", "record_created", "record_status_changed", "record_approved", "record_deleted"];
-const KEY_HINT: Record<string, "key_hint_default" | "key_hint_twilio" | "key_hint_vonage"> = {
+const KEY_HINT: Record<string, "key_hint_default" | "key_hint_twilio" | "key_hint_vonage" | "key_hint_local_http"> = {
   default: "key_hint_default",
   twilio: "key_hint_twilio",
   vonage: "key_hint_vonage",
+  local_http: "key_hint_local_http",
 };
 
 const parseBackoff = (v: string): number[] => v.split(",").map((x) => Number(x.trim())).filter((x) => Number.isFinite(x) && x > 0);
@@ -52,6 +53,10 @@ export function SmsChannelCard() {
   const [tplDefault, setTplDefault] = useState("");
   const [tplKinds, setTplKinds] = useState<Record<string, string>>({});
   const [addKind, setAddKind] = useState("");
+  const [localEndpoint, setLocalEndpoint] = useState("");
+  const [localHost, setLocalHost] = useState("");
+  const [localPort, setLocalPort] = useState("");
+  const [localAuth, setLocalAuth] = useState<"bearer" | "basic">("bearer");
   const [testId, setTestId] = useState<string | null>(null);
   const [requeueId, setRequeueId] = useState<string | null>(null);
 
@@ -82,6 +87,11 @@ export function SmsChannelCard() {
     setTplDefault(c.templates.default ?? "");
     setTplKinds(Object.fromEntries(Object.entries(c.templates).filter(([k]) => k !== "default")));
     setAddKind("");
+    const lg = c.definition?.local_gateway;
+    setLocalEndpoint(lg?.endpoint ?? "");
+    setLocalHost(lg?.allowlist?.[0]?.host ?? "");
+    setLocalPort(lg?.allowlist?.[0] ? String(lg.allowlist[0].port) : "");
+    setLocalAuth(lg?.auth ?? "bearer");
   };
   const close = () => setRow(null);
   const keyAfter = row ? (clearKey ? !!secret : row.has_key || !!secret) : false;
@@ -165,6 +175,9 @@ export function SmsChannelCard() {
                   max_attempts: attemptsN,
                   backoff_minutes: backoffN,
                   version: row.version,
+                  ...(provider === "local_http"
+                    ? { local_gateway: { enabled: true, endpoint: localEndpoint.trim(), allowlist: [{ host: localHost.trim(), port: Number(localPort) }], auth: localAuth } }
+                    : {}),
                 },
               },
               { onSuccess: () => { toast(t("settings.audited")); close(); } },
@@ -184,9 +197,37 @@ export function SmsChannelCard() {
                 <option value="default">{t("sms.provider_default")}</option>
                 <option value="twilio">{t("sms.provider_twilio")}</option>
                 <option value="vonage">{t("sms.provider_vonage")}</option>
+                <option value="local_http">{t("sms.provider_local_http")}</option>
               </Select>
               <span className="text-xs text-mute">{t("sms.provider_hint")}</span>
             </label>
+            {provider === "local_http" && (
+              <fieldset className="space-y-2 rounded-md border border-line p-2">
+                <legend className="text-sm font-semibold">{t("sms.local_gateway")}</legend>
+                <p className="text-xs text-mute">{t("sms.local_gateway_hint")}</p>
+                <label className="block text-sm">
+                  {t("sms.local_endpoint")}
+                  <input className="input mt-1 w-full" dir="ltr" data-testid="sms-local-endpoint" value={localEndpoint} maxLength={500} onChange={(e) => setLocalEndpoint(e.target.value)} />
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-sm">
+                    {t("sms.local_allow_host")}
+                    <input className="input mt-1 w-full" dir="ltr" data-testid="sms-local-host" value={localHost} maxLength={253} onChange={(e) => setLocalHost(e.target.value)} />
+                  </label>
+                  <label className="block text-sm">
+                    {t("sms.local_allow_port")}
+                    <input className="input mt-1 w-full" dir="ltr" inputMode="numeric" data-testid="sms-local-port" value={localPort} onChange={(e) => setLocalPort(e.target.value)} />
+                  </label>
+                </div>
+                <label className="block text-sm">
+                  {t("sms.local_auth")}
+                  <Select className="input mt-1 w-full" data-testid="sms-local-auth" value={localAuth} onChange={(e) => setLocalAuth(e.target.value as "bearer" | "basic")}>
+                    <option value="bearer">{t("sms.local_auth_bearer")}</option>
+                    <option value="basic">{t("sms.local_auth_basic")}</option>
+                  </Select>
+                </label>
+              </fieldset>
+            )}
             <label className="block text-sm">
               {t("outbound.channel_sender")}
               <input className="input mt-1 w-full" dir="ltr" data-testid="sms-sender" value={sender} maxLength={100} onChange={(e) => setSender(e.target.value)} />

@@ -1583,6 +1583,14 @@
    ],
    "disposition": "intentional-standalone-domain",
    "reason": "ITSM webhook replay-nonce log keyed by connection (INT-06); append-only, no FK parent"
+  },
+  {
+   "tables": [
+    "payment_transactions",
+    "payment_webhook_events"
+   ],
+   "disposition": "intentional-standalone-domain",
+   "reason": "payments checkout ledger and signed-webhook event log keyed by provider/reference (row 54); written only by its definer doors, no FK parent"
   }
  ]
 }

@@ -3,10 +3,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
 /** SMS channel settings (N-063): the `sms` row of the channels doors of open PR #2819. Every channel is off by default and has no key; the key is write-only (has_key only). */
+export interface SmsLocalGateway {
+  enabled: boolean;
+  endpoint: string;
+  allowlist: { host: string; port: number }[];
+  auth: "bearer" | "basic";
+}
+
 export interface SmsChannelRow {
   channel: "sms";
   enabled: boolean;
   provider: string;
+  definition?: { local_gateway?: SmsLocalGateway };
   sender: string;
   has_key: boolean;
   templates: Record<string, string>;
@@ -38,6 +46,7 @@ interface SmsChannelInput {
   max_attempts: number;
   backoff_minutes: number[];
   version: number;
+  local_gateway?: SmsLocalGateway;
 }
 
 const BASE = "/settings/integrations/outbound";

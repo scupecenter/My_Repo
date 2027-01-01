@@ -18,12 +18,15 @@ describe('INT batch 1E', () => {
     expect(connectorTemplate('servicenow')?.runtime?.job_code).toBe('itsm_sync');
     expect(connectorTemplate('zendesk')?.runtime?.job_code).toBe('itsm_sync');
     expect(connectorTemplate('stripe-paypal')).toBeNull();
-    // INT-15 (Master decision 804): hidden in favour of ERP + import
-    // templates; no payment tile exists or is visible, ERP is the alternative.
-    for (const key of ['stripe', 'paypal', 'payment', 'payments', 'checkout']) {
+    // Row 54 supersedes INT-15: one payments tile (Stripe + PayPal), OFF by
+    // default, with a resolving settings/test runtime.
+    const payments = connectorTemplate('payments');
+    expect(payments?.default_enabled).toBe(false);
+    expect(payments?.runtime?.settings_route).toBe('/settings/integrations/connections/payments');
+    expect(payments?.runtime?.test_route).toBe('/settings/integrations/connections/payments/test');
+    for (const key of ['stripe', 'paypal', 'payment', 'checkout']) {
       expect(connectorTemplate(key)).toBeNull();
     }
-    expect(visibleConnectorTemplates().some((t) => /stripe|paypal|payment|checkout/i.test(t.key))).toBe(false);
     expect(connectorTemplate('erp')?.runtime?.job_code).toBe('ext_sync');
   });
 });

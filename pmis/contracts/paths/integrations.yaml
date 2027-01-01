@@ -647,3 +647,62 @@
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2680
+  /integrations/payments/checkout:
+    post:
+      tags: [integrations]
+      operationId: createPaymentsCheckout
+      summary: Create one Stripe PaymentIntent or PayPal order (payments connection, OFF by default)
+      description: |
+        Row 54. Needs the signed-in admin caller (`admin.settings` edit in the record door). The `payments` connection is configured in Settings > Integrations > Connections (template `payments`, sealed secret envelope, OFF by default) and the chosen provider must be enabled there; otherwise 409. Amount is in minor units; no card data is accepted or stored. Stripe answers `client_secret` for payer confirmation with Stripe; PayPal answers `checkout_url` for payer approval on PayPal. The checkout is recorded in `payment_transactions` and audited; `reference` is the idempotency and webhook match key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, amount_minor, currency, reference, reason]
+              additionalProperties: false
+              properties:
+                provider: {type: string, enum: [stripe, paypal]}
+                amount_minor: {type: integer, minimum: 1, maximum: 100000000}
+                currency: {type: string, pattern: '^[A-Za-z]{3}$'}
+                reference: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{2,119}$'}
+                description: {type: string, minLength: 1, maxLength: 500}
+                return_url: {type: string, format: uri, pattern: '^https://'}
+                cancel_url: {type: string, format: uri, pattern: '^https://'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The created checkout.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+# arc20-order: 2681 blank-after: 1
+  /integrations/payments/webhook/{provider}:
+    post:
+      tags: [integrations]
+      operationId: paymentsWebhook
+      summary: Signed Stripe/PayPal payment webhook (public, signature verified)
+      description: |
+        Row 54. Public. Stripe deliveries are verified by the `stripe-signature` HMAC over the raw body (5-minute tolerance); PayPal deliveries by PayPal's verify-webhook-signature API with the transmission headers and the entered webhook id. An unverified delivery records nothing and answers 401. A verified event is recorded exactly once by provider + event id and moves the matching `payment_transactions` row; replays answer `duplicate: true`.
+      parameters:
+      - {name: provider, in: path, required: true, schema: {type: string, enum: [stripe, paypal]}}
+      - {name: stripe-signature, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Recorded (or duplicate).
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '409': {$ref: '#/components/responses/Conflict'}

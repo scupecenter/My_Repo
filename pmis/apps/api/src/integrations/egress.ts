@@ -25,3 +25,19 @@ export async function egressPost(
     timeoutMs: opts.timeoutMs, maxResponseBytes: opts.maxResponseBytes,
   });
 }
+
+/** One pinned HTTPS GET with a hard reply cap (provider credential probes). Throws on a refused URL. */
+export async function egressGet(
+  url: string,
+  headers: Record<string, string>,
+  opts: { timeoutMs?: number; maxResponseBytes: number },
+): Promise<EgressReply> {
+  if (!(opts.maxResponseBytes > 0) || opts.maxResponseBytes > 64 * 1024 * 1024) throw new Error('egress: maxResponseBytes 1..64MiB');
+  if (opts.timeoutMs !== undefined && (!(opts.timeoutMs > 0) || opts.timeoutMs > 600_000)) throw new Error('egress: timeoutMs 1..600000');
+  const resolved = await resolveWebhookUrl(url);
+  if ('error' in resolved) throw new Error(`egress refused: ${resolved.error}`);
+  return requestPinnedHttpsBody(resolved.target, {
+    method: 'GET', headers,
+    timeoutMs: opts.timeoutMs, maxResponseBytes: opts.maxResponseBytes,
+  });
+}

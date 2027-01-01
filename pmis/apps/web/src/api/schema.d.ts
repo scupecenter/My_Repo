@@ -58036,6 +58036,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/payments/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create one Stripe PaymentIntent or PayPal order (payments connection, OFF by default)
+         * @description Row 54. Needs the signed-in admin caller (`admin.settings` edit in the record door). The `payments` connection is configured in Settings > Integrations > Connections (template `payments`, sealed secret envelope, OFF by default) and the chosen provider must be enabled there; otherwise 409. Amount is in minor units; no card data is accepted or stored. Stripe answers `client_secret` for payer confirmation with Stripe; PayPal answers `checkout_url` for payer approval on PayPal. The checkout is recorded in `payment_transactions` and audited; `reference` is the idempotency and webhook match key.
+         */
+        post: operations["createPaymentsCheckout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/payments/webhook/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signed Stripe/PayPal payment webhook (public, signature verified)
+         * @description Row 54. Public. Stripe deliveries are verified by the `stripe-signature` HMAC over the raw body (5-minute tolerance); PayPal deliveries by PayPal's verify-webhook-signature API with the transmission headers and the entered webhook id. An unverified delivery records nothing and answers 401. A verified event is recorded exactly once by provider + event id and moves the matching `payment_transactions` row; replays answer `duplicate: true`.
+         */
+        post: operations["paymentsWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -79091,7 +79131,18 @@ export interface components {
              * @default default
              * @enum {string}
              */
-            provider: "default" | "custom";
+            provider: "default" | "twilio" | "vonage" | "local_http" | "custom";
+            /** @description SMS local gateway (row 7): explicit opt-in, http only to an exact allowlisted private/loopback host+port; metadata/public refused; saving audited. */
+            local_gateway?: {
+                enabled: boolean;
+                endpoint: string;
+                allowlist: {
+                    host: string;
+                    port: number;
+                }[];
+                /** @enum {string} */
+                auth: "bearer" | "basic";
+            };
             sender?: string;
             /** @description Write-only. Optional on update (kept when absent). */
             secret?: string;
@@ -189573,6 +189624,82 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    createPaymentsCheckout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "stripe" | "paypal";
+                    amount_minor: number;
+                    currency: string;
+                    reference: string;
+                    description?: string;
+                    /** Format: uri */
+                    return_url?: string;
+                    /** Format: uri */
+                    cancel_url?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The created checkout. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    paymentsWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "stripe-signature"?: string;
+            };
+            path: {
+                provider: "stripe" | "paypal";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded (or duplicate). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
         };
     };
 }
