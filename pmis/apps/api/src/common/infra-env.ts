@@ -12,11 +12,14 @@
  * and config/config.ts are the named processEnvInfraExceptions.
  */
 
+/** The one infrastructure environment snapshot (named exception 1 of 2). */
+export const INFRA_ENV_SNAPSHOT: NodeJS.ProcessEnv = process.env;
+
 /** Reads an environment variable by trying two names in order; returns the first non-empty value, or undefined. */
 export function readEnvWithFallback(
   newName: string,
   oldName: string,
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv = INFRA_ENV_SNAPSHOT,
 ): string | undefined {
   const next = env[newName];
   if (next !== undefined && next !== '') return next;
@@ -29,6 +32,6 @@ export function readEnvWithFallback(
 
 /** One infrastructure variable for the standalone CLI; undefined when unset or empty. */
 export function infraEnv(name: string): string | undefined {
-  const v = process.env[name];
+  const v = INFRA_ENV_SNAPSHOT[name];
   return v !== undefined && v !== '' ? v : undefined;
 }
