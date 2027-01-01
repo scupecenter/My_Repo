@@ -172,8 +172,19 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     const ck = parse(outboundChannelKeySchema, key);
     const b = parse(outboundChannelSchema, raw);
     if (CUSTOM_KEY.test(ck) && b.provider !== "custom") throw problems.validation([{ path: "/provider", code: "invalid", message: "custom." }]);
-    if (ck === "sms" && !["default", "twilio", "vonage", "local_http"].includes(b.provider)) throw problems.validation([{ path: "/provider", code: "invalid", message: "default, twilio, vonage or local_http." }]);
-    if (!CUSTOM_KEY.test(ck) && ck !== "sms" && b.provider !== "default") throw problems.validation([{ path: "/provider", code: "invalid", message: "default." }]);
+    if (!CUSTOM_KEY.test(ck)) {
+      // Provider list is catalogue rows (cat_outbound_channel_provider, ARC-03):
+      // the API and the save door read the same rows, never a hardcoded list.
+      const rows = await this.db.tx.$queryRaw<{ provider: string }[]>(Prisma.sql`
+        SELECT provider FROM public.cat_outbound_channel_provider WHERE channel = ${ck} ORDER BY ord, provider LIMIT 100`);
+      const providers = rows.map((r) => r.provider);
+      if (!providers.includes(b.provider)) {
+        const message = providers.length === 0 ? "default."
+          : providers.length === 1 ? `${providers[0]}.`
+          : `${providers.slice(0, -1).join(", ")} or ${providers[providers.length - 1]}.`;
+        throw problems.validation([{ path: "/provider", code: "invalid", message }]);
+      }
+    }
     if (ck === "sms") {
       const badCfg = validateSmsConfig({ provider: b.provider, sender: b.sender, templates: b.templates, max_attempts: b.max_attempts, backoff_minutes: b.backoff_minutes, local_gateway: b.local_gateway ?? null });
       if (badCfg) throw problems.validation([{ path: "/provider", code: "invalid", message: badCfg }]);

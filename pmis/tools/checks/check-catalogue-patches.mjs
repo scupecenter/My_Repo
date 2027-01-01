@@ -10,7 +10,10 @@
 //   2. use SAVEPOINT / ROLLBACK TO SAVEPOINT inside PL/pgSQL (ARC-09,
 //      10381_register_bulk_patch): not allowed there; use a nested
 //      BEGIN ... EXCEPTION block per unit of work.
-//   3. add an enum value and use it in the same migration (ARC-09, 4034_*/4833_*):
+//   3. write cat_outbound_channel_provider rows directly, create that catalogue
+//      without its official writer/forced RLS/full seed, or redefine
+//      admin_save_outbound_channel without reading the catalogue (ARC-03, Q21);
+//   4. add an enum value and use it in the same migration (ARC-09, 4034_*/4833_*):
 //      PostgreSQL refuses the new value in the transaction that adds it; split the
 //      ADD VALUE into its own earlier migration.
 // Older migrations predate the rule and are not scanned: applied names and bodies
@@ -92,6 +95,53 @@ export function defectsIn(name, sql) {
     if (!rls.test(body)) {
       out.push(`${name}: CREATE TABLE ${tbl} without ENABLE ROW LEVEL SECURITY in the same migration (ARC-08)`);
     }
+  }
+  // ARC-03 provider catalogue (Q21): cat_outbound_channel_provider is a
+  // known catalogue type, checked whole. Rows are written only through the
+  // official writer cat_outbound_channel_provider_upsert (migration-only);
+  // a guarded migration must never insert/update/delete its rows directly,
+  // and the migration that creates it must ship the complete type: forced
+  // RLS, the writer with EXECUTE revoked from PUBLIC and sham_app, no
+  // unconditional policy, and the full seed (every built-in channel's
+  // providers) through the writer. A guarded redefinition of the save door
+  // must read the catalogue instead of a hardcoded provider list.
+  if (/\bcat_outbound_channel_provider\b/.test(bodyNoStrings)) {
+    const inserts = [...body.matchAll(/INSERT\s+INTO\s+(?:public\.)?cat_outbound_channel_provider\b/gi)].length;
+    const createsWriter = /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+(?:public\.)?cat_outbound_channel_provider_upsert\s*\(/i.test(body);
+    if (inserts > (createsWriter ? 1 : 0)) {
+      out.push(`${name}: direct INSERT into cat_outbound_channel_provider; seed rows through cat_outbound_channel_provider_upsert (ARC-03)`);
+    }
+    if (/\bUPDATE\s+(?:public\.)?cat_outbound_channel_provider\b/i.test(body)
+        || /\bDELETE\s+FROM\s+(?:public\.)?cat_outbound_channel_provider\b/i.test(body)) {
+      out.push(`${name}: direct UPDATE/DELETE on cat_outbound_channel_provider; rows change only through cat_outbound_channel_provider_upsert (ARC-03)`);
+    }
+    if (/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?cat_outbound_channel_provider\b/i.test(body)) {
+      if (!/ALTER\s+TABLE\s+(?:public\.)?cat_outbound_channel_provider\s+FORCE\s+ROW\s+LEVEL\s+SECURITY/i.test(body)) {
+        out.push(`${name}: cat_outbound_channel_provider without FORCE ROW LEVEL SECURITY (ARC-03/08)`);
+      }
+      if (!createsWriter) {
+        out.push(`${name}: cat_outbound_channel_provider created without its official writer cat_outbound_channel_provider_upsert (ARC-03)`);
+      }
+      if (!/REVOKE\s+ALL\s+ON\s+FUNCTION\s+(?:public\.)?cat_outbound_channel_provider_upsert\([^)]*\)\s+FROM\s+PUBLIC/i.test(body)
+          || !/cat_outbound_channel_provider_upsert\([^)]*\)[^;]*\bsham_app\b/i.test(body)) {
+        out.push(`${name}: cat_outbound_channel_provider_upsert EXECUTE not revoked from PUBLIC and sham_app (ARC-03/19)`);
+      }
+      if (/\b(?:USING|WITH\s+CHECK)\s*\(\s*true\s*\)/i.test(body)) {
+        out.push(`${name}: unconditional USING/WITH CHECK (true) policy in the provider-catalogue migration (ARC-08)`);
+      }
+      for (const [channel, provider] of [['whatsapp', 'default'], ['telegram', 'default'],
+          ['mock', 'default'], ['sms', 'default'], ['sms', 'twilio'], ['sms', 'vonage'],
+          ['sms', 'local_http']]) {
+        const seed = new RegExp(`cat_outbound_channel_provider_upsert\\(\\s*'${channel}'\\s*,\\s*'${provider}'`, 'i');
+        if (!seed.test(body)) {
+          out.push(`${name}: provider catalogue seed missing ${channel}/${provider} through the writer (ARC-03)`);
+        }
+      }
+    }
+  }
+  if (/CREATE\s+OR\s+REPLACE\s+FUNCTION\s+(?:public\.)?admin_save_outbound_channel\s*\(/i.test(body)
+      && !/\bFROM\s+(?:public\.)?cat_outbound_channel_provider\b/i.test(body)) {
+    out.push(`${name}: admin_save_outbound_channel redefined without reading cat_outbound_channel_provider; provider validation is catalogue rows, not a hardcoded list (ARC-03)`);
   }
   // ARC-19: no new function may be executable by PUBLIC.
   if (/GRANT\s+EXECUTE\s+ON\s+FUNCTION[^;]*\bTO\s+PUBLIC\b/i.test(body)) {
