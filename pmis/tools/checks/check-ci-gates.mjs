@@ -20,6 +20,12 @@ export function checkCiGates(read) {
   // previous PR head and must never be the pull-request comparison ref.
   const baseShaRefs = mounted.split('BASE_SHA: ${{ github.event.pull_request.base.sha }}').length - 1;
   if (baseShaRefs < 2) problems.push('ARC-05 previous-release ref must be pull_request.base.sha in both steps');
+  // ARC-05 cluster isolation: roles are cluster-global and 8853/9403 mutate
+  // them mid-replay, so the upgrade path must replay on its own virgin
+  // cluster (second container + UPGRADE_PGPORT), never the fresh cluster.
+  if (!mounted.includes('migrate-both-upgrade-postgres') || !mounted.includes('UPGRADE_PGPORT:')) {
+    problems.push('ARC-05 fresh and upgrade must replay on isolated clusters (migrate-both-upgrade-postgres + UPGRADE_PGPORT)');
+  }
   return problems;
 }
 
