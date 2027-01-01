@@ -487,7 +487,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE expiry_n integer := 0; sealed integer := 0; purged integer := 0; n integer;
         interval_h integer; last_seal timestamptz; from_at timestamptz; to_at timestamptz;
         v_first_id bigint; v_last_id bigint; h text; r public.installation_audit_seals%ROWTYPE;
-        backup_days integer; export_days integer;
+        backup_days integer; export_days integer; v_sqlstate text; v_err text;
 BEGIN
   -- Job door: the scheduler runs with no actor; a signed-in caller must be an
   -- admin.settings editor. Any other actor is refused, never silently served.
@@ -515,11 +515,33 @@ BEGIN
         INSERT INTO public.installation_audit_seals (sealed_from, sealed_to, first_id, last_id, row_count, sha256, sealed_by)
         VALUES (from_at, to_at, v_first_id, v_last_id, n, h, NULL) RETURNING * INTO r;
         BEGIN
-          PERFORM public.log_audit_write('audit_log_seal', 'installation_audit_seal', r.id::text, NULL,
-            jsonb_build_object('sealed_from', from_at, 'sealed_to', to_at, 'row_count', n, 'sha256', h, 'via', 'sales_readiness_tick'),
-            'Periodic audit seal (sales_readiness tick).');
+          -- Evidence for the seal, never swallowed: a signed-in admin writes
+          -- the audit row; the job context (no actor, so log_audit_write
+          -- would refuse) writes the same evidence to the System Log door.
+          IF public.app_actor() IS NOT NULL THEN
+            PERFORM public.log_audit_write('audit_log_seal', 'installation_audit_seal', r.id::text, NULL,
+              jsonb_build_object('sealed_from', from_at, 'sealed_to', to_at, 'row_count', n, 'sha256', h, 'via', 'sales_readiness_tick'),
+              'Periodic audit seal (sales_readiness tick).');
+          ELSE
+            PERFORM public.log_system_write('info', 'sales_readiness_tick',
+              'audit_log_seal: periodic audit seal recorded',
+              jsonb_build_object('seal_id', r.id, 'sealed_from', from_at, 'sealed_to', to_at,
+                'row_count', n, 'sha256', h, 'job_name', public.app_ctx_get('job_name')),
+              NULL, public.log_ctx('request_id'));
+          END IF;
         EXCEPTION WHEN OTHERS THEN
-          NULL; -- the seal row itself is the evidence; a job-context audit refusal must not lose it
+          -- Zero swallow: capture the failure and record it durably in the
+          -- System Log with the seal id, so the seal row stands and the
+          -- evidence failure is explicit. If that record itself fails, the
+          -- error propagates and the whole tick rolls back, so the same id
+          -- range is sealed again on the next tick instead of being lost.
+          GET STACKED DIAGNOSTICS v_sqlstate = RETURNED_SQLSTATE, v_err = MESSAGE_TEXT;
+          PERFORM public.log_system_write('error', 'sales_readiness_tick',
+            'audit_log_seal evidence write failed: ' || left(v_err, 500),
+            jsonb_build_object('seal_id', r.id, 'sealed_from', from_at, 'sealed_to', to_at,
+              'row_count', n, 'sha256', h, 'sqlstate', v_sqlstate, 'error', left(v_err, 1000),
+              'job_name', public.app_ctx_get('job_name')),
+            public.app_actor(), public.log_ctx('request_id'));
         END;
         sealed := 1;
       END IF;

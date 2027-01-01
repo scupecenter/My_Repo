@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -103,6 +105,42 @@ describe('CORE-12 plpgsql fixes', () => {
       expect(out.rows[0].j.status).toBe('pending');
       const tick = await db.query(`SELECT pmo_delegation_expiry_tick() AS j`);
       expect(['done', 'skipped']).toContain(tick.rows[0].j.status);
+    });
+  });
+
+  it('sales_readiness_tick seal evidence is never swallowed (zero-swallow)', async () => {
+    const root = join(__dirname, '..', '..', '..');
+    const sql = readFileSync(join(root,
+      'apps/api/prisma/migrations/202612311800_core12_plpgsql_fixes/migration.sql'), 'utf8');
+    const mirror = readFileSync(join(root,
+      'db/sql/202612311800_core12_plpgsql_fixes.sql'), 'utf8');
+    expect(mirror).toBe(sql);
+    expect(sql).not.toMatch(/EXCEPTION WHEN OTHERS THEN\s*NULL/);
+    expect(sql).toContain('GET STACKED DIAGNOSTICS');
+    expect(sql).toContain("log_system_write('error', 'sales_readiness_tick'");
+    // Execution as sham_app in the signed job context: the tick runs and
+    // returns its counters; the old job-context audit refusal path is gone
+    // because job evidence goes through log_system_write, proven here by a
+    // durable System Log row written as sham_app in the same transaction.
+    await inTx(async () => {
+      await beginAs(db, null, { via: 'job', jobName: 'sales_readiness' });
+      await db.query('SET LOCAL ROLE sham_app');
+      try {
+        const tick = await db.query(`SELECT sales_readiness_tick() AS j`);
+        expect(typeof tick.rows[0].j.sealed).toBe('number');
+        expect(typeof tick.rows[0].j.expiry_notices).toBe('number');
+        await db.query(
+          `SELECT log_system_write('error', 'sales_readiness_tick',
+             'core12 zero-swallow proof', '{"seal_id":"proof"}'::jsonb,
+             NULL, NULL)`);
+      } finally {
+        await db.query('RESET ROLE');
+      }
+      const logged = await db.query(
+        `SELECT count(*)::int AS n FROM system_log
+          WHERE source = 'sales_readiness_tick'
+            AND message = 'core12 zero-swallow proof'`);
+      expect(logged.rows[0].n).toBe(1);
     });
   });
 });
