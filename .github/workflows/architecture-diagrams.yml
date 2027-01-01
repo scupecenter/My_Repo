@@ -40,6 +40,15 @@ jobs:
       - name: Commit-generated script tests
         run: bash .github/scripts/commit-generated.test.sh
       - name: Regenerate and fail on drift (check only, no push to main)
+        # generate-diagrams reads every tagged PR state from the GitHub API
+        # three times in this step; without a token those reads are
+        # unauthenticated (60/hour per shared runner IP) and the gate fails
+        # on HTTP 403 rate limiting instead of on drift (main 05697897:
+        # PR #1399 HTTP 403 after --check-tags had already passed drift 0).
+        # The script already sends GITHUB_TOKEN when present; pass the
+        # workflow token (contents: read above is all it needs).
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           node pmis/tools/quality/architecture/generate-diagrams.mjs --check-tags --allow-merged-drift
           node pmis/tools/quality/architecture/generate-diagrams.mjs --update-tags

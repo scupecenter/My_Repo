@@ -23,6 +23,15 @@ afterAll(async () => {
 });
 
 describe('CORE-17 job smoke', () => {
+  // Explicit heavy-test timeout (the 300000 pattern the other whole-system
+  // suites use): this one test runs every registered job pass sequentially
+  // (the daily pass alone is ~25 sub-passes, then the policy and approval
+  // escalation ticks), so the 30000 default sized for single-feature tests
+  // times out under parallel shard load even when every pass succeeds
+  // (main 05697897: shard 1, 6690 passed, this test alone timed out at
+  // 30010ms while the identical tree on the #4579 head was fully green).
+  // The assertion is unchanged: the passes must finish and leave no
+  // failed job_runs row.
   it('registered job passes leave no failed job_runs row', async () => {
     const before = await db.query(
       `SELECT clock_timestamp() AS at`,
@@ -37,5 +46,5 @@ describe('CORE-17 job smoke', () => {
       [before.rows[0].at],
     );
     expect(failed.rows).toEqual([]);
-  });
+  }, 300000);
 });
