@@ -54,7 +54,7 @@ export function useFormDraft(id: string, root: RefObject<HTMLElement | null>, en
     timer.current = setTimeout(() => {
       const el = root.current; if (!el) return;
       const v = collectDraft(el);
-      if (Object.keys(v).length === 0) { base.current = null; void discardDraft(key).catch(() => undefined); return; }
+      if (Object.keys(v).length === 0) { base.current = null; void discardDraft(key).catch((err) => { console.warn('formDraft.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; }); return; }
       saveDraft(key, v, base.current).then((d) => { base.current = d.version; setOfferOf(null); setSavedOf({ k: key, at: d.saved_at }); setFailedOf(null); }, (e: unknown) => {
         setFailedOf(key);
         if (e instanceof ApiError && e.status === 412) getDraft(key).then((d) => { base.current = d?.version ?? null; }, () => undefined);
@@ -64,7 +64,7 @@ export function useFormDraft(id: string, root: RefObject<HTMLElement | null>, en
   const clear = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     setOfferOf(null); setSavedOf(null); setFailedOf(null); base.current = null;
-    if (enabled) void discardDraft(key).catch(() => undefined);
+    if (enabled) void discardDraft(key).catch((err) => { console.warn('formDraft.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return undefined; });
   }, [enabled, key]);
   const offer = offerOf && offerOf.k === key ? offerOf.v : null;
   const offerAt = offerOf && offerOf.k === key ? offerOf.at : null;
