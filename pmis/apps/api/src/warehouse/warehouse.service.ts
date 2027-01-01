@@ -995,7 +995,7 @@ export class WarehouseService {
         Prisma.sql`SELECT wh_create_movement(${b.record_type}::text, ${b.site_id ?? null}::uuid, ${JSON.stringify(data)}::jsonb, ${JSON.stringify(b.lines)}::jsonb)::text AS r`,
       );
     } finally {
-      await this.db.tx.$executeRaw`SELECT set_config('app.wh_store_id', '', true)`.catch(() => undefined);
+      await this.db.tx.$executeRaw`SELECT set_config('app.wh_store_id', '', true)`.catch((err: unknown) => { console.warn('[p1] warehouse.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
     }
     return this.getMovement(auth, id);
   }
