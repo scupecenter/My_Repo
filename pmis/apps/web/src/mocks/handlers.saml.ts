@@ -63,7 +63,7 @@ export const samlHandlers = [
   http.delete(`${B}/settings/integrations/saml/idps/:id`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only');
-    const b = (await request.json().catch(() => ({}))) as { reason?: string };
+    const b = (await request.json().catch((err) => { console.warn('handlers.saml.ts: operation failed, using fallback', err instanceof Error ? err.name : 'error'); return {}; })) as { reason?: string };
     if (!reasonOk(b)) return fields({ path: '/reason', code: 'required' });
     const s = st(); s.idps = s.idps.filter((x) => x.id !== params.id);
     return HttpResponse.json({ deleted: true });
