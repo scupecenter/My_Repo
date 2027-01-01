@@ -230,7 +230,7 @@ export class LibraryMenuService {
         storage_key: key, original_name: null, mime_type: 'text/html', size_bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
       })}::jsonb) AS j`);
     } catch (e) {
-      await this.storage.store.remove(key).catch(() => undefined);
+      await this.storage.store.remove(key).catch((err: unknown) => { console.warn('[p1] library.service.ts operation failed:', err instanceof Error ? err.name : 'unknown'); return undefined; });
       throw e;
     }
     const asb = await this.one<string[]>(Prisma.sql`SELECT lib_cw_pac_asb_warnings(${id}::uuid, ${b.site_id}::uuid) AS j`);
