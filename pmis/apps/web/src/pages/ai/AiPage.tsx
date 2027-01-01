@@ -96,7 +96,7 @@ function DraftTab() {
     <section className="card space-y-3 p-3" data-testid="ai-draft">
       <SitePicker siteId={siteId} onPick={(id, label) => { setSiteId(id); setSiteLabel(label); setAnswer(null); }} />
       {siteId && <p className="text-sm" data-testid="ai-draft-picked">{siteLabel}</p>}
-      <textarea className="input w-full" rows={2} data-testid="ai-draft-instruction" placeholder={t('ai.draft.instruction')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
+      <textarea className="input w-full" rows={2} data-testid="ai-draft-instruction" aria-label={t('ai.draft.instruction')} placeholder={t('ai.draft.instruction')} value={instruction} onChange={(e) => setInstruction(e.target.value)} />
       <button className="btn" data-testid="ai-draft-run" disabled={!siteId || run.isPending}
         onClick={() => run.mutate({ site_id: siteId, instruction: instruction || undefined }, {
           onSuccess: setAnswer,
