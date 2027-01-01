@@ -22,16 +22,16 @@ export function SiteInterventionsPanel() {
   const list = useQuery({ queryKey: ['feat02Interventions', siteId], retry: false, enabled: !!siteId,
     queryFn: () => api.get<{ items: Intervention[]; open_count: number }>(`/sites/${siteId}/interventions`) });
   const open = useMutation({
-    mutationFn: () => api.post(`/sites/${siteId}/interventions`, {
+    mutationFn: () => api.post(`/sites/${siteId}/interventions`, { body: {
       reason, discipline, scenario,
       planned_start: new Date().toISOString().slice(0, 10),
       planned_finish: new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10),
-    }),
+    } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat02Interventions', siteId] }),
   });
   const transition = useMutation({
     mutationFn: (v: { id: string; status: string }) =>
-      api.post(`/sites/interventions/${v.id}/transition`, { reason: reason || 'Intervention update', status: v.status }),
+      api.post(`/sites/interventions/${v.id}/transition`, { body: { reason: reason || 'Intervention update', status: v.status } }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['feat02Interventions', siteId] }),
   });
   return (
