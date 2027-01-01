@@ -677,7 +677,7 @@ describe('a scoped run of the identity parts (0.15.71)', () => {
     expect(run.status).toBe(202);
     await settle();
     const got = await a1.call('get', `/settings/data-reset/requests/${res.body.id}`);
-    expect(got.body.status).toBe('completed');
+    expect(got.body.status, `reset run error: ${got.body.error ?? 'none'}`).toBe('completed');
     expect(got.body.result.identity.users.deactivated).toBeGreaterThanOrEqual(2);
     const status = async (u: string) => (await q<{ status: string }>(db, 'SELECT status FROM users WHERE id = $1', [u]))[0]!.status;
     for (const u of [plain.user.id, deleg.user.id]) expect(await status(u)).toBe('disabled');
@@ -818,6 +818,7 @@ describe('one System Admin', () => {
 
 describe('the quarantine move (no database)', () => {
   it('moves regular files only, refuses links, "..", absolute and odd keys, counts a key already in the quarantine as moved', async () => {
+    failMove.once = false; // never let an armed synthetic failure leak from an earlier test into this one
     const r = mkdtempSync(join(tmpdir(), 'sham-drst-q-'));
     try {
       const s = join(r, 'files');
