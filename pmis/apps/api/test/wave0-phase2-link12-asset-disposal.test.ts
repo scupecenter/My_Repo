@@ -71,7 +71,12 @@ async function dismantleRecord(siteId: string, region: number, data: Record<stri
        (entity_id, version_no, register_key, record_type, site_id, region_id, is_global, state, is_current, data)
      VALUES ($1, 1, 'dismantle', 'te', $2, $3, false, 'in_approval', false, $4::jsonb)
      RETURNING id`,
-    [randomUUID(), siteId, region, JSON.stringify(data)],
+    [
+      randomUUID(),
+      siteId,
+      region,
+      JSON.stringify({ rfd_date: new Date().toISOString().slice(0, 10), ...data }),
+    ],
   );
   return r.rows[0].id as string;
 }
